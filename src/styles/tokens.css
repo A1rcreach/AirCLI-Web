@@ -78,7 +78,7 @@
   --z-overlay: 100;
   --z-toast: 200;
 
-  /* 品牌：Aircreach（见 docs/design/brand.md）。原始品牌色与主题无关，主题只决定如何使用。 */
+  /* 品牌：AirCreach（见 docs/design/brand.md）。原始品牌色与主题无关，主题只决定如何使用。 */
   --brand-contrail: #3dd6e6;        /* 航迹青：品牌主色 */
   --brand-contrail-bright: #6fe3ee; /* 航迹青亮：暗底文字、悬停 */
   --brand-contrail-deep: #0a7584;   /* 航迹青深：浅底实心、浅底链接 */

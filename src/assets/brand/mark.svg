@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Aircreach">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="AirCreach">
   <!-- 航迹标：一道从左下升起、向右上伸展的航迹，末端是被抵达的节点。原创草图。 -->
   <defs>
     <linearGradient id="trail" x1="8" y1="54" x2="50" y2="14" gradientUnits="userSpaceOnUse">
