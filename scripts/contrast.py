@@ -23,27 +23,28 @@ THEMES = {
     "dark": {
         "bg": {"page": "#08090b", "surface": "#101114", "overlay": "#1c1d22"},
         "fg": {"text-primary": "#f1f2f4", "text-secondary": "#a3a7b0", "text-tertiary": "#868b95",
-               "text-disabled": "#4d5159", "accent-text": "#8b97ff", "success": "#3fd18b",
-               "warning": "#f2b544", "danger": "#ff6b6e", "info": "#5ab8ff"},
+               "text-disabled": "#4d5159", "accent-text": "#3dd6e6", "success": "#57d67f",
+               "warning": "#f2b544", "danger": "#ff6b6e", "info": "#7ab0ff"},
     },
     "light": {
         "bg": {"page": "#fafafb", "surface": "#ffffff", "overlay": "#ffffff"},
         "fg": {"text-primary": "#16171a", "text-secondary": "#555a63", "text-tertiary": "#6e737c",
-               "text-disabled": "#a8acb3", "accent-text": "#4352d6", "success": "#137a48",
-               "warning": "#8a5a00", "danger": "#c4252c", "info": "#0d64b8"},
+               "text-disabled": "#a8acb3", "accent-text": "#086a78", "success": "#187a3c",
+               "warning": "#8a5a00", "danger": "#c4252c", "info": "#2a5fcc"},
     },
     "glass": {
-        # 玻璃面为半透明白叠加在页面底上；最坏情况按叠在光晕最亮处 #1b2048 计算
-        "bg": {"page": "#05060c", "surface": over("#ffffff", 0.05, "#05060c"),
-               "surface-on-glow": over("#ffffff", 0.05, "#1b2048"),
-               "overlay": over("#ffffff", 0.08, "#1b2048")},
-        "fg": {"text-primary": "#f4f5f8", "text-secondary": "#aab1c3", "text-tertiary": "#979eb0",
-               "text-disabled": "#555b6b", "accent-text": "#9aa6ff", "success": "#45dc96",
-               "warning": "#f5bd55", "danger": "#ff7a7d", "info": "#68c0ff"},
+        # 玻璃面为半透明白叠加在页面底上；最坏情况按叠在光晕最亮处 #0d2a30 计算
+        "bg": {"page": "#04080b", "surface": over("#ffffff", 0.05, "#04080b"),
+               "surface-on-glow": over("#ffffff", 0.05, "#0d2a30"),
+               "overlay": over("#ffffff", 0.08, "#0d2a30")},
+        "fg": {"text-primary": "#f4f5f8", "text-secondary": "#bcc2d0", "text-tertiary": "#a2a9ba",
+               "text-disabled": "#555b6b", "accent-text": "#6fe3ee", "success": "#62e08a",
+               "warning": "#f5bd55", "danger": "#ff8789", "info": "#8bbcff"},
     },
 }
 
-ACCENT_SOLID = {"dark": ("#ffffff", "#5563eb"), "light": ("#ffffff", "#4352d6"), "glass": ("#ffffff", "#5a66f0")}
+ACCENT_SOLID = {"dark": ("#041417", "#3dd6e6"), "light": ("#ffffff", "#0a7584"), "glass": ("#041417", "#5ce0ec")}
+FOCUS = {"dark": "#7ce8f2", "light": "#0a7584", "glass": "#9ef0f6"}
 
 for name, t in THEMES.items():
     print(f"#### {name}\n")
@@ -53,4 +54,5 @@ for name, t in THEMES.items():
         print(f"| {fk} | {fv} | " + " | ".join(f"{ratio(fv, bv):.2f}" for bv in t["bg"].values()) + " |")
     fg, bg = ACCENT_SOLID[name]
     print(f"\naccent-solid 按钮：{fg} on {bg} = {ratio(fg, bg):.2f}")
+    print("焦点色 " + FOCUS[name] + "（非文字，要求 ≥3）：" + "，".join(f"{k} {ratio(FOCUS[name], v):.2f}" for k, v in t["bg"].items()))
     print()

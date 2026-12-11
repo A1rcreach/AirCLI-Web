@@ -28,8 +28,9 @@
   --radius-full: 9999px;
 
   /* 字体 */
-  --font-sans: "Inter Variable", "Inter", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+  --font-display: "Sora", "IBM Plex Sans", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
   --font-size-xs: 12px;
   --font-size-sm: 13px;
   --font-size-md: 14px;
@@ -38,12 +39,13 @@
   --font-size-2xl: 24px;
   --font-size-3xl: 32px;
   --font-weight-regular: 400;
-  --font-weight-medium: 510;
-  --font-weight-semibold: 590;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
   --line-height-tight: 1.25;
   --line-height-normal: 1.5;
-  --letter-spacing-tight: -0.011em;
-  --letter-spacing-display: -0.022em;
+  --letter-spacing-tight: -0.006em;
+  --letter-spacing-display: -0.02em;
+  --letter-spacing-wordmark: 0.01em;
 
   /* 动效 */
   --motion-duration-instant: 80ms;
@@ -75,6 +77,21 @@
   --z-sticky: 10;
   --z-overlay: 100;
   --z-toast: 200;
+
+  /* 品牌：Aircreach（见 docs/design/brand.md）。原始品牌色与主题无关，主题只决定如何使用。 */
+  --brand-contrail: #3dd6e6;        /* 航迹青：品牌主色 */
+  --brand-contrail-bright: #6fe3ee; /* 航迹青亮：暗底文字、悬停 */
+  --brand-contrail-deep: #0a7584;   /* 航迹青深：浅底实心、浅底链接 */
+  --brand-mist: #a8f0e8;            /* 云雾：渐变中段 */
+  --brand-dawn: #ffc9a8;            /* 破晓杏：渐变终点，仅作装饰，不承载状态 */
+  --brand-ink: #041417;             /* 墨：航迹青实心上的文字 */
+  --brand-gradient: linear-gradient(100deg in oklab, var(--brand-contrail) 0%, var(--brand-mist) 48%, var(--brand-dawn) 100%);
+  --brand-trail: linear-gradient(90deg in oklab, transparent 0%, rgb(61 214 230 / 0.5) 60%, var(--brand-contrail) 92%, #ffffff 100%);
+  --brand-trail-width: 1.5px;
+  --brand-node-size: 6px;
+  --brand-contour-gap: 28px;        /* 等高线间距 */
+  --brand-contour-opacity: 0.06;
+  --motion-duration-trail: 1400ms;  /* 航迹描线动画 */
 }
 
 /* ---------- 深色（默认、主推） ---------- */
@@ -91,14 +108,13 @@
   --raw-gray-300: #a3a7b0;
   --raw-gray-500: #868b95;
   --raw-gray-700: #4d5159;
-  --raw-indigo-300: #8b97ff;
-  --raw-indigo-200: #a3adff;
-  --raw-indigo-500: #5563eb;
-  --raw-indigo-400: #6572f5;
-  --raw-green-400: #3fd18b;
+  --raw-cyan-400: var(--brand-contrail);
+  --raw-cyan-300: var(--brand-contrail-bright);
+  --raw-cyan-350: #5ce0ec;
+  --raw-green-400: #57d67f;
   --raw-amber-400: #f2b544;
   --raw-red-400: #ff6b6e;
-  --raw-blue-400: #5ab8ff;
+  --raw-blue-400: #7ab0ff;
 
   /* 语义：背景层级 */
   --color-bg-page: var(--raw-black-0);
@@ -107,7 +123,7 @@
   --color-bg-overlay: var(--raw-black-3);
   --color-bg-hover: rgb(255 255 255 / 0.04);
   --color-bg-active: rgb(255 255 255 / 0.07);
-  --color-bg-selected: rgb(139 151 255 / 0.12);
+  --color-bg-selected: rgb(61 214 230 / 0.10);
   --color-bg-scrim: rgb(0 0 0 / 0.6);
 
   /* 语义：文字 */
@@ -115,7 +131,7 @@
   --color-text-secondary: var(--raw-gray-300);
   --color-text-tertiary: var(--raw-gray-500);
   --color-text-disabled: var(--raw-gray-700);
-  --color-text-on-accent: #ffffff;
+  --color-text-on-accent: var(--brand-ink);
 
   /* 语义：边框与分割线 */
   --color-border-subtle: rgb(255 255 255 / 0.06);
@@ -124,24 +140,24 @@
   --color-border-highlight: rgb(255 255 255 / 0.08);
 
   /* 语义：强调色 */
-  --color-accent-text: var(--raw-indigo-300);
-  --color-accent-text-hover: var(--raw-indigo-200);
-  --color-accent-solid: var(--raw-indigo-500);
-  --color-accent-solid-hover: var(--raw-indigo-400);
-  --color-accent-tint: rgb(139 151 255 / 0.12);
+  --color-accent-text: var(--raw-cyan-400);
+  --color-accent-text-hover: var(--raw-cyan-300);
+  --color-accent-solid: var(--raw-cyan-400);
+  --color-accent-solid-hover: var(--raw-cyan-350);
+  --color-accent-tint: rgb(61 214 230 / 0.12);
 
   /* 语义：状态 */
   --color-success: var(--raw-green-400);
-  --color-success-tint: rgb(63 209 139 / 0.12);
+  --color-success-tint: rgb(87 214 127 / 0.12);
   --color-warning: var(--raw-amber-400);
   --color-warning-tint: rgb(242 181 68 / 0.12);
   --color-danger: var(--raw-red-400);
   --color-danger-tint: rgb(255 107 110 / 0.12);
   --color-info: var(--raw-blue-400);
-  --color-info-tint: rgb(90 184 255 / 0.12);
+  --color-info-tint: rgb(122 176 255 / 0.12);
 
   /* 语义：焦点 */
-  --color-focus: #8fa0ff;
+  --color-focus: #7ce8f2;
   --focus-ring: 0 0 0 2px var(--color-bg-page), 0 0 0 4px var(--color-focus);
 
   /* 语义：阴影（深色下阴影只做轮廓辅助，层级靠背景明度） */
@@ -154,8 +170,8 @@
   --material-glass-bg: rgb(22 23 27 / 0.72);
   --material-glass-blur: var(--blur-md);
   --material-glass-border: var(--color-border-default);
-  --material-glow-color: rgb(85 99 235 / 0.18);
-  --material-glow-secondary: rgb(90 184 255 / 0.08);
+  --material-glow-color: rgb(61 214 230 / 0.16);
+  --material-glow-secondary: rgb(255 201 168 / 0.06);
   --material-noise-opacity: 0.025;
   --material-noise-blend: overlay;
 
@@ -199,43 +215,44 @@
   --color-bg-overlay: #ffffff;
   --color-bg-hover: rgb(0 0 0 / 0.04);
   --color-bg-active: rgb(0 0 0 / 0.07);
-  --color-bg-selected: rgb(67 82 214 / 0.10);
+  --color-bg-selected: rgb(10 117 132 / 0.10);
   --color-bg-scrim: rgb(15 16 20 / 0.32);
 
   --color-text-primary: #16171a;
   --color-text-secondary: #555a63;
   --color-text-tertiary: #6e737c;
   --color-text-disabled: #a8acb3;
+  --color-text-on-accent: #ffffff;
 
   --color-border-subtle: rgb(0 0 0 / 0.06);
   --color-border-default: rgb(0 0 0 / 0.10);
   --color-border-strong: rgb(0 0 0 / 0.16);
   --color-border-highlight: rgb(255 255 255 / 0.8);
 
-  --color-accent-text: #4352d6;
-  --color-accent-text-hover: #3542b8;
-  --color-accent-solid: #4352d6;
-  --color-accent-solid-hover: #3a48c4;
-  --color-accent-tint: rgb(67 82 214 / 0.10);
+  --color-accent-text: #086a78;
+  --color-accent-text-hover: #065a66;
+  --color-accent-solid: var(--brand-contrail-deep);
+  --color-accent-solid-hover: #0b6f7d;
+  --color-accent-tint: rgb(10 117 132 / 0.10);
 
-  --color-success: #137a48;
-  --color-success-tint: rgb(19 122 72 / 0.10);
+  --color-success: #187a3c;
+  --color-success-tint: rgb(24 122 60 / 0.10);
   --color-warning: #8a5a00;
   --color-warning-tint: rgb(196 132 0 / 0.12);
   --color-danger: #c4252c;
   --color-danger-tint: rgb(196 37 44 / 0.10);
-  --color-info: #0d64b8;
-  --color-info-tint: rgb(13 100 184 / 0.10);
+  --color-info: #2a5fcc;
+  --color-info-tint: rgb(42 95 204 / 0.10);
 
-  --color-focus: #4352d6;
+  --color-focus: var(--brand-contrail-deep);
 
   --shadow-sm: 0 1px 2px rgb(16 17 20 / 0.06);
   --shadow-md: 0 4px 16px rgb(16 17 20 / 0.08), 0 0 0 1px var(--color-border-subtle);
   --shadow-lg: 0 12px 40px rgb(16 17 20 / 0.12), 0 0 0 1px var(--color-border-default);
 
   --material-glass-bg: rgb(255 255 255 / 0.75);
-  --material-glow-color: rgb(67 82 214 / 0.08);
-  --material-glow-secondary: rgb(13 100 184 / 0.05);
+  --material-glow-color: rgb(61 214 230 / 0.10);
+  --material-glow-secondary: rgb(255 201 168 / 0.10);
   --material-noise-opacity: 0;
 
   --button-secondary-bg: #ffffff;
@@ -248,17 +265,17 @@
 [data-theme="glass"] {
   color-scheme: dark;
 
-  --color-bg-page: #05060c;
+  --color-bg-page: #04080b;
   --color-bg-surface: rgb(255 255 255 / 0.05);
   --color-bg-raised: rgb(255 255 255 / 0.07);
-  --color-bg-overlay: rgb(24 27 52 / 0.72);
+  --color-bg-overlay: rgb(14 36 42 / 0.72);
   --color-bg-hover: rgb(255 255 255 / 0.06);
   --color-bg-active: rgb(255 255 255 / 0.10);
-  --color-bg-selected: rgb(154 166 255 / 0.16);
+  --color-bg-selected: rgb(111 227 238 / 0.14);
 
   --color-text-primary: #f4f5f8;
-  --color-text-secondary: #aab1c3;
-  --color-text-tertiary: #979eb0;
+  --color-text-secondary: #bcc2d0;
+  --color-text-tertiary: #a2a9ba;
   --color-text-disabled: #555b6b;
 
   --color-border-subtle: rgb(255 255 255 / 0.08);
@@ -266,24 +283,24 @@
   --color-border-strong: rgb(255 255 255 / 0.20);
   --color-border-highlight: rgb(255 255 255 / 0.14);
 
-  --color-accent-text: #9aa6ff;
-  --color-accent-text-hover: #b4bdff;
-  --color-accent-solid: #5a66f0;
-  --color-accent-solid-hover: #6b76f7;
-  --color-accent-tint: rgb(154 166 255 / 0.14);
+  --color-accent-text: var(--brand-contrail-bright);
+  --color-accent-text-hover: #9ef0f6;
+  --color-accent-solid: #5ce0ec;
+  --color-accent-solid-hover: #7ce8f2;
+  --color-accent-tint: rgb(111 227 238 / 0.14);
 
-  --color-success: #45dc96;
+  --color-success: #62e08a;
   --color-warning: #f5bd55;
-  --color-danger: #ff7a7d;
-  --color-info: #68c0ff;
+  --color-danger: #ff8789;
+  --color-info: #8bbcff;
 
-  --color-focus: #a3afff;
+  --color-focus: #9ef0f6;
 
   --material-glass-bg: rgb(255 255 255 / 0.05);
   --material-glass-blur: var(--blur-lg);
   --material-glass-border: rgb(255 255 255 / 0.12);
-  --material-glow-color: rgb(90 102 240 / 0.28);
-  --material-glow-secondary: rgb(104 192 255 / 0.14);
+  --material-glow-color: rgb(61 214 230 / 0.22);
+  --material-glow-secondary: rgb(255 201 168 / 0.12);
   --material-noise-opacity: 0.05;
   --material-noise-blend: soft-light;
 
@@ -300,6 +317,7 @@
     --motion-duration-normal: 0ms;
     --motion-duration-slow: 0ms;
     --motion-ease-spring: linear;
+    --motion-duration-trail: 0ms;
   }
 }
 
@@ -313,9 +331,9 @@
     --material-glass-bg: rgb(255 255 255 / 0.97);
   }
   [data-theme="glass"] {
-    --material-glass-bg: rgb(16 18 34 / 0.94);
-    --color-bg-surface: #10111a;
-    --color-bg-raised: #151726;
-    --color-bg-overlay: #1a1d33;
+    --material-glass-bg: rgb(10 24 28 / 0.94);
+    --color-bg-surface: #0b1316;
+    --color-bg-raised: #10191d;
+    --color-bg-overlay: #142226;
   }
 }
