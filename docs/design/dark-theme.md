@@ -1,6 +1,6 @@
 # 暗色主题视觉分析与设计计划
 
-本文是 airctl 网页前端视觉设计的依据。品牌识别（AirCreach 品牌色、标志、字体、母题）见 [brand.md](brand.md)，本文的强调色、光晕和字体都以它为准。变量表与 `src/styles/tokens.css` 一一对应，改一处必须同步改另一处。
+本文是 airctl 网页前端视觉设计的依据。品牌识别（AirCreach 品牌色、标志、字体、母题）见 [brand.md](brand.md)，本文的强调色、光晕和字体都以它为准。变量表与 `src/styles/tokens.css` 一一对应，改一处必须同步改另一处。完整 token 规范（含本轮扩展的色阶、字体层级、z-index、断点）见 [tokens.md](tokens.md)，总览见 [README.md](README.md)。
 
 **标注约定**
 

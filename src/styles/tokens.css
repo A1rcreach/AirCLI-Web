@@ -4,7 +4,46 @@
  * 组件只读语义变量和组件变量，不直接读原始值；切换主题只改变量值。
  */
 
-/* ---------- 与主题无关的尺度：间距、圆角、字体、动效、布局 ---------- */
+/* ---------- Tailwind 命名空间内的尺度：圆角、字体族、字重、模糊、断点 ----------
+ * 这些变量名与 Tailwind v4 的主题命名空间相同（--radius-*、--font-*、--blur-*、--breakpoint-*），
+ * 所以写在 @theme static 里：Tailwind 生成 rounded-lg、font-display、blur-md、compact: 等工具类，
+ * 同时把同名变量原样输出到 :root，组件 CSS 里 var(--radius-lg) 照常可用。static 保证即使没有工具类用到也输出。 */
+@theme static {
+  --spacing: 4px; /* Tailwind 间距基数 = 设计 4px 基数：p-4 = 16px */
+
+  --radius-*: initial;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  --font-*: initial;
+  --font-display: "Sora Variable", "Sora", "IBM Plex Sans", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, "Noto Sans Mono CJK SC", monospace;
+
+  --font-weight-*: initial;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  --blur-*: initial;
+  --blur-sm: 8px;
+  --blur-md: 16px;
+  --blur-lg: 24px;
+
+  /* 断点：媒体查询不能读变量，这里是 Tailwind 断点（narrow: / compact: / wide:）的唯一来源；
+   * src/layout/viewport.ts 里的同名常量由测试检查与此一致。 */
+  --breakpoint-*: initial;
+  --breakpoint-narrow: 640px;
+  --breakpoint-compact: 960px;
+  --breakpoint-inspector: 1280px;
+  --breakpoint-wide: 1600px;
+}
+
+/* ---------- 与主题无关、且不在 Tailwind 命名空间里的尺度 ---------- */
 :root {
   /* 间距：4px 基数 */
   --space-0: 0;
@@ -19,18 +58,8 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* 圆角 */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-full: 9999px;
-
-  /* 字体 */
-  --font-display: "Sora", "IBM Plex Sans", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+  /* 字号（Tailwind 的 text-* 工具类映射到这里，见 theme.css） */
+  --font-size-2xs: 11px;
   --font-size-xs: 12px;
   --font-size-sm: 13px;
   --font-size-md: 14px;
@@ -38,14 +67,14 @@
   --font-size-xl: 20px;
   --font-size-2xl: 24px;
   --font-size-3xl: 32px;
-  --font-weight-regular: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --line-height-tight: 1.25;
+  --font-size-4xl: 44px;
+  --line-height-tight: 1.2;
+  --line-height-snug: 1.35;
   --line-height-normal: 1.5;
   --letter-spacing-tight: -0.006em;
   --letter-spacing-display: -0.02em;
   --letter-spacing-wordmark: 0.01em;
+  --letter-spacing-caps: 0.06em;
 
   /* 动效 */
   --motion-duration-instant: 80ms;
@@ -55,28 +84,71 @@
   --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --motion-ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
   --motion-ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  /* 按住确认的时长是功能性的（防误触），不随减少动效变成 0 */
+  --confirm-hold-duration: 1200ms;
 
-  /* 模糊 */
-  --blur-sm: 8px;
-  --blur-md: 16px;
-  --blur-lg: 24px;
   --blur-saturate: 1.6;
 
   /* 布局：视口外壳与分区 */
   --layout-header-height: 48px;
+  --layout-statusbar-height: 28px;
   --layout-sidebar-width: 240px;
   --layout-sidebar-width-collapsed: 56px;
+  --layout-inspector-width: 360px;
   --layout-list-width: 360px;
   --layout-list-min-width: 280px;
   --layout-detail-min-width: 420px;
+  --layout-content-max-width: 1200px;
   --layout-panel-gap: 1px;
-  --layout-breakpoint-compact: 960px; /* 文档用途：CSS 媒体查询不能读变量，见 dark-theme.md 第 7 节 */
-  --layout-breakpoint-narrow: 640px;
 
-  /* 层级 */
+  /* 层级：从低到高，只用这些值 */
+  --z-base: 0;
   --z-sticky: 10;
+  --z-shell: 20;
+  --z-drawer: 90;
   --z-overlay: 100;
+  --z-popover: 150;
   --z-toast: 200;
+  --z-tooltip: 300;
+
+  /* 扩展色阶：由航迹三色在 OKLCH 中推导（色相固定，明度等距、色度两端收窄），锚点取品牌原值。
+   * 只给主题块和装饰使用，组件不直接读。 */
+  --palette-contrail-50: #e5fcff;
+  --palette-contrail-100: #c9f9ff;
+  --palette-contrail-200: #96effa;
+  --palette-contrail-300: #6fe3ee;
+  --palette-contrail-400: #3dd6e6;
+  --palette-contrail-500: #19acba;
+  --palette-contrail-600: #0b8792;
+  --palette-contrail-700: #0a7584;
+  --palette-contrail-800: #065259;
+  --palette-contrail-900: #04373d;
+  --palette-contrail-950: #011f23;
+  --palette-dawn-50: #fff4ee;
+  --palette-dawn-100: #ffeadd;
+  --palette-dawn-200: #ffc9a8;
+  --palette-dawn-300: #f7b78f;
+  --palette-dawn-400: #fba771;
+  --palette-dawn-500: #d08351;
+  --palette-dawn-600: #a66539;
+  --palette-dawn-700: #88512b;
+  --palette-dawn-800: #673b1e;
+  --palette-dawn-900: #482710;
+  --palette-dawn-950: #2c1303;
+  --palette-neutral-0: #08090b;
+  --palette-neutral-25: #101114;
+  --palette-neutral-50: #16171b;
+  --palette-neutral-75: #1c1d22;
+  --palette-neutral-100: #26282d;
+  --palette-neutral-200: #33363a;
+  --palette-neutral-300: #4d5159;
+  --palette-neutral-400: #717579;
+  --palette-neutral-500: #868b95;
+  --palette-neutral-600: #a3a7b0;
+  --palette-neutral-700: #d1d5d9;
+  --palette-neutral-800: #e4e8ed;
+  --palette-neutral-900: #f1f2f4;
+  --palette-neutral-950: #fafafb;
 
   /* 品牌：AirCreach（见 docs/design/brand.md）。原始品牌色与主题无关，主题只决定如何使用。 */
   --brand-contrail: #3dd6e6;        /* 航迹青：品牌主色 */
@@ -155,6 +227,11 @@
   --color-danger-tint: rgb(255 107 110 / 0.12);
   --color-info: var(--raw-blue-400);
   --color-info-tint: rgb(122 176 255 / 0.12);
+  --color-danger-solid: var(--raw-red-400);
+  --color-text-on-danger: #1d0506;
+  --color-bg-inset: #050607;
+  --color-accent-glow: rgb(61 214 230 / 0.35);
+  --color-decor-warm: var(--brand-dawn);
 
   /* 语义：焦点 */
   --color-focus: #7ce8f2;
@@ -243,6 +320,11 @@
   --color-danger-tint: rgb(196 37 44 / 0.10);
   --color-info: #2a5fcc;
   --color-info-tint: rgb(42 95 204 / 0.10);
+  --color-danger-solid: #c4252c;
+  --color-text-on-danger: #ffffff;
+  --color-bg-inset: #f1f2f4;
+  --color-accent-glow: rgb(10 117 132 / 0.25);
+  --color-decor-warm: #f7b78f;
 
   --color-focus: var(--brand-contrail-deep);
 
@@ -293,6 +375,9 @@
   --color-warning: #f5bd55;
   --color-danger: #ff8789;
   --color-info: #8bbcff;
+  --color-danger-solid: #ff8789;
+  --color-accent-glow: rgb(111 227 238 / 0.45);
+  --color-bg-inset: rgb(0 0 0 / 0.3);
 
   --color-focus: #9ef0f6;
 
@@ -318,6 +403,7 @@
     --motion-duration-slow: 0ms;
     --motion-ease-spring: linear;
     --motion-duration-trail: 0ms;
+    /* --confirm-hold-duration 保留：它是功能时长，不是装饰动效 */
   }
 }
 

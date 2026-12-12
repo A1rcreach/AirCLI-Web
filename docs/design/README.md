@@ -1,0 +1,33 @@
+# AirCreach 网页前端设计文档（第一阶段）
+
+状态：草案，等待确认。基础层代码已按本文实现（见各章“实现位置”）；业务页面在本文确认后再做。
+
+## 前提（已定）
+
+- 技术栈：React 19 + TypeScript（严格模式）+ Vite + Radix + Tailwind v4。构建产物 `dist/` 嵌入 Go 二进制，由 CTL 服务提供。
+- 网页与 CLI 地位相同，都是 CTL 服务的客户端；权限跟账号走，不跟入口走。
+- 插件用沙箱 iframe，接口契约用指纹校验。
+- 品牌 AirCreach（字标小写 aircreach），航迹配色 `#3dd6e6` / `#0a7584` / `#ffc9a8`，字体 Sora / IBM Plex Sans / JetBrains Mono。
+- 布局用 app-shell：外框固定，区域独立滚动，body 不滚。
+- 确认分两档，只用于网页：高危按住确认，普通写点击加确认气泡。CLI 统一 Y/N。只读模式只对网页生效。
+
+## 文档目录
+
+| 文件 | 内容 |
+| --- | --- |
+| [brand.md](brand.md) | 品牌识别：品牌色、标志、字标、母题（已有） |
+| [dark-theme.md](dark-theme.md) | 暗色主题的调研依据、毛玻璃与光晕参数、对比度表（已有） |
+| [tokens.md](tokens.md) | 设计 token 全集：色阶与语义色、亮暗主题、字体层级、间距、圆角、阴影光晕、z-index、动效、断点 |
+| [app-shell.md](app-shell.md) | 外框规范：侧栏、顶栏、主区、详情面板、状态栏；尺寸、独立滚动、响应式、键盘与命令面板 |
+| [pages.md](pages.md) | 第一阶段页面清单与每页信息结构、导航分组、路由 |
+| [components.md](components.md) | 基础 / 复合 / 业务三层组件划分、目录结构、编码约束 |
+| [access-ui.md](access-ui.md) | 权限模型在界面上的体现：角色展示、不可用原因、两档确认、只读模式、审计入口、explain |
+| [platform.md](platform.md) | 可访问性、国际化（中 / 英）、插件 iframe 边界、构建与嵌入 |
+| [decisions.md](decisions.md) | 本轮自定的设计决定（决定 / 理由 / 替代方案） |
+| [open-questions.md](open-questions.md) | 待确认：需要拍板的点 |
+
+## 自查方式
+
+- `npm run dev` 后打开 `#/showcase`（设计样张），切换深色 / 浅色 / 玻璃检查 token 与组件。
+- `npm run check`：类型检查、lint、组件测试、构建。
+- `npm run build && npm run shots`：无头浏览器截图并断言“body 不滚、外框不动、主区独立滚动”，图片写到仓库外的 `/workspace/aircli-web-shots/`。

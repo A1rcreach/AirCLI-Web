@@ -1,0 +1,198 @@
+/*
+ * Tailwind 主题映射：把设计变量接到 Tailwind 工具类上。这里不写任何色值，只引用 tokens.css。
+ * 名字刻意与 tokens.css 不同（例如 --color-fg 指向 --color-text-primary），避免 @theme 输出同名变量造成循环引用。
+ * 默认调色板全部清空，组件只能用语义颜色：bg-surface、text-fg-secondary、border-line 等。
+ */
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--color-bg-page);
+  --color-surface: var(--color-bg-surface);
+  --color-raised: var(--color-bg-raised);
+  --color-overlay: var(--color-bg-overlay);
+  --color-inset: var(--color-bg-inset);
+  --color-hover: var(--color-bg-hover);
+  --color-pressed: var(--color-bg-active);
+  --color-selected: var(--color-bg-selected);
+  --color-scrim: var(--color-bg-scrim);
+
+  --color-fg: var(--color-text-primary);
+  --color-fg-secondary: var(--color-text-secondary);
+  --color-fg-tertiary: var(--color-text-tertiary);
+  --color-fg-disabled: var(--color-text-disabled);
+  --color-fg-on-accent: var(--color-text-on-accent);
+  --color-fg-on-danger: var(--color-text-on-danger);
+
+  --color-line-subtle: var(--color-border-subtle);
+  --color-line: var(--color-border-default);
+  --color-line-strong: var(--color-border-strong);
+
+  --color-accent: var(--color-accent-solid);
+  --color-accent-hover: var(--color-accent-solid-hover);
+  --color-accent-fg: var(--color-accent-text);
+  --color-accent-fg-hover: var(--color-accent-text-hover);
+  --color-accent-soft: var(--color-accent-tint);
+
+  --color-state-success: var(--color-success);
+  --color-state-success-soft: var(--color-success-tint);
+  --color-state-warning: var(--color-warning);
+  --color-state-warning-soft: var(--color-warning-tint);
+  --color-state-danger: var(--color-danger);
+  --color-state-danger-soft: var(--color-danger-tint);
+  --color-state-danger-solid: var(--color-danger-solid);
+  --color-state-info: var(--color-info);
+  --color-state-info-soft: var(--color-info-tint);
+
+  --color-focus-ring: var(--color-focus);
+  --color-decor-dawn: var(--color-decor-warm);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --text-*: initial;
+  --text-2xs: var(--font-size-2xs);
+  --text-2xs--line-height: 1.4;
+  --text-xs: var(--font-size-xs);
+  --text-xs--line-height: 1.45;
+  --text-sm: var(--font-size-sm);
+  --text-sm--line-height: 1.5;
+  --text-md: var(--font-size-md);
+  --text-md--line-height: 1.55;
+  --text-lg: var(--font-size-lg);
+  --text-lg--line-height: 1.5;
+  --text-xl: var(--font-size-xl);
+  --text-xl--line-height: 1.35;
+  --text-2xl: var(--font-size-2xl);
+  --text-2xl--line-height: 1.25;
+  --text-3xl: var(--font-size-3xl);
+  --text-3xl--line-height: 1.2;
+  --text-4xl: var(--font-size-4xl);
+  --text-4xl--line-height: 1.1;
+
+  --tracking-*: initial;
+  --tracking-tight: var(--letter-spacing-tight);
+  --tracking-display: var(--letter-spacing-display);
+  --tracking-wordmark: var(--letter-spacing-wordmark);
+  --tracking-caps: var(--letter-spacing-caps);
+
+  --shadow-*: initial;
+  --shadow-raised: var(--shadow-sm);
+  --shadow-floating: var(--shadow-md);
+  --shadow-overlay: var(--shadow-lg);
+  --shadow-highlight: var(--shadow-inset-highlight);
+
+  --ease-*: initial;
+  --ease-out: var(--motion-ease-out);
+  --ease-in-out: var(--motion-ease-in-out);
+  --ease-spring: var(--motion-ease-spring);
+
+  --animate-*: initial;
+  --animate-shimmer: shimmer 1.6s var(--motion-ease-in-out) infinite;
+  --animate-overlay-in: overlay-in var(--motion-duration-normal) var(--motion-ease-out);
+  --animate-content-in: content-in var(--motion-duration-normal) var(--motion-ease-out);
+  --animate-pop-in: pop-in var(--motion-duration-fast) var(--motion-ease-out);
+  --animate-toast-in: toast-in var(--motion-duration-slow) var(--motion-ease-spring);
+  --animate-node-pulse: node-pulse 2.4s var(--motion-ease-out) infinite;
+}
+
+/* 字体层级：页面只用这些角色，不直接拼字号字重。表格见 docs/design/tokens.md 第 4 节 */
+@utility type-display {
+  font-family: var(--font-display);
+  font-size: var(--font-size-4xl);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-display);
+}
+@utility type-headline {
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-display);
+}
+@utility type-title {
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-snug);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+}
+@utility type-body {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  font-weight: var(--font-weight-regular);
+}
+@utility type-label {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  font-weight: var(--font-weight-medium);
+}
+@utility type-caption {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+  color: var(--color-text-tertiary);
+}
+@utility type-overline {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2xs);
+  line-height: var(--line-height-snug);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+@utility type-code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  font-feature-settings: "calt" 0, "zero" 1;
+}
+@utility type-metric {
+  font-family: var(--font-display);
+  font-size: var(--font-size-3xl);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 动效时长工具类：duration-fast 等，统一走时长变量，减少动效时自动变 0 */
+@utility duration-instant { transition-duration: var(--motion-duration-instant); }
+@utility duration-fast { transition-duration: var(--motion-duration-fast); }
+@utility duration-normal { transition-duration: var(--motion-duration-normal); }
+@utility duration-slow { transition-duration: var(--motion-duration-slow); }
+
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes content-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes node-pulse {
+  0% { box-shadow: 0 0 0 0 var(--color-accent-glow); }
+  70% { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
