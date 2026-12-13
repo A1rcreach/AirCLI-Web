@@ -1,0 +1,39 @@
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { useCallback } from "react";
+import type { RouteParams, RoutePath, RouteSearch } from "./paths";
+
+export interface NavigateTarget {
+  to: RoutePath;
+  params?: RouteParams;
+  search?: RouteSearch;
+  replace?: boolean;
+}
+
+/** 编程式导航：navigate 与 back。 */
+export function useNavigation() {
+  const navigate = useNavigate();
+  const router = useRouter();
+  const go = useCallback(
+    ({ to, params, search, replace }: NavigateTarget) => navigate({ to, params: params as never, search: search as never, replace }),
+    [navigate],
+  );
+  const back = useCallback(() => router.history.back(), [router]);
+  return { navigate: go, back };
+}
+
+/** 当前路径。 */
+export function useCurrentRoute(): { pathname: string } {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  return { pathname };
+}
+
+/** 当前路径是否落在 path 上（默认前缀匹配）。 */
+export function useIsActive(path: RoutePath, { exact = false }: { exact?: boolean } = {}): boolean {
+  const { pathname } = useCurrentRoute();
+  return isPathActive(pathname, path, exact);
+}
+
+export function isPathActive(pathname: string, path: string, exact: boolean): boolean {
+  if (exact) return pathname === path;
+  return pathname === path || pathname.startsWith(path + "/");
+}

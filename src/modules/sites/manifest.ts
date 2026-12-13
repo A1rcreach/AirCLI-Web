@@ -1,11 +1,11 @@
 import { Waypoints } from "lucide-react";
 import type { ModuleManifest } from "../module-manifest";
 
-export const gatewayModule: ModuleManifest = {
-  id: "gateway",
-  path: "/gateway",
-  titleKey: "module.gateway",
-  descriptionKey: "module.gateway.desc",
+export const sitesModule: ModuleManifest = {
+  id: "sites",
+  path: "/sites",
+  titleKey: "module.sites",
+  descriptionKey: "module.sites.desc",
   icon: Waypoints,
   group: "edge",
   readPermission: "gateway.status",

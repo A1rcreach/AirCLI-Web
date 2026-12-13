@@ -1,12 +1,13 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { routingVitePlugin } from "./src/routing/vite";
 
 // 构建产物输出到 dist/，由 Go 侧通过 embed 嵌入二进制；Node 只在构建时使用。
-// base 用相对路径，配合 hash 路由，网页挂在 CTL 服务的任意前缀下都无需服务端改写。
+// 浏览器 history 路由，网页只挂在站点根路径，base 固定为 "/"；CTL 对页面路径回退到 index.html（platform.md 第 4 节）。
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  base: "./",
+  plugins: [routingVitePlugin(), react(), tailwindcss()],
+  base: "/",
   build: {
     outDir: "dist",
     emptyOutDir: true,

@@ -1,4 +1,3 @@
-import { useLocation } from "react-router";
 import { DropdownMenu } from "radix-ui";
 import { Search, PanelRight, Menu, Moon, Sun, Sparkles, Languages, Check } from "lucide-react";
 import type { ReactNode } from "react";
@@ -10,6 +9,7 @@ import { findModuleByPath } from "../modules/registry";
 import { Kbd } from "../components/base/Kbd";
 import { Tooltip } from "../components/base/Tooltip";
 import { useShell } from "./shell-context";
+import { useCurrentRoute } from "../routing";
 
 const themeIcons: Record<ThemeName, ReactNode> = {
   dark: <Moon aria-hidden className="size-4" />,
@@ -38,7 +38,7 @@ export function Topbar() {
   const { t, locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
   const { setCommandOpen, inspectorOpen, setInspectorOpen, narrow, setNavOpen } = useShell();
-  const current = findModuleByPath(useLocation().pathname);
+  const current = findModuleByPath(useCurrentRoute().pathname);
 
   return (
     <header className="flex h-full items-center gap-3 border-b border-line-subtle bg-[color-mix(in_oklab,var(--color-bg-page)_70%,transparent)] px-3 backdrop-blur-[var(--blur-md)]">

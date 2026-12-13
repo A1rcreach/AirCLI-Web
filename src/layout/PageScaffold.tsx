@@ -16,7 +16,7 @@ interface PageScaffoldProps {
 /** 页面骨架：页头随内容滚动，内容区居中、限宽；滚动发生在主区的 ScrollRegion 内，而不是 body。 */
 export function PageScaffold({ title, description, eyebrow, actions, hero, regionLabel, children }: PageScaffoldProps) {
   return (
-    <ScrollRegion label={regionLabel}>
+    <ScrollRegion label={regionLabel} id="main-scroll" restorationId="main">
       <div className={clsx("relative", hero && "glow-hero noise")}>
         <div className="mx-auto w-full max-w-(--layout-content-max-width) px-6 pb-16 pt-8 narrow:px-8">
           <header className="relative mb-8 flex flex-wrap items-end justify-between gap-4">

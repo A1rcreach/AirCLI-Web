@@ -1,4 +1,3 @@
-import { NavLink } from "react-router";
 import { clsx } from "clsx";
 import { Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import mark from "../assets/brand/mark.svg";
@@ -10,6 +9,7 @@ import { MODULES, NAV_GROUPS } from "../modules/registry";
 import { Tooltip } from "../components/base/Tooltip";
 import { useShell } from "./shell-context";
 import { ScrollRegion } from "./ScrollRegion";
+import { AppLink } from "../routing";
 
 /** 侧栏导航：品牌、分组导航（独立滚动）、收起按钮。收起时只留图标，名称进提示。 */
 export function Sidebar() {
@@ -43,7 +43,7 @@ export function Sidebar() {
                   const decision = m.readPermission ? decide(session, { permission: m.readPermission, write: false }) : null;
                   const denial = decision && !decision.allowed ? describeDenial(decision.reason, t) : undefined;
                   const link = (
-                    <NavLink
+                    <AppLink
                       to={m.path}
                       aria-label={compact ? label : undefined}
                       aria-description={denial}
@@ -71,7 +71,7 @@ export function Sidebar() {
                           {!compact && denial ? <Lock aria-hidden className="ml-auto size-3 text-fg-disabled" strokeWidth={2} /> : null}
                         </>
                       )}
-                    </NavLink>
+                    </AppLink>
                   );
                   return <li key={m.id}>{compact || denial ? <Tooltip side="right" content={denial ? `${label} · ${denial}` : label}>{link}</Tooltip> : link}</li>;
                 })}

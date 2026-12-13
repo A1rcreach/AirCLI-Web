@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { Locale, MessageKey } from "../i18n/locale";
 import type { Permission } from "../access/model";
+import type { RoutePath } from "../routing";
 
 export type NavGroup = "operate" | "edge" | "security" | "observe" | "system" | "develop";
 
@@ -12,10 +13,11 @@ export interface PlannedSection {
   items: readonly Bilingual[];
 }
 
-/** 每个后端模块对应一个前端模块；注册表是导航、路由、命令面板的唯一来源。 */
+/** 每个后端模块对应一个前端模块；注册表是导航、命令面板、面包屑的元数据来源。 */
 export interface ModuleManifest {
   id: string;
-  path: string;
+  /** 生成的路由树里的路径；路由结构只在 src/routing/routes/ 定义 */
+  path: RoutePath;
   titleKey: MessageKey;
   descriptionKey: MessageKey;
   icon: LucideIcon;

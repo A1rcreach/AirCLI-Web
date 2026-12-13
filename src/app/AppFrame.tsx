@@ -1,5 +1,5 @@
-import { Outlet, useNavigate } from "react-router";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { useNavigation } from "../routing";
 import { useI18n } from "../i18n/i18n-context";
 import { useTheme } from "../theme/theme-context";
 import { THEMES } from "../theme/theme";
@@ -17,7 +17,7 @@ function ShellCommands() {
   const { t, locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
   const { commandOpen, setCommandOpen, inspectorOpen, setInspectorOpen } = useShell();
-  const navigate = useNavigate();
+  const { navigate } = useNavigation();
   const commands = useMemo<Command[]>(
     () => [
       ...MODULES.map((m) => ({
@@ -25,7 +25,7 @@ function ShellCommands() {
         label: t(m.titleKey),
         group: t("command.group.navigate"),
         keywords: [m.id, m.path],
-        run: () => navigate(m.path),
+        run: () => void navigate({ to: m.path }),
       })),
       {
         id: "theme",
@@ -51,12 +51,12 @@ function ShellCommands() {
   );
 }
 
-/** 路由布局：外框只渲染一次，页面切换只替换主区内容。 */
-export function AppFrame() {
+/** 外框布局（由 src/routing/routes/_shell.tsx 装配）：外框只渲染一次，页面切换只替换主区内容。 */
+export function AppFrame({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
     <AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<ShellCommands />} skipLabel={t("shell.skipToContent")}>
-      <Outlet />
+      {children}
     </AppShell>
   );
 }

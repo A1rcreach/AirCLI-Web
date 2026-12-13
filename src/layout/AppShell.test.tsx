@@ -10,8 +10,8 @@ import { Inspector } from "./Inspector";
 import { ScrollRegion } from "./ScrollRegion";
 
 describe("AppShell", () => {
-  it("渲染外框各区域与地标，主区是独立滚动区", () => {
-    renderWithProviders(
+  it("渲染外框各区域与地标，主区是独立滚动区", async () => {
+    await renderWithProviders(
       <AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} inspector={<Inspector />} skipLabel="跳到主内容">
         <ScrollRegion label="内容">正文</ScrollRegion>
       </AppShell>,
@@ -24,13 +24,13 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "跳到主内容" })).toHaveAttribute("href", "#main");
   });
 
-  it("没权限的导航项仍显示并说明原因", () => {
-    renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} skipLabel="跳">x</AppShell>);
+  it("没权限的导航项仍显示并说明原因", async () => {
+    await renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} skipLabel="跳">x</AppShell>);
     expect(screen.getByRole("link", { name: /身份和角色/ })).toHaveAccessibleDescription(/需要权限 identity\.account\.list/);
   });
 
   it("详情面板可通过顶栏开关", async () => {
-    renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} inspector={<Inspector />} skipLabel="跳">x</AppShell>);
+    await renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} inspector={<Inspector />} skipLabel="跳">x</AppShell>);
     expect(screen.queryByRole("region", { name: "详情" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /详情面板/ }));
     expect(screen.getByRole("region", { name: "详情" })).toBeInTheDocument();

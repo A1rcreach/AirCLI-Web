@@ -1,0 +1,9 @@
+/**
+ * 路由层唯一出口。只有 src/routing/ 能引用 TanStack Router；app-shell、组件和功能模块只用这里的接口。
+ * 换路由库只改本目录（实现与 routes/ 下的装配文件）。
+ */
+export type { RoutePath, RouteParams, RouteSearch } from "./paths";
+export { AppLink } from "./AppLink";
+export { useNavigation, useCurrentRoute, useIsActive, isPathActive, type NavigateTarget } from "./navigation";
+export { buildHref } from "./deep-link";
+export { scrollRestorationProps } from "./scroll";

@@ -1,7 +1,11 @@
+import { isPathActive } from "../routing";
 import type { ModuleManifest, NavGroup } from "./module-manifest";
 import { overviewModule } from "./overview/manifest";
 import { servicesModule } from "./services/manifest";
-import { gatewayModule } from "./gateway/manifest";
+import { sitesModule } from "./sites/manifest";
+import { runtimesModule } from "./runtimes/manifest";
+import { pluginsModule } from "./plugins/manifest";
+import { settingsModule } from "./settings/manifest";
 import { certificatesModule } from "./certificates/manifest";
 import { identityModule } from "./identity/manifest";
 import { auditModule } from "./audit/manifest";
@@ -14,12 +18,15 @@ import { showcaseModule } from "./showcase/manifest";
 export const MODULES: readonly ModuleManifest[] = [
   overviewModule,
   servicesModule,
-  gatewayModule,
+  sitesModule,
   certificatesModule,
   identityModule,
   auditModule,
   notificationsModule,
   monitoringModule,
+  runtimesModule,
+  pluginsModule,
+  settingsModule,
   systemModule,
   showcaseModule,
 ];
@@ -31,5 +38,5 @@ export function modulesInGroup(group: NavGroup): readonly ModuleManifest[] {
 }
 
 export function findModuleByPath(pathname: string): ModuleManifest | undefined {
-  return MODULES.find((m) => pathname === m.path || pathname.startsWith(m.path + "/"));
+  return MODULES.find((m) => isPathActive(pathname, m.path, false));
 }

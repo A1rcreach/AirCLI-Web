@@ -65,16 +65,18 @@
 
 ```
 src/routing/
-  index.ts             唯一出口：下面这些类型、Hook 和组件，不再导出别的
-  paths.ts             RoutePath：生成路由树里所有路径的联合类型；RouteParams<P>、RouteSearch<P>
-  RouterHost.tsx       创建路由器（浏览器 history）并挂载；只在 main.tsx 用
-  AppLink.tsx          <AppLink to params search>：受类型检查的链接，带当前项状态（aria-current）
-  navigation.ts        useNavigation()：navigate({ to, params, search, replace })、back()
-  current-route.ts     useCurrentRoute()：当前路径、参数、匹配链；useIsActive(path, { exact })
-  search.ts            useSearchState(path)：读当前路由的搜索参数，set / patch / reset 写回 URL
+  index.ts             唯一出口：RoutePath、RouteParams、RouteSearch、AppLink、useNavigation、useCurrentRoute、useIsActive、isPathActive、buildHref、scrollRestorationProps
+  paths.ts             RoutePath：生成路由树里所有可跳转路径（FileRoutesByTo 的键）的联合类型
+  RouterHost.tsx       创建路由器（浏览器 history，scrollRestoration）并挂载；只在 main.tsx 用
+  AppLink.tsx          <AppLink to params search exact>：受类型检查的链接，当前项带 aria-current="page"
+  navigation.ts        useNavigation()：navigate({ to, params, search, replace })、back()；useCurrentRoute()；useIsActive(path, { exact })
   deep-link.ts         buildHref({ to, params, search })：纯函数，生成深链（CLI、通知、审计详情用同一个格式）
-  guards.ts            模块读权限 → 路由守卫：无权时不跳转，渲染该模块的原因说明页
-  routes/              文件式路由（TanStack 约定；$ 为参数，_ 前缀为无路径布局），routeTree.gen.ts 由插件生成
+  scroll.ts            scrollRestorationProps(id)：ScrollRegion 的 restorationId 转成路由器认识的属性
+  testing.tsx          createTestRouterElement：测试用内存 history 路由器（只给 src/testing 用）
+  vite.ts              routingVitePlugin()：文件式路由插件配置；vite.config.ts 只经这里接入
+  boundary.test.ts     架构测试：路由库只在本目录、没有 react-router 依赖、清单路径都在路由树里、lint 反例被拦
+  routes/              文件式路由（TanStack 约定；$ 为参数，_shell 为无路径布局）；routeTree.gen.ts 由插件生成并提交
+  （guards.ts 随权限消费模块审阅后再加；search.ts 随第一个带搜索参数的业务页加）
 ```
 
 - 定义路由：路由结构的唯一来源是 `src/routing/routes/`。路由文件只做装配：从功能模块引入页面组件和搜索参数解析函数，接上 TanStack 的 `createFileRoute`。

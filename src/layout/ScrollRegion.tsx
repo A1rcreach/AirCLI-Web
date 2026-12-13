@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
 import { clsx } from "clsx";
+import { scrollRestorationProps } from "../routing";
 
 interface ScrollRegionProps extends HTMLAttributes<HTMLDivElement> {
   /** 给了 label，区域就是可聚焦的 landmark（role=region），键盘可直接滚动 */
   label?: string;
   axis?: "y" | "x" | "both";
+  /** 路由器按此 id 缓存并恢复滚动位置（列表类区域保持原位） */
+  restorationId?: string;
 }
 
 /**
@@ -12,7 +15,7 @@ interface ScrollRegionProps extends HTMLAttributes<HTMLDivElement> {
  * min-h-0 + overflow-auto 防止被内容撑开；overscroll-contain 防止滚动链传到外层；
  * scrollbar-gutter: stable 防止滚动条出现时内容跳动；顶部/底部有渐隐边，提示还有内容。
  */
-export function ScrollRegion({ label, axis = "y", className, children, ...rest }: ScrollRegionProps) {
+export function ScrollRegion({ label, axis = "y", restorationId, className, children, ...rest }: ScrollRegionProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ top: true, bottom: true });
 
@@ -42,6 +45,7 @@ export function ScrollRegion({ label, axis = "y", className, children, ...rest }
         aria-label={label}
         tabIndex={label ? 0 : undefined}
         data-scroll-region=""
+        {...scrollRestorationProps(restorationId)}
         data-at-top={edges.top}
         data-at-bottom={edges.bottom}
         onScroll={measure}
