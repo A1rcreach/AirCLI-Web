@@ -4,6 +4,8 @@ export interface Command {
   group: string;
   keywords?: readonly string[];
   run: () => void;
+  /** 有值时条目仍列出但不可执行，选中（悬停或键盘移到）时显示原因 */
+  disabledReason?: string;
 }
 
 /** 纯函数：按标签和关键字做不区分大小写的子序列匹配，前缀命中排在前面。 */

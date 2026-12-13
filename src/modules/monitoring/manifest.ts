@@ -8,7 +8,7 @@ export const monitoringModule: ModuleManifest = {
   descriptionKey: "module.monitoring.desc",
   icon: Activity,
   group: "observe",
-  readPermission: "monitor.items",
+  requires: "monitor.items",
   sections: [
     { title: { "zh-CN": "受管根目录", en: "Managed root" }, items: [{ "zh-CN": "已登记 / 未登记的条目", en: "Registered and unregistered entries" }, { "zh-CN": "外部路径依赖", en: "External path dependencies" }] },
     { title: { "zh-CN": "发现", en: "Findings" }, items: [{ "zh-CN": "每次扫描的发现，按严重程度列出", en: "Findings of each scan, by severity" }] },

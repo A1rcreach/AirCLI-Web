@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { Locale, MessageKey } from "../i18n/locale";
-import type { Permission } from "../access/model";
+import type { OpName } from "../access";
 import type { RoutePath } from "../routing";
 
 export type NavGroup = "operate" | "edge" | "security" | "observe" | "system" | "develop";
@@ -22,7 +22,7 @@ export interface ModuleManifest {
   descriptionKey: MessageKey;
   icon: LucideIcon;
   group: NavGroup;
-  /** 进入页面需要的读权限；没有时导航项仍显示，但标注原因 */
-  readPermission?: Permission;
+  /** 进入页面需要的读 op；null 表示人人可进（个人页）。无权时导航项仍显示并标注原因，直达显示无权页 */
+  requires: OpName | null;
   sections: readonly PlannedSection[];
 }

@@ -8,7 +8,7 @@ export const servicesModule: ModuleManifest = {
   descriptionKey: "module.services.desc",
   icon: Boxes,
   group: "operate",
-  readPermission: "service.list",
+  requires: "service.list",
   sections: [
     { title: { "zh-CN": "服务列表", en: "Service list" }, items: [{ "zh-CN": "名称、类型（原生收编 / 内置）、状态、开机启用", en: "Name, kind (adopted / built-in), state, enabled" }, { "zh-CN": "筛选：状态、类型、标签", en: "Filters: state, kind, tags" }] },
     { title: { "zh-CN": "服务详情", en: "Service detail" }, items: [{ "zh-CN": "unit 来源：厂商原件 + drop-in，或 airctl 底座 unit", en: "Unit origin: vendor unit + drop-in, or airctl base unit" }, { "zh-CN": "50-airctl.conf 内容与差异", en: "50-airctl.conf content and diff" }, { "zh-CN": "最近日志（独立滚动）", en: "Recent logs (own scroll)" }] },

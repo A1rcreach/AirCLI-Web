@@ -1,0 +1,103 @@
+import { describe, expect, it, vi } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { evaluate } from "./model";
+import { AccessStore } from "./store";
+import { createTestFactSource, verdict } from "./testing";
+import { createCtlTransport, CtlError } from "../ctl";
+import { createCtlFactSource } from "./ctl-source";
+
+const ctx = { online: true, webReadOnly: false };
+
+describe("evaluate 判定顺序", () => {
+  it("未连接只挡写，读照常可用", () => {
+    expect(evaluate(verdict(true, "read"), { ...ctx, online: false }).state).toBe("available");
+    expect(evaluate(verdict(true, "write"), { ...ctx, online: false })).toEqual({ state: "unavailable", cause: { kind: "offline" } });
+  });
+  it("只读模式只挡写，且先于策略", () => {
+    expect(evaluate(verdict(false, "write"), { ...ctx, webReadOnly: true })).toEqual({ state: "unavailable", cause: { kind: "read-only" } });
+    expect(evaluate(verdict(true, "read"), { ...ctx, webReadOnly: true }).state).toBe("available");
+  });
+  it("策略拒绝带原因码；允许时带确认档位", () => {
+    expect(evaluate(verdict(false, "read", "none", "class-admin-only"), ctx)).toEqual({ state: "unavailable", cause: { kind: "policy", code: "class-admin-only" } });
+    expect(evaluate(verdict(true, "write", "hold"), ctx)).toEqual({ state: "available", confirm: "hold", effect: "write" });
+    expect(evaluate(undefined, ctx).state).toBe("pending");
+  });
+});
+
+describe("AccessStore", () => {
+  it("快照前待定；未知 op 拒绝为 unknown-op；更高修订号触发重取并清资源缓存", async () => {
+    const source = createTestFactSource({ ops: { "service.list": verdict(true) } });
+    const store = new AccessStore(source);
+    expect(store.availability({ op: "service.list" }).state).toBe("pending");
+    await store.refresh();
+    expect(store.availability({ op: "service.list" }).state).toBe("available");
+    expect(store.availability({ op: "nope" })).toEqual({ state: "unavailable", cause: { kind: "policy", code: "unknown-op" } });
+    source.replace({ revision: 2, ops: new Map([["service.list", verdict(false)]]) });
+    source.emit({ revision: 2, online: true });
+    await vi.waitFor(() => expect(store.availability({ op: "service.list" }).state).toBe("unavailable"));
+  });
+  it("资源级裁决走 policy.check 并缓存", async () => {
+    const source = createTestFactSource({ ops: { "service.restart@nginx.service": verdict(true, "write", "click") } });
+    const store = new AccessStore(source);
+    await store.refresh();
+    expect(store.availability({ op: "service.restart", resource: "nginx.service" }).state).toBe("pending");
+    await vi.waitFor(() => expect(store.availability({ op: "service.restart", resource: "nginx.service" })).toEqual({ state: "available", confirm: "click", effect: "write" }));
+    store.availability({ op: "service.restart", resource: "nginx.service" });
+    expect(source.checks).toHaveLength(1);
+  });
+  it("断开连接只影响写", async () => {
+    const source = createTestFactSource({ ops: { a: verdict(true, "read"), b: verdict(true, "write") } });
+    const store = new AccessStore(source);
+    await store.refresh();
+    source.emit({ revision: null, online: false });
+    expect(store.availability({ op: "a" }).state).toBe("available");
+    expect(store.availability({ op: "b" }).state).toBe("unavailable");
+  });
+});
+
+describe("CTL 传输与事实来源", () => {
+  it("请求头、确认令牌、信封与修订号广播", async () => {
+    const calls: [string, RequestInit][] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push([url, init]);
+      return new Response(JSON.stringify({ result: { authz_revision: 7, subject: { account: "zhu", roles: ["member"] }, web_read_only: true, ops: { "service.list": { allow: true, effect: "read", confirm: "none" } } }, authz_revision: 7 }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const transport = createCtlTransport({ fetchImpl });
+    const seen: (number | null)[] = [];
+    transport.onResponse((m) => seen.push(m.authzRevision));
+    const snap = await createCtlFactSource(transport).snapshot();
+    expect(calls[0]?.[0]).toBe("/api/op/policy.capabilities");
+    expect((calls[0]?.[1].headers as Record<string, string>)["X-AirCreach-Request"]).toBe("1");
+    expect(snap.revision).toBe(7);
+    expect(snap.webReadOnly).toBe(true);
+    expect(seen).toEqual([7]);
+    await transport.call("service.restart", {}, { confirm: "hold" });
+    expect((calls[1]?.[1].headers as Record<string, string>)["X-AirCreach-Confirm"]).toBe("hold:service.restart");
+  });
+  it("错误体转成 CtlError，网络错误视为离线", async () => {
+    const t1 = createCtlTransport({ fetchImpl: (async () => new Response(JSON.stringify({ error: { message: "denied", request_id: "r1" } }), { status: 403 })) as unknown as typeof fetch });
+    await expect(t1.call("x")).rejects.toMatchObject({ status: 403, message: "denied", requestId: "r1" });
+    const t2 = createCtlTransport({ fetchImpl: (async () => { throw new TypeError("network"); }) as unknown as typeof fetch });
+    const err = await t2.call("x").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CtlError);
+    expect((err as CtlError).offline).toBe(true);
+  });
+});
+
+describe("架构", () => {
+  const src = join(import.meta.dirname, "..");
+  const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+  const runtime = walk(src).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !relative(src, f).startsWith("testing/"));
+  it("运行时代码不引用权限测试替身", () => {
+    expect(runtime.filter((f) => /access\/testing/.test(readFileSync(f, "utf8"))).map((f) => relative(src, f))).toEqual([]);
+  });
+  it("access 之外只经 access/index 引用", () => {
+    const bad = runtime.filter((f) => !relative(src, f).startsWith("access/")).filter((f) => /from\s+["'][^"']*access\/(?!index)[^"']+["']/.test(readFileSync(f, "utf8")));
+    expect(bad.map((f) => relative(src, f))).toEqual([]);
+  });
+  it("只有传输层直接请求 /api/op", () => {
+    const bad = runtime.filter((f) => !relative(src, f).startsWith("ctl/")).filter((f) => /\/api\/op/.test(readFileSync(f, "utf8")));
+    expect(bad.map((f) => relative(src, f))).toEqual([]);
+  });
+});

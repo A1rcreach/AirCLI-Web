@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/i18n-context";
-import { useDecision } from "../../access/access-context";
-import { describeDenial } from "../../access/denial-message";
-import type { Action } from "../../access/model";
+import { describeCause, useAvailability, type OpName } from "../../access";
 import { Button } from "../base/Button";
 import { ConfirmButton } from "../base/ConfirmButton";
 import { HoldToConfirmButton } from "../base/HoldToConfirmButton";
@@ -10,9 +8,9 @@ import type { ButtonVariant } from "../base/button-styles";
 import { useSettingValue } from "../../settings";
 
 interface ActionButtonProps {
-  action: Action;
-  /** none：只读或无副作用；confirm：普通写，点击 + 确认气泡；hold：高危，按住确认 */
-  confirm: "none" | "confirm" | "hold";
+  /** 要执行的 op；确认档位来自后端操作表 Spec.Confirm（经权限快照下发），业务页不再自定 */
+  op: OpName;
+  resource?: string;
   question?: ReactNode;
   onRun: () => void;
   icon?: ReactNode;
@@ -21,22 +19,23 @@ interface ActionButtonProps {
 }
 
 /**
- * 业务操作按钮：把“权限判定 → 不可用原因 → 确认档位”串成一个组件，业务页只声明操作。
- * 没权限时按钮仍显示，原因写在提示和 aria-describedby 里。
+ * 业务操作按钮：可用性 → 不可用原因 → 确认档位，业务页只声明 op。
+ * 不可用时按钮仍显示，原因写在提示和 aria-describedby 里；权限待定时按钮不可点但不报原因。
  */
-export function ActionButton({ action, confirm, question, onRun, icon, variant = "secondary", children }: ActionButtonProps) {
+export function ActionButton({ op, resource, question, onRun, icon, variant = "secondary", children }: ActionButtonProps) {
   const { t } = useI18n();
-  const decision = useDecision(action);
+  const a = useAvailability(op, resource);
   const holdMs = useSettingValue("ui.confirm_hold_ms", 1200);
-  const reason = decision.allowed ? undefined : describeDenial(decision.reason, t);
-  if (confirm === "hold") {
+  const reason = a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined;
+  const tier = a.state === "available" ? a.confirm : "none";
+  if (tier === "hold") {
     return (
       <HoldToConfirmButton onConfirm={onRun} icon={icon} unavailableReason={reason} holdMs={holdMs}>
         {children}
       </HoldToConfirmButton>
     );
   }
-  if (confirm === "confirm") {
+  if (tier === "click") {
     return (
       <ConfirmButton question={question ?? children} onConfirm={onRun} icon={icon} variant={variant} unavailableReason={reason}>
         {children}

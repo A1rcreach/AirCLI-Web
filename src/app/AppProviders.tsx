@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { I18nProvider } from "../i18n/I18nProvider";
-import { AccessProvider } from "../access/AccessProvider";
+import { AccessProvider, type FactSource } from "../access";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { SettingsProvider, createFakeSettingSource, useSettingValue, type SettingSource } from "../settings";
@@ -17,13 +17,13 @@ function TooltipFromSettings({ children }: { children: ReactNode }) {
  * 全局 Provider 的唯一组合点；测试用同一个组合。
  * 后端 setting.* 落地前，设置数据源默认是内存假数据源（演示用）；CTL 实现就绪后在这里换成它。
  */
-export function AppProviders({ children, theme, locale, settingSource, storage }: { children: ReactNode; theme?: ThemeName; locale?: Locale; settingSource?: SettingSource; storage?: Storage }) {
+export function AppProviders({ children, theme, locale, settingSource, accessSource, storage }: { children: ReactNode; accessSource: FactSource; theme?: ThemeName; locale?: Locale; settingSource?: SettingSource; storage?: Storage }) {
   const [source] = useState(() => settingSource ?? createFakeSettingSource());
   return (
     <SettingsProvider source={source} hints={SETTING_HINTS} storage={storage}>
       <ThemeProvider forced={theme}>
         <I18nProvider forced={locale}>
-          <AccessProvider>
+          <AccessProvider source={accessSource}>
             <TooltipFromSettings>
               <ToastProvider>{children}</ToastProvider>
             </TooltipFromSettings>

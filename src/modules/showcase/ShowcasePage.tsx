@@ -197,8 +197,8 @@ export function ShowcasePage() {
                 按住吊销证书
               </HoldToConfirmButton>
               <Button unavailableReason="需要权限 policy.role.edit。你当前的角色（User + 运维）都没有这项权限。">编辑角色</Button>
-              <ActionButton action={{ permission: "policy.role.edit", write: true, targetLocked: true }} confirm="confirm" onRun={() => undefined}>修改 admin</ActionButton>
-              <ActionButton action={{ permission: "service.restart", write: true }} confirm="confirm" question="重启 nginx.service？" onRun={() => notify({ title: "已重启 nginx.service", tone: "success" })}>
+              <ActionButton op="policy.role.edit" resource="admin" onRun={() => undefined}>修改 admin</ActionButton>
+              <ActionButton op="service.restart" resource="nginx.service" question="重启 nginx.service？" onRun={() => notify({ title: "已重启 nginx.service", tone: "success" })}>
                 重启 nginx（有权限）
               </ActionButton>
             </div>

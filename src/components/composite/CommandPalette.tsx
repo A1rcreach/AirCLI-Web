@@ -28,7 +28,7 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
     setActive(0);
   };
   const run = (command: Command | undefined) => {
-    if (!command) return;
+    if (!command || command.disabledReason) return;
     close();
     command.run();
   };
@@ -82,12 +82,15 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
                     id={`${listId}-${command.id}`}
                     role="option"
                     aria-selected={index === current}
+                    aria-disabled={command.disabledReason ? true : undefined}
+                    aria-description={command.disabledReason}
                     onMouseMove={() => setActive(index)}
                     onClick={() => run(command)}
-                    className={clsx("flex h-9 cursor-default items-center gap-3 rounded-md px-3 text-sm", index === current ? "bg-selected text-fg" : "text-fg-secondary")}
+                    className={clsx("flex h-9 cursor-default items-center gap-3 rounded-md px-3 text-sm", index === current ? "bg-selected text-fg" : "text-fg-secondary", command.disabledReason && "text-fg-disabled")}
                   >
                     <span className="flex-1 truncate">{command.label}</span>
-                    {index === current ? <CornerDownLeft aria-hidden className="size-3.5 text-accent-fg" /> : null}
+                    {command.disabledReason && index === current ? <span className="max-w-[60%] truncate text-xs text-fg-tertiary">{command.disabledReason}</span> : null}
+                    {index === current && !command.disabledReason ? <CornerDownLeft aria-hidden className="size-3.5 text-accent-fg" /> : null}
                   </div>
                 </li>
               );

@@ -1,65 +1,68 @@
-/**
- * 权限模型在前端的投影。真实判定在 CTL 服务；这里只用于界面呈现“可用 / 不可用及原因”。
- * 网页与 CLI 地位相同：权限跟账号走，不跟入口走。唯一的入口差异是“只读模式”，它只对网页生效。
- */
-export type Permission = string;
+import type { ConfirmTier } from "../ctl";
 
-export type RoleKind = "admin" | "default" | "custom";
+/** op 名（与后端契约一致的字符串）；未知 op 由后端答 unknown-op */
+export type OpName = string;
 
-export interface Role {
-  id: string;
-  name: string;
-  kind: RoleKind;
-  /** admin 锁死；默认角色可改可重置；自定义角色自由 */
-  locked: boolean;
-  /** 默认角色的当前版本号，如 "member@v3"；出厂版本为 factory-v1 */
-  version?: string;
-  permissions: readonly Permission[];
+export type Effect = "read" | "write";
+
+/** 后端 PolicyDecision 的拒绝原因码 */
+export type ReasonCode =
+  | "unknown-op" | "class-link-only" | "no-account" | "not-owner" | "no-role" | "not-listed" | "class-admin-only"
+  | "no-service-facts" | "selector-mismatch" | "no-rule" | "account-disabled" | "account-gone" | "unreadable";
+
+/** 单个 op 的服务端裁决（policy.capabilities / policy.check 的条目） */
+export interface Verdict {
+  allow: boolean;
+  reasonCode: ReasonCode | null;
+  effect: Effect;
+  confirm: ConfirmTier;
 }
 
-export interface Session {
+/** 一次授权快照：同一 authz_revision 下的全部事实 */
+export interface Snapshot {
+  revision: number;
   account: string;
-  roles: readonly Role[];
-  /** web.read_only：只影响网页 */
+  roles: readonly string[];
   webReadOnly: boolean;
-  connected: boolean;
+  ops: ReadonlyMap<OpName, Verdict>;
 }
 
-export interface Action {
-  permission: Permission;
-  /** 写操作受只读模式约束 */
-  write: boolean;
-  /** 目标是否为锁定对象（例如修改 admin 角色） */
-  targetLocked?: boolean;
+export interface Need {
+  op: OpName;
+  /** 资源名（如 nginx.service）；有资源时走 policy.check */
+  resource?: string;
 }
 
-export type DenialReason =
-  | { kind: "offline" }
-  | { kind: "read-only" }
-  | { kind: "locked" }
-  | { kind: "missing-permission"; permission: Permission; roles: readonly string[] };
-
-export type Decision =
-  | { allowed: true; grantedBy: readonly string[] }
-  | { allowed: false; reason: DenialReason };
-
-/** 多角色权限取并集；admin 拥有全部权限。判定顺序：连接 → 锁定 → 只读 → 权限。 */
-export function decide(session: Session, action: Action): Decision {
-  if (!session.connected) return { allowed: false, reason: { kind: "offline" } };
-  if (action.targetLocked) return { allowed: false, reason: { kind: "locked" } };
-  if (action.write && session.webReadOnly) return { allowed: false, reason: { kind: "read-only" } };
-  const grantedBy = session.roles
-    .filter((role) => role.kind === "admin" || role.permissions.includes(action.permission))
-    .map((role) => role.name);
-  if (grantedBy.length > 0) return { allowed: true, grantedBy };
-  return {
-    allowed: false,
-    reason: { kind: "missing-permission", permission: action.permission, roles: session.roles.map((r) => r.name) },
-  };
+export interface Explanation {
+  allow: boolean;
+  rule: string;
+  reason: string;
+  reasonCode: string;
+  roles: readonly string[];
 }
 
-/** 并集后的有效权限集合（admin 用 "*" 表示全部） */
-export function effectivePermissions(roles: readonly Role[]): ReadonlySet<Permission> {
-  if (roles.some((r) => r.kind === "admin")) return new Set(["*"]);
-  return new Set(roles.flatMap((r) => r.permissions));
+/** 事实来源：唯一实现调用 CTL；测试用替身 */
+export interface FactSource {
+  snapshot(): Promise<Snapshot>;
+  check(needs: readonly Need[]): Promise<{ revision: number; verdicts: readonly Verdict[] }>;
+  explain(need: Need): Promise<Explanation>;
+  /** 后端返回的 authz_revision 或连接状态变化时回调 */
+  watch(listener: (meta: { revision: number | null; online: boolean }) => void): () => void;
+}
+
+/** 不可用的原因：判定顺序 未连接（只挡写）→ 只读模式（只挡写）→ 策略 */
+export type Cause = { kind: "offline" } | { kind: "read-only" } | { kind: "policy"; code: ReasonCode | null };
+
+export type Availability =
+  | { state: "available"; confirm: ConfirmTier; effect: Effect }
+  | { state: "pending" }
+  | { state: "unavailable"; cause: Cause };
+
+/** 纯函数判定：未连接只挡写（读用最后快照显示），只读模式只挡写，其余以服务端裁决为准；没有裁决视为待定。 */
+export function evaluate(verdict: Verdict | undefined, ctx: { online: boolean; webReadOnly: boolean }): Availability {
+  if (!verdict) return { state: "pending" };
+  if (verdict.effect === "write" && !ctx.online) return { state: "unavailable", cause: { kind: "offline" } };
+  if (verdict.effect === "write" && ctx.webReadOnly) return { state: "unavailable", cause: { kind: "read-only" } };
+  if (!verdict.allow) return { state: "unavailable", cause: { kind: "policy", code: verdict.reasonCode } };
+  return { state: "available", confirm: verdict.confirm, effect: verdict.effect };
 }

@@ -1,9 +1,10 @@
 import { useMemo, type ReactNode } from "react";
-import { useNavigation } from "../routing";
+import { useCurrentRoute, useNavigation } from "../routing";
+import { describeCause, ModuleGate, useAccessState, useAccessStore } from "../access";
 import { useI18n } from "../i18n/i18n-context";
 import { useTheme } from "../theme/theme-context";
 import { THEMES } from "../theme/theme";
-import { MODULES } from "../modules/registry";
+import { findModuleByPath, MODULES } from "../modules/registry";
 import { AppShell } from "../layout/AppShell";
 import { Sidebar } from "../layout/Sidebar";
 import { Topbar } from "../layout/Topbar";
@@ -18,14 +19,22 @@ function ShellCommands() {
   const { theme, setTheme } = useTheme();
   const { commandOpen, setCommandOpen, inspectorOpen, setInspectorOpen } = useShell();
   const { navigate } = useNavigation();
-  const commands = useMemo<Command[]>(
-    () => [
+  const access = useAccessStore();
+  const accessState = useAccessState();
+  const commands = useMemo<Command[]>(() => {
+    const navDenial = (op: string | null) => {
+      if (op === null) return undefined;
+      const a = access.availability({ op });
+      return a.state === "unavailable" ? describeCause(a.cause, t) : undefined;
+    };
+    return [
       ...MODULES.map((m) => ({
         id: `go-${m.id}`,
         label: t(m.titleKey),
         group: t("command.group.navigate"),
         keywords: [m.id, m.path],
         run: () => void navigate({ to: m.path }),
+        disabledReason: navDenial(m.requires),
       })),
       {
         id: "theme",
@@ -36,9 +45,9 @@ function ShellCommands() {
       },
       { id: "locale", label: t("command.toggleLanguage"), group: t("command.group.actions"), keywords: ["language", "lang"], run: () => setLocale(locale === "zh-CN" ? "en" : "zh-CN") },
       { id: "inspector", label: t("command.toggleInspector"), group: t("command.group.actions"), keywords: ["inspector", "panel"], run: () => setInspectorOpen(!inspectorOpen) },
-    ],
-    [t, navigate, theme, setTheme, locale, setLocale, inspectorOpen, setInspectorOpen],
-  );
+    ];
+    // accessState 变化时重算导航条目的可用性
+  }, [t, navigate, theme, setTheme, locale, setLocale, inspectorOpen, setInspectorOpen, access, accessState]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <CommandPalette
       open={commandOpen}
@@ -54,9 +63,17 @@ function ShellCommands() {
 /** 外框布局（由 src/routing/routes/_shell.tsx 装配）：外框只渲染一次，页面切换只替换主区内容。 */
 export function AppFrame({ children }: { children: ReactNode }) {
   const { t } = useI18n();
+  const { pathname } = useCurrentRoute();
+  const module = findModuleByPath(pathname);
   return (
     <AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<ShellCommands />} skipLabel={t("shell.skipToContent")}>
-      {children}
+      {module ? (
+        <ModuleGate requires={module.requires} title={t(module.titleKey)}>
+          {children}
+        </ModuleGate>
+      ) : (
+        children
+      )}
     </AppShell>
   );
 }

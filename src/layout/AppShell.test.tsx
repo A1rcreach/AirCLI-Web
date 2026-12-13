@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { createTestFactSource, verdict } from "../access/testing";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../testing/render-with-providers";
 import { AppShell } from "./AppShell";
@@ -24,9 +25,15 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "跳到主内容" })).toHaveAttribute("href", "#main");
   });
 
-  it("没权限的导航项仍显示并说明原因", async () => {
-    await renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} skipLabel="跳">x</AppShell>);
-    expect(screen.getByRole("link", { name: /身份和角色/ })).toHaveAccessibleDescription(/需要权限 identity\.account\.list/);
+  it("Q6：无权导航项仍显示、可聚焦、aria-disabled、不是链接、悬停或聚焦给原因、无锁图标", async () => {
+    const accessSource = createTestFactSource({ ops: { "system.status": verdict(true), "identity.account.list": verdict(false, "read", "none", "class-admin-only") } });
+    await renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} skipLabel="跳">x</AppShell>, { accessSource });
+    await waitFor(() => expect(screen.getByRole("link", { name: "身份和角色" })).toHaveAttribute("aria-disabled", "true"));
+    const item = screen.getByRole("link", { name: "身份和角色" });
+    expect(item).not.toHaveAttribute("href");
+    expect(item).toHaveAttribute("tabindex", "0");
+    expect(item).toHaveAccessibleDescription("只有管理员可以执行。");
+    expect(document.querySelector("nav .lucide-lock")).toBeNull();
   });
 
   it("详情面板可通过顶栏开关", async () => {
