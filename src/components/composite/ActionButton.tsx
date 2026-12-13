@@ -4,6 +4,7 @@ import { describeCause, useAvailability, type OpName } from "../../access";
 import { Button } from "../base/Button";
 import { ConfirmButton } from "../base/ConfirmButton";
 import { HoldToConfirmButton } from "../base/HoldToConfirmButton";
+import { TypeToConfirmButton } from "../base/TypeToConfirmButton";
 import type { ButtonVariant } from "../base/button-styles";
 import { useSettingValue } from "../../settings";
 
@@ -20,14 +21,23 @@ interface ActionButtonProps {
 
 /**
  * 业务操作按钮：可用性 → 不可用原因 → 确认档位，业务页只声明 op。
+ * 高危档按用户的 ui.confirm_method 选按住或输入操作名。
  * 不可用时按钮仍显示，原因写在提示和 aria-describedby 里；权限待定时按钮不可点但不报原因。
  */
 export function ActionButton({ op, resource, question, onRun, icon, variant = "secondary", children }: ActionButtonProps) {
   const { t } = useI18n();
   const a = useAvailability(op, resource);
   const holdMs = useSettingValue("ui.confirm_hold_ms", 1200);
+  const method = useSettingValue<string>("ui.confirm_method", "hold");
   const reason = a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined;
   const tier = a.state === "available" ? a.confirm : "none";
+  if (tier === "hold" && method === "type") {
+    return (
+      <TypeToConfirmButton phrase={op} onConfirm={onRun} icon={icon} unavailableReason={reason}>
+        {children}
+      </TypeToConfirmButton>
+    );
+  }
   if (tier === "hold") {
     return (
       <HoldToConfirmButton onConfirm={onRun} icon={icon} unavailableReason={reason} holdMs={holdMs}>

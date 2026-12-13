@@ -6,7 +6,7 @@ type Row = [key: SettingKey, scope: "user" | "system", kind: SettingDesc["kind"]
 
 // 与 platform.md 第 6.6 节键名表一致：后端 setting.catalog 落地前的演示与测试数据。flags：s 安全相关、l 可锁定、f 可设下限、p Public
 const ROWS: readonly Row[] = [
-  ["ui.theme", "user", "enum", "dark", { values: ["system", "dark", "light", "glass"] }, "appearance", 10, "", "主题", "Theme", "跟随系统时按系统明暗切换深色或浅色。", "System follows the OS light or dark preference."],
+  ["ui.theme", "user", "enum", "dark", { values: ["dark", "light", "glass"] }, "appearance", 10, "", "主题", "Theme", "玻璃主题在浏览器不支持背景模糊或系统要求减少透明度时退化为实色。", "Glass falls back to solid surfaces without backdrop blur or with reduced transparency."],
   ["ui.density", "user", "enum", "comfortable", { values: ["comfortable", "compact"] }, "appearance", 20, "", "密度", "Density", "紧凑模式缩小行高与间距，适合长列表。", "Compact reduces row height and spacing for long lists."],
   ["ui.font_scale", "user", "int", 100, { min: 90, max: 125, step: 5 }, "appearance", 30, "", "字号", "Font size", "按比例缩放界面文字，外框尺寸不变。", "Scales text; the frame keeps its size."],
   ["ui.motion", "user", "enum", "system", { values: ["system", "reduce"] }, "appearance", 40, "", "动效", "Motion", "减少动效不影响按住确认的时长。", "Reduced motion does not change hold duration."],
@@ -15,6 +15,8 @@ const ROWS: readonly Row[] = [
   ["ui.time_format", "user", "enum", "locale", { values: ["locale", "iso"] }, "locale", 30, "l", "时间格式", "Time format", "ISO 便于与日志、CLI 对照。", "ISO lines up with logs and the CLI."],
   ["ui.time_relative", "user", "bool", true, {}, "locale", 40, "", "相对时间", "Relative time", "列表显示“3 分钟前”，悬停显示绝对时间。", "Lists show “3 min ago”; hover for the exact time."],
   ["ui.byte_unit", "user", "enum", "iec", { values: ["iec", "si"] }, "locale", 50, "", "字节单位", "Byte units", "IEC 为 KiB / MiB，SI 为 kB / MB。", "IEC is KiB / MiB, SI is kB / MB."],
+  ["ui.confirm_method", "user", "enum", "hold", { values: ["hold", "type"] }, "interaction", 5, "sl", "高危操作确认方式", "Risky action confirmation", "按住确认，或输入操作名确认。与减少动效无关。", "Hold to confirm, or type the operation name. Independent of reduced motion."],
+  ["ui.shortcuts_go_to", "user", "list", [], { maxItems: 50 }, "interaction", 50, "", "两键跳转快捷键", "Go-to shortcuts", "默认没有。每条是按键序列与目标模块，例如 g s → 服务。", "None by default. Each entry maps a key sequence to a module, e.g. g s → Services."],
   ["ui.confirm_hold_ms", "user", "int", 1200, { min: 800, max: 3000, step: 100 }, "interaction", 10, "slf", "按住确认时长", "Hold-to-confirm duration", "高危操作需要按住的时间。它防误触，不是安全边界。", "How long risky actions must be held. It prevents slips; it is not a security boundary."],
   ["ui.tooltip_delay_ms", "user", "int", 300, { min: 0, max: 1500, step: 100 }, "interaction", 20, "", "提示延迟", "Tooltip delay", "", ""],
   ["ui.toast_duration_ms", "user", "int", 5000, { min: 3000, max: 15000, step: 1000 }, "interaction", 30, "", "提示条停留时长", "Toast duration", "危险类提示条不会自动消失。", "Danger toasts never auto-dismiss."],

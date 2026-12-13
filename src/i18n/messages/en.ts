@@ -68,6 +68,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "access.noAccess.title": "No access",
   "access.noAccess.server": "Server explanation",
   "access.pending": "Checking access",
+  "confirm.typePrompt": "Type the operation name to confirm:",
+  "confirm.typeMismatch": "The typed name does not match",
   "status.ctl": "CTL service",
   "status.daemon": "Daemon",
   "status.connected": "Connected",

@@ -1,4 +1,4 @@
-/** 主题：只切换 <html data-theme>，组件代码不感知主题。取值来自配置项 ui.theme（system 跟随系统明暗）。 */
+/** 主题：只切换 <html data-theme>，组件代码不感知主题。取值来自配置项 ui.theme：dark / light / glass。 */
 export const THEMES = ["dark", "light", "glass"] as const;
 export type ThemeName = (typeof THEMES)[number];
 export const DEFAULT_THEME: ThemeName = "dark";
@@ -8,8 +8,7 @@ export function isThemeName(value: unknown): value is ThemeName {
 }
 
 /** ui.theme 的值 → 实际主题。 */
-export function themeFromSetting(value: string, prefersDark: boolean): ThemeName {
-  if (value === "system") return prefersDark ? "dark" : "light";
+export function themeFromSetting(value: string): ThemeName {
   return isThemeName(value) ? value : DEFAULT_THEME;
 }
 

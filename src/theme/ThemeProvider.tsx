@@ -7,8 +7,7 @@ import { ThemeContext } from "./theme-context";
 export function ThemeProvider({ children, forced }: { children: ReactNode; forced?: ThemeName }) {
   const setting = useSettingValue("ui.theme", "dark");
   const setSetting = useSetSetting();
-  const prefersDark = globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
-  const theme = forced ?? themeFromSetting(String(setting), prefersDark);
+  const theme = forced ?? themeFromSetting(String(setting));
 
   useLayoutEffect(() => {
     applyTheme(theme);

@@ -66,6 +66,8 @@ export const zhCN = {
   "access.noAccess.title": "无权查看",
   "access.noAccess.server": "服务端说明",
   "access.pending": "正在确认权限",
+  "confirm.typePrompt": "输入操作名以确认：",
+  "confirm.typeMismatch": "输入的操作名不一致",
   "status.ctl": "CTL 服务",
   "status.daemon": "守护进程",
   "status.connected": "已连接",

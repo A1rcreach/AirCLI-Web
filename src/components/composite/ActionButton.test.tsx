@@ -1,0 +1,37 @@
+import { describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../testing/render-with-providers";
+import { createTestFactSource, verdict } from "../../access/testing";
+import { createFakeSettingSource } from "../../settings";
+import { ActionButton } from "./ActionButton";
+
+describe("ActionButton", () => {
+  it("确认档来自快照：click 档弹确认气泡", async () => {
+    const onRun = vi.fn();
+    await renderWithProviders(<ActionButton op="service.restart" onRun={onRun} question="重启？">重启</ActionButton>, { accessSource: createTestFactSource({ ops: { "service.restart": verdict(true, "write", "click") } }) });
+    await waitFor(() => expect(screen.getByRole("button", { name: "重启" })).not.toHaveAttribute("aria-disabled"));
+    await userEvent.click(screen.getByRole("button", { name: "重启" }));
+    expect(await screen.findByText("重启？")).toBeInTheDocument();
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it("只读模式下写操作不可用并给原因", async () => {
+    await renderWithProviders(<ActionButton op="service.restart" onRun={() => undefined}>重启</ActionButton>, { accessSource: createTestFactSource({ webReadOnly: true, ops: { "service.restart": verdict(true, "write", "click") } }) });
+    await waitFor(() => expect(screen.getByRole("button", { name: /重启/ })).toHaveAccessibleDescription(/只读模式/));
+  });
+
+  it("hold 档在 ui.confirm_method = type 时要求输入操作名", async () => {
+    const onRun = vi.fn();
+    const settingSource = createFakeSettingSource({ values: { "ui.confirm_method": "type" } });
+    await renderWithProviders(<ActionButton op="service.remove" onRun={onRun}>卸载</ActionButton>, { settingSource, accessSource: createTestFactSource({ ops: { "service.remove": verdict(true, "write", "hold") } }) });
+    await waitFor(() => expect(screen.getByRole("button", { name: "卸载" })).not.toHaveAttribute("aria-disabled"));
+    await userEvent.click(screen.getByRole("button", { name: "卸载" }));
+    const input = await screen.findByLabelText(/输入操作名以确认/);
+    await userEvent.type(input, "service.rem");
+    await userEvent.keyboard("{Enter}");
+    expect(onRun).not.toHaveBeenCalled();
+    await userEvent.type(input, "ove{Enter}");
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+});
