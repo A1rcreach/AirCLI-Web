@@ -227,7 +227,7 @@ function Control({ desc, hint, control, value, resolved, disabled, reason, label
       </div>
     );
   } else if (control === "key-sequences") {
-    body = <SequenceListControl value={Array.isArray(value) ? (value as string[]) : []} targets={hint?.sequences?.targets ?? []} reserved={hint?.sequences?.reserved ?? []} disabled={disabled} labelId={labelId} onChange={(next) => onChange([...next])} />;
+    body = <SequenceListControl value={Array.isArray(value) ? (value as string[]) : []} targets={hint?.sequences?.targets ?? []} disabled={disabled} labelId={labelId} onChange={(next) => onChange([...next])} />;
   } else if (control === "checklist") {
     const selected = new Set(Array.isArray(value) ? value : []);
     body = (

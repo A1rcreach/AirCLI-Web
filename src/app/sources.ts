@@ -1,0 +1,31 @@
+import { createCtlTransport } from "../ctl";
+import { createAccessStore, createCtlFactSource, type AccessStore } from "../access";
+import { createCtlSettingSource, type SettingSource } from "../settings";
+import { createCtlFactorySource, type FactorySource } from "../modules/identity/factory";
+import { createCtlPluginSource } from "../modules/plugins/ctl-source";
+import type { PluginSource } from "../modules/plugins/source";
+import { createCtlNotificationSource, type NotificationSource } from "../modules/notifications/source";
+
+/** 应用的全部数据源：只有这一处创建，全部经同一个 CTL 传输层。 */
+export interface AppSources {
+  access: AccessStore;
+  settings: SettingSource;
+  factory: FactorySource;
+  plugins: PluginSource;
+  notifications: NotificationSource;
+}
+
+export function createCtlSources(): AppSources {
+  // 确认头的档位来自权限快照；传输层先建，权限仓库建好后经闭包取到
+  const ref: { access?: AccessStore } = {};
+  const transport = createCtlTransport({ confirmTier: (op) => ref.access?.confirmTier(op) ?? "none" });
+  const access = createAccessStore(createCtlFactSource(transport));
+  ref.access = access;
+  return {
+    access,
+    settings: createCtlSettingSource(transport),
+    factory: createCtlFactorySource(transport),
+    plugins: createCtlPluginSource(transport),
+    notifications: createCtlNotificationSource(transport),
+  };
+}

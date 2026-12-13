@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../testing/render-with-providers";
-import { createFakeSettingSource } from "../../settings";
+import { createTestSettingSource } from "../../settings/testing";
 import { PluginFrame } from "./PluginFrame";
 import { PluginPermissionDialog } from "./PluginPermissionDialog";
-import { createFakePluginSource } from "./fake-source";
+import { createTestPluginSource } from "./testing";
 import { parsePluginsSearch } from "./search";
 
-const plugins = await createFakePluginSource().list();
+const plugins = await createTestPluginSource().list();
 const board = plugins[0];
 const runbook = plugins[1];
-if (!board?.pending || !runbook) throw new Error("fake source changed");
+if (!board?.pending || !runbook) throw new Error("test source changed");
 const pending = board.pending;
 
 describe("PluginFrame", () => {
@@ -22,7 +22,7 @@ describe("PluginFrame", () => {
   it("sandbox 只来自有效权限，全局禁止的类别不出现", async () => {
     const { container } = await renderWithProviders(<PluginFrame plugin={board} />);
     await waitFor(() => expect(container.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts allow-forms"));
-    const off = await renderWithProviders(<PluginFrame plugin={board} />, { settingSource: createFakeSettingSource({ systemValues: { "plugin.allow_forms": false } }) });
+    const off = await renderWithProviders(<PluginFrame plugin={board} />, { settingSource: createTestSettingSource({ systemValues: { "plugin.allow_forms": false } }) });
     await waitFor(() => expect(off.container.querySelectorAll("iframe")[0]?.getAttribute("sandbox")).toBe("allow-scripts"));
     const csp = off.container.querySelector("iframe")?.getAttribute("csp") ?? "";
     expect(csp).toContain("default-src 'none'");
@@ -45,7 +45,7 @@ describe("PluginPermissionDialog", () => {
   });
   it("全局禁止的项不可批准", async () => {
     await renderWithProviders(<PluginPermissionDialog open onOpenChange={() => undefined} current={board.manifest} records={board.records} next={pending} newSigner={false} onSubmit={() => undefined} />, {
-      settingSource: createFakeSettingSource({ systemValues: { "plugin.allow_popups": false } }),
+      settingSource: createTestSettingSource({ systemValues: { "plugin.allow_popups": false } }),
     });
     expect(await screen.findByText(/plugin.allow_popups/)).toBeInTheDocument();
     expect(screen.queryByRole("radiogroup", { name: "sandbox.popups" })).toBeNull();

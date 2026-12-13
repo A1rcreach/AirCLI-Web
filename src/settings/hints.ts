@@ -9,8 +9,8 @@ export interface SettingHint {
   key: SettingKey;
   control?: SettingControl;
   format?: SettingFormat;
-  /** key-sequences 控件的可选目标与已占用的无修饰单键 */
-  sequences?: { targets: readonly SequenceTarget[]; reserved: readonly string[] };
+  /** key-sequences 控件的可选目标 */
+  sequences?: { targets: readonly SequenceTarget[] };
 }
 
 export type HintIndex = ReadonlyMap<SettingKey, SettingHint>;

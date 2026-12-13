@@ -76,7 +76,7 @@ export const zhCN = {
   "settings.sequences.problem.syntax": "按键序列要写 1–3 个字母或数字，用空格分隔，并选目标。",
   "settings.sequences.problem.duplicate": "与另一条的按键序列相同。",
   "settings.sequences.problem.prefix": "与另一条互为前缀，较短的一条会抢先触发。",
-  "settings.sequences.problem.reserved": "这个按键已被其他快捷键占用。",
+  "settings.sequences.problem.taken": "与已登记的快捷键冲突（相同或互为前缀）。",
   "settings.sequences.problem.unknown-target": "目标不存在。",
   "factory.title": "默认角色有新的出厂版本",
   "factory.body": "默认角色 {role} 有新的出厂模板。不会自动应用；请在角色页查看差异后决定是否重置。",

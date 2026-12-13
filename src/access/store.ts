@@ -83,7 +83,16 @@ export class AccessStore {
     return undefined;
   }
 
+  /** 传输层用它给写请求加确认头：档位来自快照里该 op 的 Spec.Confirm */
+  confirmTier(op: string): Verdict["confirm"] {
+    return this.state.snapshot?.ops.get(op)?.confirm ?? "none";
+  }
+
   explain(need: Need) {
     return this.source.explain(need);
   }
+}
+
+export function createAccessStore(source: FactSource): AccessStore {
+  return new AccessStore(source);
 }

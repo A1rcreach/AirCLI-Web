@@ -7,4 +7,4 @@ export { resolveSetting, validateSetting, type Resolved, type SettingOrigin } fr
 export { SettingsProvider } from "./SettingsProvider";
 export { SettingsPanel } from "./SettingsPanel";
 export { useResolvedSetting, useSettingValue, useSetSetting, useSettingsState } from "./settings-context";
-export { createFakeSettingSource, fakeCatalog, type FakeSettingOptions } from "./fake-source";
+export { createCtlSettingSource } from "./ctl-source";

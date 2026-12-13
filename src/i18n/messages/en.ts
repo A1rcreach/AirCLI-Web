@@ -78,7 +78,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "settings.sequences.problem.syntax": "Use 1–3 letters or digits separated by spaces, and pick a destination.",
   "settings.sequences.problem.duplicate": "Same key sequence as another entry.",
   "settings.sequences.problem.prefix": "One sequence is a prefix of another; the shorter one would fire first.",
-  "settings.sequences.problem.reserved": "This key is already used by another shortcut.",
+  "settings.sequences.problem.taken": "Conflicts with a registered shortcut (same or prefix).",
   "settings.sequences.problem.unknown-target": "Unknown destination.",
   "factory.title": "New factory version for a default role",
   "factory.body": "Default role {role} has a new factory template. Nothing is applied automatically; review the diff on the roles page and decide whether to reset.",

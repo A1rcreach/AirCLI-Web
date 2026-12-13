@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
-import { createFakeSettingSource } from "../../settings";
+import { createTestSettingSource } from "../../settings/testing";
 import { ActionButton } from "./ActionButton";
 
 describe("ActionButton", () => {
@@ -23,7 +23,7 @@ describe("ActionButton", () => {
 
   it("hold 档在 ui.confirm_method = type 时要求输入操作名", async () => {
     const onRun = vi.fn();
-    const settingSource = createFakeSettingSource({ values: { "ui.confirm_method": "type" } });
+    const settingSource = createTestSettingSource({ values: { "ui.confirm_method": "type" } });
     await renderWithProviders(<ActionButton op="service.remove" onRun={onRun}>卸载</ActionButton>, { settingSource, accessSource: createTestFactSource({ ops: { "service.remove": verdict(true, "write", "hold") } }) });
     await waitFor(() => expect(screen.getByRole("button", { name: "卸载" })).not.toHaveAttribute("aria-disabled"));
     await userEvent.click(screen.getByRole("button", { name: "卸载" }));

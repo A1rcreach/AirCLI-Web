@@ -9,7 +9,7 @@ const targets = [{ id: "services", titleKey: "module.services" }, { id: "audit",
 describe("两键跳转编辑器", () => {
   it("默认空；有冲突时提示且不保存，冲突消除后保存", async () => {
     const onChange = vi.fn();
-    await renderWithProviders(<SequenceListControl value={["g s=services"]} targets={targets} reserved={[]} disabled={false} labelId="x" onChange={onChange} />);
+    await renderWithProviders(<SequenceListControl value={["g s=services"]} targets={targets} disabled={false} labelId="x" onChange={onChange} />);
     await userEvent.click(screen.getByRole("button", { name: "添加快捷键" }));
     const keys = screen.getAllByLabelText("按键序列");
     await userEvent.type(keys[1] as HTMLElement, "g s");

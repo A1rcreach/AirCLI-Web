@@ -63,7 +63,7 @@ describe("CTL 传输与事实来源", () => {
       calls.push([url, init]);
       return new Response(JSON.stringify({ result: { authz_revision: 7, subject: { account: "zhu", roles: ["member"] }, web_read_only: true, ops: { "service.list": { allow: true, effect: "read", confirm: "none" } } }, authz_revision: 7 }), { status: 200 });
     }) as unknown as typeof fetch;
-    const transport = createCtlTransport({ fetchImpl });
+    const transport = createCtlTransport({ fetchImpl, confirmTier: (op) => (op === "service.restart" ? "hold" : "none") });
     const seen: (number | null)[] = [];
     transport.onResponse((m) => seen.push(m.authzRevision));
     const snap = await createCtlFactSource(transport).snapshot();
@@ -72,7 +72,7 @@ describe("CTL 传输与事实来源", () => {
     expect(snap.revision).toBe(7);
     expect(snap.webReadOnly).toBe(true);
     expect(seen).toEqual([7]);
-    await transport.call("service.restart", {}, { confirm: "hold" });
+    await transport.call("service.restart", {});
     expect((calls[1]?.[1].headers as Record<string, string>)["X-AirCreach-Confirm"]).toBe("hold:service.restart");
   });
   it("错误体转成 CtlError，网络错误视为离线", async () => {

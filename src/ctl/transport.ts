@@ -1,7 +1,7 @@
 /**
  * CTL 传输层：网页调用 CTL 的唯一通道（POST /api/op/<op>）。
  * 解析统一响应信封 {result, authz_revision} / {error}，并把每次响应携带的 authz_revision 广播给订阅者（权限模块据此判断快照是否过期）。
- * 确认档位令牌按 "<tier>:<op>" 写进确认头，档位由调用方从权限快照取得。
+ * 确认档位令牌按 "<tier>:<op>" 写进确认头；档位由创建时注入的 confirmTier 解析（应用里接权限快照），调用方不传。
  */
 export type ConfirmTier = "none" | "click" | "hold";
 
@@ -29,7 +29,6 @@ export class CtlError extends Error {
 }
 
 export interface CtlCallOptions {
-  confirm?: ConfirmTier;
   signal?: AbortSignal;
 }
 
@@ -48,13 +47,14 @@ interface Envelope {
   error?: { message?: string; code?: string; request_id?: string };
 }
 
-export function createCtlTransport({ fetchImpl = (...a: Parameters<typeof fetch>) => fetch(...a), base = "" }: { fetchImpl?: typeof fetch; base?: string } = {}): CtlTransport {
+export function createCtlTransport({ fetchImpl = (...a: Parameters<typeof fetch>) => fetch(...a), base = "", confirmTier = () => "none" }: { fetchImpl?: typeof fetch; base?: string; confirmTier?: (op: string) => ConfirmTier } = {}): CtlTransport {
   const listeners = new Set<(meta: { authzRevision: number | null; online: boolean }) => void>();
   const emit = (authzRevision: number | null, online: boolean) => listeners.forEach((l) => l({ authzRevision, online }));
   return {
     async call<T>(op: string, params: unknown = {}, options: CtlCallOptions = {}) {
       const headers: Record<string, string> = { "Content-Type": "application/json", [REQUEST_HEADER]: "1" };
-      if (options.confirm && options.confirm !== "none") headers[CONFIRM_HEADER] = options.confirm + ":" + op;
+      const tier = confirmTier(op);
+      if (tier !== "none") headers[CONFIRM_HEADER] = tier + ":" + op;
       let res: Response;
       try {
         res = await fetchImpl(base + "/api/op/" + op, { method: "POST", headers, body: JSON.stringify(params), credentials: "same-origin", signal: options.signal });

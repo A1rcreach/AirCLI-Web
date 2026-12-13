@@ -3,16 +3,40 @@ import type { ReactElement } from "react";
 import { AppProviders } from "../app/AppProviders";
 import { createTestRouterElement } from "../routing/testing";
 import type { SettingSource } from "../settings";
-import type { FactSource } from "../access";
+import { createAccessStore, type FactSource } from "../access";
 import type { FactorySource } from "../modules/identity/factory";
+import type { PluginSource } from "../modules/plugins/source";
+import type { NotificationSource } from "../modules/notifications/source";
 import { createTestFactSource, verdict } from "../access/testing";
+import { createTestSettingSource } from "../settings/testing";
+import { createTestPluginSource } from "../modules/plugins/testing";
+import { createTestNotificationSource } from "../modules/notifications/testing";
 import { MODULES } from "../modules/registry";
 
-/** 组件测试统一入口：与线上相同的 Provider 组合，固定中文与深色；路由用内存 history（经 src/routing/testing）。 */
-export async function renderWithProviders(ui: ReactElement, { route = "/", settingSource, accessSource, factorySource }: { route?: string; settingSource?: SettingSource; accessSource?: FactSource; factorySource?: FactorySource } = {}) {
+export interface TestSources {
+  settingSource?: SettingSource;
+  accessSource?: FactSource;
+  factorySource?: FactorySource;
+  pluginSource?: PluginSource;
+  notificationSource?: NotificationSource;
+}
+
+/** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
+export async function renderWithProviders(ui: ReactElement, { route = "/", ...sources }: { route?: string } & TestSources = {}) {
   const routed = await createTestRouterElement(ui, route);
   return render(
-    <AppProviders theme="dark" locale="zh-CN" settingSource={settingSource} accessSource={accessSource ?? allowModules()} factorySource={factorySource ?? NO_FACTORY_UPDATE} storage={memoryStorage()}>
+    <AppProviders
+      theme="dark"
+      locale="zh-CN"
+      storage={memoryStorage()}
+      sources={{
+        access: createAccessStore(sources.accessSource ?? allowModules()),
+        settings: sources.settingSource ?? createTestSettingSource(),
+        factory: sources.factorySource ?? NO_FACTORY_UPDATE,
+        plugins: sources.pluginSource ?? createTestPluginSource(),
+        notifications: sources.notificationSource ?? createTestNotificationSource(),
+      }}
+    >
       {routed}
     </AppProviders>,
   );

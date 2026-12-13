@@ -2,8 +2,8 @@ import type { PluginState } from "./model";
 import { declaredItems, diffPermissions, itemKey } from "./permissions";
 import type { PluginSource } from "./source";
 
-/** 演示与测试用的内存数据源：一个已启用、有待批准新版本的插件，一个被规则停用的插件。 */
-export function createFakePluginSource(): PluginSource {
+/** 测试替身（运行时代码不得引用）：内存数据源：一个已启用、有待批准新版本的插件，一个被规则停用的插件。 */
+export function createTestPluginSource(): PluginSource {
   let plugins: PluginState[] = [
     {
       manifest: { id: "status-board", name: "Status Board", version: "1.4.0", signer: "ed25519:7f3a…c21d", permissions: { "sandbox.forms": { reason: "提交故障反馈表单" }, origins: [{ origin: "https://status.example.com", kinds: ["connect"], reason: "读取外部状态页的 JSON" }] } },
@@ -24,7 +24,6 @@ export function createFakePluginSource(): PluginSource {
   ];
   return {
     list: () => Promise.resolve(plugins),
-    knownSigners: () => Promise.resolve(["ed25519:7f3a…c21d", "ed25519:19be…0a77"]),
     decide: (id, version, decisions) => {
       const p = plugins.find((x) => x.manifest.id === id);
       const next = p?.pending?.version === version ? p.pending : undefined;

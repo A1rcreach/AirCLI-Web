@@ -22,7 +22,7 @@ export function createCtlFactorySource(transport: CtlTransport): FactorySource {
       return p ? { role: p.role, fromDigest: p.from_digest, toDigest: p.to_digest, publishedAt: p.published_at } : null;
     },
     async dismiss(toDigest) {
-      await transport.call("policy.factory.dismiss", { to_digest: toDigest }, { confirm: "none" });
+      await transport.call("policy.factory.dismiss", { to_digest: toDigest });
     },
   };
 }

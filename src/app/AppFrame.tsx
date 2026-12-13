@@ -1,5 +1,5 @@
-import { useEffect, useMemo, type ReactNode } from "react";
-import { createSequenceMatcher, parseBinding, type SequenceBinding } from "../primitive/keyboard/sequence";
+import { useMemo, type ReactNode } from "react";
+import { parseBinding, useShortcut } from "../primitive/keyboard";
 import { useSettingValue } from "../settings";
 import { useCurrentRoute, useNavigation } from "../routing";
 import { describeCause, ModuleGate, useAccessState, useAccessStore } from "../access";
@@ -62,34 +62,20 @@ function ShellCommands() {
   );
 }
 
-/** 用户自配的两键跳转（ui.shortcuts_go_to，默认空）：只在焦点不在输入控件、没有修饰键时生效。 */
-function useGoToShortcuts() {
-  const entries = useSettingValue<readonly string[]>("ui.shortcuts_go_to", []);
+/** 用户自配的两键跳转（ui.shortcuts_go_to，默认空）：每条登记到唯一的快捷键分发器。 */
+function GoToShortcut({ entry }: { entry: string }) {
   const { navigate } = useNavigation();
-  const { commandOpen } = useShell();
-  useEffect(() => {
-    const bindings = entries.map(parseBinding).filter((b): b is SequenceBinding => b !== null);
-    if (bindings.length === 0 || commandOpen) return;
-    const matcher = createSequenceMatcher(bindings);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
-      const target = matcher.feed(e.key, performance.now());
-      const module = target ? MODULES.find((m) => m.id === target) : undefined;
-      if (module) {
-        e.preventDefault();
-        void navigate({ to: module.path });
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [entries, navigate, commandOpen]);
+  const b = parseBinding(entry);
+  const module = b ? MODULES.find((m) => m.id === b.target) : undefined;
+  useShortcut("goto." + entry, module && b ? b.keys.join(" ") : null, () => {
+    if (module) void navigate({ to: module.path });
+  });
+  return null;
 }
 
 function GoToShortcuts() {
-  useGoToShortcuts();
-  return null;
+  const entries = useSettingValue<readonly string[]>("ui.shortcuts_go_to", []);
+  return entries.map((e) => <GoToShortcut key={e} entry={e} />);
 }
 
 /** 外框布局（由 src/routing/routes/_shell.tsx 装配）：外框只渲染一次，页面切换只替换主区内容。 */

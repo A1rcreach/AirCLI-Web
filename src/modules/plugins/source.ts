@@ -7,13 +7,11 @@ export interface PermissionDecisionInput {
 }
 
 /**
- * 插件数据源：唯一的接缝。CTL 实现调用 plugin.list / show / install（dry_run）/ permission.approve / deny / revoke / disable / enable；
- * 后端插件模块落地前，页面与测试注入 createFakePluginSource()。
+ * 插件数据源：唯一实现是 createCtlPluginSource（plugin.list、plugin.permission.approve / deny）；测试用 plugins/testing 的替身。
+ * 已知签名者由列表推出（已装插件的签名者），不另设接口。
  */
 export interface PluginSource {
   list(): Promise<readonly PluginState[]>;
-  /** 新签名者：首装时绑定，之后的版本必须同一签名者 */
-  knownSigners(): Promise<readonly string[]>;
   decide(id: string, version: string, decisions: readonly PermissionDecisionInput[]): Promise<PluginState>;
 }
 

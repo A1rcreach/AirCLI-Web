@@ -1,8 +1,8 @@
 import type { Catalog, SettingKey, SettingPolicy, SettingsSnapshot, SettingValue } from "./catalog";
 
 /**
- * 设置的数据源：唯一的接缝。CTL 实现调用 setting.catalog / show / set / reset / system.set / policy.*；
- * 后端 setting.* 落地前，应用与测试注入 createFakeSettingSource()。设置模块其余代码不知道数据从哪来。
+ * 设置的数据源：唯一实现是 createCtlSettingSource（setting.* op）；测试用 settings/testing 的替身。
+ * 设置模块其余代码不知道数据从哪来。
  */
 export interface SettingSource {
   catalog(cachedDigest?: string): Promise<{ unchanged: true; digest: string } | { unchanged: false; catalog: Catalog }>;

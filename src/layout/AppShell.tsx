@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { useShortcut } from "../primitive/keyboard";
 import { Dialog as D } from "radix-ui";
 import { clsx } from "clsx";
 import { ShellContext } from "./shell-context";
@@ -35,24 +36,10 @@ export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skip
   const sidebarCollapsed = sidebarPreference || (width < BREAKPOINTS.compact && !narrow);
   const inspectorDocked = width >= BREAKPOINTS.inspector;
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setCommandOpen((open) => !open);
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key === "\\") {
-        event.preventDefault();
-        setSidebarCollapsed((c) => !c);
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key === ".") {
-        event.preventDefault();
-        setInspectorOpen((o) => !o);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // 外框快捷键登记到唯一的分发器（src/primitive/keyboard）
+  useShortcut("shell.command", "mod+k", () => setCommandOpen((open) => !open));
+  useShortcut("shell.sidebar", "mod+\\", () => setSidebarCollapsed((c) => !c));
+  useShortcut("shell.inspector", "mod+.", () => setInspectorOpen((o) => !o));
 
   const state = useMemo(
     () => ({ inspectorOpen, setInspectorOpen, sidebarCollapsed, setSidebarCollapsed, commandOpen, setCommandOpen, navOpen, setNavOpen, narrow }),

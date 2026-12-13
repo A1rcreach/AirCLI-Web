@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
 import type { MessageKey } from "../i18n/locale";
-import { findProblems, formatBinding, parseBinding } from "../primitive/keyboard/sequence";
+import { findProblems, formatBinding, parseBinding, useShortcutBindings } from "../primitive/keyboard";
 
 export interface SequenceTarget {
   id: string;
@@ -10,13 +10,16 @@ export interface SequenceTarget {
 }
 
 /** 按键序列 → 目标 的列表编辑器（ui.shortcuts_go_to）：逐条检查语法与冲突，全部无误才保存。 */
-export function SequenceListControl({ value, targets, reserved, disabled, labelId, onChange }: { value: readonly string[]; targets: readonly SequenceTarget[]; reserved: readonly string[]; disabled: boolean; labelId: string; onChange: (next: readonly string[]) => void }) {
+export function SequenceListControl({ value, targets, disabled, labelId, onChange }: { value: readonly string[]; targets: readonly SequenceTarget[]; disabled: boolean; labelId: string; onChange: (next: readonly string[]) => void }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState<string[]>(() => [...value]);
-  const problems = findProblems(draft, { targets: new Set(targets.map((x) => x.id)), reserved: new Set(reserved) });
+  // 冲突检查针对分发器里登记的全部绑定，扣掉这些条目自己登记的那几条
+  const own = new Set(value.map((e) => "goto." + e));
+  const taken = useShortcutBindings().filter((b) => !own.has(b.id)).map((b) => b.keys);
+  const problems = findProblems(draft, { targets: new Set(targets.map((x) => x.id)), taken });
   const update = (next: string[]) => {
     setDraft(next);
-    const p = findProblems(next, { targets: new Set(targets.map((x) => x.id)), reserved: new Set(reserved) });
+    const p = findProblems(next, { targets: new Set(targets.map((x) => x.id)), taken });
     if (p.every((x) => x === null)) onChange(next.map((e) => formatBinding(parseBinding(e) ?? { keys: [], target: "" })));
   };
   /** 编辑中保留原样文本（含正在输入的空格），保存时才规范化 */

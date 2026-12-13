@@ -4,7 +4,7 @@ import { SettingRejected, type SettingSource } from "./source";
 
 type Row = [key: SettingKey, scope: "user" | "system", kind: SettingDesc["kind"], def: SettingValue, range: { min?: number; max?: number; step?: number; values?: readonly string[]; maxItems?: number }, category: string, order: number, flags: string, zh: string, en: string, helpZh?: string, helpEn?: string];
 
-// 与 platform.md 第 6.6 节键名表一致：后端 setting.catalog 落地前的演示与测试数据。flags：s 安全相关、l 可锁定、f 可设下限、p Public
+// 测试替身：只给测试用，运行时代码不得引用（架构测试检查）。键与 platform.md 第 6.6 节键名表一致。flags：s 安全相关、l 可锁定、f 可设下限、p Public
 const ROWS: readonly Row[] = [
   ["ui.theme", "user", "enum", "dark", { values: ["dark", "light", "glass"] }, "appearance", 10, "", "主题", "Theme", "玻璃主题在浏览器不支持背景模糊或系统要求减少透明度时退化为实色。", "Glass falls back to solid surfaces without backdrop blur or with reduced transparency."],
   ["ui.density", "user", "enum", "comfortable", { values: ["comfortable", "compact"] }, "appearance", 20, "", "密度", "Density", "紧凑模式缩小行高与间距，适合长列表。", "Compact reduces row height and spacing for long lists."],
@@ -60,16 +60,16 @@ const CATEGORIES: Catalog["categories"] = {
   operations: { "zh-CN": "调和与证书", en: "Reconcile & certificates" },
 };
 
-export function fakeCatalog(): Catalog {
+export function testCatalog(): Catalog {
   const items = ROWS.map(([key, scope, kind, def, range, category, order, flags, zh, en, helpZh = "", helpEn = ""]): SettingDesc => ({
     key, scope, kind, default: def, ...range, category, order,
     security: flags.includes("s"), lockable: flags.includes("l"), floor: flags.includes("f"), public: flags.includes("p"),
     text: { "zh-CN": { title: zh, help: helpZh }, en: { title: en, help: helpEn } },
   }));
-  return { digest: "fake-" + items.length, items, categories: CATEGORIES };
+  return { digest: "test-" + items.length, items, categories: CATEGORIES };
 }
 
-export interface FakeSettingOptions {
+export interface TestSettingOptions {
   account?: string;
   admin?: boolean;
   policies?: SettingsSnapshot["policies"];
@@ -81,8 +81,8 @@ export interface FakeSettingOptions {
 }
 
 /** 内存数据源：行为与服务端一致（越界 AIR-INVALID，被锁或低于下限 AIR-DENIED，system 项只有管理员可改）。 */
-export function createFakeSettingSource(options: FakeSettingOptions = {}): SettingSource {
-  const catalog = fakeCatalog();
+export function createTestSettingSource(options: TestSettingOptions = {}): SettingSource {
+  const catalog = testCatalog();
   const admin = options.admin ?? true;
   let snapshot: SettingsSnapshot = {
     account: options.account ?? "zhu",

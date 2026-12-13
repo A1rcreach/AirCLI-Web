@@ -23,9 +23,10 @@ export function PluginsPage({ source, search }: { source: PluginSource; search: 
   const [signers, setSigners] = useState<readonly string[]>([]);
   const [reviewing, setReviewing] = useState(false);
   const reload = useCallback(() => {
-    void Promise.all([source.list(), source.knownSigners()]).then(([list, known]) => {
+    void source.list().then((list) => {
       setPlugins(list);
-      setSigners(known);
+      // 首装时绑定签名者：已装（非首装待批准）插件的签名者即已知签名者
+      setSigners([...new Set(list.filter((p) => p.disabledReason !== "pending-first-install").map((p) => p.manifest.signer))]);
     });
   }, [source]);
   useEffect(reload, [reload]);

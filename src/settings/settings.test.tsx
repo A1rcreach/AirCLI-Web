@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../testing/render-with-providers";
-import { fakeCatalog, createFakeSettingSource } from "./fake-source";
+import { testCatalog, createTestSettingSource } from "./testing";
 import { resolveSetting, validateSetting } from "./resolve";
 import { SettingsStore } from "./store";
 import { SETTINGS_CACHE_KEY } from "./cache";
@@ -10,7 +10,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { checkHintsAgainstCatalog, controlFor, indexHints } from "./hints";
 import { SETTING_KEYS } from "./catalog";
 
-const catalog = fakeCatalog();
+const catalog = testCatalog();
 const desc = (key: string) => {
   const d = catalog.items.find((i) => i.key === key);
   if (!d) throw new Error(key);
@@ -54,7 +54,7 @@ describe("SettingsStore", () => {
   it("先渲染缓存，再以服务端为准整体替换", async () => {
     const storage = memoryStorage();
     storage.setItem(SETTINGS_CACHE_KEY, JSON.stringify({ catalog, snapshot: { account: "zhu", catalogDigest: catalog.digest, revision: 9, values: { "ui.theme": "light" }, policies: {}, systemValues: {} } }));
-    const store = new SettingsStore(createFakeSettingSource(), storage);
+    const store = new SettingsStore(createTestSettingSource(), storage);
     expect(store.getState().status).toBe("cached");
     expect(store.resolve("ui.theme")?.value).toBe("light");
     await store.reconcile();
@@ -62,25 +62,25 @@ describe("SettingsStore", () => {
     expect(store.resolve("ui.theme")?.value).toBe("dark");
   });
   it("修改失败回滚；离线时保留缓存", async () => {
-    const store = new SettingsStore(createFakeSettingSource({ policies: { "ui.confirm_hold_ms": { floor: 1500, updatedBy: "admin", updatedAt: "" } } }), memoryStorage());
+    const store = new SettingsStore(createTestSettingSource({ policies: { "ui.confirm_hold_ms": { floor: 1500, updatedBy: "admin", updatedAt: "" } } }), memoryStorage());
     await store.reconcile();
     await expect(store.set("ui.confirm_hold_ms", 1000)).rejects.toThrow();
     expect(store.resolve("ui.confirm_hold_ms")?.value).toBe(1500);
     await store.set("ui.confirm_hold_ms", 2000);
     expect(store.resolve("ui.confirm_hold_ms")).toMatchObject({ value: 2000, origin: "user" });
-    const offline = new SettingsStore(createFakeSettingSource({ offline: true }), memoryStorage());
+    const offline = new SettingsStore(createTestSettingSource({ offline: true }), memoryStorage());
     await offline.reconcile();
     expect(offline.getState().status).toBe("offline");
   });
   it("非管理员拿不到非 Public 的系统值，也不能改", async () => {
-    const source = createFakeSettingSource({ admin: false });
+    const source = createTestSettingSource({ admin: false });
     await expect(source.setSystem("plugin.allow_popups", false)).rejects.toThrow(/setting.system.set/);
   });
 });
 
 describe("SettingsPanel", () => {
   it("按类别聚合渲染；锁定项带原因；个人项立即保存", async () => {
-    const source = createFakeSettingSource({ policies: { "ui.time_zone": { lock: "UTC", updatedBy: "admin", updatedAt: "2026-12-13T10:20:00Z" } } });
+    const source = createTestSettingSource({ policies: { "ui.time_zone": { lock: "UTC", updatedBy: "admin", updatedAt: "2026-12-13T10:20:00Z" } } });
     await renderWithProviders(<SettingsPanel category="locale" scope="user" />, { route: "/settings/locale", settingSource: source });
     expect(await screen.findByRole("heading", { name: "语言与时间" })).toBeInTheDocument();
     expect(screen.getByLabelText(/管理员策略已锁定为 UTC/)).toBeInTheDocument();
