@@ -9,7 +9,8 @@ import { Badge } from "../components/base/Badge";
 import { HoldToConfirmButton } from "../components/base/HoldToConfirmButton";
 import { useToast } from "../components/base/toast-context";
 import type { SettingDesc, SettingScope, SettingValue } from "./catalog";
-import { controlFor, type SettingFormat } from "./hints";
+import { controlFor, type SettingFormat, type SettingHint } from "./hints";
+import { SequenceListControl } from "./SequenceListControl";
 import type { Resolved } from "./resolve";
 import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore } from "./settings-context";
 
@@ -144,7 +145,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
           </p>
         </div>
         <div className="shrink-0">
-          <Control desc={desc} control={controlFor(desc, hint)} value={shown} resolved={resolved} disabled={disabled} reason={reason} labelId={`${id}-label`} onChange={onChange} format={fmt} />
+          <Control desc={desc} hint={hint} control={controlFor(desc, hint)} value={shown} resolved={resolved} disabled={disabled} reason={reason} labelId={`${id}-label`} onChange={onChange} format={fmt} />
         </div>
       </div>
       {resolved.floor !== undefined && !resolved.raisedFrom ? <p className="text-xs text-fg-tertiary">{t("settings.floor", { value: fmt(resolved.floor) })}</p> : null}
@@ -174,6 +175,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
 interface ControlProps {
   desc: SettingDesc;
   control: ReturnType<typeof controlFor>;
+  hint: SettingHint | undefined;
   value: SettingValue;
   resolved: Resolved;
   disabled: boolean;
@@ -183,7 +185,7 @@ interface ControlProps {
   format: (value: SettingValue) => string;
 }
 
-function Control({ desc, control, value, resolved, disabled, reason, labelId, onChange, format }: ControlProps) {
+function Control({ desc, hint, control, value, resolved, disabled, reason, labelId, onChange, format }: ControlProps) {
   const { t, locale } = useI18n();
   const common = { "aria-labelledby": labelId, "aria-disabled": disabled || undefined, "aria-description": reason };
   const label = (v: string) => desc.text[locale].values?.[v] ?? v;
@@ -224,6 +226,8 @@ function Control({ desc, control, value, resolved, disabled, reason, labelId, on
         <output className="w-16 text-right font-mono text-xs text-fg-secondary">{format(value)}</output>
       </div>
     );
+  } else if (control === "key-sequences") {
+    body = <SequenceListControl value={Array.isArray(value) ? (value as string[]) : []} targets={hint?.sequences?.targets ?? []} reserved={hint?.sequences?.reserved ?? []} disabled={disabled} labelId={labelId} onChange={(next) => onChange([...next])} />;
   } else if (control === "checklist") {
     const selected = new Set(Array.isArray(value) ? value : []);
     body = (

@@ -1,4 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { createSequenceMatcher, parseBinding, type SequenceBinding } from "../primitive/keyboard/sequence";
+import { useSettingValue } from "../settings";
 import { useCurrentRoute, useNavigation } from "../routing";
 import { describeCause, ModuleGate, useAccessState, useAccessStore } from "../access";
 import { useI18n } from "../i18n/i18n-context";
@@ -60,13 +62,43 @@ function ShellCommands() {
   );
 }
 
+/** 用户自配的两键跳转（ui.shortcuts_go_to，默认空）：只在焦点不在输入控件、没有修饰键时生效。 */
+function useGoToShortcuts() {
+  const entries = useSettingValue<readonly string[]>("ui.shortcuts_go_to", []);
+  const { navigate } = useNavigation();
+  const { commandOpen } = useShell();
+  useEffect(() => {
+    const bindings = entries.map(parseBinding).filter((b): b is SequenceBinding => b !== null);
+    if (bindings.length === 0 || commandOpen) return;
+    const matcher = createSequenceMatcher(bindings);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      const target = matcher.feed(e.key, performance.now());
+      const module = target ? MODULES.find((m) => m.id === target) : undefined;
+      if (module) {
+        e.preventDefault();
+        void navigate({ to: module.path });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [entries, navigate, commandOpen]);
+}
+
+function GoToShortcuts() {
+  useGoToShortcuts();
+  return null;
+}
+
 /** 外框布局（由 src/routing/routes/_shell.tsx 装配）：外框只渲染一次，页面切换只替换主区内容。 */
 export function AppFrame({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { pathname } = useCurrentRoute();
   const module = findModuleByPath(pathname);
   return (
-    <AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<ShellCommands />} skipLabel={t("shell.skipToContent")}>
+    <AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /></>} skipLabel={t("shell.skipToContent")}>
       {module ? (
         <ModuleGate requires={module.requires} title={t(module.titleKey)}>
           {children}

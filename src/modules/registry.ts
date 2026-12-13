@@ -46,4 +46,7 @@ export function findModuleByPath(pathname: string): ModuleManifest | undefined {
 }
 
 /** 各模块的配置展示提示，由应用装配点交给配置注册表；面板本身不 import 任何模块。 */
-export const SETTING_HINTS: readonly (readonly SettingHint[])[] = [interfaceSettingHints, pluginSettingHints];
+/** 两键跳转的目标是导航里的模块；应用里没有占用无修饰单键（外框快捷键都带 Ctrl/⌘），reserved 为空。 */
+const goToHint: SettingHint = { key: "ui.shortcuts_go_to", control: "key-sequences", sequences: { targets: MODULES.map((m) => ({ id: m.id, titleKey: m.titleKey })), reserved: [] } };
+
+export const SETTING_HINTS: readonly (readonly SettingHint[])[] = [interfaceSettingHints, pluginSettingHints, [goToHint]];
