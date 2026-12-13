@@ -5,4 +5,7 @@ export { createAccessStore, type AccessStore } from "./store";
 export { describeCause } from "./reason";
 export { NoAccessPage } from "./NoAccessPage";
 export { ModuleGate } from "./ModuleGate";
+export { ExplainCard } from "./ExplainCard";
+export { AccessFieldset } from "./AccessFieldset";
+export { useFieldsetReason } from "./fieldset-context";
 export type { Availability, Cause, FactSource, Need, OpName, Verdict, Snapshot } from "./model";

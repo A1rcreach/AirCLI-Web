@@ -9,6 +9,7 @@ import { Badge } from "../components/base/Badge";
 import { HoldToConfirmButton } from "../components/base/HoldToConfirmButton";
 import { useToast } from "../components/base/toast-context";
 import type { SettingDesc, SettingScope, SettingValue } from "./catalog";
+import { AccessFieldset, useFieldsetReason } from "../access";
 import { controlFor, type SettingFormat, type SettingHint } from "./hints";
 import { SequenceListControl } from "./SequenceListControl";
 import type { Resolved } from "./resolve";
@@ -65,11 +66,13 @@ export function SettingsPanel({ category, scope }: { category: string; scope: Se
           <p className="type-overline mb-2">{t(scope === "user" ? "settings.group.personal" : "settings.group.system")}</p>
           <h1 className="type-headline mb-6 text-fg">{title}</h1>
           {items.length === 0 && publicItems.length === 0 ? <p className="text-sm text-fg-tertiary">{t("settings.unknownCategory", { category })}</p> : null}
-          <div className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface shadow-highlight">
-            {items.map((d) => (
-              <SettingRow key={d.key} desc={d} offline={offline} />
-            ))}
-          </div>
+          {scope === "system" ? (
+            <AccessFieldset op="setting.system.set" legend={title}>
+              <SettingList items={items} offline={offline} />
+            </AccessFieldset>
+          ) : (
+            <SettingList items={items} offline={offline} />
+          )}
           {publicItems.length > 0 ? (
             <section className="mt-8">
               <p className="type-label mb-2 text-fg-secondary">{t("settings.publicNote")}</p>
@@ -82,6 +85,16 @@ export function SettingsPanel({ category, scope }: { category: string; scope: Se
           ) : null}
         </div>
       </ScrollRegion>
+    </div>
+  );
+}
+
+function SettingList({ items, offline }: { items: readonly SettingDesc[]; offline: boolean }) {
+  return (
+    <div className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface shadow-highlight">
+      {items.map((d) => (
+        <SettingRow key={d.key} desc={d} offline={offline} />
+      ))}
     </div>
   );
 }
@@ -104,12 +117,14 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
   const hints = useSettingHints();
   const store = useSettingsStore();
   const toast = useToast();
+  // system 组由 AccessFieldset 按 setting.system.set 判定；组内各行沿用同一原因
+  const fieldReason = useFieldsetReason();
   const [draft, setDraft] = useState<SettingValue | undefined>(undefined);
   if (!resolved) return null;
   const hint = hints.get(desc.key);
   const fmt = (v: SettingValue) => formatValue(v, desc, hint?.format, locale, t);
   const policy = store.getState().snapshot?.policies[desc.key];
-  const reason = offline ? t("settings.offline") : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: policy?.updatedBy ?? "", at: policy?.updatedAt?.slice(0, 16).replace("T", " ") ?? "" }) : undefined;
+  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: policy?.updatedBy ?? "", at: policy?.updatedAt?.slice(0, 16).replace("T", " ") ?? "" }) : undefined;
   const disabled = Boolean(reason) || readOnly === true;
   const save = async (value: SettingValue) => {
     try {
