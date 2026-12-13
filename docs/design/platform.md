@@ -21,7 +21,7 @@
 
 ## 3. 插件 iframe 边界与权限
 
-后端插件模块还不存在，本节是插件模块实现时的设计（后端部分见服务抽象计划“插件权限与安全”一节，调研见 aircli-notes/research-plugin-permissions.md）。插件能力采用开发者声明、安装者逐项批准的权限清单模型：是否接受风险由用户决定，不做一刀切的封禁；但没声明、没批准的能力一律没有。
+后端插件模块还不存在，本节是插件模块实现时的设计（后端部分见服务抽象计划 §5.6.4“插件权限与安全”，调研见 aircli-notes/research-plugin-permissions.md）。前端宿主侧（差异对话框、sandbox 与 CSP 生成、停用原因页）在第一阶段先做，数据经可注入的数据源接入，后端就绪后换成 CTL 实现。插件能力采用开发者声明、安装者逐项批准的权限清单模型：是否接受风险由用户决定，不做一刀切的封禁；但没声明、没批准的能力一律没有。
 
 - 基线（任何插件都一样）：插件页面在主区内的 `<iframe sandbox="allow-scripts">` 中运行，永远不给 allow-same-origin 和 allow-top-navigation；插件拿不到主应用的 Cookie、存储和 DOM，也不能改顶层地址。插件资源由 CTL 服务同源提供（`/plugin-assets/<id>/`）。插件包只含清单、静态文件和签名，安装不执行任何代码。
 - 可声明的权限（写在插件清单文件里）：
@@ -35,7 +35,7 @@
 
 - 外部来源必须写具体 origin（https 或 wss，本机回环可用 http，例如 `https://status.example.com`），不允许通配符和路径；每条必须写 reason。清单不合法时安装直接失败并显示原因。风险说明由宿主按权限类型生成，插件改不了；开发者的 reason 在下方单独标为“开发者说明”。
 - CSP 固定下限：`default-src 'none'`；script-src、style-src 只有 `'self'`（插件不能加载远程脚本）；img-src、font-src 为 `'self'` 加已生效的 media origin；connect-src、frame-src、form-action 只含已生效的对应 origin，否则 `'none'`。
-- 有效权限 = 已批准 ∩ 管理员全局允许（plugin.allow_forms / allow_popups / allow_external_origins / allow_inspector，见第 6 节）∩ 当前版本声明。宿主只按有效权限生成 sandbox、CSP 和详情面板挂载；有效权限一变就重建并重载 iframe。全局禁止的类别在对话框里显示为“管理员已全局禁止”，不可批准；已批准的同类项立即失效，重新允许后恢复。
+- 有效权限 = 已批准 ∩ 管理员全局允许（system 项 plugin.allow_forms、plugin.allow_popups、plugin.allow_external_origins、plugin.allow_inspector，见第 6 节）∩ 当前版本声明。宿主只按有效权限生成 sandbox、CSP 和详情面板挂载；有效权限一变就重建并重载 iframe。全局禁止的类别在对话框里显示为“管理员已全局禁止”，不可批准；已批准的同类项立即失效，重新允许后恢复。
 - 安装、升级、回滚是同一个流程（后端 `plugin.install`，先 dry_run 拿到清单或差异）：
   - 首装：列出全部权限，由安装者（有插件安装权限的账号）逐项批准或拒绝，没有默认勾选；批准按住确认，拒绝点击确认。
   - 升级：只要求决定“新增”的项（新的权限、新的 origin、已批准 origin 多出的用途）；新版本不再声明的项列为“将收回”，启用时自动删除，不需要批准；不变的项折叠显示，沿用原决定。新增项没决定完之前，新版本处于“待批准”，旧版本照常运行，通知中心发一条提醒（这条提醒不受个人偏好影响）。
@@ -88,22 +88,124 @@ src/routing/
 
 ## 6. 配置注册表与设置面板
 
-采用“注册加聚合”：每个模块导出声明式的配置描述（纯数据），启动时登记到中央配置注册表；配置面板只读注册表，按类别聚合渲染，不认识具体模块。增删模块不改面板。
+定稿见服务抽象计划 §5.6.2“前端配置注册表与用户设置”，调研与逐项理由见 aircli-notes/research-frontend-settings.md。采用“注册加聚合”：配置项只在后端声明，前端模块只登记展示提示，配置面板只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识具体模块。增删模块不改面板。
 
-```
-src/settings/
-  descriptor.ts        SettingHint：key（必须是后端目录里的键）、category、标题与说明的文案键、控件提示（开关 / 选择 / 时长 / 数字）、单位、排序
-  registry.ts          启动时收集各模块的 SettingHint；与后端目录比对
-  resolve.ts           纯函数：resolve(policy, user, default) → { value, source, lock }
-  settings-store.ts    读写用户值：本地缓存 + 服务端校对
-  SettingsPanel.tsx    读注册表，按类别分组渲染；不引用任何具体模块
-src/modules/<模块>/settings.ts   该模块的 SettingHint 列表（纯数据，没有逻辑）
-```
+### 6.1 目录归后端
 
-- 目录和 schema 归后端：配置项有哪些、类型、取值范围、默认值都由 CTL 服务的配置目录下发。前端模块只能为目录里已有的键登记展示提示，不能私自新增配置项。登记了目录里没有的键：开发构建报错，正式构建忽略并记一条控制台警告。目录里有、但没有任何模块登记提示的键，按 schema 用通用控件显示，放进“其他”类别，不会丢。
-- 同步与缓存：用户值存在服务端，跨设备同步。启动时先用本地缓存（按账号分开存）渲染，再向服务端校对；不一致时以服务端为准，直接替换，不弹提示。写操作必须经服务端成功才算数，离线时设置项不可改（显示 CTL 未连接的原因）。
-- 解析顺序：管理员策略 > 用户值 > 默认值。`resolve` 返回值和来源；被策略锁定的项显示锁形图标，悬停或聚焦显示原因（读屏通过 `aria-description` 读出），控件不可改。
-- 安全相关项（如按住确认时长）有管理员下限：控件的可选范围从下限开始，服务端同样校验；这类改动记审计。主题、密度、字体等界面偏好也存服务端，不只放浏览器本地。
-- 权限：读写设置都走 CTL 的 op，按账号授权；系统级设置（CTL、守护进程）和个人偏好在同一个面板里，按类别分开，可写性各自由授权结论决定，不可写的项照常显示原因。
-- 不进配置的：不可读模块的显示方式（固定设计，decisions.md 第 9 条）。
-- 键名清单和 op 名：以 `/workspace/programs/aircli-notes/research-frontend-settings.md` 和服务抽象计划里“前端配置注册表与用户设置”一节为准，两份写好后同步进本节和 pages.md 的“设置”一节。
+- 每个 CTL 模块实现可选接口 `Configurer`（`Settings() setting.Set`），声明自己的配置项：键（`<owner>.<name>`）、作用范围（user / system）、类型（int / bool / enum / list）、范围或取值、默认值、类别、顺序、是否安全相关、管理员可否锁定（Lockable）、可否设下限（Floor）、system 项是否下发给所有账号（Public）。组合根汇总成 `setting.Registry`，启动时校验，失败即不启动。
+- 文案也在后端：internal/i18n 的 `setting.<key>.title` / `.help` / `.v.<值>` 与 `setting.category.<类别>`，随目录（`setting.catalog`）下发中英文本，CLI 用同一份。前端提示不带文案，后端新增一项时前端不用补任何东西也能用默认控件渲染。
+- 现有运行时设置并入注册表：原 5 项由 identity、reconcile、cert 各自声明为 system 项；`system.settings.set` 删除，`system.settings.show` 的只读部分改名 `system.config.show`（在 /system 页显示）。同一件事只留一套机制。
+- Public：只有标了 Public 的 system 项经 `setting.show` 的 `system_effective` 下发给所有登录账号（第一批是四个插件全局开关，非管理员的插件页也要能说明“为什么这个能力不可用”）；其余 system 项只经 `setting.system.show` 给管理员。
+
+### 6.2 前端只登记展示提示
+
+- 每个前端模块可在 `src/modules/<模块>/settings.ts` 导出 `SettingHint` 数组：`{ key, control?, format? }`，纯数据，不含组件、不含文案。`key` 的类型是目录键的联合 `SettingKey`，写错编译不过；开发构建里登记了目录没有的键直接报错，正式构建忽略并记一条控制台警告。
+- 没有提示的项按类型选控件：bool → 开关；enum ≤ 4 项 → 分段控件，否则下拉；int → 滑块；list → 多选清单。目录里有、但没有任何模块登记提示的键照样显示，不会丢。
+- 前端的范围检查只为即时提示，最终以服务端结果为准。
+
+### 6.3 取值、缓存与同步
+
+- 取值顺序：user 项为管理员策略（锁定值，或下限）> 用户值 > 默认值；system 项为系统值 > 默认值。用户值低于下限时按下限生效（不改写用户存的值，取消下限后恢复）；新写入低于下限被拒，面板写明原因。
+- 本地缓存只有一个键 `localStorage["aircreach.settings"]`：{account, catalog_digest, catalog, revision, effective, system_effective}。它只用于首屏与离线，不算一层：启动先用缓存渲染（主题、语言、密度、字号首帧就对），再并行请求 `setting.catalog`（带缓存 digest）与 `setting.show` 校对，不一致时以服务端为准，整体替换，不合并、不弹提示。账号与缓存不同则丢弃缓存。
+- 修改：乐观更新界面并调用 `setting.set`，成功后用返回的 revision 与 effective 覆盖；失败回滚并用 Toast 显示 AIR-* 原因。窗口重新获得焦点、重连 CTL 或 revision 落后时重新校对；同一浏览器的其他标签页经 storage 事件同步缓存。
+- 离线：显示缓存值，所有修改控件 aria-disabled，原因“CTL 服务未连接，暂时无法保存”。
+- 主题与语言的状态由设置模块提供（`ui.theme`、`ui.locale`），theme、i18n 不再各自读写 localStorage（`aircreach.theme`、`aircreach.locale` 两个键删除）。
+
+### 6.4 op（前缀 setting.，全部经 dispatcher 进审计）
+
+| op | 类别 | 效果 | 确认档 | 参数 → 结果 |
+| --- | --- | --- | --- | --- |
+| setting.catalog | self | 读 | none | {digest?} → {digest, unchanged, items[]} |
+| setting.show | self | 读 | none | {} → {catalog_digest, revision, values, policies, effective, system_effective} |
+| setting.set | self | 个人写 | none | {key, value} → {revision, effective}；只接受 user 项，被锁或低于下限 → AIR-DENIED |
+| setting.reset | self | 个人写 | none | {keys[]}（空 = 全部）→ {revision, effective} |
+| setting.system.show | admin-only | 读 | none | 每个 system 项的当前值、默认值、范围、修改人、时间 |
+| setting.system.set | admin-only | 写 | hold | {key, value} → 当前值 |
+| setting.policy.set | admin-only | 写 | hold | {key, lock?, floor?} → 策略 |
+| setting.policy.clear | admin-only | 写 | hold | {key} → 删除策略 |
+| system.config.show | admin-only | 读 | none | daemon 与 CTL 的配置文件设置、链路证书代次（原 system.settings.show 去掉可修改部分） |
+
+- 删除：`system.settings.show`、`system.settings.set` 与 CLI 的 `airctl system settings`。
+- 个人写（Personal）：后端 `module.Effect` 增加第三个值 Personal，表示只改调用者自己的界面设置或阅读状态：不需要确认档，不受只读模式影响，照常授权与审计。`notify.read` / `notify.unread` / `notify.read_all` 同批改为 Personal。所以改主题、标已读都不弹确认气泡，只读模式下也能改。
+
+### 6.5 按住确认时长（ui.confirm_hold_ms）
+
+- user 项，int，800–3000 毫秒，步长 100，默认 1200，安全相关。管理员可用 `setting.policy.set` 锁定成固定值或设下限（800–3000）。
+- 要不要确认、用哪一档由操作表（`Spec.Confirm`）决定，配置只决定 hold 档按多久；click 档没有时长。
+- 减少动效时时长不变，进度条保持线性，并显示剩余秒数文字。键盘按住空格或回车，时长相同。
+- 它防误触，不是安全边界（账号本人可以改前端或直接调 op）；安全边界是授权与审计。面板里放一个“试一下”的按住按钮，不触发任何操作。
+
+### 6.6 键名表
+
+user 作用范围（每个账号自己的值，存服务端，本地缓存）：
+
+| 键 | 类型与取值 | 默认 | 类别 | 安全 | 管理员约束 |
+| --- | --- | --- | --- | --- | --- |
+| ui.theme | enum system / dark / light / glass（glass 是否保留待 open-questions 第 1 条） | dark | appearance | 否 | — |
+| ui.density | enum comfortable / compact | comfortable | appearance | 否 | — |
+| ui.font_scale | int 90–125，步长 5（百分比） | 100 | appearance | 否 | — |
+| ui.motion | enum system / reduce | system | appearance | 否 | — |
+| ui.locale | enum auto / zh-CN / en | auto | locale | 否 | — |
+| ui.time_zone | enum local / UTC | local | locale | 否 | 可锁定 |
+| ui.time_format | enum locale / iso | locale | locale | 否 | 可锁定 |
+| ui.time_relative | bool | true | locale | 否 | — |
+| ui.byte_unit | enum iec / si | iec | locale | 否 | — |
+| ui.confirm_hold_ms | int 800–3000，步长 100 | 1200 | interaction | 是 | 可锁定、可设下限 |
+| ui.tooltip_delay_ms | int 0–1500，步长 100 | 300 | interaction | 否 | — |
+| ui.toast_duration_ms | int 3000–15000，步长 1000 | 5000 | interaction | 否 | — |
+| ui.sidebar_collapsed | bool | false | layout | 否 | — |
+| ui.inspector_open | bool | false | layout | 否 | — |
+| notify.toast_min_severity | enum off / error / warn / info | warn | notifications | 否 | — |
+| notify.desktop | bool | false | notifications | 否 | — |
+| service.columns | list ⊆ name / phase / runtime / enabled / changed_at / drift，≤ 6 | 全部 | lists | 否 | — |
+| service.list_width | int 280–640，步长 20（像素） | 360 | layout | 否 | — |
+| service.logs_tail | enum 100 / 500 / 1000 / 2000 | 500 | lists | 否 | — |
+| service.logs_timestamps | bool | true | lists | 否 | — |
+| service.logs_wrap | bool | false | lists | 否 | — |
+| audit.columns | list ⊆ time / account / entry / op / target / result / request_id | 全部 | lists | 否 | — |
+| audit.default_range | enum 1h / 24h / 7d / 30d | 24h | lists | 否 | — |
+| cert.columns | list ⊆ name / kind / domains / issuer / not_after / source | 全部 | lists | 否 | — |
+| identity.columns | list ⊆ name / roles / host / totp / disabled / locked_until / created_at | 全部 | lists | 否 | — |
+| gateway.columns | list ⊆ name / domain / upstream / cert | 全部 | lists | 否 | — |
+| plugin.risk_detail | enum summary / full | full | plugins | 否 | — |
+| plugin.notify_events | list ⊆ installed / updated / permission_changed / globally_disabled | 全部 | plugins | 否 | — |
+
+待用户决定后才声明的 user 项：`ui.shortcuts_go_to`（bool，默认 false，interaction；open-questions 第 13 条决定“要”才声明）、`ui.confirm_method`（enum hold / type，interaction，可锁定；open-questions 第 4 条后半决定“要”才声明）。
+
+system 作用范围（全系统一个值，只有管理员能改，经 `setting.system.set`，按住确认）：
+
+| 键 | 类型与取值 | 默认 | 类别 | 安全 | Public | 声明模块 |
+| --- | --- | --- | --- | --- | --- | --- |
+| identity.oidc.rotation_grace_seconds | int 60–86400 | 600 | security | 是 | 否 | identity |
+| identity.login.max_failures | int 3–20 | 5 | security | 是 | 否 | identity |
+| identity.login.lock_seconds | int 60–86400 | 900 | security | 是 | 否 | identity |
+| reconcile.fallback_seconds | int 60–86400 | 600 | operations | 否 | 否 | reconcile |
+| cert.notice_days | int 1–90 | 21 | operations | 否 | 否 | cert |
+| plugin.allow_forms | bool | true | plugins | 是 | 是 | plugin（将来） |
+| plugin.allow_popups | bool | true | plugins | 是 | 是 | plugin（将来） |
+| plugin.allow_external_origins | bool | true | plugins | 是 | 是 | plugin（将来） |
+| plugin.allow_inspector | bool | true | plugins | 是 | 是 | plugin（将来） |
+| plugin.rules | list，每条 allow 或 block，匹配 `signer:<指纹>`、`<插件 ID>` 或 `<插件 ID>@<版本>` | 空 | plugins | 是 | 否 | plugin（将来） |
+
+- plugin.rules：没有 allow 条目时默认允许、只拦 block；出现 allow 条目即为允许清单模式；更具体的条目优先（ID@版本 > ID > 签名者）。`plugin.install`、`plugin.permission.approve`、`plugin.enable` 时检查；规则变更后当前版本被拦的已装插件立即停用（原因 rule）。
+- 规则：筛选、排序、分组、日志参数的当前值只在 URL 搜索参数里；配置只在 URL 没带该参数时提供缺省。
+- 个人偏好只能调整安全提示的呈现，不能关掉：高风险权限始终完整展开，新版本新增权限待批准的提示始终发送。
+
+### 6.7 不进配置
+
+不可读模块的显示方式（固定：导航项始终显示，禁用、不可点击，悬停或聚焦显示原因）、操作的确认档、只读模式（部署配置 `web.read_only`，在 /system 显示）、会话超时、日志轮询间隔、全局自动刷新间隔、改键、每页条数、危险类 Toast 自动消失、关闭插件安全提示、命令面板最近访问。
+
+### 6.8 面板在 app-shell 里的位置
+
+- 路由 `/settings/$category`：类别来自目录，`/settings` 重定向到第一个可见类别（一般是 `/settings/appearance`）；同名的系统类别用 `?scope=system` 区分。未知类别显示“没有这个类别”。
+- 左侧类别列表分“个人”（user 类别：外观、语言与时间、确认与交互、通知、列表与日志、布局、插件）与“系统”（system 类别：登录与令牌、调和与证书、插件）两组，类别内按 order 排序。非管理员看到的“系统”类别禁用、不可点击，悬停或聚焦显示所需权限。Public 的 system 项在“个人 → 插件”底部只读显示，说明哪些能力被全局禁止。
+- 每项一行：标题、说明、控件、默认值、“恢复默认”。user 项改动立即保存（滑块松手提交），没有页面级保存按钮；system 项与策略的修改用按住确认。system 项每行显示修改人与时间；管理员在 user 项旁边多一个“策略”入口（锁定或下限）。
+- 锁定项显示锁形图标，悬停或聚焦显示原因（策略、修改人、时间），控件 aria-disabled；有下限时低于下限的刻度不可选，并写“管理员要求至少 1.5 秒”；用户值被下限抬高时提示当前按下限生效。
+- 入口：侧栏“系统”分组的“设置”、顶栏账号菜单、命令面板、快捷键 Ctrl/⌘+,。只读的配置文件设置与链路证书代次在 `/system`；运行时状态与引导在 `/runtimes/$kind`，它们不是配置项，不进 `/settings`。
+
+## 7. 权限消费模块（草案，待用户审阅）
+
+前端怎样消费后端的授权事实（功能模块只声明 `need(op, 资源?)`、不自己判断，后端给事实、前端不求值，换来源零侵入）写在 aircli-notes/research-frontend-permissions.md，状态是**草案，待用户审阅**，没有并入本设计。审阅之前：
+
+- `src/access/` 维持现状，不做半截重构；第一阶段其他块必须碰到权限时按草案方向写，不新造第二套机制。
+- 依赖它的部分暂缓：导航项禁用加悬停原因（第 9 条决定的实现）、默认角色升级两处提示里按钮的可用性、ActionButton 去掉 confirm 属性。
