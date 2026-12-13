@@ -25,8 +25,10 @@ DataTable（虚拟滚动、列配置、sticky 表头）、SplitView（可拖动�
 
 ```
 src/
-  main.tsx                 入口：字体、样式、Provider、路由
-  app/                     应用装配：AppProviders、AppFrame（外框 + 命令）、router、fonts、NotFoundPage
+  main.tsx                 入口：字体、样式、Provider、RouterHost
+  app/                     应用装配：AppProviders、AppFrame（外框 + 命令）、fonts、NotFoundPage
+  routing/                 路由层：唯一可以引用路由库的目录；对外只有 index.ts 的接口；routes/ 是文件式路由（platform.md 第 5 节）
+  settings/                配置注册表、解析、本地缓存与服务端校对、SettingsPanel（platform.md 第 6 节）
   styles/                  tokens.css、theme.css、base.css、materials.css、app.css
   theme/                   主题状态（data-theme、存储）
   i18n/                    文案表（messages/zh-CN.ts 为键的来源，en.ts 类型强制对齐）、Provider、translate
@@ -38,8 +40,8 @@ src/
   modules/
     module-manifest.ts     模块清单类型
     registry.ts            注册表
-    PlannedPage.tsx        路由占位
-    <模块>/manifest.ts     每个后端模块一个目录（overview、services、gateway、certificates、identity、audit、notifications、monitoring、files、system、showcase）
+    PlannedPage.tsx        业务页占位
+    <模块>/manifest.ts     每个后端模块一个目录（overview、services、runtimes、sites、certificates、identity、audit、notifications、monitoring、settings、showcase）；可选 settings.ts（配置展示提示，纯数据）、search.ts（搜索参数解析，纯函数）
   testing/                 测试 setup 与 renderWithProviders
   assets/brand/            标志、字标
 ```
@@ -49,6 +51,8 @@ src/
 - **按语义命名，不建杂物目录**：common、utils、helpers、misc、shared 被 ESLint（no-restricted-imports）和测试同时禁止；一个辅助函数属于谁就放在谁旁边（例如 `field-control.ts` 属于表单字段）。
 - **组件内聚、单一职责**：一个文件一个组件（加它的私有小部件）；Context 与 Hook 放在 `*-context.ts`，Provider 放在 `*Provider.tsx`，满足 React 热更新边界。
 - **样式只用 token**：组件里不写色值（测试扫描 components 与 layout 目录，出现 `#xxx` 或 `rgb(数字` 即失败）；Tailwind 默认调色板已清空。
+- **路由库只在 `src/routing/` 里引用**：其他目录引用 `@tanstack/react-router`、`@tanstack/router-*` 或 `react-router` 会被 ESLint 和测试同时拦下。
+- **不可读模块的导航项是固定设计**：Sidebar 和 CommandPalette 对不可读模块渲染 `aria-disabled` 的非链接元素，原因写进 `aria-description`，悬停或聚焦时显示，不用锁形图标。
 - **不可用 ≠ 禁用**：权限或模式导致的不可用用 `unavailableReason`（aria-disabled + 原因），只有表单本身状态才用 `disabled`。
 - **TypeScript 严格模式**：strict、noUncheckedIndexedAccess、noImplicitOverride、verbatimModuleSyntax。
 - **测试**：Vitest + Testing Library，按用户可感知的行为写（角色、名称、描述），不测实现细节。

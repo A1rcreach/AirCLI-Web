@@ -1,29 +1,86 @@
 # 页面结构与导航
 
-实现位置：`src/modules/<模块>/manifest.ts`（每页一个清单）、`src/modules/registry.ts`（注册表）、`src/app/router.tsx`（路由）。
+实现位置：`src/routing/routes/`（文件式路由，路由结构的唯一来源）、`src/modules/<模块>/manifest.ts`（每页一个清单：导航、命令面板、面包屑的元数据）、`src/modules/registry.ts`（注册表）。
 第一阶段所有业务页都是 `PlannedPage` 占位：展示本页规划的信息结构和骨架屏。
 
 ## 1. 导航与路由
 
-- 注册表是导航、路由、命令面板、面包屑的唯一来源；新增模块 = 建目录 + 写 manifest + 加进注册表。
-- 路由用 hash 路由（`#/services`），产物挂在 CTL 服务任意前缀下都不需要服务端回退规则。
-- 每个模块声明 `readPermission`。没有读权限时导航项**仍然显示**，带锁形图标，提示和 `aria-description` 写出原因。
+- 路由用 TanStack Router 文件式路由 + 浏览器 history，路由层是独立模块 `src/routing/`，其他代码只用它的接口（platform.md 第 5 节）。新增模块 = 建模块目录 + 写 manifest + 加进注册表 + 在 `src/routing/routes/` 加路由文件；测试检查每个清单路径都在生成的路由树里。
+- 模块清单声明 `readPermission`。没有读权限的模块在导航里始终显示，呈禁用、不可点击状态：导航项渲染为 `aria-disabled="true"` 的非链接元素，仍在焦点顺序里；悬停或聚焦时显示原因，原因同时写进 `aria-description`；命令面板里的同一模块也显示为禁用项，带同样的原因；不用锁形图标。这是固定设计，不进配置。通过直达链接进入时，路由守卫不跳转，内容区显示原因说明页。
 - 分组（侧栏顺序）：
 
 | 分组 | 页面 | 路由 | 读权限（决定导航项是否可读的 op） | 页面用到的 op |
 | --- | --- | --- | --- | --- |
 | 运行 | 总览 | /overview | — | `system.status`、`identity.whoami`、`notify.count`、`reconcile.status` |
-| 运行 | 服务 | /services | `service.list` | `service.list/show/status/logs/unit`、`service.start/stop/restart/enable/disable/uninstall` |
-| 接入 | 网关和站点 | /gateway | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply` |
+| 运行 | 服务 | /services（含收养向导 /services/adopt） | `service.list` | `service.list/show/status/logs/unit`、`service.start/stop/restart/enable/disable/uninstall` |
+| 接入 | 网关和站点 | /sites | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply` |
 | 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.remote.list/issue/revoke` |
 | 安全 | 身份和角色 | /identity | `identity.account.list` | `identity.account.*`、`policy.show`、`policy.role.*`、`policy.explain`、`identity.oidc.client.*`、`identity.oidc.key.*` |
 | 安全 | 审计 | /audit | `audit.authz.list` | `audit.authz.list/verify`、`audit.exec.list/verify` |
 | 观测 | 通知 | /notifications | `notify.list` | `notify.list/count/read/unread/read_all` |
 | 观测 | 监控 | /monitoring | `monitor.items` | `monitor.items/findings/scan/check` |
-| 系统 | 系统设置（daemon + CTL） | /system | `system.settings.show` | `system.settings.show/set`、`system.daemon.settings` |
+| 系统 | 运行时 | /runtimes | 随后端 S1 定 | 运行时状态（四态）与引导、`runtime.start` |
+| 系统 | 设置（CTL、守护进程、个人偏好） | /settings | `system.settings.show` | `system.settings.show/set`、`system.daemon.settings`、用户设置的 op（待同步，见“设置”一节） |
 | 开发 | 设计样张 | /showcase | — | — |
 
 读权限直接用 op 名：CTL 服务按账号对该 op 的授权结论（`policy.explain`）决定导航项是否可读，前端不另起权限名。写操作的确认档（普通写 / 高危）由操作表的确认档（`Spec.Confirm`）下发，前端不写死。
+
+### 1.1 路由树与 app-shell 区域
+
+```text
+/login                                  登录（外框之外；?redirect=）
+/                                       → 重定向 /overview
+/_shell                                 无路径布局：AppShell 外框只渲染一次，业务路由都在主区 Outlet 里
+  /overview
+  /services                             服务统一列表：systemd / Docker / K8s 一张表（?q &phase[] &runtime[] &group &sort &dir）
+    /services/adopt                     收养向导（?source=unit|container|workload|process &ref &step）
+    /services/$name                     详情布局：固定头部（相位、运行时标签、来源、通用操作）
+      /services/$name/overview          默认标签
+      /services/$name/logs              （?tail &since &instance &ts &follow &q）
+      /services/$name/metrics
+      /services/$name/events            事件与审计（?from &to）
+      /services/$name/settings
+      /services/$name/x/$panel          运行时特有标签（$panel 如 systemd.unit、docker.image、kube.pods；?instance）
+  /runtimes                             运行时设置：各运行时四态与引导
+    /runtimes/$kind                     systemd | docker | kube
+  /identity                             → /identity/accounts
+    /identity/accounts                  （?q &role）
+      /identity/accounts/$user
+    /identity/roles
+      /identity/roles/$role             （?version &diff）
+    /identity/sessions                  （?user）
+    /identity/tokens                    OIDC 客户端、签名密钥、远程 CLI 令牌（?kind=client|key|remote）
+      /identity/tokens/$kind/$id
+  /audit                                （?layer=authz|exec &from &to &user &op &entry &result &q &request）
+    /audit/$layer/$seq                  审计条目详情
+  /certificates                         （?kind &expiring）
+    /certificates/$name
+  /sites                                站点与网关状态
+    /sites/$name
+  /notifications                        （?unread &severity）
+    /notifications/$id
+  /monitoring                           （?severity &service）
+  /settings                             → /settings/ctl
+    /settings/$category                 类别来自配置注册表（ctl、daemon、interface 等）
+  /showcase                             设计样张（开发分组）
+```
+
+插件路由 `/plugins/$id/$` 在后端有插件模块之后再加（宿主渲染沙箱 iframe，`$` 是插件内部路径）。
+
+| app-shell 区域 | 对应的路由形态 | 例子 |
+| --- | --- | --- |
+| 侧栏导航 | 一级路由，一项对应一个 `/_shell` 下的一级路径 | `/services`、`/runtimes`、`/identity`、`/audit` |
+| 主区列表 | 列表路由；筛选、排序、分组、搜索都在 URL 搜索参数里，刷新和分享链接都能还原 | `/services?runtime=docker&phase=failed&group=runtime`、`/audit?layer=authz&user=zhu` |
+| 详情（列表右侧分栏，宽度不足时进详情面板 Inspector） | 子路由；只是临时查看、不值得独立地址的用搜索参数 | `/services/nginx`、`/identity/roles/member?version=3`、`/audit/authz/1024` |
+| 详情里的标签页 | 子路由，每个标签一个路径 | `/services/nginx/logs`、`/services/web/x/docker.image` |
+| 向导、对话框 | 列表布局下的子路由，步骤在搜索参数里；后退键回上一步，关闭回列表 | `/services/adopt?source=container&ref=web&step=2` |
+
+- 服务管理：`/services` 布局渲染两栏，左栏是列表 ScrollRegion（restorationId `services.list`），右栏是 Outlet；`$name` 布局在右栏渲染固定头部和 sticky 标签条，标签内容是独立的 ScrollRegion（`services.tab`）。宽度 < 1280 时右栏改为详情面板抽屉，路由不变。只有已安装的运行时出现在 `runtime[]` 过滤和分组里；通用标签（概览、日志、监控、事件与审计、设置）所有运行时都有，运行时特有标签排在后面，由后端描述符决定。
+- 切换选中项或标签时，列表因为布局路由不重挂而保持滚动位置；标签内容区导航后回顶，后退时按历史恢复；日志区不参与自动恢复，跟随模式由日志组件自己管理。
+- 运行时设置：`/runtimes` 列出全部运行时及状态；未安装的显示官方安装文档链接，不提供安装按钮；已停止的提供“启动”（按住确认）。
+- 身份认证与授权：账号、角色、会话、令牌各是“列表 + 详情子路由”；角色版本和差异用 `?version`、`?diff`，回滚、重置的差异预览也由这两个参数驱动。
+- 审计：`/audit` 列表的全部过滤条件在搜索参数里；条目详情 `/audit/$layer/$seq` 默认进详情面板。其他页面的“查看审计”入口就是带过滤参数的 `/audit?...` 链接。
+- 深链（CLI 输出、通知、审计详情都用这些 history 路径，由 `buildHref` 生成）：`/services/<名字>`、`/services/<名字>/logs?since=<unix>&instance=<实例>`、未登记容器 `/services/adopt?source=container&ref=<容器名>`、K8s 工作负载 `/services/<名字>/x/kube.pods?instance=<pod>`、审计条目 `/audit/authz/<seq>`、按请求过滤 `/audit?request=<请求 ID>`、`/runtimes/docker`、`/certificates/<名字>`、`/sites/<名字>`、`/notifications/<id>`。
 
 ## 2. 各页信息结构
 
@@ -55,6 +112,7 @@
 - 账号：用户名、绑定的本机 uid、角色（多个，权限取并集，显示“由哪个角色授予”）、TOTP 状态、锁定状态。
 - 角色：admin（锁定徽标，所有编辑入口显示“已锁定”原因）；User 默认角色（当前版本号、出厂版本、版本历史、回滚、重置为出厂，修改前差异预览：多 / 少哪些操作、影响多少账号）；自定义角色（自由增删改）。
 - OIDC：客户端、签名密钥（EdDSA / ES256 / RS256，每种独立轮换）、轮换宽限期设置（默认 10 分钟，最低 1 分钟）。
+- 默认角色升级提示：升级带来新的出厂默认时只提示，不自动补。用户正在管理角色（在 `/identity/roles` 下）时，页面顶部显示一条情境横幅：哪个角色、出厂默认多了 / 少了哪些操作，给出“查看差异 / 应用 / 忽略”。横幅和通知中心的提醒来自同一个后端事件和状态，确认或忽略一次，两处同时消失。
 - 删除账号、重置默认角色、轮换签名密钥 = 高危。
 
 ### 审计
@@ -64,13 +122,19 @@
 
 ### 通知
 - 收件箱（`notify.list/count/read/unread/read_all`）：标题、严重程度、主题、对象、次数、最近时间；未读数显示在顶栏。
+- 默认角色升级提醒：后端发出的出厂默认更新事件进收件箱，正文带角色名和差异摘要，链接到 `/identity/roles/<角色>?diff=factory`。它和身份和角色页的横幅读同一个后端状态，在任一处确认或忽略后两处同时消失，前端不另存已读标记。
 - 后端只有站内收件箱（邮件只是通道槽，启用即拒绝启动；不做告警与外发），所以没有渠道、订阅规则和测试发送。
 
 ### 监控
 - 受管根目录的监视（`monitor.items`）：登记 / 未登记的条目、外部依赖；发现（`monitor.findings`）按严重程度列出；立即扫描（`monitor.scan`）、检查单个路径（`monitor.check`）。
 - 不做 CPU / 内存等指标和告警：指标在后端规划里，告警不做。
 
-### 系统设置
+### 设置
+- 结构：配置面板按类别分组（CTL 服务、守护进程、界面偏好等），类别和其中的配置项全部来自中央配置注册表，面板本身不认识具体模块（platform.md 第 6 节）。
+- 每项显示：当前生效值、来源（管理员策略 / 用户值 / 默认值）、默认值、修改人和时间。被管理员策略锁定的项显示锁形图标，悬停或聚焦显示原因，控件不可改。
+- CTL 服务：系统设置（与 `airctl system settings` 同一套），如 `web.read_only`、登录锁定规则、OIDC 宽限期。
 - 守护进程（机器侧）：版本、socket、各链路的证书代次、守护进程自身设置。
-- CTL 服务：系统设置（与 `airctl system settings` 同一套）：`web.read_only`、登录锁定规则、OIDC 宽限期等；每项显示当前值、默认值、修改人和时间。
+- 界面偏好：主题、密度、字体等，存在服务端，跨设备同步；按住确认时长可由用户调整，但不低于管理员设的下限，改动记审计。
+- 具体的键名清单和 op 名待同步：以 `aircli-notes/research-frontend-settings.md` 和服务抽象计划里“前端配置注册表与用户设置”一节为准，这两份写好后补进本节。
+- 不可读模块的显示方式是固定设计，不在这里出现。
 - 插件：后端还没有插件模块（规划中），本页不放插件区。

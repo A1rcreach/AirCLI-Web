@@ -50,23 +50,35 @@ Tailwind 与本项目同名的命名空间（`--radius-*`、`--font-*`、`--font
 
 ## 4. 字体层级
 
-字体全部来自 npm（Fontsource），随产物嵌入二进制，不访问 CDN：Sora Variable（展示）、IBM Plex Sans 400/500/600 拉丁子集（正文）、JetBrains Mono Variable（代码）。中文不打包，回退系统黑体（苹方 → Noto Sans CJK SC → 思源黑体 → 微软雅黑）。
+字体全部是内置资产（选型、许可、体积、回退链和加载策略见 [brand.md](brand.md) 第 5 节），字体栈里不出现任何系统字体名：
+
+| 变量 | 字体栈 | 用在哪里 |
+| --- | --- | --- |
+| `--font-sans` | IBM Plex Sans Variable → AC CJK Text → sans-serif | 界面外框（侧栏、顶栏的文字）、中文正文、表单、按钮、数据表格 |
+| `--font-display` | Sora Variable → AC CJK Display → sans-serif | 页面标题、卡片标题、指标大数字、字标 |
+| `--font-mono` | JetBrains Mono Variable → AC CJK Mono → monospace | 代码、命令、日志、unit 名、路径、哈希、ID、状态栏 |
+| `--font-brand` | Sora Variable → 得意黑 → AC CJK Display → sans-serif | 只用于品牌展示：登录页标语、空状态大标题、样张品牌区 |
+
+AC CJK Text / Display / Mono 是同一批 Noto Sans SC 分片（常用 101 片 + 生僻约 40 片）注册的三个别名族，ascent / descent 分别覆盖成 Plex、Sora、JetBrains Mono 的值，中英混排时行高和基线不跳。
 
 页面只用下面这些角色（`theme.css` 中的 `@utility type-*`），不在页面里随手拼字号字重：
 
-| 角色 | 工具类 | 字体 / 字号 / 行高 / 字重 | 用途 |
+| 角色 | 工具类 | 字体 / 字号 / 行高 / 字重 | 用在哪里 |
 | --- | --- | --- | --- |
-| Display | `type-display` | Sora 44 / 1.2 / 600，字距 -0.02em | 总览、样张等 hero 标题 |
-| Headline | `type-headline` | Sora 24 / 1.2 / 600 | 普通页面标题 |
-| Title | `type-title` | Sora 16 / 1.35 / 600 | 卡片、面板、对话框标题 |
-| Body | `type-body` | Plex 14 / 1.5 / 400 | 正文（默认） |
-| Label | `type-label` | Plex 13 / 1.35 / 500 | 表单标签、菜单项 |
-| Caption | `type-caption` | Plex 12，三级文字色 | 说明、时间戳 |
-| Overline | `type-overline` | Plex 11 / 600，大写，字距 0.06em | 分组标题 |
-| Code | `type-code` | JetBrains Mono 13，零带斜杠 | unit 名、路径、哈希、命令 |
-| Metric | `type-metric` | Sora 32 / 600，等宽数字 | 指标大数字 |
+| Display | `type-display` | display 44 / 1.2 / 600，字距 -0.02em（中文部分字距为 0） | 总览、样张等 hero 标题 |
+| Headline | `type-headline` | display 24 / 1.25 / 600 | 页面标题 |
+| Title | `type-title` | display 16 / 1.35 / 600 | 卡片、面板、对话框标题 |
+| Body | `type-body` | sans 14 / 1.6 / 400 | 中文正文（默认）；中文段落行高放到 1.6 |
+| Label | `type-label` | sans 13 / 1.35 / 500 | 侧栏导航项、顶栏面包屑、表单标签、菜单项 |
+| Caption | `type-caption` | sans 12 / 1.4 / 400，三级文字色 | 说明、时间戳 |
+| Overline | `type-overline` | sans 11 / 600，大写，字距 0.06em | 侧栏分组标题 |
+| Data | `type-data` | sans 13 / 1.4 / 400，`tabular-nums` | 数据表格单元格、数量与时长；Plex 的数字本身等宽，tabular-nums 保证换字体时也对齐 |
+| Code | `type-code` | mono 13 / 1.5，关闭连字（`font-variant-ligatures: none`），零带内点 | unit 名、路径、哈希、命令、日志 |
+| Status | `type-status` | mono 11 / 1 / 400 | 状态栏 |
+| Metric | `type-metric` | display 32 / 1.1 / 600，打开 `tnum`（Sora 的数字默认是比例宽） | 指标大数字 |
+| Brand | `type-brand` | brand 32–44 / 1.15 / 400 | 登录页标语、空状态大标题 |
 
-字号刻度：11 / 12 / 13 / 14 / 16 / 20 / 24 / 32 / 44（`text-2xs` … `text-4xl`）。
+字号刻度：11 / 12 / 13 / 14 / 16 / 20 / 24 / 32 / 44（`text-2xs` … `text-4xl`）。字重只用 400 / 500 / 600 / 700，四套可变字体都覆盖这些字重。
 
 ## 5. 间距、圆角
 
