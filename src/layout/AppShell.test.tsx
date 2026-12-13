@@ -26,7 +26,7 @@ describe("AppShell", () => {
 
   it("没权限的导航项仍显示并说明原因", () => {
     renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} skipLabel="跳">x</AppShell>);
-    expect(screen.getByRole("link", { name: /身份和角色/ })).toHaveAccessibleDescription(/需要权限 identity\.read/);
+    expect(screen.getByRole("link", { name: /身份和角色/ })).toHaveAccessibleDescription(/需要权限 identity\.account\.list/);
   });
 
   it("详情面板可通过顶栏开关", async () => {

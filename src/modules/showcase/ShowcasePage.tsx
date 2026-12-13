@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { RotateCw, Trash2, Plus, ShieldAlert, Server, Search } from "lucide-react";
+import { Save, Trash2, Plus, ShieldAlert, Server, Search } from "lucide-react";
 import mark from "../../assets/brand/mark.svg";
 import { useI18n } from "../../i18n/i18n-context";
 import { useTheme } from "../../theme/theme-context";
@@ -36,12 +36,12 @@ const semantic = [
 const typeRoles = [
   ["type-display", "Display · 44/1.2 Sora 600", "一道光，稳稳地抵达"],
   ["type-headline", "Headline · 24 Sora 600", "服务与网关"],
-  ["type-title", "Title · 16 Sora 600", "gateway-caddy.service"],
+  ["type-title", "Title · 16 Sora 600", "airctl-gateway.service"],
   ["type-body", "Body · 14/1.55 IBM Plex Sans", "守护进程只管机器侧，业务数据都在 CTL 服务。The daemon owns the machine side."],
   ["type-label", "Label · 13 Plex 500", "开机启用"],
   ["type-caption", "Caption · 12 Plex", "3 分钟前由 zhu 通过网页修改"],
   ["type-overline", "Overline · 11 caps", "Security"],
-  ["type-code", "Code · 13 JetBrains Mono", "airctl service restart caddy --yes  # 0O 1lI"],
+  ["type-code", "Code · 13 JetBrains Mono", "airctl service restart nginx --yes  # 0O 1lI"],
   ["type-metric", "Metric · 32 Sora tabular", "99.982%"],
 ] as const;
 
@@ -188,14 +188,14 @@ export function ShowcasePage() {
               <Button size="lg" variant="primary">大号</Button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <ConfirmButton question="重启 gateway-caddy.service？" detail="控制台会先收到回执，再重启网关，连接会短暂中断。" icon={<RotateCw aria-hidden className="size-4" />} onConfirm={() => notify({ title: "已提交重启", description: "gateway-caddy.service · 回执已收到", tone: "success" })}>
-                重启网关
+              <ConfirmButton question="保存站点 docs？" detail="只写入 CTL 服务；执行 gateway.apply 后才加载到网关。" icon={<Save aria-hidden className="size-4" />} onConfirm={() => notify({ title: "站点已保存", description: "docs · 待应用到网关", tone: "success" })}>
+                保存站点
               </ConfirmButton>
               <HoldToConfirmButton icon={<ShieldAlert aria-hidden className="size-4" />} onConfirm={() => notify({ title: "证书已吊销", description: "link-ca / client-07", tone: "danger" })}>
                 按住吊销证书
               </HoldToConfirmButton>
-              <Button unavailableReason="需要权限 role.write。你当前的角色（User + 运维）都没有这项权限。">编辑角色</Button>
-              <ActionButton action={{ permission: "role.write", write: true, targetLocked: true }} confirm="confirm" onRun={() => undefined}>修改 admin</ActionButton>
+              <Button unavailableReason="需要权限 policy.role.edit。你当前的角色（User + 运维）都没有这项权限。">编辑角色</Button>
+              <ActionButton action={{ permission: "policy.role.edit", write: true, targetLocked: true }} confirm="confirm" onRun={() => undefined}>修改 admin</ActionButton>
               <ActionButton action={{ permission: "service.restart", write: true }} confirm="confirm" question="重启 nginx.service？" onRun={() => notify({ title: "已重启 nginx.service", tone: "success" })}>
                 重启 nginx（有权限）
               </ActionButton>
@@ -209,7 +209,7 @@ export function ShowcasePage() {
           <Card>
             <CardHeader title="网关设置" description="gateway.unit 与站点" />
             <CardBody className="flex flex-col gap-4">
-              <TextField label="网关 unit" defaultValue="gateway-caddy.service" mono description="写在 CTL 服务配置里，缺了守护进程拒绝启动" leading={<Server aria-hidden className="size-3.5" />} />
+              <TextField label="网关 unit" defaultValue="airctl-gateway.service" mono description="供应者进程的 unit，写在 CTL 服务配置里（gateway.unit）" leading={<Server aria-hidden className="size-3.5" />} />
               <TextField label="站点域名" placeholder="console.example.com" error="域名已被站点 docs 使用" />
               <TextField label="搜索" placeholder="按名称过滤" optional leading={<Search aria-hidden className="size-3.5" />} trailing={<Kbd>/</Kbd>} />
             </CardBody>
@@ -266,7 +266,7 @@ export function ShowcasePage() {
                     <p>将移除 2 项权限、增加 0 项，影响 14 个账号。</p>
                   </DialogContent>
                 </Dialog>
-                <Button size="sm" onClick={() => notify({ title: "配置已热加载", description: "Caddy admin socket · 182ms", tone: "info" })}>
+                <Button size="sm" onClick={() => notify({ title: "网关配置已应用", description: "generation 12 · 子进程运行中", tone: "info" })}>
                   弹出 Toast
                 </Button>
               </div>

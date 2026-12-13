@@ -6,7 +6,7 @@ export const DEMO_SESSION: Session = {
   connected: true,
   webReadOnly: false,
   roles: [
-    { id: "member", name: "User", kind: "default", locked: false, version: "member@v3", permissions: ["service.read", "gateway.read", "audit.read", "service.restart"] },
-    { id: "ops", name: "运维", kind: "custom", locked: false, permissions: ["service.read", "service.restart", "certificate.read"] },
+    { id: "member", name: "User", kind: "default", locked: false, version: "member@v3", permissions: ["service.list", "gateway.status", "audit.authz.list", "notify.list", "service.restart"] },
+    { id: "ops", name: "运维", kind: "custom", locked: false, permissions: ["service.list", "service.restart", "cert.list", "monitor.items"] },
   ],
 };

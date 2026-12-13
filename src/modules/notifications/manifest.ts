@@ -8,9 +8,8 @@ export const notificationsModule: ModuleManifest = {
   descriptionKey: "module.notifications.desc",
   icon: Bell,
   group: "observe",
-  readPermission: "notification.read",
+  readPermission: "notify.list",
   sections: [
-    { title: { "zh-CN": "渠道", en: "Channels" }, items: [{ "zh-CN": "邮件、Webhook 等渠道配置", en: "Email, webhook channels" }] },
-    { title: { "zh-CN": "规则与记录", en: "Rules & history" }, items: [{ "zh-CN": "订阅规则", en: "Subscription rules" }, { "zh-CN": "发送记录与失败重试", en: "Delivery history and retries" }] },
+    { title: { "zh-CN": "站内收件箱", en: "Inbox" }, items: [{ "zh-CN": "标题、严重程度、主题、对象、次数、最近时间", en: "Title, severity, topic, subject, count, last seen" }, { "zh-CN": "标为已读 / 未读、全部标为已读", en: "Mark read / unread, mark all read" }, { "zh-CN": "未读数显示在顶栏", en: "Unread count in the top bar" }] },
   ],
 };

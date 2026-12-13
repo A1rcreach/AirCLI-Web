@@ -14,7 +14,7 @@
 | --- | --- | --- | --- | --- |
 | 运行 | 总览 | /overview | — | `system.status`、`identity.whoami`、`notify.count`、`reconcile.status` |
 | 运行 | 服务 | /services | `service.list` | `service.list/show/status/logs/unit`、`service.start/stop/restart/enable/disable/uninstall` |
-| 接入 | 网关和站点 | /gateway | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply`、`gateway.restart` |
+| 接入 | 网关和站点 | /gateway | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply` |
 | 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.remote.list/issue/revoke` |
 | 安全 | 身份和角色 | /identity | `identity.account.list` | `identity.account.*`、`policy.show`、`policy.role.*`、`policy.explain`、`identity.oidc.client.*`、`identity.oidc.key.*` |
 | 安全 | 审计 | /audit | `audit.authz.list` | `audit.authz.list/verify`、`audit.exec.list/verify` |
@@ -30,7 +30,7 @@
 通用骨架：页头（分组小标题、页面标题、一句说明、页面级操作）→ 内容区；列表 + 详情页面用两栏 ScrollRegion，选中项的详情也可推到右侧详情面板。
 
 ### 总览
-- 健康摘要：CTL 服务与守护进程连接；服务运行 / 异常数；即将到期证书；最近一次网关热加载。
+- 健康摘要：CTL 服务与守护进程连接；服务运行 / 异常数；即将到期证书；网关 generation 与子进程状态。
 - 最近活动：最近 20 条审计事件（谁、哪个入口、什么操作、结果），未读通知。
 - 快捷操作：按当前账号权限列出，不可用的写明原因。
 - 视觉：唯一使用 hero 光晕 + 航迹线的业务页。
@@ -38,13 +38,13 @@
 ### 服务
 - 列表：名称、类型（收编的原生服务 / 内置服务）、运行状态、开机启用、unit 来源；按状态、类型过滤。
 - 详情：unit 来源（厂商原件 + `服务名.service.d/50-airctl.conf`，或带 `# airctl base unit` 标记的底座 unit）；drop-in 内容与差异；最近日志（独立滚动、等宽）。
-- 内置服务：CTL 服务（`web.ctl_unit`，默认 airctl.service）与网关（`gateway.unit`，默认 airctl-gateway.service），重启走“先回执再重启”，界面提示控制台会短暂断开。
+- 内置服务：CTL 服务（`web.ctl_unit`，默认 airctl.service），重启走“先回执再重启”，界面提示控制台会短暂断开。网关（`gateway.unit`，默认 airctl-gateway.service）只在“网关和站点”页显示监管状态，不提供重启和安装操作。
 - 操作：启动 / 停止 / 重启 = 普通写（点击 + 气泡）；卸载收编 = 高危（按住确认），对话框里有“按厂商配置重启一次”的勾选框，默认不勾。
 
 ### 网关和站点
-- 网关状态（`gateway.status`）：unit 状态、管理 socket、已生效配置、各站点证书（`certs`：证书名、指纹、到期、落位状态）；`state.host` 的 `gateway_group`、`placement_root` 只在系统设置里显示。
+- 网关状态（`gateway.status`）：供应者进程（`gateway.unit`，默认 airctl-gateway.service）对网关子进程的监管状态——generation、子进程状态、崩溃次数、退避；已生效配置；各站点证书（`certs`：证书名、指纹、到期、落位状态）。页面不提供网关重启和安装操作；`state.host` 的 `gateway_group`、`placement_root` 只在系统设置里显示。
 - 站点（`gateway.site.list/set/delete`）：域名、上游、引用的证书名；新增和编辑表单。站点改动只写 ctl.db，`gateway.apply` 才加载到网关（普通写）。
-- 事件（经 `system.events`，均由 CTL 服务发出）：`gateway.applied`、`gateway.load_failed`、`gateway.rolled_back`、`gateway.rollback_failed`（同时有通知）、`gateway.placement_failed`、`gateway.placement_recovered`、`gateway.restarted` / `gateway.restart_failed`、`gateway.uninstalled` / `gateway.uninstall_failed`。页面按事件刷新状态，回滚失败显示通知里给出的修复命令。
+- 事件（经 `system.events`，均由 CTL 服务发出）：`gateway.applied`、`gateway.load_failed`、`gateway.rolled_back`、`gateway.rollback_failed`（同时有通知）、`gateway.placement_failed`、`gateway.placement_recovered`。页面按事件刷新状态，回滚失败显示通知里给出的修复命令。
 - 不做配置预览：后端没有只读的渲染 op。
 
 ### 证书
