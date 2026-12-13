@@ -1,3 +1,4 @@
+import { useSettingValue } from "../../settings";
 import { useState, type ReactNode } from "react";
 import { Save, Trash2, Plus, ShieldAlert, Server, Search } from "lucide-react";
 import mark from "../../assets/brand/mark.svg";
@@ -59,6 +60,7 @@ function Section({ id, title, hint, children }: { id: string; title: string; hin
 
 /** 设计样张：token 与基础组件的自查页面。只用于开发自查，正式版本可从导航隐藏。 */
 export function ShowcasePage() {
+  const holdMs = useSettingValue("ui.confirm_hold_ms", 1200);
   const { t } = useI18n();
   const { theme, setTheme } = useTheme();
   const notify = useToast();
@@ -191,7 +193,7 @@ export function ShowcasePage() {
               <ConfirmButton question="保存站点 docs？" detail="只写入 CTL 服务；执行 gateway.apply 后才加载到网关。" icon={<Save aria-hidden className="size-4" />} onConfirm={() => notify({ title: "站点已保存", description: "docs · 待应用到网关", tone: "success" })}>
                 保存站点
               </ConfirmButton>
-              <HoldToConfirmButton icon={<ShieldAlert aria-hidden className="size-4" />} onConfirm={() => notify({ title: "证书已吊销", description: "link-ca / client-07", tone: "danger" })}>
+              <HoldToConfirmButton holdMs={holdMs} icon={<ShieldAlert aria-hidden className="size-4" />} onConfirm={() => notify({ title: "证书已吊销", description: "link-ca / client-07", tone: "danger" })}>
                 按住吊销证书
               </HoldToConfirmButton>
               <Button unavailableReason="需要权限 policy.role.edit。你当前的角色（User + 运维）都没有这项权限。">编辑角色</Button>

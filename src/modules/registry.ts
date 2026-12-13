@@ -6,6 +6,9 @@ import { sitesModule } from "./sites/manifest";
 import { runtimesModule } from "./runtimes/manifest";
 import { pluginsModule } from "./plugins/manifest";
 import { settingsModule } from "./settings/manifest";
+import { interfaceSettingHints } from "./settings/settings";
+import { pluginSettingHints } from "./plugins/settings";
+import type { SettingHint } from "../settings";
 import { certificatesModule } from "./certificates/manifest";
 import { identityModule } from "./identity/manifest";
 import { auditModule } from "./audit/manifest";
@@ -40,3 +43,6 @@ export function modulesInGroup(group: NavGroup): readonly ModuleManifest[] {
 export function findModuleByPath(pathname: string): ModuleManifest | undefined {
   return MODULES.find((m) => isPathActive(pathname, m.path, false));
 }
+
+/** 各模块的配置展示提示，由应用装配点交给配置注册表；面板本身不 import 任何模块。 */
+export const SETTING_HINTS: readonly (readonly SettingHint[])[] = [interfaceSettingHints, pluginSettingHints];

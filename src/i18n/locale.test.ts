@@ -10,9 +10,8 @@ describe("i18n", () => {
   it("占位符替换", () => {
     expect(translate("en", "status.version", { version: "1.2" })).toBe("Version 1.2");
   });
-  it("语言探测：存储优先，其次浏览器语言", () => {
-    expect(detectLocale("en", ["zh-CN"])).toBe("en");
-    expect(detectLocale(null, ["zh-TW"])).toBe("zh-CN");
-    expect(detectLocale(null, ["fr-FR"])).toBe("en");
+  it("语言探测（ui.locale 为 auto）：浏览器语言以 zh 开头用中文", () => {
+    expect(detectLocale(["zh-TW"])).toBe("zh-CN");
+    expect(detectLocale(["fr-FR"])).toBe("en");
   });
 });

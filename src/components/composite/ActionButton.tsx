@@ -7,6 +7,7 @@ import { Button } from "../base/Button";
 import { ConfirmButton } from "../base/ConfirmButton";
 import { HoldToConfirmButton } from "../base/HoldToConfirmButton";
 import type { ButtonVariant } from "../base/button-styles";
+import { useSettingValue } from "../../settings";
 
 interface ActionButtonProps {
   action: Action;
@@ -26,10 +27,11 @@ interface ActionButtonProps {
 export function ActionButton({ action, confirm, question, onRun, icon, variant = "secondary", children }: ActionButtonProps) {
   const { t } = useI18n();
   const decision = useDecision(action);
+  const holdMs = useSettingValue("ui.confirm_hold_ms", 1200);
   const reason = decision.allowed ? undefined : describeDenial(decision.reason, t);
   if (confirm === "hold") {
     return (
-      <HoldToConfirmButton onConfirm={onRun} icon={icon} unavailableReason={reason}>
+      <HoldToConfirmButton onConfirm={onRun} icon={icon} unavailableReason={reason} holdMs={holdMs}>
         {children}
       </HoldToConfirmButton>
     );

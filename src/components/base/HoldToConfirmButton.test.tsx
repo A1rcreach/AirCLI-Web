@@ -41,7 +41,7 @@ describe("HoldToConfirmButton", () => {
 
   it("不可用时按住无效", async () => {
     const onConfirm = vi.fn();
-    await renderWithProviders(<HoldToConfirmButton onConfirm={onConfirm} unavailableReason="只读模式">吊销</HoldToConfirmButton>);
+    await renderWithProviders(<HoldToConfirmButton onConfirm={onConfirm} holdMs={1200} unavailableReason="只读模式">吊销</HoldToConfirmButton>);
     fireEvent.pointerDown(screen.getByRole("button", { name: /吊销/ }), { button: 0 });
     act(() => vi.advanceTimersByTime(5000));
     expect(onConfirm).not.toHaveBeenCalled();

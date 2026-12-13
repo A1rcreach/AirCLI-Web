@@ -1,0 +1,247 @@
+import { useState, type ReactNode } from "react";
+import { clsx } from "clsx";
+import { Lock, RotateCcw } from "lucide-react";
+import { useI18n } from "../i18n/i18n-context";
+import { AppLink } from "../routing";
+import { ScrollRegion } from "../layout/ScrollRegion";
+import { Tooltip } from "../components/base/Tooltip";
+import { Badge } from "../components/base/Badge";
+import { HoldToConfirmButton } from "../components/base/HoldToConfirmButton";
+import { useToast } from "../components/base/toast-context";
+import type { SettingDesc, SettingScope, SettingValue } from "./catalog";
+import { controlFor, type SettingFormat } from "./hints";
+import type { Resolved } from "./resolve";
+import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore } from "./settings-context";
+
+/**
+ * 配置面板：只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识任何业务模块。
+ * user 项立即保存（个人写，不弹确认）；system 项按住应用。
+ */
+export function SettingsPanel({ category, scope }: { category: string; scope: SettingScope }) {
+  const { t, locale } = useI18n();
+  const state = useSettingsState();
+  const catalog = state.catalog;
+  if (!catalog) return <p className="p-8 text-sm text-fg-tertiary">{t("settings.loading")}</p>;
+  const groups: [SettingScope, string[]][] = (["user", "system"] as const).map((s) => [s, [...new Set(catalog.items.filter((d) => d.scope === s).sort((a, b) => a.order - b.order).map((d) => d.category))]]);
+  const items = catalog.items.filter((d) => d.scope === scope && d.category === category).sort((a, b) => a.order - b.order);
+  const publicItems = scope === "user" ? catalog.items.filter((d) => d.scope === "system" && d.public && d.category === category) : [];
+  const title = catalog.categories[category]?.[locale] ?? category;
+  const offline = state.status === "offline";
+
+  return (
+    <div className="flex min-h-0 flex-1">
+      <nav aria-label={t("module.settings")} className="flex w-56 shrink-0 flex-col border-r border-line-subtle bg-(--sidebar-bg) [--scroll-fade:var(--sidebar-bg)]">
+        <ScrollRegion className="p-3" restorationId="settings.categories">
+          {groups.map(([s, cats]) => (
+            <div key={s} className="mb-5">
+              <p className="type-overline mb-1.5 px-2">{t(s === "user" ? "settings.group.personal" : "settings.group.system")}</p>
+              <ul className="flex flex-col gap-0.5">
+                {cats.map((c) => {
+                  const active = c === category && s === scope;
+                  return (
+                    <li key={c}>
+                      <AppLink
+                        to="/settings/$category"
+                        params={{ category: c }}
+                        search={s === "system" ? { scope: "system" } : undefined}
+                        exact
+                        aria-current={active ? "page" : undefined}
+                        className={clsx("relative flex h-8 items-center rounded-md px-2 text-sm transition-colors duration-fast", active ? "bg-(--sidebar-item-bg-active) text-fg" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg")}
+                      >
+                        <span aria-hidden className={clsx("absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent transition-opacity", active ? "opacity-100" : "opacity-0")} />
+                        {catalog.categories[c]?.[locale] ?? c}
+                      </AppLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </ScrollRegion>
+      </nav>
+      <ScrollRegion label={title} id="main-scroll" restorationId="settings.items">
+        <div className="mx-auto w-full max-w-3xl px-8 pb-16 pt-8">
+          <p className="type-overline mb-2">{t(scope === "user" ? "settings.group.personal" : "settings.group.system")}</p>
+          <h1 className="type-headline mb-6 text-fg">{title}</h1>
+          {items.length === 0 && publicItems.length === 0 ? <p className="text-sm text-fg-tertiary">{t("settings.unknownCategory", { category })}</p> : null}
+          <div className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface shadow-highlight">
+            {items.map((d) => (
+              <SettingRow key={d.key} desc={d} offline={offline} />
+            ))}
+          </div>
+          {publicItems.length > 0 ? (
+            <section className="mt-8">
+              <p className="type-label mb-2 text-fg-secondary">{t("settings.publicNote")}</p>
+              <div className="flex flex-col divide-y divide-line-subtle rounded-lg border border-dashed border-line-subtle">
+                {publicItems.map((d) => (
+                  <SettingRow key={d.key} desc={d} offline={offline} readOnly />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </ScrollRegion>
+    </div>
+  );
+}
+
+function formatValue(value: SettingValue, desc: SettingDesc, format: SettingFormat | undefined, locale: "zh-CN" | "en", t: (k: "settings.on" | "settings.off") => string): string {
+  if (typeof value === "boolean") return t(value ? "settings.on" : "settings.off");
+  if (Array.isArray(value)) return value.join(", ");
+  if (typeof value === "number") {
+    if (format === "milliseconds-as-seconds" || desc.key.endsWith("_ms")) return `${(value / 1000).toFixed(1)} s`;
+    if (format === "percent" || desc.key === "ui.font_scale") return `${value}%`;
+    if (format === "pixels") return `${value} px`;
+    return String(value);
+  }
+  return desc.text[locale].values?.[value as string] ?? String(value);
+}
+
+function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: boolean; readOnly?: boolean }) {
+  const { t, locale } = useI18n();
+  const resolved = useResolvedSetting(desc.key);
+  const hints = useSettingHints();
+  const store = useSettingsStore();
+  const toast = useToast();
+  const [draft, setDraft] = useState<SettingValue | undefined>(undefined);
+  if (!resolved) return null;
+  const hint = hints.get(desc.key);
+  const fmt = (v: SettingValue) => formatValue(v, desc, hint?.format, locale, t);
+  const policy = store.getState().snapshot?.policies[desc.key];
+  const reason = offline ? t("settings.offline") : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: policy?.updatedBy ?? "", at: policy?.updatedAt?.slice(0, 16).replace("T", " ") ?? "" }) : undefined;
+  const disabled = Boolean(reason) || readOnly === true;
+  const save = async (value: SettingValue) => {
+    try {
+      await store.set(desc.key, value);
+      setDraft(undefined);
+    } catch (e) {
+      toast({ title: t("settings.saveFailed"), description: e instanceof Error ? e.message : String(e), tone: "danger" });
+    }
+  };
+  const shown = draft ?? resolved.value;
+  const onChange = (value: SettingValue) => (desc.scope === "user" ? void save(value) : setDraft(value));
+  const id = `setting-${desc.key.replaceAll(".", "-")}`;
+  const text = desc.text[locale];
+
+  return (
+    <div className="flex flex-col gap-3 px-5 py-4" data-setting={desc.key}>
+      <div className="flex items-start justify-between gap-6">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <label id={`${id}-label`} className="type-label text-fg">{text.title}</label>
+            {resolved.locked ? (
+              <Tooltip content={reason}>
+                <span tabIndex={0} aria-label={reason} className="inline-flex text-state-warning">
+                  <Lock aria-hidden className="size-3.5" />
+                </span>
+              </Tooltip>
+            ) : null}
+            {desc.security ? <Badge tone="warning">{locale === "zh-CN" ? "安全相关" : "Security"}</Badge> : null}
+          </div>
+          {text.help ? <p className="mt-0.5 text-xs text-fg-tertiary">{text.help}</p> : null}
+          <p className="mt-1 font-mono text-[11px] text-fg-disabled">
+            {desc.key} · {t(`settings.origin.${resolved.origin}`)} · {t("settings.default", { value: fmt(desc.default) })}
+          </p>
+        </div>
+        <div className="shrink-0">
+          <Control desc={desc} control={controlFor(desc, hint)} value={shown} resolved={resolved} disabled={disabled} reason={reason} labelId={`${id}-label`} onChange={onChange} format={fmt} />
+        </div>
+      </div>
+      {resolved.floor !== undefined && !resolved.raisedFrom ? <p className="text-xs text-fg-tertiary">{t("settings.floor", { value: fmt(resolved.floor) })}</p> : null}
+      {resolved.raisedFrom !== undefined ? <p className="text-xs text-state-warning">{t("settings.raised", { from: fmt(resolved.raisedFrom), value: fmt(resolved.value) })}</p> : null}
+      <div className="flex items-center gap-2 empty:hidden">
+        {desc.scope === "system" && draft !== undefined && !readOnly ? (
+          <HoldToConfirmButton size="sm" holdMs={Number(store.resolve("ui.confirm_hold_ms")?.value ?? 1200)} onConfirm={() => void save(draft)}>
+            {t("settings.apply")}
+          </HoldToConfirmButton>
+        ) : null}
+        {desc.key === "ui.confirm_hold_ms" ? (
+          <HoldToConfirmButton size="sm" holdMs={Number(resolved.value)} onConfirm={() => toast({ title: t("settings.tried"), tone: "success" })}>
+            {t("settings.try")}
+          </HoldToConfirmButton>
+        ) : null}
+        {desc.scope === "user" && resolved.origin === "user" && !disabled ? (
+          <button type="button" onClick={() => void store.reset([desc.key])} className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-fg-tertiary hover:bg-hover hover:text-fg">
+            <RotateCcw aria-hidden className="size-3" />
+            {t("settings.reset")}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+interface ControlProps {
+  desc: SettingDesc;
+  control: ReturnType<typeof controlFor>;
+  value: SettingValue;
+  resolved: Resolved;
+  disabled: boolean;
+  reason?: string;
+  labelId: string;
+  onChange: (value: SettingValue) => void;
+  format: (value: SettingValue) => string;
+}
+
+function Control({ desc, control, value, resolved, disabled, reason, labelId, onChange, format }: ControlProps) {
+  const { t, locale } = useI18n();
+  const common = { "aria-labelledby": labelId, "aria-disabled": disabled || undefined, "aria-description": reason };
+  const label = (v: string) => desc.text[locale].values?.[v] ?? v;
+  let body: ReactNode;
+  if (control === "switch") {
+    const on = value === true;
+    body = (
+      <button type="button" role="switch" aria-checked={on} {...common} onClick={() => !disabled && onChange(!on)}
+        className={clsx("relative inline-flex h-5 w-9 items-center rounded-full border transition-colors duration-normal", on ? "border-transparent bg-accent shadow-[0_0_12px_-2px_var(--color-accent-glow)]" : "border-line bg-pressed", disabled && "opacity-50")}>
+        <span className={clsx("block size-4 rounded-full shadow-raised transition-transform duration-normal ease-spring", on ? "translate-x-[17px] bg-fg-on-accent" : "translate-x-0.5 bg-fg")} />
+        <span className="sr-only">{t(on ? "settings.on" : "settings.off")}</span>
+      </button>
+    );
+  } else if (control === "segmented" || control === "select") {
+    const values = desc.values ?? [];
+    body = control === "segmented" ? (
+      <div role="radiogroup" {...common} className="inline-flex rounded-md border border-line-subtle bg-page p-0.5">
+        {values.map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={value === v} aria-disabled={disabled || undefined} onClick={() => !disabled && onChange(v)}
+            className={clsx("h-7 rounded-sm px-2.5 text-xs transition-colors duration-fast", value === v ? "bg-raised text-fg shadow-raised" : "text-fg-tertiary hover:text-fg")}>
+            {label(v)}
+          </button>
+        ))}
+      </div>
+    ) : (
+      <select {...common} disabled={disabled} value={String(value)} onChange={(e) => onChange(e.target.value)} className="h-8 rounded-md border border-line bg-surface px-2 text-sm text-fg">
+        {values.map((v) => (
+          <option key={v} value={v}>{label(v)}</option>
+        ))}
+      </select>
+    );
+  } else if (control === "slider") {
+    const min = Math.max(desc.min ?? 0, resolved.floor ?? -Infinity);
+    body = (
+      <div className="flex items-center gap-3">
+        <input type="range" {...common} min={min} max={desc.max} step={desc.step ?? 1} value={Number(value)} disabled={disabled}
+          onChange={(e) => onChange(Number(e.target.value))} className="w-44 accent-(--color-accent)" />
+        <output className="w-16 text-right font-mono text-xs text-fg-secondary">{format(value)}</output>
+      </div>
+    );
+  } else if (control === "checklist") {
+    const selected = new Set(Array.isArray(value) ? value : []);
+    body = (
+      <div role="group" {...common} className="flex max-w-sm flex-wrap justify-end gap-1.5">
+        {(desc.values ?? []).map((v) => (
+          <button key={v} type="button" aria-pressed={selected.has(v)} aria-disabled={disabled || undefined}
+            onClick={() => { if (disabled) return; const next = new Set(selected); if (next.has(v)) next.delete(v); else next.add(v); onChange((desc.values ?? []).filter((x) => next.has(x))); }}
+            className={clsx("h-7 rounded-full border px-2.5 font-mono text-[11px] transition-colors", selected.has(v) ? "border-accent bg-accent-tint text-fg" : "border-line-subtle text-fg-tertiary hover:text-fg")}>
+            {label(v)}
+          </button>
+        ))}
+      </div>
+    );
+  } else {
+    const rules = Array.isArray(value) ? value : [];
+    body = rules.length === 0 ? <p className="max-w-xs text-right text-xs text-fg-tertiary">{t("settings.rules.empty")}</p> : (
+      <ul className="flex flex-col gap-1 font-mono text-xs text-fg-secondary">{rules.map((r) => <li key={r}>{r}</li>)}</ul>
+    );
+  }
+  return reason && disabled ? <Tooltip content={reason}><span className="inline-flex">{body}</span></Tooltip> : <>{body}</>;
+}

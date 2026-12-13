@@ -4,13 +4,11 @@ import { useI18n } from "../../i18n/i18n-context";
 import { buttonClassName, type ButtonSize } from "./button-styles";
 import { Tooltip } from "./Tooltip";
 
-export const DEFAULT_HOLD_MS = 1200;
-
 interface HoldToConfirmButtonProps {
   children: ReactNode;
   onConfirm: () => void;
-  /** 按住时长，默认 1200ms，与 --confirm-hold-duration 一致 */
-  holdMs?: number;
+  /** 按住时长（毫秒）：业务页经 ActionButton 传入配置项 ui.confirm_hold_ms 的生效值 */
+  holdMs: number;
   size?: ButtonSize;
   icon?: ReactNode;
   unavailableReason?: string;
@@ -23,7 +21,7 @@ type Phase = "idle" | "holding" | "done";
  * 高危操作的确认：按住直到进度条走满才触发，中途松开取消。只用于网页；CLI 统一 Y/N。
  * 键盘：按住空格或回车。进度是功能反馈，减少动效时仍保留线性进度。
  */
-export function HoldToConfirmButton({ children, onConfirm, holdMs = DEFAULT_HOLD_MS, size = "md", icon, unavailableReason, className }: HoldToConfirmButtonProps) {
+export function HoldToConfirmButton({ children, onConfirm, holdMs, size = "md", icon, unavailableReason, className }: HoldToConfirmButtonProps) {
   const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

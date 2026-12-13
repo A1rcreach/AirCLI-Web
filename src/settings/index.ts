@@ -1,0 +1,10 @@
+/** 配置注册表唯一出口（platform.md 第 6 节）。 */
+export type { SettingKey, SettingDesc, SettingValue, SettingScope, Catalog, SettingPolicy, SettingsSnapshot } from "./catalog";
+export type { SettingHint, SettingControl, SettingFormat } from "./hints";
+export type { SettingSource } from "./source";
+export { SettingRejected } from "./source";
+export { resolveSetting, validateSetting, type Resolved, type SettingOrigin } from "./resolve";
+export { SettingsProvider } from "./SettingsProvider";
+export { SettingsPanel } from "./SettingsPanel";
+export { useResolvedSetting, useSettingValue, useSetSetting, useSettingsState } from "./settings-context";
+export { createFakeSettingSource, fakeCatalog, type FakeSettingOptions } from "./fake-source";

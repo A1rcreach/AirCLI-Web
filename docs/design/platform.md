@@ -92,6 +92,8 @@ src/routing/
 
 定稿见服务抽象计划 §5.6.2“前端配置注册表与用户设置”，调研与逐项理由见 aircli-notes/research-frontend-settings.md。采用“注册加聚合”：配置项只在后端声明，前端模块只登记展示提示，配置面板只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识具体模块。增删模块不改面板。
 
+实现位置：`src/settings/`——catalog.ts（SettingKey、SettingDesc 等目录类型）、source.ts（可注入的数据源接口 SettingSource，唯一接缝）、fake-source.ts（后端 setting.* 落地前的内存数据源，演示与测试用，行为与服务端规则一致）、resolve.ts（取值顺序与校验，纯函数）、hints.ts（SettingHint、收集与目录比对、默认控件）、cache.ts（唯一缓存键）、store.ts（缓存优先、服务端校对、乐观更新与回滚）、SettingsProvider / settings-context（useSettingValue、useSetSetting 等）、SettingsPanel.tsx；各模块的提示在 `src/modules/<模块>/settings.ts`，由 `src/modules/registry.ts` 的 SETTING_HINTS 汇总后交给 AppProviders。主题（ui.theme）、语言（ui.locale）、提示延迟（ui.tooltip_delay_ms）、按住时长（ui.confirm_hold_ms，经 ActionButton）已经读设置。
+
 ### 6.1 目录归后端
 
 - 每个 CTL 模块实现可选接口 `Configurer`（`Settings() setting.Set`），声明自己的配置项：键（`<owner>.<name>`）、作用范围（user / system）、类型（int / bool / enum / list）、范围或取值、默认值、类别、顺序、是否安全相关、管理员可否锁定（Lockable）、可否设下限（Floor）、system 项是否下发给所有账号（Public）。组合根汇总成 `setting.Registry`，启动时校验，失败即不启动。
