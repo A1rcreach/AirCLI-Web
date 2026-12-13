@@ -11,10 +11,9 @@
     radial-gradient(60% 55% at 30% 0%, var(--material-glow-color), transparent 70%),
     radial-gradient(40% 45% at 92% 8%, var(--material-glow-secondary), transparent 70%);
 }
+/* 外框背后的环境光：各主题经 --app-backdrop 定义（玻璃主题是品牌色极光） */
 @utility glow-ambient {
-  background:
-    radial-gradient(50% 40% at 20% -5%, var(--material-glow-color), transparent 72%),
-    radial-gradient(35% 35% at 100% 100%, var(--material-glow-secondary), transparent 72%);
+  background: var(--app-backdrop);
 }
 @utility noise {
   position: relative;

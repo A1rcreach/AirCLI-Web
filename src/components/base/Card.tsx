@@ -11,7 +11,7 @@ export function Card({ interactive, as: Tag = "section", className, ...rest }: C
   return (
     <Tag
       className={clsx(
-        "flex min-h-0 flex-col rounded-lg border border-(--card-border) bg-(--card-bg) shadow-(--card-shadow)",
+        "flex min-h-0 flex-col rounded-lg border border-(--card-border) bg-(--card-bg) bg-(image:--card-sheen) shadow-(--card-shadow) backdrop-blur-(--surface-blur)",
         interactive && "transition-[border-color,transform,box-shadow] duration-normal ease-out hover:-translate-y-px hover:border-line hover:shadow-floating",
         className,
       )}

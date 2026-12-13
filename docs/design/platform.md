@@ -51,7 +51,7 @@
 - 主题与语言：宿主把当前 token 值（解析后的 CSS 变量）与 locale 通过 postMessage 推给插件，插件可以选择使用；宿主的 CSS 不注入 iframe。
 - 外框不变：插件不能改侧栏、顶栏、状态栏。
 
-实现位置（宿主侧）：`src/modules/plugins/`——model.ts（清单、权限项、权限记录、插件状态与停用原因）、permissions.ts（清单校验、差异、有效权限、sandbox 与 CSP 生成，纯函数）、source.ts（可注入的数据源接口 PluginSource，唯一接缝）、fake-source.ts（后端插件模块落地前的内存数据源）、global-allow.ts（读四个全局开关）、PluginPermissionDialog.tsx（安装与升级共用的差异对话框）、PluginFrame.tsx（按有效权限渲染 iframe，停用时只显示原因）、PluginsPage.tsx 与 search.ts（`/plugins?plugin=&tab=`）、PluginsRoutePage.tsx（两个插件路由的装配点）。iframe 的 csp 属性与 CTL 在 `/plugin-assets/` 响应头里下发的 CSP 是同一份，前者是第二道约束。撤销、停用、卸载、回滚按钮和插件内 postMessage 协议（存储、导航、主题推送）等后端就绪后再做。
+实现位置（宿主侧）：`src/modules/plugins/`——model.ts（清单、权限项、权限记录、插件状态与停用原因）、permissions.ts（清单校验、差异、有效权限、sandbox 与 CSP 生成，纯函数）、source.ts（数据源接口 PluginSource）、ctl-source.ts（唯一实现：plugin.list、plugin.permission.approve / deny）、plugin-source-context.ts（由应用装配点注入）、testing.ts（测试替身）、global-allow.ts（读四个全局开关）、PluginPermissionDialog.tsx（安装与升级共用的差异对话框）、PluginFrame.tsx（按有效权限渲染 iframe，停用时只显示原因）、PluginsPage.tsx 与 search.ts（`/plugins?plugin=&tab=`）、PluginsRoutePage.tsx（两个插件路由的装配点）。iframe 的 csp 属性与 CTL 在 `/plugin-assets/` 响应头里下发的 CSP 是同一份，前者是第二道约束。撤销、停用、卸载、回滚按钮和插件内 postMessage 协议（存储、导航、主题推送）等后端就绪后再做。
 
 ## 4. 构建与嵌入
 
@@ -94,7 +94,7 @@ src/routing/
 
 定稿见服务抽象计划 §5.6.2“前端配置注册表与用户设置”，调研与逐项理由见 aircli-notes/research-frontend-settings.md。采用“注册加聚合”：配置项只在后端声明，前端模块只登记展示提示，配置面板只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识具体模块。增删模块不改面板。
 
-实现位置：`src/settings/`——catalog.ts（SettingKey、SettingDesc 等目录类型）、source.ts（可注入的数据源接口 SettingSource，唯一接缝）、fake-source.ts（后端 setting.* 落地前的内存数据源，演示与测试用，行为与服务端规则一致）、resolve.ts（取值顺序与校验，纯函数）、hints.ts（SettingHint、收集与目录比对、默认控件）、cache.ts（唯一缓存键）、store.ts（缓存优先、服务端校对、乐观更新与回滚）、SettingsProvider / settings-context（useSettingValue、useSetSetting 等）、SettingsPanel.tsx；各模块的提示在 `src/modules/<模块>/settings.ts`，由 `src/modules/registry.ts` 的 SETTING_HINTS 汇总后交给 AppProviders。主题（ui.theme）、语言（ui.locale）、提示延迟（ui.tooltip_delay_ms）、按住时长（ui.confirm_hold_ms，经 ActionButton）已经读设置。
+实现位置：`src/settings/`——catalog.ts（SettingKey、SettingDesc 等目录类型）、source.ts（数据源接口 SettingSource）、ctl-source.ts（唯一实现：setting.* op）、testing.ts（测试替身，行为与服务端规则一致）、resolve.ts（取值顺序与校验，纯函数）、hints.ts（SettingHint、收集与目录比对、默认控件）、cache.ts（唯一缓存键）、store.ts（缓存优先、服务端校对、乐观更新与回滚）、SettingsProvider / settings-context（useSettingValue、useSetSetting 等）、SettingsPanel.tsx；各模块的提示在 `src/modules/<模块>/settings.ts`，由 `src/modules/registry.ts` 的 SETTING_HINTS 汇总后交给 AppProviders。主题（ui.theme）、语言（ui.locale）、提示延迟（ui.tooltip_delay_ms）、按住时长（ui.confirm_hold_ms，经 ActionButton）已经读设置。
 
 ### 6.1 目录归后端
 

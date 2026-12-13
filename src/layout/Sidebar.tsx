@@ -17,7 +17,7 @@ export function Sidebar() {
   const compact = collapsed && !narrow;
 
   return (
-    <nav aria-label={t("app.name")} className="flex h-full flex-col border-r border-line-subtle bg-(--sidebar-bg) [--scroll-fade:var(--sidebar-bg)]">
+    <nav aria-label={t("app.name")} className="flex h-full flex-col border-r border-line-subtle bg-(--sidebar-bg) backdrop-blur-(--surface-blur) [--scroll-fade:var(--sidebar-bg)]">
       <div className={clsx("flex h-(--layout-header-height) shrink-0 items-center gap-2.5", compact ? "justify-center" : "px-4")}>
         <BrandMark size={compact ? 32 : 30} />
         {compact ? null : (
