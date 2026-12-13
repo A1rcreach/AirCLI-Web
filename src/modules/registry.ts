@@ -31,7 +31,8 @@ export const MODULES: readonly ModuleManifest[] = [
   pluginsModule,
   settingsModule,
   systemModule,
-  showcaseModule,
+  // 设计样张只在开发模式出现；生产构建里这一支与样张清单一起被摇掉
+  ...(import.meta.env.DEV ? [showcaseModule] : []),
 ];
 
 export const NAV_GROUPS: readonly NavGroup[] = ["operate", "edge", "security", "observe", "system", "develop"];

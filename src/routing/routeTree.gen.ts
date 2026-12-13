@@ -19,7 +19,6 @@ import { Route as ShellNotificationsRouteImport } from "./routes/_shell/notifica
 import { Route as ShellOverviewRouteImport } from "./routes/_shell/overview"
 import { Route as ShellPluginsRouteImport } from "./routes/_shell/plugins"
 import { Route as ShellServicesRouteImport } from "./routes/_shell/services"
-import { Route as ShellShowcaseRouteImport } from "./routes/_shell/showcase"
 import { Route as ShellSitesRouteImport } from "./routes/_shell/sites"
 import { Route as ShellSystemRouteImport } from "./routes/_shell/system"
 import { Route as ShellRuntimesIndexRouteImport } from "./routes/_shell/runtimes/index"
@@ -77,11 +76,6 @@ const ShellServicesRoute = ShellServicesRouteImport.update({
   path: "/services",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellShowcaseRoute = ShellShowcaseRouteImport.update({
-  id: "/showcase",
-  path: "/showcase",
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellSitesRoute = ShellSitesRouteImport.update({
   id: "/sites",
   path: "/sites",
@@ -128,7 +122,6 @@ export interface FileRoutesByFullPath {
   "/overview": typeof ShellOverviewRoute
   "/plugins": typeof ShellPluginsRoute
   "/services": typeof ShellServicesRoute
-  "/showcase": typeof ShellShowcaseRoute
   "/sites": typeof ShellSitesRoute
   "/system": typeof ShellSystemRoute
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
@@ -147,7 +140,6 @@ export interface FileRoutesByTo {
   "/overview": typeof ShellOverviewRoute
   "/plugins": typeof ShellPluginsRoute
   "/services": typeof ShellServicesRoute
-  "/showcase": typeof ShellShowcaseRoute
   "/sites": typeof ShellSitesRoute
   "/system": typeof ShellSystemRoute
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
@@ -168,7 +160,6 @@ export interface FileRoutesById {
   "/_shell/overview": typeof ShellOverviewRoute
   "/_shell/plugins": typeof ShellPluginsRoute
   "/_shell/services": typeof ShellServicesRoute
-  "/_shell/showcase": typeof ShellShowcaseRoute
   "/_shell/sites": typeof ShellSitesRoute
   "/_shell/system": typeof ShellSystemRoute
   "/_shell/runtimes/$kind": typeof ShellRuntimesKindRoute
@@ -189,7 +180,6 @@ export interface FileRouteTypes {
     | "/overview"
     | "/plugins"
     | "/services"
-    | "/showcase"
     | "/sites"
     | "/system"
     | "/runtimes/$kind"
@@ -208,7 +198,6 @@ export interface FileRouteTypes {
     | "/overview"
     | "/plugins"
     | "/services"
-    | "/showcase"
     | "/sites"
     | "/system"
     | "/runtimes/$kind"
@@ -228,7 +217,6 @@ export interface FileRouteTypes {
     | "/_shell/overview"
     | "/_shell/plugins"
     | "/_shell/services"
-    | "/_shell/showcase"
     | "/_shell/sites"
     | "/_shell/system"
     | "/_shell/runtimes/$kind"
@@ -315,13 +303,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellServicesRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/showcase": {
-      id: "/_shell/showcase"
-      path: "/showcase"
-      fullPath: "/showcase"
-      preLoaderRoute: typeof ShellShowcaseRouteImport
-      parentRoute: typeof ShellRoute
-    }
     "/_shell/sites": {
       id: "/_shell/sites"
       path: "/sites"
@@ -383,7 +364,6 @@ interface ShellRouteChildren {
   ShellOverviewRoute: typeof ShellOverviewRoute
   ShellPluginsRoute: typeof ShellPluginsRoute
   ShellServicesRoute: typeof ShellServicesRoute
-  ShellShowcaseRoute: typeof ShellShowcaseRoute
   ShellSitesRoute: typeof ShellSitesRoute
   ShellSystemRoute: typeof ShellSystemRoute
   ShellRuntimesKindRoute: typeof ShellRuntimesKindRoute
@@ -402,7 +382,6 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellOverviewRoute: ShellOverviewRoute,
   ShellPluginsRoute: ShellPluginsRoute,
   ShellServicesRoute: ShellServicesRoute,
-  ShellShowcaseRoute: ShellShowcaseRoute,
   ShellSitesRoute: ShellSitesRoute,
   ShellSystemRoute: ShellSystemRoute,
   ShellRuntimesKindRoute: ShellRuntimesKindRoute,

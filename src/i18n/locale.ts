@@ -1,12 +1,14 @@
 import { zhCN } from "./messages/zh-CN";
 import { en } from "./messages/en";
+import { devEn, devZhCN } from "./messages/dev";
 
 export const LOCALES = ["zh-CN", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
-export type MessageKey = keyof typeof zhCN;
+export type MessageKey = keyof typeof zhCN | keyof typeof devZhCN;
 export type Messages = Record<MessageKey, string>;
 
-export const CATALOGS: Record<Locale, Messages> = { "zh-CN": zhCN, en };
+/** 开发模式文案只在开发构建并入；生产目录里没有这些键（translate 对缺键回退键名） */
+export const CATALOGS: Record<Locale, Messages> = import.meta.env.DEV ? { "zh-CN": { ...zhCN, ...devZhCN }, en: { ...en, ...devEn } } : ({ "zh-CN": zhCN, en } as Record<Locale, Messages>);
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (LOCALES as readonly string[]).includes(value);

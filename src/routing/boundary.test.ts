@@ -34,7 +34,8 @@ describe("路由层边界", () => {
     const tree = readFileSync(join(src, "routing/routeTree.gen.ts"), "utf8");
     const block = tree.match(/export interface FileRoutesByTo \{([\s\S]*?)\n\}/)?.[1] ?? "";
     const paths = new Set([...block.matchAll(/"([^"]+)":/g)].map((m) => m[1]));
-    expect(MODULES.map((m) => m.path).filter((p) => !paths.has(p))).toEqual([]);
+    expect(MODULES.map((m) => m.path).filter((p) => !paths.has(p) && p !== "/showcase")).toEqual([]);
+    expect(paths.has("/showcase")).toBe(false);
   });
 
   it("lint 拦下反例：layout 引用路由库、深层引用 routing 内部、vite.config 直接引插件", async () => {

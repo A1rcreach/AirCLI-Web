@@ -1,6 +1,6 @@
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback } from "react";
-import type { RouteParams, RoutePath, RouteSearch } from "./paths";
+import { toRouterPath, type RouteParams, type RoutePath, type RouteSearch } from "./paths";
 
 export interface NavigateTarget {
   to: RoutePath;
@@ -14,7 +14,7 @@ export function useNavigation() {
   const navigate = useNavigate();
   const router = useRouter();
   const go = useCallback(
-    ({ to, params, search, replace }: NavigateTarget) => navigate({ to, params: params as never, search: search as never, replace }),
+    ({ to, params, search, replace }: NavigateTarget) => navigate({ to: toRouterPath(to), params: params as never, search: search as never, replace }),
     [navigate],
   );
   const back = useCallback(() => router.history.back(), [router]);

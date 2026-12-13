@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { AriaAttributes, ReactNode } from "react";
 import { isPathActive, useCurrentRoute } from "./navigation";
-import type { RouteParams, RoutePath, RouteSearch } from "./paths";
+import { toRouterPath, type RouteParams, type RoutePath, type RouteSearch } from "./paths";
 
 interface LinkState {
   isActive: boolean;
@@ -23,7 +23,7 @@ export function AppLink({ to, params, search, exact = false, className, children
   const isActive = isPathActive(pathname, to, exact);
   return (
     <Link
-      to={to}
+      to={toRouterPath(to)}
       params={params as never}
       search={search as never}
       aria-current={isActive ? "page" : undefined}
