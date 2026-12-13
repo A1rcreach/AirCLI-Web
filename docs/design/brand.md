@@ -127,6 +127,8 @@
 
 ### 5.4 子集化与加载
 
+实现位置：`scripts/gen-fonts.mjs` 从 Fontsource 包生成 `src/styles/fonts.css`（拉丁三套可变字体、中文三个别名族、得意黑，全部 `font-display: block`、只用 woff2、不写 `local()`），`src/app/fonts.ts` 引入；`src/styles/fonts.test.ts` 检查字体栈与 @font-face。生僻字分片与拉丁分片预加载还没实现（第一阶段剩余项），在此之前生僻字落到通用族名。
+
 - 子集化：拉丁字体只打 latin 和 latin-ext 两个分片。中文常用部分直接用 Fontsource 按 Google Fonts 切好的 101 片。生僻部分由构建脚本从固定版本的源文件生成：源文件的 sha256 写进仓库，用 fontTools 取剩下的码位、保留全部 OpenType 特性、按码位顺序切成约 120 KB 一片，同时生成 @font-face 规则。三个别名族的 CSS 也由同一个脚本生成，不手写。
 - unicode-range：每个分片都声明自己的 unicode-range，浏览器只请求页面上真的出现了的字符所在的分片。
 - font-display：全部用 `block`。字体和页面同源，从二进制里直接出，又是长缓存，几乎没有等待；用 `block` 可以避免先闪一下系统字体再替换。

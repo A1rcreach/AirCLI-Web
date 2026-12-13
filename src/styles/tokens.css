@@ -20,9 +20,10 @@
   --radius-full: 9999px;
 
   --font-*: initial;
-  --font-display: "Sora Variable", "Sora", "IBM Plex Sans", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, "Noto Sans Mono CJK SC", monospace;
+  --font-display: "Sora Variable", "AC CJK Display", sans-serif;
+  --font-sans: "IBM Plex Sans Variable", "AC CJK Text", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "AC CJK Mono", monospace;
+  --font-brand: "Sora Variable", "Smiley Sans", "AC CJK Display", sans-serif;
 
   --font-weight-*: initial;
   --font-weight-regular: 400;
