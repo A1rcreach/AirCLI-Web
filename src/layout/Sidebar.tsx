@@ -1,6 +1,6 @@
 import { clsx } from "clsx";
 import { Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import mark from "../assets/brand/mark.svg";
+import { BrandMark } from "../brand/BrandMark";
 import { useI18n } from "../i18n/i18n-context";
 import { useSession } from "../access/access-context";
 import { decide } from "../access/model";
@@ -21,10 +21,10 @@ export function Sidebar() {
   return (
     <nav aria-label={t("app.name")} className="flex h-full flex-col border-r border-line-subtle bg-(--sidebar-bg) [--scroll-fade:var(--sidebar-bg)]">
       <div className={clsx("flex h-(--layout-header-height) shrink-0 items-center gap-2.5", compact ? "justify-center" : "px-4")}>
-        <img src={mark} alt="" width={22} height={22} className="drop-shadow-[0_0_8px_var(--color-accent-glow)]" />
+        <BrandMark size={compact ? 32 : 30} />
         {compact ? null : (
           <span className="flex items-baseline gap-2">
-            <span className="font-display text-[15px] font-semibold tracking-wordmark text-fg">{t("app.name")}</span>
+            <BrandMark variant="wordmark" size={30} label={t("app.name")} className="-ml-3 -mr-4" />
             <span className="font-mono text-[11px] text-fg-tertiary">{t("app.product")}</span>
           </span>
         )}

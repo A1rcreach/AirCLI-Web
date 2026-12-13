@@ -1,7 +1,7 @@
 import { useSettingValue } from "../../settings";
 import { useState, type ReactNode } from "react";
 import { Save, Trash2, Plus, ShieldAlert, Server, Search } from "lucide-react";
-import mark from "../../assets/brand/mark.svg";
+import { BrandMark } from "../../brand/BrandMark";
 import { useI18n } from "../../i18n/i18n-context";
 import { useTheme } from "../../theme/theme-context";
 import { THEMES } from "../../theme/theme";
@@ -95,9 +95,9 @@ export function ShowcasePage() {
         <div className="grid gap-4 compact:grid-cols-[1.2fr_1fr]">
           <Card className="contour overflow-hidden">
             <CardBody className="flex items-center gap-5 py-8">
-              <img src={mark} alt="" width={64} height={64} className="drop-shadow-[0_0_24px_var(--color-accent-glow)]" />
+              <BrandMark size={128} />
               <div>
-                <p className="font-display text-4xl font-semibold tracking-wordmark text-fg">aircreach</p>
+                <BrandMark variant="wordmark" size={84} label="aircreach" />
                 <p className="mt-1 font-mono text-sm text-fg-tertiary">airctl · control plane</p>
                 <div className="trail-line mt-4 w-48" />
               </div>

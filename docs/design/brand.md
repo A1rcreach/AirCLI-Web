@@ -70,6 +70,7 @@
 - 四件套：静态图标、常驻动态循环（持续、细微的动效）、字标（全小写 aircreach，Sora 转路径）、图标与字标双向变形。另有 compact（32–64px）与 small（16px）简化档、浅色版、app 图标底板、减少动效版。
 - 配色从航迹青到破晓杏（#3dd6e6 → #ffc9a8），浅底用深青 #0a7584 承担轮廓。
 - 用法：减少动效时用静态版；16px 用 small 档；不加阴影、不描边、不变形。
+- 实现位置：`src/brand/engine/`（brand.js、prism.js 从 logo-redesign/src 移入，只改成 ES 模块入口，并把量 i 点的 DOM getBBox 换成按路径坐标求包围盒；glyphs.json 只留 Sora 400）、`src/brand/BrandMark.tsx`（图标或字标，约每秒 20 帧、6 秒一个循环的常驻动效：棱面光流动，96px 以上加沿光束移动的光点；ui.motion 为 reduce 或系统偏好减少动效时渲染静态版；≤ 24px 用 small 档、≤ 64px 用 compact 档）。侧栏用图标 + 字标，设计样张用 128px 图标与大字标；`src/assets/brand/` 放导出的静态 svg（图标、字标深浅版、small 档、favicon）。旧的航迹标 mark.svg、wordmark.svg 已删除。
 - 大小写：品牌名统一写作 "AirCreach"，字标可用小写 aircreach。
 
 ## 5. 字体（全部内置，不依赖系统字体）
