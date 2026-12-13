@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useI18n } from "../i18n/i18n-context";
 import { Badge } from "../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../components/base/Card";
@@ -6,7 +7,8 @@ import { PageScaffold } from "../layout/PageScaffold";
 import type { ModuleManifest } from "./module-manifest";
 
 /** 路由占位：展示该页规划中的信息结构与骨架屏。业务实现时整页替换。 */
-export function PlannedPage({ module }: { module: ModuleManifest }) {
+/** notice：页面顶部的待处理提示（如默认角色升级提示），由路由装配处传入 */
+export function PlannedPage({ module, notice }: { module: ModuleManifest; notice?: ReactNode }) {
   const { t, locale } = useI18n();
   const title = t(module.titleKey);
   return (
@@ -18,6 +20,7 @@ export function PlannedPage({ module }: { module: ModuleManifest }) {
       regionLabel={title}
       actions={<Badge tone="accent" dot>{t("page.planned")}</Badge>}
     >
+      {notice}
       <p className="mb-5 text-sm text-fg-tertiary">{t("page.planned.note")}</p>
       <div className="grid grid-cols-1 gap-4 compact:grid-cols-2 wide:grid-cols-3">
         {module.sections.map((section) => (

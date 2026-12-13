@@ -6,6 +6,7 @@ import { AppProviders } from "./app/AppProviders";
 import { RouterHost } from "./routing/RouterHost";
 import { createCtlTransport } from "./ctl";
 import { createCtlFactSource } from "./access";
+import { createCtlFactorySource } from "./modules/identity/factory";
 
 const root = document.getElementById("root");
 if (!root) {
@@ -16,7 +17,7 @@ const transport = createCtlTransport();
 
 createRoot(root).render(
   <StrictMode>
-    <AppProviders accessSource={createCtlFactSource(transport)}>
+    <AppProviders accessSource={createCtlFactSource(transport)} factorySource={createCtlFactorySource(transport)}>
       <RouterHost />
     </AppProviders>
   </StrictMode>,

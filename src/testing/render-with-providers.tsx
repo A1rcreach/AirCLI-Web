@@ -4,14 +4,15 @@ import { AppProviders } from "../app/AppProviders";
 import { createTestRouterElement } from "../routing/testing";
 import type { SettingSource } from "../settings";
 import type { FactSource } from "../access";
+import type { FactorySource } from "../modules/identity/factory";
 import { createTestFactSource, verdict } from "../access/testing";
 import { MODULES } from "../modules/registry";
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，固定中文与深色；路由用内存 history（经 src/routing/testing）。 */
-export async function renderWithProviders(ui: ReactElement, { route = "/", settingSource, accessSource }: { route?: string; settingSource?: SettingSource; accessSource?: FactSource } = {}) {
+export async function renderWithProviders(ui: ReactElement, { route = "/", settingSource, accessSource, factorySource }: { route?: string; settingSource?: SettingSource; accessSource?: FactSource; factorySource?: FactorySource } = {}) {
   const routed = await createTestRouterElement(ui, route);
   return render(
-    <AppProviders theme="dark" locale="zh-CN" settingSource={settingSource} accessSource={accessSource ?? allowModules()} storage={memoryStorage()}>
+    <AppProviders theme="dark" locale="zh-CN" settingSource={settingSource} accessSource={accessSource ?? allowModules()} factorySource={factorySource ?? NO_FACTORY_UPDATE} storage={memoryStorage()}>
       {routed}
     </AppProviders>,
   );
@@ -26,3 +27,6 @@ function memoryStorage(): Storage {
 function allowModules() {
   return createTestFactSource({ ops: Object.fromEntries(MODULES.flatMap((m) => (m.requires ? [[m.requires, verdict(true)]] : []))) });
 }
+
+/** 默认升级提示替身：没有待处理版本 */
+const NO_FACTORY_UPDATE: FactorySource = { show: async () => null, dismiss: async () => undefined };
