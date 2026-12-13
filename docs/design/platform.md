@@ -51,6 +51,8 @@
 - 主题与语言：宿主把当前 token 值（解析后的 CSS 变量）与 locale 通过 postMessage 推给插件，插件可以选择使用；宿主的 CSS 不注入 iframe。
 - 外框不变：插件不能改侧栏、顶栏、状态栏。
 
+实现位置（宿主侧）：`src/modules/plugins/`——model.ts（清单、权限项、权限记录、插件状态与停用原因）、permissions.ts（清单校验、差异、有效权限、sandbox 与 CSP 生成，纯函数）、source.ts（可注入的数据源接口 PluginSource，唯一接缝）、fake-source.ts（后端插件模块落地前的内存数据源）、global-allow.ts（读四个全局开关）、PluginPermissionDialog.tsx（安装与升级共用的差异对话框）、PluginFrame.tsx（按有效权限渲染 iframe，停用时只显示原因）、PluginsPage.tsx 与 search.ts（`/plugins?plugin=&tab=`）、PluginsRoutePage.tsx（两个插件路由的装配点）。iframe 的 csp 属性与 CTL 在 `/plugin-assets/` 响应头里下发的 CSP 是同一份，前者是第二道约束。撤销、停用、卸载、回滚按钮和插件内 postMessage 协议（存储、导航、主题推送）等后端就绪后再做。
+
 ## 4. 构建与嵌入
 
 - `vite build` 输出 `dist/`，`base: "/"`；Go 侧 `embed` 后由 CTL 服务静态托管。

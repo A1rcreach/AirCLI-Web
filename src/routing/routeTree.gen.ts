@@ -26,6 +26,7 @@ import { Route as ShellRuntimesIndexRouteImport } from "./routes/_shell/runtimes
 import { Route as ShellRuntimesKindRouteImport } from "./routes/_shell/runtimes/$kind"
 import { Route as ShellSettingsIndexRouteImport } from "./routes/_shell/settings/index"
 import { Route as ShellSettingsCategoryRouteImport } from "./routes/_shell/settings/$category"
+import { Route as ShellPluginsIdSplatRouteImport } from "./routes/_shell/plugins_.$id.$"
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -111,6 +112,11 @@ const ShellSettingsCategoryRoute = ShellSettingsCategoryRouteImport.update({
   path: "/settings/$category",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellPluginsIdSplatRoute = ShellPluginsIdSplatRouteImport.update({
+  id: "/plugins_/$id/$",
+  path: "/plugins/$id/$",
+  getParentRoute: () => ShellRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/runtimes/": typeof ShellRuntimesIndexRoute
   "/settings/": typeof ShellSettingsIndexRoute
+  "/plugins/$id/$": typeof ShellPluginsIdSplatRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/runtimes": typeof ShellRuntimesIndexRoute
   "/settings": typeof ShellSettingsIndexRoute
+  "/plugins/$id/$": typeof ShellPluginsIdSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   "/_shell/settings/$category": typeof ShellSettingsCategoryRoute
   "/_shell/runtimes/": typeof ShellRuntimesIndexRoute
   "/_shell/settings/": typeof ShellSettingsIndexRoute
+  "/_shell/plugins_/$id/$": typeof ShellPluginsIdSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | "/settings/$category"
     | "/runtimes/"
     | "/settings/"
+    | "/plugins/$id/$"
   fileRoutesByTo: FileRoutesByTo
   to:
     | "/"
@@ -205,6 +215,7 @@ export interface FileRouteTypes {
     | "/settings/$category"
     | "/runtimes"
     | "/settings"
+    | "/plugins/$id/$"
   id:
     | "__root__"
     | "/"
@@ -224,6 +235,7 @@ export interface FileRouteTypes {
     | "/_shell/settings/$category"
     | "/_shell/runtimes/"
     | "/_shell/settings/"
+    | "/_shell/plugins_/$id/$"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -352,6 +364,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellSettingsCategoryRouteImport
       parentRoute: typeof ShellRoute
     }
+    "/_shell/plugins_/$id/$": {
+      id: "/_shell/plugins_/$id/$"
+      path: "/plugins/$id/$"
+      fullPath: "/plugins/$id/$"
+      preLoaderRoute: typeof ShellPluginsIdSplatRouteImport
+      parentRoute: typeof ShellRoute
+    }
   }
 }
 
@@ -371,6 +390,7 @@ interface ShellRouteChildren {
   ShellSettingsCategoryRoute: typeof ShellSettingsCategoryRoute
   ShellRuntimesIndexRoute: typeof ShellRuntimesIndexRoute
   ShellSettingsIndexRoute: typeof ShellSettingsIndexRoute
+  ShellPluginsIdSplatRoute: typeof ShellPluginsIdSplatRoute
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
@@ -389,6 +409,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellSettingsCategoryRoute: ShellSettingsCategoryRoute,
   ShellRuntimesIndexRoute: ShellRuntimesIndexRoute,
   ShellSettingsIndexRoute: ShellSettingsIndexRoute,
+  ShellPluginsIdSplatRoute: ShellPluginsIdSplatRoute,
 }
 
 const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)

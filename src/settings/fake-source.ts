@@ -72,6 +72,7 @@ export interface FakeSettingOptions {
   admin?: boolean;
   policies?: SettingsSnapshot["policies"];
   values?: SettingsSnapshot["values"];
+  systemValues?: SettingsSnapshot["systemValues"];
   /** 模拟 CTL 未连接 */
   offline?: boolean;
   latencyMs?: number;
@@ -87,7 +88,7 @@ export function createFakeSettingSource(options: FakeSettingOptions = {}): Setti
     revision: 1,
     values: { ...options.values },
     policies: { ...options.policies },
-    systemValues: {},
+    systemValues: { ...options.systemValues },
   };
   const wait = <T,>(value: () => T) =>
     new Promise<T>((resolve, reject) => {

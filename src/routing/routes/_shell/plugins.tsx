@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PlannedPage } from "../../../modules/PlannedPage";
-import { pluginsModule } from "../../../modules/plugins/manifest";
+import { PluginsRoutePage } from "../../../modules/plugins/PluginsRoutePage";
+import { parsePluginsSearch } from "../../../modules/plugins/search";
 
 export const Route = createFileRoute("/_shell/plugins")({
-  component: () => <PlannedPage module={pluginsModule} />,
+  validateSearch: parsePluginsSearch,
+  component: function PluginsRoute() {
+    return <PluginsRoutePage search={Route.useSearch()} />;
+  },
 });
