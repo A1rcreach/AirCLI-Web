@@ -7,7 +7,6 @@ import { identityModule } from "./identity/manifest";
 import { auditModule } from "./audit/manifest";
 import { notificationsModule } from "./notifications/manifest";
 import { monitoringModule } from "./monitoring/manifest";
-import { filesModule } from "./files/manifest";
 import { systemModule } from "./system/manifest";
 import { showcaseModule } from "./showcase/manifest";
 
@@ -21,7 +20,6 @@ export const MODULES: readonly ModuleManifest[] = [
   auditModule,
   notificationsModule,
   monitoringModule,
-  filesModule,
   systemModule,
   showcaseModule,
 ];

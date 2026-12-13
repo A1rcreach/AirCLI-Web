@@ -10,21 +10,20 @@
 - 每个模块声明 `readPermission`。没有读权限时导航项**仍然显示**，带锁形图标，提示和 `aria-description` 写出原因。
 - 分组（侧栏顺序）：
 
-| 分组 | 页面 | 路由 | 读权限 |
-| --- | --- | --- | --- |
-| 运行 | 总览 | /overview | — |
-| 运行 | 服务 | /services | service.read |
-| 接入 | 网关和站点 | /gateway | gateway.read |
-| 接入 | 证书 | /certificates | certificate.read |
-| 安全 | 身份和角色 | /identity | identity.read |
-| 安全 | 审计 | /audit | audit.read |
-| 观测 | 通知 | /notifications | notification.read |
-| 观测 | 监控 | /monitoring | monitor.read |
-| 观测 | 文件 | /files | file.read |
-| 系统 | 系统设置（daemon + CTL） | /system | system.read |
-| 开发 | 设计样张 | /showcase | — |
+| 分组 | 页面 | 路由 | 读权限（决定导航项是否可读的 op） | 页面用到的 op |
+| --- | --- | --- | --- | --- |
+| 运行 | 总览 | /overview | — | `system.status`、`identity.whoami`、`notify.count`、`reconcile.status` |
+| 运行 | 服务 | /services | `service.list` | `service.list/show/status/logs/unit`、`service.start/stop/restart/enable/disable/uninstall` |
+| 接入 | 网关和站点 | /gateway | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply`、`gateway.restart` |
+| 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.remote.list/issue/revoke` |
+| 安全 | 身份和角色 | /identity | `identity.account.list` | `identity.account.*`、`policy.show`、`policy.role.*`、`policy.explain`、`identity.oidc.client.*`、`identity.oidc.key.*` |
+| 安全 | 审计 | /audit | `audit.authz.list` | `audit.authz.list/verify`、`audit.exec.list/verify` |
+| 观测 | 通知 | /notifications | `notify.list` | `notify.list/count/read/unread/read_all` |
+| 观测 | 监控 | /monitoring | `monitor.items` | `monitor.items/findings/scan/check` |
+| 系统 | 系统设置（daemon + CTL） | /system | `system.settings.show` | `system.settings.show/set`、`system.link.status`、`system.daemon.settings` |
+| 开发 | 设计样张 | /showcase | — | — |
 
-权限名是前端占位，最终以 CTL 服务的权限清单为准。
+读权限直接用 op 名：CTL 服务按账号对该 op 的授权结论（`policy.explain`）决定导航项是否可读，前端不另起权限名。写操作的确认档（普通写 / 高危）由操作表的确认档（`Spec.Confirm`）下发，前端不写死。
 
 ## 2. 各页信息结构
 
@@ -39,13 +38,14 @@
 ### 服务
 - 列表：名称、类型（收编的原生服务 / 内置服务）、运行状态、开机启用、unit 来源；按状态、类型过滤。
 - 详情：unit 来源（厂商原件 + `服务名.service.d/50-airctl.conf`，或带 `# airctl base unit` 标记的底座 unit）；drop-in 内容与差异；最近日志（独立滚动、等宽）。
-- 内置服务：CTL 服务（`web.ctl_unit`，默认 airctl.service）与网关（`gateway.unit`，默认 gateway-caddy.service），重启走“先回执再重启”，界面提示控制台会短暂断开。
+- 内置服务：CTL 服务（`web.ctl_unit`，默认 airctl.service）与网关（`gateway.unit`，默认 airctl-gateway.service），重启走“先回执再重启”，界面提示控制台会短暂断开。
 - 操作：启动 / 停止 / 重启 = 普通写（点击 + 气泡）；卸载收编 = 高危（按住确认），对话框里有“按厂商配置重启一次”的勾选框，默认不勾。
 
 ### 网关和站点
-- 网关状态：unit 状态、管理 socket、最近热加载结果与耗时。
-- 站点：域名、上游、TLS 来源（站点证书 / 自动）；新增和编辑表单。
-- 配置预览：渲染后的 Caddy 配置，只读等宽，可与上一版对比；应用 = 普通写。
+- 网关状态（`gateway.status`）：unit 状态、管理 socket、已生效配置、各站点证书（`certs`：证书名、指纹、到期、落位状态）；`state.host` 的 `gateway_group`、`placement_root` 只在系统设置里显示。
+- 站点（`gateway.site.list/set/delete`）：域名、上游、引用的证书名；新增和编辑表单。站点改动只写 ctl.db，`gateway.apply` 才加载到网关（普通写）。
+- 事件（经 `system.events`，均由 CTL 服务发出）：`gateway.applied`、`gateway.load_failed`、`gateway.rolled_back`、`gateway.rollback_failed`（同时有通知）、`gateway.placement_failed`、`gateway.placement_recovered`、`gateway.restarted` / `gateway.restart_failed`、`gateway.uninstalled` / `gateway.uninstall_failed`。页面按事件刷新状态，回滚失败显示通知里给出的修复命令。
+- 不做配置预览：后端没有只读的渲染 op。
 
 ### 证书
 - 清单：站点证书、链路 CA、双向 TLS 客户端证书；到期时间线（30 / 14 / 7 天三档颜色 + 文字）。
@@ -63,16 +63,14 @@
 - 所有页面的“查看审计”入口都跳到这里并带上过滤条件。
 
 ### 通知
-- 渠道：邮件、Webhook 等；测试发送。
-- 订阅规则：事件类型 → 渠道。发送记录与失败重试。
+- 收件箱（`notify.list/count/read/unread/read_all`）：标题、严重程度、主题、对象、次数、最近时间；未读数显示在顶栏。
+- 后端只有站内收件箱（邮件只是通道槽，启用即拒绝启动；不做告警与外发），所以没有渠道、订阅规则和测试发送。
 
 ### 监控
-- 机器与服务指标（CPU、内存、磁盘、网络），健康检查项、阈值与最近状态，告警。
-
-### 文件
-- 左侧受管目录树、右侧内容，两栏各自滚动；只读查看为主，受控编辑保存前显示差异，保存 = 普通写。
+- 受管根目录的监视（`monitor.items`）：登记 / 未登记的条目、外部依赖；发现（`monitor.findings`）按严重程度列出；立即扫描（`monitor.scan`）、检查单个路径（`monitor.check`）。
+- 不做 CPU / 内存等指标和告警：指标在后端规划里，告警不做。
 
 ### 系统设置
 - 守护进程（机器侧）：版本、socket、链路状态、守护进程自身设置。
 - CTL 服务：系统设置（与 `airctl system settings` 同一套）：`web.read_only`、登录锁定规则、OIDC 宽限期等；每项显示当前值、默认值、修改人和时间。
-- 插件：已安装插件、接口指纹校验结果、启用 / 停用。
+- 插件：后端还没有插件模块（规划中），本页不放插件区。

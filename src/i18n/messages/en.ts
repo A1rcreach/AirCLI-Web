@@ -26,8 +26,6 @@ export const en: Record<keyof typeof zhCN, string> = {
   "module.notifications.desc": "Notification channels, subscription rules and delivery history.",
   "module.monitoring": "Monitoring",
   "module.monitoring.desc": "Machine and service metrics, health checks and alerts.",
-  "module.files": "Files",
-  "module.files.desc": "Browse, view and edit managed directories under control.",
   "module.system": "System settings",
   "module.system.desc": "Daemon and CTL service settings, versions and plugins.",
   "module.showcase": "Design showcase",

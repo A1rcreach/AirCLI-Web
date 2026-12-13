@@ -24,8 +24,6 @@ export const zhCN = {
   "module.notifications.desc": "通知渠道、订阅规则与发送记录。",
   "module.monitoring": "监控",
   "module.monitoring.desc": "机器与服务指标、健康检查和告警。",
-  "module.files": "文件",
-  "module.files.desc": "受管目录的浏览、查看与受控编辑。",
   "module.system": "系统设置",
   "module.system.desc": "守护进程（daemon）与 CTL 服务的设置、版本与插件。",
   "module.showcase": "设计样张",
