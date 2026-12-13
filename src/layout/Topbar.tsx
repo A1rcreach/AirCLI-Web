@@ -34,7 +34,8 @@ function IconButton({ label, onClick, pressed, children }: { label: string; onCl
 }
 
 /** 顶栏：面包屑、命令面板入口、详情面板开关、主题与语言。高度固定，带玻璃材质。 */
-export function Topbar() {
+/** notifications：通知入口（由应用装配点传入，外框不认识业务模块） */
+export function Topbar({ notifications }: { notifications?: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
   const { setCommandOpen, inspectorOpen, setInspectorOpen, narrow, setNavOpen } = useShell();
@@ -72,6 +73,7 @@ export function Topbar() {
             <Search aria-hidden className="size-4" />
           </IconButton>
         </span>
+        {notifications}
         <DropdownMenu.Root>
           <Tooltip content={t("shell.language")} side="bottom">
             <DropdownMenu.Trigger aria-label={t("shell.language")} className="inline-flex h-8 items-center gap-1 rounded-sm px-2 text-xs text-fg-tertiary hover:bg-hover hover:text-fg">

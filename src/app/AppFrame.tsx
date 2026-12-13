@@ -10,6 +10,7 @@ import { findModuleByPath, MODULES } from "../modules/registry";
 import { AppShell } from "../layout/AppShell";
 import { Sidebar } from "../layout/Sidebar";
 import { Topbar } from "../layout/Topbar";
+import { NotificationBell } from "../modules/notifications/NotificationBell";
 import { StatusBar } from "../layout/StatusBar";
 import { Inspector } from "../layout/Inspector";
 import { useShell } from "../layout/shell-context";
@@ -84,7 +85,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { pathname } = useCurrentRoute();
   const module = findModuleByPath(pathname);
   return (
-    <AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /></>} skipLabel={t("shell.skipToContent")}>
+    <AppShell sidebar={<Sidebar />} topbar={<Topbar notifications={<NotificationBell />} />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /></>} skipLabel={t("shell.skipToContent")}>
       {module ? (
         <ModuleGate requires={module.requires} title={t(module.titleKey)}>
           {children}
