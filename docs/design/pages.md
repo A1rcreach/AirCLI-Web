@@ -20,7 +20,7 @@
 | 安全 | 审计 | /audit | `audit.authz.list` | `audit.authz.list/verify`、`audit.exec.list/verify` |
 | 观测 | 通知 | /notifications | `notify.list` | `notify.list/count/read/unread/read_all` |
 | 观测 | 监控 | /monitoring | `monitor.items` | `monitor.items/findings/scan/check` |
-| 系统 | 系统设置（daemon + CTL） | /system | `system.settings.show` | `system.settings.show/set`、`system.link.status`、`system.daemon.settings` |
+| 系统 | 系统设置（daemon + CTL） | /system | `system.settings.show` | `system.settings.show/set`、`system.daemon.settings` |
 | 开发 | 设计样张 | /showcase | — | — |
 
 读权限直接用 op 名：CTL 服务按账号对该 op 的授权结论（`policy.explain`）决定导航项是否可读，前端不另起权限名。写操作的确认档（普通写 / 高危）由操作表的确认档（`Spec.Confirm`）下发，前端不写死。
@@ -71,6 +71,6 @@
 - 不做 CPU / 内存等指标和告警：指标在后端规划里，告警不做。
 
 ### 系统设置
-- 守护进程（机器侧）：版本、socket、链路状态、守护进程自身设置。
+- 守护进程（机器侧）：版本、socket、各链路的证书代次、守护进程自身设置。
 - CTL 服务：系统设置（与 `airctl system settings` 同一套）：`web.read_only`、登录锁定规则、OIDC 宽限期等；每项显示当前值、默认值、修改人和时间。
 - 插件：后端还没有插件模块（规划中），本页不放插件区。
