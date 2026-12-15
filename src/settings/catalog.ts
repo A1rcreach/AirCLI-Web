@@ -1,25 +1,17 @@
 /**
  * 配置目录的前端类型。目录（键、作用范围、类型、范围、默认值、类别、文案）归后端，经 setting.catalog 下发。
- * SettingKey 是前端代码用到的键的联合：SETTING_KEYS 是后端 044f1de 的登记表已声明的键，AWAITING_SETTING_KEYS 是前端已经按决定做好、
- * 但后端目录里还没有的键（目录没有它们时，面板不显示，读取一律走调用处给的默认值）。
+ * SettingKey 是前端有用处的键的联合：目录里有、但前端没有任何地方用得上的键不在这里，面板不显示它们（见 platform.md 第 6.6 节“前端不显示的键”）。
  */
 export const SETTING_KEYS = [
-  "ui.theme", "ui.density", "ui.font_scale", "ui.motion", "ui.locale", "ui.time_zone", "ui.time_format", "ui.time_relative", "ui.byte_unit",
-  "ui.confirm_hold_ms", "ui.tooltip_delay_ms", "ui.toast_duration_ms", "ui.sidebar_collapsed", "ui.inspector_open",
-  "notify.toast_min_severity", "notify.desktop",
-  "service.columns", "service.list_width", "service.logs_tail", "service.logs_timestamps", "service.logs_wrap",
+  "ui.theme", "ui.density", "ui.font_scale", "ui.motion", "ui.locale", "ui.time_zone", "ui.time_format", "ui.time_relative",
+  "ui.confirm_method", "ui.confirm_hold_ms", "ui.shortcuts_go_to", "ui.tooltip_delay_ms", "ui.toast_duration_ms", "ui.sidebar_collapsed", "ui.inspector_open",
   "audit.columns", "audit.default_range", "cert.columns", "identity.columns", "gateway.columns",
+  "plugin.risk_detail", "plugin.notify_events",
   "identity.oidc.rotation_grace_seconds", "identity.login.max_failures", "identity.login.lock_seconds",
   "reconcile.fallback_seconds", "cert.notice_days",
-] as const;
-
-/** 等后端声明的键：决定 21（确认方式 hold / type）、决定 23（两键跳转）与插件模块（platform.md 第 6.6 节“声明模块：plugin”）。后端目录一有它们，从这里移到 SETTING_KEYS。 */
-export const AWAITING_SETTING_KEYS = [
-  "ui.confirm_method", "ui.shortcuts_go_to",
-  "plugin.risk_detail", "plugin.notify_events",
   "plugin.allow_forms", "plugin.allow_popups", "plugin.allow_external_origins", "plugin.allow_inspector", "plugin.rules",
 ] as const;
-export type SettingKey = (typeof SETTING_KEYS)[number] | (typeof AWAITING_SETTING_KEYS)[number];
+export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export type SettingScope = "user" | "system";
 export type SettingKind = "int" | "bool" | "enum" | "list";
@@ -42,6 +34,8 @@ export interface SettingDesc {
   max?: number;
   step?: number;
   values?: readonly string[];
+  /** list 项：每个元素必须整串匹配的正则（后端的 Pattern） */
+  pattern?: string;
   maxItems?: number;
   category: string;
   order: number;
@@ -79,9 +73,5 @@ export interface SettingsSnapshot {
 }
 
 export function isSettingKey(value: string): value is SettingKey {
-  return (SETTING_KEYS as readonly string[]).includes(value) || isAwaitingKey(value);
-}
-
-export function isAwaitingKey(value: string): boolean {
-  return (AWAITING_SETTING_KEYS as readonly string[]).includes(value);
+  return (SETTING_KEYS as readonly string[]).includes(value);
 }

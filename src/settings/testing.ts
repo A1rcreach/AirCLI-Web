@@ -2,7 +2,7 @@ import type { Catalog, SettingDesc, SettingKey, SettingPolicy, SettingsSnapshot,
 import { validateSetting } from "./resolve";
 import { SettingRejected, type SettingSource } from "./source";
 
-type Row = [key: SettingKey, scope: "user" | "system", kind: SettingDesc["kind"], def: SettingValue, range: { min?: number; max?: number; step?: number; values?: readonly string[]; maxItems?: number }, category: string, order: number, flags: string, zh: string, en: string, helpZh?: string, helpEn?: string];
+type Row = [key: SettingKey, scope: "user" | "system", kind: SettingDesc["kind"], def: SettingValue, range: { min?: number; max?: number; step?: number; values?: readonly string[]; pattern?: string; maxItems?: number }, category: string, order: number, flags: string, zh: string, en: string, helpZh?: string, helpEn?: string];
 
 // 测试替身：只给测试用，运行时代码不得引用（架构测试检查）。键与 platform.md 第 6.6 节键名表一致。flags：s 安全相关、l 可锁定、f 可设下限、p Public
 const ROWS: readonly Row[] = [
@@ -14,26 +14,18 @@ const ROWS: readonly Row[] = [
   ["ui.time_zone", "user", "enum", "local", { values: ["local", "UTC"] }, "locale", 20, "l", "时区", "Time zone", "审计与日志的时间按这个时区显示。", "Audit and log times use this zone."],
   ["ui.time_format", "user", "enum", "locale", { values: ["locale", "iso"] }, "locale", 30, "l", "时间格式", "Time format", "ISO 便于与日志、CLI 对照。", "ISO lines up with logs and the CLI."],
   ["ui.time_relative", "user", "bool", true, {}, "locale", 40, "", "相对时间", "Relative time", "列表显示“3 分钟前”，悬停显示绝对时间。", "Lists show “3 min ago”; hover for the exact time."],
-  ["ui.byte_unit", "user", "enum", "iec", { values: ["iec", "si"] }, "locale", 50, "", "字节单位", "Byte units", "IEC 为 KiB / MiB，SI 为 kB / MB。", "IEC is KiB / MiB, SI is kB / MB."],
   ["ui.confirm_method", "user", "enum", "hold", { values: ["hold", "type"] }, "interaction", 5, "sl", "高危操作确认方式", "Risky action confirmation", "按住确认，或输入操作名确认。与减少动效无关。", "Hold to confirm, or type the operation name. Independent of reduced motion."],
-  ["ui.shortcuts_go_to", "user", "list", [], { maxItems: 50 }, "interaction", 50, "", "两键跳转快捷键", "Go-to shortcuts", "默认没有。每条是按键序列与目标模块，例如 g s → 服务。", "None by default. Each entry maps a key sequence to a module, e.g. g s → Services."],
+  ["ui.shortcuts_go_to", "user", "list", [], { pattern: "[a-z0-9]( [a-z0-9]){0,2}=[a-z][a-z0-9_-]{0,31}", maxItems: 50 }, "interaction", 50, "", "两键跳转快捷键", "Go-to shortcuts", "默认没有。每条是按键序列与目标模块，例如 g s → 服务。", "None by default. Each entry maps a key sequence to a module, e.g. g s → Services."],
   ["ui.confirm_hold_ms", "user", "int", 1200, { min: 800, max: 3000, step: 100 }, "interaction", 10, "slf", "按住确认时长", "Hold-to-confirm duration", "高危操作需要按住的时间。它防误触，不是安全边界。", "How long risky actions must be held. It prevents slips; it is not a security boundary."],
   ["ui.tooltip_delay_ms", "user", "int", 300, { min: 0, max: 1500, step: 100 }, "interaction", 20, "", "提示延迟", "Tooltip delay", "", ""],
   ["ui.toast_duration_ms", "user", "int", 5000, { min: 3000, max: 15000, step: 1000 }, "interaction", 30, "", "提示条停留时长", "Toast duration", "危险类提示条不会自动消失。", "Danger toasts never auto-dismiss."],
   ["ui.sidebar_collapsed", "user", "bool", false, {}, "layout", 10, "", "收起侧栏", "Collapse sidebar", "", ""],
   ["ui.inspector_open", "user", "bool", false, {}, "layout", 20, "", "打开详情面板", "Open inspector", "", ""],
-  ["service.list_width", "user", "int", 360, { min: 280, max: 640, step: 20 }, "layout", 30, "", "服务列表宽度", "Service list width", "", ""],
-  ["notify.toast_min_severity", "user", "enum", "warn", { values: ["off", "error", "warn", "info"] }, "notifications", 10, "", "新通知弹出提示条", "Toast for new notifications", "顶栏未读数始终显示。", "The unread count always shows."],
-  ["notify.desktop", "user", "bool", false, {}, "notifications", 20, "", "桌面通知", "Desktop notifications", "", ""],
-  ["service.columns", "user", "list", ["name", "phase", "runtime", "enabled", "changed_at", "drift"], { values: ["name", "phase", "runtime", "enabled", "changed_at", "drift"], maxItems: 6 }, "lists", 10, "", "服务列表的列", "Service columns", "", ""],
-  ["service.logs_tail", "user", "enum", "500", { values: ["100", "500", "1000", "2000"] }, "lists", 20, "", "日志默认行数", "Default log lines", "", ""],
-  ["service.logs_timestamps", "user", "bool", true, {}, "lists", 30, "", "日志显示时间戳", "Log timestamps", "", ""],
-  ["service.logs_wrap", "user", "bool", false, {}, "lists", 40, "", "日志长行折行", "Wrap long log lines", "", ""],
-  ["audit.columns", "user", "list", ["time", "account", "entry", "op", "target", "result", "request_id"], { values: ["time", "account", "entry", "op", "target", "result", "request_id"] }, "lists", 50, "", "审计表的列", "Audit columns", "", ""],
+  ["audit.columns", "user", "list", ["time", "account", "entry", "op", "target", "result", "request_id"], { values: ["time", "account", "entry", "op", "target", "result", "request_id"], maxItems: 7 }, "lists", 50, "", "审计表的列", "Audit columns", "", ""],
   ["audit.default_range", "user", "enum", "24h", { values: ["1h", "24h", "7d", "30d"] }, "lists", 60, "", "审计默认范围", "Default audit range", "", ""],
-  ["cert.columns", "user", "list", ["name", "kind", "domains", "issuer", "not_after", "source"], { values: ["name", "kind", "domains", "issuer", "not_after", "source"] }, "lists", 70, "", "证书表的列", "Certificate columns", "", ""],
-  ["identity.columns", "user", "list", ["name", "roles", "host", "totp", "disabled", "locked_until", "created_at"], { values: ["name", "roles", "host", "totp", "disabled", "locked_until", "created_at"] }, "lists", 80, "", "账号表的列", "Account columns", "", ""],
-  ["gateway.columns", "user", "list", ["name", "domain", "upstream", "cert"], { values: ["name", "domain", "upstream", "cert"] }, "lists", 90, "", "站点表的列", "Site columns", "", ""],
+  ["cert.columns", "user", "list", ["name", "kind", "domains", "issuer", "not_after", "source"], { values: ["name", "kind", "domains", "issuer", "not_after", "source"], maxItems: 6 }, "lists", 70, "", "证书表的列", "Certificate columns", "", ""],
+  ["identity.columns", "user", "list", ["name", "roles", "host", "totp", "disabled", "locked_until", "created_at"], { values: ["name", "roles", "host", "totp", "disabled", "locked_until", "created_at"], maxItems: 7 }, "lists", 80, "", "账号表的列", "Account columns", "", ""],
+  ["gateway.columns", "user", "list", ["name", "domain", "upstream", "cert"], { values: ["name", "domain", "upstream", "cert"], maxItems: 4 }, "lists", 90, "", "站点表的列", "Site columns", "", ""],
   ["plugin.risk_detail", "user", "enum", "full", { values: ["summary", "full"] }, "plugins", 10, "", "低风险权限的说明", "Low-risk permission detail", "高风险权限始终完整展开。", "High-risk permissions are always shown in full."],
   ["plugin.notify_events", "user", "list", ["installed", "updated", "permission_changed", "globally_disabled"], { values: ["installed", "updated", "permission_changed", "globally_disabled"] }, "plugins", 20, "", "插件通知", "Plugin notifications", "新版本新增权限待批准的提示始终发送。", "Pending new-permission notices are always sent."],
   ["identity.oidc.rotation_grace_seconds", "system", "int", 600, { min: 60, max: 86400 }, "security", 10, "s", "签名密钥轮换宽限期（秒）", "Key rotation grace (s)", "", ""],
@@ -45,7 +37,7 @@ const ROWS: readonly Row[] = [
   ["plugin.allow_popups", "system", "bool", true, {}, "plugins", 20, "sp", "允许插件打开新窗口", "Allow plugin popups", "", ""],
   ["plugin.allow_external_origins", "system", "bool", true, {}, "plugins", 30, "sp", "允许插件访问外部来源", "Allow external origins", "关闭后，插件只能访问本控制台，已批准的外部来源全部失效。", "When off, plugins reach only this console; approved external origins stop working."],
   ["plugin.allow_inspector", "system", "bool", true, {}, "plugins", 40, "sp", "允许插件使用详情面板", "Allow plugin inspector views", "", ""],
-  ["plugin.rules", "system", "list", [], { maxItems: 200 }, "plugins", 50, "s", "插件允许 / 封禁规则", "Plugin allow / block rules", "每条 allow 或 block，匹配 signer:<指纹>、<插件 ID> 或 <插件 ID>@<版本>；出现 allow 即为允许清单模式。", "Each rule is allow or block on signer:<fingerprint>, <plugin id> or <id>@<version>; any allow entry switches to allow-list mode."],
+  ["plugin.rules", "system", "list", [], { pattern: "(allow|block) (signer:[A-Za-z0-9:_-]{1,128}|[a-z0-9][a-z0-9._-]{0,63}(@[A-Za-z0-9._+-]{1,64})?)", maxItems: 200 }, "plugins", 50, "s", "插件允许 / 封禁规则", "Plugin allow / block rules", "每条 allow 或 block，匹配 signer:<指纹>、<插件 ID> 或 <插件 ID>@<版本>；出现 allow 即为允许清单模式。", "Each rule is allow or block on signer:<fingerprint>, <plugin id> or <id>@<version>; any allow entry switches to allow-list mode."],
 ];
 
 const CATEGORIES: Catalog["categories"] = {

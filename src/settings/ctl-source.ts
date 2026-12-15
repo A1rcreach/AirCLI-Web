@@ -6,7 +6,7 @@ import { SettingRejected, type SettingSource } from "./source";
 interface WireText { title: string; help: string; values?: Record<string, string> }
 interface WireDesc {
   key: string; scope: "user" | "system"; kind: SettingDesc["kind"]; default: SettingValue;
-  min?: number; max?: number; step?: number; values?: string[]; max_items?: number;
+  min?: number; max?: number; step?: number; values?: string[]; pattern?: string; max_items?: number;
   category: string; order: number; security: boolean; lockable: boolean; floor: boolean; public: boolean;
   text: Record<SettingLocale, WireText>;
 }
@@ -19,7 +19,7 @@ const known = <V,>(rec: Record<string, V>): Partial<Record<SettingKey, V>> => Ob
 
 function toDesc(w: WireDesc & { key: SettingKey }): SettingDesc {
   return {
-    key: w.key, scope: w.scope, kind: w.kind, default: w.default, min: w.min, max: w.max, step: w.step, values: w.values, maxItems: w.max_items,
+    key: w.key, scope: w.scope, kind: w.kind, default: w.default, min: w.min, max: w.max, step: w.step, values: w.values, pattern: w.pattern, maxItems: w.max_items,
     category: w.category, order: w.order, security: w.security, lockable: w.lockable, floor: w.floor, public: w.public, text: w.text,
   };
 }

@@ -49,6 +49,10 @@ export function validateSetting(desc: SettingDesc, value: SettingValue, policy?:
     case "list":
       if (!Array.isArray(value)) return "type";
       if (desc.maxItems !== undefined && value.length > desc.maxItems) return "range";
+      if (desc.pattern) {
+        const whole = new RegExp("^(?:" + desc.pattern + ")$");
+        if (!value.every((v) => whole.test(v))) return "range";
+      }
       return value.every((v) => !desc.values || desc.values.includes(v)) ? undefined : "range";
   }
 }

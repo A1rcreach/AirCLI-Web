@@ -9,7 +9,7 @@ const text = (zh, en, values) => ({ "zh-CN": { title: zh, help: "", values: valu
 const CATALOG = {
   digest: "shots-1",
   unchanged: false,
-  categories: { appearance: { "zh-CN": "外观", en: "Appearance" }, interaction: { "zh-CN": "确认与交互", en: "Confirmation & interaction" } },
+  categories: { appearance: { "zh-CN": "外观", en: "Appearance" }, interaction: { "zh-CN": "确认与交互", en: "Confirmation & interaction" }, plugins: { "zh-CN": "插件", en: "Plugins" } },
   items: [
     { key: "ui.theme", scope: "user", kind: "enum", default: "dark", values: ["system", "dark", "light", "glass"], category: "appearance", order: 10, security: false, lockable: false, floor: false, public: false, text: text("主题", "Theme", { zh: { system: "跟随系统", dark: "深色", light: "浅色", glass: "玻璃" }, en: { system: "System", dark: "Dark", light: "Light", glass: "Glass" } }) },
     { key: "ui.density", scope: "user", kind: "enum", default: "comfortable", values: ["comfortable", "compact"], category: "appearance", order: 20, security: false, lockable: false, floor: false, public: false, text: text("密度", "Density", { zh: { comfortable: "舒适", compact: "紧凑" }, en: { comfortable: "Comfortable", compact: "Compact" } }) },
@@ -22,7 +22,15 @@ const MINOR = [
   ["ui.tooltip_delay_ms", "user", "int", 300, "interaction", { min: 0, max: 1500, step: 100 }],
   ["ui.toast_duration_ms", "user", "int", 5000, "interaction", { min: 3000, max: 15000, step: 1000 }],
   ["ui.font_scale", "user", "int", 100, "appearance", { min: 90, max: 125, step: 5 }],
-  ["service.list_width", "user", "int", 360, "appearance", { min: 280, max: 560, step: 20 }],
+  ["ui.confirm_method", "user", "enum", "hold", "interaction", { values: ["hold", "type"] }],
+  ["ui.shortcuts_go_to", "user", "list", [], "interaction", { pattern: "[a-z0-9]( [a-z0-9]){0,2}=[a-z][a-z0-9_-]{0,31}", max_items: 50 }],
+  ["plugin.risk_detail", "user", "enum", "full", "plugins", { values: ["summary", "full"] }],
+  ["plugin.notify_events", "user", "list", ["installed", "updated", "permission_changed", "globally_disabled"], "plugins", { values: ["installed", "updated", "permission_changed", "globally_disabled"], max_items: 4 }],
+  ["plugin.allow_forms", "system", "bool", true, "plugins", {}],
+  ["plugin.allow_popups", "system", "bool", true, "plugins", {}],
+  ["plugin.allow_external_origins", "system", "bool", true, "plugins", {}],
+  ["plugin.allow_inspector", "system", "bool", true, "plugins", {}],
+  ["plugin.rules", "system", "list", [], "plugins", { pattern: "(allow|block) (signer:[A-Za-z0-9:_-]{1,128}|[a-z0-9][a-z0-9._-]{0,63}(@[A-Za-z0-9._+-]{1,64})?)", max_items: 200 }],
 ];
 CATALOG.items.push(...MINOR.map(([key, scope, kind, def, category, range], i) => ({ key, scope, kind, default: def, ...range, category, order: 100 + i, security: false, lockable: false, floor: false, public: false, text: text(key, key) })));
 

@@ -1,4 +1,4 @@
-import { isAwaitingKey, type SettingDesc, type SettingKey } from "./catalog";
+import type { SettingDesc, SettingKey } from "./catalog";
 import type { SequenceTarget } from "./SequenceListControl";
 
 export type SettingControl = "switch" | "select" | "segmented" | "slider" | "checklist" | "rules" | "key-sequences";
@@ -25,10 +25,10 @@ export function indexHints(lists: readonly (readonly SettingHint[])[]): HintInde
   return index;
 }
 
-/** 登记了目录里没有的键：开发构建报错，正式构建忽略并警告。等后端声明的键（AWAITING_SETTING_KEYS）不算。 */
+/** 登记了目录里没有的键：开发构建报错，正式构建忽略并警告。 */
 export function checkHintsAgainstCatalog(index: HintIndex, items: readonly SettingDesc[], dev: boolean): void {
   const known = new Set(items.map((d) => d.key));
-  const unknown = [...index.keys()].filter((k) => !known.has(k) && !isAwaitingKey(k));
+  const unknown = [...index.keys()].filter((k) => !known.has(k));
   if (unknown.length === 0) return;
   const message = `配置提示登记了目录里没有的键：${unknown.join(", ")}`;
   if (dev) throw new Error(message);

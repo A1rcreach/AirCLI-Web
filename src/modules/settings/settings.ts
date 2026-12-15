@@ -7,5 +7,4 @@ export const interfaceSettingHints = [
   { key: "ui.tooltip_delay_ms", format: "milliseconds-as-seconds" },
   { key: "ui.toast_duration_ms", format: "milliseconds-as-seconds" },
   { key: "ui.font_scale", format: "percent" },
-  { key: "service.list_width", format: "pixels" },
 ] as const satisfies readonly SettingHint[];

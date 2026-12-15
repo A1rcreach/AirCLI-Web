@@ -8,7 +8,7 @@ import { SettingsStore } from "./store";
 import { SETTINGS_CACHE_KEY } from "./cache";
 import { SettingsPanel } from "./SettingsPanel";
 import { checkHintsAgainstCatalog, controlFor, indexHints } from "./hints";
-import { AWAITING_SETTING_KEYS, SETTING_KEYS } from "./catalog";
+import { SETTING_KEYS } from "./catalog";
 import { themeFromSetting } from "../theme/theme";
 
 const catalog = testCatalog();
@@ -24,13 +24,6 @@ function memoryStorage(): Storage {
 }
 
 describe("键表与后端目录", () => {
-  it("等后端声明的键不在已声明的键里；提示登记了它们时不报错，登记了别的目录外键才报错", () => {
-    expect(AWAITING_SETTING_KEYS.filter((k) => (SETTING_KEYS as readonly string[]).includes(k))).toEqual([]);
-    const items = catalog.items.filter((d) => !(AWAITING_SETTING_KEYS as readonly string[]).includes(d.key));
-    const awaiting = indexHints([[{ key: "ui.confirm_method", control: "segmented" }, { key: "plugin.rules", control: "rules" }]]);
-    expect(() => checkHintsAgainstCatalog(awaiting, items, true)).not.toThrow();
-    expect(() => checkHintsAgainstCatalog(indexHints([[{ key: "ui.theme" }]]), [], true)).toThrow(/ui.theme/);
-  });
   it("ui.theme = system 跟随系统的深浅色偏好", () => {
     expect(themeFromSetting("system", true)).toBe("dark");
     expect(themeFromSetting("system", false)).toBe("light");
@@ -54,10 +47,18 @@ describe("取值顺序", () => {
     expect(validateSetting(hold, 1000, { floor: 1500, updatedBy: "a", updatedAt: 0 })).toBe("floor");
     expect(validateSetting(hold, 1300)).toBeUndefined();
   });
+  it("list 项的每个元素要整串匹配 pattern", () => {
+    const goTo = desc("ui.shortcuts_go_to");
+    expect(validateSetting(goTo, ["g s=services", "h=overview"])).toBeUndefined();
+    expect(validateSetting(goTo, ["g s=services", "G S=services"])).toBe("range");
+    expect(validateSetting(goTo, ["g s=services extra"])).toBe("range");
+    expect(validateSetting(desc("plugin.rules"), ["allow signer:ab12", "block grafana@1.2.0"])).toBeUndefined();
+    expect(validateSetting(desc("plugin.rules"), ["deny grafana"])).toBe("range");
+  });
   it("目录覆盖键名表的全部键，没有提示时按类型选控件", () => {
-    expect(catalog.items.map((d) => d.key).sort()).toEqual([...SETTING_KEYS, ...AWAITING_SETTING_KEYS].sort());
+    expect(catalog.items.map((d) => d.key).sort()).toEqual([...SETTING_KEYS].sort());
     expect(controlFor(desc("ui.density"), undefined)).toBe("segmented");
-    expect(controlFor(desc("notify.toast_min_severity"), undefined)).toBe("segmented");
+    expect(controlFor(desc("plugin.risk_detail"), undefined)).toBe("segmented");
     expect(controlFor(desc("plugin.allow_forms"), undefined)).toBe("switch");
   });
   it("提示重复登记或登记目录里没有的键时报错", () => {
