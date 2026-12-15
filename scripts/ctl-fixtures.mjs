@@ -9,14 +9,11 @@ const text = (zh, en, values) => ({ "zh-CN": { title: zh, help: "", values: valu
 const CATALOG = {
   digest: "shots-1",
   unchanged: false,
-  categories: { appearance: { "zh-CN": "外观", en: "Appearance" }, interaction: { "zh-CN": "确认与交互", en: "Confirmation & interaction" }, plugins: { "zh-CN": "插件", en: "Plugins" } },
+  categories: { appearance: { "zh-CN": "外观", en: "Appearance" }, interaction: { "zh-CN": "确认与交互", en: "Confirmation & interaction" } },
   items: [
-    { key: "ui.theme", scope: "user", kind: "enum", default: "dark", values: ["dark", "light", "glass"], category: "appearance", order: 10, security: false, lockable: false, floor: false, public: false, text: text("主题", "Theme", { zh: { dark: "深色", light: "浅色", glass: "玻璃" }, en: { dark: "Dark", light: "Light", glass: "Glass" } }) },
+    { key: "ui.theme", scope: "user", kind: "enum", default: "dark", values: ["system", "dark", "light", "glass"], category: "appearance", order: 10, security: false, lockable: false, floor: false, public: false, text: text("主题", "Theme", { zh: { system: "跟随系统", dark: "深色", light: "浅色", glass: "玻璃" }, en: { system: "System", dark: "Dark", light: "Light", glass: "Glass" } }) },
     { key: "ui.density", scope: "user", kind: "enum", default: "comfortable", values: ["comfortable", "compact"], category: "appearance", order: 20, security: false, lockable: false, floor: false, public: false, text: text("密度", "Density", { zh: { comfortable: "舒适", compact: "紧凑" }, en: { comfortable: "Comfortable", compact: "Compact" } }) },
-    { key: "ui.confirm_method", scope: "user", kind: "enum", default: "hold", values: ["hold", "type"], category: "interaction", order: 5, security: true, lockable: true, floor: false, public: false, text: text("高危操作确认方式", "Risky action confirmation", { zh: { hold: "按住确认", type: "输入操作名" }, en: { hold: "Hold", type: "Type name" } }) },
     { key: "ui.confirm_hold_ms", scope: "user", kind: "int", default: 1200, min: 800, max: 3000, step: 100, category: "interaction", order: 10, security: true, lockable: true, floor: true, public: false, text: text("按住确认时长", "Hold-to-confirm duration") },
-    { key: "ui.shortcuts_go_to", scope: "user", kind: "list", default: [], max_items: 50, category: "interaction", order: 50, security: false, lockable: false, floor: false, public: false, text: text("两键跳转快捷键", "Go-to shortcuts") },
-    { key: "plugin.allow_forms", scope: "system", kind: "bool", default: true, category: "plugins", order: 10, security: true, lockable: false, floor: false, public: true, text: text("允许插件提交表单", "Allow plugin forms") },
   ],
 };
 
@@ -26,12 +23,6 @@ const MINOR = [
   ["ui.toast_duration_ms", "user", "int", 5000, "interaction", { min: 3000, max: 15000, step: 1000 }],
   ["ui.font_scale", "user", "int", 100, "appearance", { min: 90, max: 125, step: 5 }],
   ["service.list_width", "user", "int", 360, "appearance", { min: 280, max: 560, step: 20 }],
-  ["plugin.allow_popups", "system", "bool", true, "plugins", {}],
-  ["plugin.allow_external_origins", "system", "bool", true, "plugins", {}],
-  ["plugin.allow_inspector", "system", "bool", true, "plugins", {}],
-  ["plugin.rules", "system", "list", [], "plugins", { max_items: 200 }],
-  ["plugin.risk_detail", "user", "enum", "summary", "plugins", { values: ["summary", "full"] }],
-  ["plugin.notify_events", "user", "list", [], "plugins", { values: ["installed", "updated"] }],
 ];
 CATALOG.items.push(...MINOR.map(([key, scope, kind, def, category, range], i) => ({ key, scope, kind, default: def, ...range, category, order: 100 + i, security: false, lockable: false, floor: false, public: false, text: text(key, key) })));
 
@@ -198,7 +189,7 @@ const MONITOR = (() => {
 export function createCtlFixtures({ theme = "dark", admin = false, gateway = "running" } = {}) {
   let linkCerts = LINK_CERTS.map((c) => ({ ...c }));
   const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
-  const values = { "ui.theme": theme, "ui.shortcuts_go_to": ["g s=services", "g n=notifications"] };
+  const values = { "ui.theme": theme };
   let revision = 1;
   let unreadIds = new Set([1, 2, 3]);
   const notes = [
@@ -296,7 +287,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "cert.show": (p) => CERTS.find((c) => c.name === p.name),
     "policy.factory.show": () => ({ pending: { role: "member", from_digest: "3f9a1c0e7b2d44aa", to_digest: "8c21de9f0a6b13ce", published_at: "2026-12-13T08:00:00Z" } }),
     "setting.catalog": (p) => (p.digest === CATALOG.digest ? { digest: CATALOG.digest, unchanged: true } : CATALOG),
-    "setting.show": () => ({ account: "zhu", catalog_digest: CATALOG.digest, revision, values, policies: {}, system_effective: { "plugin.allow_forms": true } }),
+    "setting.show": () => ({ account: "zhu", catalog_digest: CATALOG.digest, revision, values, policies: {}, effective: values, system_effective: {} }),
     "setting.set": (p) => {
       values[p.key] = p.value;
       revision++;

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { Lock, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
+import { formatDateTime } from "../i18n/format";
 import { AppLink } from "../routing";
 import { ScrollRegion } from "../layout/ScrollRegion";
 import { Tooltip } from "../components/base/Tooltip";
@@ -124,7 +125,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
   const hint = hints.get(desc.key);
   const fmt = (v: SettingValue) => formatValue(v, desc, hint?.format, locale, t);
   const policy = store.getState().snapshot?.policies[desc.key];
-  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: policy?.updatedBy ?? "", at: policy?.updatedAt?.slice(0, 16).replace("T", " ") ?? "" }) : undefined;
+  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: policy?.updatedBy ?? "", at: policy?.updatedAt ? formatDateTime(locale, policy.updatedAt) : "" }) : undefined;
   const disabled = Boolean(reason) || readOnly === true;
   const save = async (value: SettingValue) => {
     try {

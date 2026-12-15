@@ -98,7 +98,7 @@ src/routing/
 
 ## 6. 配置注册表与设置面板
 
-现状：后端目前只有运行时设置的两个 op——`system.settings.show`（daemon 与 CTL 的配置文件设置、链路证书代次，加上可在运行时修改的 5 项）和 `system.settings.set`（改其中一项）；`setting.*` 整组、策略、出厂提示都还不存在，它们属于后端 C-1 批次。本节其余部分描述 C-1 交付后的形态，前端 `src/settings/` 已按这套契约实现，C-1 落地前设置面板没有后端数据，不用任何假实现顶替。
+现状：后端 C-1（044f1de）已交付 `setting.*` 整组（目录、读、个人写、system 值、管理员策略）、`system.config.show` 与出厂模板提示（`policy.factory.*`）；设置面板的唯一数据来源是 `setting.*`，旧的 `system.settings.show/set` 已删除，前端没有第二套。后端目录现有 31 项（user 26 项：ui 14、notify 2、service 5、audit 2、cert / identity / gateway 各 1 个列表；system 5 项：identity 3、reconcile 1、cert 1）；前端已按决定做好、但后端目录里还没有的键见 6.6 的“等后端声明”。
 
 定稿见服务抽象计划 §5.6.2“前端配置注册表与用户设置”，调研与逐项理由见 aircli-notes/research-frontend-settings.md。采用“注册加聚合”：配置项只在后端声明，前端模块只登记展示提示，配置面板只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识具体模块。增删模块不改面板。
 
@@ -108,8 +108,8 @@ src/routing/
 
 - 每个 CTL 模块实现可选接口 `Configurer`（`Settings() setting.Set`），声明自己的配置项：键（`<owner>.<name>`）、作用范围（user / system）、类型（int / bool / enum / list）、范围或取值、默认值、类别、顺序、是否安全相关、管理员可否锁定（Lockable）、可否设下限（Floor）、system 项是否下发给所有账号（Public）。组合根汇总成 `setting.Registry`，启动时校验，失败即不启动。
 - 文案也在后端：internal/i18n 的 `setting.<key>.title` / `.help` / `.v.<值>` 与 `setting.category.<类别>`，随目录（`setting.catalog`）下发中英文本，CLI 用同一份。前端提示不带文案，后端新增一项时前端不用补任何东西也能用默认控件渲染。
-- 现有运行时设置并入注册表：现在 5 项由 `system.settings.show` 的 `editable` 列出、由 `system.settings.set` 修改；C-1 把它们改由 identity、reconcile、cert 各自声明为 system 项（经 `setting.system.set` 修改），删除 `system.settings.set`，并把 `system.settings.show` 去掉可修改部分后改名 `system.config.show`。/system 页现在读 `system.settings.show`，C-1 之后读 `system.config.show`；它只读显示，不接写入口，可改的项只在设置面板里改。同一件事只留一套机制。
-- Public：只有标了 Public 的 system 项经 `setting.show` 的 `system_effective` 下发给所有登录账号（第一批是四个插件全局开关，非管理员的插件页也要能说明“为什么这个能力不可用”）；其余 system 项只经 `setting.system.show` 给管理员。
+- 原先的 5 个运行时设置现在由 identity、reconcile、cert 各自声明为 system 项（经 `setting.system.set` 修改）；`system.settings.set` 已删除，`system.settings.show` 去掉可修改部分后成为 `system.config.show`。/system 页读 `system.config.show`，只读显示配置文件的设置与链路证书代次，不列运行时设置、不接写入口，可改的项只在设置面板里改。同一件事只留一套机制。
+- Public：只有标了 Public 的 system 项经 `setting.show` 的 `system_effective` 下发给所有登录账号（后端目录现在还没有 Public 项：它们是插件的四个全局开关，随插件模块声明，非管理员的插件页要能说明“为什么这个能力不可用”）；其余 system 项只经 `setting.system.show` 给管理员。
 
 ### 6.2 前端只登记展示提示
 
@@ -121,27 +121,27 @@ src/routing/
 
 - 取值顺序：user 项为管理员策略（锁定值，或下限）> 用户值 > 默认值；system 项为系统值 > 默认值。用户值低于下限时按下限生效（不改写用户存的值，取消下限后恢复）；新写入低于下限被拒，面板写明原因。
 - 本地缓存只有一个键 `localStorage["aircreach.settings"]`：{account, catalog_digest, catalog, revision, effective, system_effective}。它只用于首屏与离线，不算一层：启动先用缓存渲染（主题、语言、密度、字号首帧就对），再并行请求 `setting.catalog`（带缓存 digest）与 `setting.show` 校对，不一致时以服务端为准，整体替换，不合并、不弹提示。账号与缓存不同则丢弃缓存。
-- 修改：乐观更新界面并调用 `setting.set`，成功后用返回的 revision 与 effective 覆盖；失败回滚并用 Toast 显示 AIR-* 原因。窗口重新获得焦点、重连 CTL 或 revision 落后时重新校对；同一浏览器的其他标签页经 storage 事件同步缓存。
+- 修改：乐观更新界面并调用 `setting.set`，成功后重新读 `setting.show` 覆盖（写的结果只带 revision 与 effective，而面板要的是自己设过的值与策略，所以以 show 为准；有效值前端按取值顺序自己算）；失败回滚并用 Toast 显示 AIR-* 原因。窗口重新获得焦点、重连 CTL 或 revision 落后时重新校对；同一浏览器的其他标签页经 storage 事件同步缓存。
 - 离线：显示缓存值，所有修改控件 aria-disabled，原因“CTL 服务未连接，暂时无法保存”。
 - 主题与语言的状态由设置模块提供（`ui.theme`、`ui.locale`），theme、i18n 不读写 localStorage。
 
 ### 6.4 op（前缀 setting.，全部经 dispatcher 进审计）
 
-下表是 C-1 交付的 op，现在后端都还没有；表里的 `system.config.show` 在 C-1 之前就是现有的 `system.settings.show`（含可修改的 5 项）。
+下表是后端 044f1de 交付的 op（@setting.show@ 的 @effective@ 前端不直接用，见 6.3；管理员策略的 @updated_at@ 是 Unix 秒）。
 
 | op | 类别 | 效果 | 确认档 | 参数 → 结果 |
 | --- | --- | --- | --- | --- |
-| setting.catalog | self | 读 | none | {digest?} → {digest, unchanged, items[]} |
-| setting.show | self | 读 | none | {} → {catalog_digest, revision, values, policies, effective, system_effective} |
-| setting.set | self | 个人写 | none | {key, value} → {revision, effective}；只接受 user 项，被锁或低于下限 → AIR-DENIED |
+| setting.catalog | self | 读 | none | {digest?} → {digest, unchanged, items?, categories?} |
+| setting.show | self | 读 | none | {} → {account, catalog_digest, revision, values, policies, effective, system_effective} |
+| setting.set | self | 个人写 | none | {key, value} → {revision, effective}；只接受 user 项，被锁或低于下限 → AIR-INVALID；没有账号的调用者（本机 root）→ AIR-INVALID |
 | setting.reset | self | 个人写 | none | {keys[]}（空 = 全部）→ {revision, effective} |
-| setting.system.show | admin-only | 读 | none | 每个 system 项的当前值、默认值、范围、修改人、时间 |
-| setting.system.set | admin-only | 写 | hold | {key, value} → 当前值 |
-| setting.policy.set | admin-only | 写 | hold | {key, lock?, floor?} → 策略 |
-| setting.policy.clear | admin-only | 写 | hold | {key} → 删除策略 |
-| system.config.show | admin-only | 读 | none | daemon 与 CTL 的配置文件设置、链路证书代次（由现有的 system.settings.show 去掉可修改部分改名而来） |
+| setting.system.show | admin-only | 读 | none | {items:[{key, current, default, updated_by?, updated_at?}]}；范围与文案取自目录 |
+| setting.system.set | admin-only | 写 | hold | {key, value} → 该项的 {key, current, default, updated_by, updated_at} |
+| setting.policy.set | admin-only | 写 | hold | {key, lock?, floor?} → {key, lock?, floor?, updated_by, updated_at}；只对 lockable / floor 的项 |
+| setting.policy.clear | admin-only | 写 | hold | {key} → 删除策略；该项没有策略 → AIR-NOTFOUND |
+| system.config.show | admin-only | 读 | none | {daemon, ctl, links}：daemon 与 CTL 的配置文件设置、链路证书代次，不含密钥材料 |
 
-- C-1 删除：`system.settings.set` 与 CLI 的 `airctl system settings`；`system.settings.show` 不是单纯删除，而是改名为 `system.config.show`。
+- C-1 删除了 `system.settings.set` 与 CLI 的 `airctl system settings`；`system.settings.show` 改名为 `system.config.show`（去掉可修改部分）。全部 `setting.*` 调用都进 CTL 审计。
 - 个人写（Personal）：后端 `module.Effect` 增加第三个值 Personal，表示只改调用者自己的界面设置或阅读状态：不需要确认档，不受只读模式影响，照常授权与审计。`notify.read` / `notify.unread` / `notify.read_all` 同批改为 Personal。所以改主题、标已读都不弹确认气泡，只读模式下也能改。
 
 ### 6.5 按住确认时长（ui.confirm_hold_ms）
@@ -157,7 +157,7 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 
 | 键 | 类型与取值 | 默认 | 类别 | 安全 | 管理员约束 |
 | --- | --- | --- | --- | --- | --- |
-| ui.theme | enum dark / light / glass | dark | appearance | 否 | — |
+| ui.theme | enum system / dark / light / glass（system 跟随系统深浅色偏好） | dark | appearance | 否 | — |
 | ui.density | enum comfortable / compact | comfortable | appearance | 否 | — |
 | ui.font_scale | int 90–125，步长 5（百分比） | 100 | appearance | 否 | — |
 | ui.motion | enum system / reduce | system | appearance | 否 | — |
@@ -166,11 +166,11 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 | ui.time_format | enum locale / iso | locale | locale | 否 | 可锁定 |
 | ui.time_relative | bool | true | locale | 否 | — |
 | ui.byte_unit | enum iec / si | iec | locale | 否 | — |
-| ui.confirm_method | enum hold / type | hold | interaction | 是 | 可锁定 |
+| ui.confirm_method（等后端声明） | enum hold / type | hold | interaction | 是 | 可锁定 |
 | ui.confirm_hold_ms | int 800–3000，步长 100 | 1200 | interaction | 是 | 可锁定、可设下限 |
 | ui.tooltip_delay_ms | int 0–1500，步长 100 | 300 | interaction | 否 | — |
 | ui.toast_duration_ms | int 3000–15000，步长 1000 | 5000 | interaction | 否 | — |
-| ui.shortcuts_go_to | list，元素形如 `g s=services`（按键序列=模块 id） | 空 | interaction | 否 | — |
+| ui.shortcuts_go_to（等后端声明） | list，元素形如 `g s=services`（按键序列=模块 id） | 空 | interaction | 否 | — |
 | ui.sidebar_collapsed | bool | false | layout | 否 | — |
 | ui.inspector_open | bool | false | layout | 否 | — |
 | notify.toast_min_severity | enum off / error / warn / info | warn | notifications | 否 | — |
@@ -185,9 +185,11 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 | cert.columns | list ⊆ name / kind / domains / issuer / not_after / source | 全部 | lists | 否 | — |
 | identity.columns | list ⊆ name / roles / host / totp / disabled / locked_until / created_at | 全部 | lists | 否 | — |
 | gateway.columns | list ⊆ name / domain / upstream / cert | 全部 | lists | 否 | — |
-| plugin.risk_detail | enum summary / full | full | plugins | 否 | — |
-| plugin.notify_events | list ⊆ installed / updated / permission_changed / globally_disabled | 全部 | plugins | 否 | — |
+| plugin.risk_detail（等后端声明） | enum summary / full | full | plugins | 否 | — |
+| plugin.notify_events（等后端声明） | list ⊆ installed / updated / permission_changed / globally_disabled | 全部 | plugins | 否 | — |
 
+
+等后端声明：标了“等后端声明”的键，前端已经按决定做好了用法（`src/settings/catalog.ts` 的 `AWAITING_SETTING_KEYS`），但后端 044f1de 的目录没有它们：决定 21 的确认方式 `ui.confirm_method`（没有它，高危操作只有按住确认）、决定 23 的 `ui.shortcuts_go_to`（没有它，没有两键跳转）、插件模块的 7 项（插件模块本身还没有后端）。目录里没有的键，面板不显示，代码读取时用调用处给的默认值；后端一声明，目录就会带上它们，前端把键挪到 `SETTING_KEYS` 即可。其余的键与后端 044f1de 的目录逐项一致。
 
 system 作用范围（全系统一个值，只有管理员能改，经 `setting.system.set`，按住确认）：
 
@@ -198,11 +200,11 @@ system 作用范围（全系统一个值，只有管理员能改，经 `setting.
 | identity.login.lock_seconds | int 60–86400 | 900 | security | 是 | 否 | identity |
 | reconcile.fallback_seconds | int 60–86400 | 600 | operations | 否 | 否 | reconcile |
 | cert.notice_days | int 1–90 | 21 | operations | 否 | 否 | cert |
-| plugin.allow_forms | bool | true | plugins | 是 | 是 | plugin（将来） |
-| plugin.allow_popups | bool | true | plugins | 是 | 是 | plugin（将来） |
-| plugin.allow_external_origins | bool | true | plugins | 是 | 是 | plugin（将来） |
-| plugin.allow_inspector | bool | true | plugins | 是 | 是 | plugin（将来） |
-| plugin.rules | list，每条 allow 或 block，匹配 `signer:<指纹>`、`<插件 ID>` 或 `<插件 ID>@<版本>` | 空 | plugins | 是 | 否 | plugin（将来） |
+| plugin.allow_forms（等后端声明） | bool | true | plugins | 是 | 是 | plugin（将来） |
+| plugin.allow_popups（等后端声明） | bool | true | plugins | 是 | 是 | plugin（将来） |
+| plugin.allow_external_origins（等后端声明） | bool | true | plugins | 是 | 是 | plugin（将来） |
+| plugin.allow_inspector（等后端声明） | bool | true | plugins | 是 | 是 | plugin（将来） |
+| plugin.rules（等后端声明） | list，每条 allow 或 block，匹配 `signer:<指纹>`、`<插件 ID>` 或 `<插件 ID>@<版本>` | 空 | plugins | 是 | 否 | plugin（将来） |
 
 - plugin.rules：没有 allow 条目时默认允许、只拦 block；出现 allow 条目即为允许清单模式；更具体的条目优先（ID@版本 > ID > 签名者）。`plugin.install`、`plugin.permission.approve`、`plugin.enable` 时检查；规则变更后当前版本被拦的已装插件立即停用（原因 rule）。
 - 规则：筛选、排序、分组、日志参数的当前值只在 URL 搜索参数里；配置只在 URL 没带该参数时提供缺省。

@@ -1,7 +1,7 @@
 import type { CtlTransport } from "../ctl";
 import { isReasonCode, type Explanation, type ExplainNeed, type FactSource, type Need, type Snapshot, type Verdict } from "./model";
 
-interface WireVerdict { allow: boolean; reason_code?: string; effect: "read" | "write"; confirm: "none" | "click" | "hold" }
+interface WireVerdict { allow: boolean; reason_code?: string; effect: "read" | "write" | "personal"; confirm: "none" | "click" | "hold" }
 
 const toVerdict = (w: WireVerdict): Verdict => ({ allow: w.allow, reasonCode: !w.allow && isReasonCode(w.reason_code) ? w.reason_code : null, effect: w.effect, confirm: w.confirm });
 

@@ -2,7 +2,7 @@ import { CtlError, type CtlTransport } from "../ctl";
 import { isSettingKey, type Catalog, type SettingDesc, type SettingKey, type SettingLocale, type SettingPolicy, type SettingsSnapshot, type SettingValue } from "./catalog";
 import { SettingRejected, type SettingSource } from "./source";
 
-/** setting.* 的线上形状（契约见权限设计稿第 9.1 节与 research-frontend-settings.md 第 4 节）。 */
+/** setting.* 的线上形状（后端 api/setting.go，044f1de）。 */
 interface WireText { title: string; help: string; values?: Record<string, string> }
 interface WireDesc {
   key: string; scope: "user" | "system"; kind: SettingDesc["kind"]; default: SettingValue;
@@ -11,7 +11,7 @@ interface WireDesc {
   text: Record<SettingLocale, WireText>;
 }
 interface WireCatalog { digest: string; unchanged: boolean; items?: WireDesc[]; categories?: Catalog["categories"] }
-interface WirePolicy { lock?: SettingValue; floor?: number; updated_by: string; updated_at: string }
+interface WirePolicy { lock?: SettingValue; floor?: number; updated_by: string; updated_at: number }
 interface WireShow { account: string; catalog_digest: string; revision: number; values: Record<string, SettingValue>; policies: Record<string, WirePolicy>; system_effective: Record<string, SettingValue> }
 interface WireSystemShow { items: { key: string; current: SettingValue }[] }
 
@@ -49,7 +49,7 @@ export function createCtlSettingSource(transport: CtlTransport): SettingSource {
           },
         ),
       ]);
-      const policies = Object.fromEntries(Object.entries(known(s.policies)).map(([k, p]) => [k, { lock: p?.lock, floor: p?.floor, updatedBy: p?.updated_by ?? "", updatedAt: p?.updated_at ?? "" } satisfies SettingPolicy]));
+      const policies = Object.fromEntries(Object.entries(known(s.policies)).map(([k, p]) => [k, { lock: p?.lock, floor: p?.floor, updatedBy: p?.updated_by ?? "", updatedAt: p?.updated_at ?? 0 } satisfies SettingPolicy]));
       const systemValues = system ? known(Object.fromEntries(system.items.map((i) => [i.key, i.current]))) : known(s.system_effective);
       return { account: s.account, catalogDigest: s.catalog_digest, revision: s.revision, values: known(s.values), policies, systemValues } satisfies SettingsSnapshot;
     });

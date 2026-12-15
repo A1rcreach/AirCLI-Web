@@ -3,7 +3,8 @@ import type { ConfirmTier } from "../ctl";
 /** op 名（与后端契约一致的字符串）；未知 op 由后端答 unknown-op */
 export type OpName = string;
 
-export type Effect = "read" | "write";
+/** 操作的效果：read 只读；write 改系统或其记录（要确认档，只读模式拒绝）；personal 只改调用者自己的界面设置或阅读状态（不要确认，只读模式放行）。 */
+export type Effect = "read" | "write" | "personal";
 
 /** 后端 PolicyDecision 的拒绝原因码（policy.ReasonCodes 里账号界面会出现的拒绝词）；每个词在两种语言里都有文案 */
 export const DENIAL_CODES = [
@@ -71,10 +72,10 @@ export type Availability =
   | { state: "pending" }
   | { state: "unavailable"; cause: Cause };
 
-/** 纯函数判定：未连接只挡写（读用最后快照显示），只读模式只挡写，其余以服务端裁决为准；没有裁决视为待定。 */
+/** 纯函数判定：未连接挡写和个人写（读用最后快照显示），只读模式只挡写（个人写放行），其余以服务端裁决为准；没有裁决视为待定。 */
 export function evaluate(verdict: Verdict | undefined, ctx: { online: boolean; webReadOnly: boolean }): Availability {
   if (!verdict) return { state: "pending" };
-  if (verdict.effect === "write" && !ctx.online) return { state: "unavailable", cause: { kind: "offline" } };
+  if (verdict.effect !== "read" && !ctx.online) return { state: "unavailable", cause: { kind: "offline" } };
   if (verdict.effect === "write" && ctx.webReadOnly) return { state: "unavailable", cause: { kind: "read-only" } };
   if (!verdict.allow) return { state: "unavailable", cause: { kind: "policy", code: verdict.reasonCode } };
   return { state: "available", confirm: verdict.confirm, effect: verdict.effect };

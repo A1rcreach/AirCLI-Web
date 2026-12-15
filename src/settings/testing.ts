@@ -6,7 +6,7 @@ type Row = [key: SettingKey, scope: "user" | "system", kind: SettingDesc["kind"]
 
 // 测试替身：只给测试用，运行时代码不得引用（架构测试检查）。键与 platform.md 第 6.6 节键名表一致。flags：s 安全相关、l 可锁定、f 可设下限、p Public
 const ROWS: readonly Row[] = [
-  ["ui.theme", "user", "enum", "dark", { values: ["dark", "light", "glass"] }, "appearance", 10, "", "主题", "Theme", "玻璃主题在浏览器不支持背景模糊或系统要求减少透明度时退化为实色。", "Glass falls back to solid surfaces without backdrop blur or with reduced transparency."],
+  ["ui.theme", "user", "enum", "dark", { values: ["system", "dark", "light", "glass"] }, "appearance", 10, "", "主题", "Theme", "玻璃主题在浏览器不支持背景模糊或系统要求减少透明度时退化为实色。", "Glass falls back to solid surfaces without backdrop blur or with reduced transparency."],
   ["ui.density", "user", "enum", "comfortable", { values: ["comfortable", "compact"] }, "appearance", 20, "", "密度", "Density", "紧凑模式缩小行高与间距，适合长列表。", "Compact reduces row height and spacing for long lists."],
   ["ui.font_scale", "user", "int", 100, { min: 90, max: 125, step: 5 }, "appearance", 30, "", "字号", "Font size", "按比例缩放界面文字，外框尺寸不变。", "Scales text; the frame keeps its size."],
   ["ui.motion", "user", "enum", "system", { values: ["system", "reduce"] }, "appearance", 40, "", "动效", "Motion", "减少动效不影响按住确认的时长。", "Reduced motion does not change hold duration."],
@@ -142,7 +142,7 @@ export function createTestSettingSource(options: TestSettingOptions = {}): Setti
     setPolicy: (key, policy) =>
       wait(() => {
         if (!admin) throw new SettingRejected("AIR-DENIED", "需要权限 setting.policy.set");
-        const p: SettingPolicy = { ...policy, updatedBy: snapshot.account, updatedAt: new Date().toISOString() };
+        const p: SettingPolicy = { ...policy, updatedBy: snapshot.account, updatedAt: Math.floor(Date.now() / 1000) };
         snapshot = { ...snapshot, policies: { ...snapshot.policies, [key]: p } };
         return visible();
       }),

@@ -19,7 +19,7 @@ function transportWith(handler: Handler, confirm: Record<string, "none" | "click
   return { transport: createCtlTransport({ fetchImpl, confirmTier: (op) => confirm[op] ?? "none" }), calls };
 }
 
-const show = { account: "zhu", catalog_digest: "d1", revision: 3, values: { "ui.theme": "glass", "not.a.key": 1 }, policies: { "ui.confirm_hold_ms": { floor: 1500, updated_by: "admin", updated_at: "t" } }, system_effective: { "plugin.allow_forms": false } };
+const show = { account: "zhu", catalog_digest: "d1", revision: 3, values: { "ui.theme": "glass", "not.a.key": 1 }, policies: { "ui.confirm_hold_ms": { floor: 1500, updated_by: "admin", updated_at: 1_765_000_000 } }, system_effective: { "plugin.allow_forms": false } };
 
 describe("设置的 CTL 实现", () => {
   it("非管理员：system.show 被拒时只用 Public 项；未知键丢弃；写后重取快照并带确认头", async () => {
@@ -27,7 +27,7 @@ describe("设置的 CTL 实现", () => {
     const source = createCtlSettingSource(transport);
     const snap = await source.show();
     expect(snap.values).toEqual({ "ui.theme": "glass" });
-    expect(snap.policies["ui.confirm_hold_ms"]).toEqual({ lock: undefined, floor: 1500, updatedBy: "admin", updatedAt: "t" });
+    expect(snap.policies["ui.confirm_hold_ms"]).toEqual({ lock: undefined, floor: 1500, updatedBy: "admin", updatedAt: 1_765_000_000 });
     expect(snap.systemValues).toEqual({ "plugin.allow_forms": false });
     await source.setSystem("plugin.allow_forms", true).catch(() => undefined);
     expect(calls.find((c) => c.op === "setting.system.set")).toMatchObject({ body: { key: "plugin.allow_forms", value: true }, confirm: "hold:setting.system.set" });

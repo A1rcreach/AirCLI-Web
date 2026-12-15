@@ -18,6 +18,10 @@ describe("evaluate 判定顺序", () => {
     expect(evaluate(verdict(false, "write"), { ...ctx, webReadOnly: true })).toEqual({ state: "unavailable", cause: { kind: "read-only" } });
     expect(evaluate(verdict(true, "read"), { ...ctx, webReadOnly: true }).state).toBe("available");
   });
+  it("个人写：只读模式放行，未连接仍挡", () => {
+    expect(evaluate(verdict(true, "personal"), { ...ctx, webReadOnly: true })).toEqual({ state: "available", confirm: "none", effect: "personal" });
+    expect(evaluate(verdict(true, "personal"), { ...ctx, online: false })).toEqual({ state: "unavailable", cause: { kind: "offline" } });
+  });
   it("策略拒绝带原因码；允许时带确认档位", () => {
     expect(evaluate(verdict(false, "read", "none", "class-admin-only"), ctx)).toEqual({ state: "unavailable", cause: { kind: "policy", code: "class-admin-only" } });
     expect(evaluate(verdict(true, "write", "hold"), ctx)).toEqual({ state: "available", confirm: "hold", effect: "write" });
