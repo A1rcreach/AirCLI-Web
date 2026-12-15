@@ -10,8 +10,8 @@ export const sitesModule: ModuleManifest = {
   group: "edge",
   requires: "gateway.status",
   sections: [
-    { title: { "zh-CN": "网关状态", en: "Gateway status" }, items: [{ "zh-CN": "gateway.unit（默认 airctl-gateway.service）：供应者进程", en: "gateway.unit (default airctl-gateway.service): the provider process" }, { "zh-CN": "子进程监管：generation、子进程状态、崩溃次数、退避", en: "Child supervision: generation, child state, crash count, backoff" }, { "zh-CN": "各站点证书：证书名、指纹、到期、落位状态", en: "Site certificates: name, fingerprint, expiry, placement" }] },
+    { title: { "zh-CN": "网关状态", en: "Gateway status" }, items: [{ "zh-CN": "网关是 CTL 的子进程（沙箱内的 Caddy），没有自己的 unit", en: "The gateway is a child process of CTL (sandboxed Caddy) with no unit of its own" }, { "zh-CN": "进程相位、代号、PID、连续重启次数、下次重试时间、沙箱 ABI", en: "Process phase, generation, PID, consecutive restarts, next retry, sandbox ABI" }, { "zh-CN": "各站点证书：证书名、指纹、到期、落位状态", en: "Site certificates: name, fingerprint, expiry, placement" }] },
     { title: { "zh-CN": "站点", en: "Sites" }, items: [{ "zh-CN": "域名、上游、引用的证书名", en: "Hosts, upstreams, referenced certificate" }, { "zh-CN": "新增 / 编辑站点；改动先写 ctl.db，gateway.apply 才生效", en: "Create / edit sites; changes are stored first and take effect on gateway.apply" }] },
-    { title: { "zh-CN": "事件", en: "Events" }, items: [{ "zh-CN": "applied、load_failed、rolled_back、rollback_failed（附修复命令）", en: "applied, load_failed, rolled_back, rollback_failed (with the fix command)" }, { "zh-CN": "placement_failed、placement_recovered", en: "placement_failed, placement_recovered" }] },
+    { title: { "zh-CN": "事件", en: "Events" }, items: [{ "zh-CN": "process_started、process_exited、process_failed、upgraded、upgrade_failed", en: "process_started, process_exited, process_failed, upgraded, upgrade_failed" }, { "zh-CN": "applied、load_failed、rolled_back、rollback_failed", en: "applied, load_failed, rolled_back, rollback_failed" }, { "zh-CN": "placement_failed、placement_recovered", en: "placement_failed, placement_recovered" }] },
   ],
 };

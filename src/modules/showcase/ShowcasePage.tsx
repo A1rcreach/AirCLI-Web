@@ -37,7 +37,7 @@ const semantic = [
 const typeRoles = [
   ["type-display", "Display · 44/1.2 Sora 600", "一道光，稳稳地抵达"],
   ["type-headline", "Headline · 24 Sora 600", "服务与网关"],
-  ["type-title", "Title · 16 Sora 600", "airctl-gateway.service"],
+  ["type-title", "Title · 16 Sora 600", "airctl.service"],
   ["type-body", "Body · 14/1.55 IBM Plex Sans", "守护进程只管机器侧，业务数据都在 CTL 服务。The daemon owns the machine side."],
   ["type-label", "Label · 13 Plex 500", "开机启用"],
   ["type-caption", "Caption · 12 Plex", "3 分钟前由 zhu 通过网页修改"],
@@ -209,9 +209,9 @@ export function ShowcasePage() {
       <Section id="forms" title="表单" hint="标签、说明、错误三段对齐；等宽用于 unit、路径">
         <div className="grid gap-4 compact:grid-cols-2">
           <Card>
-            <CardHeader title="网关设置" description="gateway.unit 与站点" />
+            <CardHeader title="站点" description="域名与上游" />
             <CardBody className="flex flex-col gap-4">
-              <TextField label="网关 unit" defaultValue="airctl-gateway.service" mono description="供应者进程的 unit，写在 CTL 服务配置里（gateway.unit）" leading={<Server aria-hidden className="size-3.5" />} />
+              <TextField label="上游" defaultValue="127.0.0.1:8080" mono description="站点转发到的地址" leading={<Server aria-hidden className="size-3.5" />} />
               <TextField label="站点域名" placeholder="console.example.com" error="域名已被站点 docs 使用" />
               <TextField label="搜索" placeholder="按名称过滤" optional leading={<Search aria-hidden className="size-3.5" />} trailing={<Kbd>/</Kbd>} />
             </CardBody>
