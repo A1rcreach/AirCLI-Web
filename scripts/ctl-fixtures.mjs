@@ -195,7 +195,7 @@ export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
       subject: { account: "zhu", roles: ["member", "ops"] },
       web_read_only: false,
       ops: {
-        "system.status": allow(), "service.list": allow(), "gateway.status": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
+        "system.status": allow(), "system.health": allow(), "service.list": allow(), "gateway.status": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
         ...(admin
           ? {
               "identity.account.list": allow(), "identity.account.create": allow("write", "click"), "identity.account.disable": allow("write", "hold"), "identity.account.enable": allow("write", "click"), "identity.account.delete": allow("write", "hold"),
@@ -219,6 +219,7 @@ export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
     "monitor.findings": (p) => ({ findings: MONITOR.findings.filter((f) => !p.open || !f.resolved_at) }),
     "monitor.scan": () => MONITOR.last_scan,
     "monitor.check": (p) => ({ service: p.name, status: "warn", checks: [{ name: "unit", status: "pass", detail: "active (running) for 10s" }, { name: "port 3000", status: "pass", detail: "listening" }, { name: "path uploads", status: "warn", detail: "mode 0777" }] }),
+    "system.health": () => ({ operations: 1284, failed: 3, unfinished: 0, audit_records: 1284, audit_chain: "ok" }),
     "system.settings.show": () => ({
       daemon: { root: "/srv/airctl", socket: "/run/airctl/daemon.sock", unit_dir: "/etc/systemd/system", ctl_unit: "airctl-ctl.service", ctl_user: "airctl-ctl" },
       ctl: { configured: true, session_ttl_seconds: 43200, read_only: false, link_mode: "unix", link_listen: "/run/airctl/link.sock", oidc_issuer: "https://ctl.aircreach.dev", remote_cli_listen: "127.0.0.1:7443", remote_cli_session_ttl_seconds: 3600 },

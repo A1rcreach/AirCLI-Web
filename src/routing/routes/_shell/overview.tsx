@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PlannedPage } from "../../../modules/PlannedPage";
-import { overviewModule } from "../../../modules/overview/manifest";
+import { OverviewPage } from "../../../modules/overview/OverviewPage";
 
 export const Route = createFileRoute("/_shell/overview")({
-  component: () => <PlannedPage module={overviewModule} />,
+  component: OverviewPage,
 });

@@ -10,7 +10,7 @@
 
 | 分组 | 页面 | 路由 | 读权限（决定导航项是否可读的 op） | 页面用到的 op |
 | --- | --- | --- | --- | --- |
-| 运行 | 总览 | /overview | — | `system.status`、`identity.whoami`、`notify.count`、`reconcile.status` |
+| 运行 | 总览 | /overview | `system.health` | `system.health`、`cert.list`、`monitor.findings`、`audit.authz.list`、`notify.count`（服务卡等 S1，网关卡等 G-2） |
 | 运行 | 服务 | /services（含收养向导 /services/adopt） | `service.list` | `service.list/show/status/logs/unit`、`service.start/stop/restart/enable/disable/uninstall` |
 | 接入 | 网关和站点 | /sites | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply`（网关是 CTL 子进程，没有安装、重启、卸载 op） |
 | 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.remote.list/issue/revoke` |
@@ -97,9 +97,14 @@
 - 成功后整页跳到 `?redirect=`（只接受站内路径，缺省 /overview）。任一请求返回 401 时外框带当前地址跳来这里。
 
 ### 总览
-- 健康摘要：CTL 服务与守护进程连接；服务运行 / 异常数；即将到期证书；网关子进程相位与代号。
-- 最近活动：最近 20 条审计事件（谁、哪个入口、什么操作、结果），未读通知。
-- 快捷操作：按当前账号权限列出，不可用的写明原因。
+- 一屏看全局，每张卡只读自己模块的真实数据源，没有读权限的卡写明原因（不隐藏），有权限才去读数据：
+  - 守护进程（`system.health`，所有登录账号）：操作数、已回滚、未完成，执行审计哈希链状态；链接到执行审计。
+  - 证书（`cert.list`）：30 天内 / 7 天内或已过期的张数、最近到期的一张；链接到 `/certificates?expiring=30`。
+  - 监控（`monitor.findings`，admin）：未解决的警告与提示、最新一条警告的对象。
+  - 通知：收件箱的未读数与最新一条（与顶栏铃铛同一份状态）。
+  - 最近的请求（`audit.authz.list` 最近 100 条按请求配对，显示 8 条）：时间、账号、操作、结果，点进审计详情。
+- 服务（等后端 S1）与网关和站点（等 G-2）还没有数据源，卡片写明在等哪个批次。进入总览需要 `system.health`。
+- 快捷操作暂不做：常用操作都是服务操作，等 S1 之后和服务卡一起设计。
 - 视觉：唯一使用 hero 光晕 + 航迹线的业务页。
 
 ### 服务

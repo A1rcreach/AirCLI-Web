@@ -9,6 +9,7 @@ import { createCtlCertSource, type CertSource } from "../modules/certificates/so
 import { createCtlIdentitySource, type IdentitySource } from "../modules/identity/source";
 import { createCtlMonitorSource, type MonitorSource } from "../modules/monitoring/source";
 import { createCtlSystemSource, type SystemSource } from "../modules/system/source";
+import { createCtlOverviewSource, type OverviewSource } from "../modules/overview/source";
 import { createCtlSessionSource, type SessionSource } from "../session";
 import { createCtlNotificationSource, type NotificationSource } from "../modules/notifications/source";
 
@@ -25,6 +26,7 @@ export interface AppSources {
   identity: IdentitySource;
   monitor: MonitorSource;
   system: SystemSource;
+  overview: OverviewSource;
 }
 
 export function createCtlSources(): AppSources {
@@ -45,5 +47,6 @@ export function createCtlSources(): AppSources {
     identity: createCtlIdentitySource(transport),
     monitor: createCtlMonitorSource(transport),
     system: createCtlSystemSource(transport),
+    overview: createCtlOverviewSource(transport),
   };
 }

@@ -1,0 +1,24 @@
+import type { CtlTransport } from "../../ctl";
+
+/** 守护进程的操作健康（system.health，所有登录账号可读）：执行审计的操作数、回滚数、未完成数与哈希链状态 */
+export interface Health {
+  operations: number;
+  failed: number;
+  unfinished: number;
+  auditRecords: number;
+  /** "ok"，或 "broken at seq N" */
+  auditChain: string;
+}
+
+export interface OverviewSource {
+  health(signal?: AbortSignal): Promise<Health>;
+}
+
+export function createCtlOverviewSource(transport: CtlTransport): OverviewSource {
+  return {
+    async health(signal) {
+      const { result: r } = await transport.call<{ operations: number; failed: number; unfinished: number; audit_records: number; audit_chain: string }>("system.health", {}, { signal });
+      return { operations: r.operations, failed: r.failed, unfinished: r.unfinished, auditRecords: r.audit_records, auditChain: r.audit_chain };
+    },
+  };
+}

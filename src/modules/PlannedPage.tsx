@@ -14,7 +14,6 @@ export function PlannedPage({ module }: { module: ModuleManifest }) {
       title={title}
       description={t(module.descriptionKey)}
       eyebrow={t(`nav.group.${module.group}` as Parameters<typeof t>[0])}
-      hero={module.id === "overview"}
       regionLabel={title}
       actions={<Badge tone="accent" dot>{t("page.planned")}</Badge>}
     >

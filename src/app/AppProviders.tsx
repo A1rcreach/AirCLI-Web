@@ -11,6 +11,7 @@ import { CertSourceContext } from "../modules/certificates/cert-source-context";
 import { IdentitySourceContext } from "../modules/identity/identity-source-context";
 import { MonitorSourceContext } from "../modules/monitoring/monitor-source-context";
 import { SystemSourceContext } from "../modules/system/system-source-context";
+import { OverviewSourceContext } from "../modules/overview/overview-source-context";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { ShortcutProvider } from "../primitive/keyboard";
@@ -32,7 +33,9 @@ function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) 
         <CertSourceContext.Provider value={s.certs}>
           <IdentitySourceContext.Provider value={s.identity}>
             <MonitorSourceContext.Provider value={s.monitor}>
-              <SystemSourceContext.Provider value={s.system}>{children}</SystemSourceContext.Provider>
+              <SystemSourceContext.Provider value={s.system}>
+                <OverviewSourceContext.Provider value={s.overview}>{children}</OverviewSourceContext.Provider>
+              </SystemSourceContext.Provider>
             </MonitorSourceContext.Provider>
           </IdentitySourceContext.Provider>
         </CertSourceContext.Provider>
