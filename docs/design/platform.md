@@ -98,6 +98,8 @@ src/routing/
 
 ## 6. 配置注册表与设置面板
 
+现状：后端目前只有运行时设置的两个 op——`system.settings.show`（daemon 与 CTL 的配置文件设置、链路证书代次，加上可在运行时修改的 5 项）和 `system.settings.set`（改其中一项）；`setting.*` 整组、策略、出厂提示都还不存在，它们属于后端 C-1 批次。本节其余部分描述 C-1 交付后的形态，前端 `src/settings/` 已按这套契约实现，C-1 落地前设置面板没有后端数据，不用任何假实现顶替。
+
 定稿见服务抽象计划 §5.6.2“前端配置注册表与用户设置”，调研与逐项理由见 aircli-notes/research-frontend-settings.md。采用“注册加聚合”：配置项只在后端声明，前端模块只登记展示提示，配置面板只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识具体模块。增删模块不改面板。
 
 实现位置：`src/settings/`——catalog.ts（SettingKey、SettingDesc 等目录类型）、source.ts（数据源接口 SettingSource）、ctl-source.ts（唯一实现：setting.* op）、testing.ts（测试替身，行为与服务端规则一致）、resolve.ts（取值顺序与校验，纯函数）、hints.ts（SettingHint、收集与目录比对、默认控件）、cache.ts（唯一缓存键）、store.ts（缓存优先、服务端校对、乐观更新与回滚）、SettingsProvider / settings-context（useSettingValue、useSetSetting 等）、SettingsPanel.tsx；各模块的提示在 `src/modules/<模块>/settings.ts`，由 `src/modules/registry.ts` 的 SETTING_HINTS 汇总后交给 AppProviders。主题（ui.theme）、语言（ui.locale）、提示延迟（ui.tooltip_delay_ms）、按住时长（ui.confirm_hold_ms，经 ActionButton）已经读设置。
@@ -106,7 +108,7 @@ src/routing/
 
 - 每个 CTL 模块实现可选接口 `Configurer`（`Settings() setting.Set`），声明自己的配置项：键（`<owner>.<name>`）、作用范围（user / system）、类型（int / bool / enum / list）、范围或取值、默认值、类别、顺序、是否安全相关、管理员可否锁定（Lockable）、可否设下限（Floor）、system 项是否下发给所有账号（Public）。组合根汇总成 `setting.Registry`，启动时校验，失败即不启动。
 - 文案也在后端：internal/i18n 的 `setting.<key>.title` / `.help` / `.v.<值>` 与 `setting.category.<类别>`，随目录（`setting.catalog`）下发中英文本，CLI 用同一份。前端提示不带文案，后端新增一项时前端不用补任何东西也能用默认控件渲染。
-- 现有运行时设置并入注册表：原 5 项由 identity、reconcile、cert 各自声明为 system 项；`system.settings.set` 删除，`system.settings.show` 的只读部分改名 `system.config.show`（在 /system 页显示）。同一件事只留一套机制。
+- 现有运行时设置并入注册表：现在 5 项由 `system.settings.show` 的 `editable` 列出、由 `system.settings.set` 修改；C-1 把它们改由 identity、reconcile、cert 各自声明为 system 项（经 `setting.system.set` 修改），删除 `system.settings.set`，并把 `system.settings.show` 去掉可修改部分后改名 `system.config.show`。/system 页现在读 `system.settings.show`，C-1 之后读 `system.config.show`；它只读显示，不接写入口，可改的项只在设置面板里改。同一件事只留一套机制。
 - Public：只有标了 Public 的 system 项经 `setting.show` 的 `system_effective` 下发给所有登录账号（第一批是四个插件全局开关，非管理员的插件页也要能说明“为什么这个能力不可用”）；其余 system 项只经 `setting.system.show` 给管理员。
 
 ### 6.2 前端只登记展示提示
@@ -125,6 +127,8 @@ src/routing/
 
 ### 6.4 op（前缀 setting.，全部经 dispatcher 进审计）
 
+下表是 C-1 交付的 op，现在后端都还没有；表里的 `system.config.show` 在 C-1 之前就是现有的 `system.settings.show`（含可修改的 5 项）。
+
 | op | 类别 | 效果 | 确认档 | 参数 → 结果 |
 | --- | --- | --- | --- | --- |
 | setting.catalog | self | 读 | none | {digest?} → {digest, unchanged, items[]} |
@@ -135,9 +139,9 @@ src/routing/
 | setting.system.set | admin-only | 写 | hold | {key, value} → 当前值 |
 | setting.policy.set | admin-only | 写 | hold | {key, lock?, floor?} → 策略 |
 | setting.policy.clear | admin-only | 写 | hold | {key} → 删除策略 |
-| system.config.show | admin-only | 读 | none | daemon 与 CTL 的配置文件设置、链路证书代次（原 system.settings.show 去掉可修改部分） |
+| system.config.show | admin-only | 读 | none | daemon 与 CTL 的配置文件设置、链路证书代次（由现有的 system.settings.show 去掉可修改部分改名而来） |
 
-- 删除：`system.settings.show`、`system.settings.set` 与 CLI 的 `airctl system settings`。
+- C-1 删除：`system.settings.set` 与 CLI 的 `airctl system settings`；`system.settings.show` 不是单纯删除，而是改名为 `system.config.show`。
 - 个人写（Personal）：后端 `module.Effect` 增加第三个值 Personal，表示只改调用者自己的界面设置或阅读状态：不需要确认档，不受只读模式影响，照常授权与审计。`notify.read` / `notify.unread` / `notify.read_all` 同批改为 Personal。所以改主题、标已读都不弹确认气泡，只读模式下也能改。
 
 ### 6.5 按住确认时长（ui.confirm_hold_ms）
