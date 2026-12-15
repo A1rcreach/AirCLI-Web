@@ -17,6 +17,9 @@ export function auditQuery(search: AuditSearch, { now, defaultRange, zone }: { n
   const q: AuditQuery = { limit: search.limit ?? DEFAULT_AUDIT_LIMIT };
   if (search.user) q.user = search.user;
   if (search.op) q.op = search.op;
+  if (search.target) q.target = search.target;
+  if (search.entry) q.via = search.entry;
+  if (search.request) q.requestId = search.request;
   if (search.result) q.outcome = OUTCOME[search.result];
   if (search.from || search.to) {
     if (search.from) q.since = dayStart(search.from, zone);

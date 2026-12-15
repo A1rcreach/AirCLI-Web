@@ -81,6 +81,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
 
       <Fields
         items={[
+          [t("audit.col.target"), record.target, { mono: true }],
           [t("audit.col.request"), record.requestId ? <span className="font-mono text-xs">{record.requestId}</span> : null],
           [t("audit.detail.decision"), intent?.decision, { mono: true }],
           [t("audit.detail.rule"), intent?.rule, { mono: true }],
@@ -151,10 +152,14 @@ function ExecDetail({ record, records }: { record: ExecRecord; records: readonly
           <span className="font-mono">{format.dateTime(record.ts, { seconds: true })}</span>
           <span>·</span>
           <span className="text-fg-secondary">{record.user || "—"}</span>
+          <span>·</span>
+          <EntryLabel via={record.via} />
         </div>
       </header>
       <Fields
         items={[
+          [t("audit.col.target"), record.target, { mono: true }],
+          [t("audit.detail.delegate"), record.delegate, { mono: true }],
           [t("audit.col.opId"), record.opId, { mono: true }],
           [t("audit.col.request"), record.requestId, { mono: true }],
           [t("audit.detail.uid"), String(record.uid), { mono: true }],

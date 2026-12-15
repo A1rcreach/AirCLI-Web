@@ -14,7 +14,7 @@ import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useCertSource } from "./cert-source-context";
 import { ExpiryBadge } from "./labels";
-import { chainLength, type CertSearch } from "./model";
+import { certKindLabel, chainLength, type CertSearch } from "./model";
 
 /** /certificates/$name：证书详情（cert.show），进详情面板。删除是高危写（cert.delete，确认档由后端给）。 */
 export function CertificateDetail({ name, search }: { name: string; search: CertSearch }) {
@@ -48,6 +48,7 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
             <Fields
               items={[
                 [t("cert.col.domains"), <ul key="d" className="flex flex-col gap-0.5 font-mono text-xs">{c.domains.map((d) => <li key={d}>{d}</li>)}</ul>],
+                [t("cert.col.kind"), certKindLabel(c.kind, t("cert.kind.unknown")), { mono: true }],
                 [t("cert.col.issuer"), c.issuer],
                 [t("cert.notBefore"), format.dateTime(c.notBefore), { mono: true }],
                 [t("cert.col.notAfter"), format.dateTime(c.notAfter) + " · " + format.relative(c.notAfter, now), { mono: true }],

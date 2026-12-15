@@ -10,6 +10,8 @@ export interface DecisionRecord {
   user: string;
   via: string;
   op: string;
+  /** 请求针对的对象：kind:name；无名对象只有 kind；没有对象为空串 */
+  target: string;
   requestSha: string;
   decision: string;
   rule: string;
@@ -32,7 +34,12 @@ export interface ExecRecord {
   uid: number;
   pid: number;
   user: string;
+  /** 代办的账号（CTL 服务账号替用户做的）；直接办的为空串 */
+  delegate: string;
+  /** 入口：web、web:plugin:<id>、cli、cli-remote、oidc…… */
+  via: string;
   op: string;
+  target: string;
   requestSha: string;
   decision: string;
   rule: string;
@@ -65,6 +72,11 @@ export interface AuditQuery {
   /** 操作名；以“.”结尾按前缀匹配，否则精确匹配 */
   op?: string;
   outcome?: AuditOutcome;
+  /** 对象，精确匹配（kind:name；无名对象只有 kind） */
+  target?: string;
+  /** 入口；web 也匹配 web:<插件> */
+  via?: string;
+  requestId?: string;
   /** Unix 秒，含 */
   since?: number;
   /** Unix 秒，不含 */
@@ -80,8 +92,8 @@ export interface AuditSource {
   verify(layer: "authz" | "exec", signal?: AbortSignal): Promise<ChainCheck>;
 }
 
-interface WireDecision { seq: number; ts: number; phase: string; request_id: string; user: string; via: string; op: string; request_sha256: string; decision: string; rule: string; reason: string; reason_code: string; roles: string[] | null; authz_revision: number; outcome: string; code: string; exec_seq: number; prev_hash: string; hash: string }
-interface WireExec { seq: number; ts: number; uid: number; pid: number; user: string; op: string; request_sha256: string; decision: string; rule: string; reason: string; outcome: string; code: string; op_id: string; request_id: string; phase: string; prev_hash: string; hash: string }
+interface WireDecision { seq: number; ts: number; phase: string; request_id: string; user: string; via: string; op: string; target: string; request_sha256: string; decision: string; rule: string; reason: string; reason_code: string; roles: string[] | null; authz_revision: number; outcome: string; code: string; exec_seq: number; prev_hash: string; hash: string }
+interface WireExec { seq: number; ts: number; uid: number; pid: number; user: string; delegate: string; via: string; op: string; target: string; request_sha256: string; decision: string; rule: string; reason: string; outcome: string; code: string; op_id: string; request_id: string; phase: string; prev_hash: string; hash: string }
 interface WireList<R> { records: R[] | null; next_cursor?: string }
 interface WireVerify { records: number; ok: boolean; bad_seq?: number; head: string; message: string }
 
@@ -89,6 +101,9 @@ const wireQuery = (q: AuditQuery, cursor: string | null) => ({
   ...(q.user ? { subject: q.user } : {}),
   ...(q.op ? { op: q.op } : {}),
   ...(q.outcome ? { outcome: q.outcome } : {}),
+  ...(q.target ? { target: q.target } : {}),
+  ...(q.via ? { via: q.via } : {}),
+  ...(q.requestId ? { request_id: q.requestId } : {}),
   ...(q.since !== undefined ? { since: q.since } : {}),
   ...(q.until !== undefined ? { until: q.until } : {}),
   ...(cursor ? { cursor } : {}),
@@ -101,7 +116,7 @@ export function createCtlAuditSource(transport: CtlTransport): AuditSource {
       const { result } = await transport.call<WireList<WireDecision>>("audit.authz.list", wireQuery(query, cursor), { signal });
       return {
         items: (result.records ?? []).map((r) => ({
-          seq: r.seq, ts: r.ts, phase: r.phase === "result" ? "result" : "intent", requestId: r.request_id, user: r.user, via: r.via, op: r.op, requestSha: r.request_sha256,
+          seq: r.seq, ts: r.ts, phase: r.phase === "result" ? "result" : "intent", requestId: r.request_id, user: r.user, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256,
           decision: r.decision, rule: r.rule, reason: r.reason, reasonCode: r.reason_code, roles: r.roles ?? [], authzRevision: r.authz_revision, outcome: r.outcome, code: r.code,
           execSeq: r.exec_seq, prevHash: r.prev_hash, hash: r.hash,
         })),
@@ -112,7 +127,7 @@ export function createCtlAuditSource(transport: CtlTransport): AuditSource {
       const { result } = await transport.call<WireList<WireExec>>("audit.exec.list", wireQuery(query, cursor), { signal });
       return {
         items: (result.records ?? []).map((r) => ({
-          seq: r.seq, ts: r.ts, uid: r.uid, pid: r.pid, user: r.user, op: r.op, requestSha: r.request_sha256, decision: r.decision, rule: r.rule, reason: r.reason,
+          seq: r.seq, ts: r.ts, uid: r.uid, pid: r.pid, user: r.user, delegate: r.delegate, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256, decision: r.decision, rule: r.rule, reason: r.reason,
           outcome: r.outcome, code: r.code, opId: r.op_id, requestId: r.request_id, phase: r.phase, prevHash: r.prev_hash, hash: r.hash,
         })),
         next: result.next_cursor ?? null,

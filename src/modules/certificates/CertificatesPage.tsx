@@ -19,7 +19,7 @@ import { useCertSource } from "./cert-source-context";
 import { ExpiryTimeline } from "./ExpiryTimeline";
 import { ExpiryBadge } from "./labels";
 import { LinkCertsView } from "./LinkCertsView";
-import { EXPIRING, expiryTier, filterCerts, type CertSearch } from "./model";
+import { EXPIRING, certKindLabel, expiryTier, filterCerts, type CertSearch } from "./model";
 import type { SiteCert } from "./source";
 import { pickColumns } from "../../components/composite/columns";
 import { useSettingValue } from "../../settings";
@@ -46,6 +46,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
   const columnIds = useSettingValue<readonly string[]>("cert.columns", CERT_COLUMNS);
   const columns: Column<SiteCert>[] = pickColumns(columnIds, [
     { key: "name", header: t("cert.col.name"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{c.name}</span> },
+    { key: "kind", header: t("cert.col.kind"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{certKindLabel(c.kind, t("cert.kind.unknown"))}</span> },
     { key: "domains", header: t("cert.col.domains"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.domains.slice(0, 3).join(", ") + (c.domains.length > 3 ? " +" + (c.domains.length - 3) : "")}</span> },
     { key: "source", header: t("cert.col.source"), cell: (c) => <span className="text-fg-secondary">{t(c.source === "acme" ? "cert.source.acme" : "cert.source.import")}</span> },
     { key: "issuer", header: t("cert.col.issuer"), cell: (c) => <span className="text-fg-secondary">{c.issuer}</span> },

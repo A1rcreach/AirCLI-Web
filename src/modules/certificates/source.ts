@@ -4,6 +4,8 @@ import type { CtlTransport } from "../../ctl";
 export interface SiteCert {
   name: string;
   source: "import" | "acme" | string;
+  /** 叶子证书的密钥算法：ecdsa-p256 / p384 / p521、rsa-<位数>、ed25519、unknown */
+  kind: string;
   domains: readonly string[];
   issuer: string;
   notBefore: number;
@@ -45,9 +47,9 @@ export interface CertSource {
   revokeLink(serial: string, reason: string): Promise<{ revoked: LinkCert; current: LinkCert }>;
 }
 
-interface WireCert { name: string; source: string; domains: string[] | null; issuer: string; not_before: number; not_after: number; fingerprint: string; chain?: string }
+interface WireCert { name: string; source: string; kind: string; domains: string[] | null; issuer: string; not_before: number; not_after: number; fingerprint: string; chain?: string }
 
-const toCert = (c: WireCert): SiteCert => ({ name: c.name, source: c.source, domains: c.domains ?? [], issuer: c.issuer, notBefore: c.not_before, notAfter: c.not_after, fingerprint: c.fingerprint, ...(c.chain ? { chain: c.chain } : {}) });
+const toCert = (c: WireCert): SiteCert => ({ name: c.name, source: c.source, kind: c.kind, domains: c.domains ?? [], issuer: c.issuer, notBefore: c.not_before, notAfter: c.not_after, fingerprint: c.fingerprint, ...(c.chain ? { chain: c.chain } : {}) });
 
 export function createCtlCertSource(transport: CtlTransport): CertSource {
   return {

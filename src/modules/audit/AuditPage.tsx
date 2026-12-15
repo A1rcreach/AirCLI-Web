@@ -25,7 +25,7 @@ import { useAuditSource } from "./audit-source-context";
 import { ResultBadge } from "./labels";
 import { execResult, pairRequests, parseAuditKey, requestResult, type AuditRequest } from "./model";
 import { auditQuery } from "./query";
-import { AUDIT_LIMITS, AUDIT_RANGES, AUDIT_RESULTS, hasFilter, type AuditRange, type AuditResultFilter, type AuditSearch } from "./search";
+import { AUDIT_ENTRIES, AUDIT_LIMITS, AUDIT_RANGES, AUDIT_RESULTS, hasFilter, type AuditRange, type AuditResultFilter, type AuditSearch } from "./search";
 import type { AuditQuery, ChainCheck, ExecRecord } from "./source";
 
 const ALL = "all";
@@ -101,6 +101,18 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
             options={[{ value: ALL, label: t("audit.filter.all") }, ...AUDIT_RESULTS.filter((r) => layer === "authz" || r !== "dry-run").map((r) => ({ value: r, label: t(("audit.result." + r) as "audit.result.ok") }))]}
           />
           <CommitTextField label={t("audit.filter.op")} mono value={search.op ?? ""} onCommit={(v) => setSearch({ op: v || undefined })} placeholder="service." description={t("audit.filter.opHint")} />
+          <CommitTextField label={t("audit.filter.target")} mono value={search.target ?? ""} onCommit={(v) => setSearch({ target: v || undefined })} placeholder="service:web" description={t("audit.filter.targetHint")} />
+          <Select
+            label={t("audit.filter.entry")}
+            description={t("audit.filter.entryHint")}
+            value={search.entry ?? ALL}
+            onValueChange={(v) => setSearch({ entry: v === ALL ? undefined : v })}
+            options={[
+              { value: ALL, label: t("audit.filter.all") },
+              ...[...AUDIT_ENTRIES, ...(search.entry && !(AUDIT_ENTRIES as readonly string[]).includes(search.entry) ? [search.entry] : [])].map((e) => ({ value: e, label: <EntryLabel via={e} /> })),
+            ]}
+          />
+          <CommitTextField label={t("audit.filter.request")} mono value={search.request ?? ""} onCommit={(v) => setSearch({ request: v || undefined })} />
           <Select
             label={t("audit.filter.range")}
             value={search.range ?? defaultRange}
@@ -165,6 +177,7 @@ function AuthzBody({ search, selected }: BodyProps) {
     { key: "account", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.head.user || "—"}</span> },
     { key: "entry", header: t("audit.col.entry"), cell: (r) => <EntryLabel via={r.head.via} /> },
     { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.head.op}</span> },
+    { key: "target", header: t("audit.col.target"), cell: (r) => <TargetText value={r.head.target} /> },
     { key: "result", header: t("audit.col.result"), cell: (r) => <ResultBadge result={requestResult(r)} /> },
     { key: "request_id", header: t("audit.col.request"), cell: (r) => <HashText value={r.head.requestId} size={10} />, className: "w-32" },
   ];
@@ -202,7 +215,9 @@ function ExecBody({ search, selected }: BodyProps) {
   const all: Column<ExecRecord>[] = [
     { key: "time", header: t("audit.col.time"), cell: (r) => <Time ts={r.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
     { key: "account", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.user || "—"}</span> },
+    { key: "entry", header: t("audit.col.entry"), cell: (r) => <EntryLabel via={r.via} /> },
     { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.op}</span> },
+    { key: "target", header: t("audit.col.target"), cell: (r) => <TargetText value={r.target} /> },
     { key: "result", header: t("audit.col.result"), cell: (r) => <ResultBadge result={execResult(r)} /> },
     { key: "request_id", header: t("audit.col.request"), cell: (r) => <HashText value={r.requestId} size={10} />, className: "w-32" },
   ];
@@ -228,6 +243,11 @@ function ExecBody({ search, selected }: BodyProps) {
       </ResourceView>
     </>
   );
+}
+
+/** 请求针对的对象：kind:name；无对象显示破折号 */
+function TargetText({ value }: { value: string }) {
+  return <span className="font-mono text-xs text-fg-secondary">{value || "—"}</span>;
 }
 
 /** 表格下面：还有下一页就给“加载更多”，读失败给提示（已读到的页保留，再点重试），到头了说一声 */

@@ -1,7 +1,7 @@
 import type { CertSource, LinkCert, SiteCert } from "./source";
 
 export function siteCert(p: Partial<SiteCert>): SiteCert {
-  return { name: "site", source: "acme", domains: ["example.com"], issuer: "R11", notBefore: 0, notAfter: 0, fingerprint: "ab".repeat(32), ...p };
+  return { name: "site", source: "acme", kind: "ecdsa-p256", domains: ["example.com"], issuer: "R11", notBefore: 0, notAfter: 0, fingerprint: "ab".repeat(32), ...p };
 }
 
 export function linkCert(p: Partial<LinkCert>): LinkCert {

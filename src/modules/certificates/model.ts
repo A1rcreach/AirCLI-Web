@@ -14,6 +14,16 @@ export function expiryTier(notAfter: number, now: number): ExpiryTier {
   return "ok";
 }
 
+/** 密钥算法的显示名：ecdsa-p256 → ECDSA P-256，rsa-2048 → RSA 2048，ed25519 → Ed25519；认不得的原样显示，unknown 写“未知” */
+export function certKindLabel(kind: string, unknown: string): string {
+  if (kind === "unknown" || kind === "") return unknown;
+  if (kind === "ed25519") return "Ed25519";
+  const ecdsa = /^ecdsa-p(\d+)$/.exec(kind);
+  if (ecdsa) return "ECDSA P-" + ecdsa[1];
+  const rsa = /^rsa-(\d+)$/.exec(kind);
+  return rsa ? "RSA " + rsa[1] : kind;
+}
+
 export const EXPIRING = [30, 14, 7] as const;
 export type Expiring = (typeof EXPIRING)[number];
 

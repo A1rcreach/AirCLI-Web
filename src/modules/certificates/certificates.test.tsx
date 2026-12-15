@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestSettingSource } from "../../settings/testing";
 import { createTestFactSource, verdict } from "../../access/testing";
-import { chainLength, currentLinkCert, expiryTier, filterCerts, linkCertState, parseCertSearch, parseDomains, pemBlocks, pemFingerprint, revokeReasonIssue } from "./model";
+import { certKindLabel, chainLength, currentLinkCert, expiryTier, filterCerts, linkCertState, parseCertSearch, parseDomains, pemBlocks, pemFingerprint, revokeReasonIssue } from "./model";
+import type { SiteCert } from "./source";
 import { createTestCertSource, linkCert, siteCert } from "./testing";
 
 const DAY = 86400;
@@ -19,6 +20,9 @@ function sample(t = now()) {
 }
 
 describe("证书模型", () => {
+  it("密钥算法的显示名", () => {
+    expect(["ecdsa-p256", "ecdsa-p384", "ecdsa-p521", "rsa-2048", "ed25519", "unknown", "dsa-1024"].map((k) => certKindLabel(k, "未知"))).toEqual(["ECDSA P-256", "ECDSA P-384", "ECDSA P-521", "RSA 2048", "Ed25519", "未知", "dsa-1024"]);
+  });
   it("到期分档", () => {
     const t = 1_000_000;
     expect([-1, 3, 10, 20, 40].map((d) => expiryTier(t + d * DAY, t))).toEqual(["expired", "d7", "d14", "d30", "ok"]);
@@ -140,10 +144,14 @@ describe("证书页", () => {
 });
 
 describe("证书表的列", () => {
-  it("按 cert.columns 的选择和顺序显示；没有数据的“类型”略过，到期时间列带到期状态", async () => {
-    await renderRoute("/certificates", { certSource: createTestCertSource(sample()), settingSource: createTestSettingSource({ values: { "cert.columns": ["not_after", "kind", "name"] } }) });
+  it("按 cert.columns 的选择和顺序显示，密钥算法列显示叶子证书的算法，到期时间列带到期状态", async () => {
+    const certs = sample();
+    certs[0] = { ...(certs[0] as SiteCert), kind: "rsa-4096" };
+    await renderRoute("/certificates", { certSource: createTestCertSource(certs), settingSource: createTestSettingSource({ values: { "cert.columns": ["not_after", "kind", "name"] } }) });
     const table = await screen.findByRole("table", { name: "站点证书" });
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["到期时间", "名字"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["到期时间", "密钥算法", "名字"]);
+    expect(within(table).getByText("RSA 4096")).toBeTruthy();
+    expect(within(table).getAllByText("ECDSA P-256").length).toBeGreaterThan(0);
     expect(within(table).getByText("剩 5 天")).toBeTruthy();
   });
 });

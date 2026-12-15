@@ -59,8 +59,8 @@ describe("审计模型", () => {
 });
 
 describe("审计查询", () => {
-  it("搜索参数：非法值丢弃，不再认入口、搜索词、请求 ID", () => {
-    expect(parseAuditSearch({ layer: "exec", limit: "200", entry: "cli", q: "x", request: "r1", result: "nope", range: "7d", from: "2026-12-01", to: "12/31", user: " zhu " })).toEqual({ layer: "exec", limit: 200, range: "7d", from: "2026-12-01", user: "zhu" });
+  it("搜索参数：非法值丢弃；对象、入口、请求 ID 原样保留，不认搜索词", () => {
+    expect(parseAuditSearch({ layer: "exec", limit: "200", entry: "cli", q: "x", request: " r1 ", target: "service:web", result: "nope", range: "7d", from: "2026-12-01", to: "12/31", user: " zhu " })).toEqual({ layer: "exec", limit: 200, range: "7d", from: "2026-12-01", user: "zhu", entry: "cli", request: "r1", target: "service:web" });
     expect(parseAuditSearch({ limit: "2000", result: "pending" })).toEqual({});
   });
   it("条件映射到服务端查询：结果换成 decision / outcome 的取值，没写范围用默认范围", () => {
@@ -69,6 +69,7 @@ describe("审计查询", () => {
     expect(auditQuery({ range: "7d", user: "zhu", op: "service.", result: "denied", limit: 500 }, base)).toEqual({ limit: 500, since: 1_800_000_000 - 7 * 86400, user: "zhu", op: "service.", outcome: "deny" });
     expect(auditQuery({ range: "all", result: "failed" }, base)).toEqual({ limit: 100, outcome: "error" });
     expect(auditQuery({ result: "dry-run" }, base).outcome).toBe("dry-run");
+    expect(auditQuery({ range: "all", target: "service:web", entry: "web", request: "r9" }, base)).toEqual({ limit: 100, target: "service:web", via: "web", requestId: "r9" });
   });
   it("起止日期优先于范围；to 含当天；按配置的时区取一天的边界", () => {
     const search = { range: "1h" as const, from: "2026-12-01", to: "2026-12-02" };
@@ -141,12 +142,43 @@ describe("审计页", () => {
     expect(auditSource.queries.at(-1)?.query.since).toBeDefined();
   });
 
-  it("列按配置项 audit.columns 的选择和顺序显示；对象列没有数据，略过", async () => {
-    const auditSource = createTestAuditSource({ authz: sample() });
+  it("列按配置项 audit.columns 的选择和顺序显示，对象列是记录的 kind:name，无对象写破折号", async () => {
+    const auditSource = createTestAuditSource({ authz: [decision({ requestId: "t1", op: "service.restart", target: "service:web" }), decision({ requestId: "t2", op: "system.health" })] });
     await renderRoute("/audit?range=all", { auditSource, settingSource: createTestSettingSource({ values: { "audit.columns": ["result", "target", "op"] } }) });
     const table = await screen.findByRole("table", { name: "授权审计" });
-    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(4));
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["结果", "操作"]);
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["结果", "对象", "操作"]);
+    expect(within(table).getByText("service:web")).toBeTruthy();
+    expect(within(table).getByText("—")).toBeTruthy();
+  });
+
+  it("对象、入口、请求 ID 过滤交给服务端：web 也含插件，换条件从第一页重读", async () => {
+    const authz = [
+      decision({ requestId: "a", op: "service.restart", target: "service:web", via: "web" }),
+      decision({ requestId: "b", op: "service.restart", target: "service:web", via: "web:plugin:grafana" }),
+      decision({ requestId: "c", op: "service.restart", target: "service:db", via: "cli" }),
+    ];
+    const auditSource = createTestAuditSource({ authz });
+    await renderRoute("/audit?range=all&target=service:web&entry=web", { auditSource });
+    const table = await screen.findByRole("table", { name: "授权审计" });
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
+    expect(auditSource.queries[0]?.query).toEqual({ limit: 100, target: "service:web", via: "web" });
+    expect((screen.getByLabelText("对象") as HTMLInputElement).value).toBe("service:web");
+    await userEvent.type(screen.getByLabelText("请求 ID"), "b{Enter}");
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(2));
+    expect(auditSource.queries.at(-1)).toEqual({ layer: "authz", query: { limit: 100, target: "service:web", via: "web", requestId: "b" }, cursor: null });
+  });
+
+  it("执行审计带对象、入口和代办账号；详情显示它们", async () => {
+    const rec = execRecord({ op: "plan.apply", target: "service:web", via: "web", delegate: "airctl-ctl", opId: "op-7" });
+    const auditSource = createTestAuditSource({ exec: [rec] });
+    await renderRoute("/audit/exec/" + rec.seq + "?layer=exec&range=all", { auditSource });
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText("service:web")).toBeTruthy();
+    expect(within(panel).getByText("airctl-ctl")).toBeTruthy();
+    const table = await screen.findByRole("table", { name: "执行审计" });
+    expect(within(table).getByText("service:web")).toBeTruthy();
+    expect(within(table).getByText("网页")).toBeTruthy();
   });
 
   it("点一行进详情面板：配对的两段、执行审计链接、按当前策略重新判定", async () => {

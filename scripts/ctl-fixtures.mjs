@@ -61,9 +61,9 @@ CATALOG.items.push(...MINOR.map(([key, scope, kind, def, category, range], i) =>
 const AUDIT = (() => {
   const hex = (n) => Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(n * 7 + i * 13 + ((n * i) % 11)) % 16]).join("");
   const plan = [
-    ["zhu", "web", "service.restart", "allow", "ok"], ["li", "cli-remote", "identity.account.delete", "deny", ""], ["zhu", "web", "cert.acme", "allow", "ok"],
-    ["ops-bot", "oidc", "service.list", "allow", "ok"], ["wang", "web:plugin:grafana", "monitor.items", "allow", "ok"], ["zhu", "cli", "policy.role.edit", "allow", "dry-run"],
-    ["zhu", "cli", "policy.role.edit", "allow", "ok"], ["li", "web", "service.stop", "deny", ""], ["", "", "cert.renew", "allow", "ok"], ["wang", "web", "gateway.site.set", "allow", "AIR-CONFLICT"],
+    ["zhu", "web", "service.restart", "allow", "ok", "service:web"], ["li", "cli-remote", "identity.account.delete", "deny", "", "account:old-intern"], ["zhu", "web", "cert.acme", "allow", "ok", "system"],
+    ["ops-bot", "oidc", "service.list", "allow", "ok", ""], ["wang", "web:plugin:grafana", "monitor.items", "allow", "ok", "system"], ["zhu", "cli", "policy.role.edit", "allow", "dry-run", "system"],
+    ["zhu", "cli", "policy.role.edit", "allow", "ok", "system"], ["li", "web", "service.stop", "deny", "", "service:api"], ["", "", "cert.renew", "allow", "ok", "system"], ["wang", "web", "gateway.site.set", "allow", "AIR-CONFLICT", "system"],
   ];
   const AUDIT_START = Math.floor(Date.now() / 1000) - 36 * 1370 - 600; // 最后一条在十分钟前，默认范围（24 小时）内能看到
   const authz = [];
@@ -72,14 +72,14 @@ const AUDIT = (() => {
   let prev = "";
   let eseq = 0;
   for (let i = 0; i < 36; i++) {
-    const [user, via, op, decision, outcome] = plan[i % plan.length];
+    const [user, via, op, decision, outcome, target] = plan[i % plan.length];
     const ts = AUDIT_START + i * 1370;
     const rid = "req-" + (4100 + i).toString(16);
     const roles = user === "zhu" ? ["role:admin"] : user ? ["role:member`3"] : [];
     const push = (r) => {
       seq += 1;
       const hash = hex(seq);
-      authz.push({ seq, ts, request_id: rid, user, via, op, request_sha256: hex(seq + 500), rule: "", reason: "", reason_code: "", roles: [], authz_revision: 0, outcome: "", code: "", exec_seq: 0, decision: "", ...r, prev_hash: prev, hash });
+      authz.push({ seq, ts, request_id: rid, user, via, op, target, request_sha256: hex(seq + 500), rule: "", reason: "", reason_code: "", roles: [], authz_revision: 0, outcome: "", code: "", exec_seq: 0, decision: "", ...r, prev_hash: prev, hash });
       prev = hash;
     };
     const denied = decision === "deny";
@@ -90,14 +90,14 @@ const AUDIT = (() => {
     if (ok && /restart|stop|edit|acme|renew|set/.test(op) && outcome !== "dry-run") {
       eseq += 1;
       execSeq = eseq;
-      exec.push({ seq: eseq, ts: ts + 1, uid: 0, pid: 2100 + eseq, user: user || "system:cert-renew", op: "plan.apply", request_sha256: hex(eseq + 900), decision: "allow", rule: "ctl-link", reason: "", outcome: "ok", code: "", op_id: "op-" + (9000 + eseq), request_id: rid, phase: "result", prev_hash: exec.length ? exec.at(-1).hash : "", hash: hex(eseq + 2000) });
+      exec.push({ seq: eseq, ts: ts + 1, uid: 0, pid: 2100 + eseq, user: user || "system:cert-renew", delegate: via ? "airctl-ctl" : "", via, op: "plan.apply", target, request_sha256: hex(eseq + 900), decision: "allow", rule: "ctl-link", reason: "", outcome: "ok", code: "", op_id: "op-" + (9000 + eseq), request_id: rid, phase: "result", prev_hash: exec.length ? exec.at(-1).hash : "", hash: hex(eseq + 2000) });
     }
     push({ phase: "result", outcome: ok ? outcome : "error", code: ok ? "" : outcome, exec_seq: execSeq });
   }
   return { authz, exec };
 })();
 
-// 服务端的审计查询：新的在前；subject 精确，op 以“.”结尾按前缀否则精确，outcome 匹配 decision 或 outcome，since <= ts < until；游标是上一页最后一条的序号
+// 服务端的审计查询：新的在前；subject 精确，op 以“.”结尾按前缀否则精确，outcome 匹配 decision 或 outcome，target 精确，via 是入口（web 也含 web:<插件>），request_id 精确，since <= ts < until；游标是上一页最后一条的序号
 function auditPage(all, p) {
   const before = p.cursor ? Number(p.cursor) : Infinity;
   const hits = [...all]
@@ -109,6 +109,9 @@ function auditPage(all, p) {
         (!p.subject || r.user === p.subject) &&
         (!p.op || (p.op.endsWith(".") ? r.op.startsWith(p.op) : r.op === p.op)) &&
         (!p.outcome || r.decision === p.outcome || r.outcome === p.outcome) &&
+        (!p.target || r.target === p.target) &&
+        (!p.via || r.via === p.via || r.via.startsWith(p.via + ":")) &&
+        (!p.request_id || r.request_id === p.request_id) &&
         (!p.since || r.ts >= p.since) &&
         (!p.until || r.ts < p.until),
     );
@@ -139,7 +142,8 @@ const CERTS = (() => {
   const day = 86400;
   const pem = (n) => Array.from({ length: n }, (_, i) => "-----BEGIN CERTIFICATE-----\nMIIF" + "QzCCBCugAwIBAgISA".repeat(3) + i + "\n" + "kZ2Vyc2lnbjEwMC4GA1UECxMn".repeat(2) + "\n-----END CERTIFICATE-----").join("\n");
   const fp = (s) => Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(s.charCodeAt(i % s.length) * 7 + i * 5) % 16]).join("");
-  const mk = (name, domains, days, source = "acme", issuer = "Let's Encrypt R11") => ({ name, source, domains, issuer, not_before: now + (days - 90) * day, not_after: now + days * day, fingerprint: fp(name) });
+  const KINDS = { aircreach: "ecdsa-p256", api: "ecdsa-p384", grafana: "ecdsa-p256", status: "rsa-2048", docs: "ecdsa-p256", intranet: "rsa-4096", legacy: "rsa-2048" };
+  const mk = (name, domains, days, source = "acme", issuer = "Let's Encrypt R11") => ({ name, source, kind: KINDS[name.split(".")[0]] ?? "ecdsa-p256", domains, issuer, not_before: now + (days - 90) * day, not_after: now + days * day, fingerprint: fp(name) });
   return [
     mk("aircreach.dev", ["aircreach.dev", "www.aircreach.dev"], 9),
     mk("api", ["api.aircreach.dev"], 4),
