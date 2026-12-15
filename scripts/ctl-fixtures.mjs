@@ -215,7 +215,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
             }
           : { "identity.account.list": deny("class-admin-only") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
-        "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "click"), "monitor.check": allow(), "plugin.list": allow(), "system.settings.show": allow(),
+        "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "click"), "monitor.check": allow(), "plugin.list": allow(), "system.config.show": allow(),
         "policy.factory.show": allow(), "policy.factory.dismiss": allow("write"),
         "setting.system.set": deny("class-admin-only", "write"),
       },
@@ -230,16 +230,10 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "monitor.scan": () => MONITOR.last_scan,
     "monitor.check": (p) => ({ service: p.name, status: "warn", checks: [{ name: "unit", status: "pass", detail: "active (running) for 10s" }, { name: "port 3000", status: "pass", detail: "listening" }, { name: "path uploads", status: "warn", detail: "mode 0777" }] }),
     "system.health": () => ({ operations: 1284, failed: 3, unfinished: 0, audit_records: 1284, audit_chain: "ok" }),
-    "system.settings.show": () => ({
+    "system.config.show": () => ({
       daemon: { root: "/srv/airctl", socket: "/run/airctl/daemon.sock", unit_dir: "/etc/systemd/system", ctl_unit: "airctl-ctl.service", ctl_user: "airctl-ctl" },
       ctl: { configured: true, session_ttl_seconds: 43200, read_only: false, link_mode: "unix", link_listen: "/run/airctl/link.sock", oidc_issuer: "https://ctl.aircreach.dev", remote_cli_listen: "127.0.0.1:7443", remote_cli_session_ttl_seconds: 3600 },
       links: [{ link: "ctl", current: 3 }],
-      editable: [
-        { key: "identity.login.max_failures", current: 5, default: 5, min: 3, max: 20, note: "failed sign-ins before an account is locked" },
-        { key: "identity.login.lock_seconds", current: 900, default: 900, min: 60, max: 86400, note: "how long a lockout lasts" },
-        { key: "identity.oidc.rotation_grace_seconds", current: 1800, default: 600, min: 60, max: 86400, note: "how long a retired signing key still verifies", updated_by: "zhu", updated_at: 1765400000 },
-        { key: "cert.notice_days", current: 21, default: 14, min: 1, max: 60, note: "days before expiry a certificate notice goes out", updated_by: "li", updated_at: 1765100000 },
-      ],
     }),
     "identity.account.list": () => IDENTITY.accounts,
     "policy.show": () => ({ roles: IDENTITY.roles }),

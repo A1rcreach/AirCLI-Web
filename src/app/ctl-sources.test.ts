@@ -4,6 +4,7 @@ import { createCtlSettingSource, SettingRejected } from "../settings";
 import { createCtlPluginSource } from "../modules/plugins/ctl-source";
 import { createCtlNotificationSource } from "../modules/notifications/source";
 import { createCtlFactSource } from "../access";
+import { createCtlSystemSource } from "../modules/system/source";
 
 type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { message: string; code?: string } };
 
@@ -20,6 +21,20 @@ function transportWith(handler: Handler, confirm: Record<string, "none" | "click
 }
 
 const show = { account: "zhu", catalog_digest: "d1", revision: 3, values: { "ui.theme": "glass", "not.a.key": 1 }, policies: { "ui.confirm_hold_ms": { floor: 1500, updated_by: "admin", updated_at: 1_765_000_000 } }, system_effective: { "plugin.allow_forms": false } };
+
+describe("系统信息的 CTL 实现", () => {
+  it("读 system.config.show：配置文件设置与链路代次，没有链路时给空表", async () => {
+    const wire = {
+      daemon: { root: "/srv/airctl", socket: "/run/airctl/daemon.sock", unit_dir: "/etc/systemd/system", ctl_unit: "airctl-ctl.service", ctl_user: "airctl-ctl" },
+      ctl: { configured: true, session_ttl_seconds: 43200, read_only: true, link_mode: "tcp", link_listen: "127.0.0.1:7000", oidc_issuer: "", remote_cli_listen: "", remote_cli_session_ttl_seconds: 0 },
+      links: null,
+    };
+    const { transport, calls } = transportWith(() => ({ result: wire }));
+    const info = await createCtlSystemSource(transport).show();
+    expect(calls.map((c) => c.op)).toEqual(["system.config.show"]);
+    expect(info).toMatchObject({ daemon: { unitDir: "/etc/systemd/system", ctlUser: "airctl-ctl" }, ctl: { readOnly: true, linkMode: "tcp", sessionTtl: 43200 }, links: [] });
+  });
+});
 
 describe("设置的 CTL 实现", () => {
   it("非管理员：system.show 被拒时只用 Public 项；未知键丢弃；写后重取快照并带确认头", async () => {

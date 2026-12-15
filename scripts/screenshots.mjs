@@ -177,7 +177,7 @@ for (const theme of ["dark", "light", "glass"]) {
 }
 for (const theme of ["dark", "light", "glass"]) {
   const { context, page } = await open(prodBase, "/system", theme);
-  await page.getByRole("table").waitFor();
+  await page.getByText("受管根目录").waitFor();
   await page.waitForTimeout(300);
   await page.screenshot({ path: outDir + "/system-" + theme + ".png" });
   await context.close();

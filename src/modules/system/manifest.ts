@@ -8,5 +8,5 @@ export const systemModule: ModuleManifest = {
   descriptionKey: "module.system.desc",
   icon: Info,
   group: "system",
-  requires: "system.settings.show",
+  requires: "system.config.show",
 };
