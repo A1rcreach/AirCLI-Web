@@ -1,6 +1,6 @@
 # 权限模型在界面上的体现
 
-实现位置：`src/access/`（权限事实、可用性求值、页面门禁、无权页、说明卡、表单组）、`src/ctl/`（传输层）、`src/components/composite/ActionButton.tsx`、Button / HoldToConfirmButton / ConfirmButton / TypeToConfirmButton 的 `unavailableReason`。设计依据与后端接口契约见 aircli-notes/research-frontend-permissions.md（决定 22）。
+实现位置：`src/access/`（权限事实、可用性求值、页面门禁、无权页、说明卡、表单组）、`src/ctl/`（传输层）、`src/components/composite/ActionButton.tsx`、Button / HoldToConfirmButton / ConfirmButton / TypeToConfirmButton 的 `unavailableReason`。设计依据与后端接口契约见 aircli-notes/research-frontend-permissions.md（决定 19）。
 
 ## 1. 原则
 
@@ -9,7 +9,7 @@
 3. **没权限的操作不静默隐藏**：按钮、导航、命令、通知入口都照常显示，视觉上变弱，`aria-disabled`，仍可聚焦，悬停或聚焦有原因，读屏经 `aria-description` 读出。导航项渲染为非链接元素（点击和回车都不跳转），命令面板里的同一项显示为禁用并在选中时给原因；不用锁形图标。这是固定设计，不进配置，没有隐藏选项。直达链接进入无权页面时，外框照常，内容区显示“无权查看”、本地原因，并可展开服务端 `policy.explain` 的完整说明。
 4. 功能代码只声明 op（可带资源名）：模块清单的 `requires`、`ActionButton op`、`AccessFieldset op`；得到的是“可用（带确认档）/ 待定 / 不可用（带原因）”，不是布尔值，代码里没有角色名或权限串比较。
 5. 唯一的入口差异是只读模式（`web.read_only`），只影响网页写操作；未连接只挡写，读沿用最后一份快照。
-6. 权限不足与“不适用”分开：适用性与业务状态（运行时未安装、资源状态不允许）由各业务模块用自己的后端事实表达，不进权限模块（research 第 4.7 节，决定 30）。
+6. 权限不足与“不适用”分开：适用性与业务状态（运行时未安装、资源状态不允许）由各业务模块用自己的后端事实表达，不进权限模块（research 第 4.7 节，决定 27）。
 
 ## 2. 可用性与原因
 
@@ -24,7 +24,7 @@
 ## 3. 角色与权限的展示
 
 - 状态栏常驻“账号 → 角色 A + 角色 B”（来自权限快照）。
-- 身份和角色页：admin 带“锁定”徽标；User 默认角色显示当前版本（如 member`v3）与出厂版本，提供“版本历史 / 回滚 / 重置为出厂”；升级带来新的出厂默认时**只提示，不自动补**，提示同时出现在通知中心和身份和角色页顶部，两处读同一个后端状态，处理一次两处同时消失（决定 17）。
+- 身份和角色页：admin 带“锁定”徽标；User 默认角色显示当前版本（如 member@v3）与出厂版本，提供“版本历史 / 回滚 / 重置为出厂”；升级带来新的出厂默认时**只提示，不自动补**，提示同时出现在通知中心和身份和角色页顶部，两处读同一个后端状态，处理一次两处同时消失（决定 14）。
 - 修改角色、重置、回滚之前必出差异预览：多了哪些操作、少了哪些操作、影响多少账号；“仅管理员 / 仅内部”类操作在 User 角色编辑器里直接不可选，并写明原因。
 - 账号详情列出有效权限，每项旁边标“由 X 授予”。
 

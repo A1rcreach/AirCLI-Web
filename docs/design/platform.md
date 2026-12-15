@@ -84,7 +84,7 @@ src/routing/
 - 定义路由：路由结构的唯一来源是 `src/routing/routes/`。路由文件只做装配：从功能模块引入页面组件和搜索参数解析函数，接上 TanStack 的 `createFileRoute`。
 - 搜索参数：每个功能模块在自己目录里写纯函数 `parseXxxSearch(raw: Record<string, unknown>): XxxSearch`（手写校验，不引入 zod；非法值按默认值处理，不报错），路由文件把它交给 `validateSearch`。模块代码里没有任何路由库的类型。
 - 导航与匹配：侧栏、面包屑、命令面板、列表行都只用 `AppLink`、`useNavigation`、`useCurrentRoute`、`useIsActive`。
-- 模块清单（manifest）不再定义路由，只引用 `RoutePath` 里的路径，继续作为导航、命令面板、面包屑的元数据来源。
+- 模块清单（manifest）不定义路由，只引用 `RoutePath` 里的路径，继续作为导航、命令面板、面包屑的元数据来源。
 - 滚动恢复：路由器打开 scrollRestoration，按滚动区缓存位置；`ScrollRegion` 的 `restorationId` 属性由 `src/routing` 转成 TanStack 需要的属性，组件本身不知道路由库。
 - 强制：ESLint `no-restricted-imports` 在 `src/routing/**` 以外禁止 `@tanstack/react-router`、`@tanstack/router-*`，全仓禁止 `react-router`。另有一个测试扫描 `src/`，发现 `src/routing/` 以外引用了路由库就失败；还检查每个模块清单的路径都在生成的路由树里。
 - 测试：组件测试用 `src/testing/` 里的 `renderWithRouter`，它内部用 `createMemoryHistory`，测试代码同样不直接引用路由库。
@@ -115,7 +115,7 @@ src/routing/
 - 本地缓存只有一个键 `localStorage["aircreach.settings"]`：{account, catalog_digest, catalog, revision, effective, system_effective}。它只用于首屏与离线，不算一层：启动先用缓存渲染（主题、语言、密度、字号首帧就对），再并行请求 `setting.catalog`（带缓存 digest）与 `setting.show` 校对，不一致时以服务端为准，整体替换，不合并、不弹提示。账号与缓存不同则丢弃缓存。
 - 修改：乐观更新界面并调用 `setting.set`，成功后用返回的 revision 与 effective 覆盖；失败回滚并用 Toast 显示 AIR-* 原因。窗口重新获得焦点、重连 CTL 或 revision 落后时重新校对；同一浏览器的其他标签页经 storage 事件同步缓存。
 - 离线：显示缓存值，所有修改控件 aria-disabled，原因“CTL 服务未连接，暂时无法保存”。
-- 主题与语言的状态由设置模块提供（`ui.theme`、`ui.locale`），theme、i18n 不再各自读写 localStorage（`aircreach.theme`、`aircreach.locale` 两个键删除）。
+- 主题与语言的状态由设置模块提供（`ui.theme`、`ui.locale`），theme、i18n 不读写 localStorage。
 
 ### 6.4 op（前缀 setting.，全部经 dispatcher 进审计）
 
@@ -147,7 +147,7 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 
 | 键 | 类型与取值 | 默认 | 类别 | 安全 | 管理员约束 |
 | --- | --- | --- | --- | --- | --- |
-| ui.theme | enum system / dark / light / glass（glass 是否保留待 open-questions 第 1 条） | dark | appearance | 否 | — |
+| ui.theme | enum dark / light / glass | dark | appearance | 否 | — |
 | ui.density | enum comfortable / compact | comfortable | appearance | 否 | — |
 | ui.font_scale | int 90–125，步长 5（百分比） | 100 | appearance | 否 | — |
 | ui.motion | enum system / reduce | system | appearance | 否 | — |
@@ -156,9 +156,11 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 | ui.time_format | enum locale / iso | locale | locale | 否 | 可锁定 |
 | ui.time_relative | bool | true | locale | 否 | — |
 | ui.byte_unit | enum iec / si | iec | locale | 否 | — |
+| ui.confirm_method | enum hold / type | hold | interaction | 是 | 可锁定 |
 | ui.confirm_hold_ms | int 800–3000，步长 100 | 1200 | interaction | 是 | 可锁定、可设下限 |
 | ui.tooltip_delay_ms | int 0–1500，步长 100 | 300 | interaction | 否 | — |
 | ui.toast_duration_ms | int 3000–15000，步长 1000 | 5000 | interaction | 否 | — |
+| ui.shortcuts_go_to | list，元素形如 `g s=services`（按键序列=模块 id） | 空 | interaction | 否 | — |
 | ui.sidebar_collapsed | bool | false | layout | 否 | — |
 | ui.inspector_open | bool | false | layout | 否 | — |
 | notify.toast_min_severity | enum off / error / warn / info | warn | notifications | 否 | — |
@@ -176,7 +178,6 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 | plugin.risk_detail | enum summary / full | full | plugins | 否 | — |
 | plugin.notify_events | list ⊆ installed / updated / permission_changed / globally_disabled | 全部 | plugins | 否 | — |
 
-待用户决定后才声明的 user 项：`ui.shortcuts_go_to`（bool，默认 false，interaction；open-questions 第 13 条决定“要”才声明）、`ui.confirm_method`（enum hold / type，interaction，可锁定；open-questions 第 4 条后半决定“要”才声明）。
 
 system 作用范围（全系统一个值，只有管理员能改，经 `setting.system.set`，按住确认）：
 
@@ -211,9 +212,9 @@ system 作用范围（全系统一个值，只有管理员能改，经 `setting.
 
 ## 7. 权限消费模块（已定稿并实现）
 
-前端怎样消费后端的授权事实写在 aircli-notes/research-frontend-permissions.md，界面表现见 access-ui.md，决定见 decisions.md 第 22 条。要点：
+前端怎样消费后端的授权事实写在 aircli-notes/research-frontend-permissions.md，界面表现见 access-ui.md，决定见 decisions.md 第 19 条。要点：
 
 - 后端给事实、前端不求值：账号级事实一次取全集（`policy.capabilities`），资源级事实按需批量取（`policy.check`），说明用 `policy.explain`；每份事实带 `authz_revision`，拒绝带固定原因码。
 - 功能模块只声明 op（可带资源名）：模块清单的 `requires`、`ActionButton`、`AccessFieldset`；只有 `src/access/` 接触权限事实，来源只经 `FactSource`，所有请求只经 `src/ctl/` 传输层。
-- 导航、命令面板、按钮、表单组、通知入口一律“禁用并给原因”，不隐藏；直达无权页面显示无权页。适用性与业务状态不属于权限模块，由业务模块自己表达（research 第 4.7 节，决定 30）。
+- 导航、命令面板、按钮、表单组、通知入口一律“禁用并给原因”，不隐藏；直达无权页面显示无权页。适用性与业务状态不属于权限模块，由业务模块自己表达（research 第 4.7 节，决定 27）。
 - 依赖的后端接口作为独立后端批次（research 第 9 节），前端不改后端，也没有任何运行时假实现。
