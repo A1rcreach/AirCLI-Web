@@ -13,13 +13,13 @@
 ### 第一阶段已实现
 
 - 基础：Button、HoldToConfirmButton（按住确认）、ConfirmButton（点击 + 确认气泡）、TextField、Select、Switch、Card（含 Header / Body / Footer）、Badge、Tooltip、Dialog、Toast（Provider + useToast）、Skeleton、Kbd；内部件 FieldFrame（字段外框）、field-control（aria 关联与控件外框样式）、button-styles（按钮变体）。
-- 复合：ActionButton（权限判定 → 不可用原因 → 确认档位）、CommandPalette + command-filter。
-- 布局：AppShell、Sidebar、Topbar、ScrollRegion、Panel、StatusBar、Inspector、PageScaffold、viewport（断点）。
+- 复合：ActionButton（业务状态原因 `blocked` → 权限判定 → 不可用原因 → 确认档位）、CommandPalette + command-filter、SearchInput（工具条搜索框，无可见标签）、Sparkline（迷你趋势线，纯 SVG，缺口用 null）。
+- 布局：AppShell、Sidebar、Topbar、ScrollRegion、Panel、StatusBar、Inspector、PageScaffold、SplitView（列表 + 详情两栏，separator 可拖动、方向键调宽，窄屏只显示一栏）、viewport（断点）。
 - 模块骨架：10 个业务模块的 manifest + PlannedPage 占位；showcase（设计样张）。
 
 ### 业务阶段计划的复合组件
 
-DataTable（虚拟滚动、列配置、sticky 表头）、SplitView（可拖动两栏）、DiffView（配置 / 权限差异）、PermissionMatrix、AuditTrail、EmptyState（航迹母题）、TrailLoader（航迹描线加载）、CodeBlock / LogView（等宽、独立滚动）、FormSection、SegmentedControl、DropdownMenu、Tabs。
+DataTable（虚拟滚动、列配置、sticky 表头）、DiffView（配置 / 权限差异）、PermissionMatrix、AuditTrail、EmptyState（航迹母题）、TrailLoader（航迹描线加载）、CodeBlock / LogView（等宽、独立滚动）、FormSection、SegmentedControl、DropdownMenu、Tabs。
 
 ## 2. 目录结构
 

@@ -64,6 +64,20 @@ export function daysUntil(unixSeconds: number, nowSeconds: number): number {
   return Math.ceil((unixSeconds - nowSeconds) / 86400);
 }
 
+/** 字节量：iec 用 1024 进位（KiB、MiB），si 用 1000 进位（kB、MB）；配置项 ui.byte_unit。 */
+export function formatBytes(locale: Locale, bytes: number, unit: "iec" | "si"): string {
+  const base = unit === "iec" ? 1024 : 1000;
+  const names = unit === "iec" ? ["B", "KiB", "MiB", "GiB", "TiB"] : ["B", "kB", "MB", "GB", "TB"];
+  let v = bytes;
+  let i = 0;
+  while (Math.abs(v) >= base && i < names.length - 1) {
+    v /= base;
+    i += 1;
+  }
+  const digits = i === 0 || v >= 100 ? 0 : v >= 10 ? 1 : 2;
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(v) + " " + names[i];
+}
+
 /** 时长（秒）→ 能整除的最大单位（“12 小时”“90 秒”）；配置里的 TTL、宽限期、锁定时长用。 */
 export function formatDuration(locale: Locale, seconds: number): string {
   const units: [Intl.NumberFormatOptions["unit"], number][] = [["day", 86400], ["hour", 3600], ["minute", 60]];

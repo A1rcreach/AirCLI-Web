@@ -9,6 +9,11 @@ export type Resource<T> =
 /** useResource 的返回：状态加重新读取 */
 export type LiveResource<T> = Resource<T> & { reload: () => void };
 
+/** 手上有的数据（加载中为 undefined；失败时是上一次成功的数据） */
+export function dataOf<T>(r: Resource<T>): T | undefined {
+  return r.status === "loading" ? undefined : r.data;
+}
+
 interface Settled<T> {
   /** 这次结果对应的依赖（含 reload 计数）；与当前依赖不同说明结果已过时、新请求在路上 */
   key: readonly unknown[];

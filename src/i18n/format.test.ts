@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFormatter, daysUntil, formatDuration } from "./format";
+import { createFormatter, daysUntil, formatBytes, formatDuration } from "./format";
 
 // 2026-12-15 13:20:05 UTC
 const TS = Date.UTC(2026, 11, 15, 13, 20, 5) / 1000;
@@ -36,5 +36,12 @@ describe("时间格式", () => {
     expect(formatDuration("zh-CN", 43200)).toBe("12小时");
     expect(formatDuration("en", 90)).toBe("90 seconds");
     expect(formatDuration("en", 600)).toBe("10 minutes");
+  });
+
+  it("字节量按 ui.byte_unit：iec 1024 进位，si 1000 进位", () => {
+    expect(formatBytes("en", 512, "iec")).toBe("512 B");
+    expect(formatBytes("en", 64 * 1048576, "iec")).toBe("64 MiB");
+    expect(formatBytes("en", 1536, "iec")).toBe("1.5 KiB");
+    expect(formatBytes("en", 1_500_000, "si")).toBe("1.5 MB");
   });
 });

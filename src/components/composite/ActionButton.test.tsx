@@ -16,6 +16,14 @@ describe("ActionButton", () => {
     expect(onRun).not.toHaveBeenCalled();
   });
 
+  it("业务状态不允许（blocked）时即使有权限也不可点，原因写后端给的那条", async () => {
+    const onRun = vi.fn();
+    await renderWithProviders(<ActionButton op="service.start" blocked="the service is running" onRun={onRun}>启动</ActionButton>, { accessSource: createTestFactSource({ ops: { "service.start": verdict(true, "write", "click") } }) });
+    await waitFor(() => expect(screen.getByRole("button", { name: /启动/ })).toHaveAccessibleDescription("the service is running"));
+    await userEvent.click(screen.getByRole("button", { name: /启动/ }));
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
   it("只读模式下写操作不可用并给原因", async () => {
     await renderWithProviders(<ActionButton op="service.restart" onRun={() => undefined}>重启</ActionButton>, { accessSource: createTestFactSource({ webReadOnly: true, ops: { "service.restart": verdict(true, "write", "click") } }) });
     await waitFor(() => expect(screen.getByRole("button", { name: /重启/ })).toHaveAccessibleDescription(/只读模式/));

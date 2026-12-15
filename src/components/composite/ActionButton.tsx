@@ -16,20 +16,23 @@ interface ActionButtonProps {
   onRun: () => void;
   icon?: ReactNode;
   variant?: ButtonVariant;
+  /** 业务状态不允许时后端给的原因（例如能力描述符说“正在运行，不能启动”）：权限允许也不可点，原因写这条 */
+  blocked?: string;
   children: ReactNode;
 }
 
 /**
  * 业务操作按钮：可用性 → 不可用原因 → 确认档位，业务页只声明 op。
  * 高危档按用户的 ui.confirm_method 选按住或输入操作名。
+ * 业务状态由业务模块用自己的后端事实给出（blocked），不另做约束层；它优先于权限原因：先说“现在做不了”，再说“你不能做”。
  * 不可用时按钮仍显示，原因写在提示和 aria-describedby 里；权限待定时按钮不可点但不报原因。
  */
-export function ActionButton({ op, resource, question, onRun, icon, variant = "secondary", children }: ActionButtonProps) {
+export function ActionButton({ op, resource, question, onRun, icon, variant = "secondary", blocked, children }: ActionButtonProps) {
   const { t } = useI18n();
   const a = useAvailability(op, resource);
   const holdMs = useSettingValue("ui.confirm_hold_ms", 1200);
   const method = useSettingValue<string>("ui.confirm_method", "hold");
-  const reason = a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined;
+  const reason = blocked ? blocked : a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined;
   const tier = a.state === "available" ? a.confirm : "none";
   if (tier === "hold" && method === "type") {
     return (
