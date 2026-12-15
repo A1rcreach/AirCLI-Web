@@ -104,6 +104,19 @@ for (const theme of ["dark", "light", "glass"]) {
   await page.screenshot({ path: outDir + "/login-narrow-glass.png" });
   await context.close();
 }
+for (const theme of ["dark", "light", "glass"]) {
+  const { context, page } = await open(prodBase, "/audit", theme);
+  await page.getByRole("table").waitFor();
+  await page.screenshot({ path: outDir + "/audit-" + theme + ".png" });
+  if (theme === "dark") {
+    await page.getByText("service.restart").first().click();
+    await page.getByText("意图").waitFor();
+    await page.getByRole("button", { name: "按当前策略重新判定" }).click();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: outDir + "/audit-detail-dark.png" });
+  }
+  await context.close();
+}
 {
   const { context, page } = await open(prodBase, "/identity", "glass");
   await page.waitForTimeout(500);

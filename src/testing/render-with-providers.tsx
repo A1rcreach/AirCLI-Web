@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { AppProviders } from "../app/AppProviders";
-import { createTestRouterElement } from "../routing/testing";
+import { createTestAppElement, createTestRouterElement } from "../routing/testing";
 import type { SettingSource } from "../settings";
 import { createAccessStore, type FactSource } from "../access";
 import type { FactorySource } from "../modules/identity/factory";
@@ -13,6 +13,8 @@ import { createTestPluginSource } from "../modules/plugins/testing";
 import { createTestNotificationSource } from "../modules/notifications/testing";
 import type { SessionSource } from "../session";
 import { createTestSessionSource } from "../session/testing";
+import type { AuditSource } from "../modules/audit/source";
+import { createTestAuditSource } from "../modules/audit/testing";
 import { MODULES } from "../modules/registry";
 
 export interface TestSources {
@@ -22,11 +24,20 @@ export interface TestSources {
   pluginSource?: PluginSource;
   notificationSource?: NotificationSource;
   sessionSource?: SessionSource;
+  auditSource?: AuditSource;
 }
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
 export async function renderWithProviders(ui: ReactElement, { route = "/", ...sources }: { route?: string } & TestSources = {}) {
-  const routed = await createTestRouterElement(ui, route);
+  return renderRouted(await createTestRouterElement(ui, route), sources);
+}
+
+/** 页面级集成测试：整棵真实路由树停在 route（外框、搜索参数、子路由都和线上一样），数据源同样是替身。 */
+export async function renderRoute(route: string, sources: TestSources = {}) {
+  return renderRouted(await createTestAppElement(route), sources);
+}
+
+function renderRouted(routed: ReactElement, sources: TestSources) {
   return render(
     <AppProviders
       theme="dark"
@@ -39,6 +50,7 @@ export async function renderWithProviders(ui: ReactElement, { route = "/", ...so
         plugins: sources.pluginSource ?? createTestPluginSource(),
         notifications: sources.notificationSource ?? createTestNotificationSource(),
         session: sources.sessionSource ?? createTestSessionSource(),
+        audit: sources.auditSource ?? createTestAuditSource(),
       }}
     >
       {routed}

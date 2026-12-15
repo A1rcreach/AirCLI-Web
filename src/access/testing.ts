@@ -15,7 +15,7 @@ export function createTestFactSource(init: Partial<Omit<Snapshot, "ops">> & { op
       source.checks.push([...needs]);
       return { revision: snap.revision, verdicts: needs.map((n) => snap.ops.get(n.op + "@" + (n.resource ?? "")) ?? snap.ops.get(n.op) ?? verdict(false, "read", "none", "unknown-op")) };
     },
-    explain: async (n): Promise<Explanation> => ({ allow: false, rule: "", reason: "explained " + n.op, reasonCode: "no-role", roles: snap.roles }),
+    explain: async (n): Promise<Explanation> => ({ allow: false, rule: "", reason: "explained " + n.op, reasonCode: "no-role", roles: snap.roles, trace: [] }),
     watch: (l) => {
       listeners.add(l);
       return () => void listeners.delete(l);

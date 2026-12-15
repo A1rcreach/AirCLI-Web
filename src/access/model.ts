@@ -39,19 +39,26 @@ export interface Need {
   resource?: string;
 }
 
+/** 要说明的判定：缺省主体是当前账号；管理员可以问别的账号（审计详情用） */
+export interface ExplainNeed extends Need {
+  subject?: string;
+}
+
 export interface Explanation {
   allow: boolean;
   rule: string;
   reason: string;
   reasonCode: string;
   roles: readonly string[];
+  /** 判定过程的逐步记录（后端 trace） */
+  trace: readonly string[];
 }
 
 /** 事实来源：唯一实现调用 CTL；测试用替身 */
 export interface FactSource {
   snapshot(): Promise<Snapshot>;
   check(needs: readonly Need[]): Promise<{ revision: number; verdicts: readonly Verdict[] }>;
-  explain(need: Need): Promise<Explanation>;
+  explain(need: ExplainNeed): Promise<Explanation>;
   /** 后端返回的 authz_revision 或连接状态变化时回调 */
   watch(listener: (meta: { revision: number | null; online: boolean }) => void): () => void;
 }

@@ -8,4 +8,4 @@ export { ModuleGate } from "./ModuleGate";
 export { ExplainCard } from "./ExplainCard";
 export { AccessFieldset } from "./AccessFieldset";
 export { useFieldsetReason } from "./fieldset-context";
-export type { Availability, Cause, FactSource, Need, OpName, Verdict, Snapshot } from "./model";
+export type { Availability, Cause, Explanation, ExplainNeed, FactSource, Need, OpName, Verdict, Snapshot } from "./model";

@@ -1,5 +1,5 @@
 import type { CtlTransport } from "../ctl";
-import { isReasonCode, type Explanation, type FactSource, type Need, type Snapshot, type Verdict } from "./model";
+import { isReasonCode, type Explanation, type ExplainNeed, type FactSource, type Need, type Snapshot, type Verdict } from "./model";
 
 interface WireVerdict { allow: boolean; reason_code?: string; effect: "read" | "write"; confirm: "none" | "click" | "hold" }
 
@@ -22,9 +22,11 @@ export function createCtlFactSource(transport: CtlTransport): FactSource {
       const { result } = await transport.call<{ authz_revision: number; results: WireVerdict[] }>("policy.check", { items: needs.map((n) => ({ op: n.op, resource: n.resource ?? "" })) });
       return { revision: result.authz_revision, verdicts: result.results.map(toVerdict) };
     },
-    async explain(need: Need): Promise<Explanation> {
-      const { result } = await transport.call<{ allow: boolean; rule: string; reason: string; reason_code: string; roles?: string[] }>("policy.explain", { op: need.op, resource: need.resource ?? "" });
-      return { allow: result.allow, rule: result.rule, reason: result.reason, reasonCode: result.reason_code, roles: result.roles ?? [] };
+    async explain(need: ExplainNeed): Promise<Explanation> {
+      // 契约：PolicyExplainResult {subject, op, resource, decision: PolicyDecision, trace}
+      const { result } = await transport.call<{ decision: { allow: boolean; rule: string; reason: string; reason_code: string; roles?: string[] | null }; trace?: string[] | null }>("policy.explain", { subject: need.subject ?? "", op: need.op, resource: need.resource ?? "" });
+      const d = result.decision;
+      return { allow: d.allow, rule: d.rule, reason: d.reason, reasonCode: d.reason_code, roles: d.roles ?? [], trace: result.trace ?? [] };
     },
     watch(listener) {
       return transport.onResponse(({ authzRevision, online }) => listener({ revision: authzRevision, online }));

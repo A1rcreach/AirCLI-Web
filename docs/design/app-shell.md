@@ -1,6 +1,8 @@
 # app-shell 规范
 
-实现位置：`src/layout/`（AppShell、Sidebar、Topbar、ScrollRegion、Panel、StatusBar、Inspector、PageScaffold）。
+实现位置：`src/layout/`（AppShell、Sidebar、Topbar、ScrollRegion、Panel、StatusBar、Inspector、InspectorContent、PageScaffold）。
+
+详情面板的内容由页面提供：详情子路由渲染 `<InspectorContent title onClose>`，内容经 portal 进面板，挂载时打开面板、卸载时关上；面板头部的关闭按钮执行 onClose（一般回到列表地址）。没有内容时面板只显示一句说明。
 
 ## 1. 外框
 
@@ -23,7 +25,7 @@
 | 区域 | 尺寸 | 内容 | 滚动 |
 | --- | --- | --- | --- |
 | 侧栏 | 240px；收起 56px | 品牌（与顶栏同高）、分组导航（一项对应一个一级路由；不可读的模块显示为禁用项）、收起按钮 | 导航列表独立滚动；品牌与收起按钮固定 |
-| 顶栏 | 48px 高 | 面包屑（分组 / 页面）、命令面板入口、语言、主题、详情面板开关、账号 | 不滚动，半透明 + 背景模糊 |
+| 顶栏 | 48px 高 | 面包屑（分组 / 页面）、命令面板入口、语言、主题、详情面板开关、账号菜单（账号、角色、退出登录） | 不滚动，半透明 + 背景模糊 |
 | 主区 | 剩余空间 | 页面（PageScaffold：页头 + 限宽 1200px 内容） | 独立滚动 |
 | 详情面板 | 360px | 选中项详情、explain、审计记录 | 头部固定，内容独立滚动 |
 | 状态栏 | 28px 高 | CTL / 守护进程连接、只读模式、账号与角色并集、版本 | 不滚动，等宽小字 |

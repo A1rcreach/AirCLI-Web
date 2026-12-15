@@ -43,7 +43,7 @@ export function SequenceListControl({ value, targets, disabled, labelId, onChang
                 value={b.keysText}
                 placeholder="g s"
                 onChange={(e) => update(draft.map((x, j) => (j === i ? e.target.value + "=" + b.target : x)))}
-                className="h-8 w-24 rounded-md border border-line bg-sunken px-2 font-mono text-sm text-fg outline-none focus-visible:border-accent aria-invalid:border-state-danger"
+                className="h-8 w-24 rounded-md border border-line bg-inset px-2 font-mono text-sm text-fg outline-none focus-visible:border-accent aria-invalid:border-state-danger"
               />
               <span aria-hidden className="text-fg-tertiary">→</span>
               <select

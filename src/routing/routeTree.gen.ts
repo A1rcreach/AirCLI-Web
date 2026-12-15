@@ -26,6 +26,7 @@ import { Route as ShellRuntimesIndexRouteImport } from "./routes/_shell/runtimes
 import { Route as ShellRuntimesKindRouteImport } from "./routes/_shell/runtimes/$kind"
 import { Route as ShellSettingsIndexRouteImport } from "./routes/_shell/settings/index"
 import { Route as ShellSettingsCategoryRouteImport } from "./routes/_shell/settings/$category"
+import { Route as ShellAuditLayerSeqRouteImport } from "./routes/_shell/audit/$layer/$seq"
 import { Route as ShellPluginsIdSplatRouteImport } from "./routes/_shell/plugins_.$id.$"
 
 const IndexRoute = IndexRouteImport.update({
@@ -112,6 +113,11 @@ const ShellSettingsCategoryRoute = ShellSettingsCategoryRouteImport.update({
   path: "/settings/$category",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellAuditLayerSeqRoute = ShellAuditLayerSeqRouteImport.update({
+  id: "/$layer/$seq",
+  path: "/$layer/$seq",
+  getParentRoute: () => ShellAuditRoute,
+} as any)
 const ShellPluginsIdSplatRoute = ShellPluginsIdSplatRouteImport.update({
   id: "/plugins_/$id/$",
   path: "/plugins/$id/$",
@@ -121,7 +127,7 @@ const ShellPluginsIdSplatRoute = ShellPluginsIdSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/login": typeof LoginRoute
-  "/audit": typeof ShellAuditRoute
+  "/audit": typeof ShellAuditRouteWithChildren
   "/certificates": typeof ShellCertificatesRoute
   "/identity": typeof ShellIdentityRoute
   "/monitoring": typeof ShellMonitoringRoute
@@ -135,12 +141,13 @@ export interface FileRoutesByFullPath {
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/runtimes/": typeof ShellRuntimesIndexRoute
   "/settings/": typeof ShellSettingsIndexRoute
+  "/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/plugins/$id/$": typeof ShellPluginsIdSplatRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/login": typeof LoginRoute
-  "/audit": typeof ShellAuditRoute
+  "/audit": typeof ShellAuditRouteWithChildren
   "/certificates": typeof ShellCertificatesRoute
   "/identity": typeof ShellIdentityRoute
   "/monitoring": typeof ShellMonitoringRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/runtimes": typeof ShellRuntimesIndexRoute
   "/settings": typeof ShellSettingsIndexRoute
+  "/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/plugins/$id/$": typeof ShellPluginsIdSplatRoute
 }
 export interface FileRoutesById {
@@ -161,7 +169,7 @@ export interface FileRoutesById {
   "/": typeof IndexRoute
   "/_shell": typeof ShellRouteWithChildren
   "/login": typeof LoginRoute
-  "/_shell/audit": typeof ShellAuditRoute
+  "/_shell/audit": typeof ShellAuditRouteWithChildren
   "/_shell/certificates": typeof ShellCertificatesRoute
   "/_shell/identity": typeof ShellIdentityRoute
   "/_shell/monitoring": typeof ShellMonitoringRoute
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   "/_shell/settings/$category": typeof ShellSettingsCategoryRoute
   "/_shell/runtimes/": typeof ShellRuntimesIndexRoute
   "/_shell/settings/": typeof ShellSettingsIndexRoute
+  "/_shell/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/_shell/plugins_/$id/$": typeof ShellPluginsIdSplatRoute
 }
 export interface FileRouteTypes {
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | "/settings/$category"
     | "/runtimes/"
     | "/settings/"
+    | "/audit/$layer/$seq"
     | "/plugins/$id/$"
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | "/settings/$category"
     | "/runtimes"
     | "/settings"
+    | "/audit/$layer/$seq"
     | "/plugins/$id/$"
   id:
     | "__root__"
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | "/_shell/settings/$category"
     | "/_shell/runtimes/"
     | "/_shell/settings/"
+    | "/_shell/audit/$layer/$seq"
     | "/_shell/plugins_/$id/$"
   fileRoutesById: FileRoutesById
 }
@@ -365,6 +377,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellSettingsCategoryRouteImport
       parentRoute: typeof ShellRoute
     }
+    "/_shell/audit/$layer/$seq": {
+      id: "/_shell/audit/$layer/$seq"
+      path: "/$layer/$seq"
+      fullPath: "/audit/$layer/$seq"
+      preLoaderRoute: typeof ShellAuditLayerSeqRouteImport
+      parentRoute: typeof ShellAuditRoute
+    }
     "/_shell/plugins_/$id/$": {
       id: "/_shell/plugins_/$id/$"
       path: "/plugins/$id/$"
@@ -375,8 +394,20 @@ declare module "@tanstack/react-router" {
   }
 }
 
+interface ShellAuditRouteChildren {
+  ShellAuditLayerSeqRoute: typeof ShellAuditLayerSeqRoute
+}
+
+const ShellAuditRouteChildren: ShellAuditRouteChildren = {
+  ShellAuditLayerSeqRoute: ShellAuditLayerSeqRoute,
+}
+
+const ShellAuditRouteWithChildren = ShellAuditRoute._addFileChildren(
+  ShellAuditRouteChildren,
+)
+
 interface ShellRouteChildren {
-  ShellAuditRoute: typeof ShellAuditRoute
+  ShellAuditRoute: typeof ShellAuditRouteWithChildren
   ShellCertificatesRoute: typeof ShellCertificatesRoute
   ShellIdentityRoute: typeof ShellIdentityRoute
   ShellMonitoringRoute: typeof ShellMonitoringRoute
@@ -394,7 +425,7 @@ interface ShellRouteChildren {
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
-  ShellAuditRoute: ShellAuditRoute,
+  ShellAuditRoute: ShellAuditRouteWithChildren,
   ShellCertificatesRoute: ShellCertificatesRoute,
   ShellIdentityRoute: ShellIdentityRoute,
   ShellMonitoringRoute: ShellMonitoringRoute,

@@ -35,6 +35,45 @@ const MINOR = [
 ];
 CATALOG.items.push(...MINOR.map(([key, scope, kind, def, category, range], i) => ({ key, scope, kind, default: def, ...range, category, order: 100 + i, security: false, lockable: false, floor: false, public: false, text: text(key, key) })));
 
+// 审计夹具：确定性生成的决定链（意图 + 结果按请求配对，哈希首尾相接），以及执行审计
+const AUDIT = (() => {
+  const hex = (n) => Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(n * 7 + i * 13 + ((n * i) % 11)) % 16]).join("");
+  const plan = [
+    ["zhu", "web", "service.restart", "allow", "ok"], ["li", "cli-remote", "identity.account.delete", "deny", ""], ["zhu", "web", "cert.acme", "allow", "ok"],
+    ["ops-bot", "oidc", "service.list", "allow", "ok"], ["wang", "web:plugin:grafana", "monitor.items", "allow", "ok"], ["zhu", "cli", "policy.role.edit", "allow", "dry-run"],
+    ["zhu", "cli", "policy.role.edit", "allow", "ok"], ["li", "web", "service.stop", "deny", ""], ["", "", "cert.renew", "allow", "ok"], ["wang", "web", "gateway.site.set", "allow", "AIR-CONFLICT"],
+  ];
+  const authz = [];
+  const exec = [];
+  let seq = 0;
+  let prev = "";
+  let eseq = 0;
+  for (let i = 0; i < 36; i++) {
+    const [user, via, op, decision, outcome] = plan[i % plan.length];
+    const ts = 1765600000 + i * 1370;
+    const rid = "req-" + (4100 + i).toString(16);
+    const roles = user === "zhu" ? ["role:admin"] : user ? ["role:member`3"] : [];
+    const push = (r) => {
+      seq += 1;
+      const hash = hex(seq);
+      authz.push({ seq, ts, request_id: rid, user, via, op, request_sha256: hex(seq + 500), rule: "", reason: "", reason_code: "", roles: [], authz_revision: 0, outcome: "", code: "", exec_seq: 0, decision: "", ...r, prev_hash: prev, hash });
+      prev = hash;
+    };
+    const denied = decision === "deny";
+    push({ phase: "intent", decision, rule: denied ? "" : user === "zhu" ? "admin" : "role:member`3", reason: denied ? "no role grants " + op : "granted", reason_code: denied ? "no-role" : user === "zhu" ? "admin" : "role", roles, authz_revision: 42 });
+    if (denied) continue;
+    const ok = outcome === "ok" || outcome === "dry-run";
+    let execSeq = 0;
+    if (ok && /restart|stop|edit|acme|renew|set/.test(op) && outcome !== "dry-run") {
+      eseq += 1;
+      execSeq = eseq;
+      exec.push({ seq: eseq, ts: ts + 1, uid: 0, pid: 2100 + eseq, user: user || "system:cert-renew", op: "plan.apply", request_sha256: hex(eseq + 900), decision: "allow", rule: "ctl-link", reason: "", outcome: "ok", code: "", op_id: "op-" + (9000 + eseq), request_id: rid, phase: "result", prev_hash: exec.length ? exec.at(-1).hash : "", hash: hex(eseq + 2000) });
+    }
+    push({ phase: "result", outcome: ok ? outcome : "error", code: ok ? "" : outcome, exec_seq: execSeq });
+  }
+  return { authz, exec };
+})();
+
 export function createCtlFixtures({ theme = "dark" } = {}) {
   const values = { "ui.theme": theme, "ui.shortcuts_go_to": ["g s=services", "g n=notifications"] };
   let revision = 1;
@@ -52,14 +91,18 @@ export function createCtlFixtures({ theme = "dark" } = {}) {
       web_read_only: false,
       ops: {
         "system.status": allow(), "service.list": allow(), "gateway.status": allow(), "cert.list": allow(),
-        "identity.account.list": deny("class-admin-only"), "audit.authz.list": deny("no-role"),
+        "identity.account.list": deny("class-admin-only"), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
         "monitor.items": allow(), "plugin.list": allow(), "system.config.show": allow(),
         "policy.factory.show": allow(), "policy.factory.dismiss": allow("write"),
         "setting.system.set": deny("class-admin-only", "write"),
       },
     }),
-    "policy.explain": (p) => ({ allow: false, rule: "class admin-only", reason: p.op + " 属于 admin-only 类，只有 admin 角色可以执行", reason_code: "class-admin-only", roles: ["member", "ops"] }),
+    "policy.explain": (p) => ({ subject: p.subject || "zhu", op: p.op, resource: p.resource, decision: { allow: false, rule: "", reason: p.op + " 属于 admin-only 类，只有 admin 角色可以执行", reason_code: "class-admin-only", scope: "", roles: ["role:member`3", "role:ops`2"], authz_revision: 42 }, trace: ["class " + p.op + " = admin-only", "subject " + (p.subject || "zhu") + " holds member`3, ops`2", "admin-only needs role admin → deny"] }),
+    "audit.authz.list": (p) => AUDIT.authz.slice(-(p.limit || 100)),
+    "audit.exec.list": (p) => AUDIT.exec.slice(-(p.limit || 100)),
+    "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, message: "chain intact" }),
+    "audit.exec.verify": () => ({ records: AUDIT.exec.length, ok: true, head: AUDIT.exec.at(-1).hash, message: "chain intact" }),
     "policy.factory.show": () => ({ pending: { role: "member", from_digest: "3f9a1c0e7b2d44aa", to_digest: "8c21de9f0a6b13ce", published_at: "2026-12-13T08:00:00Z" } }),
     "setting.catalog": (p) => (p.digest === CATALOG.digest ? { digest: CATALOG.digest, unchanged: true } : CATALOG),
     "setting.show": () => ({ account: "zhu", catalog_digest: CATALOG.digest, revision, values, policies: {}, system_effective: { "plugin.allow_forms": true } }),

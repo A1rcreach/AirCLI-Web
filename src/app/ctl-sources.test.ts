@@ -3,6 +3,7 @@ import { createCtlTransport } from "../ctl";
 import { createCtlSettingSource, SettingRejected } from "../settings";
 import { createCtlPluginSource } from "../modules/plugins/ctl-source";
 import { createCtlNotificationSource } from "../modules/notifications/source";
+import { createCtlFactSource } from "../access";
 
 type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { message: string; code?: string } };
 
@@ -59,5 +60,14 @@ describe("通知的 CTL 实现（后端现有 notify.*）", () => {
     expect((await n.list(50))[0]).toMatchObject({ id: 1, lastAt: 5, read: false });
     await n.read([1]);
     expect(calls.at(-1)).toMatchObject({ op: "notify.read", body: { ids: [1] } });
+  });
+});
+
+describe("权限说明的 CTL 实现（后端现有 policy.explain）", () => {
+  it("按契约读 decision 与 trace，可以问别的账号", async () => {
+    const { transport, calls } = transportWith(() => ({ result: { subject: "li", op: "service.stop", resource: "", decision: { allow: false, rule: "", reason: "no role grants it", reason_code: "no-role", scope: "", roles: ["role:member`2"], authz_revision: 9 }, trace: ["class service", "no rule"] } }));
+    const e = await createCtlFactSource(transport).explain({ op: "service.stop", subject: "li" });
+    expect(calls[0]).toMatchObject({ op: "policy.explain", body: { subject: "li", op: "service.stop", resource: "" } });
+    expect(e).toEqual({ allow: false, rule: "", reason: "no role grants it", reasonCode: "no-role", roles: ["role:member`2"], trace: ["class service", "no rule"] });
   });
 });

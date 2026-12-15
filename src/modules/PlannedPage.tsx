@@ -23,7 +23,7 @@ export function PlannedPage({ module, notice }: { module: ModuleManifest; notice
       {notice}
       <p className="mb-5 text-sm text-fg-tertiary">{t("page.planned.note")}</p>
       <div className="grid grid-cols-1 gap-4 compact:grid-cols-2 wide:grid-cols-3">
-        {module.sections.map((section) => (
+        {(module.sections ?? []).map((section) => (
           <Card key={section.title.en} as="article" interactive>
             <CardHeader title={section.title[locale]} />
             <CardBody className="flex flex-col gap-3">

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useShortcut } from "../primitive/keyboard";
 import { Dialog as D } from "radix-ui";
 import { clsx } from "clsx";
-import { ShellContext } from "./shell-context";
+import { ShellContext, type InspectorMeta } from "./shell-context";
 import { BREAKPOINTS, useViewportWidth } from "./viewport";
 
 interface AppShellProps {
@@ -32,6 +32,8 @@ export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skip
   const [sidebarPreference, setSidebarCollapsed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [inspectorHost, setInspectorHost] = useState<HTMLElement | null>(null);
+  const [inspectorMeta, setInspectorMeta] = useState<InspectorMeta | null>(null);
   const narrow = width < BREAKPOINTS.narrow;
   const sidebarCollapsed = sidebarPreference || (width < BREAKPOINTS.compact && !narrow);
   const inspectorDocked = width >= BREAKPOINTS.inspector;
@@ -42,8 +44,8 @@ export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skip
   useShortcut("shell.inspector", "mod+.", () => setInspectorOpen((o) => !o));
 
   const state = useMemo(
-    () => ({ inspectorOpen, setInspectorOpen, sidebarCollapsed, setSidebarCollapsed, commandOpen, setCommandOpen, navOpen, setNavOpen, narrow }),
-    [inspectorOpen, sidebarCollapsed, commandOpen, navOpen, narrow],
+    () => ({ inspectorOpen, setInspectorOpen, sidebarCollapsed, setSidebarCollapsed, commandOpen, setCommandOpen, navOpen, setNavOpen, narrow, inspectorHost, setInspectorHost, inspectorMeta, setInspectorMeta }),
+    [inspectorOpen, sidebarCollapsed, commandOpen, navOpen, narrow, inspectorHost, inspectorMeta],
   );
 
   const showInspector = Boolean(inspector) && inspectorOpen;

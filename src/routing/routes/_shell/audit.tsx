@@ -1,7 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PlannedPage } from "../../../modules/PlannedPage";
-import { auditModule } from "../../../modules/audit/manifest";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { AuditPage } from "../../../modules/audit/AuditPage";
+import { parseAuditSearch } from "../../../modules/audit/search";
 
 export const Route = createFileRoute("/_shell/audit")({
-  component: () => <PlannedPage module={auditModule} />,
+  validateSearch: parseAuditSearch,
+  component: function AuditRoute() {
+    return <AuditPage search={Route.useSearch()} detail={<Outlet />} />;
+  },
 });

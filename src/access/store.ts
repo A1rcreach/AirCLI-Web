@@ -1,4 +1,4 @@
-import { evaluate, type Availability, type FactSource, type Need, type Snapshot, type Verdict } from "./model";
+import { evaluate, type Availability, type FactSource, type Need, type Snapshot, type Verdict, type ExplainNeed } from "./model";
 
 export interface AccessState {
   snapshot: Snapshot | null;
@@ -88,7 +88,7 @@ export class AccessStore {
     return this.state.snapshot?.ops.get(op)?.confirm ?? "none";
   }
 
-  explain(need: Need) {
+  explain(need: ExplainNeed) {
     return this.source.explain(need);
   }
 }

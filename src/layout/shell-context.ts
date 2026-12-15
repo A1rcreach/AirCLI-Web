@@ -1,5 +1,11 @@
 import { createContext, useContext } from "react";
 
+/** 页面放进详情面板的内容的标题与关闭行为（内容本身经 portal 渲染进面板） */
+export interface InspectorMeta {
+  title: string;
+  onClose: () => void;
+}
+
 export interface ShellState {
   inspectorOpen: boolean;
   setInspectorOpen: (open: boolean) => void;
@@ -11,6 +17,11 @@ export interface ShellState {
   navOpen: boolean;
   setNavOpen: (open: boolean) => void;
   narrow: boolean;
+  /** 详情面板的内容挂载点（面板打开时才有） */
+  inspectorHost: HTMLElement | null;
+  setInspectorHost: (el: HTMLElement | null) => void;
+  inspectorMeta: InspectorMeta | null;
+  setInspectorMeta: (meta: InspectorMeta | null) => void;
 }
 
 export const ShellContext = createContext<ShellState | null>(null);

@@ -53,7 +53,7 @@ export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", 
             }}
           >
             <label htmlFor={inputId} className="type-label block text-fg">
-              {t("confirm.typePrompt")} <code className="rounded-xs bg-sunken px-1 font-mono text-xs text-state-danger">{phrase}</code>
+              {t("confirm.typePrompt")} <code className="rounded-xs bg-inset px-1 font-mono text-xs text-state-danger">{phrase}</code>
             </label>
             <input
               id={inputId}
@@ -62,7 +62,7 @@ export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", 
               spellCheck={false}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              className="mt-2 h-8 w-full rounded-md border border-line bg-sunken px-2 font-mono text-sm text-fg outline-none focus-visible:border-accent"
+              className="mt-2 h-8 w-full rounded-md border border-line bg-inset px-2 font-mono text-sm text-fg outline-none focus-visible:border-accent"
             />
             <div className="mt-3 flex justify-end gap-2">
               <Popover.Close asChild>

@@ -6,6 +6,7 @@ import { FactoryNoticeProvider } from "../modules/identity/FactoryNotice";
 import { InboxProvider } from "../modules/notifications/InboxProvider";
 import { PluginSourceContext } from "../modules/plugins/plugin-source-context";
 import { SessionContext } from "../session";
+import { AuditSourceContext } from "../modules/audit/audit-source-context";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { ShortcutProvider } from "../primitive/keyboard";
@@ -19,6 +20,15 @@ function TooltipFromSettings({ children }: { children: ReactNode }) {
   return <TooltipProvider delayDuration={useSettingValue("ui.tooltip_delay_ms", 300)}>{children}</TooltipProvider>;
 }
 
+/** 业务模块的数据源（只读注入，没有状态） */
+function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) {
+  return (
+    <PluginSourceContext.Provider value={s.plugins}>
+      <AuditSourceContext.Provider value={s.audit}>{children}</AuditSourceContext.Provider>
+    </PluginSourceContext.Provider>
+  );
+}
+
 /** 全局 Provider 的唯一组合点；测试用同一个组合，只是数据源换成替身。 */
 export function AppProviders({ children, sources, theme, locale, storage }: { children: ReactNode; sources: AppSources; theme?: ThemeName; locale?: Locale; storage?: Storage }) {
   const [s] = useState(sources);
@@ -30,13 +40,13 @@ export function AppProviders({ children, sources, theme, locale, storage }: { ch
             <AccessProvider store={s.access}>
               <FactoryNoticeProvider source={s.factory}>
                 <InboxProvider source={s.notifications}>
-                  <PluginSourceContext.Provider value={s.plugins}>
+                  <ModuleSources s={s}>
                     <ShortcutProvider>
                       <TooltipFromSettings>
                         <ToastProvider>{children}</ToastProvider>
                       </TooltipFromSettings>
                     </ShortcutProvider>
-                  </PluginSourceContext.Provider>
+                  </ModuleSources>
                 </InboxProvider>
               </FactoryNoticeProvider>
             </AccessProvider>
