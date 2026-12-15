@@ -6,10 +6,16 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestSettingSource } from "../../settings/testing";
 import { actionSupport, bootEnabled, candidateMatches, commandLine, formatAge, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, installedRuntimes, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
 import type { Service } from "./source";
-import { NO_ENABLE, NO_RELOAD, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, runtimeStatus, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
+import { NO_RELOAD, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, dockerNative, runtimeStatus, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
 
 const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
 const WRITES = Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => ["service." + a, verdict(true, "write", "click")]));
+const EXT_WRITES = {
+  ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "recreate"].map((n) => ["service.ext.docker." + n, verdict(true, "write", "click")])),
+  "service.ext.docker.purge": verdict(true, "write", "hold"),
+  "service.ext.docker.top": verdict(true),
+  "service.ext.docker.logs.export": verdict(true),
+};
 const ADMIN = { "service.candidates": verdict(true), "service.adopt": verdict(true, "write", "click"), "service.unit": verdict(true) };
 
 function fleet(): [Service, Service, Service, Service] {
@@ -43,6 +49,7 @@ describe("服务模型", () => {
   it("开机启动、偏离期望、动作能力都只读后端事实", () => {
     const [web, worker, backup, grafana] = fleet();
     expect([web, backup, grafana].map(bootEnabled)).toEqual([true, false, null]);
+    expect([containerService({ docker: dockerNative({ restart: "unless-stopped" }) }), containerService({ docker: dockerNative({ restart: "no" }) })].map(bootEnabled)).toEqual([true, false]);
     expect([web, worker, backup, grafana].map(isDrifted)).toEqual([false, true, false, false]);
     expect(actionSupport(web, "start", "x")).toEqual({ ok: false, reason: "the service is running" });
     expect(actionSupport(web, "stop", "x").ok).toBe(true);
@@ -238,7 +245,7 @@ describe("服务页", () => {
     await renderRoute("/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const actions = await screen.findByRole("group", { name: "服务操作" });
     const state = Object.fromEntries(within(actions).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-disabled") === "true" ? document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "?" : "ok"]));
-    expect(state).toEqual({ "停止": "ok", "重启": "ok", ["启动" + "not while the container is running"]: "not while the container is running", ["重载" + NO_RELOAD]: NO_RELOAD, ["开机启动" + NO_ENABLE]: NO_ENABLE, ["取消开机启动" + NO_ENABLE]: NO_ENABLE });
+    expect(state).toEqual({ "停止": "ok", "重启": "ok", ["启动" + "not while the container is running"]: "not while the container is running", ["重载" + NO_RELOAD]: NO_RELOAD, "取消开机启动": "ok" });
     expect(screen.queryByText("只观测")).toBeNull();
     expect(screen.getAllByText("grafana/grafana:11.3.0").length).toBeGreaterThan(0);
     const group = screen.getByRole("group", { name: "按运行时筛选" });
@@ -258,11 +265,14 @@ describe("服务页", () => {
     await renderRoute("/services/minio", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const actions = await screen.findByRole("group", { name: "服务操作" });
     const buttons = within(actions).getAllByRole("button");
-    expect(buttons).toHaveLength(6);
-    for (const b of buttons) {
+    expect(buttons).toHaveLength(5);
+    const ext = within(await screen.findByRole("group", { name: "容器操作" })).getAllByRole("button");
+    expect(ext.length).toBeGreaterThan(0);
+    for (const b of [...buttons, ...ext]) {
       expect(b.getAttribute("aria-disabled")).toBe("true");
       expect(document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent).toContain("service minio is registered; airctl never changes it");
     }
+    expect(screen.getByRole("link", { name: "进程" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "日志" })).toBeTruthy();
     expect(screen.queryByText("只观测")).toBeNull();
     expect(servicesSource.calls).toEqual([]);
@@ -311,6 +321,74 @@ describe("服务页", () => {
     await waitFor(() => expect(servicesSource.calls[1]).toBe("adopt Grafana_OSS -> grafana-oss p-grafana-oss-Grafana_OSS"));
   });
 
+  it("Docker 扩展动作：能不能点看 capabilities.ext（运行中不能恢复），点击确认后写 service.ext，状态变了按钮跟着变", async () => {
+    setWidth(1440);
+    const servicesSource = createTestServicesSource({ services: [containerService({ name: "grafana-c" })] });
+    await renderRoute("/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
+    const group = await screen.findByRole("group", { name: "容器操作" });
+    const state = () =>
+      Object.fromEntries(
+        within(group).getAllByRole("button").map((b) => {
+          const why = b.getAttribute("aria-disabled") === "true" ? document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "?" : "";
+          return [(b.textContent ?? "").replace(why, ""), why || "ok"];
+        }),
+      );
+    expect(state()).toEqual({ "暂停": "ok", "恢复": "not while the container is running", "发信号终止": "ok", "清空日志": "ok", "重建": "ok", "删除容器": "ok", "彻底删除": "ok" });
+    await userEvent.click(within(group).getByRole("button", { name: "暂停" }));
+    expect(await screen.findByText(/暂停 grafana-c？/)).toBeTruthy();
+    expect(servicesSource.calls).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "确认" }));
+    await waitFor(() => expect(servicesSource.calls).toEqual(["ext pause grafana-c"]));
+    await waitFor(() => expect(state()["恢复"]).toBe("ok"));
+    expect(state()["暂停"]).toBe("not while the container is paused");
+  });
+
+  it("Docker 扩展动作：有参数的先在对话框里填，只带填了的；高危的按权限快照长按；没有权限的不可点并写原因", async () => {
+    setWidth(1440);
+    const servicesSource = createTestServicesSource({ services: [containerService({ name: "grafana-c" })] });
+    const ops = { ...READS, ...WRITES, ...EXT_WRITES, "service.ext.docker.remove": verdict(false, "write", "none", "class-admin-only") };
+    await renderRoute("/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops }) });
+    const group = await screen.findByRole("group", { name: "容器操作" });
+    await userEvent.click(within(group).getByRole("button", { name: "发信号终止" }));
+    const dialog = await screen.findByRole("dialog", { name: "发信号终止 grafana-c" });
+    await userEvent.type(within(dialog).getByRole("textbox", { name: /信号/ }), "SIGTERM");
+    expect(servicesSource.calls).toEqual([]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "发信号终止" }));
+    await userEvent.click(await screen.findByRole("button", { name: "确认" }));
+    await waitFor(() => expect(servicesSource.calls).toEqual(['ext kill grafana-c {"signal":"SIGTERM"}']));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "发信号终止 grafana-c" })).toBeNull());
+    const remove = within(group).getByRole("button", { name: /^删除容器/ });
+    expect(remove.getAttribute("aria-disabled")).toBe("true");
+    const purge = within(group).getByRole("button", { name: "彻底删除" });
+    await userEvent.click(purge);
+    const purgeDialog = await screen.findByRole("dialog", { name: "彻底删除 grafana-c" });
+    expect(within(purgeDialog).getByRole("switch", { name: "容器在运行也删除" })).toBeTruthy();
+    expect(within(purgeDialog).getByRole("button", { name: /^彻底删除/ }).getAttribute("data-phase")).toBe("idle");
+    expect(servicesSource.calls).toHaveLength(1);
+  });
+
+  it("运行时面板：标签按 capabilities.panels 出现，表格与日志各按种类渲染；systemd 服务没有", async () => {
+    setWidth(1440);
+    const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), containerService({ name: "grafana-c" })] });
+    const accessSource = createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } });
+    await renderRoute("/services/grafana-c/x/docker.top", { servicesSource, accessSource });
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("grafana server")).toBeTruthy();
+    expect(within(table).getByRole("columnheader", { name: "COMMAND" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "日志导出" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("link", { name: "日志导出" }));
+    expect(await screen.findByText(/level=warn msg=slow/)).toBeTruthy();
+    expect(servicesSource.calls).toContain("panel docker.logs grafana-c");
+  });
+
+  it("运行时面板：systemd 服务没有扩展动作和声明的面板", async () => {
+    setWidth(1440);
+    await renderRoute("/services/web", { servicesSource: createTestServicesSource({ services: [service({ name: "web" })] }), accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
+    await screen.findByRole("group", { name: "服务操作" });
+    expect(screen.queryByRole("group", { name: "容器操作" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "进程" })).toBeNull();
+  });
+
   it("收养进程：进程候选单独一组，显示 PID、命令、用户、年龄；blocked 的禁用并写后端原因", async () => {
     const cands = [candidate(), processCandidate(), processCandidate({ pid: 900, argv: ["python3", "worker.py"], exe: "/usr/bin/python3", user: "app" }, "managed by pm2")];
     await renderRoute("/services/adopt", { servicesSource: createTestServicesSource({ services: fleet(), candidates: cands }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
@@ -323,6 +401,7 @@ describe("服务页", () => {
     expect(ok.textContent).toContain("1天 2小时");
     expect(ok.textContent).toContain("2 个子进程");
     expect(ok.textContent).toContain("3000");
+    expect(ok.textContent).toContain("/user.slice/user-1001.slice/session-12.scope");
     const blocked = within(group).getByRole("radio", { name: /pid 900/ });
     expect(blocked.getAttribute("aria-disabled")).toBe("true");
     expect(blocked.textContent).toContain("managed by pm2");
@@ -350,11 +429,14 @@ describe("服务页", () => {
     expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker (server) env NODE_ENV,PORT"]);
     const plan = within(dialog).getByRole("region", { name: "计划步骤" });
     expect(within(plan).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "1写入 api-worker 的 unit drop-in",
-      "2启用 api-worker（开机启动）",
-      "3停掉进程 4242 和它的 2 个子进程（先 SIGTERM，10 秒后 SIGKILL）",
-      "4启动 api-worker",
+      "1登记服务 api-worker",
+      "2写入 api-worker 的 unit drop-in",
+      "3启用 api-worker（开机启动）",
+      "4停掉进程 4242 和它的 2 个子进程（先 SIGTERM，10 秒后 SIGKILL）",
+      "5启动 api-worker",
     ]);
+    expect(within(dialog).getByText("/user.slice/user-1001.slice/session-12.scope")).toBeTruthy();
+    expect(dialog.textContent).not.toContain("redacted");
     expect(within(dialog).getByText(/handover fails|if the handover fails/)).toBeTruthy();
     expect(within(dialog).getByText("NODE_ENV, PORT")).toBeTruthy();
     expect(within(dialog).queryByText("AWS_SECRET_ACCESS_KEY")).toBeNull();

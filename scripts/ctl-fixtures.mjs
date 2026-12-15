@@ -258,6 +258,8 @@ const SVC_CAPS = (phase, { reload = true, stats = true } = {}) => {
       disable: { ok: true },
     },
     read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: stats ? { ok: true } : { ok: false, reason: "resource samples exist only for .service units" } },
+    ext: {},
+    panels: [],
   };
 };
 const SVC_STATE = { running: ["active", "running"], starting: ["activating", "start"], degraded: ["active", "running"], failed: ["failed", "failed"], stopped: ["inactive", "dead"] };
@@ -285,20 +287,44 @@ const SERVICES = [
 ];
 SERVICES[8].native = undefined;
 // 记录本身排除的生命周期操作折进能力表（后端 capabilities()）：只登记的服务 airctl 从不改它，未安装的 managed 服务还没有东西可管；读操作照运行时的
+// 扩展写同样折：登记的一律不可，未安装的 managed 全部不可（读保留）；受管容器换掉对象的扩展用 install/uninstall
+const EXT_READS = ["top", "logs.export"];
+const EXT_REPLACES = ["remove", "purge", "recreate"];
 const foldOrigin = (s) => {
   const why = s.origin === "registered" ? "service " + s.name + " is registered; airctl never changes it" : s.origin === "managed" && !s.installed ? "service " + s.name + " is not installed" : "";
-  if (why && s.capabilities) s.capabilities = { ops: Object.fromEntries(Object.keys(s.capabilities.ops).map((op) => [op, { ok: false, reason: why }])), read: s.capabilities.read };
+  if (why && s.capabilities) {
+    const ext = Object.fromEntries(Object.entries(s.capabilities.ext).map(([n, sup]) => [n, EXT_READS.includes(n) && s.installed ? sup : { ok: false, reason: why }]));
+    s.capabilities = { ops: Object.fromEntries(Object.keys(s.capabilities.ops).map((op) => [op, { ok: false, reason: why }])), read: s.capabilities.read, ext, panels: s.capabilities.panels };
+  } else if (s.origin === "managed" && s.runtime === "docker" && s.capabilities) {
+    s.capabilities.ext = Object.fromEntries(Object.entries(s.capabilities.ext).map(([n, sup]) => [n, EXT_REPLACES.includes(n) ? { ok: false, reason: "service " + s.name + " is managed by airctl: service uninstall removes its container, service install creates it" } : sup]));
+  }
 };
-SERVICES[8].capabilities = { ops: Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => [a, { ok: false, reason: "the unit does not exist" }])), read: { logs: { ok: false, reason: "the unit does not exist" }, "logs.follow": { ok: false, reason: "the unit does not exist" }, stats: { ok: false, reason: "the unit does not exist" } } };
-// 容器能力照后端 docker.Describe：启动、停止、重启看容器状态；没有 reload；开机自启由重启策略决定
+SERVICES[8].capabilities = { ext: {}, panels: [], ops: Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => [a, { ok: false, reason: "the unit does not exist" }])), read: { logs: { ok: false, reason: "the unit does not exist" }, "logs.follow": { ok: false, reason: "the unit does not exist" }, stats: { ok: false, reason: "the unit does not exist" } } };
+// 容器能力照后端 docker.Describe：启动、停止、重启看容器状态；没有 reload；开机启动是重启策略（enable 设 unless-stopped，disable 设 no）；扩展看容器状态
 const ACT_FROM = { start: ["created", "exited"], stop: ["running", "restarting", "paused"], restart: ["running", "exited"] };
-const NO_ENABLE = { ok: false, reason: "the container's restart policy decides whether the engine starts it; airctl does not change it" };
-const ctrOps = (status) => ({ ...Object.fromEntries(Object.entries(ACT_FROM).map(([a, from]) => [a, from.includes(status) ? { ok: true } : { ok: false, reason: "not while the container is " + status }])), reload: { ok: false, reason: "a container has no reload (a signal is not one)" }, enable: NO_ENABLE, disable: NO_ENABLE });
+const notWhile = (status) => ({ ok: false, reason: "not while the container is " + status });
+const ctrOps = (status, restart) => ({
+  ...Object.fromEntries(Object.entries(ACT_FROM).map(([a, from]) => [a, from.includes(status) ? { ok: true } : notWhile(status)])),
+  reload: { ok: false, reason: "a container has no reload (a signal is not one)" },
+  enable: restart === "no" ? { ok: true } : { ok: false, reason: "the engine restarts the container already (restart policy " + restart + ")" },
+  disable: restart === "no" ? { ok: false, reason: "the engine does not restart the container (restart policy no)" } : { ok: true },
+});
+const ctrExt = (status) => ({
+  pause: status === "running" ? { ok: true } : notWhile(status),
+  unpause: status === "paused" ? { ok: true } : notWhile(status),
+  kill: ["running", "paused", "restarting"].includes(status) ? { ok: true } : notWhile(status),
+  top: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" },
+  "logs.export": { ok: true },
+  "logs.clear": { ok: true },
+  remove: { ok: true },
+  purge: { ok: true },
+  recreate: { ok: true },
+});
 const ctr = (name, status, o = {}) => ({
   name, kind: o.kind ?? "app", origin: o.origin ?? "adopted", runtime: "docker", ref: { kind: "docker", docker: { name, id: o.id } }, installed: true, revision: 1, run_as: "", privileged: false,
   phase: status === "running" ? (o.health === "unhealthy" ? "degraded" : "running") : status === "exited" && o.exit ? "failed" : "stopped", ...(o.reason ? { reason: o.reason } : {}),
   native: { docker: { id: o.id, name, status, ...(o.health ? { health: o.health } : {}), exit_code: o.exit ?? 0, oom_killed: o.oom ?? false, restart_count: o.restarts ?? 0, restart: o.restart ?? "unless-stopped", image: o.image, image_id: "sha256:" + o.id.repeat(6).slice(0, 64), started_at: status === "running" ? new Date(Date.now() - 3 * 86400e3).toISOString() : "2026-12-14T22:41:07Z", ports: o.ports ?? [], mounts: o.mounts ?? [], networks: o.networks ?? ["bridge"], labels: o.labels ?? {} } },
-  capabilities: { ops: ctrOps(status), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } } },
+  capabilities: { ops: ctrOps(status, o.restart ?? "unless-stopped"), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } }, ext: ctrExt(status), panels: ["docker.top", "docker.logs"] },
   desired: { state: "running", policy: "observe" }, ports: (o.ports ?? []).map((p) => p.host_port).filter(Boolean), depends_on: [],
 });
 SERVICES.push(
@@ -315,8 +341,8 @@ const CANDIDATES = [
   { source: "unit", ref: { kind: "systemd", systemd: { unit: "airctl-ctl.service" } }, summary: "active/running (enabled)", blocked: "airctl's own unit" },
   { source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, summary: "running (containrrr/watchtower)" },
   { source: "container", ref: { kind: "docker", docker: { name: "registry", id: "9d2c1b0a8f47" } }, summary: "exited (registry:2)" },
-  procCandidate({ pid: 4242, start: 91338201, user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js", "--port", "3000"], cwd: "/srv/airctl/services/server/api-worker", age_sec: 93784, tree: [4243, 4250], ports: [3000], stdout: "/var/log/api-worker.log", stderr: "/var/log/api-worker.log", env_names: ["API_URL", "AWS_SECRET_ACCESS_KEY", "HOME", "NODE_ENV", "PORT", "TZ"] }),
-  procCandidate({ pid: 3011, start: 80211457, user: "app", group: "app", uid: 1004, gid: 1004, exe: "/usr/bin/python3", argv: ["python3", "worker.py"], cwd: "/home/app/jobs", age_sec: 604800, tree: [], ports: [], stdout: "/dev/null", stderr: "/dev/null", env_names: ["HOME", "PATH"] }, "managed by pm2"),
+  procCandidate({ pid: 4242, start: 91338201, user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js", "--port", "3000"], cwd: "/srv/airctl/services/server/api-worker", age_sec: 93784, cgroup: "/user.slice/user-1001.slice/session-12.scope", tree: [4243, 4250], ports: [3000], stdout: "/var/log/api-worker.log", stderr: "/var/log/api-worker.log", env_names: ["API_URL", "AWS_SECRET_ACCESS_KEY", "HOME", "NODE_ENV", "PORT", "TZ"] }),
+  procCandidate({ pid: 3011, start: 80211457, user: "app", group: "app", uid: 1004, gid: 1004, exe: "/usr/bin/python3", argv: ["python3", "worker.py"], cwd: "/home/app/jobs", age_sec: 604800, cgroup: "/system.slice/pm2-app.service", tree: [], ports: [], stdout: "/dev/null", stderr: "/dev/null", env_names: ["HOME", "PATH"] }, "managed by pm2"),
 ];
 const LOG_TEXT = [
   "GET /api/v1/orders 200 12ms", "GET /healthz 200 0ms", "POST /api/v1/orders 201 38ms", "cache hit ratio 0.94 (window 60s)", "WARN slow query: SELECT * FROM orders WHERE customer_id = $1 (412ms)",
@@ -357,6 +383,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
       web_read_only: false,
       ops: {
         "system.status": allow(), "system.health": allow(), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
+        "service.ext.docker.top": allow(), "service.ext.docker.logs.export": allow(), ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "recreate"].map((n) => ["service.ext.docker." + n, allow("write", "click")])), "service.ext.docker.purge": admin ? allow("write", "hold") : deny("class-admin-only", "write"),
         "service.start": allow("write", "click"), "service.stop": allow("write", "click"), "service.restart": allow("write", "click"), "service.reload": allow("write", "click"), "service.enable": allow("write", "click"), "service.disable": allow("write", "click"), "runtime.list": allow(), "gateway.status": allow(), "gateway.site.list": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
         ...(admin
           ? {
@@ -424,6 +451,9 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "service.reload": (p) => ({ op_id: "op-" + p.name, message: "reloaded" }),
     "service.enable": (p) => ({ op_id: "op-" + p.name, message: "enabled" }),
     "service.disable": (p) => ({ op_id: "op-" + p.name, message: "disabled" }),
+    "service.ext.docker.top": () => ({ titles: ["PID", "USER", "%CPU", "COMMAND"], processes: [["8120", "root", "0.3", "/usr/bin/tini -- /run.sh"], ["8151", "grafana", "2.1", "grafana server --homepath=/usr/share/grafana"], ["8203", "grafana", "0.0", "/usr/share/grafana/plugins/renderer"]] }),
+    "service.ext.docker.logs.export": () => ({ text: LOG_TEXT.map((t, i) => "2026-12-15T13:" + String(10 + i).padStart(2, "0") + ":00Z " + t).join("\n"), cut: false }),
+    ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "purge", "recreate"].map((n) => ["service.ext.docker." + n, (p) => ({ op_id: "op-" + n + "-" + p.name, message: n + " done" })])),
     "service.candidates": () => ({ candidates: CANDIDATES }),
     "runtime.list": () => ({ runtimes: RUNTIMES }),
     "runtime.start": (p) => ({ op_id: "op-rt", message: p.runtime + " started" }),
@@ -433,17 +463,17 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
         const c = CANDIDATES.find((x) => x.ref.docker?.name === p.ref.docker.name);
         const phase = c.summary.startsWith("running") ? "running" : "stopped";
         const id = c.ref.docker.id + "f".repeat(52);
-        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "container " + p.ref.docker.name + " would be adopted by " + p.name + " (" + phase + "); adopt again with this preview to record it" : "container " + p.ref.docker.name + " adopted by " + p.name + " (" + phase + "); service start, stop and restart act on it, service delete releases it (the container stays)", preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "docker", docker: { container: p.ref.docker.name, id, restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: phase, policy: "observe" }, depends_on: [] } };
+        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "container " + p.ref.docker.name + " would be adopted by " + p.name + " (" + phase + "); adopt again with this preview to record it" : "container " + p.ref.docker.name + " adopted by " + p.name + " (" + phase + "); service start, stop and restart act on it, service delete releases it (the container stays)", preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "docker", docker: { container: p.ref.docker.name, id, restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: phase, policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
       }
       if (p.source === "process") {
         const c = CANDIDATES.find((x) => x.process?.process.pid === p.process.pid);
         const pr = c.process;
-        const env = Object.fromEntries((p.env ?? []).map((k) => [k, "value-of-" + k]));
+        const env = Object.fromEntries((p.env ?? []).map((k) => [k, "<redacted>"]));
         const spec = { name: p.name, kind: p.kind, description: "", runtime: { kind: "systemd", systemd: { run: { user: pr.user, group: pr.group }, exec: { argv: [pr.exe, ...pr.argv.slice(1)], working_dir: pr.cwd.replace(/^.*\/services\/[^/]+\/[^/]+\/?/, ""), env, env_paths: {} }, unit: { name: "airctl-" + p.name + ".service" } } }, monitor: { paths: [], ports: pr.ports, external_deps: [] }, desired: { state: "running", enabled: true, policy: "auto" }, depends_on: [] };
         const notes = ["the service is down from the stop of process " + pr.process.pid + " and its " + pr.tree.length + " descendants (SIGTERM, SIGKILL after 10s) until airctl-" + p.name + ".service runs", "it wrote its output to " + pr.stdout + "; airctl-" + p.name + ".service writes it to the journal (service logs)", "if the handover fails, the daemon starts the process again as it was, in a transient unit"];
-        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "process " + pr.process.pid + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "process " + pr.process.pid + " handed over to " + p.name + " (airctl-" + p.name + ".service); it is a managed service now", preview, spec, process: pr, unit: "[Service]\nEnvironment=" + Object.entries(env).map(([k, v]) => k + "=" + v).join(" ") + "\n", notes };
+        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "process " + pr.process.pid + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "process " + pr.process.pid + " handed over to " + p.name + " (airctl-" + p.name + ".service); it is a managed service now", preview, spec, process: pr, notes, steps: ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] };
       }
-      return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "unit " + p.ref.systemd.unit + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "adopted", preview, spec: { name: p.name, kind: p.kind, description: "监控看板", runtime: { kind: "systemd", systemd: { unit: { name: p.ref.systemd.unit } } }, monitor: { paths: [], ports: [3001], external_deps: [] }, desired: { state: "running", enabled: true, policy: "observe" }, depends_on: [] } };
+      return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "unit " + p.ref.systemd.unit + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "adopted", preview, spec: { name: p.name, kind: p.kind, description: "监控看板", runtime: { kind: "systemd", systemd: { unit: { name: p.ref.systemd.unit } } }, monitor: { paths: [], ports: [3001], external_deps: [] }, desired: { state: "running", enabled: true, policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
     },
     "service.unit": (p) => ({ unit: SERVICES.find((s) => s.name === p.name).ref.systemd.unit, text: "# 由 airctl 生成，请勿手改\n[Service]\nUser=" + p.name + "\nGroup=" + p.name + "\nNoNewPrivileges=yes\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nReadWritePaths=/srv/" + p.name + "/data\nRestart=on-failure\nRestartSec=5\n\n[Unit]\nStartLimitIntervalSec=60\nStartLimitBurst=3" }),
     "system.health": () => ({ operations: 1284, failed: 3, unfinished: 0, audit_records: 1284, audit_chain: "ok" }),

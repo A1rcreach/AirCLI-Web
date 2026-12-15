@@ -247,6 +247,8 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/services/backup", "services-member-dark", "期望与实际", {}],
     ["/services/uptime-kuma", "services-docker-dark", "期望与实际", { admin: true }],
     ["/services/minio", "services-docker-light", "期望与实际", { admin: true }],
+    ["/services/uptime-kuma/x/docker.top", "services-docker-top-dark", "COMMAND", { admin: true }],
+    ["/services/uptime-kuma/x/docker.logs", "services-docker-logs-light", "GET /healthz", { admin: true }],
   ];
   for (const [path, name, waitText, opts] of shots) {
     const theme = name.split("-").pop();
@@ -276,12 +278,23 @@ for (const theme of ["dark", "light", "glass"]) {
       await page.screenshot({ path: outDir + "/services-adopt-process-dark.png" });
       await page.getByRole("button", { name: "预览" }).click();
       await page.getByRole("region", { name: "计划步骤" }).waitFor();
-      if (await page.getByText("value-of-").count()) throw new Error("环境变量的值出现在页面上");
+      if (await page.getByText("<redacted>").count()) throw new Error("环境变量的值出现在页面上");
       await page.waitForTimeout(400);
       await page.screenshot({ path: outDir + "/services-adopt-process-preview-dark.png" });
       await page.getByRole("region", { name: "后端的说明" }).scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
       await page.screenshot({ path: outDir + "/services-adopt-process-plan-dark.png" });
+    }
+    if (name === "services-docker-dark") {
+      await page.getByRole("button", { name: "发信号终止" }).click();
+      await page.getByRole("textbox", { name: /信号/ }).fill("SIGTERM");
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-docker-kill-dark.png" });
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "彻底删除" }).click();
+      await page.getByRole("dialog", { name: "彻底删除 uptime-kuma" }).waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-docker-purge-dark.png" });
     }
     if (name === "services-adopt-container-dark") {
       await page.getByRole("button", { name: "预览" }).click();

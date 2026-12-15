@@ -9,6 +9,8 @@ export const LOG_FOLLOW_MS = 1_000;
 /** 资源采样间隔（毫秒）与内存里保留的时长 */
 export const STATS_POLL_MS = 2_000;
 export const STATS_WINDOW_MS = 5 * 60_000;
+/** 扩展面板里表格（top）的重读间隔 */
+export const PANEL_POLL_MS = 5_000;
 /** service.logs 单次最多返回的行数（后端上限） */
 export const LOG_MAX_LINES = 2000;
 
@@ -122,8 +124,8 @@ export function candidateMatches(c: Candidate, source: string | undefined, ref: 
 /** 进程的命令行：和后端写进服务契约的一样，程序取绝对路径，参数照原样 */
 export const commandLine = (p: ProcessInfo): string => [p.exe, ...p.argv.slice(1)].join(" ");
 
-/** 进程收养的计划步骤（后端 service.adopt 的计划，顺序固定；失败时整体回滚并把进程按原样拉起） */
-export const PROCESS_PLAN = ["dropin", "enable", "stop", "start"] as const;
+/** 收养计划里认得的步骤意图（后端 service.adopt 回答的 steps）：写进 services.adopt.intent.<意图> 的文案；别的意图原样显示 */
+export const ADOPT_INTENTS = ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] as const;
 
 /** 进程已运行的时间：最大的两个单位（“3 天 4 小时”“5 分 12 秒”） */
 export function formatAge(locale: Locale, seconds: number): string {
@@ -171,10 +173,11 @@ export function runtimeTone(state: string): BadgeTone {
 }
 
 /**
- * 开机启动：systemd 的 unit_file_state 为 enabled* 时是开，disabled 是关；
+ * 开机启动：docker 是重启策略（不是 no 就是开）；systemd 的 unit_file_state 为 enabled* 时是开，disabled 是关；
  * static、masked、generated 等没有开关可言，返回 null（两个按钮都按能力描述符走）。
  */
 export function bootEnabled(s: Service): boolean | null {
+  if (s.docker) return s.docker.restart !== "no";
   const state = s.systemd?.unitFileState ?? "";
   if (state.startsWith("enabled")) return true;
   if (state === "disabled") return false;

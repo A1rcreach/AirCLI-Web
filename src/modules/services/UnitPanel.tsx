@@ -5,23 +5,19 @@ import { useResource } from "../../primitive/async";
 import { describeCause, useAvailability } from "../../access";
 import { useServiceDetail } from "./service-detail-context";
 import { useServicesSource } from "./services-source-context";
-import { RUNTIME_PANELS } from "./model";
 
 /**
  * systemd 专属面板（/services/$name/x/systemd.unit）：airctl 写在 unit 上的 drop-in 原文（service.unit，只有管理员能读）。
  * 厂商原件不在这里：它的路径和 drop-in 清单在概览里（native.systemd）。
  */
-export function UnitPanel({ panel }: { panel: string }) {
+export function UnitPanel() {
   const { t } = useI18n();
   const { detail } = useServiceDetail();
   const a = useAvailability("service.unit");
-  const known = (RUNTIME_PANELS[detail.info.runtime] ?? []).includes(panel);
   return (
     <ScrollRegion label={t("services.tab.unit")} restorationId="services.tab">
       <div className="p-6">
-        {!known ? (
-          <p className="text-sm text-fg-tertiary">{t("services.panel.unknown", { panel })}</p>
-        ) : a.state === "unavailable" ? (
+        {a.state === "unavailable" ? (
           <p className="text-sm text-fg-tertiary">{describeCause(a.cause, t)}</p>
         ) : a.state === "pending" ? null : (
           <UnitText name={detail.info.name} />

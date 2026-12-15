@@ -19,7 +19,7 @@ import { describeCause, useAvailability } from "../../access";
 import { useNavigation } from "../../routing";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import type { AdoptRequest, AdoptResult, Candidate, ProcessInfo, Service } from "./source";
-import { ADOPT_STEPS, PROCESS_PLAN, SERVICE_KINDS, adoptTargets, candidateMatches, candidateObject, commandLine, formatAge, refName, serviceNameProblem, suggestedName, suggestedProcessName, type AdoptSearch, type AdoptStep } from "./model";
+import { ADOPT_STEPS, ADOPT_INTENTS, SERVICE_KINDS, adoptTargets, candidateMatches, candidateObject, commandLine, formatAge, refName, serviceNameProblem, suggestedName, suggestedProcessName, type AdoptSearch, type AdoptStep } from "./model";
 import { useServicesSource } from "./services-source-context";
 
 /**
@@ -276,7 +276,7 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
   );
 }
 
-/** 进程候选一行：PID、命令、用户、已运行多久、子进程数与端口，工作目录一行（后端的快照没有 cgroup，这里不显示） */
+/** 进程候选一行：PID、命令、用户、已运行多久、子进程数与端口，工作目录一行，cgroup 一行（它在哪个会话或 scope 里） */
 function ProcessRow({ p, locale }: { p: ProcessInfo; locale: Locale }) {
   const { t } = useI18n();
   return (
@@ -289,6 +289,7 @@ function ProcessRow({ p, locale }: { p: ProcessInfo; locale: Locale }) {
         {[p.user || "uid " + p.uid, t("services.adopt.age", { age: formatAge(locale, p.ageSec) }), p.tree.length ? t("services.adopt.descendants", { n: p.tree.length }) : "", p.ports.length ? t("services.adopt.listens", { ports: p.ports.join(", ") }) : ""].filter(Boolean).join(" · ")}
       </span>
       <span className="block truncate font-mono text-2xs text-fg-tertiary">{p.cwd}</span>
+      <span className="block truncate font-mono text-2xs text-fg-tertiary">{p.cgroup}</span>
     </span>
   );
 }
@@ -400,6 +401,27 @@ function EnvPicker({ names, selected, onChange }: { names: readonly string[]; se
   );
 }
 
+/** 后端的计划步骤，按它回答的顺序；每步是一个意图名，认得的写成人话，不认得的原样显示 */
+function PlanSteps({ request, result }: { request: AdoptRequest; result: AdoptResult }) {
+  const { t } = useI18n();
+  const vars = { pid: result.process?.pid ?? 0, n: result.process?.tree.length ?? 0, name: request.name };
+  return (
+    <section aria-label={t("services.adopt.plan")} className="flex flex-col gap-2">
+      <h3 className="type-overline">{t("services.adopt.plan")}</h3>
+      <ol className="flex flex-col gap-1.5">
+        {result.steps.map((s, i) => (
+          <li key={i} className="flex items-start gap-3 text-sm text-fg-secondary">
+            <span aria-hidden className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-line font-mono text-2xs text-fg-tertiary">
+              {i + 1}
+            </span>
+            <span>{(ADOPT_INTENTS as readonly string[]).includes(s) ? t(("services.adopt.intent." + s) as MessageKey, vars) : s}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function PreviewStep({ request, result }: { request: AdoptRequest; result: AdoptResult }) {
   const { t, locale } = useI18n();
   const d = result.spec.desired;
@@ -428,25 +450,14 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
               [t("services.adopt.p.env"), exec.envNames.join(", ") || t("services.adopt.p.envNone"), { mono: true }],
               [t("services.adopt.p.stops"), t("services.adopt.p.stopsValue", { pid: proc.pid, n: proc.tree.length }), { mono: true }],
               [t("services.adopt.p.ports"), proc.ports.join(", ") || null, { mono: true }],
+              [t("services.adopt.p.cgroup"), proc.cgroup, { mono: true }],
               [t("services.adopt.p.age"), formatAge(locale, proc.ageSec)],
               [t("services.spec.kind"), request.kind],
               [t("services.adopt.p.desired"), desired],
               [t("services.adopt.p.digest"), <HashText key="h" value={result.preview} size={16} />],
             ]}
           />
-          <section aria-label={t("services.adopt.plan")} className="flex flex-col gap-2">
-            <h3 className="type-overline">{t("services.adopt.plan")}</h3>
-            <ol className="flex flex-col gap-1.5">
-              {PROCESS_PLAN.map((s, i) => (
-                <li key={s} className="flex items-start gap-3 text-sm text-fg-secondary">
-                  <span aria-hidden className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-line font-mono text-2xs text-fg-tertiary">
-                    {i + 1}
-                  </span>
-                  <span>{t(("services.adopt.plan." + s) as MessageKey, { pid: proc.pid, n: proc.tree.length, name: request.name })}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <PlanSteps request={request} result={result} />
           {result.notes.length ? (
             <section aria-label={t("services.adopt.notes")} className="flex flex-col gap-1.5">
               <h3 className="type-overline">{t("services.adopt.notes")}</h3>
@@ -479,6 +490,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
           ]}
         />
       )}
+      {proc && exec ? null : <PlanSteps request={request} result={result} />}
       <p className="rounded-md bg-state-info-soft px-3 py-2 text-xs text-state-info">{t(proc ? "services.adopt.previewNoteProcess" : container ? "services.adopt.previewNoteContainer" : "services.adopt.previewNote")}</p>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from "react";
 import { ArrowLeft, ShieldAlert, Unplug } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
+import type { MessageKey } from "../../i18n/locale";
 import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { Badge } from "../../components/base/Badge";
 import { Skeleton } from "../../components/base/Skeleton";
@@ -12,7 +13,9 @@ import { AppLink, useCurrentRoute } from "../../routing";
 import { PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 import { useOriginLabel } from "./use-labels";
 import { LIST_POLL_MS, RUNTIME_PANELS, bootEnabled, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";
+import { ExtActions } from "./ExtActions";
 import { ServiceActions } from "./ServiceActions";
+import { servicePanels } from "./ext";
 import { ServiceDetailContext } from "./service-detail-context";
 import type { Service } from "./source";
 import { useServicesSource } from "./services-source-context";
@@ -145,7 +148,10 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
             </p>
             {s.reason && s.capabilities ? <p className="mt-1 text-xs text-state-warning">{s.reason}</p> : null}
           </div>
-          <ServiceActions service={s} onDone={onDone} />
+          <div className="flex flex-col gap-2 sm:items-end">
+            <ServiceActions service={s} onDone={onDone} />
+            <ExtActions service={s} onDone={onDone} />
+          </div>
         </div>
         {!s.capabilities ? (
           <div role="status" className="mt-4 flex items-start gap-2 rounded-md border border-state-warning/40 bg-state-warning-soft px-3 py-2 text-sm text-state-warning">
@@ -178,13 +184,16 @@ function DetailTabs({ service: s, search }: { service: Service; search: ServiceS
     { key: "overview", label: t("services.tab.overview"), to: "/services/$name" as const, params, search: { ...search }, current: pathname === base || pathname === base + "/" },
     { key: "logs", label: t("services.tab.logs"), to: "/services/$name/logs" as const, params, search: { ...search }, current: pathname === base + "/logs" },
     { key: "metrics", label: t("services.tab.metrics"), to: "/services/$name/metrics" as const, params, search: { ...search }, current: pathname === base + "/metrics" },
-    ...(RUNTIME_PANELS[s.runtime] ?? []).map((panel) => ({
-      key: panel,
-      label: t("services.tab.unit"),
+    ...[
+      ...(RUNTIME_PANELS[s.runtime] ?? []).map((id) => ({ id, label: t("services.tab.unit") })),
+      ...servicePanels(s).map((p) => ({ id: p.id, label: t(p.title as MessageKey) })),
+    ].map(({ id, label }) => ({
+      key: id,
+      label,
       to: "/services/$name/x/$panel" as const,
-      params: { name: s.name, panel },
+      params: { name: s.name, panel: id },
       search: { ...search },
-      current: pathname === base + "/x/" + panel,
+      current: pathname === base + "/x/" + id,
     })),
   ];
   return (
