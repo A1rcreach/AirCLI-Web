@@ -614,7 +614,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "sites.upgrade.how": "No button needed: replace the gateway program file with the new version and CTL upgrades it with no downtime. CTL checks the program file every 10 seconds (inode, size, modification time) and starts the handover after seeing the same new file twice in a row.",
   "sites.upgrade.handover": "The new generation starts next to the old one, loads the effective configuration and must pass its health check before it takes over; the old one finishes in-flight requests within the grace period (CTL setting gateway.grace_seconds, default 30 seconds), so service is never interrupted.",
   "sites.upgrade.failure": "If the new generation cannot take over it is stopped, the old one keeps serving and the administrators are notified; replacing the program file again retries.",
-  "sites.upgrade.inbox": "A failed upgrade, a process exit, a failed start and a failed certificate placement arrive in the inbox; a successful upgrade is only an event with no notification, and the generation above goes up by one.",
+  "sites.upgrade.inbox": "A successful upgrade (info), a failed upgrade, a process exit, a failed start, a failed certificate placement, a failed load and a rollback all arrive in the inbox, one entry per kind with a count; after a successful upgrade the generation above goes up by one.",
   "sites.upgrade.inboxLink": "Open the inbox",
   "sites.sites": "Sites",
   "sites.new": "New site",

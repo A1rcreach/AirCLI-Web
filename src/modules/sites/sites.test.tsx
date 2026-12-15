@@ -63,7 +63,8 @@ describe("网关与站点页", () => {
     const upgrade = screen.getByRole("region", { name: "升级网关" });
     expect(upgrade.textContent).toMatch(/不需要按钮/);
     expect(upgrade.textContent).toMatch(/零停机/);
-    expect(upgrade.textContent).toMatch(/升级成功只记事件/);
+    expect(upgrade.textContent).toMatch(/升级成功（提示）/);
+    expect(upgrade.textContent).not.toMatch(/只记事件|没有通知/);
     expect(screen.queryByRole("button", { name: /安装|重启|卸载/ })).toBeNull();
     const placed = screen.getByRole("table", { name: "证书落位" });
     expect(within(placed).getByText("/var/lib/airctl/place/web/g2")).toBeTruthy();

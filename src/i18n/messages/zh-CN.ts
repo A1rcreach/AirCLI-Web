@@ -612,7 +612,7 @@ export const zhCN = {
   "sites.upgrade.how": "不需要按钮：把网关程序文件替换成新版本，CTL 就会零停机升级。CTL 每 10 秒查看一次程序文件（inode、大小、修改时间），连续两次看到同一个新文件后开始交接。",
   "sites.upgrade.handover": "新一代先在旧一代旁边启动，加载已生效的配置并通过健康检查才接手；旧一代在宽限期内（CTL 配置 gateway.grace_seconds，默认 30 秒）处理完在途请求再退出，所以不会中断服务。",
   "sites.upgrade.failure": "新一代没接上就被停掉，旧一代继续服务，并通知管理员；再换一次程序文件会重试。",
-  "sites.upgrade.inbox": "升级失败、进程退出、启动失败和证书落位失败会发到收件箱；升级成功只记事件，没有通知，成功后上面的“代次”加一。",
+  "sites.upgrade.inbox": "升级成功（提示）、升级失败、进程退出、启动失败、证书落位失败、载入失败和回滚都会发到收件箱，同一类合并成一条并累计次数；升级成功后上面的“代次”加一。",
   "sites.upgrade.inboxLink": "打开收件箱",
   "sites.sites": "站点",
   "sites.new": "新建站点",
