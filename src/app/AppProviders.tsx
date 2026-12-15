@@ -14,6 +14,7 @@ import { MonitorSourceContext } from "../modules/monitoring/monitor-source-conte
 import { SystemSourceContext } from "../modules/system/system-source-context";
 import { OverviewSourceContext } from "../modules/overview/overview-source-context";
 import { GatewaySourceContext } from "../modules/sites/gateway-source-context";
+import { ServicesSourceContext } from "../modules/services/services-source-context";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { ShortcutProvider } from "../primitive/keyboard";
@@ -37,7 +38,9 @@ function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) 
             <MonitorSourceContext.Provider value={s.monitor}>
               <SystemSourceContext.Provider value={s.system}>
                 <OverviewSourceContext.Provider value={s.overview}>
-                  <GatewaySourceContext.Provider value={s.gateway}>{children}</GatewaySourceContext.Provider>
+                  <GatewaySourceContext.Provider value={s.gateway}>
+                    <ServicesSourceContext.Provider value={s.services}>{children}</ServicesSourceContext.Provider>
+                  </GatewaySourceContext.Provider>
                 </OverviewSourceContext.Provider>
               </SystemSourceContext.Provider>
             </MonitorSourceContext.Provider>

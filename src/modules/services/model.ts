@@ -1,0 +1,230 @@
+import type { BadgeTone } from "../../components/base/Badge";
+import { PHASES, type Action, type Candidate, type Phase, type RuntimeRef, type RuntimeStatus, type Sample, type Service, type Support } from "./source";
+
+/** 列表自动重读的间隔（毫秒）：相位变化在这个节奏里看到 */
+export const LIST_POLL_MS = 5_000;
+/** 跟随日志时按游标读新行的间隔（毫秒） */
+export const LOG_FOLLOW_MS = 1_000;
+/** 资源采样间隔（毫秒）与内存里保留的时长 */
+export const STATS_POLL_MS = 2_000;
+export const STATS_WINDOW_MS = 5 * 60_000;
+/** service.logs 单次最多返回的行数（后端上限） */
+export const LOG_MAX_LINES = 2000;
+
+export interface ServiceSearch {
+  q?: string;
+  phase?: Phase[];
+  runtime?: string[];
+}
+
+const list = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []).filter((x): x is string => typeof x === "string" && x !== "");
+
+export function parseServiceSearch(raw: Record<string, unknown>): ServiceSearch {
+  const out: ServiceSearch = {};
+  const q = typeof raw.q === "string" ? raw.q.trim() : "";
+  if (q) out.q = q;
+  const phase = list(raw.phase).filter((p): p is Phase => (PHASES as readonly string[]).includes(p));
+  if (phase.length) out.phase = [...new Set(phase)];
+  const runtime = list(raw.runtime);
+  if (runtime.length) out.runtime = [...new Set(runtime)];
+  return out;
+}
+
+export function filterServices(services: readonly Service[], search: ServiceSearch): Service[] {
+  const q = search.q?.toLowerCase();
+  return services
+    .filter((s) => !q || [s.name, s.kind, refName(s.ref), s.runtime, s.note, s.docker?.image ?? ""].some((x) => x.toLowerCase().includes(q)))
+    .filter((s) => !search.phase?.length || search.phase.includes(s.phase))
+    .filter((s) => !search.runtime?.length || search.runtime.includes(s.runtime))
+    .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase] || a.name.localeCompare(b.name));
+}
+
+/** 列表排序：要人处理的在上（失败、降级），然后是运行中的，停着的在下 */
+const PHASE_ORDER: Record<Phase, number> = { failed: 0, degraded: 1, unknown: 2, starting: 3, stopping: 4, paused: 5, running: 6, stopped: 7, absent: 8 };
+
+export function phaseTone(phase: Phase): BadgeTone {
+  switch (phase) {
+    case "running":
+      return "success";
+    case "starting":
+    case "stopping":
+      return "info";
+    case "degraded":
+    case "paused":
+      return "warning";
+    case "failed":
+      return "danger";
+    default:
+      return "neutral";
+  }
+}
+
+/** 圆点用的颜色变量（与徽标同一组语义色） */
+export function phaseColor(phase: Phase): string {
+  const tone = phaseTone(phase);
+  return tone === "neutral" ? "var(--color-text-tertiary)" : `var(--color-${tone})`;
+}
+
+/** 正在变化或在跑的相位：圆点带扩散动画 */
+export const isLive = (phase: Phase): boolean => phase === "running" || phase === "starting" || phase === "stopping";
+
+export function phaseCounts(services: readonly Service[]): Map<Phase, number> {
+  const counts = new Map<Phase, number>();
+  for (const s of services) counts.set(s.phase, (counts.get(s.phase) ?? 0) + 1);
+  return counts;
+}
+
+/** 偏离期望：已安装的服务，期望运行却停着或失败，或期望停止却在跑（降级仍算在跑） */
+export function isDrifted(s: Service): boolean {
+  if (!s.installed || !s.desired) return false;
+  if (s.desired.state === "running") return s.phase === "stopped" || s.phase === "failed";
+  if (s.desired.state === "stopped") return s.phase === "running" || s.phase === "degraded" || s.phase === "starting";
+  return false;
+}
+
+const RUNTIME_ORDER = ["systemd", "docker"];
+
+/** 运行时类别：按 runtime.list 的探测结果，没装的（not_installed）整类不出现；systemd 在前 */
+export function installedRuntimes(status: Readonly<Record<string, RuntimeStatus>>): string[] {
+  const rank = (k: string) => (RUNTIME_ORDER.includes(k) ? RUNTIME_ORDER.indexOf(k) : RUNTIME_ORDER.length);
+  return Object.keys(status)
+    .filter((k) => status[k]?.state !== "not_installed")
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+/** Docker 的 started_at（RFC 3339）换成 Unix 秒；没启动过的容器是零时间，返回 null */
+export function dockerStarted(at: string): number | null {
+  const ms = Date.parse(at);
+  return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : null;
+}
+
+/** 容器的端口映射，一条一行：127.0.0.1:3001→3000/tcp；没映射到主机的只写容器端口 */
+export function dockerPort(p: { containerPort: number; proto: string; hostIp: string; hostPort: number }): string {
+  return (p.hostPort ? (p.hostIp ? p.hostIp + ":" : "") + p.hostPort + "→" : "") + p.containerPort + "/" + p.proto;
+}
+
+/** 运行时对象的名字：systemd 是 unit 名，docker 是容器名 */
+export function refName(ref: RuntimeRef): string {
+  return ref.unit || ref.container;
+}
+
+/** service.adopt 接受的来源只有 unit（契约里 adopt 的 source 取值）；容器走 service register --container 登记 */
+export function adoptable(c: Candidate): boolean {
+  return c.source === "unit";
+}
+
+/** 运行时探测状态的语气 */
+export function runtimeTone(state: string): BadgeTone {
+  return state === "ready" ? "success" : state === "stopped" ? "warning" : state === "unreachable" ? "danger" : "neutral";
+}
+
+/**
+ * 开机启动：systemd 的 unit_file_state 为 enabled* 时是开，disabled 是关；
+ * static、masked、generated 等没有开关可言，返回 null（两个按钮都按能力描述符走）。
+ */
+export function bootEnabled(s: Service): boolean | null {
+  const state = s.systemd?.unitFileState ?? "";
+  if (state.startsWith("enabled")) return true;
+  if (state === "disabled") return false;
+  return null;
+}
+
+/** 动作能不能做：只看后端能力描述符；没有描述符（守护进程问不到）时都不能做，原因用相位的原因 */
+export function actionSupport(s: Service, action: Action, noCaps: string): Support {
+  if (!s.capabilities) return { ok: false, reason: s.reason || noCaps };
+  return s.capabilities.ops[action] ?? { ok: false, reason: noCaps };
+}
+
+export function readSupport(s: Service, read: "logs" | "logs.follow" | "stats", noCaps: string): Support {
+  if (!s.capabilities) return { ok: false, reason: s.reason || noCaps };
+  return s.capabilities.read[read] ?? { ok: false, reason: noCaps };
+}
+
+/** 资源采样加上本地收到的时间（毫秒）：CPU 用量按相邻两次的差算 */
+export interface TimedSample {
+  sample: Sample;
+  receivedAt: number;
+}
+
+/** 两次采样之间的 CPU 占用（一个核 = 100%）；计数不可用或时间没走时为 null */
+export function cpuPercent(prev: TimedSample | undefined, next: TimedSample): number | null {
+  if (!prev || prev.sample.cpuNs < 0 || next.sample.cpuNs < 0) return null;
+  const dt = next.receivedAt - prev.receivedAt;
+  const used = next.sample.cpuNs - prev.sample.cpuNs;
+  if (dt <= 0 || used < 0) return null;
+  return (used / 1e6 / dt) * 100;
+}
+
+/** 累计计数的速率（每秒）；不可用时为 null */
+export function ratePerSecond(prev: TimedSample | undefined, next: TimedSample, pick: (s: Sample) => number): number | null {
+  if (!prev) return null;
+  const a = pick(prev.sample);
+  const b = pick(next.sample);
+  const dt = (next.receivedAt - prev.receivedAt) / 1000;
+  if (a < 0 || b < 0 || dt <= 0 || b < a) return null;
+  return (b - a) / dt;
+}
+
+/** 日志的正则搜索：写错的正则当作普通文字找（不报错打断输入） */
+export function logMatcher(pattern: string): ((text: string) => boolean) | null {
+  if (!pattern) return null;
+  try {
+    const re = new RegExp(pattern, "i");
+    return (text) => re.test(text);
+  } catch {
+    const needle = pattern.toLowerCase();
+    return (text) => text.toLowerCase().includes(needle);
+  }
+}
+
+/** 日志页的搜索参数：since（Unix 秒）是深链用的起点（CLI、通知里的“从这一刻看日志”） */
+export function parseLogSearch(raw: Record<string, unknown>): { since?: number } {
+  const since = typeof raw.since === "number" ? raw.since : typeof raw.since === "string" ? Number(raw.since) : NaN;
+  return Number.isInteger(since) && since > 0 ? { since } : {};
+}
+
+/** 时间范围（日志工具条）：秒 */
+export const LOG_RANGES = [["10m", 600], ["1h", 3600], ["4h", 14_400], ["1d", 86_400]] as const;
+export type LogRange = (typeof LOG_RANGES)[number][0];
+
+export type AdoptStep = "unit" | "service" | "preview";
+export const ADOPT_STEPS: readonly AdoptStep[] = ["unit", "service", "preview"];
+
+/** /services/adopt 的搜索参数：候选来源与对象、目标服务、步骤（刷新、后退都回到同一步） */
+export interface AdoptSearch {
+  source?: string;
+  ref?: string;
+  target?: string;
+  step?: AdoptStep;
+}
+
+export function parseAdoptSearch(raw: Record<string, unknown>): AdoptSearch {
+  const out: AdoptSearch = {};
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+  out.source = str(raw.source);
+  out.ref = str(raw.ref);
+  out.target = str(raw.target);
+  const step = str(raw.step);
+  if (step && (ADOPT_STEPS as readonly string[]).includes(step)) out.step = step as AdoptStep;
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as AdoptSearch;
+}
+
+/** 收养的目标：已创建、还没安装的 managed 服务（后端要求，名字和类型取自它） */
+export const adoptTargets = (services: readonly Service[]) => services.filter((s) => s.origin === "managed" && !s.installed);
+
+/** 运行时专属面板（/services/$name/x/$panel）：现在只有 systemd 的 unit */
+export const RUNTIME_PANELS: Record<string, readonly string[]> = { systemd: ["systemd.unit"] };
+
+/** 相位环的弧段：每段长度按数量，段间留 gap */
+export function ringArcs(counts: ReadonlyMap<Phase, number>, total: number, circumference: number, gap: number): { phase: Phase; len: number; at: number }[] {
+  const arcs: { phase: Phase; len: number; at: number }[] = [];
+  let at = 0;
+  for (const phase of PHASES) {
+    const n = counts.get(phase);
+    if (!n) continue;
+    const len = (n / total) * circumference;
+    arcs.push({ phase, len: Math.max(0, len - gap), at });
+    at += len;
+  }
+  return arcs;
+}

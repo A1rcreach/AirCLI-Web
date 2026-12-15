@@ -227,6 +227,47 @@ for (const theme of ["dark", "light", "glass"]) {
   }
 }
 {
+  // 服务：列表 + 概况、详情各标签页、收养向导（三步）、窄屏单栏
+  const shots = [
+    ["/services", "services-dark", "服务概况", { admin: true }],
+    ["/services", "services-light", "服务概况", { admin: true }],
+    ["/services/web", "services-detail-dark", "期望与实际", { admin: true }],
+    ["/services/worker", "services-failed-glass", "期望与实际", { admin: true }],
+    ["/services/api/logs", "services-logs-dark", "GET /healthz 200 0ms", { admin: true }],
+    ["/services/web/metrics", "services-metrics-dark", "任务数", { admin: true, wait: 16000 }],
+    ["/services/nginx/x/systemd.unit", "services-unit-light", "airctl drop-in", { admin: true }],
+    ["/services/adopt?source=unit&ref=grafana-server.service&step=service", "services-adopt-dark", "把 grafana-server.service 交给哪个服务？", { admin: true }],
+    ["/services/backup", "services-member-dark", "期望与实际", {}],
+    ["/services/uptime-kuma", "services-docker-dark", "期望与实际", { admin: true }],
+    ["/services/minio", "services-docker-light", "期望与实际", { admin: true }],
+  ];
+  for (const [path, name, waitText, opts] of shots) {
+    const theme = name.split("-").pop();
+    const { context, page } = await open(prodBase, path, theme, opts);
+    await page.getByText(waitText).first().waitFor();
+    await page.waitForTimeout(opts.wait ?? 600);
+    await checkShell(page, name);
+    await page.screenshot({ path: outDir + "/" + name + ".png" });
+    if (name === "services-adopt-dark") {
+      await page.getByRole("radio", { name: /grafana/ }).click();
+      await page.getByRole("button", { name: "预览" }).click();
+      await page.getByText("预览摘要", { exact: true }).waitFor();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: outDir + "/services-adopt-preview-dark.png" });
+    }
+    await context.close();
+  }
+  const narrow = await browser.newContext({ viewport: { width: 900, height: 820 }, deviceScaleFactor: 2, locale: "zh-CN" });
+  await narrow.route("**/api/op/**", createCtlFixtures({ theme: "dark", admin: true }));
+  const page = await narrow.newPage();
+  await page.goto(prodBase + "/services/redis");
+  await page.getByText("期望与实际").waitFor();
+  await page.waitForTimeout(600);
+  await checkShell(page, "services-narrow-dark");
+  await page.screenshot({ path: outDir + "/services-narrow-dark.png" });
+  await narrow.close();
+}
+{
   const { context, page } = await open(prodBase, "/identity", "glass");
   await page.waitForTimeout(500);
   await page.screenshot({ path: outDir + "/no-access-glass.png" });

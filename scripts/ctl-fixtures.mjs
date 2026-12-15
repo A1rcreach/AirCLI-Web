@@ -22,6 +22,11 @@ const MINOR = [
   ["ui.tooltip_delay_ms", "user", "int", 300, "interaction", { min: 0, max: 1500, step: 100 }],
   ["ui.toast_duration_ms", "user", "int", 5000, "interaction", { min: 3000, max: 15000, step: 1000 }],
   ["ui.font_scale", "user", "int", 100, "appearance", { min: 90, max: 125, step: 5 }],
+  ["ui.byte_unit", "user", "enum", "iec", "appearance", { values: ["iec", "si"] }],
+  ["service.list_width", "user", "int", 360, "appearance", { min: 280, max: 640, step: 20 }],
+  ["service.logs_tail", "user", "enum", "500", "lists", { values: ["100", "500", "1000", "2000"] }],
+  ["service.logs_timestamps", "user", "bool", true, "lists", {}],
+  ["service.logs_wrap", "user", "bool", false, "lists", {}],
   ["ui.confirm_method", "user", "enum", "hold", "interaction", { values: ["hold", "type"] }],
   ["ui.shortcuts_go_to", "user", "list", [], "interaction", { pattern: "[a-z0-9]( [a-z0-9]){0,2}=[a-z][a-z0-9_-]{0,31}", max_items: 50 }],
   ["plugin.risk_detail", "user", "enum", "full", "plugins", { values: ["summary", "full"] }],
@@ -237,6 +242,74 @@ const MONITOR = (() => {
   };
 })();
 
+// 服务夹具：与 contract.ts 的 ServiceInfo 同形；能力表与后端 systemd 后端的描述一致（动作 × 相位）
+const SVC_CAPS = (phase, { reload = true, stats = true } = {}) => {
+  const when = (ok) => (ok ? { ok: true } : { ok: false, reason: "the service is " + phase });
+  return {
+    ops: {
+      start: when(phase === "stopped" || phase === "failed"),
+      stop: when(["running", "starting", "degraded", "paused"].includes(phase)),
+      restart: when(["running", "degraded", "failed"].includes(phase)),
+      reload: reload ? when(phase === "running") : { ok: false, reason: "the unit has no reload command (ExecReload=)" },
+      enable: { ok: true },
+      disable: { ok: true },
+    },
+    read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: stats ? { ok: true } : { ok: false, reason: "resource samples exist only for .service units" } },
+  };
+};
+const SVC_STATE = { running: ["active", "running"], starting: ["activating", "start"], degraded: ["active", "running"], failed: ["failed", "failed"], stopped: ["inactive", "dead"] };
+const svc = (name, phase, o = {}) => {
+  const unit = o.unit ?? "airctl-" + name + ".service";
+  const [active, sub] = SVC_STATE[phase] ?? ["inactive", "dead"];
+  return {
+    name, kind: o.kind ?? "app", origin: o.origin ?? "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit } }, installed: o.installed ?? true, revision: o.revision ?? 3,
+    run_as: o.user ?? name, privileged: o.privileged ?? false, phase, ...(o.reason ? { reason: o.reason } : {}),
+    native: { systemd: { load_state: "loaded", active_state: active, sub_state: sub, unit_file_state: o.boot ?? "enabled", fragment_path: o.fragment ?? "/etc/systemd/system/" + unit, drop_ins: o.dropIns ?? ["/etc/systemd/system/" + unit + ".d/50-airctl.conf"], exec_start: [o.exec ?? "/srv/" + name + "/bin/" + name], user: o.user ?? name, group: o.user ?? name, working_dir: "/srv/" + name, main_pid: phase === "running" || phase === "degraded" ? o.pid ?? 4000 + name.length * 37 : 0, n_restarts: o.restarts ?? 0, exec_main_status: phase === "failed" ? 1 : 0, can_reload: o.canReload ?? true } },
+    capabilities: SVC_CAPS(phase, { reload: o.canReload ?? true }), desired: { state: o.desired ?? "running", enabled: true, policy: o.policy ?? "auto" },
+    ports: o.ports ?? [], depends_on: o.deps ?? [], ...(o.note ? { note: o.note } : {}),
+  };
+};
+const SERVICES = [
+  svc("web", "running", { ports: [3000], deps: ["postgres", "redis"], exec: "/srv/web/bin/web --listen 127.0.0.1:3000", restarts: 1 }),
+  svc("api", "running", { ports: [8080, 8081], deps: ["postgres"], exec: "/srv/api/bin/api serve --config /etc/api/api.toml" }),
+  svc("nginx", "running", { origin: "adopted", unit: "nginx.service", user: "www-data", ports: [80, 443], kind: "proxy", fragment: "/lib/systemd/system/nginx.service", exec: "/usr/sbin/nginx -g 'daemon on; master_process on;'", policy: "observe" }),
+  svc("postgres", "running", { origin: "adopted", unit: "postgresql@16-main.service", user: "postgres", ports: [5432], kind: "database", fragment: "/lib/systemd/system/postgresql@.service", exec: "/usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main", policy: "observe" }),
+  svc("worker", "failed", { reason: "exited with status 1 (3 restarts within 60s)", restarts: 3, deps: ["redis"], exec: "/srv/worker/bin/worker --queue default", canReload: false }),
+  svc("redis", "degraded", { origin: "adopted", unit: "redis-server.service", user: "redis", ports: [6379], kind: "cache", reason: "port 6379 answers slowly (p99 840ms)", fragment: "/lib/systemd/system/redis-server.service", exec: "/usr/bin/redis-server /etc/redis/redis.conf --supervised systemd" }),
+  svc("metrics", "starting", { kind: "agent", ports: [9100], exec: "/srv/metrics/bin/metrics-agent" }),
+  svc("backup", "stopped", { kind: "job", boot: "disabled", desired: "stopped", exec: "/srv/backup/bin/backup --nightly", canReload: false }),
+  svc("grafana", "absent", { installed: false, kind: "app", boot: "", desired: "running", note: "等待收养 grafana-server.service" }),
+];
+SERVICES[8].native = undefined;
+SERVICES[8].capabilities = { ops: { start: { ok: false, reason: "the service is not installed" }, stop: { ok: false, reason: "the service is absent" }, restart: { ok: false, reason: "the service is absent" }, reload: { ok: false, reason: "the service is absent" }, enable: { ok: false, reason: "the unit does not exist" }, disable: { ok: false, reason: "the unit does not exist" } }, read: { logs: { ok: false, reason: "the unit does not exist" }, "logs.follow": { ok: false, reason: "the unit does not exist" }, stats: { ok: false, reason: "the unit does not exist" } } };
+const OBSERVED = { ok: false, reason: "airctl observes containers only; it does not start or stop them yet" };
+const ctr = (name, status, o = {}) => ({
+  name, kind: o.kind ?? "app", origin: "registered", runtime: "docker", ref: { kind: "docker", docker: { name, id: o.id } }, installed: true, revision: 1, run_as: "", privileged: false,
+  phase: status === "running" ? (o.health === "unhealthy" ? "degraded" : "running") : status === "exited" && o.exit ? "failed" : "stopped", ...(o.reason ? { reason: o.reason } : {}),
+  native: { docker: { id: o.id, name, status, ...(o.health ? { health: o.health } : {}), exit_code: o.exit ?? 0, oom_killed: o.oom ?? false, restart_count: o.restarts ?? 0, restart: o.restart ?? "unless-stopped", image: o.image, image_id: "sha256:" + o.id.repeat(6).slice(0, 64), started_at: status === "running" ? new Date(Date.now() - 3 * 86400e3).toISOString() : "2026-12-14T22:41:07Z", ports: o.ports ?? [], mounts: o.mounts ?? [], networks: o.networks ?? ["bridge"], labels: o.labels ?? {} } },
+  capabilities: { ops: Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => [a, OBSERVED])), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } } },
+  desired: { state: "running", policy: "observe" }, ports: (o.ports ?? []).map((p) => p.host_port).filter(Boolean), depends_on: [],
+});
+SERVICES.push(
+  ctr("uptime-kuma", "running", { id: "8e1f4c2a9b03", image: "louislam/uptime-kuma:1.23.15", health: "healthy", ports: [{ container_port: 3001, proto: "tcp", host_ip: "127.0.0.1", host_port: 3002 }], mounts: [{ type: "volume", source: "uptime-kuma", destination: "/app/data", rw: true }], labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "uptime-kuma", "org.opencontainers.image.version": "1.23.15" }, networks: ["monitoring_default"] }),
+  ctr("minio", "exited", { id: "c47d0e9f1a26", image: "minio/minio:RELEASE.2024-11-07T00-52-20Z", exit: 137, oom: true, restarts: 4, restart: "on-failure:5", reason: "exited with code 137 (OOM killed)", ports: [{ container_port: 9000, proto: "tcp", host_ip: "127.0.0.1", host_port: 9000 }, { container_port: 9001, proto: "tcp", host_ip: "127.0.0.1", host_port: 9001 }], mounts: [{ type: "bind", source: "/srv/minio/data", destination: "/data", rw: true }, { type: "bind", source: "/etc/minio/config.env", destination: "/etc/config.env", rw: false }], kind: "storage" }),
+);
+const RUNTIMES = { systemd: { state: "ready", version: "255", endpoint: "system bus" }, docker: { state: "ready", version: "27.3.1", endpoint: "unix:///run/docker.sock" } };
+const CANDIDATES = [
+  { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, summary: "active/running (enabled)" },
+  { source: "unit", ref: { kind: "systemd", systemd: { unit: "caddy.service" } }, summary: "inactive/dead (disabled)" },
+  { source: "unit", ref: { kind: "systemd", systemd: { unit: "node-exporter.service" } }, summary: "active/running (enabled)" },
+  { source: "unit", ref: { kind: "systemd", systemd: { unit: "airctl-ctl.service" } }, summary: "active/running (enabled)", blocked: "airctl's own unit" },
+  { source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, summary: "running (containrrr/watchtower)" },
+  { source: "container", ref: { kind: "docker", docker: { name: "registry", id: "9d2c1b0a8f47" } }, summary: "exited (registry:2)" },
+];
+const LOG_TEXT = [
+  "GET /api/v1/orders 200 12ms", "GET /healthz 200 0ms", "POST /api/v1/orders 201 38ms", "cache hit ratio 0.94 (window 60s)", "WARN slow query: SELECT * FROM orders WHERE customer_id = $1 (412ms)",
+  "GET /api/v1/customers/7781 200 9ms", "worker pool: 8 busy / 16 idle", "ERROR upstream payments timed out after 5s (attempt 2/3)", "GET /static/app.4f2a.js 304 1ms", "session store: 1284 active",
+  "POST /api/v1/login 200 64ms", "GET /api/v1/orders?page=2 200 15ms", "reloaded TLS certificate for aircreach.dev", "GET /metrics 200 3ms",
+];
+const logLine = (i) => ({ at: (Math.floor(Date.now() / 1000) - (600 - i) * 2) * 1e6 + (i * 7919) % 1e6, text: LOG_TEXT[(i * 5) % LOG_TEXT.length] });
+
 export function createCtlFixtures({ theme = "dark", admin = false, gateway = "running" } = {}) {
   let linkCerts = LINK_CERTS.map((c) => ({ ...c }));
   const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
@@ -255,7 +328,8 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
       subject: { account: "zhu", roles: ["member", "ops"] },
       web_read_only: false,
       ops: {
-        "system.status": allow(), "system.health": allow(), "service.list": allow(), "gateway.status": allow(), "gateway.site.list": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
+        "system.status": allow(), "system.health": allow(), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
+        "service.start": allow("write", "click"), "service.stop": allow("write", "click"), "service.restart": allow("write", "click"), "service.reload": allow("write", "click"), "service.enable": allow("write", "click"), "service.disable": allow("write", "click"), "runtime.list": allow(), "gateway.status": allow(), "gateway.site.list": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
         ...(admin
           ? {
               "identity.account.list": allow(), "identity.account.create": allow("write", "click"), "identity.account.disable": allow("write", "hold"), "identity.account.enable": allow("write", "click"), "identity.account.delete": allow("write", "hold"),
@@ -263,8 +337,9 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
               "policy.role.rollback": allow("write", "hold"), "policy.role.reset": allow("write", "hold"), "identity.oidc.client.list": allow(), "identity.oidc.client.delete": allow("write", "hold"),
               "identity.oidc.key.list": allow(), "identity.oidc.key.rotate": allow("write", "hold"), "cert.remote.list": allow(), "cert.remote.revoke": allow("write", "hold"),
               "cert.link.list": allow(), "cert.link.revoke": allow("write", "hold"), "gateway.site.set": allow("write", "click"), "gateway.site.delete": allow("write", "hold"), "gateway.apply": allow("write", "hold"),
+              "service.candidates": allow(), "service.adopt": allow("write", "click"), "service.unit": allow(), "runtime.start": allow("write", "click"),
             }
-          : { "identity.account.list": deny("class-admin-only") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
+          : { "identity.account.list": deny("class-admin-only"), "service.candidates": deny("class-admin-only"), "service.adopt": deny("class-admin-only", "write"), "service.unit": deny("class-admin-only"), "runtime.start": deny("class-admin-only", "write") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "identity.session.list": allow(), "identity.session.revoke": allow("write", "click"),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
         "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "click"), "monitor.check": allow(), "plugin.list": allow(), "system.config.show": allow(),
@@ -272,6 +347,18 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
         "setting.system.set": deny("class-admin-only", "write"),
       },
     }),
+    // 资源级裁决：admin 什么都能做；member + ops 只对 web、api 有 start/stop/restart（与角色夹具一致），其余按快照
+    "policy.check": (p) => {
+      const snapshot = handlers["policy.capabilities"]().ops;
+      return {
+        authz_revision: 42,
+        results: p.items.map((it) => {
+          const base = snapshot[it.op] ?? deny("unknown-op");
+          if (admin || !it.op.startsWith("service.") || base.effect !== "write") return base;
+          return ["service.start", "service.stop", "service.restart"].includes(it.op) && ["web", "api"].includes(it.resource) ? base : deny("selector-mismatch", "write");
+        }),
+      };
+    },
     "policy.explain": (p) => ({ subject: p.subject || "zhu", op: p.op, resource: p.resource, decision: { allow: false, rule: "", reason: p.op + " 属于 admin-only 类，只有 admin 角色可以执行", reason_code: "class-admin-only", scope: "", roles: ["role:member`3", "role:ops`2"], authz_revision: 42 }, trace: ["class " + p.op + " = admin-only", "subject " + (p.subject || "zhu") + " holds member`3, ops`2", "admin-only needs role admin → deny"] }),
     "audit.authz.list": (p) => auditPage(AUDIT.authz, p),
     "audit.exec.list": (p) => auditPage(AUDIT.exec, p),
@@ -281,6 +368,39 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "monitor.findings": (p) => ({ findings: MONITOR.findings.filter((f) => !p.open || !f.resolved_at) }),
     "monitor.scan": () => MONITOR.last_scan,
     "monitor.check": (p) => ({ service: p.name, status: "warn", checks: [{ name: "unit", status: "pass", detail: "active (running) for 10s" }, { name: "port 3000", status: "pass", detail: "listening" }, { name: "path uploads", status: "warn", detail: "mode 0777" }] }),
+    "service.list": () => ({ services: SERVICES }),
+    "service.status": (p) => SERVICES.find((s) => s.name === p.name),
+    "service.show": (p) => {
+      const info = SERVICES.find((s) => s.name === p.name);
+      return { info, spec: { name: info.name, kind: info.kind, description: { web: "公司官网与下单前端", api: "订单与客户 API", nginx: "入口反向代理（发行版 unit）", postgres: "主数据库", worker: "后台任务队列", redis: "会话与缓存", metrics: "主机指标采集", backup: "夜间备份任务", grafana: "监控看板", "uptime-kuma": "外部可用性探测（compose 项目 monitoring）", minio: "对象存储" }[info.name] ?? "", runtime: { kind: info.runtime }, monitor: { paths: [], ports: info.ports ?? [], external_deps: [] }, desired: info.desired, depends_on: info.depends_on }, plain: true, approvals: info.privileged ? ["privileged"] : [], artifact_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", stale: info.name === "api", expected: { installed_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", exec_start: info.native?.systemd?.exec_start ?? [], uid: 1001, gid: 1001 } };
+    },
+    "service.logs": (p) => {
+      const total = 600 + Math.floor((Date.now() / 1000) % 100000 / 3);
+      const base = 600;
+      if (p.cursor) {
+        const from = Number(p.cursor);
+        const lines = Math.random() < 0.6 ? [{ at: Date.now() * 1000, text: LOG_TEXT[Math.floor(Math.random() * LOG_TEXT.length)] }] : [];
+        return { lines, cursor: String(from + lines.length), cut: false };
+      }
+      const n = Math.min(p.tail || 500, base);
+      return { lines: Array.from({ length: n }, (_, i) => logLine(base - n + i)), cursor: String(total), cut: (p.tail || 0) > base };
+    },
+    "service.stats": (p) => {
+      const t = Date.now() / 1000;
+      const seed = p.name.length;
+      return { cpu_ns: Math.floor(t * 1e9 * (0.18 + seed * 0.01) + Math.sin(t / 7) * 4e8), mem_bytes: Math.floor((180 + seed * 12 + Math.sin(t / 11) * 18) * 1048576), mem_limit: 512 * 1048576, pids: 12 + (Math.floor(t / 5) % 4), io_read: Math.floor(t * 40000), io_write: Math.floor(t * 120000 + Math.sin(t / 3) * 80000), net_rx: -1, net_tx: -1, at: Math.floor(t) };
+    },
+    "service.start": (p) => ({ op_id: "op-" + p.name, message: "started" }),
+    "service.stop": (p) => ({ op_id: "op-" + p.name, message: "stopped" }),
+    "service.restart": (p) => ({ op_id: "op-" + p.name, message: "restarted" }),
+    "service.reload": (p) => ({ op_id: "op-" + p.name, message: "reloaded" }),
+    "service.enable": (p) => ({ op_id: "op-" + p.name, message: "enabled" }),
+    "service.disable": (p) => ({ op_id: "op-" + p.name, message: "disabled" }),
+    "service.candidates": () => ({ candidates: CANDIDATES }),
+    "runtime.list": () => ({ runtimes: RUNTIMES }),
+    "runtime.start": (p) => ({ op_id: "op-rt", message: p.runtime + " started" }),
+    "service.adopt": (p) => ({ ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "unit " + p.ref.systemd.unit + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "adopted", preview: "3b9f0c7e1a2d4f6b8c0e2a4d6f8b0c2e4a6d8f0b2c4e6a8d0f2b4c6e8a0d2f4b", spec: { name: p.name, kind: p.kind, description: "监控看板", runtime: { kind: "systemd", systemd: { unit: { name: p.ref.systemd.unit } } }, monitor: { paths: [], ports: [3001], external_deps: [] }, desired: { state: "running", enabled: true, policy: "observe" }, depends_on: [] } }),
+    "service.unit": (p) => ({ unit: SERVICES.find((s) => s.name === p.name).ref.systemd.unit, text: "# 由 airctl 生成，请勿手改\n[Service]\nUser=" + p.name + "\nGroup=" + p.name + "\nNoNewPrivileges=yes\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nReadWritePaths=/srv/" + p.name + "/data\nRestart=on-failure\nRestartSec=5\n\n[Unit]\nStartLimitIntervalSec=60\nStartLimitBurst=3" }),
     "system.health": () => ({ operations: 1284, failed: 3, unfinished: 0, audit_records: 1284, audit_chain: "ok" }),
     "system.config.show": () => ({
       daemon: { root: "/srv/airctl", socket: "/run/airctl/daemon.sock", unit_dir: "/etc/systemd/system", ctl_unit: "airctl-ctl.service", ctl_user: "airctl-ctl" },

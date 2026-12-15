@@ -36,7 +36,7 @@
 - 有内容被遮住时，顶部 / 底部出现 24px 渐隐边，颜色取所在区域背景（`--scroll-fade`）。
 - 带名称的 ScrollRegion 是 `role="region"` 且可聚焦（tabindex=0），键盘用方向键、PageUp/PageDown 直接滚动。
 - 区域内部的工具栏用 `position: sticky` 固定在区域顶部；长列表在区域内做虚拟列表（业务阶段）。
-- 列表 + 详情的分栏页面：两栏各自是 ScrollRegion，中间 1px 分隔，可拖动调宽（业务阶段，宽度存本地）。
+- 列表 + 详情的分栏页面（SplitView）：两栏各自滚动，中间 1px 分隔，可拖动或用方向键调宽；宽度存在模块的用户设置里（服务页是 `service.list_width`），拖动时只在本地变，松手才写一次。
 
 ## 3. 响应式
 

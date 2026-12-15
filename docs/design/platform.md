@@ -98,7 +98,7 @@ src/routing/
 
 ## 6. 配置注册表与设置面板
 
-现状：后端 C-1（044f1de）已交付 `setting.*` 整组（目录、读、自助操作、system 值、管理员策略）、`system.config.show` 与出厂模板提示（`policy.factory.*`）；设置面板的唯一数据来源是 `setting.*`，旧的 `system.settings.show/set` 已删除，前端没有第二套。后端 A-1（d01e929）补齐了确认方式、两键跳转与插件模块的 9 个键，目录现有 40 项（user 30 项：ui 16、notify 2、service 5、audit 2、cert / identity / gateway 各 1 个列表、plugin 2；system 10 项：identity 3、reconcile 1、cert 1、plugin 5）；其中 8 项前端用不上，不显示（6.6“前端不显示的键”）。
+现状：后端 C-1（044f1de）已交付 `setting.*` 整组（目录、读、自助操作、system 值、管理员策略）、`system.config.show` 与出厂模板提示（`policy.factory.*`）；设置面板的唯一数据来源是 `setting.*`，旧的 `system.settings.show/set` 已删除，前端没有第二套。后端 A-1（d01e929）补齐了确认方式、两键跳转与插件模块的 9 个键，目录现有 40 项（user 30 项：ui 16、notify 2、service 5、audit 2、cert / identity / gateway 各 1 个列表、plugin 2；system 10 项：identity 3、reconcile 1、cert 1、plugin 5）；其中 3 项前端用不上，不显示（6.6“前端不显示的键”）。
 
 定稿见服务抽象计划 §5.6.2“前端配置注册表与用户设置”，调研与逐项理由见 aircli-notes/research-frontend-settings.md。采用“注册加聚合”：配置项只在后端声明，前端模块只登记展示提示，配置面板只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识具体模块。增删模块不改面板。
 
@@ -165,7 +165,7 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 | ui.time_zone | enum local / UTC | local | locale | 否 | 可锁定 |
 | ui.time_format | enum locale / iso | locale | locale | 否 | 可锁定 |
 | ui.time_relative | bool | true | locale | 否 | — |
-| ui.byte_unit（前端不显示） | enum iec / si | iec | locale | 否 | — |
+| ui.byte_unit | enum iec / si | iec | locale | 否 | — |
 | ui.confirm_method | enum hold / type | hold | interaction | 是 | 可锁定 |
 | ui.confirm_hold_ms | int 800–3000，步长 100 | 1200 | interaction | 是 | 可锁定、可设下限 |
 | ui.tooltip_delay_ms | int 0–1500，步长 100 | 300 | interaction | 否 | — |
@@ -176,10 +176,10 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 | notify.toast_min_severity（前端不显示） | enum off / error / warn / info | warn | notifications | 否 | — |
 | notify.desktop（前端不显示） | bool | false | notifications | 否 | — |
 | service.columns（前端不显示） | list ⊆ name / phase / runtime / enabled / changed_at / drift，≤ 6 | 全部 | lists | 否 | — |
-| service.list_width（前端不显示） | int 280–640，步长 20（像素） | 360 | layout | 否 | — |
-| service.logs_tail（前端不显示） | enum 100 / 500 / 1000 / 2000 | 500 | lists | 否 | — |
-| service.logs_timestamps（前端不显示） | bool | true | lists | 否 | — |
-| service.logs_wrap（前端不显示） | bool | false | lists | 否 | — |
+| service.list_width | int 280–640，步长 20（像素） | 360 | layout | 否 | — |
+| service.logs_tail | enum 100 / 500 / 1000 / 2000 | 500 | lists | 否 | — |
+| service.logs_timestamps | bool | true | lists | 否 | — |
+| service.logs_wrap | bool | false | lists | 否 | — |
 | audit.columns | list ⊆ time / account / entry / op / target / result / request_id | 全部 | lists | 否 | — |
 | audit.default_range | enum 1h / 24h / 7d / 30d | 24h | lists | 否 | — |
 | cert.columns | list ⊆ name / kind / domains / issuer / not_after / source | 全部 | lists | 否 | — |
@@ -189,7 +189,7 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 | plugin.notify_events | list ⊆ installed / updated / permission_changed / globally_disabled | 全部 | plugins | 否 | — |
 
 
-前端不显示的键：目录里有、前端没有任何地方用得上的键不进 `SETTING_KEYS`，面板不显示它们，代码也不读它们。现在有 8 个：`ui.byte_unit`（前端不显示任何字节量）、`notify.toast_min_severity` 与 `notify.desktop`（通知只在窗口获得焦点和授权修订变化时刷新，没有推送，弹提示条和桌面通知都没有触发时机）、`service.*` 5 项（服务页还没有做）。对应的功能做出来时再把键加回 `SETTING_KEYS`，同时加上用处和测试。其余的键与后端 d01e929 的目录逐项一致，目录项的 `pattern`（list 项每个元素要整串匹配的正则）前端也按它做即时校验。
+前端不显示的键：目录里有、前端没有任何地方用得上的键不进 `SETTING_KEYS`，面板不显示它们，代码也不读它们。现在有 3 个：`notify.toast_min_severity` 与 `notify.desktop`（通知只在窗口获得焦点和授权修订变化时刷新，没有推送，弹提示条和桌面通知都没有触发时机）、`service.columns`（服务列表是卡片行而不是表格，ServiceInfo 也没有 `changed_at`，没有可配的列）。服务页用上的 4 个 `service.*` 键：`service.list_width`（分隔条拖动时写，提示格式为像素）、`service.logs_tail`（日志第一页的行数，日志工具条也写它）、`service.logs_timestamps` 与 `service.logs_wrap`（日志工具条的两个开关）；`ui.byte_unit` 用在服务资源页的内存、磁盘与网络字节量。对应的功能做出来时再把键加回 `SETTING_KEYS`，同时加上用处和测试。其余的键与后端 d01e929 的目录逐项一致，目录项的 `pattern`（list 项每个元素要整串匹配的正则）前端也按它做即时校验。
 
 界面偏好的落点（每个键只有一个读取处）：`ui.font_scale` 与 `ui.density` 由 `src/theme/AppearanceEffects.tsx` 设到 `<html>`——`--font-scale` 缩放全部字号令牌（`text-*` 工具类都映射到令牌，不再写 `text-[Npx]`），`data-density="compact"` 收紧表格行的上下内边距（`--row-py`）；`ui.time_zone`、`ui.time_format`、`ui.time_relative` 由 `I18nProvider` 读成 `useI18n().format`（`src/i18n/format.ts` 的 `Formatter`），页面不再自己调 `toLocaleString`；列表里的单个时间用 `<Time>`（相对时间，悬停是精确时间，关闭相对时间则直接给精确时间），详情与对话框里要精确值时用 `format.dateTime`，“多久之后 / 之前”的语句用 `format.relative`；`ui.toast_duration_ms` 由 `ToastProvider` 读（危险类仍不自动消失）；`ui.sidebar_collapsed` 与 `ui.inspector_open` 是外框的初始状态，设置第一次可用时应用一次（`AppFrame` 的 `LayoutDefaults`），之后本次会话里的开合不再被覆盖。
 

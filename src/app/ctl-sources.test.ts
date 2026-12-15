@@ -6,6 +6,7 @@ import { createCtlNotificationSource } from "../modules/notifications/source";
 import { createCtlFactSource } from "../access";
 import { createCtlSystemSource } from "../modules/system/source";
 import { createCtlFactorySource } from "../modules/identity/factory";
+import { createCtlServicesSource } from "../modules/services/source";
 
 type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { message: string; code?: string } };
 
@@ -33,6 +34,65 @@ describe("出厂模板提示的 CTL 实现", () => {
     await source.dismiss("d9");
     expect(calls.find((c) => c.op === "policy.factory.dismiss")).toMatchObject({ body: { digest: "d9" }, confirm: "click:policy.factory.dismiss" });
     for (state of ["dismissed", "adopted"]) expect(await source.show()).toBeNull();
+  });
+});
+
+describe("服务的 CTL 实现", () => {
+  const info = {
+    name: "web", kind: "app", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-web.service" } }, installed: true, revision: 3, run_as: "web", privileged: false, phase: "running",
+    native: { systemd: { load_state: "loaded", active_state: "active", sub_state: "running", unit_file_state: "enabled", main_pid: 42, can_reload: false } },
+    capabilities: { ops: { start: { ok: false, reason: "the service is running" }, stop: { ok: true } }, read: { logs: { ok: true }, stats: { ok: false, reason: "no counters" } } },
+    desired: { state: "running", enabled: true, policy: "auto" }, ports: null, depends_on: null,
+  };
+  it("ServiceInfo：能力描述符与原生报告照契约映射；缺相位当 unknown，没有能力描述符就是 null", async () => {
+    const { transport } = transportWith(() => ({ result: { services: [info, { ...info, name: "lost", phase: undefined, native: undefined, capabilities: undefined, reason: "daemon unreachable" }] } }));
+    const [web, lost] = await createCtlServicesSource(transport).list();
+    expect(web).toMatchObject({ ref: { kind: "systemd", unit: "airctl-web.service" }, runAs: "web", ports: [], dependsOn: [], systemd: { unitFileState: "enabled", mainPid: 42, restarts: 0, dropIns: [] } });
+    expect(web?.capabilities).toEqual({ ops: { start: { ok: false, reason: "the service is running" }, stop: { ok: true, reason: "" } }, read: { logs: { ok: true, reason: "" }, stats: { ok: false, reason: "no counters" } } });
+    expect(lost).toMatchObject({ phase: "unknown", reason: "daemon unreachable", capabilities: null, systemd: null });
+  });
+  it("日志带 tail / since / cursor；生命周期动作是 service.<动作>，带确认头", async () => {
+    const { transport, calls } = transportWith((op) => (op === "service.logs" ? { result: { lines: [{ at: 1, text: "x" }], cursor: "c2", cut: true } } : { result: { op_id: "o", message: "ok" } }), { "service.restart": "click" });
+    const source = createCtlServicesSource(transport);
+    expect(await source.logs("web", { cursor: "c1" })).toEqual({ lines: [{ at: 1, text: "x" }], cursor: "c2", cut: true });
+    await source.logs("web", { tail: 500 });
+    await source.act("web", "restart");
+    expect(calls.map((c) => [c.op, c.body])).toEqual([
+      ["service.logs", { name: "web", tail: 0, since: 0, cursor: "c1" }],
+      ["service.logs", { name: "web", tail: 500, since: 0, cursor: "" }],
+      ["service.restart", { name: "web" }],
+    ]);
+    expect(calls[2]?.confirm).toBe("click:service.restart");
+  });
+  it("收养：预览是 dry run 不带摘要，正式请求带回预览摘要", async () => {
+    const spec = { name: "grafana", kind: "app", description: "看板", runtime: { kind: "systemd", systemd: { unit: { name: "grafana-server.service" } } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
+    const { transport, calls } = transportWith((_op, body) => ({ result: { ...(body.dry_run ? {} : { op_id: "op-9" }), message: "m", preview: "p1", spec } }), { "service.adopt": "click" });
+    const source = createCtlServicesSource(transport);
+    const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "" }, name: "grafana", kind: "app" };
+    const preview = await source.previewAdopt(req);
+    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service" } });
+    expect((await source.adopt(req, preview.preview)).opId).toBe("op-9");
+    expect(calls.map((c) => c.body)).toEqual([
+      { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", kind: "app", dry_run: true, preview: "" },
+      { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", kind: "app", dry_run: false, preview: "p1" },
+    ]);
+  });
+  it("运行时探测读 runtime.list；启动运行时是 runtime.start，带确认头", async () => {
+    const { transport, calls } = transportWith((op) => (op === "runtime.list" ? { result: { runtimes: { systemd: { state: "ready", endpoint: "system bus" }, docker: { state: "not_installed", reason: "no socket" } } } } : { result: { op_id: "o", message: "docker started" } }), { "runtime.start": "click" });
+    const source = createCtlServicesSource(transport);
+    expect(await source.runtimes()).toEqual({ systemd: { state: "ready", version: "", endpoint: "system bus", reason: "" }, docker: { state: "not_installed", version: "", endpoint: "", reason: "no socket" } });
+    await source.startRuntime("docker");
+    expect(calls[1]).toMatchObject({ op: "runtime.start", body: { runtime: "docker" }, confirm: "click:runtime.start" });
+  });
+  it("容器服务：ref.docker 与 native.docker 映射成容器名、镜像、端口、挂载", async () => {
+    const info = {
+      name: "grafana", kind: "app", origin: "registered", runtime: "docker", ref: { kind: "docker", docker: { name: "grafana", id: "3f2a" } }, installed: true, revision: 1, run_as: "", privileged: false, phase: "running", reason: "",
+      native: { docker: { id: "3f2a", name: "grafana", status: "running", exit_code: 0, oom_killed: false, restart_count: 2, restart: "always", image: "grafana/grafana:11", image_id: "sha256:ab", started_at: "2026-12-15T08:00:00Z", ports: [{ container_port: 3000, proto: "tcp", host_ip: "", host_port: 3001 }], mounts: null, networks: ["bridge"], labels: null } },
+      capabilities: { ops: { start: { ok: false, reason: "observed" } }, read: {} }, ports: [], depends_on: null, target: "", note: "",
+    };
+    const { transport } = transportWith(() => ({ result: { services: [info] } }));
+    const [c] = await createCtlServicesSource(transport).list();
+    expect(c).toMatchObject({ ref: { kind: "docker", unit: "", container: "grafana", containerId: "3f2a" }, systemd: null, docker: { health: "", restartCount: 2, image: "grafana/grafana:11", ports: [{ containerPort: 3000, proto: "tcp", hostIp: "", hostPort: 3001 }], mounts: [], labels: {} } });
   });
 });
 

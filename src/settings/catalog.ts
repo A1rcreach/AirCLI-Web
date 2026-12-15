@@ -4,7 +4,9 @@
  */
 export const SETTING_KEYS = [
   "ui.theme", "ui.density", "ui.font_scale", "ui.motion", "ui.locale", "ui.time_zone", "ui.time_format", "ui.time_relative",
+  "ui.byte_unit",
   "ui.confirm_method", "ui.confirm_hold_ms", "ui.shortcuts_go_to", "ui.tooltip_delay_ms", "ui.toast_duration_ms", "ui.sidebar_collapsed", "ui.inspector_open",
+  "service.list_width", "service.logs_tail", "service.logs_timestamps", "service.logs_wrap",
   "audit.columns", "audit.default_range", "cert.columns", "identity.columns", "gateway.columns",
   "plugin.risk_detail", "plugin.notify_events",
   "identity.oidc.rotation_grace_seconds", "identity.login.max_failures", "identity.login.lock_seconds",

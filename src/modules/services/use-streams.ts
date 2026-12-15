@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LOG_FOLLOW_MS, STATS_POLL_MS, STATS_WINDOW_MS, type TimedSample } from "./model";
+import type { LogLine, LogQuery, ServicesSource } from "./source";
+
+/** 跟随时内存里最多留的日志行：更早的丢掉（要看更早的换时间范围重读） */
+export const LOG_BUFFER = 5000;
+
+interface StatsState {
+  key: string;
+  samples: TimedSample[];
+  error: unknown;
+}
+
+/**
+ * 资源采样：每 STATS_POLL_MS 读一次 service.stats，最近 STATS_WINDOW_MS 的样本只留在内存（不落盘、离开页面即丢）。
+ * enabled 为 false（能力描述符说不支持）时不发请求；窗口不可见时跳过这一拍。
+ */
+export function useStatsStream(source: ServicesSource, name: string, enabled: boolean): { samples: readonly TimedSample[]; error: unknown } {
+  const [state, setState] = useState<StatsState>({ key: "", samples: [], error: null });
+  useEffect(() => {
+    if (!enabled) return;
+    const ctl = new AbortController();
+    let busy = false;
+    const pull = () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      source.stats(name, ctl.signal).then(
+        (sample) => {
+          busy = false;
+          if (ctl.signal.aborted) return;
+          const now = Date.now();
+          setState((prev) => ({ key: name, error: null, samples: [...(prev.key === name ? prev.samples : []), { sample, receivedAt: now }].filter((s) => now - s.receivedAt <= STATS_WINDOW_MS) }));
+        },
+        (error: unknown) => {
+          busy = false;
+          if (!ctl.signal.aborted) setState((prev) => ({ key: name, samples: prev.key === name ? prev.samples : [], error }));
+        },
+      );
+    };
+    pull();
+    const id = setInterval(pull, STATS_POLL_MS);
+    return () => {
+      ctl.abort();
+      clearInterval(id);
+    };
+  }, [source, name, enabled]);
+  return state.key === name ? state : { samples: [], error: null };
+}
+
+interface LogState {
+  key: string;
+  lines: LogLine[];
+  cursor: string;
+  cut: boolean;
+  error: unknown;
+  /** 跟随读到的新行累计（滚动不在底部时提示“N 条新”） */
+  arrived: number;
+  done: boolean;
+}
+
+/**
+ * 日志：先按 query 读一页（最后 tail 行，或 since 之后），之后 follow 时每 LOG_FOLLOW_MS 带游标读新行接在后面。
+ * 游标由后端给（service.logs 的 cursor），前端不解析它；内存里最多留 LOG_BUFFER 行。
+ */
+export function useLogStream(source: ServicesSource, name: string, query: LogQuery, follow: boolean) {
+  const key = name + "|" + (query.since ? "since:" + query.since : "tail:" + (query.tail ?? 0));
+  const [tick, setTick] = useState(0);
+  const [state, setState] = useState<LogState>({ key: "", lines: [], cursor: "", cut: false, error: null, arrived: 0, done: false });
+  const cursor = useRef<{ key: string; value: string }>({ key: "", value: "" });
+  const q = useRef(query);
+  useEffect(() => {
+    q.current = query;
+  });
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    source.logs(name, q.current, ctl.signal).then(
+      (chunk) => {
+        if (ctl.signal.aborted) return;
+        cursor.current = { key, value: chunk.cursor };
+        setState({ key, lines: chunk.lines.slice(-LOG_BUFFER), cursor: chunk.cursor, cut: chunk.cut, error: null, arrived: 0, done: true });
+      },
+      (error: unknown) => {
+        if (!ctl.signal.aborted) setState({ key, lines: [], cursor: "", cut: false, error, arrived: 0, done: true });
+      },
+    );
+    return () => ctl.abort();
+  }, [source, name, key, tick]);
+
+  const ready = state.key === key && state.done;
+  useEffect(() => {
+    if (!follow || !ready) return;
+    const ctl = new AbortController();
+    let busy = false;
+    const id = setInterval(() => {
+      const from = cursor.current;
+      if (busy || document.hidden || from.key !== key || !from.value) return;
+      busy = true;
+      source.logs(name, { cursor: from.value }, ctl.signal).then(
+        (chunk) => {
+          busy = false;
+          if (ctl.signal.aborted || cursor.current.key !== key) return;
+          cursor.current = { key, value: chunk.cursor || from.value };
+          if (chunk.lines.length === 0) return;
+          setState((prev) => (prev.key !== key ? prev : { ...prev, lines: [...prev.lines, ...chunk.lines].slice(-LOG_BUFFER), cursor: cursor.current.value, cut: prev.cut || chunk.cut, error: null, arrived: prev.arrived + chunk.lines.length }));
+        },
+        (error: unknown) => {
+          busy = false;
+          if (!ctl.signal.aborted) setState((prev) => (prev.key !== key ? prev : { ...prev, error }));
+        },
+      );
+    }, LOG_FOLLOW_MS);
+    return () => {
+      ctl.abort();
+      clearInterval(id);
+    };
+  }, [source, name, key, follow, ready]);
+
+  const reload = useCallback(() => setTick((n) => n + 1), []);
+  const current = state.key === key ? state : null;
+  return {
+    loading: !current?.done,
+    lines: current?.lines ?? [],
+    cut: current?.cut ?? false,
+    error: current?.error ?? null,
+    arrived: current?.arrived ?? 0,
+    reload,
+  };
+}

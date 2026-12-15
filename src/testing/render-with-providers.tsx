@@ -27,6 +27,8 @@ import type { OverviewSource } from "../modules/overview/source";
 import { createTestOverviewSource } from "../modules/overview/testing";
 import type { GatewaySource } from "../modules/sites/source";
 import { createTestGatewaySource } from "../modules/sites/testing";
+import type { ServicesSource } from "../modules/services/source";
+import { createTestServicesSource } from "../modules/services/testing";
 import { MODULES } from "../modules/registry";
 
 export interface TestSources {
@@ -43,6 +45,7 @@ export interface TestSources {
   systemSource?: SystemSource;
   overviewSource?: OverviewSource;
   gatewaySource?: GatewaySource;
+  servicesSource?: ServicesSource;
 }
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
@@ -75,6 +78,7 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         system: sources.systemSource ?? createTestSystemSource(),
         overview: sources.overviewSource ?? createTestOverviewSource(),
         gateway: sources.gatewaySource ?? createTestGatewaySource(),
+        services: sources.servicesSource ?? createTestServicesSource(),
       }}
     >
       {routed}

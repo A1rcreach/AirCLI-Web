@@ -10,15 +10,15 @@
 
 | 分组 | 页面 | 路由 | 读权限（决定导航项是否可读的 op） | 页面用到的 op |
 | --- | --- | --- | --- | --- |
-| 运行 | 总览 | /overview | `system.health` | `system.health`、`cert.list`、`monitor.findings`、`audit.authz.list`、`notify.count`、`gateway.status`（服务卡等 S1） |
-| 运行 | 服务 | /services（含收养向导 /services/adopt） | `service.list` | `service.list/show/status/logs/unit`、`service.start/stop/restart/enable/disable/uninstall` |
+| 运行 | 总览 | /overview | `system.health` | `system.health`、`cert.list`、`monitor.findings`、`audit.authz.list`、`notify.count`、`gateway.status`、`service.list` |
+| 运行 | 服务 | /services（含收养向导 /services/adopt） | `service.list` | `service.list/show/logs/stats/candidates/unit`、`service.start/stop/restart/reload/enable/disable`、`service.adopt` |
 | 接入 | 网关和站点 | /sites | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply`（网关是 CTL 子进程，没有安装、重启、卸载 op） |
 | 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.link.list/revoke`（远程 CLI 证书 `cert.remote.*` 在身份 › 令牌） |
 | 安全 | 身份和角色 | /identity | `identity.account.list` | `identity.account.*`、`policy.show`、`policy.role.*`、`policy.explain`、`identity.oidc.client.*`、`identity.oidc.key.*` |
 | 安全 | 审计 | /audit | `audit.authz.list` | `audit.authz.list/verify`、`audit.exec.list/verify` |
 | 观测 | 通知 | /notifications | `notify.list` | `notify.list/count/read/unread/read_all` |
 | 观测 | 监控 | /monitoring | `monitor.items` | `monitor.items/findings/scan/check` |
-| 系统 | 运行时 | /runtimes（→ /runtimes/systemd）、/runtimes/$kind | 随后端 S1 定 | 运行时状态（四态）与引导、`runtime.start` |
+| 系统 | 运行时 | /runtimes（→ /runtimes/systemd）、/runtimes/$kind | 概况里已有运行时卡片（`runtime.list` + `runtime.start`），独立页还没做 | 运行时状态（四态）与引导、`runtime.start` |
 | 系统 | 插件 | /plugins（详情 ?plugin=&tab=） | `plugin.list` | `plugin.list/show/install/discard/disable/enable/remove`、`plugin.permission.approve/deny/revoke` |
 | 系统 | 设置（个人与系统配置项） | /settings/$category | —（所有账号可进；系统类别按授权禁用） | `setting.catalog/show/set/reset`、`setting.system.show/set`、`setting.policy.set/clear` |
 | 系统 | 系统信息 | /system | `system.config.show` | 同左 |
@@ -34,14 +34,11 @@
 /_shell                                 无路径布局：AppShell 外框只渲染一次，业务路由都在主区 Outlet 里
   /overview
   /services                             服务统一列表：systemd / Docker / K8s 一张表（?q &phase[] &runtime[] &group &sort &dir）
-    /services/adopt                     收养向导（?source=unit|container|workload|process &ref &step）
-    /services/$name                     详情布局：固定头部（相位、运行时标签、来源、通用操作）
-      /services/$name/overview          默认标签
-      /services/$name/logs              （?tail &since &instance &ts &follow &q）
-      /services/$name/metrics
-      /services/$name/events            事件与审计（?from &to）
-      /services/$name/settings
-      /services/$name/x/$panel          运行时特有标签（$panel 如 systemd.unit、docker.image、kube.pods；?instance）
+    /services/adopt                     收养向导（?source=unit &ref &target &step=unit|service|preview；后端现在只有 unit 来源）
+    /services/$name                     详情布局：固定头部（相位、运行时标签、来源、通用操作）；默认标签是概览
+      /services/$name/logs              （?since=<unix>：深链的起点）
+      /services/$name/metrics           资源
+      /services/$name/x/$panel          运行时特有标签（现在只有 systemd.unit；以后 docker.image、kube.pods）
   /runtimes                             → /runtimes/systemd；运行时四态与引导（不是配置项，不进 /settings）
     /runtimes/$kind                     systemd | docker | kube
   /identity                             → /identity/accounts
@@ -79,7 +76,7 @@
 | 详情里的标签页 | 子路由，每个标签一个路径 | `/services/nginx/logs`、`/services/web/x/docker.image` |
 | 向导、对话框 | 列表布局下的子路由，步骤在搜索参数里；后退键回上一步，关闭回列表 | `/services/adopt?source=container&ref=web&step=2` |
 
-- 服务管理：`/services` 布局渲染两栏，左栏是列表 ScrollRegion（restorationId `services.list`），右栏是 Outlet；`$name` 布局在右栏渲染固定头部和 sticky 标签条，标签内容是独立的 ScrollRegion（`services.tab`）。宽度 < 1280 时右栏改为详情面板抽屉，路由不变。只有已安装的运行时出现在 `runtime[]` 过滤和分组里；通用标签（概览、日志、监控、事件与审计、设置）所有运行时都有，运行时特有标签排在后面，由后端描述符决定。
+- 服务管理：`/services` 布局用 SplitView 渲染两栏，左栏是列表（头部固定，行在 ScrollRegion `services.list` 里），右栏是 Outlet；`$name` 布局在右栏渲染固定头部和标签条，标签内容各自滚动（`services.tab`，日志区自己是一个滚动区）。宽度 < 1280 时只显示一栏：没选中显示列表，选中了显示详情（头部有“返回服务列表”），路由不变；不进详情面板，因为日志和资源需要整块宽度。`runtime[]` 过滤只在探测到装了两种以上运行时时显示（见“服务”节的运行时类别）；通用标签是概览、日志、资源，运行时特有标签排在后面（systemd 的 Unit）。
 - 切换选中项或标签时，列表因为布局路由不重挂而保持滚动位置；标签内容区导航后回顶，后退时按历史恢复；日志区不参与自动恢复，跟随模式由日志组件自己管理。
 - 运行时设置：`/runtimes` 列出全部运行时及状态；未安装的显示官方安装文档链接，不提供安装按钮；已停止的提供“启动”（按住确认）。
 - 身份认证与授权：账号、角色、令牌各是“列表 + 详情子路由”；角色版本和差异用 `?version`、`?diff`，回滚、重置的差异预览也由这两个参数驱动。
@@ -104,15 +101,25 @@
   - 通知：收件箱的未读数与最新一条（与顶栏铃铛同一份状态）。
   - 最近的请求（`audit.authz.list` 读最近 100 条记录，按请求配对，显示 8 个；详情链接带 `range=all`）：时间、账号、操作、结果，点进审计详情。
 - 网关：进程相位、代次、沙箱与站点数（`gateway.status`，每 10 秒重读）；退避中写下次重试，沙箱不可用写原因，CTL 没配置网关时写明；点进 /sites。
-- 服务（等后端 S1）还没有数据源，卡片写明在等哪个批次。进入总览需要 `system.health`。
-- 快捷操作暂不做：常用操作都是服务操作，等 S1 之后和服务卡一起设计。
+- 服务（`service.list`，每 5 秒重读）：运行中 / 全部 / 需要处理（失败、降级、状态不明）的数量，列出前三个需要处理的服务；点进 /services。进入总览需要 `system.health`。
+- 快捷操作暂不做：服务操作在服务详情里，有能力描述符和资源级权限，总览不重复。
 - 视觉：唯一使用 hero 光晕 + 航迹线的业务页。
 
 ### 服务
-- 列表：名称、类型（收编的原生服务 / 内置服务）、运行状态、开机启用、unit 来源；按状态、类型过滤。
-- 详情：unit 来源（厂商原件 + `服务名.service.d/50-airctl.conf`，或带 `# airctl base unit` 标记的底座 unit）；drop-in 内容与差异；最近日志（独立滚动、等宽）。
-- 内置服务：CTL 服务（`web.ctl_unit`，默认 airctl.service），重启走“先回执再重启”，界面提示控制台会短暂断开，并说明重启 CTL 会打断所有站点的在途连接（网关是 CTL 的子进程）。网关没有自己的 unit，不出现在服务列表里，状态只在“网关和站点”页显示。
-- 操作：启动 / 停止 / 重启 = 普通写（点击 + 气泡）；卸载收编 = 高危（按住确认），对话框里有“按厂商配置重启一次”的勾选框，默认不勾。
+数据都来自后端 S1（2e5b127）与 S2（9f619d3，Docker 只读运行时）的 CTL op：`runtime.list`（运行时探测）、`runtime.start`、`service.list`（每 5 秒重读）、`service.show`（详情，每 5 秒重读）、`service.logs`、`service.stats`、`service.candidates`、`service.adopt`、`service.unit` 与六个生命周期写 op。实现位置：`src/modules/services/`。
+- 列表（左栏）：相位圆点、名字、unit（容器显示镜像）、运行时标签、开机启动；已安装的服务期望运行却停着或失败（或期望停止却在跑）时标“偏离期望”。头部有相位分布条、搜索（名字、unit、类型）、相位筛选（只列出现的相位，带数量），都在地址里（`?q &phase`）；要处理的排在上面。宽度存 `service.list_width`，分隔条拖动或方向键调。
+- 概况（没选中服务时的右栏）：相位环、需要处理的服务（带后端原因）、运行时卡片（`runtime.list` 的探测状态、版本、端点、原因和服务数；停着的给管理员“启动”，`runtime.start`、点击确认）、可收养的 unit 数和未登记的容器数（有 `service.candidates` 权限才显示；容器不走收养，提示用 `airctl service register --container` 登记）。
+- 详情头部：运行时、来源（airctl 管理 / 已收养 / 仅登记）、类型、特权、未安装、只观测（能力描述符里所有动作都不支持时）；名字与相位、systemd 的 active/sub 状态或容器的 status/health、unit 名或容器名与短 ID、相位原因；systemd 显示主进程、重启次数、端口、运行身份、开机启动，容器显示镜像、重启次数、端口映射、重启策略、启动时间。问不到运行时（没有能力描述符）时显示一条警示，全部操作不可用。
+- 操作（启动、停止、重启、重载、开机启动 / 取消开机启动）：能不能点只看能力描述符（`capabilities.ops`，后端已按相位收紧，不能时显示后端原因）和权限快照（`service.<动作>` 按服务名做资源级判定，确认档来自快照，现为点击），决定 30，不另做约束层。开机启动按 unit 文件状态只显示该做的那个，状态说不清（static 等）时两个都显示。
+- 概览标签：期望与实际（运行、开机启动逐项对照）、实时资源（CPU、内存迷你趋势）、运行状态（systemd 或 Docker 的原生报告）、规格（说明、类型、来源、端口、依赖、修订、例外审批、产物摘要、是否落后于契约）、unit 来源（unit 文件、drop-in 清单、用户与组、工作目录、启动命令）。
+- 日志标签：工具条固定（最后 100 / 500 / 1000 / 2000 行或最近 10 分钟 / 1 小时 / 4 小时 / 1 天、正则搜索、时间、折行、跟随、刷新），日志区独立滚动、等宽。第一页按 `service.logs_tail` 读最后 N 行或某个时刻之后；跟随时每秒带后端给的游标读新行（`logs.follow` 能力允许时），内存最多留 5000 行；滚到上面时不再贴底，浮出“回到最新（N 条新）”；后端截断（2000 行或 1 MiB）时写明。时间、折行、默认行数都是用户设置。
+- 资源标签：每 2 秒一次 `service.stats`，最近 5 分钟只在内存里（切标签页不丢，离开服务就丢）；CPU 按相邻两次累计时间之差算（一个核 = 100%），内存带上限环，任务数，磁盘与网络速率；运行时不记的计数（-1）写“不记录”；能力描述符说不支持时写后端原因。
+- Unit 标签（systemd，`/services/$name/x/systemd.unit`）：airctl 写在 unit 上的 drop-in 原文（`service.unit`，只有管理员能读，没有权限时写原因）。
+- 收养向导（`/services/adopt`，对话框，头和底部按钮固定、中间滚动）：选 unit（`service.candidates` 里来源是 unit 的；`service.adopt` 只接受 unit，容器候选不列；blocked 的灰掉并写原因）→ 选接手的服务（只能选已创建、未安装的 airctl 服务，名字和类型取自它；没有时说明先用 `airctl service create` 创建）→ 预览（`service.adopt` dry run，显示后端消息、契约与预览摘要）→ 用户点“确认收养”并在气泡里再确认，才带着预览摘要发正式请求。没有自动收养；预览之后对象有变化时后端拒绝，要重新预览；刷新页面后预览不保留，要重新预览。
+- 运行时类别：来自 `runtime.list`（public-read，每次现探测，四态 not_installed / stopped / unreachable / ready）。not_installed 的运行时整类不出现：没有运行时卡片、没有运行时过滤项；只剩一种运行时时不显示运行时过滤。已经登记的服务不因运行时没装而藏起来，它的相位和原因照常显示。
+- Docker（S2）：容器只观测，能力描述符里六个动作都不支持、原因是后端给的那句；按钮照常出现、不可点、写原因，日志和资源按 `capabilities.read`（停着的容器没有资源采样）。概览多一块“容器”：镜像与镜像 ID、端口映射、网络、挂载（类型、来源 → 目标、rw/ro）、标签。开机启动对照行只在 systemd 或期望里写了开机启动时显示。
+- 网关没有自己的 unit，不出现在服务列表里，状态只在“网关和站点”页显示。
+- 还没做：内置服务（CTL 自己，`service.builtin.list`，重启要“先回执再重启”并提示会打断所有站点的在途连接）、卸载（`service.uninstall`）、事件与审计标签、服务设置标签。
 
 ### 网关和站点
 - 网关是 CTL 服务的子进程（Caddy，在 Landlock 沙箱里运行），没有自己的 unit、账号和组；80/443 由 airctl-http.socket / airctl-https.socket 交给 CTL，再原样传给子进程。页面不提供安装、重启、卸载网关的操作。

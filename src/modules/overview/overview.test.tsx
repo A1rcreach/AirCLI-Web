@@ -7,13 +7,15 @@ import { createTestMonitorSource, finding } from "../monitoring/testing";
 import { createTestAuditSource, decision } from "../audit/testing";
 import { createTestGatewaySource, gatewayStatus, gatewaySite } from "../sites/testing";
 import { createTestOverviewSource } from "./testing";
+import { createTestServicesSource, service } from "../services/testing";
 
 const now = () => Math.floor(Date.now() / 1000);
 
 describe("总览", () => {
-  it("每张卡读自己的数据源；没有权限的卡写原因；服务卡写明在等哪个批次", async () => {
+  it("每张卡读自己的数据源；没有权限的卡写原因", async () => {
     await renderRoute("/overview", {
-      accessSource: createTestFactSource({ ops: { "system.health": verdict(true), "gateway.status": verdict(true), "cert.list": verdict(true), "monitor.findings": verdict(false, "read", "none", "class-admin-only"), "audit.authz.list": verdict(true) } }),
+      accessSource: createTestFactSource({ ops: { "system.health": verdict(true), "gateway.status": verdict(true), "cert.list": verdict(true), "monitor.findings": verdict(false, "read", "none", "class-admin-only"), "audit.authz.list": verdict(true), "service.list": verdict(true) } }),
+      servicesSource: createTestServicesSource({ services: [service({ name: "web" }), service({ name: "worker", phase: "failed" })] }),
       overviewSource: createTestOverviewSource({ operations: 42, failed: 2, unfinished: 1, auditRecords: 42, auditChain: "broken at seq 9" }),
       certSource: createTestCertSource([siteCert({ name: "api", notAfter: now() + 3 * 86400 }), siteCert({ name: "web", notAfter: now() + 90 * 86400 })]),
       monitorSource: createTestMonitorSource({ findings: [finding({})] }),
@@ -29,8 +31,10 @@ describe("总览", () => {
     expect(monitor.textContent).toMatch(/只有管理员/);
     const audit = screen.getByRole("region", { name: "最近的请求" });
     expect(await within(audit).findByText("service.restart")).toBeTruthy();
-    expect(screen.getByText("等后端 S1")).toBeTruthy();
-    expect(screen.queryByText("等后端 G-2")).toBeNull();
+    const services = screen.getByRole("region", { name: "服务" });
+    expect(await within(services).findByText("worker")).toBeTruthy();
+    expect(within(services).getByText("需要处理")).toBeTruthy();
+    expect(screen.queryByText(/等后端/)).toBeNull();
     const gateway = screen.getByRole("region", { name: "网关" });
     expect(await within(gateway).findByText("#5")).toBeTruthy();
     expect(within(gateway).getByText("运行中")).toBeTruthy();

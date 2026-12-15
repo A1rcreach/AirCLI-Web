@@ -22,10 +22,12 @@ import { useGatewaySource } from "../sites/gateway-source-context";
 import { PhaseBadge } from "../sites/labels";
 import { STATUS_POLL_MS, sandboxAbi } from "../sites/model";
 import { useOverviewSource } from "./overview-source-context";
+import { useServicesSource } from "../services/services-source-context";
+import { PhaseText } from "../services/labels";
+import { LIST_POLL_MS, phaseCounts } from "../services/model";
 
 /**
  * /overview：一屏看全局。每张卡只读自己模块的真实数据源，没有权限的卡写明原因而不是隐藏；
- * 服务（等后端 S1）还没有数据源，卡片写明在等哪个批次。
  */
 export function OverviewPage() {
   const { t } = useI18n();
@@ -56,7 +58,9 @@ export function OverviewPage() {
           <Gated op="gateway.status" title={t("overview.gateway")} icon={<Globe aria-hidden className="size-4" />} to="/sites">
             <GatewayTile />
           </Gated>
-          <Waiting title={t("module.services")} icon={<Boxes aria-hidden className="size-4" />} batch="S1" text={t("overview.services.waits")} />
+          <Gated op="service.list" title={t("module.services")} icon={<Boxes aria-hidden className="size-4" />} to="/services">
+            <ServicesTile />
+          </Gated>
         </div>
       </div>
     </PageScaffold>
@@ -264,19 +268,41 @@ function RecentAudit() {
   );
 }
 
-/** 还没有数据源的卡：写明在等哪个后端批次 */
-function Waiting({ title, icon, batch, text }: { title: string; icon: ReactNode; batch: string; text: string }) {
+/** 服务：运行中 / 全部，失败、降级、状态不明的列出前几个 */
+function ServicesTile() {
   const { t } = useI18n();
+  const source = useServicesSource();
+  const services = useResource((signal) => source.list(signal), [source]);
+  usePoll(services.reload, LIST_POLL_MS);
   return (
-    <section aria-label={title} className="flex flex-col gap-2 rounded-lg border border-dashed border-line-strong p-4">
-      <span className="flex items-center justify-between gap-2 text-sm font-medium text-fg-secondary">
-        <span className="flex items-center gap-2">
-          <span className="text-fg-tertiary">{icon}</span>
-          {title}
-        </span>
-        <Badge tone="neutral">{t("overview.waits", { batch })}</Badge>
-      </span>
-      <p className="text-xs text-fg-tertiary">{text}</p>
-    </section>
+    <Loaded resource={services}>
+      {(all) => {
+        const counts = phaseCounts(all);
+        const attention = all.filter((s) => s.phase === "failed" || s.phase === "degraded" || s.phase === "unknown");
+        return (
+          <div className="flex flex-1 flex-col justify-between gap-3">
+            <div className="flex gap-6">
+              <Metric value={counts.get("running") ?? 0} tone="text-state-success" label={t("overview.services.running")} />
+              <Metric value={all.length} label={t("overview.services.total")} />
+              <Metric value={attention.length} tone={attention.length ? "text-state-danger" : undefined} label={t("overview.services.attention")} />
+            </div>
+            {attention.length ? (
+              <ul className="flex flex-col gap-1">
+                {attention.slice(0, 3).map((s) => (
+                  <li key={s.name}>
+                    <AppLink to="/services/$name" params={{ name: s.name }} className="flex items-center justify-between gap-2 rounded-sm text-xs hover:bg-hover">
+                      <span className="truncate font-mono text-fg-secondary">{s.name}</span>
+                      <PhaseText phase={s.phase} />
+                    </AppLink>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-fg-tertiary">{all.length ? t("overview.services.allGood") : t("services.empty")}</p>
+            )}
+          </div>
+        );
+      }}
+    </Loaded>
   );
 }

@@ -13,6 +13,7 @@ import { createCtlOverviewSource, type OverviewSource } from "../modules/overvie
 import { createCtlGatewaySource, type GatewaySource } from "../modules/sites/source";
 import { createCtlSessionSource, type SessionSource } from "../session";
 import { createCtlNotificationSource, type NotificationSource } from "../modules/notifications/source";
+import { createCtlServicesSource, type ServicesSource } from "../modules/services/source";
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个 CTL 传输层。 */
 export interface AppSources {
@@ -29,6 +30,7 @@ export interface AppSources {
   system: SystemSource;
   overview: OverviewSource;
   gateway: GatewaySource;
+  services: ServicesSource;
 }
 
 export function createCtlSources(): AppSources {
@@ -51,5 +53,6 @@ export function createCtlSources(): AppSources {
     system: createCtlSystemSource(transport),
     overview: createCtlOverviewSource(transport),
     gateway: createCtlGatewaySource(transport),
+    services: createCtlServicesSource(transport),
   };
 }
