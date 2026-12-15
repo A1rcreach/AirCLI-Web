@@ -16,17 +16,17 @@ import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useIdentitySource } from "./identity-source-context";
-import type { TokenKind } from "./model";
-import { RemoteState } from "./TokensView";
+import type { CredentialKind } from "./model";
+import { RemoteState } from "./CredentialsView";
 import type { OidcClient, OidcKey, RemoteCert } from "./source";
 
-/** /identity/tokens/$kind/$id：三类凭据的详情（没有单条 show op，取列表里的那一条）。删除客户端、吊销远程证书是高危写。 */
-export function TokenDetail({ kind, id }: { kind: TokenKind; id: string }) {
+/** /identity/credentials/$kind/$id：三类凭据的详情（没有单条 show op，取列表里的那一条）。删除客户端、吊销远程证书是高危写。 */
+export function CredentialDetail({ kind, id }: { kind: CredentialKind; id: string }) {
   const { t } = useI18n();
   const source = useIdentitySource();
   const list = useListDetail(id);
   const { navigate } = useNavigation();
-  const close = useCallback(() => void navigate({ to: "/identity/tokens", search: kind === "client" ? {} : { kind } }), [navigate, kind]);
+  const close = useCallback(() => void navigate({ to: "/identity/credentials", search: kind === "client" ? {} : { kind } }), [navigate, kind]);
   const item = useResource(async (signal): Promise<OidcClient | OidcKey | RemoteCert | undefined> => {
     if (kind === "client") return (await source.clients(signal)).find((c) => c.id === id);
     if (kind === "key") return (await source.keys(signal)).find((k) => k.id === id);
@@ -43,7 +43,7 @@ export function TokenDetail({ kind, id }: { kind: TokenKind; id: string }) {
       <ResourceView resource={item}>
         {(x) =>
           !x ? (
-            <p className="text-sm text-fg-tertiary">{t("identity.tokenGone", { id })}</p>
+            <p className="text-sm text-fg-tertiary">{t("identity.credentialGone", { id })}</p>
           ) : kind === "client" ? (
             <ClientBody c={x as OidcClient} onDone={(ok) => after(ok, true)} />
           ) : kind === "key" ? (
@@ -70,7 +70,7 @@ function ClientBody({ c, onDone }: { c: OidcClient; onDone: (ok: boolean) => voi
       <Fields
         items={[
           [t("identity.client.alg"), c.signAlg, { mono: true }],
-          [t("identity.client.account"), c.account ? <AppLink key="a" to="/identity/accounts/$user" params={{ user: c.account }} className="font-mono hover:underline">{c.account}</AppLink> : t("identity.client.noAccount")],
+          [t("identity.client.account"), c.account ? <AppLink key="a" to="/identity/accounts/$account" params={{ user: c.account }} className="font-mono hover:underline">{c.account}</AppLink> : t("identity.client.noAccount")],
           [t("identity.client.redirects"), c.redirectUris.length ? <ul key="r" className="flex flex-col gap-0.5 font-mono text-xs">{c.redirectUris.map((u) => <li key={u} className="break-all">{u}</li>)}</ul> : "—"],
           [t("identity.col.created"), (c.createdBy ? c.createdBy + " · " : "") + format.dateTime(c.createdAt)],
           ...(c.note ? [[t("identity.create.note"), c.note] as const] : []),
@@ -78,7 +78,7 @@ function ClientBody({ c, onDone }: { c: OidcClient; onDone: (ok: boolean) => voi
       />
       <p className="text-xs text-fg-tertiary">{t(c.public ? "identity.client.publicHint" : "identity.client.secretHint")}</p>
       <div className="border-t border-line-subtle pt-4">
-        <ActionButton op="identity.oidc.client.delete" variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("identity.client.deleteQuestion", { id: c.id })} onRun={() => void run(() => source.deleteClient(c.id), t("identity.client.deleted", { id: c.id })).then(onDone)}>
+        <ActionButton op="identity.oidc.client.delete" subject={c.id} variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("identity.client.deleteQuestion", { id: c.id })} onRun={() => void run(() => source.deleteClient(c.id), t("identity.client.deleted", { id: c.id })).then(onDone)}>
           {t("identity.client.delete")}
         </ActionButton>
       </div>
@@ -148,7 +148,7 @@ function RemoteBody({ c, onDone }: { c: RemoteCert; onDone: (ok: boolean) => voi
                 {t("identity.remote.revoke")}
               </Button>
             ) : (
-              <ActionButton op="cert.remote.revoke" variant="danger" icon={<Ban aria-hidden className="size-3.5" />} question={t("identity.remote.revokeQuestion", { name: c.name })} onRun={() => void run(() => source.revokeRemote(c.name, reason.trim()), t("identity.remote.revokedDone", { name: c.name })).then(onDone)}>
+              <ActionButton op="cert.remote_cli.revoke" subject={c.name} variant="danger" icon={<Ban aria-hidden className="size-3.5" />} question={t("identity.remote.revokeQuestion", { name: c.name })} onRun={() => void run(() => source.revokeRemote(c.name, reason.trim()), t("identity.remote.revokedDone", { name: c.name })).then(onDone)}>
                 {t("identity.remote.revoke")}
               </ActionButton>
             )}

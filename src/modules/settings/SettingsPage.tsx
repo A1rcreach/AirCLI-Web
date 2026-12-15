@@ -18,5 +18,5 @@ export function SettingsPage({ category, search }: { category: string; search: S
       ),
     },
   ];
-  return <SettingsPanel category={category} scope={search.scope === "system" ? "system" : "user"} pages={pages} />;
+  return <SettingsPanel category={category} scope={search.scope === "system" ? "system" : "account"} pages={pages} />;
 }

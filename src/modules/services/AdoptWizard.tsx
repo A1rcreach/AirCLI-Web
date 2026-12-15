@@ -31,7 +31,8 @@ import { useServicesSource } from "./services-source-context";
  * 不会自动收养：预览和确认是两次明确的点击，预览之后对象有变化时后端拒绝（要重新预览）。
  */
 export function AdoptWizard({ search }: { search: AdoptSearch }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { navigate } = useNavigation();
   const a = useAvailability("service.candidates");
   const close = () => void navigate({ to: "/services" });
@@ -41,7 +42,7 @@ export function AdoptWizard({ search }: { search: AdoptSearch }) {
         <WizardBody search={search} onClose={close} />
       ) : (
         <DialogContent title={t("services.adopt.title")} width="lg" footer={<Button onClick={close}>{t("common.close")}</Button>}>
-          {a.state === "unavailable" ? describeCause(a.cause, t) : <Skeleton className="h-10 w-full" />}
+          {a.state === "unavailable" ? describeCause(a.cause, i18n) : <Skeleton className="h-10 w-full" />}
         </DialogContent>
       )}
     </Dialog>
@@ -49,7 +50,8 @@ export function AdoptWizard({ search }: { search: AdoptSearch }) {
 }
 
 function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => void }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useServicesSource();
   const { navigate } = useNavigation();
   const run = useRunAction();
@@ -194,7 +196,8 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
 }
 
 function Stepper({ step }: { step: AdoptStep }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const at = ADOPT_STEPS.indexOf(step);
   return (
     <ol aria-label={t("services.adopt.steps")} className="flex items-center gap-2">
@@ -240,7 +243,8 @@ function Choice({ selected, disabled, onClick, children }: { selected: boolean; 
 
 /** 第一步：选对象。unit、容器、进程分组（只有出现的来源才有组），blocked 的灰掉并写后端给的原因 */
 function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?: readonly Candidate[]; error: unknown; retry: () => void; search: AdoptSearch; onPick: (c: Candidate) => void }) {
-  const { t, locale } = useI18n();
+  const i18n = useI18n();
+  const { t, locale } = i18n;
   const [q, setQ] = useState("");
   if (error && !candidates) return <ErrorCallout error={error} onRetry={retry} />;
   if (!candidates) return <Skeleton className="h-40 w-full" />;
@@ -296,7 +300,8 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
 
 /** 进程候选一行：PID、命令、用户、已运行多久、子进程数与端口，工作目录一行，cgroup 一行（它在哪个会话或 scope 里） */
 function ProcessRow({ p, locale }: { p: ProcessInfo; locale: Locale }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   return (
     <span className="min-w-0 flex-1">
       <span className="flex items-baseline gap-2">
@@ -313,7 +318,8 @@ function ProcessRow({ p, locale }: { p: ProcessInfo; locale: Locale }) {
 }
 
 function ServiceStep({ services, unit, selected, onPick, error }: { services?: readonly Service[]; unit: string; selected?: string; onPick: (s: Service) => void; error: unknown }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   if (!services) return <Skeleton className="h-40 w-full" />;
   const targets = adoptTargets(services);
   return (
@@ -360,7 +366,8 @@ function Note({ children }: { children: ReactNode }) {
  * 容器：名字默认取容器名，同名的 docker 服务已在时就是换绑到重建后的新容器。进程：名字默认取程序文件名，是已创建未安装的 managed 服务时交给它。
  */
 function NamingStep({ intro, loaded, name, kind, kindLocked, problem, onName, onKind, error, children }: { intro: string; loaded: boolean; name: string; kind: string; kindLocked: boolean; problem: string | null; onName: (v: string) => void; onKind: (v: string) => void; error: unknown; children?: ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const id = useId();
   if (!loaded) return <Skeleton className="h-40 w-full" />;
   return (
@@ -406,7 +413,8 @@ function NamingStep({ intro, loaded, name, kind, kindLocked, problem, onName, on
 
 /** 进程的环境变量：只列名字，开关就是“带进服务契约”；值前端从来拿不到 */
 function EnvPicker({ names, selected, onChange }: { names: readonly string[]; selected: readonly string[]; onChange: (next: string[]) => void }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   if (!names.length) return <p className="text-xs text-fg-tertiary">{t("services.adopt.envNone")}</p>;
   return (
     <fieldset className="flex flex-col gap-2">
@@ -423,7 +431,8 @@ function EnvPicker({ names, selected, onChange }: { names: readonly string[]; se
 
 /** 后端的计划步骤，按它回答的顺序；每步是一个意图名，认得的写成人话，不认得的原样显示 */
 function PlanSteps({ request, result }: { request: AdoptRequest; result: AdoptResult }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const vars = { pid: result.process?.pid ?? 0, n: result.process?.tree.length ?? 0, name: request.name };
   return (
     <section aria-label={t("services.adopt.plan")} className="flex flex-col gap-2">
@@ -443,7 +452,8 @@ function PlanSteps({ request, result }: { request: AdoptRequest; result: AdoptRe
 }
 
 function PreviewStep({ request, result }: { request: AdoptRequest; result: AdoptResult }) {
-  const { t, locale } = useI18n();
+  const i18n = useI18n();
+  const { t, locale } = i18n;
   const d = result.spec.desired;
   const container = request.source === "container";
   const wl = result.spec.workload;

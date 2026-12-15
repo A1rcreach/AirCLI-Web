@@ -11,14 +11,15 @@ import { useServicesSource } from "./services-source-context";
  * 厂商原件不在这里：它的路径和 drop-in 清单在概览里（native.systemd）。
  */
 export function UnitPanel() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { detail } = useServiceDetail();
   const a = useAvailability("service.unit");
   return (
     <ScrollRegion label={t("services.tab.unit")} restorationId="services.tab">
       <div className="p-6">
         {a.state === "unavailable" ? (
-          <p className="text-sm text-fg-tertiary">{describeCause(a.cause, t)}</p>
+          <p className="text-sm text-fg-tertiary">{describeCause(a.cause, i18n)}</p>
         ) : a.state === "pending" ? null : (
           <UnitText name={detail.info.name} />
         )}
@@ -28,7 +29,8 @@ export function UnitPanel() {
 }
 
 function UnitText({ name }: { name: string }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useServicesSource();
   const unit = useResource((signal) => source.unit(name, signal), [source, name]);
   return (

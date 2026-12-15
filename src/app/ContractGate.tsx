@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FileWarning, LoaderCircle, RefreshCw, Unplug } from "lucide-react";
-import type { ContractGuard, ContractState } from "../ctl";
+import type { ContractGuard, ContractState } from "../control";
 import { buttonClassName } from "../components/base/button-styles";
 import { detectLocale, isLocale, translate, type Locale, type MessageKey } from "../i18n/locale";
 import { readSettingsCache } from "../settings";
@@ -18,8 +18,8 @@ function standaloneLook(): { theme: ThemeName; locale: Locale } {
 
 /**
  * 契约门：整个应用的最外层（在设置、权限这些会发 op 的 Provider 外面）。
- * 打开页面先 GET /api/contract 核对指纹，一致才渲染应用；不一致整页说明“网页和 CTL 版本不一致”并只给“刷新”，一个 op 都不发。
- * 用着用着被 CTL 以契约不一致拒绝时，应用保持原样但不可操作（inert），上面盖一层同样的说明。连不上时说明原因并可重试。
+ * 打开页面先 GET /api/contract 核对指纹，一致才渲染应用；不一致整页说明“网页和控制服务版本不一致”并只给“刷新”，一个 op 都不发。
+ * 用着用着被控制服务以契约不一致拒绝时，应用保持原样但不可操作（inert），上面盖一层同样的说明。连不上时说明原因并可重试。
  * 这里在 I18nProvider 外面，文案直接按语言取（打开时按浏览器语言；用着时按页面当前语言）。
  */
 export function ContractGate({ guard, locale, theme, children }: { guard: ContractGuard; locale?: Locale; theme?: ThemeName; children: ReactNode }) {

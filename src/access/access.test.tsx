@@ -4,8 +4,8 @@ import { join, relative } from "node:path";
 import { evaluate } from "./model";
 import { AccessStore } from "./store";
 import { createTestFactSource, verdict } from "./testing";
-import { createCtlTransport, CtlError } from "../ctl";
-import { createCtlFactSource } from "./ctl-source";
+import { createControlTransport, ControlError } from "../control";
+import { createControlFactSource } from "./control-source";
 
 const ctx = { online: true, webReadOnly: false };
 
@@ -23,8 +23,8 @@ describe("evaluate 判定顺序", () => {
     expect(evaluate(verdict(true, "self_service"), { ...ctx, online: false })).toEqual({ state: "unavailable", cause: { kind: "offline" } });
   });
   it("策略拒绝带原因码；允许时带确认档位", () => {
-    expect(evaluate(verdict(false, "read", "none", "class-admin-only"), ctx)).toEqual({ state: "unavailable", cause: { kind: "policy", code: "class-admin-only" } });
-    expect(evaluate(verdict(true, "write", "hold"), ctx)).toEqual({ state: "available", confirm: "hold", effect: "write" });
+    expect(evaluate(verdict(false, "read", "none", "admin-required"), ctx)).toEqual({ state: "unavailable", cause: { kind: "policy", code: "admin-required" } });
+    expect(evaluate(verdict(true, "write", "critical"), ctx)).toEqual({ state: "available", confirm: "critical", effect: "write" });
     expect(evaluate(undefined, ctx).state).toBe("pending");
   });
 });
@@ -36,23 +36,23 @@ describe("AccessStore", () => {
     expect(store.availability({ op: "service.list" }).state).toBe("pending");
     await store.refresh();
     expect(store.availability({ op: "service.list" }).state).toBe("available");
-    expect(store.availability({ op: "nope" })).toEqual({ state: "unavailable", cause: { kind: "policy", code: "unknown-op" } });
+    expect(store.availability({ op: "host_user.list" })).toEqual({ state: "unavailable", cause: { kind: "policy", code: "unknown-op" } });
     source.replace({ revision: 2, ops: new Map([["service.list", verdict(false)]]) });
     source.emit({ revision: 2, online: true });
     await vi.waitFor(() => expect(store.availability({ op: "service.list" }).state).toBe("unavailable"));
   });
-  it("资源级裁决走 policy.check 并缓存", async () => {
-    const source = createTestFactSource({ ops: { "service.restart@nginx.service": verdict(true, "write", "click") } });
+  it("资源级裁决走 access.check 并缓存", async () => {
+    const source = createTestFactSource({ ops: { "service.restart@nginx.service": verdict(true, "write", "standard") } });
     const store = new AccessStore(source);
     await store.refresh();
     expect(store.availability({ op: "service.restart", resource: "nginx.service" }).state).toBe("pending");
-    await vi.waitFor(() => expect(store.availability({ op: "service.restart", resource: "nginx.service" })).toEqual({ state: "available", confirm: "click", effect: "write" }));
+    await vi.waitFor(() => expect(store.availability({ op: "service.restart", resource: "nginx.service" })).toEqual({ state: "available", confirm: "standard", effect: "write" }));
     store.availability({ op: "service.restart", resource: "nginx.service" });
     expect(source.checks).toHaveLength(1);
   });
-  it("同一轮里要的资源级裁决合成一次 policy.check，超过 200 条分批", async () => {
+  it("同一轮里要的资源级裁决合成一次 access.check，超过 200 条分批", async () => {
     const ops: Record<string, ReturnType<typeof verdict>> = {};
-    for (let i = 0; i < 450; i++) ops["service.restart@u" + i] = verdict(true, "write", "click");
+    for (let i = 0; i < 450; i++) ops["service.restart@u" + i] = verdict(true, "write", "standard");
     const source = createTestFactSource({ ops });
     const store = new AccessStore(source);
     await store.refresh();
@@ -62,41 +62,41 @@ describe("AccessStore", () => {
     expect(store.availability({ op: "service.restart", resource: "u0" }).state).toBe("available");
   });
   it("断开连接只影响写", async () => {
-    const source = createTestFactSource({ ops: { a: verdict(true, "read"), b: verdict(true, "write") } });
+    const source = createTestFactSource({ ops: { "service.list": verdict(true, "read"), "service.restart": verdict(true, "write") } });
     const store = new AccessStore(source);
     await store.refresh();
     source.emit({ revision: null, online: false });
-    expect(store.availability({ op: "a" }).state).toBe("available");
-    expect(store.availability({ op: "b" }).state).toBe("unavailable");
+    expect(store.availability({ op: "service.list" }).state).toBe("available");
+    expect(store.availability({ op: "service.restart" }).state).toBe("unavailable");
   });
 });
 
-describe("CTL 传输与事实来源", () => {
+describe("控制服务的传输与事实来源", () => {
   it("请求头、确认令牌、信封与修订号广播", async () => {
     const calls: [string, RequestInit][] = [];
     const fetchImpl = (async (url: string, init: RequestInit) => {
       calls.push([url, init]);
       return new Response(JSON.stringify({ result: { authz_revision: 7, subject: { account: "zhu", roles: ["member"] }, web_read_only: true, ops: { "service.list": { allow: true, effect: "read", confirm: "none" } } }, authz_revision: 7 }), { status: 200 });
     }) as unknown as typeof fetch;
-    const transport = createCtlTransport({ fetchImpl, confirmTier: (op) => (op === "service.restart" ? "hold" : "none") });
+    const transport = createControlTransport({ fetchImpl, confirmTier: (op) => (op === "service.restart" ? "critical" : "none") });
     const seen: (number | null)[] = [];
     transport.onResponse((m) => seen.push(m.authzRevision));
-    const snap = await createCtlFactSource(transport).snapshot();
-    expect(calls[0]?.[0]).toBe("/api/op/policy.capabilities");
+    const snap = await createControlFactSource(transport).snapshot();
+    expect(calls[0]?.[0]).toBe("/api/op/access.capabilities");
     expect((calls[0]?.[1].headers as Record<string, string>)["X-AirCreach-Request"]).toBe("1");
     expect(snap.revision).toBe(7);
     expect(snap.webReadOnly).toBe(true);
     expect(seen).toEqual([7]);
     await transport.call("service.restart", {});
-    expect((calls[1]?.[1].headers as Record<string, string>)["X-AirCreach-Confirm"]).toBe("hold:service.restart");
+    expect((calls[1]?.[1].headers as Record<string, string>)["X-AirCreach-Confirm"]).toBe("critical:service.restart");
   });
-  it("错误体转成 CtlError，网络错误视为离线", async () => {
-    const t1 = createCtlTransport({ fetchImpl: (async () => new Response(JSON.stringify({ error: { message: "denied", request_id: "r1" } }), { status: 403 })) as unknown as typeof fetch });
-    await expect(t1.call("x")).rejects.toMatchObject({ status: 403, message: "denied", requestId: "r1" });
-    const t2 = createCtlTransport({ fetchImpl: (async () => { throw new TypeError("network"); }) as unknown as typeof fetch });
-    const err = await t2.call("x").catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(CtlError);
-    expect((err as CtlError).offline).toBe(true);
+  it("错误体转成 ControlError，网络错误视为离线", async () => {
+    const t1 = createControlTransport({ fetchImpl: (async () => new Response(JSON.stringify({ error: { message: "denied", request_id: "r1" } }), { status: 403 })) as unknown as typeof fetch });
+    await expect(t1.call("system.status")).rejects.toMatchObject({ status: 403, message: "denied", requestId: "r1" });
+    const t2 = createControlTransport({ fetchImpl: (async () => { throw new TypeError("network"); }) as unknown as typeof fetch });
+    const err = await t2.call("system.status").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ControlError);
+    expect((err as ControlError).offline).toBe(true);
   });
 });
 
@@ -112,7 +112,7 @@ describe("架构", () => {
     expect(bad.map((f) => relative(src, f))).toEqual([]);
   });
   it("只有传输层直接请求 /api/（op 与会话入口）", () => {
-    const bad = runtime.filter((f) => !relative(src, f).startsWith("ctl/")).filter((f) => /["'`]\/api\//.test(readFileSync(f, "utf8")));
+    const bad = runtime.filter((f) => !relative(src, f).startsWith("control/")).filter((f) => /["'`]\/api\//.test(readFileSync(f, "utf8")));
     expect(bad.map((f) => relative(src, f))).toEqual([]);
   });
 });

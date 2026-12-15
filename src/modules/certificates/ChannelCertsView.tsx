@@ -15,45 +15,47 @@ import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink } from "../../routing";
 import { useCertSource } from "./cert-source-context";
-import { currentLinkCert, linkCertState, pemBlocks, pemFingerprint, type LinkCertState } from "./model";
-import { RevokeLinkDialog } from "./RevokeLinkDialog";
-import type { LinkCert } from "./source";
+import { currentChannelCert, channelCertState, pemBlocks, pemFingerprint, type ChannelCertState } from "./model";
+import { RevokeChannelCertDialog } from "./RevokeChannelCertDialog";
+import type { ChannelCert } from "./source";
 
-const STATE: Record<LinkCertState, { tone: BadgeTone; key: MessageKey }> = {
-  current: { tone: "success", key: "cert.link.state.current" },
-  superseded: { tone: "neutral", key: "cert.link.state.superseded" },
-  revoked: { tone: "danger", key: "cert.link.state.revoked" },
+const STATE: Record<ChannelCertState, { tone: BadgeTone; key: MessageKey }> = {
+  current: { tone: "success", key: "cert.channel.state.current" },
+  superseded: { tone: "neutral", key: "cert.channel.state.superseded" },
+  revoked: { tone: "danger", key: "cert.channel.state.revoked" },
   expired: { tone: "warning", key: "cert.expired" },
 };
 
 /**
- * /certificates?view=link：守护进程链路 CA 与 CTL 链路证书（cert.link.list，admin-only）。
- * 吊销当前证书（cert.link.revoke）会在同一步换发下一张，确认档按后端声明。远程 CLI 证书在身份 › 令牌。
+ * /certificates?view=channel：主机代理内部通道 CA 与控制服务内部通道证书（cert.channel.list，admin-only）。
+ * 吊销当前证书（cert.channel.revoke）会在同一步换发下一张，确认档按后端声明。远程命令行 证书在身份 › 令牌。
  */
-export function LinkCertsView() {
-  const { t } = useI18n();
-  const a = useAvailability("cert.link.list");
+export function ChannelCertsView() {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const a = useAvailability("cert.channel.list");
   if (a.state === "pending") return <Skeleton className="h-24 w-full" />;
-  if (a.state === "unavailable") return <p className="rounded-lg border border-dashed border-line-strong p-4 text-sm text-fg-tertiary">{t("cert.link.unavailable", { reason: describeCause(a.cause, t) })}</p>;
-  return <LinkCertsBody />;
+  if (a.state === "unavailable") return <p className="rounded-lg border border-dashed border-line-strong p-4 text-sm text-fg-tertiary">{t("cert.channel.unavailable", { reason: describeCause(a.cause, i18n) })}</p>;
+  return <ChannelCertsBody />;
 }
 
-function LinkCertsBody() {
-  const { t, format } = useI18n();
+function ChannelCertsBody() {
+  const i18n = useI18n();
+  const { t, format } = i18n;
   const source = useCertSource();
   const now = useNow();
-  const certs = useResource((signal) => source.links(signal), [source]);
-  const [revoking, setRevoking] = useState<LinkCert | null>(null);
-  const revoke = useAvailability("cert.link.revoke");
-  const revokeReason = revoke.state === "unavailable" ? describeCause(revoke.cause, t) : undefined;
+  const certs = useResource((signal) => source.listChannelCerts(signal), [source]);
+  const [revoking, setRevoking] = useState<ChannelCert | null>(null);
+  const revoke = useAvailability("cert.channel.revoke");
+  const revokeReason = revoke.state === "unavailable" ? describeCause(revoke.cause, i18n) : undefined;
   return (
     <ResourceView resource={certs}>
       {(all) => {
-        const current = currentLinkCert(all);
+        const current = currentChannelCert(all);
         const rows = [...all].reverse();
-        const columns: Column<LinkCert>[] = [
-          { key: "gen", header: t("cert.link.col.generation"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{"#" + c.generation}</span>, className: "w-20" },
-          { key: "serial", header: t("cert.link.col.serial"), cell: (c) => <HashText value={c.serial} size={20} /> },
+        const columns: Column<ChannelCert>[] = [
+          { key: "gen", header: t("cert.channel.col.generation"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{"#" + c.generation}</span>, className: "w-20" },
+          { key: "serial", header: t("cert.channel.col.serial"), cell: (c) => <HashText value={c.serial} size={20} /> },
           {
             key: "until",
             header: t("cert.col.notAfter"),
@@ -69,7 +71,7 @@ function LinkCertsBody() {
             key: "state",
             header: t("cert.col.status"),
             cell: (c) => {
-              const s = STATE[linkCertState(c, current, now)];
+              const s = STATE[channelCertState(c, current, now)];
               return (
                 <span className="flex flex-col gap-0.5">
                   <Badge tone={s.tone} dot>
@@ -84,31 +86,31 @@ function LinkCertsBody() {
         return (
           <div className="flex flex-col gap-5">
             <CaCard current={current ?? all.at(-1)} />
-            <section aria-label={t("cert.link.title")} className="flex flex-col gap-3">
+            <section aria-label={t("cert.channel.title")} className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-medium text-fg-secondary">{t("cert.link.title")}</h2>
-                  <p className="max-w-3xl text-xs text-fg-tertiary">{t("cert.link.desc")}</p>
+                  <h2 className="text-sm font-medium text-fg-secondary">{t("cert.channel.title")}</h2>
+                  <p className="max-w-3xl text-xs text-fg-tertiary">{t("cert.channel.desc")}</p>
                 </div>
                 <div className="flex gap-2">
                   <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
                     {t("common.refresh")}
                   </Button>
-                  <Button variant="danger" icon={<Ban aria-hidden className="size-3.5" />} unavailableReason={revokeReason ?? (current ? undefined : t("cert.link.noCurrent"))} onClick={() => current && setRevoking(current)}>
-                    {t("cert.link.revoke")}
+                  <Button variant="danger" icon={<Ban aria-hidden className="size-3.5" />} unavailableReason={revokeReason ?? (current ? undefined : t("cert.channel.noCurrent"))} onClick={() => current && setRevoking(current)}>
+                    {t("cert.channel.revoke")}
                   </Button>
                 </div>
               </div>
-              <DataTable label={t("cert.link.table")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={current?.serial ?? null} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} empty={t("cert.link.empty")} />
+              <DataTable label={t("cert.channel.table")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={current?.serial ?? null} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} empty={t("cert.channel.empty")} />
               <p className="text-xs text-fg-tertiary">
-                {t("cert.link.remoteNote")}{" "}
-                <AppLink to="/identity/tokens" search={{ kind: "remote" }} className="text-accent-fg hover:underline">
-                  {t("cert.link.remoteLink")}
+                {t("cert.channel.remoteNote")}{" "}
+                <AppLink to="/identity/credentials" search={{ kind: "remote" }} className="text-accent-fg hover:underline">
+                  {t("cert.channel.remoteLink")}
                 </AppLink>
               </p>
             </section>
             {revoking ? (
-              <RevokeLinkDialog
+              <RevokeChannelCertDialog
                 cert={revoking}
                 onClose={() => setRevoking(null)}
                 onDone={() => {
@@ -124,9 +126,10 @@ function LinkCertsBody() {
   );
 }
 
-/** 链路 CA：没有单独的 op，CA 证书就是每张链路证书 PEM 里的第二张；指纹在浏览器里算。 */
-function CaCard({ current }: { current: LinkCert | undefined }) {
-  const { t } = useI18n();
+/** 内部通道 CA：没有单独的 op，CA 证书就是每张内部通道证书 PEM 里的第二张；指纹在浏览器里算。 */
+function CaCard({ current }: { current: ChannelCert | undefined }) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const ca = current ? pemBlocks(current.certificate)[1] : undefined;
   const fp = useResource((): Promise<string | null> => (ca ? pemFingerprint(ca) : Promise.resolve(null)), [ca]);
   const [copied, setCopied] = useState(false);

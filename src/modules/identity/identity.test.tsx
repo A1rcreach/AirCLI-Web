@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestSettingSource } from "../../settings/testing";
 import { createTestFactSource, verdict } from "../../access/testing";
-import { accountState, diffRules, factoryState, filterAccounts, parseAccountSearch, parseRoleSearch, parseTokenSearch } from "./model";
+import { accountState, diffRules, templateState, filterAccounts, parseAccountSearch, parseRoleSearch, parseCredentialSearch } from "./model";
 import { account, createTestIdentitySource, roleVersion, rule } from "./testing";
 import { createTestSessionSource, signInSession } from "../../session/testing";
 
@@ -13,28 +13,28 @@ const ADMIN_OPS = Object.fromEntries(
     ["identity.account.list", verdict(true)],
     ["identity.account.role.add", verdict(true, "write")],
     ["identity.account.disable", verdict(true, "write")],
-    ["policy.show", verdict(true)],
-    ["policy.role.rollback", verdict(true, "write")],
-    ["policy.role.reset", verdict(true, "write")],
-    ["cert.remote.revoke", verdict(true, "write")],
+    ["access.show", verdict(true)],
+    ["access.role.rollback", verdict(true, "write")],
+    ["access.role.reset", verdict(true, "write")],
+    ["cert.remote_cli.revoke", verdict(true, "write")],
   ] as const,
 );
 
 function identity() {
   const status = rule(["service.status", "service.logs"]);
-  const factory = [status, rule(["notify.list"])];
+  const template = [status, rule(["notify.list"])];
   return createTestIdentitySource({
-    accounts: [account({ name: "zhu", roles: ["admin"], host: "zhu", hostUid: 1000, totp: true }), account({ name: "li", roles: ["user"], note: "值班" }), account({ name: "wang", roles: [], password: false })],
+    accounts: [account({ name: "zhu", roles: ["admin"], host: "zhu", hostUid: 1000, totp: true }), account({ name: "li", roles: ["member"], note: "值班" }), account({ name: "wang", roles: [], password: false })],
     roles: [
       { name: "admin", builtin: true, note: "everything", version: 0, createdBy: "", createdAt: 0 },
-      { name: "user", builtin: true, note: "default", version: 3, createdBy: "airctl", createdAt: 0 },
+      { name: "member", builtin: true, note: "default", version: 3, createdBy: "airctl", createdAt: 0 },
       { name: "deployer", builtin: false, note: "", version: 1, createdBy: "zhu", createdAt: 0 },
     ],
     versions: {
-      user: [
-        roleVersion({ version: 1, rules: factory, digest: "F1", source: "factory", factoryDigest: "F1" }),
-        roleVersion({ version: 2, rules: [...factory, rule(["service.restart"], ["web"])], digest: "E2", source: "edit", factoryDigest: "F1" }),
-        roleVersion({ version: 3, rules: [status, rule(["service.restart"], ["web"])], digest: "E3", source: "edit", factoryDigest: "F1" }),
+      member: [
+        roleVersion({ version: 1, rules: template, digest: "F1", source: "managed", templateDigest: "F1" }),
+        roleVersion({ version: 2, rules: [...template, rule(["service.restart"], ["web"])], digest: "E2", source: "edit", templateDigest: "F1" }),
+        roleVersion({ version: 3, rules: [status, rule(["service.restart"], ["web"])], digest: "E3", source: "edit", templateDigest: "F1" }),
       ],
       deployer: [roleVersion({ role: "deployer", version: 1, rules: [rule(["service.*"], [], ["docker"])], digest: "D1" })],
     },
@@ -47,9 +47,9 @@ describe("身份模型", () => {
     expect(accountState(account({ disabled: true, lockedUntil: 99 }), 10)).toBe("disabled");
     expect(accountState(account({ lockedUntil: 99 }), 10)).toBe("locked");
     expect(accountState(account({ password: false }), 10)).toBe("no-password");
-    const all = [account({ name: "b", roles: ["user"] }), account({ name: "a", roles: ["admin"], note: "Ops" })];
+    const all = [account({ name: "b", roles: ["member"] }), account({ name: "a", roles: ["admin"], note: "Ops" })];
     expect(filterAccounts(all, {}).map((a) => a.name)).toEqual(["a", "b"]);
-    expect(filterAccounts(all, { role: "user" }).map((a) => a.name)).toEqual(["b"]);
+    expect(filterAccounts(all, { role: "member" }).map((a) => a.name)).toEqual(["b"]);
     expect(filterAccounts(all, { q: "ops" }).map((a) => a.name)).toEqual(["a"]);
   });
   it("规则差异按整条规则比较，操作名另算增减；列表顺序不影响", () => {
@@ -59,19 +59,19 @@ describe("身份模型", () => {
     expect(d.removed.map((r) => r.ops)).toEqual([["c"]]);
     expect([d.opsAdded, d.opsRemoved]).toEqual([["d"], ["c"]]);
   });
-  it("出厂值取最近一次出厂或重置的版本", () => {
-    const h = [roleVersion({ version: 1, digest: "F1", source: "factory", factoryDigest: "F1" }), roleVersion({ version: 2, digest: "F1", source: "reset", factoryDigest: "F1" }), roleVersion({ version: 3, digest: "X", factoryDigest: "F2" })];
+  it("预置模板的值取最近一次预置或重置的版本", () => {
+    const h = [roleVersion({ version: 1, digest: "F1", source: "managed", templateDigest: "F1" }), roleVersion({ version: 2, digest: "F1", source: "reset", templateDigest: "F1" }), roleVersion({ version: 3, digest: "X", templateDigest: "F2" })];
     const [, reset, edited] = h;
-    expect(edited && factoryState(edited, h)).toMatchObject({ baseline: { version: 2 }, matches: false, templateChanged: true });
-    expect(reset && factoryState(reset, h)).toMatchObject({ matches: true, templateChanged: false });
-    expect(factoryState(roleVersion({ factoryDigest: "" }), h)).toBeNull();
+    expect(edited && templateState(edited, h)).toMatchObject({ baseline: { version: 2 }, matches: false, templateChanged: true });
+    expect(reset && templateState(reset, h)).toMatchObject({ matches: true, templateChanged: false });
+    expect(templateState(roleVersion({ templateDigest: "" }), h)).toBeNull();
   });
   it("地址参数", () => {
     expect(parseAccountSearch({ q: " a ", role: "" })).toEqual({ q: "a" });
     expect(parseRoleSearch({ version: "2", diff: "x" })).toEqual({ version: 2 });
-    expect(parseRoleSearch({ diff: "factory" })).toEqual({ diff: "factory" });
-    expect(parseTokenSearch({ kind: "remote" })).toEqual({ kind: "remote" });
-    expect(parseTokenSearch({ kind: "client" })).toEqual({});
+    expect(parseRoleSearch({ diff: "template" })).toEqual({ diff: "template" });
+    expect(parseCredentialSearch({ kind: "remote" })).toEqual({ kind: "remote" });
+    expect(parseCredentialSearch({ kind: "client" })).toEqual({});
   });
 });
 
@@ -95,16 +95,16 @@ describe("身份页", () => {
     expect(await screen.findAllByText("已停用")).not.toHaveLength(0);
   });
 
-  it("角色详情：与出厂值比较，回滚到旧版本", async () => {
+  it("角色详情：与预置模板的值比较，回滚到旧版本", async () => {
     const src = identity();
-    await renderRoute("/identity/roles/user?diff=factory", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
-    expect(await screen.findByText("已偏离出厂")).toBeTruthy();
+    await renderRoute("/identity/roles/member?diff=template", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    expect(await screen.findByText("已偏离预置模板")).toBeTruthy();
     expect(screen.getByText("v1 → v3：新增 1 条规则，移除 1 条")).toBeTruthy();
     expect(screen.getByText("+service.restart")).toBeTruthy();
     expect(screen.getByText("−notify.list")).toBeTruthy();
     await userEvent.click(screen.getByRole("link", { name: /v2/ }));
     await userEvent.click(await screen.findByRole("button", { name: "回滚到 v2" }));
-    await waitFor(() => expect(src.calls).toEqual(["rollback user 2 @3"]));
+    await waitFor(() => expect(src.calls).toEqual(["rollback member 2 @3"]));
     expect(await screen.findAllByText("v4")).not.toHaveLength(0);
   });
 
@@ -113,10 +113,10 @@ describe("身份页", () => {
     expect(await screen.findByText("admin 拥有全部权限，规则锁死，没有版本，不能编辑。")).toBeTruthy();
   });
 
-  it("令牌：远程证书详情与吊销；类别和地址保持一致", async () => {
+  it("凭据与集成：远程命令行客户端证书详情与吊销；类别和地址保持一致", async () => {
     const src = identity();
-    await renderRoute("/identity/tokens/remote/laptop", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
-    const table = await screen.findByRole("table", { name: "远程 CLI 证书" });
+    await renderRoute("/identity/credentials/remote/laptop", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    const table = await screen.findByRole("table", { name: "远程命令行客户端证书" });
     expect(within(table).getByText("laptop")).toBeTruthy();
     expect((await screen.findByRole("button", { name: /^吊销证书/ })).getAttribute("aria-disabled")).toBe("true");
     await userEvent.type(screen.getByLabelText("吊销理由"), "笔记本丢失");
@@ -126,8 +126,8 @@ describe("身份页", () => {
   });
 
   it("账号详情里管理别人的登录会话：只列这个账号的，结束后重读", async () => {
-    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", user: "li", via: "web", createdAt: 1_766_000_300 }), signInSession({ id: "b", user: "li", via: "cli-remote", createdAt: 1_766_000_200 }), signInSession({ id: "c", user: "zhu", current: true })]);
-    await renderRoute("/identity/accounts/li", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke": verdict(true, "write", "click") } }) });
+    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", account: "li", via: "web", createdAt: 1_766_000_300 }), signInSession({ id: "b", account: "li", via: "remote-cli", createdAt: 1_766_000_200 }), signInSession({ id: "c", account: "zhu", current: true })]);
+    await renderRoute("/identity/accounts/li", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke": verdict(true, "write", "standard") } }) });
     const list = await screen.findByRole("list", { name: "li 的登录会话" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(sessionSource.sessionCalls).toEqual(["list li"]);
@@ -138,23 +138,23 @@ describe("身份页", () => {
     await waitFor(() => expect(within(screen.getByRole("list", { name: "li 的登录会话" })).getAllByRole("listitem")).toHaveLength(1));
   });
 
-  it("账号详情的“结束全部会话”是管理员的 hold 档：输入操作名确认后结束这个账号的全部会话", async () => {
-    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", user: "li", via: "web", createdAt: 1_766_000_300 }), signInSession({ id: "b", user: "li", via: "cli-remote", createdAt: 1_766_000_200 }), signInSession({ id: "c", user: "zhu", current: true })]);
+  it("账号详情的“结束全部会话”是管理员的 hold 档：输入账号名确认后结束这个账号的全部会话", async () => {
+    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", account: "li", via: "web", createdAt: 1_766_000_300 }), signInSession({ id: "b", account: "li", via: "remote-cli", createdAt: 1_766_000_200 }), signInSession({ id: "c", account: "zhu", current: true })]);
     const settingSource = createTestSettingSource({ values: { "ui.confirm_method": "type" } });
-    await renderRoute("/identity/accounts/li", { identitySource: identity(), sessionSource, settingSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke_all": verdict(true, "write", "hold") } }) });
+    await renderRoute("/identity/accounts/li", { identitySource: identity(), sessionSource, settingSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke_all": verdict(true, "write", "critical") } }) });
     await screen.findByRole("list", { name: "li 的登录会话" });
     const button = screen.getByRole("button", { name: "结束全部会话" });
     await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
     await userEvent.click(button);
-    await userEvent.type(await screen.findByLabelText(/输入操作名以确认/), "identity.session.revoke_all{Enter}");
+    await userEvent.type(await screen.findByLabelText(/输入下面的名字以确认/), "li{Enter}");
     await waitFor(() => expect(sessionSource.sessionCalls).toContain("revoke-all li"));
     expect(await screen.findByText("没有登录会话。")).toBeTruthy();
-    expect(sessionSource.data.sessions.map((s) => s.user)).toEqual(["zhu"]);
+    expect(sessionSource.data.sessions.map((s) => s.account)).toEqual(["zhu"]);
     expect(screen.queryByRole("button", { name: "结束全部会话" })).toBeNull();
   });
 
   it("账号详情打开自己的账号：不列会话，指向设置页", async () => {
-    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "c", user: "zhu", current: true })]);
+    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "c", account: "zhu", current: true })]);
     await renderRoute("/identity/accounts/zhu", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ account: "zhu", ops: ADMIN_OPS }) });
     const link = await screen.findByRole("link", { name: "前往“我的登录会话”" });
     expect(link.getAttribute("href")).toBe("/settings/sessions");
@@ -165,7 +165,7 @@ describe("身份页", () => {
   it("身份页没有单独的会话分区", async () => {
     await renderRoute("/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     const tabs = await screen.findByRole("navigation", { name: "身份和角色分区" });
-    expect(within(tabs).getAllByRole("link").map((l) => l.textContent)).toEqual(["账号", "角色", "令牌"]);
+    expect(within(tabs).getAllByRole("link").map((l) => l.textContent)).toEqual(["账号", "角色", "凭据与集成"]);
   });
 });
 

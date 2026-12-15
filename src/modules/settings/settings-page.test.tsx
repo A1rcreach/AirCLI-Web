@@ -5,11 +5,11 @@ import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestSessionSource, signInSession } from "../../session/testing";
 
-const OPS = { "identity.session.list": verdict(true), "identity.session.revoke": verdict(true, "write", "click") };
+const OPS = { "identity.session.list": verdict(true), "identity.session.revoke": verdict(true, "write", "standard") };
 
 describe("设置页：我的登录会话", () => {
   it("“个人”组里有入口；只列自己的会话，当前会话有标记", async () => {
-    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", current: true, createdAt: 1_766_000_300 }), signInSession({ id: "b", via: "cli-remote", createdAt: 1_766_000_200 }), signInSession({ id: "c", user: "li" })]);
+    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", current: true, createdAt: 1_766_000_300 }), signInSession({ id: "b", via: "remote-cli", createdAt: 1_766_000_200 }), signInSession({ id: "c", account: "li" })]);
     await renderRoute("/settings/appearance", { sessionSource, accessSource: createTestFactSource({ ops: OPS }) });
     await userEvent.click(await screen.findByRole("link", { name: "我的登录会话" }));
     const list = await screen.findByRole("list", { name: "我的登录会话" });

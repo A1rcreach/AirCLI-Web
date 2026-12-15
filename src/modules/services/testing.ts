@@ -1,7 +1,9 @@
 import type { Action, AdoptRequest, CreateRequest, AdoptResult, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, Workload } from "./source";
-import { CtlError } from "../../ctl";
+import { ControlError } from "../../control";
 import { refName } from "./model";
 import type { PanelData } from "./source";
+import { pickOptions, type ParamFrom } from "./ext";
+import type { OpName } from "../../control";
 
 const yes: Support = { ok: true, reason: "" };
 const no = (reason: string): Support => ({ ok: false, reason });
@@ -329,12 +331,16 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
       const k = find(name).kube;
       return init.panels?.[id] ?? kubePanel(id, k) ?? (id === "docker.top" ? { kind: "table", columns: ["PID", "USER", "COMMAND"], rows: [["4242", "grafana", "/run.sh"], ["4300", "grafana", "grafana server"]] } : { kind: "logs", text: "t=1 level=info msg=started\nt=2 level=warn msg=slow", cut: false });
     },
+    async paramOptions(name: string, op: OpName, from: ParamFrom): Promise<readonly string[]> {
+      self.calls.push("options " + op + " " + name);
+      return op === "service.ext.kube.history" ? pickOptions({ revisions: REVISIONS }, from) : [];
+    },
     async candidates() {
       return self.candidatesNow;
     },
     async previewAdopt(r: AdoptRequest) {
       const observed = self.candidatesNow.find((c) => c.source === "workload" && refName(c.ref) === refName(r.ref))?.observed;
-      if (r.source === "workload" && observed) throw new CtlError(422, "workload " + refName(r.ref) + " is kept converged by " + observed + ": it can only be registered, not adopted", "AIR-UNSAFE", "req-adopt-1", null);
+      if (r.source === "workload" && observed) throw new ControlError(422, "workload " + refName(r.ref) + " is kept converged by " + observed + ": it can only be registered, not adopted", "AIR-SAFETY-CHECK", "req-adopt-1", null);
       self.calls.push("preview " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + (r.source === "unit" ? "" : " (" + r.kind + ")") + (r.env.length ? " env " + r.env.join(",") : ""));
       return answer(r, digest(r), "");
     },

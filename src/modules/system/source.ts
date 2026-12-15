@@ -1,19 +1,19 @@
-import type { CtlTransport } from "../../ctl";
+import type { ControlTransport } from "../../control";
 
-/** 系统信息：守护进程与 CTL 服务的配置文件设置、链路证书代次（system.config.show，全部只读展示）。 */
+/** 系统信息：主机代理与控制服务的配置文件设置、内部通道证书代次（system.config.show，全部只读展示）。 */
 export interface SystemInfo {
-  daemon: { root: string; socket: string; unitDir: string; ctlUnit: string; ctlUser: string };
-  ctl: {
+  agent: { root: string; socket: string; unitDir: string; controlUnit: string; controlUser: string };
+  control: {
     configured: boolean;
     sessionTtl: number;
     readOnly: boolean;
-    linkMode: string;
-    linkListen: string;
+    channelMode: string;
+    channelListen: string;
     oidcIssuer: string;
     remoteCliListen: string;
     remoteCliSessionTtl: number;
   };
-  links: readonly { link: string; generation: number }[];
+  channels: readonly { channel: string; generation: number }[];
 }
 
 export interface SystemSource {
@@ -21,29 +21,29 @@ export interface SystemSource {
 }
 
 interface Wire {
-  daemon: { root: string; socket: string; unit_dir: string; ctl_unit: string; ctl_user: string };
-  ctl: { configured: boolean; session_ttl_seconds: number; read_only: boolean; link_mode: string; link_listen: string; oidc_issuer: string; remote_cli_listen: string; remote_cli_session_ttl_seconds: number };
-  links: { link: string; current: number }[] | null;
+  agent: { root: string; socket: string; unit_dir: string; control_unit: string; control_user: string };
+  control: { configured: boolean; session_ttl_seconds: number; read_only: boolean; channel_mode: string; channel_listen: string; oidc_issuer: string; remote_cli_listen: string; remote_cli_session_ttl_seconds: number };
+  channels: { channel: string; current: number }[] | null;
 }
 
 /** system.config.show（后端 api/setting.go）：只读；运行时可改的设置不在这里，它们是 setting.* 的 system 项，只在设置面板里改。 */
-export function createCtlSystemSource(transport: CtlTransport): SystemSource {
+export function createControlSystemSource(transport: ControlTransport): SystemSource {
   return {
     async show(signal) {
       const { result: r } = await transport.call<Wire>("system.config.show", {}, { signal });
       return {
-        daemon: { root: r.daemon.root, socket: r.daemon.socket, unitDir: r.daemon.unit_dir, ctlUnit: r.daemon.ctl_unit, ctlUser: r.daemon.ctl_user },
-        ctl: {
-          configured: r.ctl.configured,
-          sessionTtl: r.ctl.session_ttl_seconds,
-          readOnly: r.ctl.read_only,
-          linkMode: r.ctl.link_mode,
-          linkListen: r.ctl.link_listen,
-          oidcIssuer: r.ctl.oidc_issuer,
-          remoteCliListen: r.ctl.remote_cli_listen,
-          remoteCliSessionTtl: r.ctl.remote_cli_session_ttl_seconds,
+        agent: { root: r.agent.root, socket: r.agent.socket, unitDir: r.agent.unit_dir, controlUnit: r.agent.control_unit, controlUser: r.agent.control_user },
+        control: {
+          configured: r.control.configured,
+          sessionTtl: r.control.session_ttl_seconds,
+          readOnly: r.control.read_only,
+          channelMode: r.control.channel_mode,
+          channelListen: r.control.channel_listen,
+          oidcIssuer: r.control.oidc_issuer,
+          remoteCliListen: r.control.remote_cli_listen,
+          remoteCliSessionTtl: r.control.remote_cli_session_ttl_seconds,
         },
-        links: (r.links ?? []).map((l) => ({ link: l.link, generation: l.current })),
+        channels: (r.channels ?? []).map((l) => ({ channel: l.channel, generation: l.current })),
       };
     },
   };

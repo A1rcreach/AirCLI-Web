@@ -61,18 +61,18 @@ export class SettingsStore {
     const desc = this.desc(key);
     if (!desc) return undefined;
     const s = this.state.snapshot;
-    return resolveSetting(desc, { user: s?.values[key], system: s?.systemValues[key], policy: s?.policies[key] });
+    return resolveSetting(desc, { account: s?.values[key], system: s?.systemValues[key], limit: s?.locks[key] });
   }
 
-  /** user 项走 setting.set（自助操作），system 项走 setting.system.set。乐观更新，失败回滚并把错误交给调用方显示。 */
+  /** account 项走 setting.set（自助操作），system 项走 setting.system.set。乐观更新，失败回滚并把错误交给调用方显示。 */
   async set(key: SettingKey, value: SettingValue): Promise<void> {
     const desc = this.desc(key);
     const before = this.state;
     if (!desc || !before.snapshot) throw new Error(`未知配置项 ${key}`);
-    const field = desc.scope === "user" ? "values" : "systemValues";
+    const field = desc.scope === "account" ? "values" : "systemValues";
     this.commit({ ...before, snapshot: { ...before.snapshot, [field]: { ...before.snapshot[field], [key]: value } } });
     try {
-      const snapshot = desc.scope === "user" ? await this.source.set(key, value) : await this.source.setSystem(key, value);
+      const snapshot = desc.scope === "account" ? await this.source.set(key, value) : await this.source.setSystem(key, value);
       this.commit({ ...this.state, status: "live", snapshot });
     } catch (error) {
       this.commit(before);

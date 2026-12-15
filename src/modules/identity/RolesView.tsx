@@ -11,12 +11,12 @@ import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { Time } from "../../components/composite/Time";
 import { useNavigation } from "../../routing";
-import { FactoryNotice } from "./FactoryNotice";
+import { TemplateNotice } from "./TemplateNotice";
 import { IdentityScaffold } from "./IdentityScaffold";
 import { useIdentitySource } from "./identity-source-context";
 import type { Role } from "./source";
 
-/** /identity/roles：角色表（policy.show）。admin 锁死（拥有一切、没有版本），user 有出厂模板，其余是自定义角色。 */
+/** /identity/roles：角色表（access.show）。admin 锁死（拥有一切、没有版本），member 有预置模板，其余是自定义角色。 */
 export function RolesView({ detail }: { detail: ReactNode }) {
   const { t } = useI18n();
   const now = useNow();
@@ -50,7 +50,7 @@ export function RolesView({ detail }: { detail: ReactNode }) {
           </Button>
         }
       >
-        <FactoryNotice placement="roles" />
+        <TemplateNotice placement="roles" />
         <p className="mb-3 text-sm text-fg-tertiary">{t("identity.roles.desc")}</p>
         <ResourceView resource={roles}>
           {(all) => (

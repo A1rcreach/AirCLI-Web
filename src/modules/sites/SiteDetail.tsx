@@ -18,7 +18,8 @@ import type { SiteSearch } from "./model";
 
 /** /sites/$name：站点详情，进详情面板。没有单独的 show op，数据来自 gateway.site.list，所以和列表一致。 */
 export function SiteDetail({ name, search }: { name: string; search: SiteSearch }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useGatewaySource();
   const page = useListDetail(name);
   const run = useRunAction();
@@ -27,7 +28,7 @@ export function SiteDetail({ name, search }: { name: string; search: SiteSearch 
   const status = useResource((signal) => source.status(signal), [source]);
   const [editing, setEditing] = useState(false);
   const edit = useAvailability("gateway.site.set");
-  const editReason = edit.state === "unavailable" ? describeCause(edit.cause, t) : undefined;
+  const editReason = edit.state === "unavailable" ? describeCause(edit.cause, i18n) : undefined;
   const close = useCallback(() => void navigate({ to: "/sites", search: { ...search } }), [navigate, search]);
   const remove = async () => {
     if (await run(() => source.deleteSite(name), t("sites.deleted", { name }))) {
@@ -74,14 +75,14 @@ export function SiteDetail({ name, search }: { name: string; search: SiteSearch 
                 </ul>
               </section>
               <p className="text-xs text-fg-tertiary">{t("sites.applyHint")}</p>
-              <AppLink to="/audit" search={{ op: "gateway.site." }} className="text-sm text-accent-fg hover:underline">
+              <AppLink to="/audit" search={{ target: "site:" + name }} className="text-sm text-accent-fg hover:underline">
                 {t("sites.auditLink")}
               </AppLink>
               <div className="flex gap-2 border-t border-line-subtle pt-4">
                 <Button icon={<Pencil aria-hidden className="size-3.5" />} unavailableReason={editReason} onClick={() => setEditing(true)}>
                   {t("sites.edit")}
                 </Button>
-                <ActionButton op="gateway.site.delete" variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("sites.deleteQuestion", { name })} onRun={() => void remove()}>
+                <ActionButton op="gateway.site.delete" subject={name} variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("sites.deleteQuestion", { name })} onRun={() => void remove()}>
                   {t("sites.delete")}
                 </ActionButton>
               </div>

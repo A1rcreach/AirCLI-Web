@@ -1,6 +1,6 @@
-import type { SettingDesc, SettingPolicy, SettingValue } from "./catalog";
+import type { SettingDesc, SettingLock, SettingValue } from "./catalog";
 
-export type SettingOrigin = "policy" | "floor" | "user" | "system" | "default";
+export type SettingOrigin = "lock" | "floor" | "account" | "system" | "default";
 
 export interface Resolved {
   value: SettingValue;
@@ -14,17 +14,17 @@ export interface Resolved {
 }
 
 /**
- * 取值顺序（纯函数）：user 项为管理员策略（锁定值，或下限）> 用户值 > 默认值；system 项为系统值 > 默认值。
+ * 取值顺序（纯函数）：account 项为管理员锁定（锁定值，或下限）> 用户值 > 默认值；system 项为系统值 > 默认值。
  * 用户值低于下限时按下限生效，但不改写用户存的值（取消下限后恢复）。
  */
-export function resolveSetting(desc: SettingDesc, input: { user?: SettingValue; system?: SettingValue; policy?: SettingPolicy }): Resolved {
+export function resolveSetting(desc: SettingDesc, input: { account?: SettingValue; system?: SettingValue; limit?: SettingLock }): Resolved {
   if (desc.scope === "system") {
     return input.system !== undefined ? { value: input.system, origin: "system", locked: false } : { value: desc.default, origin: "default", locked: false };
   }
-  const policy = input.policy;
-  if (policy?.lock !== undefined && desc.lockable) return { value: policy.lock, origin: "policy", locked: true };
-  const floor = desc.floor && typeof policy?.floor === "number" ? policy.floor : undefined;
-  const base: Resolved = input.user !== undefined ? { value: input.user, origin: "user", locked: false } : { value: desc.default, origin: "default", locked: false };
+  const limit = input.limit;
+  if (limit?.lock !== undefined && desc.lockable) return { value: limit.lock, origin: "lock", locked: true };
+  const floor = desc.floor && typeof limit?.floor === "number" ? limit.floor : undefined;
+  const base: Resolved = input.account !== undefined ? { value: input.account, origin: "account", locked: false } : { value: desc.default, origin: "default", locked: false };
   if (floor !== undefined && typeof base.value === "number" && base.value < floor) {
     return { value: floor, origin: "floor", locked: false, floor, raisedFrom: base.value };
   }
@@ -32,8 +32,8 @@ export function resolveSetting(desc: SettingDesc, input: { user?: SettingValue; 
 }
 
 /** 前端的范围检查只为即时提示，最终以服务端为准。返回 undefined 表示合法。 */
-export function validateSetting(desc: SettingDesc, value: SettingValue, policy?: SettingPolicy): "type" | "range" | "floor" | "locked" | undefined {
-  if (desc.scope === "user" && desc.lockable && policy?.lock !== undefined) return "locked";
+export function validateSetting(desc: SettingDesc, value: SettingValue, limit?: SettingLock): "type" | "range" | "floor" | "locked" | undefined {
+  if (desc.scope === "account" && desc.lockable && limit?.lock !== undefined) return "locked";
   switch (desc.kind) {
     case "bool":
       return typeof value === "boolean" ? undefined : "type";
@@ -41,7 +41,7 @@ export function validateSetting(desc: SettingDesc, value: SettingValue, policy?:
       if (typeof value !== "number" || !Number.isInteger(value)) return "type";
       if ((desc.min !== undefined && value < desc.min) || (desc.max !== undefined && value > desc.max)) return "range";
       if (desc.step && desc.min !== undefined && (value - desc.min) % desc.step !== 0) return "range";
-      if (desc.floor && typeof policy?.floor === "number" && value < policy.floor) return "floor";
+      if (desc.floor && typeof limit?.floor === "number" && value < limit.floor) return "floor";
       return undefined;
     }
     case "enum":

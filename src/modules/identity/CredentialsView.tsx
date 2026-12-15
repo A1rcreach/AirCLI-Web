@@ -16,14 +16,14 @@ import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
 import { IdentityScaffold } from "./IdentityScaffold";
 import { useIdentitySource } from "./identity-source-context";
-import type { TokenKind } from "./model";
+import type { CredentialKind } from "./model";
 import { SIGN_ALGS, type OidcClient, type OidcKey, type RemoteCert } from "./source";
 
 /**
- * /identity/tokens（?kind=client|key|remote，默认 client）：OIDC 客户端、签名密钥、远程 CLI 证书。
+ * /identity/credentials（?kind=client|key|remote，默认 client）：OIDC 客户端、签名密钥、远程命令行 证书。
  * 三类都是“让别的程序以某个身份进来”的凭据，所以放在身份下；站点证书在 /certificates。
  */
-export function TokensView({ kind, detail }: { kind: TokenKind; detail: ReactNode }) {
+export function CredentialsView({ kind, detail }: { kind: CredentialKind; detail: ReactNode }) {
   const { t } = useI18n();
   const source = useIdentitySource();
   const { navigate } = useNavigation();
@@ -32,11 +32,11 @@ export function TokensView({ kind, detail }: { kind: TokenKind; detail: ReactNod
     (signal): Promise<readonly (OidcClient | OidcKey | RemoteCert)[]> => (kind === "client" ? source.clients(signal) : kind === "key" ? source.keys(signal) : source.remoteCerts(signal)),
     [source, kind],
   );
-  const open = (id: string) => void navigate({ to: "/identity/tokens/$kind/$id", params: { kind, id }, search: kind === "client" ? {} : { kind } });
+  const open = (id: string) => void navigate({ to: "/identity/credentials/$kind/$id", params: { kind, id }, search: kind === "client" ? {} : { kind } });
   return (
     <ListDetailContext.Provider value={{ reload: resource.reload, setSelected }}>
       <IdentityScaffold
-        section="tokens"
+        section="credentials"
         actions={
           <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={resource.reload}>
             {t("common.refresh")}
@@ -45,16 +45,16 @@ export function TokensView({ kind, detail }: { kind: TokenKind; detail: ReactNod
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <TabLinks
-            label={t("identity.tokens")}
+            label={t("identity.credentials")}
             tabs={[
-              { key: "client", label: t("identity.tokens.client"), to: "/identity/tokens", search: {}, current: kind === "client" },
-              { key: "key", label: t("identity.tokens.key"), to: "/identity/tokens", search: { kind: "key" }, current: kind === "key" },
-              { key: "remote", label: t("identity.tokens.remote"), to: "/identity/tokens", search: { kind: "remote" }, current: kind === "remote" },
+              { key: "client", label: t("identity.credentials.client"), to: "/identity/credentials", search: {}, current: kind === "client" },
+              { key: "key", label: t("identity.credentials.key"), to: "/identity/credentials", search: { kind: "key" }, current: kind === "key" },
+              { key: "remote", label: t("identity.credentials.remote"), to: "/identity/credentials", search: { kind: "remote" }, current: kind === "remote" },
             ]}
           />
           {kind === "key" ? <RotateButtons onDone={resource.reload} /> : null}
         </div>
-        <p className="mb-3 text-sm text-fg-tertiary">{t(("identity.tokens." + kind + ".desc") as "identity.tokens.client.desc")}</p>
+        <p className="mb-3 text-sm text-fg-tertiary">{t(("identity.credentials." + kind + ".desc") as "identity.credentials.client.desc")}</p>
         <ResourceView resource={resource}>
           {(rows) =>
             kind === "client" ? (
@@ -79,7 +79,7 @@ function RotateButtons({ onDone }: { onDone: () => void }) {
   return (
     <div className="flex flex-wrap gap-2">
       {SIGN_ALGS.map((alg) => (
-        <ActionButton key={alg} op="identity.oidc.key.rotate" icon={<KeyRound aria-hidden className="size-3.5" />} question={t("identity.key.rotateQuestion", { alg })} onRun={() => void run(() => source.rotateKey(alg), t("identity.key.rotated", { alg })).then((ok) => ok && onDone())}>
+        <ActionButton key={alg} op="identity.oidc.key.rotate" subject={alg} icon={<KeyRound aria-hidden className="size-3.5" />} question={t("identity.key.rotateQuestion", { alg })} onRun={() => void run(() => source.rotateKey(alg), t("identity.key.rotated", { alg })).then((ok) => ok && onDone())}>
           {t("identity.key.rotate", { alg })}
         </ActionButton>
       ))}
@@ -100,7 +100,7 @@ function ClientsTable({ rows, selected, onOpen }: { rows: readonly OidcClient[];
     { key: "redirects", header: t("identity.client.redirects"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.redirectUris[0] ?? "—"}{c.redirectUris.length > 1 ? " +" + (c.redirectUris.length - 1) : ""}</span> },
     { key: "created", header: t("identity.col.created"), cell: (c) => date(c.createdAt, now) },
   ];
-  return <DataTable label={t("identity.tokens.client")} columns={columns} rows={rows} rowKey={(c) => c.id} selectedKey={selected} onSelect={(c) => onOpen(c.id)} empty={t("identity.client.empty")} />;
+  return <DataTable label={t("identity.credentials.client")} columns={columns} rows={rows} rowKey={(c) => c.id} selectedKey={selected} onSelect={(c) => onOpen(c.id)} empty={t("identity.client.empty")} />;
 }
 
 function KeysTable({ rows, selected, onOpen }: { rows: readonly OidcKey[]; selected: string | null; onOpen: (id: string) => void }) {
@@ -113,7 +113,7 @@ function KeysTable({ rows, selected, onOpen }: { rows: readonly OidcKey[]; selec
     { key: "created", header: t("identity.col.created"), cell: (k) => date(k.createdAt, now) },
   ];
   const sorted = [...rows].sort((a, b) => a.alg.localeCompare(b.alg) || Number(b.current) - Number(a.current) || b.createdAt - a.createdAt);
-  return <DataTable label={t("identity.tokens.key")} columns={columns} rows={sorted} rowKey={(k) => k.id} selectedKey={selected} onSelect={(k) => onOpen(k.id)} empty={t("identity.key.empty")} />;
+  return <DataTable label={t("identity.credentials.key")} columns={columns} rows={sorted} rowKey={(k) => k.id} selectedKey={selected} onSelect={(k) => onOpen(k.id)} empty={t("identity.key.empty")} />;
 }
 
 function RemoteTable({ rows, selected, onOpen }: { rows: readonly RemoteCert[]; selected: string | null; onOpen: (id: string) => void }) {
@@ -129,7 +129,7 @@ function RemoteTable({ rows, selected, onOpen }: { rows: readonly RemoteCert[]; 
     { key: "until", header: t("cert.col.notAfter"), cell: (c) => <span className="flex flex-col"><span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span><span className="text-xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span></span> },
     { key: "state", header: t("identity.col.state"), cell: (c) => <RemoteState cert={c} now={now} /> },
   ];
-  return <DataTable label={t("identity.tokens.remote")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={selectedSerial} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} onSelect={(c) => onOpen(c.name)} empty={t("identity.remote.empty")} />;
+  return <DataTable label={t("identity.credentials.remote")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={selectedSerial} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} onSelect={(c) => onOpen(c.name)} empty={t("identity.remote.empty")} />;
 }
 
 export function RemoteState({ cert, now }: { cert: RemoteCert; now: number }) {

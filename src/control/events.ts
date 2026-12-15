@@ -1,5 +1,5 @@
 /**
- * CTL 的运行时事件推送：GET /api/events（text/event-stream），网页里 EventSource 的唯一封装（页面里不直接 new）。
+ * 控制服务的运行时事件推送：GET /api/events（text/event-stream），网页里 EventSource 的唯一封装（页面里不直接 new）。
  * 后端一条消息一个事件：id 是 seq，data 是 api.Event 的 JSON；EventSource 带不了请求头，契约指纹走 ?contract=；
  * 断线续传用 Last-Event-ID（浏览器自己重连时自动带），我们自己重建连接时用 ?since=<最后一个 seq>，后端最多补 1000 条；空闲时每 25 秒一行注释保活。
  * 流打开之前的拒绝（未登录 401、契约不一致 409……）照常是 JSON 信封，但 EventSource 看不到状态码：
@@ -9,9 +9,10 @@
 import { fingerprint as contractFingerprint } from "../contract/contract";
 
 /** api.Event：运行时事件（subject 是对象名，例如服务名；data 是 kind 自己约定的 JSON 文本） */
-export interface CtlEvent {
+export interface ControlEvent {
   seq: number;
   ts: number;
+  /** 事件出自哪一侧：agent（主机代理）或 control（控制服务） */
   source?: string;
   kind: string;
   subject: string;
@@ -23,7 +24,7 @@ export type EventStreamStatus = "connecting" | "live" | "reconnecting";
 
 export interface EventStream {
   /** 订阅事件（同一个 seq 只送一次，重连补发的重复事件会被去掉） */
-  subscribe(listener: (event: CtlEvent) => void): () => void;
+  subscribe(listener: (event: ControlEvent) => void): () => void;
   /** 连接状态；onStatus 和 status 配合 useSyncExternalStore */
   status(): EventStreamStatus;
   onStatus(listener: () => void): () => void;
@@ -38,10 +39,10 @@ export interface EventSourceLike {
   close(): void;
 }
 
-export interface CtlEventStreamOptions {
+export interface ControlEventStreamOptions {
   base?: string;
   fingerprint?: string;
-  /** 连接被拒后探一下 CTL（走 transport，会话与契约守卫据此处理 401 和 AIR-CONTRACT）；失败不影响重连 */
+  /** 连接被拒后探一下控制服务（走 transport，会话与契约守卫据此处理 401 和 AIR-CONTRACT）；失败不影响重连 */
   probe?: () => Promise<unknown>;
   open?: (url: string) => EventSourceLike;
   /** 重连的退避：第 n 次失败后等 min(initial * 2^(n-1), max) 毫秒 */
@@ -50,8 +51,8 @@ export interface CtlEventStreamOptions {
 
 const CLOSED = 2;
 
-export function createCtlEventStream({ base = "", fingerprint = contractFingerprint, probe, open = (url) => new EventSource(url), backoff = { initialMs: 1000, maxMs: 30_000 } }: CtlEventStreamOptions = {}): EventStream {
-  const listeners = new Set<(e: CtlEvent) => void>();
+export function createControlEventStream({ base = "", fingerprint = contractFingerprint, probe, open = (url) => new EventSource(url), backoff = { initialMs: 1000, maxMs: 30_000 } }: ControlEventStreamOptions = {}): EventStream {
+  const listeners = new Set<(e: ControlEvent) => void>();
   const statusListeners = new Set<() => void>();
   let status: EventStreamStatus = "connecting";
   let source: EventSourceLike | null = null;
@@ -75,9 +76,9 @@ export function createCtlEventStream({ base = "", fingerprint = contractFingerpr
       setStatus("live");
     };
     es.onmessage = (m) => {
-      let e: CtlEvent;
+      let e: ControlEvent;
       try {
-        e = JSON.parse(m.data) as CtlEvent;
+        e = JSON.parse(m.data) as ControlEvent;
       } catch {
         return;
       }

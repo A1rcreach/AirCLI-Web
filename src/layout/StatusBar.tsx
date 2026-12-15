@@ -16,11 +16,11 @@ export function StatusBar() {
     <footer aria-label="status" className="flex h-full items-center gap-4 overflow-hidden border-t border-line-subtle bg-page px-3 font-mono text-2xs text-fg-tertiary">
       <span className="flex items-center gap-1.5">
         <Node ok={online} />
-        {t("status.ctl")} · {online ? t("status.connected") : "—"}
+        {t("status.control")} · {online ? t("status.connected") : "—"}
       </span>
       <span className="hidden items-center gap-1.5 narrow:flex">
         <Node ok={online} />
-        {t("status.daemon")} · {t("status.connected")}
+        {t("status.agent")} · {t("status.connected")}
       </span>
       {snapshot?.webReadOnly ? <span className="rounded-xs bg-state-warning-soft px-1.5 text-state-warning">{t("status.readOnly")}</span> : null}
       <span className="ml-auto hidden truncate compact:inline">

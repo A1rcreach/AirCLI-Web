@@ -1,6 +1,6 @@
 import { daysUntil } from "../../i18n/format";
 import type { MessageKey } from "../../i18n/locale";
-import type { LinkCert, SiteCert } from "./source";
+import type { ChannelCert, SiteCert } from "./source";
 
 /** 到期分档（pages.md：30 / 14 / 7 天三档颜色 + 文字） */
 export type ExpiryTier = "expired" | "d7" | "d14" | "d30" | "ok";
@@ -28,8 +28,8 @@ export const EXPIRING = [30, 14, 7] as const;
 export type Expiring = (typeof EXPIRING)[number];
 
 export interface CertSearch {
-  /** 分区：站点证书（默认）或链路证书 */
-  view?: "link";
+  /** 分区：站点证书（默认）或内部通道证书 */
+  view?: "channel";
   kind?: "import" | "acme";
   expiring?: Expiring;
   q?: string;
@@ -37,7 +37,7 @@ export interface CertSearch {
 
 export function parseCertSearch(raw: Record<string, unknown>): CertSearch {
   const out: CertSearch = {};
-  if (raw.view === "link") out.view = "link";
+  if (raw.view === "channel") out.view = "channel";
   if (raw.kind === "import" || raw.kind === "acme") out.kind = raw.kind;
   const e = Number(raw.expiring);
   if ((EXPIRING as readonly number[]).includes(e)) out.expiring = e as Expiring;
@@ -82,14 +82,14 @@ export async function pemFingerprint(pem: string): Promise<string | null> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** 链路的当前证书：最新一张没吊销的（列表按签发先后排列） */
-export function currentLinkCert(certs: readonly LinkCert[]): LinkCert | undefined {
+/** 内部通道的当前证书：最新一张没吊销的（列表按签发先后排列） */
+export function currentChannelCert(certs: readonly ChannelCert[]): ChannelCert | undefined {
   return [...certs].reverse().find((c) => !c.revokedAt);
 }
 
-export type LinkCertState = "current" | "revoked" | "expired" | "superseded";
+export type ChannelCertState = "current" | "revoked" | "expired" | "superseded";
 
-export function linkCertState(c: LinkCert, current: LinkCert | undefined, now: number): LinkCertState {
+export function channelCertState(c: ChannelCert, current: ChannelCert | undefined, now: number): ChannelCertState {
   if (c.revokedAt) return "revoked";
   if (c.notAfter <= now) return "expired";
   return current && c.serial === current.serial ? "current" : "superseded";

@@ -12,7 +12,8 @@ import { AppLink } from "../routing";
 
 /** 侧栏导航：品牌、分组导航（独立滚动）、收起按钮。收起时只留图标，名称进提示。 */
 export function Sidebar() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { sidebarCollapsed: collapsed, setSidebarCollapsed, narrow } = useShell();
   const compact = collapsed && !narrow;
 
@@ -23,7 +24,7 @@ export function Sidebar() {
         {compact ? null : (
           <span className="flex items-baseline gap-2">
             <BrandMark variant="wordmark" size={30} label={t("app.name")} className="-ml-3 -mr-4" />
-            <span className="font-mono text-2xs text-fg-tertiary">{t("app.product")}</span>
+            <span className="font-mono text-2xs text-fg-tertiary">{t("app.console")}</span>
           </span>
         )}
       </div>
@@ -66,10 +67,11 @@ const ITEM = "group relative flex h-8 items-center gap-2.5 rounded-md text-sm tr
 
 /** 导航项：始终显示；无权时是可聚焦的 aria-disabled 元素（不是链接），悬停或聚焦显示原因，不用锁图标。 */
 function NavItem({ module: m, compact }: { module: ModuleManifest; compact: boolean }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const label = t(m.titleKey);
   const a = useAvailability(m.requires ?? "identity.whoami");
-  const denial = m.requires !== null && a.state === "unavailable" ? describeCause(a.cause, t) : undefined;
+  const denial = m.requires !== null && a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
   const Icon = m.icon;
   if (denial) {
     return (

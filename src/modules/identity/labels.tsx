@@ -29,11 +29,11 @@ export function RoleChips({ roles }: { roles: readonly string[] }) {
   );
 }
 
-const SOURCE_TONE: Record<string, BadgeTone> = { factory: "info", reset: "info", edit: "neutral", rollback: "warning" };
+const SOURCE_TONE: Record<string, BadgeTone> = { managed: "info", reset: "info", edit: "neutral", rollback: "warning" };
 
 export function VersionSourceBadge({ source }: { source: VersionSource }) {
   const { t } = useI18n();
-  const known = ["factory", "edit", "reset", "rollback"].includes(source);
+  const known = ["managed", "edit", "reset", "rollback"].includes(source);
   return <Badge tone={SOURCE_TONE[source] ?? "neutral"}>{known ? t(("identity.source." + source) as "identity.source.edit") : source}</Badge>;
 }
 

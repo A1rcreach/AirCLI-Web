@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createCtlEventStream, type CtlEvent, type EventSourceLike } from "./events";
+import { createControlEventStream, type ControlEvent, type EventSourceLike } from "./events";
 
 class FakeSource implements EventSourceLike {
   readyState = 0;
@@ -16,7 +16,7 @@ class FakeSource implements EventSourceLike {
     this.readyState = 1;
     this.onopen?.(new Event("open"));
   }
-  send(e: Partial<CtlEvent> & { seq: number }) {
+  send(e: Partial<ControlEvent> & { seq: number }) {
     this.onmessage?.({ data: JSON.stringify({ ts: 1, kind: "service.updated", subject: "web", data: "", ...e }) } as MessageEvent<string>);
   }
   /** 浏览器报错：CONNECTING 是它自己会重连，CLOSED 是被拒、不再重连 */
@@ -34,8 +34,8 @@ function nth<T>(items: readonly T[], i: number): T {
 
 function harness(extra: { probe?: () => Promise<unknown> } = {}) {
   const sources: FakeSource[] = [];
-  const stream = createCtlEventStream({
-    base: "http://ctl",
+  const stream = createControlEventStream({
+    base: "http://control",
     fingerprint: "fp/1",
     backoff: { initialMs: 1000, maxMs: 4000 },
     open: (url) => {
@@ -57,7 +57,7 @@ describe("事件流封装", () => {
     expect(sources).toHaveLength(0);
     const a = stream.subscribe(() => undefined);
     const b = stream.subscribe(() => undefined);
-    expect(sources.map((s) => s.url)).toEqual(["http://ctl/api/events?contract=fp%2F1"]);
+    expect(sources.map((s) => s.url)).toEqual(["http://control/api/events?contract=fp%2F1"]);
     expect(stream.status()).toBe("connecting");
     nth(sources, 0).open();
     expect(stream.status()).toBe("live");
@@ -70,7 +70,7 @@ describe("事件流封装", () => {
 
   it("data 是 api.Event 的 JSON；同一个 seq 只送一次，坏数据跳过", () => {
     const { stream, sources } = harness();
-    const got: CtlEvent[] = [];
+    const got: ControlEvent[] = [];
     stream.subscribe((e) => got.push(e));
     const s = nth(sources, 0);
     s.open();
@@ -96,7 +96,7 @@ describe("事件流封装", () => {
     expect(seen).toEqual(["live", "reconnecting", "live"]);
   });
 
-  it("被拒（CLOSED）后探一下 CTL，按退避重建并带 ?since= 续传；成功打开后退避清零", async () => {
+  it("被拒（CLOSED）后探一下控制服务，按退避重建并带 ?since= 续传；成功打开后退避清零", async () => {
     const probe = vi.fn(() => Promise.reject(new Error("401")));
     const { stream, sources } = harness({ probe });
     stream.subscribe(() => undefined);
@@ -108,7 +108,7 @@ describe("事件流封装", () => {
     vi.advanceTimersByTime(999);
     expect(sources).toHaveLength(1);
     vi.advanceTimersByTime(1);
-    expect(nth(sources, 1).url).toBe("http://ctl/api/events?contract=fp%2F1&since=7");
+    expect(nth(sources, 1).url).toBe("http://control/api/events?contract=fp%2F1&since=7");
     nth(sources, 1).fail(2);
     vi.advanceTimersByTime(1999);
     expect(sources).toHaveLength(2);

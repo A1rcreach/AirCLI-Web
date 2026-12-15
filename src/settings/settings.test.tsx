@@ -35,9 +35,9 @@ describe("取值顺序", () => {
   it("锁定 > 用户值 > 默认值；下限抬高但不改写用户值", () => {
     const hold = desc("ui.confirm_hold_ms");
     expect(resolveSetting(hold, {})).toMatchObject({ value: 1200, origin: "default" });
-    expect(resolveSetting(hold, { user: 900 })).toMatchObject({ value: 900, origin: "user" });
-    expect(resolveSetting(hold, { user: 900, policy: { floor: 1500, updatedBy: "admin", updatedAt: 0 } })).toMatchObject({ value: 1500, origin: "floor", raisedFrom: 900 });
-    expect(resolveSetting(hold, { user: 900, policy: { lock: 2000, updatedBy: "admin", updatedAt: 0 } })).toMatchObject({ value: 2000, origin: "policy", locked: true });
+    expect(resolveSetting(hold, { account: 900 })).toMatchObject({ value: 900, origin: "account" });
+    expect(resolveSetting(hold, { account: 900, limit: { floor: 1500, updatedBy: "admin", updatedAt: 0 } })).toMatchObject({ value: 1500, origin: "floor", raisedFrom: 900 });
+    expect(resolveSetting(hold, { account: 900, limit: { lock: 2000, updatedBy: "admin", updatedAt: 0 } })).toMatchObject({ value: 2000, origin: "lock", locked: true });
     expect(resolveSetting(desc("cert.notice_days"), { system: 30 })).toMatchObject({ value: 30, origin: "system" });
   });
   it("范围、步长、下限校验", () => {
@@ -70,7 +70,7 @@ describe("取值顺序", () => {
 describe("SettingsStore", () => {
   it("先渲染缓存，再以服务端为准整体替换", async () => {
     const storage = memoryStorage();
-    storage.setItem(SETTINGS_CACHE_KEY, JSON.stringify({ catalog, snapshot: { account: "zhu", catalogDigest: catalog.digest, revision: 9, values: { "ui.theme": "light" }, policies: {}, systemValues: {} } }));
+    storage.setItem(SETTINGS_CACHE_KEY, JSON.stringify({ catalog, snapshot: { account: "zhu", catalogDigest: catalog.digest, revision: 9, values: { "ui.theme": "light" }, locks: {}, systemValues: {} } }));
     const store = new SettingsStore(createTestSettingSource(), storage);
     expect(store.getState().status).toBe("cached");
     expect(store.resolve("ui.theme")?.value).toBe("light");
@@ -79,12 +79,12 @@ describe("SettingsStore", () => {
     expect(store.resolve("ui.theme")?.value).toBe("dark");
   });
   it("修改失败回滚；离线时保留缓存", async () => {
-    const store = new SettingsStore(createTestSettingSource({ policies: { "ui.confirm_hold_ms": { floor: 1500, updatedBy: "admin", updatedAt: 0 } } }), memoryStorage());
+    const store = new SettingsStore(createTestSettingSource({ locks: { "ui.confirm_hold_ms": { floor: 1500, updatedBy: "admin", updatedAt: 0 } } }), memoryStorage());
     await store.reconcile();
     await expect(store.set("ui.confirm_hold_ms", 1000)).rejects.toThrow();
     expect(store.resolve("ui.confirm_hold_ms")?.value).toBe(1500);
     await store.set("ui.confirm_hold_ms", 2000);
-    expect(store.resolve("ui.confirm_hold_ms")).toMatchObject({ value: 2000, origin: "user" });
+    expect(store.resolve("ui.confirm_hold_ms")).toMatchObject({ value: 2000, origin: "account" });
     const offline = new SettingsStore(createTestSettingSource({ offline: true }), memoryStorage());
     await offline.reconcile();
     expect(offline.getState().status).toBe("offline");
@@ -97,10 +97,10 @@ describe("SettingsStore", () => {
 
 describe("SettingsPanel", () => {
   it("按类别聚合渲染；锁定项带原因；个人项立即保存", async () => {
-    const source = createTestSettingSource({ policies: { "ui.time_zone": { lock: "UTC", updatedBy: "admin", updatedAt: 1_765_621_200 } } });
-    await renderWithProviders(<SettingsPanel category="locale" scope="user" />, { route: "/settings/locale", settingSource: source });
+    const source = createTestSettingSource({ locks: { "ui.time_zone": { lock: "UTC", updatedBy: "admin", updatedAt: 1_765_621_200 } } });
+    await renderWithProviders(<SettingsPanel category="locale" scope="account" />, { route: "/settings/locale", settingSource: source });
     expect(await screen.findByRole("heading", { name: "语言与时间" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/管理员策略已锁定为 UTC/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/管理员已锁定为 UTC/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "iso" }));
     await waitFor(() => expect(screen.getByRole("radio", { name: "iso" })).toHaveAttribute("aria-checked", "true"));
     expect((await source.show()).values["ui.time_format"]).toBe("iso");

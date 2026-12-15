@@ -1,4 +1,4 @@
-import type { CtlTransport } from "../../ctl";
+import type { ControlTransport } from "../../control";
 
 /** 受管根目录下被监视的条目（monitor.items）。后端时间是毫秒，这里统一换成 Unix 秒。 */
 export interface MonitorItem {
@@ -15,8 +15,8 @@ export interface MonitorItem {
   lastSeen: number;
 }
 
-export type ItemCategory = "registered" | "unregistered" | "system";
-export const ITEM_CATEGORIES: readonly ItemCategory[] = ["registered", "unregistered", "system"];
+export type ItemCategory = "service" | "external" | "system";
+export const ITEM_CATEGORIES: readonly ItemCategory[] = ["service", "external", "system"];
 
 export interface ScanInfo {
   mode: string;
@@ -33,7 +33,7 @@ export interface MonitorItems {
   lastScan: ScanInfo | null;
 }
 
-export type FindingSeverity = "warn" | "info" | string;
+export type FindingSeverity = "warning" | "info" | string;
 
 export interface Finding {
   id: number;
@@ -51,7 +51,7 @@ export interface Finding {
 
 export interface CheckResult {
   service: string;
-  status: "pass" | "warn" | "fail" | string;
+  status: "pass" | "warning" | "fail" | string;
   checks: readonly { name: string; status: string; detail: string }[];
 }
 
@@ -73,12 +73,12 @@ const toItem = (i: WireItem): MonitorItem => ({ path: i.path, kind: i.kind, name
 const toScan = (s: WireScan): ScanInfo => ({ mode: s.mode, startedAt: sec(s.started_at), finishedAt: sec(s.finished_at), complete: s.complete, entries: s.entries, findings: s.findings, error: s.error ?? "" });
 const toFinding = (f: WireFinding): Finding => ({ id: f.id, kind: f.kind, subject: f.subject, detail: f.detail, severity: f.severity, declared: f.declared, firstSeen: sec(f.first_seen), lastSeen: sec(f.last_seen), resolvedAt: sec(f.resolved_at) });
 
-export function createCtlMonitorSource(transport: CtlTransport): MonitorSource {
+export function createControlMonitorSource(transport: ControlTransport): MonitorSource {
   return {
     async items(signal) {
-      const { result } = await transport.call<{ registered: WireItem[] | null; unregistered: WireItem[] | null; system: WireItem[] | null; last_scan?: WireScan | null }>("monitor.items", { category: "" }, { signal });
+      const { result } = await transport.call<{ service: WireItem[] | null; external: WireItem[] | null; system: WireItem[] | null; last_scan?: WireScan | null }>("monitor.items", { category: "" }, { signal });
       return {
-        items: { registered: (result.registered ?? []).map(toItem), unregistered: (result.unregistered ?? []).map(toItem), system: (result.system ?? []).map(toItem) },
+        items: { service: (result.service ?? []).map(toItem), external: (result.external ?? []).map(toItem), system: (result.system ?? []).map(toItem) },
         lastScan: result.last_scan ? toScan(result.last_scan) : null,
       };
     },

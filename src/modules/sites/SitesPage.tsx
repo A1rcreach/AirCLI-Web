@@ -25,12 +25,13 @@ import { useSettingValue } from "../../settings";
 import { SITE_COLUMNS } from "./settings";
 
 /**
- * /sites：网关（CTL 服务的子进程）的状态、站点、证书落位。
- * 没有安装、重启、卸载：进程由 CTL 监督，崩溃自动退避重启，升级是替换程序文件（UpgradeNote）。
+ * /sites：网关（控制服务的子进程）的状态、站点、证书落位。
+ * 没有安装、重启、卸载：进程由控制服务监督，崩溃自动退避重启，升级是替换程序文件（UpgradeNote）。
  * 站点的改动只存起来，“应用到网关”才加载（gateway.apply）。详情是子路由，进详情面板。
  */
 export function SitesPage({ search, detail }: { search: SiteSearch; detail: ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useGatewaySource();
   const now = useNow(STATUS_POLL_MS);
   const { navigate } = useNavigation();
@@ -41,7 +42,7 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
   const create = useAvailability("gateway.site.set");
-  const createReason = create.state === "unavailable" ? describeCause(create.cause, t) : undefined;
+  const createReason = create.state === "unavailable" ? describeCause(create.cause, i18n) : undefined;
   const reload = () => {
     status.reload();
     sites.reload();

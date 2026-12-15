@@ -1,14 +1,16 @@
-import type { CtlTransport } from "../../ctl";
+import type { ControlTransport } from "../../control";
+import type { BackendText } from "../../i18n/backend-text";
 
-export type Severity = "info" | "warn" | "error";
+export type Severity = "info" | "warning" | "error";
 
 export interface Notification {
   id: number;
   topic: string;
   severity: Severity;
   subject: string;
-  title: string;
-  body: string;
+  /** 后端只给文案键与参数（notify.<主题>.title / .body），按界面语言用 i18n.text 渲染 */
+  title: BackendText;
+  body: BackendText;
   count: number;
   lastAt: number;
   read: boolean;
@@ -22,9 +24,9 @@ export interface NotificationSource {
   readAll(): Promise<void>;
 }
 
-interface WireNotification { id: number; topic: string; severity: Severity; subject: string; title: string; body: string; count: number; last_at: number; read: boolean }
+interface WireNotification { id: number; topic: string; severity: Severity; subject: string; title: BackendText; body: BackendText; count: number; last_at: number; read: boolean }
 
-export function createCtlNotificationSource(transport: CtlTransport): NotificationSource {
+export function createControlNotificationSource(transport: ControlTransport): NotificationSource {
   return {
     async count() {
       const { result } = await transport.call<{ total: number; unread: number }>("notify.count");

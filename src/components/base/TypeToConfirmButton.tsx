@@ -6,7 +6,7 @@ import type { ButtonSize } from "./button-styles";
 
 interface TypeToConfirmButtonProps {
   children: ReactNode;
-  /** 必须逐字输入的操作名（op 名） */
+  /** 必须逐字输入的名字：操作对象的名字（服务名、账号名、站点名……），和 GitHub 删除仓库时输入仓库名一样 */
   phrase: string;
   onConfirm: () => void;
   size?: ButtonSize;
@@ -14,7 +14,7 @@ interface TypeToConfirmButtonProps {
   unavailableReason?: string;
 }
 
-/** 高危操作的另一种确认方式（ui.confirm_method = type）：输入操作名后才能确认。与按住确认等价，不依赖长按。 */
+/** 高危操作的另一种确认方式（ui.confirm_method = type）：输入操作对象的名字后才能确认。与按住确认等价，不依赖长按。 */
 export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", icon, unavailableReason }: TypeToConfirmButtonProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);

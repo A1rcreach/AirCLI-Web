@@ -15,7 +15,7 @@ export function sandboxAbi(sandbox: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** ABI 低于 4 的内核挡不住 TCP bind（监听都由 CTL 传入，bind 只是多余的能力） */
+/** ABI 低于 4 的内核挡不住 TCP bind（监听都由控制服务传入，bind 只是多余的能力） */
 export const ABI_BLOCKS_BIND = 4;
 
 export interface SiteSearch {

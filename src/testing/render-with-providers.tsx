@@ -4,7 +4,7 @@ import { AppProviders } from "../app/AppProviders";
 import { createTestAppElement, createTestRouterElement } from "../routing/testing";
 import type { SettingSource } from "../settings";
 import { createAccessStore, type FactSource } from "../access";
-import type { FactorySource } from "../modules/identity/factory";
+import type { TemplateSource } from "../modules/identity/template";
 import type { PluginSource } from "../modules/plugins/source";
 import type { NotificationSource } from "../modules/notifications/source";
 import { createTestFactSource, verdict } from "../access/testing";
@@ -28,9 +28,9 @@ import { createTestOverviewSource } from "../modules/overview/testing";
 import type { GatewaySource } from "../modules/sites/source";
 import { createTestGatewaySource } from "../modules/sites/testing";
 import type { ServicesSource } from "../modules/services/source";
-import type { ContractGuard } from "../ctl";
-import { createTestContractGuard } from "../ctl/testing";
-import type { EventStream } from "../ctl";
+import type { ContractGuard } from "../control";
+import { createTestContractGuard } from "../control/testing";
+import type { EventStream } from "../control";
 import { createTestEventStream } from "../events/testing";
 import { createTestServicesSource } from "../modules/services/testing";
 import { MODULES } from "../modules/registry";
@@ -38,7 +38,7 @@ import { MODULES } from "../modules/registry";
 export interface TestSources {
   settingSource?: SettingSource;
   accessSource?: FactSource;
-  factorySource?: FactorySource;
+  templateSource?: TemplateSource;
   pluginSource?: PluginSource;
   notificationSource?: NotificationSource;
   sessionSource?: SessionSource;
@@ -73,7 +73,7 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
       sources={{
         access: createAccessStore(sources.accessSource ?? allowModules()),
         settings: sources.settingSource ?? createTestSettingSource(),
-        factory: sources.factorySource ?? NO_FACTORY_UPDATE,
+        template: sources.templateSource ?? NO_TEMPLATE_UPDATE,
         plugins: sources.pluginSource ?? createTestPluginSource(),
         notifications: sources.notificationSource ?? createTestNotificationSource(),
         session: sources.sessionSource ?? createTestSessionSource(),
@@ -105,4 +105,4 @@ function allowModules() {
 }
 
 /** 默认升级提示替身：没有待处理版本 */
-const NO_FACTORY_UPDATE: FactorySource = { show: async () => null, dismiss: async () => undefined };
+const NO_TEMPLATE_UPDATE: TemplateSource = { show: async () => null, dismiss: async () => undefined };

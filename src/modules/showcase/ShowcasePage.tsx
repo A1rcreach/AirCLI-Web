@@ -38,7 +38,7 @@ const typeRoles = [
   ["type-display", "Display · 44/1.2 Sora 600", "一道光，稳稳地抵达"],
   ["type-headline", "Headline · 24 Sora 600", "服务与网关"],
   ["type-title", "Title · 16 Sora 600", "airctl.service"],
-  ["type-body", "Body · 14/1.55 IBM Plex Sans", "守护进程只管机器侧，业务数据都在 CTL 服务。The daemon owns the machine side."],
+  ["type-body", "Body · 14/1.55 IBM Plex Sans", "主机代理只管机器侧，业务数据都在控制服务。The host agent owns the machine side."],
   ["type-label", "Label · 13 Plex 500", "开机启用"],
   ["type-caption", "Caption · 12 Plex", "3 分钟前由 zhu 通过网页修改"],
   ["type-overline", "Overline · 11 caps", "Security"],
@@ -97,7 +97,7 @@ export function ShowcasePage() {
             <CardBody className="flex items-center gap-5 py-8">
               <BrandMark size={128} />
               <div>
-                <BrandMark variant="wordmark" size={84} label="aircreach" />
+                <BrandMark variant="wordmark" size={84} label="AirCreach" />
                 <p className="mt-1 font-mono text-sm text-fg-tertiary">airctl · control plane</p>
                 <div className="trail-line mt-4 w-48" />
               </div>
@@ -190,14 +190,14 @@ export function ShowcasePage() {
               <Button size="lg" variant="primary">大号</Button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <ConfirmButton question="保存站点 docs？" detail="只写入 CTL 服务；执行 gateway.apply 后才加载到网关。" icon={<Save aria-hidden className="size-4" />} onConfirm={() => notify({ title: "站点已保存", description: "docs · 待应用到网关", tone: "success" })}>
+              <ConfirmButton question="保存站点 docs？" detail="只写入控制服务；执行 gateway.apply 后才加载到网关。" icon={<Save aria-hidden className="size-4" />} onConfirm={() => notify({ title: "站点已保存", description: "docs · 待应用到网关", tone: "success" })}>
                 保存站点
               </ConfirmButton>
               <HoldToConfirmButton holdMs={holdMs} icon={<ShieldAlert aria-hidden className="size-4" />} onConfirm={() => notify({ title: "证书已吊销", description: "link-ca / client-07", tone: "danger" })}>
                 按住吊销证书
               </HoldToConfirmButton>
-              <Button unavailableReason="需要权限 policy.role.edit。你当前的角色（User + 运维）都没有这项权限。">编辑角色</Button>
-              <ActionButton op="policy.role.edit" resource="admin" onRun={() => undefined}>修改 admin</ActionButton>
+              <Button unavailableReason="需要权限 access.role.edit。你当前的角色（User + 运维）都没有这项权限。">编辑角色</Button>
+              <ActionButton op="access.role.edit" resource="admin" onRun={() => undefined}>修改 admin</ActionButton>
               <ActionButton op="service.restart" resource="nginx.service" question="重启 nginx.service？" onRun={() => notify({ title: "已重启 nginx.service", tone: "success" })}>
                 重启 nginx（有权限）
               </ActionButton>
@@ -255,7 +255,7 @@ export function ShowcasePage() {
                   </DialogTrigger>
                   <DialogContent
                     title="重置 User 默认角色"
-                    description="发布一个与出厂版本 factory-v1 相同的新版本，旧版本保留，可回滚。"
+                    description="发布一个与预置版本 factory-v1 相同的新版本，旧版本保留，可回滚。"
                     footer={
                       <>
                         <DialogClose asChild>

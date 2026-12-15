@@ -3,7 +3,7 @@ import { ThemeProvider } from "../theme/ThemeProvider";
 import { AppearanceEffects } from "../theme/AppearanceEffects";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { AccessProvider } from "../access";
-import { FactoryNoticeProvider } from "../modules/identity/FactoryNotice";
+import { TemplateNoticeProvider } from "../modules/identity/TemplateNotice";
 import { InboxProvider } from "../modules/notifications/InboxProvider";
 import { PluginSourceContext } from "../modules/plugins/plugin-source-context";
 import { SessionContext } from "../session";
@@ -65,7 +65,7 @@ export function AppProviders({ children, sources, theme, locale, storage }: { ch
             <SessionContext.Provider value={s.session}>
               <EventStreamContext.Provider value={s.events}>
               <AccessProvider store={s.access}>
-                <FactoryNoticeProvider source={s.factory}>
+                <TemplateNoticeProvider source={s.template}>
                   <InboxProvider source={s.notifications}>
                     <ModuleSources s={s}>
                       <ShortcutProvider>
@@ -75,7 +75,7 @@ export function AppProviders({ children, sources, theme, locale, storage }: { ch
                       </ShortcutProvider>
                     </ModuleSources>
                   </InboxProvider>
-                </FactoryNoticeProvider>
+                </TemplateNoticeProvider>
               </AccessProvider>
               </EventStreamContext.Provider>
             </SessionContext.Provider>

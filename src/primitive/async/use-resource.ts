@@ -33,16 +33,16 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>, deps: 
   const [settled, setSettled] = useState<Settled<T> | null>(null);
   const key = [...deps, tick];
   useEffect(() => {
-    const ctl = new AbortController();
-    load(ctl.signal).then(
+    const aborter = new AbortController();
+    load(aborter.signal).then(
       (data) => {
-        if (!ctl.signal.aborted) setSettled({ key, outcome: { ok: true, data }, last: data });
+        if (!aborter.signal.aborted) setSettled({ key, outcome: { ok: true, data }, last: data });
       },
       (error: unknown) => {
-        if (!ctl.signal.aborted) setSettled((prev) => ({ key, outcome: { ok: false, error }, last: prev?.last }));
+        if (!aborter.signal.aborted) setSettled((prev) => ({ key, outcome: { ok: false, error }, last: prev?.last }));
       },
     );
-    return () => ctl.abort();
+    return () => aborter.abort();
     // 依赖由调用方给出（同 useEffect 的约定），load 每次渲染都是新函数
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, key);

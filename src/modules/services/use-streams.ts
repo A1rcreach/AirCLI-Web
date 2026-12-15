@@ -19,28 +19,28 @@ export function useStatsStream(source: ServicesSource, name: string, enabled: bo
   const [state, setState] = useState<StatsState>({ key: "", samples: [], error: null });
   useEffect(() => {
     if (!enabled) return;
-    const ctl = new AbortController();
+    const aborter = new AbortController();
     let busy = false;
     const pull = () => {
       if (busy || document.hidden) return;
       busy = true;
-      source.stats(name, ctl.signal).then(
+      source.stats(name, aborter.signal).then(
         (sample) => {
           busy = false;
-          if (ctl.signal.aborted) return;
+          if (aborter.signal.aborted) return;
           const now = Date.now();
           setState((prev) => ({ key: name, error: null, samples: [...(prev.key === name ? prev.samples : []), { sample, receivedAt: now }].filter((s) => now - s.receivedAt <= STATS_WINDOW_MS) }));
         },
         (error: unknown) => {
           busy = false;
-          if (!ctl.signal.aborted) setState((prev) => ({ key: name, samples: prev.key === name ? prev.samples : [], error }));
+          if (!aborter.signal.aborted) setState((prev) => ({ key: name, samples: prev.key === name ? prev.samples : [], error }));
         },
       );
     };
     pull();
     const id = setInterval(pull, STATS_POLL_MS);
     return () => {
-      ctl.abort();
+      aborter.abort();
       clearInterval(id);
     };
   }, [source, name, enabled]);
@@ -73,45 +73,45 @@ export function useLogStream(source: ServicesSource, name: string, query: LogQue
   });
 
   useEffect(() => {
-    const ctl = new AbortController();
-    source.logs(name, q.current, ctl.signal).then(
+    const aborter = new AbortController();
+    source.logs(name, q.current, aborter.signal).then(
       (chunk) => {
-        if (ctl.signal.aborted) return;
+        if (aborter.signal.aborted) return;
         cursor.current = { key, value: chunk.cursor };
         setState({ key, lines: chunk.lines.slice(-LOG_BUFFER), cursor: chunk.cursor, cut: chunk.cut, error: null, arrived: 0, done: true });
       },
       (error: unknown) => {
-        if (!ctl.signal.aborted) setState({ key, lines: [], cursor: "", cut: false, error, arrived: 0, done: true });
+        if (!aborter.signal.aborted) setState({ key, lines: [], cursor: "", cut: false, error, arrived: 0, done: true });
       },
     );
-    return () => ctl.abort();
+    return () => aborter.abort();
   }, [source, name, key, tick]);
 
   const ready = state.key === key && state.done;
   useEffect(() => {
     if (!follow || !ready) return;
-    const ctl = new AbortController();
+    const aborter = new AbortController();
     let busy = false;
     const id = setInterval(() => {
       const from = cursor.current;
       if (busy || document.hidden || from.key !== key || !from.value) return;
       busy = true;
-      source.logs(name, { cursor: from.value }, ctl.signal).then(
+      source.logs(name, { cursor: from.value }, aborter.signal).then(
         (chunk) => {
           busy = false;
-          if (ctl.signal.aborted || cursor.current.key !== key) return;
+          if (aborter.signal.aborted || cursor.current.key !== key) return;
           cursor.current = { key, value: chunk.cursor || from.value };
           if (chunk.lines.length === 0) return;
           setState((prev) => (prev.key !== key ? prev : { ...prev, lines: [...prev.lines, ...chunk.lines].slice(-LOG_BUFFER), cursor: cursor.current.value, cut: prev.cut || chunk.cut, error: null, arrived: prev.arrived + chunk.lines.length }));
         },
         (error: unknown) => {
           busy = false;
-          if (!ctl.signal.aborted) setState((prev) => (prev.key !== key ? prev : { ...prev, error }));
+          if (!aborter.signal.aborted) setState((prev) => (prev.key !== key ? prev : { ...prev, error }));
         },
       );
     }, LOG_FOLLOW_MS);
     return () => {
-      ctl.abort();
+      aborter.abort();
       clearInterval(id);
     };
   }, [source, name, key, follow, ready]);

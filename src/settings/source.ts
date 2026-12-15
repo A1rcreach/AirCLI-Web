@@ -1,7 +1,7 @@
-import type { Catalog, SettingKey, SettingPolicy, SettingsSnapshot, SettingValue } from "./catalog";
+import type { Catalog, SettingKey, SettingLock, SettingsSnapshot, SettingValue } from "./catalog";
 
 /**
- * 设置的数据源：唯一实现是 createCtlSettingSource（setting.* op）；测试用 settings/testing 的替身。
+ * 设置的数据源：唯一实现是 createControlSettingSource（setting.* op）；测试用 settings/testing 的替身。
  * 设置模块其余代码不知道数据从哪来。
  */
 export interface SettingSource {
@@ -10,8 +10,8 @@ export interface SettingSource {
   set(key: SettingKey, value: SettingValue): Promise<SettingsSnapshot>;
   reset(keys: readonly SettingKey[]): Promise<SettingsSnapshot>;
   setSystem(key: SettingKey, value: SettingValue): Promise<SettingsSnapshot>;
-  setPolicy(key: SettingKey, policy: Pick<SettingPolicy, "lock" | "floor">): Promise<SettingsSnapshot>;
-  clearPolicy(key: SettingKey): Promise<SettingsSnapshot>;
+  setLock(key: SettingKey, limit: Pick<SettingLock, "lock" | "floor">): Promise<SettingsSnapshot>;
+  clearLock(key: SettingKey): Promise<SettingsSnapshot>;
 }
 
 /** 服务端拒绝（AIR-* 码 + 详情），界面按码翻译。 */

@@ -9,23 +9,23 @@ import { useI18n } from "../../i18n/i18n-context";
 
 import { useCertSource } from "./cert-source-context";
 import { REASON_ISSUE_KEY, revokeReasonIssue } from "./model";
-import type { LinkCert } from "./source";
+import type { ChannelCert } from "./source";
 
-/** 吊销 CTL 链路的当前证书：理由必填；守护进程在同一步换发下一张，确认档（按住 / 点击）来自后端声明。父组件挂载它就是打开。 */
-export function RevokeLinkDialog({ cert, onClose, onDone }: { cert: LinkCert; onClose: () => void; onDone: () => void }) {
+/** 吊销控制服务内部通道的当前证书：理由必填；主机代理在同一步换发下一张，确认档（按住 / 点击）来自后端声明。父组件挂载它就是打开。 */
+export function RevokeChannelCertDialog({ cert, onClose, onDone }: { cert: ChannelCert; onClose: () => void; onDone: () => void }) {
   const { t, format } = useI18n();
   const source = useCertSource();
   const run = useRunAction();
   const [reason, setReason] = useState("");
   const issue = revokeReasonIssue(reason);
   const submit = async () => {
-    if (await run(() => source.revokeLink(cert.serial, reason.trim()), t("cert.link.revokedDone", { n: cert.generation }))) onDone();
+    if (await run(() => source.revokeChannelCert(cert.serial, reason.trim()), t("cert.channel.revokedDone", { n: cert.generation }))) onDone();
   };
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent
-        title={t("cert.link.revokeTitle", { n: cert.generation })}
-        description={t("cert.link.revokeDesc")}
+        title={t("cert.channel.revokeTitle", { n: cert.generation })}
+        description={t("cert.channel.revokeDesc")}
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>
@@ -33,11 +33,11 @@ export function RevokeLinkDialog({ cert, onClose, onDone }: { cert: LinkCert; on
             </Button>
             {issue ? (
               <Button variant="danger" unavailableReason={t(REASON_ISSUE_KEY[issue])}>
-                {t("cert.link.revokeSubmit")}
+                {t("cert.channel.revokeSubmit")}
               </Button>
             ) : (
-              <ActionButton op="cert.link.revoke" variant="danger" question={t("cert.link.revokeTitle", { n: cert.generation })} onRun={() => void submit()}>
-                {t("cert.link.revokeSubmit")}
+              <ActionButton op="cert.channel.revoke" subject={cert.channel} variant="danger" question={t("cert.channel.revokeTitle", { n: cert.generation })} onRun={() => void submit()}>
+                {t("cert.channel.revokeSubmit")}
               </ActionButton>
             )}
           </>
@@ -46,7 +46,7 @@ export function RevokeLinkDialog({ cert, onClose, onDone }: { cert: LinkCert; on
         <div className="flex flex-col gap-4">
           <Fields
             items={[
-              [t("cert.link.col.serial"), cert.serial, { mono: true }],
+              [t("cert.channel.col.serial"), cert.serial, { mono: true }],
               [t("cert.fingerprint"), cert.fingerprint.replace(/(..)(?=.)/g, "$1:"), { mono: true }],
               [t("cert.col.notAfter"), format.dateTime(cert.notAfter), { mono: true }],
             ]}

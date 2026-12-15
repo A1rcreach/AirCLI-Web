@@ -1,11 +1,11 @@
 /**
  * 在开发服务器里打开设计样张页并截图（样张只在开发模式存在）。
- * 用法：node scripts/dev-shots.mjs [输出目录]（默认 /workspace/aircli-web-shots）。后端接口由 ctl-fixtures.mjs 拦截返回。
+ * 用法：node scripts/dev-shots.mjs [输出目录]（默认 /workspace/aircli-web-shots）。后端接口由 control-fixtures.mjs 拦截返回。
  */
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { mkdirSync } from "node:fs";
-import { createContractFixture, createCtlFixtures, createEventsFixture } from "./ctl-fixtures.mjs";
+import { createContractFixture, createControlFixtures, createEventsFixture } from "./control-fixtures.mjs";
 
 const outDir = process.argv[2] ?? "/workspace/aircli-web-shots";
 mkdirSync(outDir, { recursive: true });
@@ -18,7 +18,7 @@ for (const theme of ["dark", "light", "glass"]) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
   await context.route("**/api/contract", createContractFixture());
   await context.route("**/api/events**", createEventsFixture());
-  await context.route("**/api/op/**", createCtlFixtures({ theme }));
+  await context.route("**/api/op/**", createControlFixtures({ theme }));
   const page = await context.newPage();
   page.setDefaultTimeout(180000);
   await page.goto(base + "/showcase");

@@ -1,4 +1,4 @@
-import type { CtlTransport } from "../../ctl";
+import type { ControlTransport, OpName } from "../../control";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
 export interface Account {
@@ -34,7 +34,7 @@ export interface RoleRule {
   selector: ServiceSelector;
 }
 
-/** 角色（policy.show）：admin 锁死、没有版本（version = 0）；user 有出厂模板；其余自定义 */
+/** 角色（access.show）：admin 锁死、没有版本（version = 0）；member 有预置模板；其余自定义 */
 export interface Role {
   name: string;
   builtin: boolean;
@@ -44,7 +44,7 @@ export interface Role {
   createdAt: number;
 }
 
-export type VersionSource = "factory" | "edit" | "reset" | "rollback" | string;
+export type VersionSource = "managed" | "edit" | "reset" | "rollback" | string;
 
 /** 角色的一个不可变版本；改动只追加版本、移动指针 */
 export interface RoleVersion {
@@ -53,8 +53,8 @@ export interface RoleVersion {
   rules: readonly RoleRule[];
   digest: string;
   source: VersionSource;
-  /** 写入这个版本时出厂模板的摘要（只有 user 有） */
-  factoryDigest: string;
+  /** 写入这个版本时预置模板的摘要（只有 member 有） */
+  templateDigest: string;
   createdBy: string;
   createdAt: number;
 }
@@ -99,7 +99,7 @@ export interface RemoteCert {
 
 export const SIGN_ALGS = ["EdDSA", "ES256", "RS256"] as const;
 
-/** 身份模块的数据源：账号、角色版本、OIDC 客户端与签名密钥、远程 CLI 证书。全部 admin-only。登录会话在 src/session。 */
+/** 身份模块的数据源：账号、角色版本、OIDC 客户端与签名密钥、远程命令行 证书。全部 admin-only。登录会话在 src/session。 */
 export interface IdentitySource {
   accounts(signal?: AbortSignal): Promise<readonly Account[]>;
   createAccount(a: NewAccount): Promise<void>;
@@ -128,10 +128,10 @@ interface WireAccount { name: string; roles: string[] | null; host?: string; hos
 interface WireSelector { names: string[] | null; kinds: string[] | null; plain_only: boolean }
 interface WireRule { ops: string[] | null; selector: WireSelector }
 interface WireRole { name: string; builtin: boolean; note: string; version: number; created_by: string; created_at: number }
-interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; factory_digest: string; created_by: string; created_at: number }
+interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; template_digest: string; created_by: string; created_at: number }
 interface WireClient { id: string; sign_alg: string; public: boolean; redirect_uris?: string[] | null; account?: string; note?: string; created_by: string; created_at: number }
 interface WireKey { id: string; alg: string; current: boolean; created_at: number; retire_at?: number }
-/** cert.remote.list 的记录就是链路 CA 的 LinkCert，link 为 remote/<名字> */
+/** cert.remote_cli.list 的记录就是内部通道 CA 的 LinkCert，link 为 remote/<名字> */
 interface WireRemote { link: string; generation: number; serial: string; not_after: number; revoked_at?: number; fingerprint: string; certificate: string }
 
 const REMOTE_PREFIX = "remote/";
@@ -139,14 +139,14 @@ const REMOTE_PREFIX = "remote/";
 const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
 const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: r.selector.names ?? [], kinds: r.selector.kinds ?? [], plainOnly: r.selector.plain_only } });
 const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note: r.note, version: r.version, createdBy: r.created_by, createdAt: r.created_at });
-const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, factoryDigest: v.factory_digest, createdBy: v.created_by, createdAt: v.created_at });
+const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });
 const toClient = (c: WireClient): OidcClient => ({ id: c.id, signAlg: c.sign_alg, public: c.public, redirectUris: c.redirect_uris ?? [], account: c.account ?? "", note: c.note ?? "", createdBy: c.created_by, createdAt: c.created_at });
 const toKey = (k: WireKey): OidcKey => ({ id: k.id, alg: k.alg, current: k.current, createdAt: k.created_at, retireAt: k.retire_at ?? 0 });
 const toRemote = (c: WireRemote): RemoteCert => ({ name: c.link.startsWith(REMOTE_PREFIX) ? c.link.slice(REMOTE_PREFIX.length) : c.link, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
-export function createCtlIdentitySource(transport: CtlTransport): IdentitySource {
-  const read = async <T>(op: string, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
-  const write = async (op: string, params: object) => void (await transport.call(op, params));
+export function createControlIdentitySource(transport: ControlTransport): IdentitySource {
+  const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
+  const write = async (op: OpName, params: object) => void (await transport.call(op, params));
   return {
     accounts: async (signal) => ((await read<WireAccount[] | null>("identity.account.list", {}, signal)) ?? []).map(toAccount),
     createAccount: (a) => write("identity.account.create", { name: a.name, roles: a.roles, ...(a.host ? { host: a.host } : {}), ...(a.note ? { note: a.note } : {}) }),
@@ -155,20 +155,20 @@ export function createCtlIdentitySource(transport: CtlTransport): IdentitySource
     addRole: (name, role) => write("identity.account.role.add", { name, role }),
     removeRole: (name, role) => write("identity.account.role.remove", { name, role }),
 
-    roles: async (signal) => ((await read<{ roles: WireRole[] | null }>("policy.show", {}, signal)).roles ?? []).map(toRole),
+    roles: async (signal) => ((await read<{ roles: WireRole[] | null }>("access.show", {}, signal)).roles ?? []).map(toRole),
     role: async (name, signal) => {
-      const r = await read<{ role: WireRole; current: WireVersion | null }>("policy.role.show", { name }, signal);
+      const r = await read<{ role: WireRole; current: WireVersion | null }>("access.role.show", { name }, signal);
       return { role: toRole(r.role), current: r.current ? toVersion(r.current) : null };
     },
-    history: async (name, signal) => ((await read<{ versions: WireVersion[] | null }>("policy.role.history", { name }, signal)).versions ?? []).map(toVersion),
-    rollback: (name, to, expectVersion) => write("policy.role.rollback", { name, to, expect_version: expectVersion }),
-    reset: (name, expectVersion) => write("policy.role.reset", { name, expect_version: expectVersion }),
+    history: async (name, signal) => ((await read<{ versions: WireVersion[] | null }>("access.role.history", { name }, signal)).versions ?? []).map(toVersion),
+    rollback: (name, to, expectVersion) => write("access.role.rollback", { name, to, expect_version: expectVersion }),
+    reset: (name, expectVersion) => write("access.role.reset", { name, expect_version: expectVersion }),
 
     clients: async (signal) => ((await read<WireClient[] | null>("identity.oidc.client.list", {}, signal)) ?? []).map(toClient),
     deleteClient: (id) => write("identity.oidc.client.delete", { name: id }),
     keys: async (signal) => ((await read<WireKey[] | null>("identity.oidc.key.list", {}, signal)) ?? []).map(toKey),
     rotateKey: (alg) => write("identity.oidc.key.rotate", { alg }),
-    remoteCerts: async (signal) => ((await read<{ certs: WireRemote[] | null }>("cert.remote.list", {}, signal)).certs ?? []).map(toRemote),
-    revokeRemote: (name, reason) => write("cert.remote.revoke", { name, reason }),
+    remoteCerts: async (signal) => ((await read<{ certs: WireRemote[] | null }>("cert.remote_cli.list", {}, signal)).certs ?? []).map(toRemote),
+    revokeRemote: (name, reason) => write("cert.remote_cli.revoke", { name, reason }),
   };
 }

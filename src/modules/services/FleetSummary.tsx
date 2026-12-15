@@ -193,7 +193,7 @@ function RuntimeSection({ services }: { services: readonly Service[] }) {
               {st.reason && st.state !== "ready" ? <span className="text-xs text-state-warning">{st.reason}</span> : null}
               {st.state === "stopped" ? (
                 <span>
-                  <ActionButton op="runtime.start" icon={<Play aria-hidden className="size-3.5" />} onRun={() => void run(() => source.startRuntime(k), t("services.runtime.started", { runtime: k })).then((ok) => ok && probe.reload())}>
+                  <ActionButton op="runtime.start" subject={k} icon={<Play aria-hidden className="size-3.5" />} onRun={() => void run(() => source.startRuntime(k), t("services.runtime.started", { runtime: k })).then((ok) => ok && probe.reload())}>
                     {t("services.runtime.start", { runtime: k })}
                   </ActionButton>
                 </span>

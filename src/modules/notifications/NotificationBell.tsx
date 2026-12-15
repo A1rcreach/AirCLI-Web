@@ -14,7 +14,8 @@ const PREVIEW = 5;
 
 /** 顶栏通知入口：铃铛 + 未读数，弹层列出最近几条；与 /notifications 页共用同一个收件箱状态。 */
 export function NotificationBell() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const now = useNow();
   const { state, store } = useInbox();
   const a = useAvailability("notify.list");
@@ -24,7 +25,7 @@ export function NotificationBell() {
   const open = openAt === pathname;
   const label = state.unread > 0 ? t("inbox.bellUnread", { count: state.unread }) : t("inbox.bell");
   if (a.state === "unavailable") {
-    const reason = describeCause(a.cause, t);
+    const reason = describeCause(a.cause, i18n);
     return (
       <Tooltip content={reason} side="bottom">
         <button type="button" aria-label={t("inbox.bell")} aria-disabled="true" aria-description={reason} className="inline-flex size-8 cursor-not-allowed items-center justify-center rounded-sm text-fg-disabled">

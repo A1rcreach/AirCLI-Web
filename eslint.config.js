@@ -16,7 +16,7 @@ const ROUTING_INTERNALS = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", "coverage", "src/routing/routeTree.gen.ts", "src/contract/contract.ts", "src/brand/engine/*.js"] },
+  { ignores: ["dist", "node_modules", "coverage", "src/routing/routeTree.gen.ts", "src/contract/contract.ts", "src/contract/cli.ts", "src/brand/engine/*.js"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

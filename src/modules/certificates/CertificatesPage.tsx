@@ -18,7 +18,7 @@ import { AcmeDialog } from "./AcmeDialog";
 import { useCertSource } from "./cert-source-context";
 import { ExpiryTimeline } from "./ExpiryTimeline";
 import { ExpiryBadge } from "./labels";
-import { LinkCertsView } from "./LinkCertsView";
+import { ChannelCertsView } from "./ChannelCertsView";
 import { EXPIRING, certKindLabel, expiryTier, filterCerts, type CertSearch } from "./model";
 import type { SiteCert } from "./source";
 import { pickColumns } from "../../components/composite/columns";
@@ -29,17 +29,18 @@ const ALL = "all";
 
 /**
  * /certificates：站点证书（cert.list，所有登录账号可读）。到期时间线、三档到期统计、表格；详情是子路由，进详情面板。
- * ?view=link 是链路 CA 与 CTL 链路证书（LinkCertsView）；远程 CLI 证书放在身份和角色的令牌页。
+ * ?view=channel 是内部通道 CA 与控制服务内部通道证书（ChannelCertsView）；远程命令行 证书放在身份和角色的令牌页。
  */
 export function CertificatesPage({ search, detail }: { search: CertSearch; detail: ReactNode }) {
-  const { t, format } = useI18n();
+  const i18n = useI18n();
+  const { t, format } = i18n;
   const source = useCertSource();
   const now = useNow();
   const { navigate } = useNavigation();
   const certs = useResource((signal) => source.list(signal), [source]);
   const [acmeOpen, setAcmeOpen] = useState(false);
   const acme = useAvailability("cert.acme");
-  const acmeReason = acme.state === "unavailable" ? describeCause(acme.cause, t) : undefined;
+  const acmeReason = acme.state === "unavailable" ? describeCause(acme.cause, i18n) : undefined;
   const setSearch = (patch: Partial<CertSearch>) => void navigate({ to: "/certificates", search: { ...search, ...patch }, replace: true });
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -74,7 +75,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
         eyebrow={t("nav.group.edge")}
         regionLabel={title}
         actions={
-          search.view === "link" ? null : (
+          search.view === "channel" ? null : (
             <>
               <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
                 {t("common.refresh")}
@@ -90,13 +91,13 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
           <TabLinks
             label={t("cert.views")}
             tabs={[
-              { key: "site", label: t("cert.view.site"), to: "/certificates", search: { ...search, view: undefined }, current: search.view !== "link" },
-              { key: "link", label: t("cert.view.link"), to: "/certificates", search: { view: "link" }, current: search.view === "link" },
+              { key: "site", label: t("cert.view.site"), to: "/certificates", search: { ...search, view: undefined }, current: search.view !== "channel" },
+              { key: "channel", label: t("cert.view.channel"), to: "/certificates", search: { view: "channel" }, current: search.view === "channel" },
             ]}
           />
         </div>
-        {search.view === "link" ? (
-          <LinkCertsView />
+        {search.view === "channel" ? (
+          <ChannelCertsView />
         ) : (
           <ResourceView resource={certs}>
             {(all) => {

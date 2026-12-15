@@ -3,7 +3,7 @@ import { Eye, EyeOff, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { BrandMark } from "../../brand/BrandMark";
 import { Button } from "../../components/base/Button";
 import { TextField } from "../../components/base/TextField";
-import { CtlError } from "../../ctl";
+import { ControlError } from "../../control";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { safeRedirect, useSession } from "../../session";
@@ -27,15 +27,15 @@ type Failure = { text: string; requestId: string | null };
 export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
   const { t } = useI18n();
   const session = useSession();
-  const [user, setUser] = useState("");
+  const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [missing, setMissing] = useState<{ user?: boolean; password?: boolean }>({});
+  const [missing, setMissing] = useState<{ account?: boolean; password?: boolean }>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const userRef = useRef<HTMLInputElement>(null);
+  const accountRef = useRef<HTMLInputElement>(null);
   // 被拒后回到密码框：要等输入框解除禁用（重新渲染）之后才能聚焦
   const [refocus, setRefocus] = useState(0);
   useEffect(() => {
@@ -44,20 +44,20 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const name = user.trim();
-    const need = { user: !name, password: !password };
+    const name = account.trim();
+    const need = { account: !name, password: !password };
     setMissing(need);
-    if (need.user) return userRef.current?.focus();
+    if (need.account) return accountRef.current?.focus();
     if (need.password) return passwordRef.current?.focus();
     setBusy(true);
     setFailure(null);
     try {
-      await session.login({ user: name, password, ...(totp.trim() ? { totp: totp.trim() } : {}) });
+      await session.login({ account: name, password, ...(totp.trim() ? { totp: totp.trim() } : {}) });
       onSignedIn(safeRedirect(redirect));
     } catch (err) {
       setBusy(false);
       setFailure(describeFailure(err, t));
-      if (err instanceof CtlError && err.status === 403) {
+      if (err instanceof ControlError && err.status === 403) {
         setPassword("");
         setTotp("");
         setRefocus((n) => n + 1);
@@ -93,23 +93,23 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
             <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--brand-contrail),transparent)] opacity-60" />
             <div className="mb-7 flex items-center justify-between">
               <BrandMark variant="wordmark" size={22} label="AirCreach" />
-              <span className="font-mono text-2xs tracking-wider text-fg-tertiary uppercase">ctl</span>
+              <span className="font-mono text-2xs tracking-wider text-fg-tertiary uppercase">{t("app.console")}</span>
             </div>
             <h2 className="type-headline">{t("login.heading")}</h2>
             {host ? <p className="mt-1.5 font-mono text-xs text-fg-tertiary compact:hidden">{t("login.host", { host })}</p> : null}
             <form className="mt-6 flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate aria-label={t("login.title")}>
               <TextField
-                ref={userRef}
-                label={t("login.user")}
+                ref={accountRef}
+                label={t("login.account")}
                 name="username"
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
                 autoFocus
-                value={user}
-                onChange={(e) => setUser(e.target.value)}
+                value={account}
+                onChange={(e) => setAccount(e.target.value)}
                 leading={<UserRound aria-hidden className="size-4" />}
-                error={missing.user ? t("login.required", { field: t("login.user") }) : undefined}
+                error={missing.account ? t("login.required", { field: t("login.account") }) : undefined}
                 disabled={busy}
               />
               <TextField
@@ -162,7 +162,7 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
 }
 
 function describeFailure(err: unknown, t: (k: MessageKey, v?: Record<string, string | number>) => string): Failure {
-  if (err instanceof CtlError) {
+  if (err instanceof ControlError) {
     if (err.offline) return { text: t("login.offline"), requestId: null };
     if (err.status === 403) return { text: t("login.refused"), requestId: err.requestId };
     return { text: t("login.failed", { message: err.message }), requestId: err.requestId };

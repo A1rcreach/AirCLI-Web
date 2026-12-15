@@ -39,7 +39,7 @@ export function ServiceActions({ service: s, onDone }: { service: Service; onDon
         return (
           <span key={a} className={i === 4 ? "ml-2 border-l border-line-subtle pl-3.5" : undefined}>
             <ActionButton
-              op={"service." + a}
+              op={`service.${a}` as const}
               resource={s.name}
               icon={ICONS[a]}
               variant={a === "start" && sup.ok ? "primary" : "secondary"}

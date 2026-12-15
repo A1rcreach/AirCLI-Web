@@ -44,16 +44,16 @@ export function usePagedResource<T>(load: (cursor: string | null, signal: AbortS
     const cursor = mine ? mine.next : base.next;
     if (cursor === null || mine?.loading) return;
     abort.current?.abort();
-    const ctl = new AbortController();
-    abort.current = ctl;
+    const aborter = new AbortController();
+    abort.current = aborter;
     setExtra({ base, items: mine?.items ?? [], next: cursor, loading: true });
-    load(cursor, ctl.signal).then(
+    load(cursor, aborter.signal).then(
       (page) => {
-        if (ctl.signal.aborted) return;
+        if (aborter.signal.aborted) return;
         setExtra((prev) => (prev?.base === base ? { base, items: [...prev.items, ...page.items], next: page.next, loading: false } : prev));
       },
       (error: unknown) => {
-        if (ctl.signal.aborted) return;
+        if (aborter.signal.aborted) return;
         setExtra((prev) => (prev?.base === base ? { ...prev, loading: false, error } : prev));
       },
     );

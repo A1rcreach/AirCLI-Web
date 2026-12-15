@@ -3,10 +3,13 @@ import { clsx } from "clsx";
 import { useI18n } from "../i18n/i18n-context";
 import { useAccessStore } from "./access-context";
 import type { Explanation, ExplainNeed } from "./model";
+import { reasonText } from "./reason";
+import { ruleLabel } from "./rule";
 
-/** 服务端对“为什么能 / 不能”的完整说明（policy.explain）：裁决、命中规则、理由、参与判定的角色。 */
+/** 服务端对“为什么能 / 不能”的完整说明（access.explain）：裁决、命中规则、理由（契约文案）、参与判定的角色与逐步记录（文案键）。 */
 export function ExplainCard({ need, className }: { need: ExplainNeed; className?: string }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const store = useAccessStore();
   const [result, setResult] = useState<Explanation | "failed" | null>(null);
   const { op, resource, subject } = need;
@@ -28,11 +31,19 @@ export function ExplainCard({ need, className }: { need: ExplainNeed; className?
           <dt className="text-fg-tertiary">{t("access.explain.verdict")}</dt>
           <dd className={result.allow ? "text-state-success" : "text-state-danger"}>{t(result.allow ? "access.explain.allow" : "access.explain.deny")}</dd>
           <dt className="text-fg-tertiary">{t("access.explain.reason")}</dt>
-          <dd className="text-fg-secondary">{result.reason}</dd>
+          <dd className="text-fg-secondary">{reasonText(result.reasonCode || "no-rule", i18n)}</dd>
+          {result.detail ? (
+            <>
+              <dt className="text-fg-tertiary">{t("access.explain.detail")}</dt>
+              <dd className="font-mono text-xs text-fg-tertiary">{result.detail}</dd>
+            </>
+          ) : null}
           {result.rule ? (
             <>
               <dt className="text-fg-tertiary">{t("access.explain.rule")}</dt>
-              <dd className="font-mono text-xs text-fg-secondary">{result.rule}</dd>
+              <dd className="text-fg-secondary" title={result.rule}>
+                {ruleLabel(result.rule, t)}
+              </dd>
             </>
           ) : null}
           <dt className="text-fg-tertiary">{t("access.explain.roles")}</dt>
@@ -41,9 +52,9 @@ export function ExplainCard({ need, className }: { need: ExplainNeed; className?
             <>
               <dt className="text-fg-tertiary">{t("access.explain.trace")}</dt>
               <dd>
-                <ol className="flex flex-col gap-0.5 font-mono text-xs text-fg-secondary">
+                <ol className="flex flex-col gap-0.5 text-xs text-fg-secondary">
                   {result.trace.map((line, i) => (
-                    <li key={i}>{line}</li>
+                    <li key={i}>{i18n.text(line)}</li>
                   ))}
                 </ol>
               </dd>

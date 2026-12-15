@@ -11,13 +11,13 @@ export const AUDIT_RESULTS = ["ok", "denied", "failed", "dry-run"] as const;
 export type AuditResultFilter = (typeof AUDIT_RESULTS)[number];
 
 /** 入口过滤的几个固定取值（审计记录的 via；web 也匹配 web:<插件>）；地址里别的取值（如 web:plugin:x）原样保留 */
-export const AUDIT_ENTRIES = ["web", "cli", "cli-remote", "oidc"] as const;
+export const AUDIT_ENTRIES = ["web", "cli", "remote-cli", "oidc", "system"] as const;
 
 /** /audit 的搜索参数：层、每页条数与服务端过滤条件；非法值丢弃。 */
 export interface AuditSearch {
   layer?: "exec";
   limit?: AuditLimit;
-  user?: string;
+  account?: string;
   op?: string;
   /** 对象 kind:name（精确） */
   target?: string;
@@ -41,7 +41,7 @@ export function parseAuditSearch(raw: Record<string, unknown>): AuditSearch {
   if (raw.layer === "exec") out.layer = "exec";
   const limit = Number(raw.limit);
   if ((AUDIT_LIMITS as readonly number[]).includes(limit)) out.limit = limit as AuditLimit;
-  for (const k of ["user", "op", "target", "entry", "request"] as const) {
+  for (const k of ["account", "op", "target", "entry", "request"] as const) {
     const v = str(raw[k]);
     if (v) out[k] = v;
   }
@@ -55,5 +55,5 @@ export function parseAuditSearch(raw: Record<string, unknown>): AuditSearch {
 }
 
 export function hasFilter(s: AuditSearch): boolean {
-  return Boolean(s.user || s.op || s.target || s.entry || s.request || s.result || s.range || s.from || s.to);
+  return Boolean(s.account || s.op || s.target || s.entry || s.request || s.result || s.range || s.from || s.to);
 }

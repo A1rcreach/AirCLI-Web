@@ -1,11 +1,11 @@
-import type { CtlTransport } from "./transport";
+import type { ControlTransport } from "./transport";
 
 /**
  * 契约守卫的状态：
  * - checking：页面刚打开，正在 GET /api/contract；这时不发任何 op
- * - ok：CTL 说的契约和网页构建时编进来的一致
- * - mismatch：不一致。when = connect 是打开页面时就对不上（一个 op 都没发）；request 是用着用着被 CTL 以 409 AIR-CONTRACT 拒了（升级后还开着旧页面）
- * - unreachable：核对时没拿到应答（网络不通、CTL 不在）
+ * - ok：控制服务说的契约和网页构建时编进来的一致
+ * - mismatch：不一致。when = connect 是打开页面时就对不上（一个 op 都没发）；request 是用着用着被控制服务以 409 AIR-CONTRACT 拒了（升级后还开着旧页面）
+ * - unreachable：核对时没拿到应答（网络不通、控制服务不在）
  */
 export type ContractState =
   | { kind: "checking" }
@@ -23,7 +23,7 @@ export interface ContractGuard {
   check(): void;
 }
 
-export function createContractGuard(transport: CtlTransport): ContractGuard {
+export function createContractGuard(transport: ControlTransport): ContractGuard {
   const ours = transport.fingerprint;
   let state: ContractState = { kind: "checking" };
   const listeners = new Set<() => void>();

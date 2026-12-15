@@ -1,17 +1,17 @@
 import { ITEM_CATEGORIES, type Finding, type ItemCategory, type MonitorItem } from "./source";
 
 /** 后端的发现类别（domain/monitor FindingKind）；未知类别原样显示 */
-export const FINDING_KINDS = ["unregistered", "external_dep", "symlink_escape", "world_writable", "owner_mismatch", "path_missing", "unit_outside_registry"] as const;
+export const FINDING_KINDS = ["external", "external_dep", "symlink_escape", "world_writable", "owner_mismatch", "path_missing", "external_unit"] as const;
 
 export interface MonitorSearch {
   /** 默认看发现；items = 受管条目 */
   view?: "items";
   /** 默认只看未解决；all = 含已解决 */
   state?: "all";
-  severity?: "warn" | "info";
+  severity?: "warning" | "info";
   kind?: string;
-  /** 条目分类，默认 registered */
-  category?: Exclude<ItemCategory, "registered">;
+  /** 条目分类，默认 service */
+  category?: Exclude<ItemCategory, "service">;
   q?: string;
 }
 
@@ -21,16 +21,16 @@ export function parseMonitorSearch(raw: Record<string, unknown>): MonitorSearch 
   const out: MonitorSearch = {};
   if (raw.view === "items") out.view = "items";
   if (raw.state === "all") out.state = "all";
-  if (raw.severity === "warn" || raw.severity === "info") out.severity = raw.severity;
+  if (raw.severity === "warning" || raw.severity === "info") out.severity = raw.severity;
   const kind = str(raw.kind);
   if (kind) out.kind = kind;
-  if (raw.category === "unregistered" || raw.category === "system") out.category = raw.category;
+  if (raw.category === "external" || raw.category === "system") out.category = raw.category;
   const q = str(raw.q);
   if (q) out.q = q;
   return out;
 }
 
-const SEVERITY_RANK: Record<string, number> = { warn: 0, info: 1 };
+const SEVERITY_RANK: Record<string, number> = { warning: 0, info: 1 };
 
 /** 未解决在前，警告在前，最近一次看到的在前 */
 export function filterFindings(all: readonly Finding[], s: MonitorSearch): Finding[] {

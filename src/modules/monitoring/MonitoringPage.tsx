@@ -21,7 +21,7 @@ import { FINDING_KINDS, ITEM_CATEGORIES, filterFindings, filterItems, modeText, 
 import type { CheckResult, Finding, ItemCategory, MonitorItem, ScanInfo } from "./source";
 
 const ALL = "all";
-const CHECK_TONE: Record<string, BadgeTone> = { pass: "success", warn: "warning", fail: "danger" };
+const CHECK_TONE: Record<string, BadgeTone> = { pass: "success", warning: "warning", fail: "danger" };
 
 /**
  * /monitoring：受管根目录的监视。发现（monitor.findings，默认只看未解决）与受管条目（monitor.items）两个视图，
@@ -76,8 +76,8 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
         <>
           <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 [&>*]:min-w-0">
             <Select label={t("monitor.filter.state")} value={search.state ?? "open"} onValueChange={(v) => setSearch({ state: v === "all" ? "all" : undefined })} options={[{ value: "open", label: t("monitor.state.open") }, { value: "all", label: t("monitor.state.all") }]} />
-            <Select label={t("monitor.filter.severity")} value={search.severity ?? ALL} onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : (v as MonitorSearch["severity"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "warn", label: t("monitor.severity.warn") }, { value: "info", label: t("monitor.severity.info") }]} />
-            <Select label={t("monitor.filter.kind")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...FINDING_KINDS.map((k) => ({ value: k, label: t(("monitor.kind." + k) as "monitor.kind.unregistered") }))]} />
+            <Select label={t("monitor.filter.severity")} value={search.severity ?? ALL} onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : (v as MonitorSearch["severity"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "warning", label: t("monitor.severity.warning") }, { value: "info", label: t("monitor.severity.info") }]} />
+            <Select label={t("monitor.filter.kind")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...FINDING_KINDS.map((k) => ({ value: k, label: t(("monitor.kind." + k) as "monitor.kind.external") }))]} />
             <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("monitor.filter.qPlaceholder")} />
           </div>
           <ResourceView resource={findings}>{(all) => <FindingsTable rows={filterFindings(all, search)} total={all.length} />}</ResourceView>
@@ -87,13 +87,13 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
           {(data) => (
             <>
               <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 [&>*]:min-w-0">
-                <Select label={t("monitor.filter.category")} value={search.category ?? "registered"} onValueChange={(v) => setSearch({ category: v === "registered" ? undefined : (v as MonitorSearch["category"]) })} options={ITEM_CATEGORIES.map((c) => ({ value: c, label: t(("monitor.category." + c) as "monitor.category.registered") + " · " + data.items[c].length }))} />
+                <Select label={t("monitor.filter.category")} value={search.category ?? "service"} onValueChange={(v) => setSearch({ category: v === "service" ? undefined : (v as MonitorSearch["category"]) })} options={ITEM_CATEGORIES.map((c) => ({ value: c, label: t(("monitor.category." + c) as "monitor.category.service") + " · " + data.items[c].length }))} />
                 <div className="col-span-1 compact:col-span-3">
                   <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("monitor.filter.itemsPlaceholder")} />
                 </div>
               </div>
-              <p className="mb-3 text-sm text-fg-tertiary">{t(("monitor.category." + (search.category ?? "registered") + ".desc") as "monitor.category.registered.desc")}</p>
-              <ItemsTable rows={filterItems(data.items[(search.category ?? "registered") as ItemCategory], search)} />
+              <p className="mb-3 text-sm text-fg-tertiary">{t(("monitor.category." + (search.category ?? "service") + ".desc") as "monitor.category.service.desc")}</p>
+              <ItemsTable rows={filterItems(data.items[(search.category ?? "service") as ItemCategory], search)} />
             </>
           )}
         </ResourceView>
@@ -109,10 +109,10 @@ function Summary({ items, findings, openOnly }: { items: { items: Record<ItemCat
   const open = findings?.filter((f) => !f.resolvedAt) ?? [];
   const scan = items?.lastScan;
   const tiles = [
-    { key: "warn", label: t("monitor.stat.warn"), value: findings ? String(open.filter((f) => f.severity === "warn").length) : "—", tone: "text-state-warning" },
-    { key: "info", label: t("monitor.stat.info"), value: findings ? String(open.filter((f) => f.severity !== "warn").length) : "—", tone: "text-state-info" },
-    { key: "items", label: t("monitor.stat.items"), value: items ? String(items.items.registered.length) : "—", tone: "text-fg" },
-    { key: "unregistered", label: t("monitor.stat.unregistered"), value: items ? String(items.items.unregistered.length) : "—", tone: items?.items.unregistered.length ? "text-state-warning" : "text-fg" },
+    { key: "warning", label: t("monitor.stat.warning"), value: findings ? String(open.filter((f) => f.severity === "warning").length) : "—", tone: "text-state-warning" },
+    { key: "info", label: t("monitor.stat.info"), value: findings ? String(open.filter((f) => f.severity !== "warning").length) : "—", tone: "text-state-info" },
+    { key: "items", label: t("monitor.stat.items"), value: items ? String(items.items.service.length) : "—", tone: "text-fg" },
+    { key: "external", label: t("monitor.stat.external"), value: items ? String(items.items.external.length) : "—", tone: items?.items.external.length ? "text-state-warning" : "text-fg" },
   ];
   return (
     <div className="flex flex-col gap-3">
@@ -147,8 +147,8 @@ function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: numbe
   const now = useNow();
   const known = (k: string) => (FINDING_KINDS as readonly string[]).includes(k);
   const columns: Column<Finding>[] = [
-    { key: "severity", header: t("monitor.col.severity"), cell: (f) => <Badge tone={f.severity === "warn" ? "warning" : "info"} dot>{f.severity === "warn" ? t("monitor.severity.warn") : f.severity === "info" ? t("monitor.severity.info") : f.severity}</Badge>, className: "w-20" },
-    { key: "kind", header: t("monitor.col.kind"), cell: (f) => <span className="whitespace-nowrap text-fg-secondary">{known(f.kind) ? t(("monitor.kind." + f.kind) as "monitor.kind.unregistered") : f.kind}</span> },
+    { key: "severity", header: t("monitor.col.severity"), cell: (f) => <Badge tone={f.severity === "warning" ? "warning" : "info"} dot>{f.severity === "warning" ? t("monitor.severity.warning") : f.severity === "info" ? t("monitor.severity.info") : f.severity}</Badge>, className: "w-20" },
+    { key: "kind", header: t("monitor.col.kind"), cell: (f) => <span className="whitespace-nowrap text-fg-secondary">{known(f.kind) ? t(("monitor.kind." + f.kind) as "monitor.kind.external") : f.kind}</span> },
     {
       key: "subject",
       header: t("monitor.col.subject"),

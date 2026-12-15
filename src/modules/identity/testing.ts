@@ -9,7 +9,7 @@ export function rule(ops: string[], names: string[] = [], kinds: string[] = []):
 }
 
 export function roleVersion(p: Partial<RoleVersion>): RoleVersion {
-  return { role: "user", version: 1, rules: [], digest: "d1", source: "edit", factoryDigest: "", createdBy: "airctl", createdAt: 1_765_000_000, ...p };
+  return { role: "member", version: 1, rules: [], digest: "d1", source: "edit", templateDigest: "", createdBy: "airctl", createdAt: 1_765_000_000, ...p };
 }
 
 interface TestIdentity {
@@ -66,12 +66,12 @@ export function createTestIdentitySource(init: TestIdentity = {}): IdentitySourc
     rollback: async (name, to, expect) => {
       calls.push("rollback " + name + " " + to + " @" + expect);
       const v = (data.versions[name] ?? []).find((x) => x.version === to);
-      if (v) append(name, { rules: v.rules, digest: v.digest, source: "rollback", factoryDigest: v.factoryDigest });
+      if (v) append(name, { rules: v.rules, digest: v.digest, source: "rollback", templateDigest: v.templateDigest });
     },
     reset: async (name, expect) => {
       calls.push("reset " + name + " @" + expect);
-      const f = [...(data.versions[name] ?? [])].reverse().find((x) => x.source === "factory" || x.source === "reset");
-      if (f) append(name, { rules: f.rules, digest: f.digest, source: "reset", factoryDigest: f.digest });
+      const f = [...(data.versions[name] ?? [])].reverse().find((x) => x.source === "managed" || x.source === "reset");
+      if (f) append(name, { rules: f.rules, digest: f.digest, source: "reset", templateDigest: f.digest });
     },
     clients: async () => data.clients,
     deleteClient: async (id) => {

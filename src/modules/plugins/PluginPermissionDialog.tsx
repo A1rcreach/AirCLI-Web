@@ -33,11 +33,11 @@ export function PluginPermissionDialog({ open, onOpenChange, current, records, n
   const holdMs = useSettingValue("ui.confirm_hold_ms", 1200);
   const detail = useSettingValue("plugin.risk_detail", "full");
   const diff = diffPermissions(current, records, next);
-  const [choice, setChoice] = useState<Record<string, "approved" | "denied">>({});
+  const [choice, setChoice] = useState<Record<string, "granted" | "denied">>({});
   const [showUnchanged, setShowUnchanged] = useState(false);
   const decidable = diff.added.filter((e) => !globallyBlocked(e.item, allow));
   const undecided = decidable.filter((e) => !choice[itemKey(e.item)]).length;
-  const anyApprove = Object.values(choice).includes("approved");
+  const anyGrant = Object.values(choice).includes("granted");
   const submit = () => onSubmit(decidable.map((e) => ({ item: itemKey(e.item), decision: choice[itemKey(e.item)] ?? "denied" })));
 
   return (
@@ -49,7 +49,7 @@ export function PluginPermissionDialog({ open, onOpenChange, current, records, n
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="text-xs text-fg-tertiary">{undecided > 0 ? t("plugins.dialog.undecided", { count: undecided }) : null}</span>
-          {anyApprove ? (
+          {anyGrant ? (
             <HoldToConfirmButton holdMs={holdMs} onConfirm={submit} unavailableReason={undecided > 0 ? t("plugins.dialog.undecided", { count: undecided }) : undefined}>
               {t("plugins.dialog.submitHold")}
             </HoldToConfirmButton>
@@ -111,7 +111,7 @@ function label(item: PermissionItem): string {
   return item.kind === "origin" ? item.origin : item.kind;
 }
 
-function ItemRow({ entry, expanded, blocked, muted, value, onChange }: { entry: DiffEntry; expanded: boolean; blocked?: boolean; muted?: boolean; value?: "approved" | "denied"; onChange?: (v: "approved" | "denied") => void }) {
+function ItemRow({ entry, expanded, blocked, muted, value, onChange }: { entry: DiffEntry; expanded: boolean; blocked?: boolean; muted?: boolean; value?: "granted" | "denied"; onChange?: (v: "granted" | "denied") => void }) {
   const { t } = useI18n();
   const item = entry.item;
   const high = isHighRisk(item);
@@ -137,11 +137,11 @@ function ItemRow({ entry, expanded, blocked, muted, value, onChange }: { entry: 
         </div>
         {onChange && !blocked ? (
           <div role="radiogroup" aria-label={name} className="inline-flex shrink-0 rounded-md border border-line-subtle bg-page p-0.5">
-            {(["approved", "denied"] as const).map((v) => (
+            {(["granted", "denied"] as const).map((v) => (
               <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-                className={clsx("flex h-7 items-center gap-1 rounded-sm px-2.5 text-xs", value === v ? (v === "approved" ? "bg-accent text-fg-on-accent" : "bg-raised text-fg") : "text-fg-tertiary hover:text-fg")}>
-                {v === "approved" ? <ShieldCheck aria-hidden className="size-3.5" /> : null}
-                {t(v === "approved" ? "plugins.dialog.approve" : "plugins.dialog.deny")}
+                className={clsx("flex h-7 items-center gap-1 rounded-sm px-2.5 text-xs", value === v ? (v === "granted" ? "bg-accent text-fg-on-accent" : "bg-raised text-fg") : "text-fg-tertiary hover:text-fg")}>
+                {v === "granted" ? <ShieldCheck aria-hidden className="size-3.5" /> : null}
+                {t(v === "granted" ? "plugins.dialog.grant" : "plugins.dialog.deny")}
               </button>
             ))}
           </div>

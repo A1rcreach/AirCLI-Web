@@ -1,8 +1,9 @@
 export { AccessProvider } from "./AccessProvider";
 export { useAvailability, useAccessState, useAccessStore } from "./access-context";
-export { createCtlFactSource } from "./ctl-source";
+export { createControlFactSource } from "./control-source";
 export { createAccessStore, type AccessStore } from "./store";
-export { describeCause } from "./reason";
+export { describeCause, reasonText } from "./reason";
+export { parseRule, ruleLabel, type RuleId } from "./rule";
 export { NoAccessPage } from "./NoAccessPage";
 export { ModuleGate } from "./ModuleGate";
 export { ExplainCard } from "./ExplainCard";

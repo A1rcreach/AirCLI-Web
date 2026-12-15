@@ -1,6 +1,6 @@
-import type { CtlTransport } from "../../ctl";
+import type { ControlTransport, OpName } from "../../control";
 import type { ServiceCreateParams, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
-import { panelOf } from "./ext";
+import { panelOf, pickOptions, type ParamFrom } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
 
 export type { PanelData } from "./panels";
@@ -160,7 +160,7 @@ export interface Service {
   systemd: SystemdNative | null;
   docker: DockerNative | null;
   kube: KubeNative | null;
-  /** 守护进程问不到时没有能力描述符（相位为 unknown，原因写在 reason） */
+  /** 主机代理问不到时没有能力描述符（相位为 unknown，原因写在 reason） */
   capabilities: Capabilities | null;
   desired: Desired | null;
   ports: readonly number[];
@@ -311,9 +311,11 @@ export interface ServicesSource {
   stats(name: string, signal?: AbortSignal): Promise<Sample>;
   act(name: string, action: Action): Promise<void>;
   /** 扩展写（service.ext.<运行时>.<名字>，op 来自契约的声明）；params 是那个扩展的参数（不含服务名） */
-  ext(name: string, op: string, params: Readonly<Record<string, string | boolean | number>>): Promise<void>;
+  ext(name: string, op: OpName, params: Readonly<Record<string, string | boolean | number>>): Promise<void>;
   /** 扩展面板的内容：读填充它的扩展，按面板种类整理（panels.ts） */
   panel(name: string, panel: string, signal?: AbortSignal): Promise<PanelData>;
+  /** 扩展参数的可选值：读 op（契约 from.read 对应的扩展读），按 from 取值（ext.ts 的 pickOptions） */
+  paramOptions(name: string, op: OpName, from: ParamFrom, signal?: AbortSignal): Promise<readonly string[]>;
   candidates(signal?: AbortSignal): Promise<readonly Candidate[]>;
   /** dry run：只预览 */
   previewAdopt(req: AdoptRequest): Promise<AdoptResult>;
@@ -407,8 +409,8 @@ const createParams = (r: CreateRequest): ServiceCreateParams => ({
   depends_on: [],
 });
 
-export function createCtlServicesSource(transport: CtlTransport): ServicesSource {
-  const read = async <T>(op: string, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
+export function createControlServicesSource(transport: ControlTransport): ServicesSource {
+  const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
   const adopt = async (req: AdoptRequest, dryRun: boolean, preview: string) =>
     toAdopt((await transport.call<WireAdopt>("service.adopt", { source: req.source, ref: wireRef(req.ref), process: req.process ? { pid: req.process.pid, start: req.process.start } : undefined, env: req.env.length ? req.env : undefined, name: req.name, kind: req.kind, dry_run: dryRun, preview })).result);
   return {
@@ -428,7 +430,7 @@ export function createCtlServicesSource(transport: CtlTransport): ServicesSource
     },
     stats: async (name, signal) => toSample(await read<WireSample>("service.stats", { name }, signal)),
     create: async (req) => void (await transport.call("service.create", createParams(req))),
-    act: async (name, action) => void (await transport.call("service." + action, { name })),
+    act: async (name, action) => void (await transport.call(`service.${action}` as const, { name })),
     ext: async (name, op, params) => void (await transport.call(op, { name, ...params })),
     async panel(name, id, signal) {
       const p = panelOf(id);
@@ -436,6 +438,7 @@ export function createCtlServicesSource(transport: CtlTransport): ServicesSource
       if (!p || !reader) throw new Error("unknown panel " + id);
       return reader(await read<never>(p.readOp, { name }, signal));
     },
+    paramOptions: async (name, op, from, signal) => pickOptions(await read<unknown>(op, { name }, signal), from),
     candidates: async (signal) => ((await read<{ candidates: { source: string; ref: WireRef; process?: WireProcess; summary: string; blocked?: string; observed?: string }[] | null }>("service.candidates", {}, signal)).candidates ?? []).map((c) => ({ source: c.source, ref: toRef(c.ref), process: c.process ? toProcess(c.process) : null, summary: c.summary, blocked: c.blocked ?? "", observed: c.observed ?? "" })),
     previewAdopt: (req) => adopt(req, true, ""),
     adopt: (req, preview) => adopt(req, false, preview),

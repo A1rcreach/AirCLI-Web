@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseBinding, useShortcut } from "../primitive/keyboard";
 import { useSettingsState, useSettingValue } from "../settings";
 import { useCurrentRoute, useNavigation } from "../routing";
-import { describeCause, ModuleGate, useAccessState, useAccessStore } from "../access";
+import { describeCause, ModuleGate, useAccessState, useAccessStore, type OpName } from "../access";
 import { useI18n } from "../i18n/i18n-context";
 import { useTheme } from "../theme/theme-context";
 import { THEMES } from "../theme/theme";
@@ -19,17 +19,18 @@ import { CommandPalette } from "../components/composite/CommandPalette";
 import type { Command } from "../components/composite/command-filter";
 
 function ShellCommands() {
-  const { t, locale, setLocale } = useI18n();
+  const i18n = useI18n();
+  const { t, locale, setLocale } = i18n;
   const { theme, setTheme } = useTheme();
   const { commandOpen, setCommandOpen, inspectorOpen, setInspectorOpen } = useShell();
   const { navigate } = useNavigation();
   const access = useAccessStore();
   const accessState = useAccessState();
   const commands = useMemo<Command[]>(() => {
-    const navDenial = (op: string | null) => {
+    const navDenial = (op: OpName | null) => {
       if (op === null) return undefined;
       const a = access.availability({ op });
-      return a.state === "unavailable" ? describeCause(a.cause, t) : undefined;
+      return a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
     };
     return [
       ...MODULES.map((m) => ({
@@ -98,7 +99,8 @@ function LayoutDefaults() {
 
 /** 外框布局（由 src/routing/routes/_shell.tsx 装配）：外框只渲染一次，页面切换只替换主区内容。 */
 export function AppFrame({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { pathname } = useCurrentRoute();
   const module = findModuleByPath(pathname);
   useSignedOutRedirect();

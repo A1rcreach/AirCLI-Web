@@ -21,10 +21,11 @@ import { useServicesSource } from "./services-source-context";
 
 /** “新建”按钮：打开 /services/new；没有 service.create 的权限时不可点并写原因 */
 export function NewServiceButton({ variant = "secondary" }: { variant?: "secondary" | "primary" }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const a = useAvailability("service.create");
   const { navigate } = useNavigation();
-  const reason = a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined;
+  const reason = a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined;
   return (
     <Button variant={variant} size="sm" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={reason} onClick={() => void navigate({ to: "/services/new" })}>
       {t("services.create")}
@@ -39,7 +40,8 @@ export function NewServiceButton({ variant = "secondary" }: { variant?: "seconda
  * 名字的格式和保留名即时提示、重名按服务列表即时提示，最终以服务端为准；服务端的拒绝贴在表单里（InlineError）。
  */
 export function CreateServiceDialog() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { navigate } = useNavigation();
   const a = useAvailability("service.create");
   const close = () => void navigate({ to: "/services" });
@@ -49,7 +51,7 @@ export function CreateServiceDialog() {
         <CreateForm onClose={close} />
       ) : (
         <DialogContent title={t("services.create.title")} footer={<Button onClick={close}>{t("common.close")}</Button>}>
-          {a.state === "unavailable" ? describeCause(a.cause, t) : <Skeleton className="h-10 w-full" />}
+          {a.state === "unavailable" ? describeCause(a.cause, i18n) : <Skeleton className="h-10 w-full" />}
         </DialogContent>
       )}
     </Dialog>
@@ -57,7 +59,8 @@ export function CreateServiceDialog() {
 }
 
 function CreateForm({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useServicesSource();
   const { navigate } = useNavigation();
   const toast = useToast();

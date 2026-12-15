@@ -1,4 +1,4 @@
-import type { CtlTransport } from "../../ctl";
+import type { ControlTransport } from "../../control";
 import type { Decision, DisabledReason, OriginKind, PermissionRecord, PluginManifest, PluginState } from "./model";
 import type { PermissionDecisionInput, PluginSource } from "./source";
 
@@ -9,18 +9,18 @@ interface WirePlugin { manifest: PluginManifest; state: "enabled" | "disabled"; 
 const toRecord = (r: WireRecord): PermissionRecord => ({ item: r.item, kinds: r.kinds, decision: r.decision, decidedBy: r.decided_by, decidedAt: r.decided_at });
 const toState = (p: WirePlugin): PluginState => ({ manifest: p.manifest, state: p.state, disabledReason: p.disabled_reason, records: p.records.map(toRecord), pending: p.pending, previousVersion: p.previous_version });
 
-/** PluginSource 的唯一实现：plugin.list、plugin.permission.approve / deny。 */
-export function createCtlPluginSource(transport: CtlTransport): PluginSource {
+/** PluginSource 的唯一实现：plugin.list、plugin.permission.grant / deny。 */
+export function createControlPluginSource(transport: ControlTransport): PluginSource {
   const list = async () => (await transport.call<{ plugins: WirePlugin[] }>("plugin.list")).result.plugins.map(toState);
   return {
     list,
     async decide(id: string, version: string, decisions: readonly PermissionDecisionInput[]) {
       const pick = (d: PermissionDecisionInput["decision"]) => decisions.filter((x) => x.decision === d).map((x) => x.item);
-      const approved = pick("approved");
+      const granted = pick("granted");
       const denied = pick("denied");
-      // 先拒后批：全部待定项决定后后端启用该版本（approve 是最后一步）
+      // 先拒后批：全部待定项决定后后端启用该版本（grant 是最后一步）
       if (denied.length) await transport.call("plugin.permission.deny", { id, version, items: denied });
-      if (approved.length) await transport.call("plugin.permission.approve", { id, version, items: approved });
+      if (granted.length) await transport.call("plugin.permission.grant", { id, version, items: granted });
       const next = (await list()).find((p) => p.manifest.id === id);
       if (!next) throw new Error("plugin " + id + " missing after decide");
       return next;

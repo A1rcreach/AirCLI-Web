@@ -35,7 +35,8 @@ const WIDTH = { min: 280, max: 640, step: 20, fallback: 360 };
  * 没选中时右栏是全局概况；收养向导是子路由 /services/adopt 的对话框。
  */
 export function ServicesPage({ search, selected, detail }: { search: ServiceSearch; selected: string | null; detail: ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useServicesSource();
   const services = useResource((signal) => source.list(signal), [source]);
   usePoll(services.reload, LIST_POLL_MS);
@@ -72,7 +73,8 @@ export function ServicesPage({ search, selected, detail }: { search: ServiceSear
 }
 
 function ServiceListPane({ services, search, selected }: { services: LiveResource<readonly Service[]>; search: ServiceSearch; selected: string | null }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { navigate } = useNavigation();
   const phaseLabel = usePhaseLabel();
   const go = (next: ServiceSearch) => void navigate({ to: selected ? "/services/$name" : "/services", params: selected ? { name: selected } : undefined, search: { ...next }, replace: true });
@@ -178,7 +180,8 @@ function ServiceListPane({ services, search, selected }: { services: LiveResourc
 
 /** 一行：相位圆点、名字、运行时；第二行是 unit、相位文字、开机启动与偏离期望 */
 function ServiceRow({ service: s, search, current }: { service: Service; search: ServiceSearch; current: boolean }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const phaseLabel = usePhaseLabel();
   const boot = bootEnabled(s);
   const drift = isDrifted(s);
@@ -232,7 +235,8 @@ function ServiceRow({ service: s, search, current }: { service: Service; search:
 
 /** 相位分布条：每段宽度按数量，颜色是相位色；点哪段就只看那个相位 */
 function PhaseBar({ services }: { services: readonly Service[] }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const label = usePhaseLabel();
   const counts = phaseCounts(services);
   const total = services.length;
@@ -249,10 +253,11 @@ function PhaseBar({ services }: { services: readonly Service[] }) {
 
 /** 收养入口：候选数做角标；没有 service.candidates 权限时按钮仍在，原因写在提示里 */
 function AdoptEntry() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const a = useAvailability("service.candidates");
   const { navigate } = useNavigation();
-  const reason = a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined;
+  const reason = a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined;
   return (
     <Button variant="secondary" size="sm" icon={<ArrowDownToLine aria-hidden className="size-3.5" />} unavailableReason={reason} onClick={() => void navigate({ to: "/services/adopt" })}>
       {t("services.adopt")}

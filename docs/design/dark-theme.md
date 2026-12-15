@@ -1,6 +1,6 @@
 # 暗色主题视觉分析与设计计划
 
-本文是 airctl 网页前端视觉设计的依据。品牌识别（AirCreach 品牌色、标志、字体、母题）见 [brand.md](brand.md)，本文的强调色、光晕和字体都以它为准。变量表与 `src/styles/tokens.css` 一一对应，改一处必须同步改另一处。完整 token 规范（含本轮扩展的色阶、字体层级、z-index、断点）见 [tokens.md](tokens.md)，总览见 [README.md](README.md)。
+本文是 AirCreach 网页前端视觉设计的依据。品牌识别（AirCreach 品牌色、标志、字体、母题）见 [brand.md](brand.md)，本文的强调色、光晕和字体都以它为准。变量表与 `src/styles/tokens.css` 一一对应，改一处必须同步改另一处。完整 token 规范（含本轮扩展的色阶、字体层级、z-index、断点）见 [tokens.md](tokens.md)，总览见 [README.md](README.md)。
 
 **标注约定**
 
@@ -59,9 +59,9 @@
 - 毛玻璃：`backdrop-filter: blur(...)` 大量使用，常见 5 / 10 / 15 / 20px；混合模式出现 `plus-lighter`、`soft-light`、`overlay`、`screen`，用于光效叠加。【来源】
 - 按钮：主按钮是 82% 不透明白底 + 深色字（`--color-button-bg: #ffffffd0`、`--color-button-fg: #18191a`），即"反色按钮"而不是彩色按钮。【来源】
 
-### 1.4 提炼出的共同规律（对 airctl 的结论）
+### 1.4 提炼出的共同规律（对 AirCreach 的结论）
 
-| 维度 | 三家做法 | airctl 取舍 |
+| 维度 | 三家做法 | AirCreach 取舍 |
 | --- | --- | --- |
 | 页面底 | 都不用纯 `#000`，而是 `#07080a`～`#0a0a0a` 的"近黑"，Linear / Raycast 略偏冷 | 近黑略偏冷：`#08090b`【自定】 |
 | 层级 | 每层只差 2%–4% 明度；Linear 4 级、Raycast 3 级；暗色下层级主要靠明度而不是阴影 | 4 级：页面 / 卡片 / 抬升 / 浮层【自定】 |
@@ -78,7 +78,7 @@
 
 | 参数 | 取值 | 说明 |
 | --- | --- | --- |
-| 模糊 | 浮层、菜单 `16px`；玻璃主题大面板 `24px`；顶栏 `20px` | 来源参照：Linear 顶栏 `--header-blur: 20px`，也用 `saturate(1.8) blur(20px)`；Raycast 常见 10–20px【来源】。airctl 取值【自定】 |
+| 模糊 | 浮层、菜单 `16px`；玻璃主题大面板 `24px`；顶栏 `20px` | 来源参照：Linear 顶栏 `--header-blur: 20px`，也用 `saturate(1.8) blur(20px)`；Raycast 常见 10–20px【来源】。AirCreach 取值【自定】 |
 | 饱和度 | `saturate(1.6)` | 防止模糊后颜色发灰，Linear 用 1.8【来源】，取略低值【自定】 |
 | 背景透明度 | 深色主题浮层 72%（`rgb(22 23 27 / .72)`）；玻璃主题面板 5% 白 | 低于 60% 时文字可读性受背景影响明显【自定，经验值】 |
 | 边框 | 1px，10%–12% 透明白 | 与 Linear glass 的 8%–15% 区间一致【来源】 |
@@ -159,7 +159,7 @@
 - 暗色大面积渐变（尤其 8-bit 屏幕上从 18% 到 0%）容易出现台阶。办法：叠噪点（上面那层）；渐变终点不用 `transparent` 的跳变，给 70% 左右的过渡区；渐变色在 `oklab` 里插值（`linear-gradient(in oklab, ...)`）。
 - 不把渐变做成背景图片，避免压缩引入色带。
 
-## 4. airctl 暗色主题变量表（初稿）
+## 4. AirCreach 暗色主题变量表（初稿）
 
 三层结构：
 

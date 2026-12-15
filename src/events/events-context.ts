@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { EventStream } from "../ctl";
+import type { EventStream } from "../control";
 
 /** 运行时事件流经应用装配点注入（整个应用一条流）。 */
 export const EventStreamContext = createContext<EventStream | null>(null);

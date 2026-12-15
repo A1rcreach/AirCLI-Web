@@ -1,8 +1,8 @@
 # AirCreach 品牌识别
 
-品牌：**AirCreach**；产品：**airctl**；站点：`aircreach.duckdns.org`。本文定义网页前端的品牌识别，主题变量见 [dark-theme.md](dark-theme.md)，代码见 `src/styles/tokens.css` 中的 `--brand-*` 和 `src/assets/brand/`。
+品牌与产品：**AirCreach**；命令行工具：`airctl`（只作命令名出现）；站点：`aircreach.duckdns.org`。本文定义网页前端的品牌识别，主题变量见 [dark-theme.md](dark-theme.md)，代码见 `src/styles/tokens.css` 中的 `--brand-*` 和 `src/assets/brand/`。
 
-**现状：** 目前没有任何既有的标志或品牌色，以下全部从零设计，均为【自定】。airctl 仓库里只有通知页用的几处通用色（`#1d2330`、`#0b6bcb` 等），没有品牌含义，不沿用。
+**现状：** 目前没有任何既有的标志或品牌色，以下全部从零设计，均为【自定】。后端仓库里只有通知页用的几处通用色（`#1d2330`、`#0b6bcb` 等），没有品牌含义，不沿用。
 
 ## 1. 品牌概念：从名字出发
 
@@ -133,7 +133,7 @@
 - unicode-range：每个分片都声明自己的 unicode-range，浏览器只请求页面上真的出现了的字符所在的分片。
 - font-display：全部用 `block`。字体和页面同源，从二进制里直接出，又是长缓存，几乎没有等待；用 `block` 可以避免先闪一下系统字体再替换。
 - 预加载：三套拉丁字体的 latin 分片在 index.html 里 `<link rel="preload" as="font" type="font/woff2" crossorigin>`，构建时注入带哈希的地址；中文分片不预加载，由 unicode-range 按需请求；得意黑只在用到 `--font-brand` 的页面请求。
-- 缓存：`/assets/*` 文件名带内容哈希，CTL 返回 `Cache-Control: public, max-age=31536000, immutable`。
+- 缓存：`/assets/*` 文件名带内容哈希，控制服务返回 `Cache-Control: public, max-age=31536000, immutable`。
 - 检查：单元测试检查 tokens.css 的字体栈里没有系统字体名，也没有 `local(`；截图脚本在截图前等 `document.fonts.ready`，并断言各字体族都是 loaded 状态。
 
 ## 6. 品牌母题与出现位置
@@ -148,7 +148,7 @@
 **动效：**
 
 - 加载：一道航迹沿曲线描出（`stroke-dashoffset`，`--motion-duration-trail` 1400ms），到达终点时节点亮起，循环。替代通用的转圈。
-- 连接成功（如守护进程连上、操作完成）：节点外环一次性扩散淡出，200ms。
+- 连接成功（如主机代理连上、操作完成）：节点外环一次性扩散淡出，200ms。
 - `prefers-reduced-motion: reduce` 时，航迹直接完整显示、不描线，时长变量为 0。
 
 ## 7. 与三家参考产品的区别

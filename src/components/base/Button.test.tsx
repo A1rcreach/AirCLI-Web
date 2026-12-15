@@ -14,11 +14,11 @@ describe("Button", () => {
 
   it("不可用时仍可聚焦、说明原因、点击无效", async () => {
     const onClick = vi.fn();
-    await renderWithProviders(<Button onClick={onClick} unavailableReason="需要权限 policy.role.edit">编辑角色</Button>);
+    await renderWithProviders(<Button onClick={onClick} unavailableReason="需要权限 access.role.edit">编辑角色</Button>);
     const button = screen.getByRole("button", { name: /编辑角色/ });
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).not.toBeDisabled();
-    expect(button).toHaveAccessibleDescription("需要权限 policy.role.edit");
+    expect(button).toHaveAccessibleDescription("需要权限 access.role.edit");
     await userEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
   });

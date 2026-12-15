@@ -4,6 +4,7 @@ import { createTestFactSource, verdict } from "../access/testing";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../testing/render-with-providers";
 import { AppShell } from "./AppShell";
+import { renderBackendText } from "../i18n/backend-text";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { StatusBar } from "./StatusBar";
@@ -19,20 +20,20 @@ describe("AppShell", () => {
       { route: "/services" },
     );
     expect(screen.getByRole("main")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "aircreach" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "AirCreach" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "内容" })).toHaveAttribute("data-scroll-region");
     expect(screen.getByRole("link", { name: /服务/ })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "跳到主内容" })).toHaveAttribute("href", "#main");
   });
 
   it("Q6：无权导航项仍显示、可聚焦、aria-disabled、不是链接、悬停或聚焦给原因、无锁图标", async () => {
-    const accessSource = createTestFactSource({ ops: { "system.status": verdict(true), "identity.account.list": verdict(false, "read", "none", "class-admin-only") } });
+    const accessSource = createTestFactSource({ ops: { "system.status": verdict(true), "identity.account.list": verdict(false, "read", "none", "admin-required") } });
     await renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} skipLabel="跳">x</AppShell>, { accessSource });
     await waitFor(() => expect(screen.getByRole("link", { name: "身份和角色" })).toHaveAttribute("aria-disabled", "true"));
     const item = screen.getByRole("link", { name: "身份和角色" });
     expect(item).not.toHaveAttribute("href");
     expect(item).toHaveAttribute("tabindex", "0");
-    expect(item).toHaveAccessibleDescription("只有管理员可以执行。");
+    expect(item).toHaveAccessibleDescription(renderBackendText("zh-CN", { key: "reason.admin-required" }));
     expect(document.querySelector("nav .lucide-lock")).toBeNull();
   });
 

@@ -94,7 +94,7 @@ describe("网关与站点页", () => {
     expect(within(card).getByText(/挡不住 TCP bind/)).toBeTruthy();
   });
 
-  it("CTL 没有配置网关", async () => {
+  it("控制服务没有配置网关", async () => {
     await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: null }) });
     expect((await screen.findByRole("region", { name: "网关进程" })).textContent).toMatch(/没有配置网关/);
     expect(screen.queryByRole("table", { name: "证书落位" })).toBeNull();
@@ -108,7 +108,7 @@ describe("网关与站点页", () => {
     await userEvent.click(within(table).getByText(/^example\.com, www/));
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText("/grafana")).toBeTruthy();
-    expect(within(panel).getByText("console（CTL 控制台）")).toBeTruthy();
+    expect(within(panel).getByText("console（AirCreach 控制台）")).toBeTruthy();
     expect(within(panel).getByText("127.0.0.1:3000")).toBeTruthy();
     expect(within(panel).getByText("/var/lib/airctl/place/web/g2")).toBeTruthy();
     await userEvent.click(within(panel).getByRole("button", { name: "删除站点" }));
@@ -121,6 +121,7 @@ describe("网关与站点页", () => {
     await renderRoute("/sites/acme-only", { gatewaySource: createTestGatewaySource({ sites: sample() }) });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText(/只响应 80 端口上的 ACME 验证/)).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "查看这个站点的审计" }).getAttribute("href")).toBe("/audit?target=site%3Aacme-only");
   });
 
   it("新建站点：表单不合规时按钮写原因，合规后保存并进详情", async () => {
@@ -150,7 +151,7 @@ describe("网关与站点页", () => {
   });
 
   it("没有写权限：按钮仍在，写明原因", async () => {
-    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), accessSource: createTestFactSource({ ops: { "gateway.status": verdict(true), "gateway.site.set": verdict(false, "write", "none", "class-admin-only"), "gateway.apply": verdict(false, "write", "none", "class-admin-only") } }) });
+    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), accessSource: createTestFactSource({ ops: { "gateway.status": verdict(true), "gateway.site.set": verdict(false, "write", "none", "admin-required"), "gateway.apply": verdict(false, "write", "none", "admin-required") } }) });
     expect((await screen.findByRole("button", { name: /^新建站点/ })).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("button", { name: /^应用到网关/ }).getAttribute("aria-disabled")).toBe("true");
   });

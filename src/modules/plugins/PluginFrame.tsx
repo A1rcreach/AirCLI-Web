@@ -5,7 +5,7 @@ import { useGlobalAllow } from "./global-allow";
 
 /**
  * 宿主渲染插件页：只按有效权限（已批准 ∩ 全局允许 ∩ 当前声明）生成 sandbox 与 CSP；有效权限一变 key 跟着变，iframe 重建并重载。
- * 插件停用或首装未启用时只显示原因，不渲染 iframe。CSP 由 CTL 在 /plugin-assets/ 响应头里下发同一份，iframe 的 csp 属性是第二道约束。
+ * 插件停用或首装未启用时只显示原因，不渲染 iframe。CSP 由控制服务在 /plugin-assets/ 响应头里下发同一份，iframe 的 csp 属性是第二道约束。
  */
 export function PluginFrame({ plugin, path = "index.html" }: { plugin: PluginState; path?: string }) {
   const { t } = useI18n();

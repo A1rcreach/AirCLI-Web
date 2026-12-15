@@ -17,8 +17,8 @@ describe("架构：运行时没有假实现", () => {
   it("运行时代码里没有 fake / mock / demo 数据源", () => {
     expect(runtime.filter((f) => /fake|mock|demo[-_A-Z]/i.test(f.rel + "\n" + f.text.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, ""))).map((f) => f.rel)).toEqual([]);
   });
-  it("数据源只在应用装配点用 CTL 实现创建", () => {
-    const call = /(?<!function )create(Ctl[A-Za-z]*Source|CtlTransport)\(/;
+  it("数据源只在应用装配点用控制服务实现创建", () => {
+    const call = /(?<!function )create(Ctl[A-Za-z]*Source|ControlTransport)\(/;
     const users = runtime.filter((f) => call.test(f.text)).map((f) => f.rel);
     expect(users.filter((r) => r !== "app/sources.ts")).toEqual([]);
   });

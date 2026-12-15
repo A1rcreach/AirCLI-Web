@@ -19,13 +19,14 @@ import { useServicesSource } from "./services-source-context";
  * 表格与键值定时重读，日志手动刷新（整段导出，不轮询）。
  */
 export function ExtPanel({ panel }: { panel: string }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { detail } = useServiceDetail();
   const s = detail.info;
   const p = servicePanels(s).find((x) => x.id === panel);
   const title = p ? t(p.title as MessageKey) : panel;
   const read = panelRead(s, panel);
-  const a = useAvailability(panelOf(panel)?.readOp ?? "", s.name);
+  const a = useAvailability(panelOf(panel)?.readOp ?? "service.show", s.name);
   return (
     <ScrollRegion label={title} restorationId="services.tab">
       <div className="p-6">
@@ -34,7 +35,7 @@ export function ExtPanel({ panel }: { panel: string }) {
         ) : !read.ok ? (
           <p className="text-sm text-fg-tertiary">{read.reason || t("services.noCaps")}</p>
         ) : a.state === "unavailable" ? (
-          <p className="text-sm text-fg-tertiary">{describeCause(a.cause, t)}</p>
+          <p className="text-sm text-fg-tertiary">{describeCause(a.cause, i18n)}</p>
         ) : a.state === "pending" ? null : (
           <PanelBody name={s.name} panel={panel} kind={p.kind} title={title} />
         )}
@@ -44,7 +45,8 @@ export function ExtPanel({ panel }: { panel: string }) {
 }
 
 function PanelBody({ name, panel, kind, title }: { name: string; panel: string; kind: PanelKind; title: string }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useServicesSource();
   const data = useResource((signal) => source.panel(name, panel, signal), [source, name, panel]);
   usePoll(kind === "logs" ? () => undefined : data.reload, PANEL_POLL_MS);
@@ -64,7 +66,8 @@ function PanelBody({ name, panel, kind, title }: { name: string; panel: string; 
 }
 
 function PanelContent({ panel, data }: { panel: string; data: PanelData }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   if (data.kind === "table") {
     return data.rows.length === 0 ? (
       <p className="text-sm text-fg-tertiary">{t("services.panel.empty")}</p>
@@ -113,7 +116,8 @@ function PanelContent({ panel, data }: { panel: string; data: PanelData }) {
 
 /** 表格单元格：布尔写是 / 否，时间写本地时间，空的写破折号 */
 function Cell({ value }: { value: PanelCell }) {
-  const { t, format } = useI18n();
+  const i18n = useI18n();
+  const { t, format } = i18n;
   if (typeof value === "boolean") return <>{value ? t("common.yes") : t("common.no")}</>;
   if (value instanceof Date) return <>{format.dateTime(Math.floor(value.getTime() / 1000))}</>;
   return <>{value === "" ? "—" : value}</>;

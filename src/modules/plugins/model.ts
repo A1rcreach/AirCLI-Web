@@ -26,7 +26,7 @@ export type PermissionItem =
   | { kind: "sandbox.forms" | "sandbox.popups" | "inspector"; reason: string }
   | { kind: "origin"; origin: string; kinds: readonly OriginKind[]; reason: string };
 
-export type Decision = "pending" | "approved" | "denied";
+export type Decision = "pending" | "granted" | "denied";
 
 /** plugin_permissions 一行：item 为 sandbox.forms / sandbox.popups / inspector / origin:<origin>。 */
 export interface PermissionRecord {

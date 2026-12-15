@@ -7,6 +7,7 @@ import { createTestMonitorSource, finding } from "../monitoring/testing";
 import { createTestAuditSource, decision } from "../audit/testing";
 import { createTestGatewaySource, gatewayStatus, gatewaySite } from "../sites/testing";
 import { createTestOverviewSource } from "./testing";
+import { renderBackendText } from "../../i18n/backend-text";
 import { createTestServicesSource, service } from "../services/testing";
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -14,21 +15,21 @@ const now = () => Math.floor(Date.now() / 1000);
 describe("总览", () => {
   it("每张卡读自己的数据源；没有权限的卡写原因", async () => {
     await renderRoute("/overview", {
-      accessSource: createTestFactSource({ ops: { "system.health": verdict(true), "gateway.status": verdict(true), "cert.list": verdict(true), "monitor.findings": verdict(false, "read", "none", "class-admin-only"), "audit.authz.list": verdict(true), "service.list": verdict(true) } }),
+      accessSource: createTestFactSource({ ops: { "system.health": verdict(true), "gateway.status": verdict(true), "cert.list": verdict(true), "monitor.findings": verdict(false, "read", "none", "admin-required"), "audit.authz.list": verdict(true), "service.list": verdict(true) } }),
       servicesSource: createTestServicesSource({ services: [service({ name: "web" }), service({ name: "worker", phase: "failed" })] }),
       overviewSource: createTestOverviewSource({ operations: 42, failed: 2, unfinished: 1, auditRecords: 42, auditChain: "broken at seq 9" }),
       certSource: createTestCertSource([siteCert({ name: "api", notAfter: now() + 3 * 86400 }), siteCert({ name: "web", notAfter: now() + 90 * 86400 })]),
       monitorSource: createTestMonitorSource({ findings: [finding({})] }),
-      auditSource: createTestAuditSource({ authz: [decision({ requestId: "r1", op: "service.restart", user: "zhu" })] }),
+      auditSource: createTestAuditSource({ authz: [decision({ requestId: "r1", op: "service.restart", account: "zhu" })] }),
       gatewaySource: createTestGatewaySource({ status: gatewayStatus({ generation: 5, sandbox: "landlock ABI 6", sites: 3 }), sites: [gatewaySite({})] }),
     });
-    const health = await screen.findByRole("region", { name: "守护进程" });
+    const health = await screen.findByRole("region", { name: "主机代理" });
     expect(await within(health).findByText("执行审计哈希链异常：broken at seq 9")).toBeTruthy();
     const certs = screen.getByRole("region", { name: "证书" });
     expect(await within(certs).findByText(/最近到期：api/)).toBeTruthy();
     const monitor = screen.getByRole("region", { name: "监控" });
     expect(within(monitor).queryByText("未解决的警告")).toBeNull();
-    expect(monitor.textContent).toMatch(/只有管理员/);
+    expect(monitor.textContent).toContain(renderBackendText("zh-CN", { key: "reason.admin-required" }));
     const audit = screen.getByRole("region", { name: "最近的请求" });
     expect(await within(audit).findByText("service.restart")).toBeTruthy();
     const services = screen.getByRole("region", { name: "服务" });

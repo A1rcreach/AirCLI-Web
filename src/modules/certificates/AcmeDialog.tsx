@@ -10,7 +10,7 @@ import { useCertSource } from "./cert-source-context";
 
 const NAME = /^[a-z0-9][a-z0-9.-]{0,62}$/;
 
-/** 向 ACME 目录申请证书：名字 + 域名；密钥由守护进程生成，网页只拿到公开记录。 */
+/** 向 ACME 目录申请证书：名字 + 域名；密钥由主机代理生成，网页只拿到公开记录。 */
 export function AcmeDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
   const source = useCertSource();

@@ -1,5 +1,5 @@
 import { Eraser, Pause, Play, RefreshCcw, Scaling, Skull, Trash2, Undo2, Zap } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { describeCause, useAvailability } from "../../access";
@@ -12,7 +12,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { useRunAction } from "../../components/composite/run-action";
 import { useToast } from "../../components/base/toast-context";
-import { checkParam, extActions, initialParams, type ExtAction, type ExtParam, type ParamCheck, type ParamValue } from "./ext";
+import { checkParam, currentOf, extActions, initialParams, paramSourceOp, type ExtAction, type ExtParam, type ParamCheck, type ParamValue } from "./ext";
 import type { Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 
@@ -35,7 +35,8 @@ const ICONS: Record<string, ReactNode> = {
  * 不可撤销的动作隔开放在后面。
  */
 export function ExtActions({ service: s, onDone }: { service: Service; onDone: () => void }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const actions = extActions(s);
   if (actions.length === 0) return null;
   const firstFinal = actions.findIndex((a) => a.undo === "final");
@@ -53,7 +54,8 @@ export function ExtActions({ service: s, onDone }: { service: Service; onDone: (
 }
 
 function useExt(action: ExtAction, s: Service, onDone: () => void) {
-  const { t, tOr } = useI18n();
+  const i18n = useI18n();
+  const { t, tOr } = i18n;
   const source = useServicesSource();
   const run = useRunAction();
   // 文案按 运行时.名字 找；后端新增的扩展还没有文案时用它声明的名字
@@ -77,7 +79,8 @@ function PlainAction({ action, service: s, onDone }: { action: ExtAction; servic
 
 /** 有参数的动作：对话框里按契约的参数生成表单（string / secret_ref 文本，bool 开关，int 数字，enum 下拉），确认按钮就是那个 ActionButton；后端拒绝时贴在对话框里 */
 function ParamAction({ action, service: s, onDone }: { action: ExtAction; service: Service; onDone: () => void }) {
-  const { t, tOr } = useI18n();
+  const i18n = useI18n();
+  const { t, tOr } = i18n;
   const x = useExt(action, s, onDone);
   const a = useAvailability(action.op, s.name);
   const source = useServicesSource();
@@ -85,14 +88,25 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, ParamValue>>({});
   const [error, setError] = useState<unknown>(null);
-  const reason = x.blocked ?? (a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined);
+  const reason = x.blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const set = (name: string, v: ParamValue) => (setValues({ ...values, [name]: v }), setTouched(new Set(touched).add(name)));
   const checked = action.params.map((p) => checkParam(p, values[p.name]));
   const params = Object.fromEntries(action.params.flatMap((p, i) => (checked[i]?.send === undefined ? [] : [[p.name, checked[i].send]])));
   const problem = checked.find((c) => c.problem)?.problem;
   const problemText = (c: ParamCheck, p: ExtParam) =>
-    c.problem === "required" ? t("services.ext.param.required") : c.problem === "int" ? t("services.ext.param.int") : c.problem === "min" ? t("services.ext.param.min", { min: p.min ?? 0 }) : c.problem === "enum" ? t("services.ext.param.enum") : undefined;
+    c.problem === "required"
+      ? t("services.ext.param.required")
+      : c.problem === "int"
+        ? t("services.ext.param.int")
+        : c.problem === "min"
+          ? t("services.ext.param.min", { min: p.min ?? 0 })
+          : c.problem === "max"
+            ? t("services.ext.param.max", { max: p.max ?? 0 })
+            : c.problem === "enum"
+              ? t("services.ext.param.enum")
+              : undefined;
+  const options = useParamOptions(s, action.params, open);
   const run = async () => {
     setError(null);
     try {
@@ -107,7 +121,7 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
   };
   return (
     <>
-      <Button variant={x.variant} icon={ICONS[action.key]} unavailableReason={reason} onClick={() => (setValues(initialParams(action.params)), setTouched(new Set()), setError(null), setOpen(true))}>
+      <Button variant={x.variant} icon={ICONS[action.key]} unavailableReason={reason} onClick={() => (setValues(initialParams(action.params, currentOf(s))), setTouched(new Set()), setError(null), setOpen(true))}>
         {x.label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -134,8 +148,9 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
               // 没碰过的必填项先不标红，只是不能提交
               const err = c && (c.problem !== "required" || touched.has(p.name)) ? problemText(c, p) : undefined;
               if (p.kind === "bool") return <Switch key={p.name} label={label} description={desc || undefined} checked={v === true} onCheckedChange={(on) => set(p.name, on)} />;
-              if (p.kind === "enum") {
-                return <Select key={p.name} label={label} description={desc || undefined} error={err} placeholder={t("services.ext.param.pick")} value={typeof v === "string" && v ? v : undefined} onValueChange={(next) => set(p.name, next)} options={(p.values ?? []).map((o) => ({ value: o, label: o }))} />;
+              const choices = p.kind === "enum" ? p.values : options[p.name];
+              if (choices) {
+                return <Select key={p.name} label={label} description={desc || undefined} error={err} placeholder={t("services.ext.param.pick")} value={typeof v === "string" && v ? v : undefined} onValueChange={(next) => set(p.name, next)} options={choices.map((o) => ({ value: o, label: o }))} />;
               }
               const text = typeof v === "string" ? v : "";
               const hint = p.kind === "secret_ref" ? [desc, t("services.ext.param.secretRef")].filter(Boolean).join(" ") : desc;
@@ -148,6 +163,7 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
                   type={p.kind === "int" ? "number" : undefined}
                   inputMode={p.kind === "int" ? "numeric" : undefined}
                   min={p.kind === "int" ? p.min : undefined}
+                  max={p.kind === "int" ? p.max : undefined}
                   spellCheck={false}
                   autoComplete="off"
                   description={hint || undefined}
@@ -163,4 +179,26 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
       </Dialog>
     </>
   );
+}
+
+/**
+ * 声明了 from 的参数的可选值：对话框打开时读一次那个扩展读（capabilities.ext 里它现在能做才读），取到值就用下拉；
+ * 读不了、没取到值时没有这一项，表单退回手填（后端照样校验）。
+ */
+function useParamOptions(s: Service, params: readonly ExtParam[], open: boolean): Readonly<Record<string, readonly string[]>> {
+  const source = useServicesSource();
+  const [options, setOptions] = useState<Readonly<Record<string, readonly string[]>>>({});
+  useEffect(() => {
+    if (!open) return;
+    const aborter = new AbortController();
+    const wanted = params.flatMap((p) => {
+      const op = paramSourceOp(s.runtime, p);
+      return p.from && op && s.capabilities?.ext[p.from.read]?.ok ? [{ name: p.name, op, from: p.from }] : [];
+    });
+    void Promise.all(wanted.map(async (w) => [w.name, await source.paramOptions(s.name, w.op, w.from, aborter.signal).catch(() => [])] as const)).then((pairs) => {
+      if (!aborter.signal.aborted) setOptions(Object.fromEntries(pairs.filter(([, values]) => values.length > 0)));
+    });
+    return () => aborter.abort();
+  }, [source, s, params, open]);
+  return options;
 }

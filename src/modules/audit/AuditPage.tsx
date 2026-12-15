@@ -93,7 +93,7 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
         <p className="mb-4 text-sm text-fg-tertiary">{t(layer === "exec" ? "audit.layer.exec.desc" : "audit.layer.authz.desc")}</p>
 
         <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 inspector:grid-cols-5 [&>*]:min-w-0">
-          <CommitTextField label={t("audit.filter.user")} value={search.user ?? ""} onCommit={(v) => setSearch({ user: v || undefined })} placeholder="zhu" />
+          <CommitTextField label={t("audit.filter.account")} value={search.account ?? ""} onCommit={(v) => setSearch({ account: v || undefined })} placeholder="zhu" />
           <Select
             label={t("audit.filter.result")}
             value={search.result ?? ALL}
@@ -174,7 +174,7 @@ function AuthzBody({ search, selected }: BodyProps) {
   const requests = useMemo(() => (records.status === "ready" ? pairRequests(records.data) : []), [records]);
   const all: Column<AuditRequest>[] = [
     { key: "time", header: t("audit.col.time"), cell: (r) => <Time ts={r.head.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
-    { key: "account", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.head.user || "—"}</span> },
+    { key: "account", header: t("audit.col.account"), cell: (r) => <span className="font-medium text-fg">{r.head.account || "—"}</span> },
     { key: "entry", header: t("audit.col.entry"), cell: (r) => <EntryLabel via={r.head.via} /> },
     { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.head.op}</span> },
     { key: "target", header: t("audit.col.target"), cell: (r) => <TargetText value={r.head.target} /> },
@@ -214,7 +214,7 @@ function ExecBody({ search, selected }: BodyProps) {
   const seq: Column<ExecRecord> = { key: "seq", header: t("audit.col.seq"), cell: (r) => <span className="font-mono text-xs text-fg-tertiary">#{r.seq}</span>, className: "w-16" };
   const all: Column<ExecRecord>[] = [
     { key: "time", header: t("audit.col.time"), cell: (r) => <Time ts={r.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
-    { key: "account", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.user || "—"}</span> },
+    { key: "account", header: t("audit.col.account"), cell: (r) => <span className="font-medium text-fg">{r.account || "—"}</span> },
     { key: "entry", header: t("audit.col.entry"), cell: (r) => <EntryLabel via={r.via} /> },
     { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.op}</span> },
     { key: "target", header: t("audit.col.target"), cell: (r) => <TargetText value={r.target} /> },

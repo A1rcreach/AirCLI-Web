@@ -9,8 +9,8 @@ export function createTestPluginSource(): PluginSource {
       manifest: { id: "status-board", name: "Status Board", version: "1.4.0", signer: "ed25519:7f3a…c21d", permissions: { "sandbox.forms": { reason: "提交故障反馈表单" }, origins: [{ origin: "https://status.example.com", kinds: ["connect"], reason: "读取外部状态页的 JSON" }] } },
       state: "enabled",
       records: [
-        { item: "sandbox.forms", decision: "approved", decidedBy: "zhu", decidedAt: "2026-12-10T09:12:00Z" },
-        { item: "origin:https://status.example.com", kinds: ["connect"], decision: "approved", decidedBy: "zhu", decidedAt: "2026-12-10T09:12:00Z" },
+        { item: "sandbox.forms", decision: "granted", decidedBy: "zhu", decidedAt: "2026-12-10T09:12:00Z" },
+        { item: "origin:https://status.example.com", kinds: ["connect"], decision: "granted", decidedBy: "zhu", decidedAt: "2026-12-10T09:12:00Z" },
       ],
       pending: { id: "status-board", name: "Status Board", version: "2.0.0", signer: "ed25519:7f3a…c21d", permissions: { "sandbox.popups": { reason: "在新标签页打开事故详情" }, inspector: { reason: "在详情面板显示选中服务的外部状态" }, origins: [{ origin: "https://status.example.com", kinds: ["connect", "frame"], reason: "读取状态并嵌入状态图表" }, { origin: "https://cdn.example.com", kinds: ["media"], reason: "加载状态图标" }] } },
       previousVersion: "1.3.2",

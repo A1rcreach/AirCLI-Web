@@ -19,7 +19,7 @@ import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore
 
 /**
  * 配置面板：只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识任何业务模块。
- * user 项立即保存（自助操作，不弹确认）；system 项按住应用。
+ * account 项立即保存（自助操作，不弹确认）；system 项按住应用。
  * 不是配置项、但属于“个人”这一组的页面（如我的登录会话）由装配方经 pages 交进来，面板只负责导航和页框。
  */
 export interface SettingsExtraPage {
@@ -34,10 +34,10 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
   const state = useSettingsState();
   const catalog = state.catalog;
   if (!catalog) return <p className="p-8 text-sm text-fg-tertiary">{t("settings.loading")}</p>;
-  const groups: [SettingScope, string[]][] = (["user", "system"] as const).map((s) => [s, [...new Set(catalog.items.filter((d) => d.scope === s).sort((a, b) => a.order - b.order).map((d) => d.category))]]);
+  const groups: [SettingScope, string[]][] = (["account", "system"] as const).map((s) => [s, [...new Set(catalog.items.filter((d) => d.scope === s).sort((a, b) => a.order - b.order).map((d) => d.category))]]);
   const items = catalog.items.filter((d) => d.scope === scope && d.category === category).sort((a, b) => a.order - b.order);
-  const publicItems = scope === "user" ? catalog.items.filter((d) => d.scope === "system" && d.public && d.category === category) : [];
-  const page = scope === "user" ? pages.find((p) => p.id === category) : undefined;
+  const publicItems = scope === "account" ? catalog.items.filter((d) => d.scope === "system" && d.public && d.category === category) : [];
+  const page = scope === "account" ? pages.find((p) => p.id === category) : undefined;
   const title = page ? page.title : (catalog.categories[category]?.[locale] ?? category);
   const offline = state.status === "offline";
 
@@ -47,12 +47,12 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
         <ScrollRegion className="p-3" restorationId="settings.categories">
           {groups.map(([s, cats]) => (
             <div key={s} className="mb-5">
-              <p className="type-overline mb-1.5 px-2">{t(s === "user" ? "settings.group.personal" : "settings.group.system")}</p>
+              <p className="type-overline mb-1.5 px-2">{t(s === "account" ? "settings.group.personal" : "settings.group.system")}</p>
               <ul className="flex flex-col gap-0.5">
                 {cats.map((c) => (
                   <CategoryLink key={c} id={c} scope={s} active={c === category && s === scope} label={catalog.categories[c]?.[locale] ?? c} />
                 ))}
-                {s === "user" ? pages.map((p) => <CategoryLink key={p.id} id={p.id} scope="user" active={p.id === category && scope === "user"} label={p.title} />) : null}
+                {s === "account" ? pages.map((p) => <CategoryLink key={p.id} id={p.id} scope="account" active={p.id === category && scope === "account"} label={p.title} />) : null}
               </ul>
             </div>
           ))}
@@ -60,7 +60,7 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
       </nav>
       <ScrollRegion label={title} id="main-scroll" restorationId="settings.items">
         <div className="mx-auto w-full max-w-3xl px-8 pb-16 pt-8">
-          <p className="type-overline mb-2">{t(scope === "user" ? "settings.group.personal" : "settings.group.system")}</p>
+          <p className="type-overline mb-2">{t(scope === "account" ? "settings.group.personal" : "settings.group.system")}</p>
           <h1 className="type-headline mb-6 text-fg">{title}</h1>
           {page ? page.content : null}
           {!page && items.length === 0 && publicItems.length === 0 ? <p className="text-sm text-fg-tertiary">{t("settings.unknownCategory", { category })}</p> : null}
@@ -139,8 +139,8 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
   if (!resolved) return null;
   const hint = hints.get(desc.key);
   const fmt = (v: SettingValue) => formatValue(v, desc, hint?.format, locale, t);
-  const policy = store.getState().snapshot?.policies[desc.key];
-  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: policy?.updatedBy ?? "", at: policy?.updatedAt ? format.dateTime(policy.updatedAt) : "" }) : undefined;
+  const limit = store.getState().snapshot?.locks[desc.key];
+  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: limit?.updatedBy ?? "", at: limit?.updatedAt ? format.dateTime(limit.updatedAt) : "" }) : undefined;
   const disabled = Boolean(reason) || readOnly === true;
   const save = async (value: SettingValue) => {
     try {
@@ -151,7 +151,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
     }
   };
   const shown = draft ?? resolved.value;
-  const onChange = (value: SettingValue) => (desc.scope === "user" ? void save(value) : setDraft(value));
+  const onChange = (value: SettingValue) => (desc.scope === "account" ? void save(value) : setDraft(value));
   const id = `setting-${desc.key.replaceAll(".", "-")}`;
   const text = desc.text[locale];
 
@@ -192,7 +192,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
             {t("settings.try")}
           </HoldToConfirmButton>
         ) : null}
-        {desc.scope === "user" && resolved.origin === "user" && !disabled ? (
+        {desc.scope === "account" && resolved.origin === "account" && !disabled ? (
           <button type="button" onClick={() => void store.reset([desc.key])} className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-fg-tertiary hover:bg-hover hover:text-fg">
             <RotateCcw aria-hidden className="size-3" />
             {t("settings.reset")}

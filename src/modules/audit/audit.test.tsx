@@ -11,16 +11,16 @@ import { parseAuditSearch } from "./search";
 import { createTestAuditSource, decision, execRecord } from "./testing";
 
 function sample() {
-  const a = decision({ requestId: "ra", op: "service.restart", user: "zhu", via: "web", hash: "h1" });
+  const a = decision({ requestId: "ra", op: "service.restart", account: "zhu", via: "web", hash: "h1" });
   const a2 = decision({ requestId: "ra", phase: "result", op: "service.restart", outcome: "ok", execSeq: 7, prevHash: "h1", hash: "h2" });
-  const b = decision({ requestId: "rb", op: "identity.account.delete", user: "li", via: "cli-remote", decision: "deny", reason: "no role grants it", reasonCode: "no-role", prevHash: "h2", hash: "h3" });
-  const c = decision({ requestId: "rc", op: "policy.role.edit", user: "zhu", via: "web:plugin:grafana", prevHash: "WRONG", hash: "h4" });
+  const b = decision({ requestId: "rb", op: "identity.account.delete", account: "li", via: "remote-cli", decision: "deny", reasonCode: "no-role", detail: "no role grants it", prevHash: "h2", hash: "h3" });
+  const c = decision({ requestId: "rc", op: "access.role.edit", account: "zhu", via: "web:plugin:grafana", prevHash: "WRONG", hash: "h4" });
   return [a, a2, b, c];
 }
 
 /** n 个互不相干的请求（只有意图），用来撑出多页 */
 function many(n: number) {
-  return Array.from({ length: n }, (_, i) => decision({ requestId: "m" + i, op: "cert.list", user: i % 2 ? "li" : "zhu" }));
+  return Array.from({ length: n }, (_, i) => decision({ requestId: "m" + i, op: "cert.list", account: i % 2 ? "li" : "zhu" }));
 }
 
 describe("审计模型", () => {
@@ -40,7 +40,7 @@ describe("审计模型", () => {
     expect([execRecord({ decision: "deny" }), execRecord({ outcome: "ok" }), execRecord({ outcome: "error" }), execRecord({ outcome: "" })].map(execResult)).toEqual(["denied", "ok", "failed", "pending"]);
   });
   it("入口分类", () => {
-    expect(["web", "web:plugin:x", "cli", "cli-remote", "oidc", "", "weird"].map(entryOf)).toEqual(["web", "plugin", "cli", "cli-remote", "oidc", "system", "other"]);
+    expect(["web", "web:plugin:x", "cli", "remote-cli", "oidc", "system", "", "weird"].map(entryOf)).toEqual(["web", "plugin", "cli", "remote-cli", "oidc", "system", "system", "other"]);
   });
   it("读到的记录里相邻检查标出断点", () => {
     const links = chainLinks(sample());
@@ -60,13 +60,13 @@ describe("审计模型", () => {
 
 describe("审计查询", () => {
   it("搜索参数：非法值丢弃；对象、入口、请求 ID 原样保留，不认搜索词", () => {
-    expect(parseAuditSearch({ layer: "exec", limit: "200", entry: "cli", q: "x", request: " r1 ", target: "service:web", result: "nope", range: "7d", from: "2026-12-01", to: "12/31", user: " zhu " })).toEqual({ layer: "exec", limit: 200, range: "7d", from: "2026-12-01", user: "zhu", entry: "cli", request: "r1", target: "service:web" });
+    expect(parseAuditSearch({ layer: "exec", limit: "200", entry: "cli", q: "x", request: " r1 ", target: "service:web", result: "nope", range: "7d", from: "2026-12-01", to: "12/31", account: " zhu " })).toEqual({ layer: "exec", limit: 200, range: "7d", from: "2026-12-01", account: "zhu", entry: "cli", request: "r1", target: "service:web" });
     expect(parseAuditSearch({ limit: "2000", result: "pending" })).toEqual({});
   });
   it("条件映射到服务端查询：结果换成 decision / outcome 的取值，没写范围用默认范围", () => {
     const base = { now: 1_800_000_000, defaultRange: "24h" as const, zone: "UTC" as const };
     expect(auditQuery({}, base)).toEqual({ limit: 100, since: 1_800_000_000 - 86400 });
-    expect(auditQuery({ range: "7d", user: "zhu", op: "service.", result: "denied", limit: 500 }, base)).toEqual({ limit: 500, since: 1_800_000_000 - 7 * 86400, user: "zhu", op: "service.", outcome: "deny" });
+    expect(auditQuery({ range: "7d", account: "zhu", op: "service.", result: "denied", limit: 500 }, base)).toEqual({ limit: 500, since: 1_800_000_000 - 7 * 86400, account: "zhu", op: "service.", outcome: "deny" });
     expect(auditQuery({ range: "all", result: "failed" }, base)).toEqual({ limit: 100, outcome: "error" });
     expect(auditQuery({ result: "dry-run" }, base).outcome).toBe("dry-run");
     expect(auditQuery({ range: "all", target: "service:web", entry: "web", request: "r9" }, base)).toEqual({ limit: 100, target: "service:web", via: "web", requestId: "r9" });
@@ -84,13 +84,13 @@ describe("审计查询", () => {
 describe("审计页", () => {
   it("过滤条件交给服务端：列出请求，哈希链状态来自服务端校验", async () => {
     const auditSource = createTestAuditSource({ authz: sample(), chain: { records: 4, ok: false, badSeq: 4, head: "h4", message: "chain broken at seq 4" } });
-    await renderRoute("/audit?user=zhu&range=all", { auditSource });
+    await renderRoute("/audit?account=zhu&range=all", { auditSource });
     const table = await screen.findByRole("table", { name: "授权审计" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).getByText("service.restart")).toBeTruthy();
     expect(within(table).queryByText("identity.account.delete")).toBeNull();
     expect(await screen.findByText(/哈希链在第 \d+ 条断开/)).toBeTruthy();
-    expect(auditSource.queries).toEqual([{ layer: "authz", query: { user: "zhu", limit: 100 }, cursor: null }]);
+    expect(auditSource.queries).toEqual([{ layer: "authz", query: { account: "zhu", limit: 100 }, cursor: null }]);
   });
 
   it("没写范围时用配置项 audit.default_range", async () => {
@@ -181,7 +181,7 @@ describe("审计页", () => {
     expect(within(table).getByText("网页")).toBeTruthy();
   });
 
-  it("点一行进详情面板：配对的两段、执行审计链接、按当前策略重新判定", async () => {
+  it("点一行进详情面板：配对的两段、执行审计链接、按现在的规则重新判定", async () => {
     const records = sample();
     const auditSource = createTestAuditSource({ authz: records });
     await renderRoute("/audit?range=all", { auditSource });
@@ -190,7 +190,7 @@ describe("审计页", () => {
     expect(await within(panel).findByText("意图")).toBeTruthy();
     expect(within(panel).getByText("执行审计 #7")).toBeTruthy();
     expect(within(panel).getByText("上一条没有读到")).toBeTruthy();
-    await userEvent.click(within(panel).getByRole("button", { name: "按当前策略重新判定" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "按现在的规则重新判定" }));
     expect(await within(panel).findByText("服务端说明")).toBeTruthy();
   });
 

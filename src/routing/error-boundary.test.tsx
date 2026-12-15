@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../testing/render-with-providers";
-import { CtlError } from "../ctl";
+import { ControlError } from "../control";
 
 let failures = 0;
 function Flaky({ error }: { error: unknown }) {
@@ -24,10 +24,10 @@ describe("全局错误边界", () => {
     expect(await screen.findByText("正常内容")).toBeInTheDocument();
   });
 
-  it("CTL 未连接时给出连接提示与请求 ID", async () => {
+  it("控制服务未连接时给出连接提示与请求 ID", async () => {
     failures = 100;
-    await renderWithProviders(<Flaky error={new CtlError(503, "unavailable", "AIR-UNAVAILABLE", "req-9", null)} />);
-    expect(await screen.findByText(/连不上 CTL 服务/)).toBeInTheDocument();
+    await renderWithProviders(<Flaky error={new ControlError(503, "unavailable", "AIR-UNAVAILABLE", "req-9", null)} />);
+    expect(await screen.findByText(/连不上控制服务/)).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("request req-9");
     failures = 0;
   });

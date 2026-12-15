@@ -1,10 +1,10 @@
-import { CtlError, type CtlTransport } from "../../ctl";
+import { ControlError, type ControlTransport } from "../../control";
 
-/** 网关进程（CTL 服务的子进程）的状态（gateway.status，所有登录账号可读） */
+/** 网关进程（控制服务的子进程）的状态（gateway.status，所有登录账号可读） */
 export interface GatewayStatus {
   /** starting / running / backoff / stopped */
   phase: string;
-  /** 代次：CTL 进程每启动一次网关程序加一；升级交接后也加一 */
+  /** 代次：控制服务进程每启动一次网关程序加一；升级交接后也加一 */
   generation: number;
   pid: number;
   /** Unix 秒，0 = 还没有 */
@@ -32,7 +32,7 @@ export interface PlacedCert {
 
 export interface GatewayRoute {
   path: string;
-  /** "console"（CTL 服务）、回环 "host:port" 或 "unix:/path" */
+  /** "console"（控制服务）、回环 "host:port" 或 "unix:/path" */
   upstream: string;
 }
 
@@ -45,7 +45,7 @@ export interface GatewaySite {
 }
 
 export interface GatewaySource {
-  /** null = CTL 服务没有配置网关（AIR-UNSUPPORTED） */
+  /** null = 控制服务没有配置网关（AIR-UNSUPPORTED） */
   status(signal?: AbortSignal): Promise<GatewayStatus | null>;
   sites(signal?: AbortSignal): Promise<readonly GatewaySite[]>;
   /** 新建或整体替换；只写 ctl.db，apply 之后才进网关 */
@@ -71,7 +71,7 @@ interface WireSite { name: string; hosts: string[] | null; cert: string; routes:
 
 const toSite = (s: WireSite): GatewaySite => ({ name: s.name, hosts: s.hosts ?? [], cert: s.cert, routes: s.routes ?? [] });
 
-export function createCtlGatewaySource(transport: CtlTransport): GatewaySource {
+export function createControlGatewaySource(transport: ControlTransport): GatewaySource {
   return {
     async status(signal) {
       try {
@@ -89,7 +89,7 @@ export function createCtlGatewaySource(transport: CtlTransport): GatewaySource {
           certs: (r.certs ?? []).map((c) => ({ name: c.name, target: c.target, fingerprint: c.fingerprint, previousTarget: c.previous_target ?? "", previousFingerprint: c.previous_fingerprint ?? "" })),
         };
       } catch (err) {
-        if (err instanceof CtlError && err.code === "AIR-UNSUPPORTED") return null;
+        if (err instanceof ControlError && err.code === "AIR-UNSUPPORTED") return null;
         throw err;
       }
     },

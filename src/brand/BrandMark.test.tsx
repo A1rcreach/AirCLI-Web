@@ -13,8 +13,8 @@ describe("标志（Prism A）", () => {
   });
 
   it("组件渲染 svg，给了名字时是带名字的图片", async () => {
-    const { container, getByRole } = await renderWithProviders(<BrandMark variant="wordmark" size={30} label="aircreach" />);
-    expect(getByRole("img", { name: "aircreach" })).toBeInTheDocument();
+    const { container, getByRole } = await renderWithProviders(<BrandMark variant="wordmark" size={30} label="AirCreach" />);
+    expect(getByRole("img", { name: "AirCreach" })).toBeInTheDocument();
     expect(container.querySelector("[data-brand-mark] svg")).not.toBeNull();
   });
 });

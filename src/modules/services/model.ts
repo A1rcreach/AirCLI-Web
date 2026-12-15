@@ -234,7 +234,7 @@ export function bootEnabled(s: Service): boolean | null {
   return null;
 }
 
-/** 动作能不能做：只看后端能力描述符；没有描述符（守护进程问不到）时都不能做，原因用相位的原因 */
+/** 动作能不能做：只看后端能力描述符；没有描述符（主机代理问不到）时都不能做，原因用相位的原因 */
 export function actionSupport(s: Service, action: Action, noCaps: string): Support {
   if (!s.capabilities) return { ok: false, reason: s.reason || noCaps };
   return s.capabilities.ops[action] ?? { ok: false, reason: noCaps };

@@ -33,10 +33,10 @@ export function filterAccounts(all: readonly Account[], s: AccountSearch): Accou
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** 角色详情的地址参数：?version 查看某个版本，?diff 与哪个版本比较（版本号，或 factory = 出厂值） */
+/** 角色详情的地址参数：?version 查看某个版本，?diff 与哪个版本比较（版本号，或 template = 预置模板的值） */
 export interface RoleSearch {
   version?: number;
-  diff?: number | "factory";
+  diff?: number | "template";
 }
 
 const int = (v: unknown) => {
@@ -47,20 +47,20 @@ const int = (v: unknown) => {
 export function parseRoleSearch(raw: Record<string, unknown>): RoleSearch {
   const out: RoleSearch = {};
   const version = int(raw.version);
-  const diff = raw.diff === "factory" ? "factory" : int(raw.diff);
+  const diff = raw.diff === "template" ? "template" : int(raw.diff);
   if (version) out.version = version;
   if (diff) out.diff = diff;
   return out;
 }
 
-export type TokenKind = "client" | "key" | "remote";
-export const TOKEN_KINDS: readonly TokenKind[] = ["client", "key", "remote"];
+export type CredentialKind = "client" | "key" | "remote";
+export const CREDENTIAL_KINDS: readonly CredentialKind[] = ["client", "key", "remote"];
 
-export function parseTokenSearch(raw: Record<string, unknown>): { kind?: TokenKind } {
-  return TOKEN_KINDS.includes(raw.kind as TokenKind) && raw.kind !== "client" ? { kind: raw.kind as TokenKind } : {};
+export function parseCredentialSearch(raw: Record<string, unknown>): { kind?: CredentialKind } {
+  return CREDENTIAL_KINDS.includes(raw.kind as CredentialKind) && raw.kind !== "client" ? { kind: raw.kind as CredentialKind } : {};
 }
 
-export const isTokenKind = (v: string): v is TokenKind => TOKEN_KINDS.includes(v as TokenKind);
+export const isCredentialKind = (v: string): v is CredentialKind => CREDENTIAL_KINDS.includes(v as CredentialKind);
 
 const sorted = (xs: readonly string[]) => [...xs].sort();
 
@@ -94,21 +94,21 @@ export function diffRules(from: readonly RoleRule[], to: readonly RoleRule[]): R
   };
 }
 
-export interface FactoryState {
-  /** 最近一次出厂或重置写入的版本：它的规则就是当时的出厂模板 */
+export interface TemplateState {
+  /** 最近一次预置或重置写入的版本：它的规则就是当时的预置模板 */
   baseline: RoleVersion;
-  /** 当前规则与出厂模板相同 */
+  /** 当前规则与预置模板相同 */
   matches: boolean;
-  /** 出厂模板在 baseline 之后又变了（当前版本记录的模板摘要不同）；重置会采用新模板 */
+  /** 预置模板在 baseline 之后又变了（当前版本记录的模板摘要不同）；重置会采用新模板 */
   templateChanged: boolean;
 }
 
-/** 出厂值：只有带出厂模板的角色（user）有；从版本历史里取，不另造数据 */
-export function factoryState(current: RoleVersion, history: readonly RoleVersion[]): FactoryState | null {
-  if (!current.factoryDigest) return null;
-  const baseline = [...history].reverse().find((v) => v.source === "factory" || v.source === "reset");
+/** 预置模板的值：只有带预置模板的角色（member）有；从版本历史里取，不另造数据 */
+export function templateState(current: RoleVersion, history: readonly RoleVersion[]): TemplateState | null {
+  if (!current.templateDigest) return null;
+  const baseline = [...history].reverse().find((v) => v.source === "managed" || v.source === "reset");
   if (!baseline) return null;
-  return { baseline, matches: current.digest === baseline.digest, templateChanged: current.factoryDigest !== baseline.digest };
+  return { baseline, matches: current.digest === baseline.digest, templateChanged: current.templateDigest !== baseline.digest };
 }
 
 export function selectorIsAll(s: ServiceSelector): boolean {

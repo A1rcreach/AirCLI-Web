@@ -16,16 +16,16 @@ import { useResource } from "../../primitive/async";
 import { AppLink, useNavigation } from "../../routing";
 import { useIdentitySource } from "./identity-source-context";
 import { RuleRow, VersionSourceBadge } from "./labels";
-import { diffRules, factoryState, type RoleSearch } from "./model";
+import { diffRules, templateState, type RoleSearch } from "./model";
 import type { RoleDetail as RoleDetailData, RoleVersion } from "./source";
 
 const NONE = "none";
-const FACTORY = "factory";
+const TEMPLATE = "template";
 
 /**
  * /identity/roles/$role（?version 查看哪个版本，?diff 与哪个版本比较）。
- * 版本不可变、改动只追加；回滚 = 把旧版本复制成新版本，重置 = 采用出厂模板（只有 user）。两者都带 expect_version 防并发覆盖。
- * 出厂值不另造数据：取历史里最近一次出厂或重置写入的版本。
+ * 版本不可变、改动只追加；回滚 = 把旧版本复制成新版本，重置 = 采用预置模板（只有 member）。两者都带 expect_version 防并发覆盖。
+ * 预置模板的值不另造数据：取历史里最近一次预置或重置写入的版本。
  */
 export function RoleDetail({ name, search }: { name: string; search: RoleSearch }) {
   const { t } = useI18n();
@@ -71,28 +71,28 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
   const source = useIdentitySource();
   const run = useRunAction();
   const viewed = history.find((v) => v.version === search.version) ?? current;
-  const factory = factoryState(current, history);
-  const against = search.diff === "factory" ? factory?.baseline : search.diff ? history.find((v) => v.version === search.diff) : undefined;
+  const template = templateState(current, history);
+  const against = search.diff === "template" ? template?.baseline : search.diff ? history.find((v) => v.version === search.diff) : undefined;
   const diff = against ? diffRules(against.rules, viewed.rules) : null;
   const diffOptions = [
     { value: NONE, label: t("identity.diff.none") },
-    ...(factory ? [{ value: FACTORY, label: t("identity.diff.factory", { v: factory.baseline.version }) }] : []),
+    ...(template ? [{ value: TEMPLATE, label: t("identity.diff.template", { v: template.baseline.version }) }] : []),
     ...[...history].reverse().filter((v) => v.version !== viewed.version).map((v) => ({ value: String(v.version), label: "v" + v.version + (v.version === current.version ? " · " + t("identity.version.current") : "") })),
   ];
-  const diffValue = !against ? NONE : search.diff === "factory" ? FACTORY : String(against.version);
+  const diffValue = !against ? NONE : search.diff === "template" ? TEMPLATE : String(against.version);
   return (
     <>
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-base text-fg">v{current.version}</span>
           <VersionSourceBadge source={current.source} />
-          {factory ? (
-            factory.templateChanged ? (
-              <Badge tone="warning" dot>{t("identity.factory.newTemplate")}</Badge>
-            ) : factory.matches ? (
-              <Badge tone="success" dot>{t("identity.factory.matches")}</Badge>
+          {template ? (
+            template.templateChanged ? (
+              <Badge tone="warning" dot>{t("identity.template.newTemplate")}</Badge>
+            ) : template.matches ? (
+              <Badge tone="success" dot>{t("identity.template.matches")}</Badge>
             ) : (
-              <Badge tone="info" dot>{t("identity.factory.diverged")}</Badge>
+              <Badge tone="info" dot>{t("identity.template.diverged")}</Badge>
             )
           ) : null}
         </div>
@@ -101,16 +101,16 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
       <Fields
         items={[
           [t("identity.digest"), <HashText key="d" value={current.digest} size={16} />],
-          ...(current.factoryDigest ? [[t("identity.factoryDigest"), <HashText key="f" value={current.factoryDigest} size={16} />] as const] : []),
-          ...(factory ? [[t("identity.factory.baseline"), "v" + factory.baseline.version + " · " + format.dateTime(factory.baseline.createdAt)] as const] : []),
+          ...(current.templateDigest ? [[t("identity.templateDigest"), <HashText key="f" value={current.templateDigest} size={16} />] as const] : []),
+          ...(template ? [[t("identity.template.baseline"), "v" + template.baseline.version + " · " + format.dateTime(template.baseline.createdAt)] as const] : []),
         ]}
       />
-      {factory?.templateChanged ? <p className="rounded-md bg-state-warning-soft px-3 py-2 text-xs text-state-warning">{t("identity.factory.newTemplateHint")}</p> : null}
+      {template?.templateChanged ? <p className="rounded-md bg-state-warning-soft px-3 py-2 text-xs text-state-warning">{t("identity.template.newTemplateHint")}</p> : null}
 
       <section className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-2">
           <Select label={t("identity.version.view")} value={String(viewed.version)} onValueChange={(v) => setSearch({ version: Number(v) === current.version ? undefined : Number(v) })} options={[...history].reverse().map((v) => ({ value: String(v.version), label: "v" + v.version + (v.version === current.version ? " · " + t("identity.version.current") : "") }))} />
-          <Select label={t("identity.diff.against")} value={diffValue} onValueChange={(v) => setSearch({ diff: v === NONE ? undefined : v === FACTORY ? "factory" : Number(v) })} options={diffOptions} />
+          <Select label={t("identity.diff.against")} value={diffValue} onValueChange={(v) => setSearch({ diff: v === NONE ? undefined : v === TEMPLATE ? "template" : Number(v) })} options={diffOptions} />
         </div>
         {diff && against ? (
           <>
@@ -139,12 +139,12 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
 
       <div className="flex flex-wrap gap-2 border-t border-line-subtle pt-4">
         {viewed.version !== current.version ? (
-          <ActionButton op="policy.role.rollback" icon={<History aria-hidden className="size-3.5" />} question={t("identity.rollbackQuestion", { role: current.role, v: viewed.version })} onRun={() => void run(() => source.rollback(current.role, viewed.version, current.version), t("identity.rolledBack", { role: current.role, v: viewed.version })).then((ok) => ok && onChanged())}>
+          <ActionButton op="access.role.rollback" subject={current.role} icon={<History aria-hidden className="size-3.5" />} question={t("identity.rollbackQuestion", { role: current.role, v: viewed.version })} onRun={() => void run(() => source.rollback(current.role, viewed.version, current.version), t("identity.rolledBack", { role: current.role, v: viewed.version })).then((ok) => ok && onChanged())}>
             {t("identity.rollback", { v: viewed.version })}
           </ActionButton>
         ) : null}
-        {factory && (!factory.matches || factory.templateChanged) ? (
-          <ActionButton op="policy.role.reset" icon={<RotateCcw aria-hidden className="size-3.5" />} question={t("identity.resetQuestion", { role: current.role })} onRun={() => void run(() => source.reset(current.role, current.version), t("identity.wasReset", { role: current.role })).then((ok) => ok && onChanged())}>
+        {template && (!template.matches || template.templateChanged) ? (
+          <ActionButton op="access.role.reset" subject={current.role} icon={<RotateCcw aria-hidden className="size-3.5" />} question={t("identity.resetQuestion", { role: current.role })} onRun={() => void run(() => source.reset(current.role, current.version), t("identity.wasReset", { role: current.role })).then((ok) => ok && onChanged())}>
             {t("identity.reset")}
           </ActionButton>
         ) : null}
@@ -171,7 +171,7 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
           ))}
         </ol>
       </section>
-      <AppLink to="/audit" search={{ op: "policy.role." }} className="text-sm text-accent-fg hover:underline">
+      <AppLink to="/audit" search={{ op: "access.role." }} className="text-sm text-accent-fg hover:underline">
         {t("identity.role.auditLink")}
       </AppLink>
     </>

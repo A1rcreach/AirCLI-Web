@@ -15,7 +15,7 @@ export const SETTING_KEYS = [
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
-export type SettingScope = "user" | "system";
+export type SettingScope = "account" | "system";
 export type SettingKind = "int" | "bool" | "enum" | "list";
 export type SettingValue = number | boolean | string | readonly string[];
 export type SettingLocale = "zh-CN" | "en";
@@ -54,8 +54,8 @@ export interface Catalog {
   categories: Record<string, Record<SettingLocale, string>>;
 }
 
-/** 管理员对 user 项的约束（setting_policies 一行）。 */
-export interface SettingPolicy {
+/** 管理员对 account 项的锁定（setting.lock.* 管理的一行）。 */
+export interface SettingLock {
   lock?: SettingValue;
   floor?: number;
   updatedBy: string;
@@ -69,7 +69,7 @@ export interface SettingsSnapshot {
   catalogDigest: string;
   revision: number;
   values: Partial<Record<SettingKey, SettingValue>>;
-  policies: Partial<Record<SettingKey, SettingPolicy>>;
+  locks: Partial<Record<SettingKey, SettingLock>>;
   /** 只有管理员能拿到的 system 项值（setting.system.show）；非管理员只有 Public 的那几项 */
   systemValues: Partial<Record<SettingKey, SettingValue>>;
 }

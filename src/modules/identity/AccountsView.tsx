@@ -28,7 +28,8 @@ const ALL = "all";
 
 /** /identity/accounts：账号表（identity.account.list）；角色取并集，绑定的本机账号决定本机资源归属。 */
 export function AccountsView({ search, detail }: { search: AccountSearch; detail: ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useIdentitySource();
   const now = useNow();
   const { navigate } = useNavigation();
@@ -67,7 +68,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
             <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={accounts.reload}>
               {t("common.refresh")}
             </Button>
-            <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={create.state === "unavailable" ? describeCause(create.cause, t) : undefined} onClick={() => setCreateOpen(true)}>
+            <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={create.state === "unavailable" ? describeCause(create.cause, i18n) : undefined} onClick={() => setCreateOpen(true)}>
               {t("identity.create.open")}
             </Button>
           </>
@@ -91,7 +92,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
                   rowKey={(a) => a.name}
                   selectedKey={selected}
                   rowTone={(a) => (a.disabled ? "muted" : undefined)}
-                  onSelect={(a) => void navigate({ to: "/identity/accounts/$user", params: { user: a.name }, search: { ...search } })}
+                  onSelect={(a) => void navigate({ to: "/identity/accounts/$account", params: { account: a.name }, search: { ...search } })}
                   empty={all.length ? t("audit.emptyFiltered") : t("identity.accounts.empty")}
                 />
               </div>
@@ -105,7 +106,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
         onDone={(name) => {
           setCreateOpen(false);
           accounts.reload();
-          void navigate({ to: "/identity/accounts/$user", params: { user: name }, search: { ...search } });
+          void navigate({ to: "/identity/accounts/$account", params: { account: name }, search: { ...search } });
         }}
       />
       {detail}

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./app/fonts";
 import "./styles/app.css";
 import { AppProviders } from "./app/AppProviders";
-import { createCtlSources } from "./app/sources";
+import { createControlSources } from "./app/sources";
 import { RouterHost } from "./routing/RouterHost";
 
 const root = document.getElementById("root");
@@ -13,7 +13,7 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <AppProviders sources={createCtlSources()}>
+    <AppProviders sources={createControlSources()}>
       <RouterHost />
     </AppProviders>
   </StrictMode>,

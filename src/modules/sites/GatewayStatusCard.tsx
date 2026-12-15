@@ -7,7 +7,7 @@ import { ABI_BLOCKS_BIND, sandboxAbi } from "./model";
 import { PhaseBadge } from "./labels";
 import type { GatewayStatus } from "./source";
 
-/** 网关进程状态卡：进程相位、代次、PID、重启、沙箱。网关是 CTL 服务的子进程，没有安装、重启、卸载这些操作。 */
+/** 网关进程状态卡：进程相位、代次、PID、重启、沙箱。网关是控制服务的子进程，没有安装、重启、卸载这些操作。 */
 export function GatewayStatusCard({ status, now }: { status: GatewayStatus | null; now: number }) {
   const { t, format } = useI18n();
   const label = t("sites.status");

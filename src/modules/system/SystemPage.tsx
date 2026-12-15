@@ -12,7 +12,7 @@ import { AppLink } from "../../routing";
 import { useSystemSource } from "./system-source-context";
 
 /**
- * /system：系统信息（只读，system.config.show）。守护进程与 CTL 服务的配置文件设置、链路证书代次。
+ * /system：系统信息（只读，system.config.show）。主机代理与控制服务的配置文件设置、内部通道证书代次。
  * 配置文件的设置改文件后重启生效，网页不改；运行时能改的设置是 setting.* 的 system 项，只在设置面板里改，这里只给入口。
  */
 export function SystemPage() {
@@ -38,54 +38,54 @@ export function SystemPage() {
           <div className="flex flex-col gap-5">
             <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
               <Card as="section">
-                <CardHeader title={t("system.daemon")} />
+                <CardHeader title={t("system.agent")} />
                 <CardBody>
                   <Fields
                     items={[
-                      [t("system.daemon.root"), s.daemon.root, { mono: true }],
-                      [t("system.daemon.socket"), s.daemon.socket, { mono: true }],
-                      [t("system.daemon.unitDir"), s.daemon.unitDir, { mono: true }],
-                      [t("system.daemon.ctlUnit"), s.daemon.ctlUnit || none, { mono: Boolean(s.daemon.ctlUnit) }],
-                      [t("system.daemon.ctlUser"), s.daemon.ctlUser || none, { mono: Boolean(s.daemon.ctlUser) }],
+                      [t("system.agent.root"), s.agent.root, { mono: true }],
+                      [t("system.agent.socket"), s.agent.socket, { mono: true }],
+                      [t("system.agent.unitDir"), s.agent.unitDir, { mono: true }],
+                      [t("system.agent.controlUnit"), s.agent.controlUnit || none, { mono: Boolean(s.agent.controlUnit) }],
+                      [t("system.agent.controlUser"), s.agent.controlUser || none, { mono: Boolean(s.agent.controlUser) }],
                     ]}
                   />
                 </CardBody>
               </Card>
               <Card as="section">
-                <CardHeader title={t("system.ctl")} />
+                <CardHeader title={t("system.control")} />
                 <CardBody>
-                  {s.ctl.configured ? (
+                  {s.control.configured ? (
                     <Fields
                       items={[
-                        [t("system.ctl.readOnly"), s.ctl.readOnly ? <Badge key="r" tone="warning" dot>{t("system.ctl.readOnlyOn")}</Badge> : <span key="r" className="text-fg-secondary">{t("system.ctl.readOnlyOff")}</span>],
-                        [t("system.ctl.sessionTtl"), formatDuration(locale, s.ctl.sessionTtl)],
-                        [t("system.ctl.link"), s.ctl.linkMode + " · " + s.ctl.linkListen, { mono: true }],
-                        [t("system.ctl.oidcIssuer"), s.ctl.oidcIssuer || none, { mono: Boolean(s.ctl.oidcIssuer) }],
-                        [t("system.ctl.remoteCli"), s.ctl.remoteCliListen ? s.ctl.remoteCliListen + " · " + t("system.ctl.sessionFor", { d: formatDuration(locale, s.ctl.remoteCliSessionTtl) }) : t("system.ctl.remoteCliOff"), { mono: Boolean(s.ctl.remoteCliListen) }],
+                        [t("system.control.readOnly"), s.control.readOnly ? <Badge key="r" tone="warning" dot>{t("system.control.readOnlyOn")}</Badge> : <span key="r" className="text-fg-secondary">{t("system.control.readOnlyOff")}</span>],
+                        [t("system.control.sessionTtl"), formatDuration(locale, s.control.sessionTtl)],
+                        [t("system.control.channel"), s.control.channelMode + " · " + s.control.channelListen, { mono: true }],
+                        [t("system.control.oidcIssuer"), s.control.oidcIssuer || none, { mono: Boolean(s.control.oidcIssuer) }],
+                        [t("system.control.remoteCli"), s.control.remoteCliListen ? s.control.remoteCliListen + " · " + t("system.control.sessionFor", { d: formatDuration(locale, s.control.remoteCliSessionTtl) }) : t("system.control.remoteCliOff"), { mono: Boolean(s.control.remoteCliListen) }],
                       ]}
                     />
                   ) : (
-                    <p className="text-sm text-fg-tertiary">{t("system.ctl.unconfigured")}</p>
+                    <p className="text-sm text-fg-tertiary">{t("system.control.unconfigured")}</p>
                   )}
                 </CardBody>
               </Card>
             </div>
             <Card as="section">
-              <CardHeader title={t("system.links")} />
+              <CardHeader title={t("system.channels")} />
               <CardBody className="flex flex-col gap-3">
-                <p className="text-xs text-fg-tertiary">{t("system.links.desc")}</p>
-                {s.links.length ? (
+                <p className="text-xs text-fg-tertiary">{t("system.channels.desc")}</p>
+                {s.channels.length ? (
                   <ul className="flex flex-wrap gap-3">
-                    {s.links.map((l) => (
-                      <li key={l.link} className="flex items-baseline gap-3 rounded-md border border-line-subtle bg-inset px-4 py-2">
-                        <span className="font-mono text-sm text-fg">{l.link}</span>
-                        <span className="text-xs text-fg-tertiary">{t("system.links.generation")}</span>
+                    {s.channels.map((l) => (
+                      <li key={l.channel} className="flex items-baseline gap-3 rounded-md border border-line-subtle bg-inset px-4 py-2">
+                        <span className="font-mono text-sm text-fg">{l.channel}</span>
+                        <span className="text-xs text-fg-tertiary">{t("system.channels.generation")}</span>
                         <span className="type-metric text-fg">{l.generation}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-fg-tertiary">{t("system.links.none")}</p>
+                  <p className="text-sm text-fg-tertiary">{t("system.channels.none")}</p>
                 )}
               </CardBody>
             </Card>

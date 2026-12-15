@@ -19,7 +19,7 @@ import { useIdentitySource } from "./identity-source-context";
 import { AccountStateBadge } from "./labels";
 import { accountState, type AccountSearch } from "./model";
 
-/** /identity/accounts/$user：账号详情。改角色、停用、删除都是高危写（确认档由后端给）；密码与 TOTP 只显示状态。 */
+/** /identity/accounts/$account：账号详情。改角色、停用、删除都是高危写（确认档由后端给）；密码与 TOTP 只显示状态。 */
 export function AccountDetail({ name, search }: { name: string; search: AccountSearch }) {
   const { t, format } = useI18n();
   const source = useIdentitySource();
@@ -77,7 +77,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                       <AppLink to="/identity/roles/$role" params={{ role: r }} className="font-mono text-sm text-fg hover:underline">
                         {r}
                       </AppLink>
-                      <ActionButton op="identity.account.role.remove" variant="ghost" question={t("identity.role.removeQuestion", { role: r, name })} onRun={() => void act(() => source.removeRole(name, r), t("identity.role.removed", { role: r, name }))}>
+                      <ActionButton op="identity.account.role.remove" subject={name} variant="ghost" question={t("identity.role.removeQuestion", { role: r, name })} onRun={() => void act(() => source.removeRole(name, r), t("identity.role.removed", { role: r, name }))}>
                         {t("identity.role.remove")}
                       </ActionButton>
                     </li>
@@ -89,7 +89,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                     <div className="min-w-0 flex-1">
                       <Select label={t("identity.role.add")} value={pick} onValueChange={setAdding} options={addable.map((r) => ({ value: r, label: r }))} />
                     </div>
-                    <ActionButton op="identity.account.role.add" question={t("identity.role.addQuestion", { role: pick, name })} onRun={() => void act(() => source.addRole(name, pick), t("identity.role.added", { role: pick, name }), () => setAdding(""))}>
+                    <ActionButton op="identity.account.role.add" subject={name} question={t("identity.role.addQuestion", { role: pick, name })} onRun={() => void act(() => source.addRole(name, pick), t("identity.role.added", { role: pick, name }), () => setAdding(""))}>
                       {t("identity.role.addButton")}
                     </ActionButton>
                   </div>
@@ -105,23 +105,23 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                     </AppLink>
                   </p>
                 ) : (
-                  <SessionList user={name} label={t("identity.session.label", { name })} />
+                  <SessionList account={name} label={t("identity.session.label", { name })} />
                 )}
               </section>
-              <AppLink to="/audit" search={{ user: name }} className="text-sm text-accent-fg hover:underline">
+              <AppLink to="/audit" search={{ account: name }} className="text-sm text-accent-fg hover:underline">
                 {t("identity.auditLink")}
               </AppLink>
               <div className="flex flex-wrap gap-2 border-t border-line-subtle pt-4">
                 {a.disabled ? (
-                  <ActionButton op="identity.account.enable" icon={<UserCheck aria-hidden className="size-3.5" />} question={t("identity.enableQuestion", { name })} onRun={() => void act(() => source.setDisabled(name, false), t("identity.enabled", { name }))}>
+                  <ActionButton op="identity.account.enable" subject={name} icon={<UserCheck aria-hidden className="size-3.5" />} question={t("identity.enableQuestion", { name })} onRun={() => void act(() => source.setDisabled(name, false), t("identity.enabled", { name }))}>
                     {t("identity.enable")}
                   </ActionButton>
                 ) : (
-                  <ActionButton op="identity.account.disable" icon={<UserX aria-hidden className="size-3.5" />} question={t("identity.disableQuestion", { name })} onRun={() => void act(() => source.setDisabled(name, true), t("identity.disabled", { name }))}>
+                  <ActionButton op="identity.account.disable" subject={name} icon={<UserX aria-hidden className="size-3.5" />} question={t("identity.disableQuestion", { name })} onRun={() => void act(() => source.setDisabled(name, true), t("identity.disabled", { name }))}>
                     {t("identity.disable")}
                   </ActionButton>
                 )}
-                <ActionButton op="identity.account.delete" variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("identity.deleteQuestion", { name })} onRun={() => void act(() => source.deleteAccount(name), t("identity.deleted", { name }), close)}>
+                <ActionButton op="identity.account.delete" subject={name} variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("identity.deleteQuestion", { name })} onRun={() => void act(() => source.deleteAccount(name), t("identity.deleted", { name }), close)}>
                   {t("identity.delete")}
                 </ActionButton>
               </div>

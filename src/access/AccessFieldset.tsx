@@ -11,11 +11,12 @@ import { describeCause } from "./reason";
  * 组内控件经 useFieldsetReason 拿到同一原因，各自呈现为 aria-disabled（仍可聚焦），不用原生 disabled。
  */
 export function AccessFieldset({ op, resource, legend, children }: { op: OpName; resource?: string; legend?: ReactNode; children: ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const a = useAvailability(op, resource);
   const reasonId = useId();
   const [why, setWhy] = useState(false);
-  const reason = a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined;
+  const reason = a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined;
   return (
     <fieldset aria-disabled={reason ? true : undefined} aria-describedby={reason ? reasonId : undefined} className="min-w-0">
       {legend ? <legend className="sr-only">{legend}</legend> : null}

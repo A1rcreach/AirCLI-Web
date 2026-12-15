@@ -6,6 +6,7 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { NotificationBell } from "./NotificationBell";
 import { NotificationsPage } from "./NotificationsPage";
 import { createTestNotificationSource, notification } from "./testing";
+import { renderBackendText } from "../../i18n/backend-text";
 
 const ops = { "notify.list": verdict(true), "notify.read": verdict(true, "self_service"), "notify.read_all": verdict(true, "self_service") };
 
@@ -25,18 +26,25 @@ describe("通知入口与收件箱共用一份状态", () => {
     expect(notificationSource.items().every((n) => n.read)).toBe(true);
   });
 
-  it("网关升级成功是一条 info 通知（topic 就是事件名，同类合并累计次数），和别的通知一样显示", async () => {
-    const upgraded = notification(7, { topic: "gateway.upgraded", severity: "info", subject: "gateway", title: "gateway upgraded", body: "the replaced gateway program took over: generation 4 (pid 5120) serves instead of generation 3", count: 2 });
+  it("网关升级成功是一条 info 通知（同类合并累计次数）：标题、正文按契约文案键渲染，主题显示大类名、悬停看原文", async () => {
+    const upgraded = notification(7, { topic: "gateway.upgraded", severity: "info", subject: "gateway", title: { key: "notify.gateway.upgraded.title" }, body: { key: "notify.gateway.upgraded.body", args: { generation: "4", pid: "5120", old: "3" } }, count: 2 });
     await renderWithProviders(<NotificationsPage />, { accessSource: createTestFactSource({ ops }), notificationSource: createTestNotificationSource([upgraded]) });
-    expect(await screen.findByText("gateway upgraded")).toBeInTheDocument();
+    expect(await screen.findByText("网关已升级")).toBeInTheDocument();
     expect(screen.getByText("×2")).toBeInTheDocument();
-    expect(screen.getByText(/gateway\.upgraded · gateway/)).toBeInTheDocument();
-    expect(screen.getByText(/generation 4 \(pid 5120\)/)).toBeInTheDocument();
+    expect(screen.getByText("网关")).toHaveAttribute("title", "gateway.upgraded");
+    expect(screen.getByText("替换后的网关程序已接管：第 4 代（pid 5120）取代第 3 代提供服务。")).toBeInTheDocument();
+  });
+
+  it("不认识的主题大类显示主题原文", async () => {
+    const n = notification(8, { topic: "replay", title: { key: "notify.cert.expiring.title", args: { name: "api", not_after: "2026-12-20T00:00:00Z" } } });
+    await renderWithProviders(<NotificationsPage />, { accessSource: createTestFactSource({ ops }), notificationSource: createTestNotificationSource([n]) });
+    expect(await screen.findByText("证书 api 将于 2026-12-20T00:00:00Z 过期")).toBeInTheDocument();
+    expect(screen.getByText("replay")).toBeInTheDocument();
   });
 
   it("无 notify.list 权限时铃铛仍显示、aria-disabled 并给原因", async () => {
     await renderWithProviders(<NotificationBell />, { accessSource: createTestFactSource({ ops: { "notify.list": verdict(false, "read", "none", "no-role") } }) });
     await waitFor(() => expect(screen.getByRole("button", { name: "通知" })).toHaveAttribute("aria-disabled", "true"));
-    expect(screen.getByRole("button", { name: "通知" })).toHaveAccessibleDescription("你的角色都没有这项权限。");
+    expect(screen.getByRole("button", { name: "通知" })).toHaveAccessibleDescription(renderBackendText("zh-CN", { key: "reason.no-role" }));
   });
 });

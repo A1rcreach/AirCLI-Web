@@ -8,7 +8,7 @@ import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { ExplainCard } from "../../access";
+import { ExplainCard, reasonText, ruleLabel, type OpName } from "../../access";
 import { useListDetail } from "../../components/composite/list-detail";
 import { AppLink, useNavigation } from "../../routing";
 import { useAuditData } from "./audit-data";
@@ -57,8 +57,15 @@ function Entry({ layer, seq, rows, paged, search }: { layer: "authz" | "exec"; s
   return <p className="text-sm text-fg-tertiary">{t("audit.detail.missing", { seq, n: rows.length })}</p>;
 }
 
+/** 规则编号给人看的名字，悬停看原编号 */
+function Rule({ rule }: { rule: string }) {
+  const { t } = useI18n();
+  return <span title={rule}>{ruleLabel(rule, t)}</span>;
+}
+
 function AuthzDetail({ record, records, search }: { record: DecisionRecord; records: readonly DecisionRecord[]; search: AuditSearch }) {
-  const { t, format } = useI18n();
+  const i18n = useI18n();
+  const { t, format } = i18n;
   const [explain, setExplain] = useState(false);
   const request = useMemo(() => pairRequests(records).find((r) => r.intent?.seq === record.seq || r.result?.seq === record.seq), [records, record.seq]);
   const intent = request?.intent;
@@ -71,7 +78,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
           {request ? <ResultBadge result={requestResult(request)} /> : null}
           <span className="font-mono">{format.dateTime(record.ts, { seconds: true })}</span>
           <span>·</span>
-          <span className="text-fg-secondary">{record.user || "—"}</span>
+          <span className="text-fg-secondary">{record.account || "—"}</span>
           <span>·</span>
           <EntryLabel via={record.via} />
         </div>
@@ -84,8 +91,9 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
           [t("audit.col.target"), record.target, { mono: true }],
           [t("audit.col.request"), record.requestId ? <span className="font-mono text-xs">{record.requestId}</span> : null],
           [t("audit.detail.decision"), intent?.decision, { mono: true }],
-          [t("audit.detail.rule"), intent?.rule, { mono: true }],
-          [t("audit.detail.reason"), intent ? [intent.reason, intent.reasonCode && "(" + intent.reasonCode + ")"].filter(Boolean).join(" ") : null],
+          [t("audit.detail.rule"), intent?.rule ? <Rule key="rule" rule={intent.rule} /> : null],
+          [t("audit.detail.reason"), intent?.reasonCode ? reasonText(intent.reasonCode, i18n) : null],
+          [t("audit.detail.detail"), intent?.detail, { mono: true }],
           [t("audit.detail.roles"), intent?.roles.length ? intent.roles.join(" + ") : null, { mono: true }],
           [t("audit.detail.revision"), intent?.authzRevision ? String(intent.authzRevision) : null, { mono: true }],
           [t("audit.detail.outcome"), result?.outcome, { mono: true }],
@@ -100,7 +108,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
       <section className="flex flex-col gap-2">
         {explain ? (
           <>
-            <ExplainCard need={{ op: record.op, ...(record.user ? { subject: record.user } : {}) }} />
+            <ExplainCard need={{ op: record.op as OpName, ...(record.account ? { subject: record.account } : {}) }} />
             <p className="text-xs text-fg-tertiary">{t("audit.detail.explainNote")}</p>
           </>
         ) : (
@@ -142,7 +150,8 @@ function Phases({ intent, result, current, search }: { intent?: DecisionRecord; 
 }
 
 function ExecDetail({ record, records }: { record: ExecRecord; records: readonly ExecRecord[] }) {
-  const { t, format } = useI18n();
+  const i18n = useI18n();
+  const { t, format } = i18n;
   return (
     <>
       <header className="flex flex-col gap-2">
@@ -151,7 +160,7 @@ function ExecDetail({ record, records }: { record: ExecRecord; records: readonly
           <ResultBadge result={execResult(record)} />
           <span className="font-mono">{format.dateTime(record.ts, { seconds: true })}</span>
           <span>·</span>
-          <span className="text-fg-secondary">{record.user || "—"}</span>
+          <span className="text-fg-secondary">{record.account || "—"}</span>
           <span>·</span>
           <EntryLabel via={record.via} />
         </div>
@@ -165,8 +174,9 @@ function ExecDetail({ record, records }: { record: ExecRecord; records: readonly
           [t("audit.detail.uid"), String(record.uid), { mono: true }],
           [t("audit.detail.pid"), String(record.pid), { mono: true }],
           [t("audit.detail.decision"), record.decision, { mono: true }],
-          [t("audit.detail.rule"), record.rule, { mono: true }],
-          [t("audit.detail.reason"), record.reason],
+          [t("audit.detail.rule"), record.rule ? <Rule key="rule" rule={record.rule} /> : null],
+          [t("audit.detail.reason"), record.reasonCode ? reasonText(record.reasonCode, i18n) : null],
+          [t("audit.detail.detail"), record.detail, { mono: true }],
           [t("audit.detail.outcome"), record.outcome, { mono: true }],
           [t("audit.detail.code"), record.code, { mono: true }],
           [t("audit.detail.requestSha"), <HashText key="sha" value={record.requestSha} size={16} />],

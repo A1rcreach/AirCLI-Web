@@ -14,5 +14,5 @@ export function createTestNotificationSource(items: Notification[] = []) {
 }
 
 export function notification(id: number, over: Partial<Notification> = {}): Notification {
-  return { id, topic: "cert.expiry", severity: "warn", subject: "example.com", title: "证书 " + id + " 即将到期", body: "", count: 1, lastAt: 1765600000 + id, read: false, ...over };
+  return { id, topic: "cert.expiring", severity: "warning", subject: "example.com", title: { key: "notify.cert.expiring.title", args: { name: "cert-" + id, not_after: "2026-12-20T00:00:00Z" } }, body: { key: "" }, count: 1, lastAt: 1765600000 + id, read: false, ...over };
 }

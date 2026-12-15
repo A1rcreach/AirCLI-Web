@@ -30,7 +30,8 @@ import { LIST_POLL_MS, phaseCounts } from "../services/model";
  * /overview：一屏看全局。每张卡只读自己模块的真实数据源，没有权限的卡写明原因而不是隐藏；
  */
 export function OverviewPage() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const title = t("module.overview");
   return (
     <PageScaffold title={title} description={t("module.overview.desc")} eyebrow={t("nav.group.operate")} regionLabel={title} hero>
@@ -74,7 +75,8 @@ interface TileLink {
 
 /** 卡片外框：标题、图标、去往的页面（link 为空时不给链接）。 */
 function Tile({ title, icon, link, children }: { title: string; icon: ReactNode; link?: TileLink; children: ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   return (
     <section aria-label={title} className="material-glass flex h-full min-h-36 flex-col rounded-lg p-4">
       <header className="mb-3 flex items-center justify-between gap-2">
@@ -95,17 +97,18 @@ function Tile({ title, icon, link, children }: { title: string; icon: ReactNode;
 
 /** 需要读 op 的卡：不可用时写原因，可用时才挂载内容（内容才去读数据）。 */
 function Gated({ op, title, icon, to, search, children }: { op: OpName; title: string; icon: ReactNode; to: RoutePath; search?: RouteSearch; children: ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
   const a = useAvailability(op);
   return (
     <Tile title={title} icon={icon} link={a.state === "available" ? { to, search } : undefined}>
-      {a.state === "available" ? children : a.state === "pending" ? <Skeleton className="h-10 w-2/3" /> : <p className="text-xs text-fg-tertiary">{describeCause(a.cause, t)}</p>}
+      {a.state === "available" ? children : a.state === "pending" ? <Skeleton className="h-10 w-2/3" /> : <p className="text-xs text-fg-tertiary">{describeCause(a.cause, i18n)}</p>}
     </Tile>
   );
 }
 
 function Loaded<T>({ resource, children }: { resource: LiveResource<T>; children: (data: T) => ReactNode }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   if (resource.status === "loading") return <Skeleton className="h-10 w-2/3" />;
   if (resource.status === "error" && resource.data === undefined)
     return (
@@ -120,7 +123,8 @@ function Loaded<T>({ resource, children }: { resource: LiveResource<T>; children
 }
 
 function HealthTile() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useOverviewSource();
   const health = useResource((signal) => source.health(signal), [source]);
   return (
@@ -140,7 +144,8 @@ function HealthTile() {
 }
 
 function CertTile() {
-  const { t, format } = useI18n();
+  const i18n = useI18n();
+  const { t, format } = i18n;
   const source = useCertSource();
   const now = useNow();
   const certs = useResource((signal) => source.list(signal), [source]);
@@ -165,20 +170,21 @@ function CertTile() {
 }
 
 function MonitorTile() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useMonitorSource();
   const findings = useResource((signal) => source.findings(true, signal), [source]);
   return (
     <Loaded resource={findings}>
       {(open) => {
-        const warn = open.filter((f) => f.severity === "warn").length;
+        const warn = open.filter((f) => f.severity === "warning").length;
         return (
           <div className="flex flex-1 flex-col justify-between gap-3">
             <div className="flex gap-6">
-              <Metric value={warn} tone={warn ? "text-state-warning" : undefined} label={t("monitor.stat.warn")} />
+              <Metric value={warn} tone={warn ? "text-state-warning" : undefined} label={t("monitor.stat.warning")} />
               <Metric value={open.length - warn} label={t("monitor.stat.info")} />
             </div>
-            <p className="truncate font-mono text-xs text-fg-tertiary">{open.find((f) => f.severity === "warn")?.subject ?? t("overview.monitor.clean")}</p>
+            <p className="truncate font-mono text-xs text-fg-tertiary">{open.find((f) => f.severity === "warning")?.subject ?? t("overview.monitor.clean")}</p>
           </div>
         );
       }}
@@ -187,7 +193,8 @@ function MonitorTile() {
 }
 
 function GatewayTile() {
-  const { t, format } = useI18n();
+  const i18n = useI18n();
+  const { t, format } = i18n;
   const source = useGatewaySource();
   const now = useNow(STATUS_POLL_MS);
   const status = useResource((signal) => source.status(signal), [source]);
@@ -224,20 +231,22 @@ function sandboxText(sandbox: string): string {
 }
 
 function InboxTile() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { state } = useInbox();
   if (!state.loaded) return <Skeleton className="h-10 w-2/3" />;
   const latest = state.items.find((n) => !n.read);
   return (
     <div className="flex flex-1 flex-col justify-between gap-3">
       <Metric value={state.unread} tone={state.unread ? "text-accent-fg" : undefined} label={t("overview.inbox.unread")} />
-      <p className="truncate text-xs text-fg-tertiary">{latest ? latest.title : t("overview.inbox.none")}</p>
+      <p className="truncate text-xs text-fg-tertiary">{latest ? i18n.text(latest.title) : t("overview.inbox.none")}</p>
     </div>
   );
 }
 
 function RecentAudit() {
-  const { t, format } = useI18n();
+  const i18n = useI18n();
+  const { t, format } = i18n;
   const source = useAuditSource();
   const now = useNow();
   const records = useResource((signal) => source.authz({ limit: 100 }, null, signal).then((page) => page.items), [source]);
@@ -252,7 +261,7 @@ function RecentAudit() {
               <li key={r.key}>
                 <AppLink to="/audit/$layer/$seq" params={{ layer: "authz", seq: String(r.head.seq) }} search={{ range: "all" }} className="flex items-center gap-3 rounded-sm px-1 py-2 hover:bg-hover">
                   <span className="w-20 shrink-0 text-xs text-fg-tertiary">{format.relative(r.head.ts, now)}</span>
-                  <span className="w-20 shrink-0 truncate text-sm text-fg">{r.head.user || "—"}</span>
+                  <span className="w-20 shrink-0 truncate text-sm text-fg">{r.head.account || "—"}</span>
                   <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-secondary">{r.head.op}</span>
                   <ResultBadge result={requestResult(r)} />
                   <span className="hidden compact:inline">
@@ -270,7 +279,8 @@ function RecentAudit() {
 
 /** 服务：运行中 / 全部，失败、降级、状态不明的列出前几个 */
 function ServicesTile() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const source = useServicesSource();
   const services = useResource((signal) => source.list(signal), [source]);
   usePoll(services.reload, LIST_POLL_MS);

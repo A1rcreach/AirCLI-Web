@@ -7,7 +7,7 @@ export interface AccessState {
   failed: boolean;
 }
 
-/** policy.check 一次最多回答的条数（后端 api.PolicyCheckMax） */
+/** access.check 一次最多回答的条数（后端 api.PolicyCheckMax） */
 const CHECK_MAX = 200;
 
 const key = (n: Need) => n.op + "\u0000" + (n.resource ?? "");
@@ -73,7 +73,7 @@ export class AccessStore {
     const hit = this.resourceVerdicts.get(k);
     if (hit || this.inflight.has(k)) return hit;
     this.inflight.add(k);
-    // 同一轮渲染里要的资源级裁决合成一次（或几次，每次至多 200 条）policy.check
+    // 同一轮渲染里要的资源级裁决合成一次（或几次，每次至多 200 条）access.check
     if (this.queued.push(need) === 1) queueMicrotask(() => this.flushChecks());
     return undefined;
   }

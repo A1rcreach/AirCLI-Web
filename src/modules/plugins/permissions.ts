@@ -63,7 +63,7 @@ export function diffPermissions(current: PluginManifest | undefined, records: re
     if (item.kind === "origin" && old.kind === "origin") {
       const extra = item.kinds.filter((k) => !old.kinds.includes(k));
       const fewer = old.kinds.filter((k) => !item.kinds.includes(k));
-      if (extra.length > 0 && r.decision === "approved") {
+      if (extra.length > 0 && r.decision === "granted") {
         diff.added.push({ item, addedKinds: extra });
         continue;
       }
@@ -76,17 +76,17 @@ export function diffPermissions(current: PluginManifest | undefined, records: re
   return diff;
 }
 
-/** 有效权限 = 已批准 ∩ 管理员全局允许 ∩ 当前版本声明。 */
+/** 有效权限 = 已授予 ∩ 管理员全局允许 ∩ 当前版本声明。 */
 export function effectivePermissions(m: PluginManifest, records: readonly PermissionRecord[], allow: GlobalAllow): EffectivePermissions {
   const rec = new Map(records.map((r) => [r.item, r]));
-  const approved = (key: string) => rec.get(key)?.decision === "approved";
+  const granted = (key: string) => rec.get(key)?.decision === "granted";
   const declared = declaredItems(m);
-  const has = (kind: string) => declared.some((i) => i.kind === kind) && approved(kind);
+  const has = (kind: string) => declared.some((i) => i.kind === kind) && granted(kind);
   const origins = allow.externalOrigins
     ? declared.flatMap((i) => {
-        if (i.kind !== "origin" || !approved(itemKey(i))) return [];
-        const granted = rec.get(itemKey(i))?.kinds ?? i.kinds;
-        const kinds = i.kinds.filter((k) => granted.includes(k));
+        if (i.kind !== "origin" || !granted(itemKey(i))) return [];
+        const grantedKinds = rec.get(itemKey(i))?.kinds ?? i.kinds;
+        const kinds = i.kinds.filter((k) => grantedKinds.includes(k));
         return kinds.length ? [{ origin: i.origin, kinds }] : [];
       })
     : [];

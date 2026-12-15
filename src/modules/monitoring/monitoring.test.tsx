@@ -11,19 +11,19 @@ const OPS = { "monitor.items": verdict(true), "monitor.findings": verdict(true),
 function sample() {
   return createTestMonitorSource({
     findings: [
-      finding({ id: 1, kind: "world_writable", subject: "/srv/web/uploads", severity: "warn" }),
+      finding({ id: 1, kind: "world_writable", subject: "/srv/web/uploads", severity: "warning" }),
       finding({ id: 2, kind: "external_dep", subject: "/opt/shared/lib", severity: "info" }),
-      finding({ id: 3, kind: "owner_mismatch", subject: "/srv/api/data", severity: "warn", resolvedAt: 1_765_600_000 }),
+      finding({ id: 3, kind: "owner_mismatch", subject: "/srv/api/data", severity: "warning", resolvedAt: 1_765_600_000 }),
     ],
-    items: { registered: [monitorItem({})], unregistered: [monitorItem({ path: "/srv/stray", service: "", category: "unregistered", mode: 0o777 })] },
+    items: { service: [monitorItem({})], external: [monitorItem({ path: "/srv/stray", service: "", category: "external", mode: 0o777 })] },
     lastScan: { mode: "full", startedAt: 1_765_000_000, finishedAt: 1_765_000_010, complete: false, entries: 340, findings: 3, error: "" },
-    check: { service: "web", status: "warn", checks: [{ name: "port 8080", status: "warn", detail: "not listening" }] },
+    check: { service: "web", status: "warning", checks: [{ name: "port 8080", status: "warning", detail: "not listening" }] },
   });
 }
 
 describe("监控模型", () => {
   it("地址参数与排序：未解决、警告、最近在前", () => {
-    expect(parseMonitorSearch({ view: "items", state: "x", severity: "warn", category: "system", q: " a " })).toEqual({ view: "items", severity: "warn", category: "system", q: "a" });
+    expect(parseMonitorSearch({ view: "items", state: "x", severity: "warning", category: "system", q: " a " })).toEqual({ view: "items", severity: "warning", category: "system", q: "a" });
     const rows = filterFindings([finding({ id: 1, severity: "info" }), finding({ id: 2, resolvedAt: 5 }), finding({ id: 3 })], {});
     expect(rows.map((f) => f.id)).toEqual([3, 1, 2]);
   });
@@ -46,7 +46,7 @@ describe("监控页", () => {
 
   it("含已解决；按严重程度过滤", async () => {
     const src = sample();
-    await renderRoute("/monitoring?state=all&severity=warn", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/monitoring?state=all&severity=warning", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "发现" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).getByText("/srv/api/data")).toBeTruthy();
@@ -54,7 +54,7 @@ describe("监控页", () => {
   });
 
   it("受管条目：分类切换", async () => {
-    await renderRoute("/monitoring?view=items&category=unregistered", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/monitoring?view=items&category=external", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "受管条目" });
     expect(within(table).getByText("/srv/stray")).toBeTruthy();
     expect(within(table).getByText("0777 drwxrwxrwx")).toBeTruthy();

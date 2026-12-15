@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { createCtlTransport } from "../ctl";
-import { createCtlSettingSource, SettingRejected } from "../settings";
-import { createCtlPluginSource } from "../modules/plugins/ctl-source";
-import { createCtlNotificationSource } from "../modules/notifications/source";
-import { createCtlFactSource } from "../access";
-import { createCtlSystemSource } from "../modules/system/source";
-import { createCtlFactorySource } from "../modules/identity/factory";
-import { createCtlServicesSource } from "../modules/services/source";
+import { createControlTransport } from "../control";
+import { createControlSettingSource, SettingRejected } from "../settings";
+import { createControlPluginSource } from "../modules/plugins/control-source";
+import { createControlNotificationSource } from "../modules/notifications/source";
+import { createControlFactSource } from "../access";
+import { createControlSystemSource } from "../modules/system/source";
+import { createControlTemplateSource } from "../modules/identity/template";
+import { createControlServicesSource } from "../modules/services/source";
 
 type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { message: string } };
 
-function transportWith(handler: Handler, confirm: Record<string, "none" | "click" | "hold"> = {}) {
+function transportWith(handler: Handler, confirm: Record<string, "none" | "standard" | "critical"> = {}) {
   const calls: { op: string; body: Record<string, unknown>; confirm: string | undefined }[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
     const op = url.split("/").pop() ?? "";
@@ -19,25 +19,25 @@ function transportWith(handler: Handler, confirm: Record<string, "none" | "click
     const r = handler(op, body);
     return new Response(JSON.stringify(r.error ? { error: r.error } : { result: r.result }), { status: r.status ?? 200 });
   }) as unknown as typeof fetch;
-  return { transport: createCtlTransport({ fetchImpl, confirmTier: (op) => confirm[op] ?? "none" }), calls };
+  return { transport: createControlTransport({ fetchImpl, confirmTier: (op) => confirm[op] ?? "none" }), calls };
 }
 
-const show = { account: "zhu", catalog_digest: "d1", revision: 3, values: { "ui.theme": "glass", "not.a.key": 1 }, policies: { "ui.confirm_hold_ms": { floor: 1500, updated_by: "admin", updated_at: 1_765_000_000 } }, system_effective: { "plugin.allow_forms": false } };
+const show = { account: "zhu", catalog_digest: "d1", revision: 3, values: { "ui.theme": "glass", "not.a.key": 1 }, locks: { "ui.confirm_hold_ms": { floor: 1500, updated_by: "admin", updated_at: 1_765_000_000 } }, system_effective: { "plugin.allow_forms": false } };
 
-describe("出厂模板提示的 CTL 实现", () => {
+describe("预置模板提示的控制服务实现", () => {
   const wire = { digest: "d9", version: 3, current_version: 4, added: ["notify.list"], dropped: null, state: "pending" };
   it("只有 pending 才是待处理提示；dismissed / adopted 视为没有；忽略带摘要与确认头", async () => {
     let state = "pending";
-    const { transport, calls } = transportWith((op) => (op === "policy.factory.show" ? { result: { ...wire, state } } : { result: { message: "ok" } }), { "policy.factory.dismiss": "click" });
-    const source = createCtlFactorySource(transport);
-    expect(await source.show()).toEqual({ role: "user", digest: "d9", version: 3, currentVersion: 4, added: ["notify.list"], dropped: [] });
+    const { transport, calls } = transportWith((op) => (op === "access.template.show" ? { result: { ...wire, state } } : { result: { message: "ok" } }), { "access.template.dismiss": "standard" });
+    const source = createControlTemplateSource(transport);
+    expect(await source.show()).toEqual({ role: "member", digest: "d9", version: 3, currentVersion: 4, added: ["notify.list"], dropped: [] });
     await source.dismiss("d9");
-    expect(calls.find((c) => c.op === "policy.factory.dismiss")).toMatchObject({ body: { digest: "d9" }, confirm: "click:policy.factory.dismiss" });
+    expect(calls.find((c) => c.op === "access.template.dismiss")).toMatchObject({ body: { digest: "d9" }, confirm: "standard:access.template.dismiss" });
     for (state of ["dismissed", "adopted"]) expect(await source.show()).toBeNull();
   });
 });
 
-describe("服务的 CTL 实现", () => {
+describe("服务的控制服务实现", () => {
   const info = {
     name: "web", kind: "app", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-web.service" } }, installed: true, revision: 3, changed_at: 1_766_000_000, run_as: "web", privileged: false, phase: "running",
     native: { systemd: { load_state: "loaded", active_state: "active", sub_state: "running", unit_file_state: "enabled", main_pid: 42, can_reload: false } },
@@ -45,18 +45,18 @@ describe("服务的 CTL 实现", () => {
     desired: { state: "running", enabled: true, policy: "auto" }, ports: null, depends_on: null,
   };
   it("ServiceInfo：能力描述符与原生报告照契约映射；缺相位当 unknown，没有能力描述符就是 null", async () => {
-    const { transport } = transportWith(() => ({ result: { services: [info, { ...info, name: "lost", phase: undefined, native: undefined, capabilities: undefined, reason: "daemon unreachable" }] } }));
-    const [web, lost] = await createCtlServicesSource(transport).list();
+    const { transport } = transportWith(() => ({ result: { services: [info, { ...info, name: "lost", phase: undefined, native: undefined, capabilities: undefined, reason: "host agent unreachable" }] } }));
+    const [web, lost] = await createControlServicesSource(transport).list();
     expect(web).toMatchObject({ ref: { kind: "systemd", unit: "airctl-web.service" }, runAs: "web", changedAt: 1_766_000_000, ports: [], dependsOn: [], systemd: { unitFileState: "enabled", mainPid: 42, restarts: 0, dropIns: [] } });
     expect(web?.capabilities).toEqual({ ops: { start: { ok: false, reason: "the service is running" }, stop: { ok: true, reason: "" } }, read: { logs: { ok: true, reason: "" }, stats: { ok: false, reason: "no counters" } }, ext: { pause: { ok: true, reason: "" }, kill: { ok: false, reason: "not while the container is exited" } }, panels: ["docker.top"] });
-    expect(lost).toMatchObject({ phase: "unknown", reason: "daemon unreachable", capabilities: null, systemd: null });
+    expect(lost).toMatchObject({ phase: "unknown", reason: "host agent unreachable", capabilities: null, systemd: null });
   });
   it("新建服务：service.create 的契约只填名字、类型、说明、启动命令和端口，其余留空交给后端补默认值，带确认头", async () => {
-    const { transport, calls } = transportWith(() => ({ result: { op_id: "op-1", message: "created" } }), { "service.create": "click" });
-    await createCtlServicesSource(transport).create({ name: "api", kind: "agents", description: "demo", argv: ["./run.sh", "--x"], ports: [8080] });
+    const { transport, calls } = transportWith(() => ({ result: { op_id: "op-1", message: "created" } }), { "service.create": "standard" });
+    await createControlServicesSource(transport).create({ name: "api", kind: "agents", description: "demo", argv: ["./run.sh", "--x"], ports: [8080] });
     expect(calls[0]).toMatchObject({
       op: "service.create",
-      confirm: "click:service.create",
+      confirm: "standard:service.create",
       body: {
         name: "api", kind: "agents", description: "demo",
         runtime: { kind: "systemd", systemd: { run: { user: "", group: "" }, exec: { argv: ["./run.sh", "--x"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "", restart: "", restart_sec: 0, hardening: "", read_write_paths: [] }, credentials: [] } },
@@ -65,10 +65,10 @@ describe("服务的 CTL 实现", () => {
     });
   });
   it("扩展：写是 service.ext.<运行时>.<名字>，只带服务名和填了的参数，带确认头；面板按声明读它的扩展读，表格与日志各整理成自己的形状", async () => {
-    const { transport, calls } = transportWith((op) => (op === "service.ext.docker.top" ? { result: { titles: ["PID", "CMD"], processes: [["1", "/run.sh"]] } } : op === "service.ext.docker.logs.export" ? { result: { text: "a\nb", cut: true } } : { result: { op_id: "o", message: "ok" } }), { "service.ext.docker.kill": "click" });
-    const source = createCtlServicesSource(transport);
+    const { transport, calls } = transportWith((op) => (op === "service.ext.docker.top" ? { result: { titles: ["PID", "CMD"], processes: [["1", "/run.sh"]] } } : op === "service.ext.docker.logs.export" ? { result: { text: "a\nb", cut: true } } : { result: { op_id: "o", message: "ok" } }), { "service.ext.docker.kill": "standard" });
+    const source = createControlServicesSource(transport);
     await source.ext("grafana-c", "service.ext.docker.kill", { signal: "SIGTERM" });
-    expect(calls[0]).toMatchObject({ op: "service.ext.docker.kill", body: { name: "grafana-c", signal: "SIGTERM" }, confirm: "click:service.ext.docker.kill" });
+    expect(calls[0]).toMatchObject({ op: "service.ext.docker.kill", body: { name: "grafana-c", signal: "SIGTERM" }, confirm: "standard:service.ext.docker.kill" });
     expect(await source.panel("grafana-c", "docker.top")).toEqual({ kind: "table", columns: ["PID", "CMD"], rows: [["1", "/run.sh"]] });
     expect(await source.panel("grafana-c", "docker.logs")).toEqual({ kind: "logs", text: "a\nb", cut: true });
     expect(calls.slice(1).map((c) => [c.op, c.body])).toEqual([["service.ext.docker.top", { name: "grafana-c" }], ["service.ext.docker.logs.export", { name: "grafana-c" }]]);
@@ -79,7 +79,7 @@ describe("服务的 CTL 实现", () => {
     const wire = { ...info, name: "api", runtime: "kube", ref: { kind: "kube", kube: { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 } }, native: { kube }, capabilities: undefined };
     const cand = { source: "workload", ref: wire.ref, summary: "deployment · 3 replicas", observed: "argocd" };
     const { transport } = transportWith((op) => (op === "service.list" ? { result: { services: [wire] } } : { result: { candidates: [cand, { ...cand, observed: undefined }] } }));
-    const source = createCtlServicesSource(transport);
+    const source = createControlServicesSource(transport);
     const [api] = await source.list();
     expect(api?.ref).toEqual({ kind: "kube", unit: "", container: "", containerId: "", workload: { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 } });
     expect(api?.kube).toMatchObject({ replicas: 3, ready: 2, observedGeneration: 6, images: ["r/api:1"], hpa: "api-hpa", managedBy: "argocd", helm: true, labels: { app: "api" } });
@@ -90,12 +90,12 @@ describe("服务的 CTL 实现", () => {
   it("工作负载：收养请求的引用写成 kube 形式，回答里带回工作负载身份；被拒的原因原样抛出", async () => {
     const workload = { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 };
     const spec = { name: "api", kind: "container", description: "", runtime: { kind: "kube", kube: workload }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
-    const { transport, calls } = transportWith((_op, body) => (body.name === "gitops" ? { status: 422, error: { code: "AIR-UNSAFE", message: "workload prod/deployment/api is kept converged by argocd", request_id: "r-1" } } : { result: { message: "m", preview: "p3", spec, steps: ["service.register"] } }), { "service.adopt": "click" });
-    const source = createCtlServicesSource(transport);
+    const { transport, calls } = transportWith((_op, body) => (body.name === "gitops" ? { status: 422, error: { code: "AIR-SAFETY-CHECK", message: "workload prod/deployment/api is kept converged by argocd", request_id: "r-1" } } : { result: { message: "m", preview: "p3", spec, steps: ["service.register"] } }), { "service.adopt": "standard" });
+    const source = createControlServicesSource(transport);
     const req = { source: "workload", ref: { kind: "kube", unit: "", container: "", containerId: "", workload }, process: null, env: [], name: "api", kind: "container" };
     expect((await source.previewAdopt(req)).spec.workload).toEqual(workload);
     expect(calls[0]?.body).toEqual({ source: "workload", ref: { kind: "kube", kube: workload }, name: "api", kind: "container", dry_run: true, preview: "" });
-    await expect(source.previewAdopt({ ...req, name: "gitops" })).rejects.toMatchObject({ code: "AIR-UNSAFE", status: 422, requestId: "r-1", message: expect.stringContaining("kept converged by argocd") });
+    await expect(source.previewAdopt({ ...req, name: "gitops" })).rejects.toMatchObject({ code: "AIR-SAFETY-CHECK", status: 422, requestId: "r-1", message: expect.stringContaining("kept converged by argocd") });
   });
   it("工作负载：缩放的 replicas 是数字、回滚的 revision 是数字；修订历史、Pod 与关联对象、HPA 面板各整理成自己的形状；资源样本的 cpu_rate 单独映射", async () => {
     const revisions = [{ revision: 7, images: ["r/api:2"], created: "2026-12-15T08:00:00Z", current: true }, { revision: 6, images: null, created: "0001-01-01T00:00:00Z", current: false }];
@@ -106,11 +106,11 @@ describe("服务的 CTL 实现", () => {
       : op === "service.ext.kube.hpa" ? { result: { name: "api-hpa", min: 2, max: 9, current: 3, desired: 4 } }
       : op === "service.stats" ? { result: { cpu_ns: -1, cpu_rate: 1_500_000_000, mem_bytes: 1, mem_limit: 0, pids: -1, io_read: -1, io_write: -1, net_rx: -1, net_tx: -1, at: 5 } }
       : { result: { op_id: "o", message: "ok" } },
-    { "service.ext.kube.scale": "click", "service.ext.kube.rollout.undo": "hold" });
-    const source = createCtlServicesSource(transport);
+    { "service.ext.kube.scale": "standard", "service.ext.kube.rollout.undo": "critical" });
+    const source = createControlServicesSource(transport);
     await source.ext("api", "service.ext.kube.scale", { replicas: 5 });
     await source.ext("api", "service.ext.kube.rollout.undo", { revision: 6 });
-    expect(calls.map((c) => [c.op, c.body, c.confirm])).toEqual([["service.ext.kube.scale", { name: "api", replicas: 5 }, "click:service.ext.kube.scale"], ["service.ext.kube.rollout.undo", { name: "api", revision: 6 }, "hold:service.ext.kube.rollout.undo"]]);
+    expect(calls.map((c) => [c.op, c.body, c.confirm])).toEqual([["service.ext.kube.scale", { name: "api", replicas: 5 }, "standard:service.ext.kube.scale"], ["service.ext.kube.rollout.undo", { name: "api", revision: 6 }, "critical:service.ext.kube.rollout.undo"]]);
     expect(await source.panel("api", "kube.history")).toMatchObject({ kind: "table", rows: [["#7", "r/api:2", expect.anything(), true], ["#6", "", expect.anything(), false]] });
     const pods = await source.panel("api", "kube.pods");
     expect(pods).toMatchObject({ kind: "table", columns: [{ key: "name" }, { key: "phase" }, { key: "ready" }, { key: "restarts" }, { key: "waiting" }, { key: "node" }, { key: "ip" }, { key: "started" }] });
@@ -122,8 +122,8 @@ describe("服务的 CTL 实现", () => {
     expect(await source.stats("api")).toMatchObject({ cpuNs: -1, cpuRate: 1_500_000_000, pids: -1 });
   });
   it("日志带 tail / since / cursor；生命周期动作是 service.<动作>，带确认头", async () => {
-    const { transport, calls } = transportWith((op) => (op === "service.logs" ? { result: { lines: [{ at: 1, text: "x" }], cursor: "c2", cut: true } } : { result: { op_id: "o", message: "ok" } }), { "service.restart": "click" });
-    const source = createCtlServicesSource(transport);
+    const { transport, calls } = transportWith((op) => (op === "service.logs" ? { result: { lines: [{ at: 1, text: "x" }], cursor: "c2", cut: true } } : { result: { op_id: "o", message: "ok" } }), { "service.restart": "standard" });
+    const source = createControlServicesSource(transport);
     expect(await source.logs("web", { cursor: "c1" })).toEqual({ lines: [{ at: 1, text: "x" }], cursor: "c2", cut: true });
     await source.logs("web", { tail: 500 });
     await source.act("web", "restart");
@@ -132,12 +132,12 @@ describe("服务的 CTL 实现", () => {
       ["service.logs", { name: "web", tail: 500, since: 0, cursor: "" }],
       ["service.restart", { name: "web" }],
     ]);
-    expect(calls[2]?.confirm).toBe("click:service.restart");
+    expect(calls[2]?.confirm).toBe("standard:service.restart");
   });
   it("收养：预览是 dry run 不带摘要，正式请求带回预览摘要", async () => {
     const spec = { name: "grafana", kind: "app", description: "看板", runtime: { kind: "systemd", systemd: { unit: { name: "grafana-server.service" } } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
-    const { transport, calls } = transportWith((_op, body) => ({ result: { ...(body.dry_run ? {} : { op_id: "op-9" }), message: "m", preview: "p1", spec, steps: ["service.register"] } }), { "service.adopt": "click" });
-    const source = createCtlServicesSource(transport);
+    const { transport, calls } = transportWith((_op, body) => ({ result: { ...(body.dry_run ? {} : { op_id: "op-9" }), message: "m", preview: "p1", spec, steps: ["service.register"] } }), { "service.adopt": "standard" });
+    const source = createControlServicesSource(transport);
     const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "", workload: null }, process: null, env: [], name: "grafana", kind: "app" };
     const preview = await source.previewAdopt(req);
     expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service", container: "", containerId: "", restart: "", workload: null }, exec: null, process: null, notes: [], steps: ["service.register"] });
@@ -149,8 +149,8 @@ describe("服务的 CTL 实现", () => {
   });
   it("收养容器：引用写成 docker 形式，契约里的容器名、完整 ID 和重启策略原样带回", async () => {
     const spec = { name: "watchtower", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "watchtower", id: "5a0b7c3d2e19ffff", restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
-    const { transport, calls } = transportWith(() => ({ result: { message: "m", preview: "p2", spec } }), { "service.adopt": "click" });
-    const source = createCtlServicesSource(transport);
+    const { transport, calls } = transportWith(() => ({ result: { message: "m", preview: "p2", spec } }), { "service.adopt": "standard" });
+    const source = createControlServicesSource(transport);
     const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19", workload: null }, process: null, env: [], name: "watchtower", kind: "container" });
     expect(preview.spec).toEqual({ description: "", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "", container: "watchtower", containerId: "5a0b7c3d2e19ffff", restart: "unless-stopped", workload: null });
     expect(calls[0]?.body).toEqual({ source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, name: "watchtower", kind: "container", dry_run: true, preview: "" });
@@ -158,8 +158,8 @@ describe("服务的 CTL 实现", () => {
   it("收养进程：请求带 pid 与启动时刻、只带环境变量名；回答里的环境变量是脱敏的，前端只留名字；计划步骤和 cgroup 照后端", async () => {
     const wireProcess = { process: { pid: 4242, start: 91338201 }, cgroup: "/user.slice/user-1001.slice/session-3.scope", user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js"], cwd: "/srv/airctl/services/server/api", age_sec: 93784, tree: [4243], ports: [3000], stdout: "/var/log/api.log", stderr: "/var/log/api.log", env_names: ["NODE_ENV", "TOKEN"] };
     const spec = { name: "api", kind: "server", description: "", runtime: { kind: "systemd", systemd: { run: { user: "deploy", group: "deploy" }, exec: { argv: ["/usr/bin/node", "server.js"], working_dir: "", env: { NODE_ENV: "<redacted>" }, env_paths: {} }, unit: { name: "airctl-api.service" } } }, monitor: { paths: [], ports: [3000], external_deps: [] }, desired: { state: "running", enabled: true, policy: "auto" }, depends_on: null };
-    const { transport, calls } = transportWith((op) => ({ result: op === "service.candidates" ? { candidates: [{ source: "process", ref: { kind: "" }, process: wireProcess, summary: "/usr/bin/node (deploy, pid 4242)", blocked: "managed by pm2" }] } : { message: "m", preview: "p3", spec, process: wireProcess, notes: ["the service is down …"], steps: ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] } }), { "service.adopt": "click" });
-    const source = createCtlServicesSource(transport);
+    const { transport, calls } = transportWith((op) => ({ result: op === "service.candidates" ? { candidates: [{ source: "process", ref: { kind: "" }, process: wireProcess, summary: "/usr/bin/node (deploy, pid 4242)", blocked: "managed by pm2" }] } : { message: "m", preview: "p3", spec, process: wireProcess, notes: ["the service is down …"], steps: ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] } }), { "service.adopt": "standard" });
+    const source = createControlServicesSource(transport);
     const cand = (await source.candidates())[0];
     if (!cand) throw new Error("no candidate");
     expect(cand).toMatchObject({ source: "process", blocked: "managed by pm2", process: { pid: 4242, start: 91338201, user: "deploy", cgroup: "/user.slice/user-1001.slice/session-3.scope", envNames: ["NODE_ENV", "TOKEN"], ports: [3000], tree: [4243] } });
@@ -172,11 +172,11 @@ describe("服务的 CTL 实现", () => {
     expect(calls.at(-1)?.body).toEqual({ source: "process", ref: { kind: "" }, process: { pid: 4242, start: 91338201 }, env: ["NODE_ENV"], name: "api", kind: "server", dry_run: true, preview: "" });
   });
   it("运行时探测读 runtime.list；启动运行时是 runtime.start，带确认头", async () => {
-    const { transport, calls } = transportWith((op) => (op === "runtime.list" ? { result: { runtimes: { systemd: { state: "ready", endpoint: "system bus" }, docker: { state: "not_installed", reason: "no socket" } } } } : { result: { op_id: "o", message: "docker started" } }), { "runtime.start": "click" });
-    const source = createCtlServicesSource(transport);
+    const { transport, calls } = transportWith((op) => (op === "runtime.list" ? { result: { runtimes: { systemd: { state: "ready", endpoint: "system bus" }, docker: { state: "not_installed", reason: "no socket" } } } } : { result: { op_id: "o", message: "docker started" } }), { "runtime.start": "standard" });
+    const source = createControlServicesSource(transport);
     expect(await source.runtimes()).toEqual({ systemd: { state: "ready", version: "", endpoint: "system bus", reason: "" }, docker: { state: "not_installed", version: "", endpoint: "", reason: "no socket" } });
     await source.startRuntime("docker");
-    expect(calls[1]).toMatchObject({ op: "runtime.start", body: { runtime: "docker" }, confirm: "click:runtime.start" });
+    expect(calls[1]).toMatchObject({ op: "runtime.start", body: { runtime: "docker" }, confirm: "standard:runtime.start" });
   });
   it("容器服务：ref.docker 与 native.docker 映射成容器名、镜像、端口、挂载", async () => {
     const info = {
@@ -185,72 +185,72 @@ describe("服务的 CTL 实现", () => {
       capabilities: { ops: { start: { ok: false, reason: "observed" } }, read: {} }, ports: [], depends_on: null, target: "", note: "",
     };
     const { transport } = transportWith(() => ({ result: { services: [info] } }));
-    const [c] = await createCtlServicesSource(transport).list();
+    const [c] = await createControlServicesSource(transport).list();
     expect(c).toMatchObject({ ref: { kind: "docker", unit: "", container: "grafana", containerId: "3f2a" }, systemd: null, docker: { health: "", restartCount: 2, image: "grafana/grafana:11", ports: [{ containerPort: 3000, proto: "tcp", hostIp: "", hostPort: 3001 }], mounts: [], labels: {} } });
   });
 });
 
-describe("系统信息的 CTL 实现", () => {
-  it("读 system.config.show：配置文件设置与链路代次，没有链路时给空表", async () => {
+describe("系统信息的控制服务实现", () => {
+  it("读 system.config.show：配置文件设置与内部通道证书代次，没有内部通道时给空表", async () => {
     const wire = {
-      daemon: { root: "/srv/airctl", socket: "/run/airctl/daemon.sock", unit_dir: "/etc/systemd/system", ctl_unit: "airctl-ctl.service", ctl_user: "airctl-ctl" },
-      ctl: { configured: true, session_ttl_seconds: 43200, read_only: true, link_mode: "tcp", link_listen: "127.0.0.1:7000", oidc_issuer: "", remote_cli_listen: "", remote_cli_session_ttl_seconds: 0 },
-      links: null,
+      agent: { root: "/srv/airctl", socket: "/run/airctl/api.sock", unit_dir: "/etc/systemd/system", control_unit: "airctl-ctl.service", control_user: "airctl-ctl" },
+      control: { configured: true, session_ttl_seconds: 43200, read_only: true, channel_mode: "tcp", channel_listen: "127.0.0.1:7000", oidc_issuer: "", remote_cli_listen: "", remote_cli_session_ttl_seconds: 0 },
+      channels: null,
     };
     const { transport, calls } = transportWith(() => ({ result: wire }));
-    const info = await createCtlSystemSource(transport).show();
+    const info = await createControlSystemSource(transport).show();
     expect(calls.map((c) => c.op)).toEqual(["system.config.show"]);
-    expect(info).toMatchObject({ daemon: { unitDir: "/etc/systemd/system", ctlUser: "airctl-ctl" }, ctl: { readOnly: true, linkMode: "tcp", sessionTtl: 43200 }, links: [] });
+    expect(info).toMatchObject({ agent: { unitDir: "/etc/systemd/system", controlUser: "airctl-ctl" }, control: { readOnly: true, channelMode: "tcp", sessionTtl: 43200 }, channels: [] });
   });
 });
 
-describe("设置的 CTL 实现", () => {
+describe("设置的控制服务实现", () => {
   it("非管理员：system.show 被拒时只用 Public 项；未知键丢弃；写后重取快照并带确认头", async () => {
-    const { transport, calls } = transportWith((op) => (op === "setting.system.show" ? { status: 403, error: { code: "AIR-DENIED", message: "denied", request_id: "" } } : op === "setting.show" ? { result: show } : { result: {} }), { "setting.system.set": "hold" });
-    const source = createCtlSettingSource(transport);
+    const { transport, calls } = transportWith((op) => (op === "setting.system.show" ? { status: 403, error: { code: "AIR-DENIED", message: "denied", request_id: "" } } : op === "setting.show" ? { result: show } : { result: {} }), { "setting.system.set": "critical" });
+    const source = createControlSettingSource(transport);
     const snap = await source.show();
     expect(snap.values).toEqual({ "ui.theme": "glass" });
-    expect(snap.policies["ui.confirm_hold_ms"]).toEqual({ lock: undefined, floor: 1500, updatedBy: "admin", updatedAt: 1_765_000_000 });
+    expect(snap.locks["ui.confirm_hold_ms"]).toEqual({ lock: undefined, floor: 1500, updatedBy: "admin", updatedAt: 1_765_000_000 });
     expect(snap.systemValues).toEqual({ "plugin.allow_forms": false });
     await source.setSystem("plugin.allow_forms", true).catch(() => undefined);
-    expect(calls.find((c) => c.op === "setting.system.set")).toMatchObject({ body: { key: "plugin.allow_forms", value: true }, confirm: "hold:setting.system.set" });
+    expect(calls.find((c) => c.op === "setting.system.set")).toMatchObject({ body: { key: "plugin.allow_forms", value: true }, confirm: "critical:setting.system.set" });
   });
   it("目录：digest 未变时不重发；后端错误转成 SettingRejected", async () => {
     const { transport } = transportWith((op, body) => (op === "setting.catalog" ? { result: body.digest === "d1" ? { digest: "d1", unchanged: true } : { digest: "d1", unchanged: false, items: [], categories: {} } } : { status: 400, error: { message: "AIR-INVALID: bad" } }));
-    const source = createCtlSettingSource(transport);
+    const source = createControlSettingSource(transport);
     expect(await source.catalog("d1")).toEqual({ unchanged: true, digest: "d1" });
     expect(await source.catalog()).toMatchObject({ unchanged: false });
     await expect(source.set("ui.theme", "x")).rejects.toBeInstanceOf(SettingRejected);
   });
 });
 
-describe("插件的 CTL 实现", () => {
+describe("插件的控制服务实现", () => {
   it("decide 先拒后批，再按列表返回新状态", async () => {
-    const plugin = { manifest: { id: "p", version: "2", name: "P", signer: "s", permissions: {} }, state: "enabled", records: [{ item: "inspector", decision: "approved", decided_by: "zhu" }] };
-    const { transport, calls } = transportWith((op) => (op === "plugin.list" ? { result: { plugins: [plugin] } } : { result: {} }), { "plugin.permission.approve": "hold", "plugin.permission.deny": "click" });
-    const next = await createCtlPluginSource(transport).decide("p", "2", [{ item: "inspector", decision: "approved" }, { item: "sandbox.forms", decision: "denied" }]);
-    expect(calls.map((c) => c.op)).toEqual(["plugin.permission.deny", "plugin.permission.approve", "plugin.list"]);
-    expect(calls[1]?.confirm).toBe("hold:plugin.permission.approve");
-    expect(next.records[0]).toEqual({ item: "inspector", kinds: undefined, decision: "approved", decidedBy: "zhu", decidedAt: undefined });
+    const plugin = { manifest: { id: "p", version: "2", name: "P", signer: "s", permissions: {} }, state: "enabled", records: [{ item: "inspector", decision: "granted", decided_by: "zhu" }] };
+    const { transport, calls } = transportWith((op) => (op === "plugin.list" ? { result: { plugins: [plugin] } } : { result: {} }), { "plugin.permission.grant": "critical", "plugin.permission.deny": "standard" });
+    const next = await createControlPluginSource(transport).decide("p", "2", [{ item: "inspector", decision: "granted" }, { item: "sandbox.forms", decision: "denied" }]);
+    expect(calls.map((c) => c.op)).toEqual(["plugin.permission.deny", "plugin.permission.grant", "plugin.list"]);
+    expect(calls[1]?.confirm).toBe("critical:plugin.permission.grant");
+    expect(next.records[0]).toEqual({ item: "inspector", kinds: undefined, decision: "granted", decidedBy: "zhu", decidedAt: undefined });
   });
 });
 
-describe("通知的 CTL 实现（后端现有 notify.*）", () => {
+describe("通知的控制服务实现（后端现有 notify.*）", () => {
   it("count / list / read", async () => {
-    const { transport, calls } = transportWith((op) => (op === "notify.count" ? { result: { total: 2, unread: 1 } } : op === "notify.list" ? { result: { notifications: [{ id: 1, topic: "t", severity: "warn", subject: "s", title: "T", body: "", count: 1, last_at: 5, read: false }] } } : { result: { changed: 1 } }));
-    const n = createCtlNotificationSource(transport);
+    const { transport, calls } = transportWith((op) => (op === "notify.count" ? { result: { total: 2, unread: 1 } } : op === "notify.list" ? { result: { notifications: [{ id: 1, topic: "t", severity: "warning", subject: "s", title: { key: "notify.secret.rotated.title", args: { name: "db" } }, body: { key: "" }, count: 1, last_at: 5, read: false }] } } : { result: { changed: 1 } }));
+    const n = createControlNotificationSource(transport);
     expect(await n.count()).toEqual({ total: 2, unread: 1 });
-    expect((await n.list(50))[0]).toMatchObject({ id: 1, lastAt: 5, read: false });
+    expect((await n.list(50))[0]).toMatchObject({ id: 1, lastAt: 5, read: false, title: { key: "notify.secret.rotated.title", args: { name: "db" } } });
     await n.read([1]);
     expect(calls.at(-1)).toMatchObject({ op: "notify.read", body: { ids: [1] } });
   });
 });
 
-describe("权限说明的 CTL 实现（后端现有 policy.explain）", () => {
+describe("权限说明的控制服务实现（后端现有 access.explain）", () => {
   it("按契约读 decision 与 trace，可以问别的账号", async () => {
-    const { transport, calls } = transportWith(() => ({ result: { subject: "li", op: "service.stop", resource: "", decision: { allow: false, rule: "", reason: "no role grants it", reason_code: "no-role", scope: "", roles: ["role:member`2"], authz_revision: 9 }, trace: ["class service", "no rule"] } }));
-    const e = await createCtlFactSource(transport).explain({ op: "service.stop", subject: "li" });
-    expect(calls[0]).toMatchObject({ op: "policy.explain", body: { subject: "li", op: "service.stop", resource: "" } });
-    expect(e).toEqual({ allow: false, rule: "", reason: "no role grants it", reasonCode: "no-role", roles: ["role:member`2"], trace: ["class service", "no rule"] });
+    const { transport, calls } = transportWith(() => ({ result: { subject: "li", op: "service.stop", resource: "", decision: { allow: false, rule: "", reason_code: "no-role", detail: "no role grants service.stop", scope: "", roles: ["member"], authz_revision: 9 }, trace: [{ key: "trace.class", args: { class: "service-op" } }] } }));
+    const e = await createControlFactSource(transport).explain({ op: "service.stop", subject: "li" });
+    expect(calls[0]).toMatchObject({ op: "access.explain", body: { subject: "li", op: "service.stop", resource: "" } });
+    expect(e).toEqual({ allow: false, rule: "", reasonCode: "no-role", detail: "no role grants service.stop", roles: ["member"], trace: [{ key: "trace.class", args: { class: "service-op" } }] });
   });
 });
