@@ -5,6 +5,7 @@ import { createCtlPluginSource } from "../modules/plugins/ctl-source";
 import { createCtlNotificationSource } from "../modules/notifications/source";
 import { createCtlFactSource } from "../access";
 import { createCtlSystemSource } from "../modules/system/source";
+import { createCtlFactorySource } from "../modules/identity/factory";
 
 type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { message: string; code?: string } };
 
@@ -21,6 +22,19 @@ function transportWith(handler: Handler, confirm: Record<string, "none" | "click
 }
 
 const show = { account: "zhu", catalog_digest: "d1", revision: 3, values: { "ui.theme": "glass", "not.a.key": 1 }, policies: { "ui.confirm_hold_ms": { floor: 1500, updated_by: "admin", updated_at: 1_765_000_000 } }, system_effective: { "plugin.allow_forms": false } };
+
+describe("出厂模板提示的 CTL 实现", () => {
+  const wire = { digest: "d9", version: 3, current_version: 4, added: ["notify.list"], dropped: null, state: "pending" };
+  it("只有 pending 才是待处理提示；dismissed / adopted 视为没有；忽略带摘要与确认头", async () => {
+    let state = "pending";
+    const { transport, calls } = transportWith((op) => (op === "policy.factory.show" ? { result: { ...wire, state } } : { result: { message: "ok" } }), { "policy.factory.dismiss": "click" });
+    const source = createCtlFactorySource(transport);
+    expect(await source.show()).toEqual({ role: "user", digest: "d9", version: 3, currentVersion: 4, added: ["notify.list"], dropped: [] });
+    await source.dismiss("d9");
+    expect(calls.find((c) => c.op === "policy.factory.dismiss")).toMatchObject({ body: { digest: "d9" }, confirm: "click:policy.factory.dismiss" });
+    for (state of ["dismissed", "adopted"]) expect(await source.show()).toBeNull();
+  });
+});
 
 describe("系统信息的 CTL 实现", () => {
   it("读 system.config.show：配置文件设置与链路代次，没有链路时给空表", async () => {

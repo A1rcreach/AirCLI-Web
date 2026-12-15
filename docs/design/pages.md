@@ -142,7 +142,7 @@
 - 编辑规则、新建 / 删除自定义角色暂不在网页做（规则编辑器单独设计），先用 CLI，页面上写明。
 - 会话：后端没有列出或吊销会话的 op，也没排进批次，保留规划占位并写明“未排期”。
 - 令牌（`?kind=client|key|remote`，默认 client）：OIDC 客户端（`identity.oidc.client.list`；删除）、签名密钥（`identity.oidc.key.list`；按算法轮换）、远程 CLI 证书（`cert.remote.list`；吊销要填理由，`cert.remote.revoke` `{name, reason}`）。详情 `/identity/tokens/$kind/$id`，路径里的类别与 `?kind` 保持一致。新建客户端（密钥只显示一次）与签发远程证书（私钥在使用者本机）走 CLI。轮换宽限期设置在 `/system`。
-- 默认角色升级提示：横幅（角色页顶部）与收件箱提醒共用 `FactoryNotice`，内容来自 `policy.factory.show` / `policy.factory.dismiss`（后端 C-1 批次之前无数据就不显示）；收件箱里的“查看差异”链接到 `/identity/roles/<角色>?diff=factory`。
+- 默认角色升级提示：横幅（角色页顶部）与收件箱提醒共用 `FactoryNotice`，内容来自 `policy.factory.show`（admin-only，读：`{digest, version, current_version, added, dropped, state, decided_by?, decided_at?}`，`state` 为 `pending` 才显示，`dismissed` / `adopted` 都没有提示）与 `policy.factory.dismiss` `{digest}`（admin-only，写，点击确认；摘要已变或已决定返回 AIR-CONFLICT）。提示卡写明当前仍生效的版本、重置会加入和去掉的操作与新模板摘要；没有权限的账号不拉取。收件箱里的“查看差异”链接到 `/identity/roles/user?diff=factory`；采纳仍是 `policy.role.reset`（后端在同一事务里把提示置为 `adopted`），页面不另设采纳按钮。
 
 ### 审计
 - 两层，用分段导航切换（`?layer=exec`）：授权审计（`audit.authz.list`，CTL 的决定链，意图与结果按 request_id 配成一行）与执行审计（`audit.exec.list`，守护进程实际执行的记录）。
@@ -154,7 +154,7 @@
 
 ### 通知
 - 收件箱（`notify.list/count/read/unread/read_all`）：标题、严重程度、主题、对象、次数、最近时间；未读数显示在顶栏。
-- 默认角色升级提醒：后端发出的出厂默认更新事件进收件箱，正文带角色名和差异摘要，链接到 `/identity/roles/<角色>?diff=factory`。它和身份和角色页的横幅读同一个后端状态，在任一处确认或忽略后两处同时消失，前端不另存已读标记。
+- 默认角色升级提醒：后端启动时发现 user 的出厂模板变了，就给管理员发一条去重通知（topic `policy.factory`，对象 `user`，去重键 `policy.factory.user:<摘要>`，正文写重置会加入和去掉的操作）并写事件 `policy.factory_changed`；管理员忽略或采纳后后端结束这条通知，它不再出现在列表和未读数里（通知的 `resolved_at` 不随 `notify.list` 下发，网页靠重读列表看到它消失）。它和身份和角色页的横幅读同一个后端状态，在任一处确认或忽略后两处同时消失，前端不另存已读标记。
 - 后端只有站内收件箱（邮件只是通道槽，启用即拒绝启动；不做告警与外发），所以没有渠道、订阅规则和测试发送。
 
 ### 监控

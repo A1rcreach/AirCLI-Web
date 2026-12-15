@@ -1,28 +1,39 @@
 import type { CtlTransport } from "../../ctl";
 
-/** 默认角色有新出厂版本时的待处理提示；两处显示（通知中心、角色页横幅）共用这一份状态。 */
+/**
+ * 默认角色 user 有新出厂模板的待处理提示（policy.factory.show，state = pending）；两处显示（通知中心、角色页横幅）共用这一份状态。
+ * added / dropped 是重置到新模板会加入、去掉的操作。
+ */
 export interface FactoryPending {
   role: string;
-  fromDigest: string;
-  toDigest: string;
-  publishedAt: string;
+  /** 新模板的摘要 */
+  digest: string;
+  /** 发现提示时 user 生效的版本，与现在生效的版本 */
+  version: number;
+  currentVersion: number;
+  added: readonly string[];
+  dropped: readonly string[];
 }
 
 export interface FactorySource {
   show(): Promise<FactoryPending | null>;
-  dismiss(toDigest: string): Promise<void>;
+  dismiss(digest: string): Promise<void>;
 }
 
-/** 唯一实现：policy.factory.show / policy.factory.dismiss（后端小批次，见设计稿第 9.1 节）。只提示，从不自动应用。 */
+interface Wire { digest: string; version: number; current_version: number; added: string[] | null; dropped: string[] | null; state: "pending" | "dismissed" | "adopted"; decided_by?: string; decided_at?: number }
+
+/** 内置默认角色的名字：出厂模板只有它有（policy_factory 表的 role 只能是 user）。 */
+const FACTORY_ROLE = "user";
+
+/** 唯一实现：policy.factory.show / policy.factory.dismiss（后端 044f1de）。只提示，从不自动应用；采纳是 policy.role.reset。 */
 export function createCtlFactorySource(transport: CtlTransport): FactorySource {
   return {
     async show() {
-      const { result } = await transport.call<{ pending: null | { role: string; from_digest: string; to_digest: string; published_at: string } }>("policy.factory.show");
-      const p = result.pending;
-      return p ? { role: p.role, fromDigest: p.from_digest, toDigest: p.to_digest, publishedAt: p.published_at } : null;
+      const { result: w } = await transport.call<Wire>("policy.factory.show");
+      return w.state === "pending" ? { role: FACTORY_ROLE, digest: w.digest, version: w.version, currentVersion: w.current_version, added: w.added ?? [], dropped: w.dropped ?? [] } : null;
     },
-    async dismiss(toDigest) {
-      await transport.call("policy.factory.dismiss", { to_digest: toDigest });
+    async dismiss(digest) {
+      await transport.call("policy.factory.dismiss", { digest });
     },
   };
 }
@@ -50,7 +61,7 @@ export class FactoryNoticeStore {
   }
   async dismiss() {
     if (!this.pending) return;
-    await this.source.dismiss(this.pending.toDigest);
+    await this.source.dismiss(this.pending.digest);
     await this.refresh();
   }
 }

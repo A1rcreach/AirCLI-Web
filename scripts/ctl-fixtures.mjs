@@ -195,7 +195,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
   const notes = [
     { id: 1, topic: "cert.expiry", severity: "warn", subject: "aircreach.dev", title: "证书 aircreach.dev 将在 9 天后到期", body: "自动续期失败两次：ACME 账户限流。", count: 2 },
     { id: 2, topic: "service.failed", severity: "error", subject: "nginx.service", title: "nginx.service 异常退出", body: "退出码 1，已按策略重启 3 次。", count: 3 },
-    { id: 3, topic: "policy.factory", severity: "info", subject: "member", title: "默认角色 member 有新的出厂模板", body: "", count: 1 },
+    { id: 3, topic: "policy.factory", severity: "info", subject: "user", title: "The factory template of role user changed", body: "Version 4 of role user is still in effect. A reset to the new template adds: service.logs; drops: service.restart.", count: 1 },
     { id: 4, topic: "backup.done", severity: "info", subject: "nightly", title: "夜间备份完成", body: "", count: 1 },
   ];
   const handlers = {
@@ -216,7 +216,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
           : { "identity.account.list": deny("class-admin-only") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
         "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "click"), "monitor.check": allow(), "plugin.list": allow(), "system.config.show": allow(),
-        "policy.factory.show": allow(), "policy.factory.dismiss": allow("write"),
+        "policy.factory.show": allow(), "policy.factory.dismiss": allow("write", "click"),
         "setting.system.set": deny("class-admin-only", "write"),
       },
     }),
@@ -279,7 +279,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     },
     "cert.list": () => ({ certs: CERTS.map((c) => ({ ...c, chain: undefined })) }),
     "cert.show": (p) => CERTS.find((c) => c.name === p.name),
-    "policy.factory.show": () => ({ pending: { role: "member", from_digest: "3f9a1c0e7b2d44aa", to_digest: "8c21de9f0a6b13ce", published_at: "2026-12-13T08:00:00Z" } }),
+    "policy.factory.show": () => ({ digest: "8c21de9f0a6b13ce77aa", version: 4, current_version: 4, added: ["service.logs"], dropped: ["service.restart"], state: "pending" }),
     "setting.catalog": (p) => (p.digest === CATALOG.digest ? { digest: CATALOG.digest, unchanged: true } : CATALOG),
     "setting.show": () => ({ account: "zhu", catalog_digest: CATALOG.digest, revision, values, policies: {}, effective: values, system_effective: {} }),
     "setting.set": (p) => {
