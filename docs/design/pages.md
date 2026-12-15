@@ -49,7 +49,7 @@
       /identity/accounts/$user
     /identity/roles
       /identity/roles/$role             （?version &diff）
-    /identity/sessions                  （?user）
+    /identity/sessions                  （?user；空是自己的）
     /identity/tokens                    OIDC 客户端、签名密钥、远程 CLI 令牌（?kind=client|key|remote）
       /identity/tokens/$kind/$id
   /audit                                （?layer=authz|exec &user &op &result &range &from &to &limit）
@@ -135,12 +135,12 @@
   - 远程 CLI 证书（link `remote/<名字>`，同一个 CA 签发）属于身份，放在 `/identity/tokens?kind=remote`：`cert.remote.list` 返回同样的 `LinkCert`，名字取 link 去掉 `remote/`，一个名字可有多代（行键用序列号，详情取当前那张）；`cert.remote.revoke` `{name, reason}` 同样要理由、按住确认。
 
 ### 身份和角色
-- 四个分区各是独立地址（`/identity` 重定向到账号）：账号、角色、会话、令牌，共用一个页框和分区导航；详情都进详情面板。全部 admin-only。
+- 四个分区各是独立地址（`/identity` 重定向到账号）：账号、角色、会话、令牌，共用一个页框和分区导航；详情都进详情面板。除会话外都是 admin-only。
 - 账号（`identity.account.list`，`?q &role`）：名字与备注、角色（多个取并集）、绑定的本机账号与 uid、两步验证、状态（停用 > 登录锁定 > 未设密码 > 正常）、创建时间。新建（`identity.account.create`：名字、角色多选、可选本机账号与备注；密码只能用 CLI 设，不经过网页）。详情 `/identity/accounts/$user`：字段、逐个移除角色、添加角色、启用 / 停用、删除、本账号审计链接；确认档全部按后端 Spec.Confirm。后端没有单账号 show，详情取列表里的那一条。
 - 角色（`policy.show`）：admin 锁定（没有版本、不能编辑）、user 内置有出厂模板、其余自定义。详情 `/identity/roles/$role?version&diff`（`policy.role.show` + `policy.role.history`）：生效版本、来源（出厂 / 编辑 / 重置 / 回滚）、规则摘要；`?version` 查看任一版本，`?diff=<版本号>|factory` 与另一版本或出厂值比较（整条规则增减 + 操作名增减，规则按后端规范形式比较）；版本历史列表。回滚（`policy.role.rollback`）与重置（`policy.role.reset`，只有带出厂模板的角色）都带 expect_version。
 - 出厂值不另造数据：取历史里最近一次“出厂”或“重置”写入的版本；当前版本记录的模板摘要与它不同，说明之后模板又变了（新模板只有重置后才会进历史），显示“出厂模板已更新”。
 - 编辑规则、新建 / 删除自定义角色暂不在网页做（规则编辑器单独设计），先用 CLI，页面上写明。
-- 会话：后端没有列出或吊销会话的 op，也没排进批次，保留规划占位并写明“未排期”。
+- 会话（后端 A-1，d01e929）：`identity.session.list` `{user?}` → `{sessions:[{id, user, via, created_at, last_seen_at, expires_at, current}]}`，新的在前，`user` 空是自己的、看别人的要 admin，结果里没有令牌；`identity.session.revoke` `{id}`（自己的或 admin，点击确认；不存在 → AIR-NOTFOUND）结束一个会话，它的令牌从下一个请求起被拒。页面是账号输入框（`?user=`，空是自己的）加表：账号、入口、登录时间、最近活动（后端至多每 60 秒更新一次）、到期、当前会话标记、“结束会话”；结束当前会话的确认问题写明会立刻退出登录。没有“按账号全部结束”：后端只有单个吊销，前端不循环调用。身份页本身要 `identity.account.list`（admin-only）才进导航，所以这一页现在只有管理员走得到；普通账号管理自己的会话要另给入口（见汇报）。
 - 令牌（`?kind=client|key|remote`，默认 client）：OIDC 客户端（`identity.oidc.client.list`；删除）、签名密钥（`identity.oidc.key.list`；按算法轮换）、远程 CLI 证书（`cert.remote.list`；吊销要填理由，`cert.remote.revoke` `{name, reason}`）。详情 `/identity/tokens/$kind/$id`，路径里的类别与 `?kind` 保持一致。新建客户端（密钥只显示一次）与签发远程证书（私钥在使用者本机）走 CLI。轮换宽限期设置在 `/system`。
 - 默认角色升级提示：横幅（角色页顶部）与收件箱提醒共用 `FactoryNotice`，内容来自 `policy.factory.show`（admin-only，读：`{digest, version, current_version, added, dropped, state, decided_by?, decided_at?}`，`state` 为 `pending` 才显示，`dismissed` / `adopted` 都没有提示）与 `policy.factory.dismiss` `{digest}`（admin-only，写，点击确认；摘要已变或已决定返回 AIR-CONFLICT）。提示卡写明当前仍生效的版本、重置会加入和去掉的操作与新模板摘要；没有权限的账号不拉取。收件箱里的“查看差异”链接到 `/identity/roles/user?diff=factory`；采纳仍是 `policy.role.reset`（后端在同一事务里把提示置为 `adopted`），页面不另设采纳按钮。
 

@@ -97,9 +97,22 @@ export interface RemoteCert {
   certificate: string;
 }
 
+/** 登录会话：网页登录和远程 CLI 的令牌各一个；令牌本身不下发 */
+export interface Session {
+  id: string;
+  user: string;
+  /** 入口：web、cli-remote、oidc… */
+  via: string;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+  /** 发出这次请求的就是这个会话 */
+  current: boolean;
+}
+
 export const SIGN_ALGS = ["EdDSA", "ES256", "RS256"] as const;
 
-/** 身份模块的数据源：账号、角色版本、OIDC 客户端与签名密钥、远程 CLI 证书。全部 admin-only。 */
+/** 身份模块的数据源：账号、角色版本、OIDC 客户端与签名密钥、远程 CLI 证书（admin-only），以及登录会话（自己的或 admin）。 */
 export interface IdentitySource {
   accounts(signal?: AbortSignal): Promise<readonly Account[]>;
   createAccount(a: NewAccount): Promise<void>;
@@ -122,6 +135,11 @@ export interface IdentitySource {
   remoteCerts(signal?: AbortSignal): Promise<readonly RemoteCert[]>;
   /** 吊销 name 的当前证书；理由必填（1–200 字符） */
   revokeRemote(name: string, reason: string): Promise<void>;
+
+  /** 登录会话，新的在前；user 空是自己的，看别人的要 admin */
+  sessions(user: string | undefined, signal?: AbortSignal): Promise<readonly Session[]>;
+  /** 结束一个会话：它的令牌从下一个请求起被拒 */
+  revokeSession(id: string): Promise<void>;
 }
 
 interface WireAccount { name: string; roles: string[] | null; host?: string; host_uid?: number; disabled: boolean; password: boolean; totp: boolean; locked_until?: number; note?: string; created_at: number }
@@ -132,7 +150,10 @@ interface WireVersion { role: string; version: number; rules: WireRule[] | null;
 interface WireClient { id: string; sign_alg: string; public: boolean; redirect_uris?: string[] | null; account?: string; note?: string; created_by: string; created_at: number }
 interface WireKey { id: string; alg: string; current: boolean; created_at: number; retire_at?: number }
 /** cert.remote.list 的记录就是链路 CA 的 LinkCert，link 为 remote/<名字> */
+interface WireSession { id: string; user: string; via: string; created_at: number; last_seen_at: number; expires_at: number; current: boolean }
 interface WireRemote { link: string; generation: number; serial: string; not_after: number; revoked_at?: number; fingerprint: string; certificate: string }
+
+const toSession = (s: WireSession): Session => ({ id: s.id, user: s.user, via: s.via, createdAt: s.created_at, lastSeenAt: s.last_seen_at, expiresAt: s.expires_at, current: s.current });
 
 const REMOTE_PREFIX = "remote/";
 
@@ -170,5 +191,8 @@ export function createCtlIdentitySource(transport: CtlTransport): IdentitySource
     rotateKey: (alg) => write("identity.oidc.key.rotate", { alg }),
     remoteCerts: async (signal) => ((await read<{ certs: WireRemote[] | null }>("cert.remote.list", {}, signal)).certs ?? []).map(toRemote),
     revokeRemote: (name, reason) => write("cert.remote.revoke", { name, reason }),
+
+    sessions: async (user, signal) => ((await read<{ sessions: WireSession[] | null }>("identity.session.list", user ? { user } : {}, signal)).sessions ?? []).map(toSession),
+    revokeSession: (id) => write("identity.session.revoke", { id }),
   };
 }

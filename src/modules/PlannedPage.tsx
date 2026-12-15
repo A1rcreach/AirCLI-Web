@@ -22,8 +22,8 @@ export function PlannedPage({ module }: { module: ModuleManifest }) {
   );
 }
 
-/** 占位的正文：已实现模块里还没有后端的那一块（如身份 › 会话）也用它，所以单独导出。 */
-export function PlannedBody({ sections, waitsFor }: { sections: readonly PlannedSection[]; waitsFor?: string }) {
+/** 占位的正文：标题下的说明（在等哪个批次或未排期）加各节的规划条目 */
+function PlannedBody({ sections, waitsFor }: { sections: readonly PlannedSection[]; waitsFor?: string }) {
   const { t, locale } = useI18n();
   return (
     <>

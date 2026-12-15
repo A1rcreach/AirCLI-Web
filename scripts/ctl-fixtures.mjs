@@ -143,6 +143,13 @@ const CERTS = (() => {
 })();
 
 // 身份夹具：账号、角色版本（user 有出厂模板）、OIDC 客户端与签名密钥、远程 CLI 证书
+// 登录会话夹具：时间相对“现在”
+const SESSIONS = (() => {
+  const now = Math.floor(Date.now() / 1000);
+  const mk = (id, user, via, age, seen, current = false) => ({ id, user, via, created_at: now - age, last_seen_at: now - seen, expires_at: now - age + 7 * 86400, current });
+  return [mk("s-7f3a", "zhu", "web", 3600, 20, true), mk("s-81c2", "zhu", "cli-remote", 86400, 7200), mk("s-90de", "zhu", "web", 3 * 86400, 86400), mk("s-a1b4", "li", "web", 7200, 600)];
+})();
+
 const IDENTITY = (() => {
   const now = Math.floor(Date.now() / 1000);
   const day = 86400;
@@ -257,6 +264,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
               "cert.link.list": allow(), "cert.link.revoke": allow("write", "hold"), "gateway.site.set": allow("write", "click"), "gateway.site.delete": allow("write", "hold"), "gateway.apply": allow("write", "hold"),
             }
           : { "identity.account.list": deny("class-admin-only") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
+        "identity.session.list": allow(), "identity.session.revoke": allow("write", "click"),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
         "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "click"), "monitor.check": allow(), "plugin.list": allow(), "system.config.show": allow(),
         "policy.factory.show": allow(), "policy.factory.dismiss": allow("write", "click"),
@@ -279,6 +287,11 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
       links: [{ link: "ctl", current: 3 }],
     }),
     "identity.account.list": () => IDENTITY.accounts,
+    "identity.session.list": (p) => ({ sessions: SESSIONS.filter((s) => s.user === (p.user || "zhu")).sort((a, b) => b.created_at - a.created_at) }),
+    "identity.session.revoke": (p) => {
+      SESSIONS.splice(0, SESSIONS.length, ...SESSIONS.filter((s) => s.id !== p.id));
+      return {};
+    },
     "policy.show": () => ({ roles: IDENTITY.roles }),
     "policy.role.show": (p) => {
       const role = IDENTITY.roles.find((r) => r.name === p.name);

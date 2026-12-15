@@ -33,6 +33,16 @@ export function filterAccounts(all: readonly Account[], s: AccountSearch): Accou
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export interface SessionSearch {
+  /** 看谁的会话；空是自己的（看别人的要 admin） */
+  user?: string;
+}
+
+export function parseSessionSearch(raw: Record<string, unknown>): SessionSearch {
+  const user = str(raw.user);
+  return user ? { user } : {};
+}
+
 /** 角色详情的地址参数：?version 查看某个版本，?diff 与哪个版本比较（版本号，或 factory = 出厂值） */
 export interface RoleSearch {
   version?: number;
