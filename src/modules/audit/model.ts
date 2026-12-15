@@ -115,3 +115,13 @@ export function filterExec(rows: readonly ExecRecord[], f: AuditFilter): ExecRec
       return true;
     });
 }
+
+/** list-detail 的选中键：授权层和执行层的序号各自从 1 起，所以带上层。 */
+export function auditKey(layer: "authz" | "exec", seq: number): string {
+  return layer + ":" + seq;
+}
+
+export function parseAuditKey(key: string | null): { layer: "authz" | "exec"; seq: number } | null {
+  const m = key ? /^(authz|exec):(\d+)$/.exec(key) : null;
+  return m ? { layer: m[1] as "authz" | "exec", seq: Number(m[2]) } : null;
+}

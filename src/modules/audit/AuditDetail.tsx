@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ArrowDown, Link2, Link2Off, Scale } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
@@ -9,10 +9,11 @@ import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ExplainCard } from "../../access";
+import { useListDetail } from "../../components/composite/list-detail";
 import { AppLink, useNavigation } from "../../routing";
 import { useAuditData } from "./audit-data";
 import { EntryLabel, ResultBadge } from "./labels";
-import { chainLinks, pairRequests, requestResult } from "./model";
+import { auditKey, chainLinks, pairRequests, requestResult } from "./model";
 import type { AuditSearch } from "./search";
 import type { DecisionRecord, ExecRecord } from "./source";
 
@@ -21,11 +22,7 @@ export function AuditDetail({ layer, seq, search }: { layer: "authz" | "exec"; s
   const { t } = useI18n();
   const data = useAuditData();
   const { navigate } = useNavigation();
-  const { setSelected } = data;
-  useEffect(() => {
-    setSelected({ layer, seq });
-    return () => setSelected(null);
-  }, [layer, seq, setSelected]);
+  useListDetail(auditKey(layer, seq));
   const close = useCallback(() => void navigate({ to: "/audit", search: { ...search } }), [navigate, search]);
   const title = t("audit.detail.title", { layer: t(layer === "exec" ? "audit.layer.exec" : "audit.layer.authz"), seq });
   const missing = <p className="text-sm text-fg-tertiary">{t("audit.detail.missing", { seq, limit: data.limit })}</p>;

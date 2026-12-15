@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
-import { chainLinks, entryOf, filterRequests, pairRequests, requestResult } from "./model";
+import { auditKey, chainLinks, entryOf, filterRequests, pairRequests, parseAuditKey, requestResult } from "./model";
 import { parseAuditSearch } from "./search";
 import { createTestAuditSource, decision, execRecord } from "./testing";
 
@@ -34,6 +34,11 @@ describe("审计模型", () => {
     const rs = sample();
     const links = chainLinks(rs);
     expect([...links.values()]).toEqual(["edge", "linked", "linked", "broken"]);
+  });
+  it("选中键带层，能还原；非法键得 null", () => {
+    expect(parseAuditKey(auditKey("exec", 12))).toEqual({ layer: "exec", seq: 12 });
+    expect(parseAuditKey(auditKey("authz", 3))).toEqual({ layer: "authz", seq: 3 });
+    expect([null, "", "exec", "exec:x", "other:1"].map(parseAuditKey)).toEqual([null, null, null, null, null]);
   });
   it("搜索参数：非法值丢弃", () => {
     expect(parseAuditSearch({ layer: "exec", limit: "2000", entry: "cli", result: "nope", from: "2026-12-01", to: "12/31", user: " zhu " })).toEqual({ layer: "exec", limit: 2000, entry: "cli", from: "2026-12-01", user: "zhu" });
