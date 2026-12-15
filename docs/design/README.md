@@ -32,4 +32,5 @@
 
 - `npm run dev` 后打开 `/showcase`（设计样张），切换深色 / 浅色 / 玻璃检查 token 与组件。
 - `npm run check`：类型检查、lint、组件测试、构建。
+- `npm run contract:sync [-- <后端提交>]`：从 `../AirCLI-CTL` 的提交（默认 HEAD）复制生成的 `contract.ts` 到 `src/contract/`；构建产物根目录的 `contract-fingerprint.txt` 就是它的指纹。
 - `npm run build && npm run shots`：无头浏览器截图并断言“body 不滚、外框不动、主区独立滚动”，图片写到仓库外的 `/workspace/aircli-web-shots/`。

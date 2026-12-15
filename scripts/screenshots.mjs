@@ -7,7 +7,7 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { mkdirSync } from "node:fs";
-import { createCtlFixtures } from "./ctl-fixtures.mjs";
+import { contractMismatchFixture, createContractFixture, createCtlFixtures } from "./ctl-fixtures.mjs";
 
 const outDir = process.argv[2] ?? "/workspace/aircli-web-shots";
 mkdirSync(outDir, { recursive: true });
@@ -16,6 +16,7 @@ const results = [];
 
 async function open(base, path, theme, { admin = false, gateway = "running" } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
+  await context.route("**/api/contract", createContractFixture());
   await context.route("**/api/op/**", createCtlFixtures({ theme, admin, gateway }));
   const page = await context.newPage();
   // 开发服务器首次访问要预构建依赖，放宽等待
@@ -66,13 +67,14 @@ for (const theme of ["dark", "light", "glass"]) {
 }
 async function openLogin(theme, viewport = { width: 1440, height: 900 }) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: "zh-CN" });
+  await context.route("**/api/contract", createContractFixture());
   await context.route("**/api/op/**", createCtlFixtures({ theme }));
   // 登录夹具：密码 demo 之外一律按后端的统一拒绝返回 403
   await context.route("**/api/login", (route) => {
     const body = JSON.parse(route.request().postData() ?? "{}");
     return body.password === "demo"
       ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: { user: body.user, expires_at: 0 } }) })
-      : route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "sign-in refused", code: "denied", request_id: "r-7f3a" } }) });
+      : route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "AIR-DENIED: sign-in refused", request_id: "r-7f3a" } }) });
   });
   const page = await context.newPage();
   page.setDefaultTimeout(120000);
@@ -258,6 +260,7 @@ for (const theme of ["dark", "light", "glass"]) {
     await context.close();
   }
   const narrow = await browser.newContext({ viewport: { width: 900, height: 820 }, deviceScaleFactor: 2, locale: "zh-CN" });
+  await narrow.route("**/api/contract", createContractFixture());
   await narrow.route("**/api/op/**", createCtlFixtures({ theme: "dark", admin: true }));
   const page = await narrow.newPage();
   await page.goto(prodBase + "/services/redis");
@@ -268,6 +271,42 @@ for (const theme of ["dark", "light", "glass"]) {
   await narrow.close();
 }
 {
+  // 契约：打开时就对不上（整页说明，不发 op）；用着用着被 409 拒（应用不可操作，上面盖说明）；每个请求都带契约头
+  const stale = "0969".padEnd(64, "e");
+  for (const theme of ["dark", "light"]) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
+    await context.route("**/api/contract", createContractFixture(stale));
+    // 上次登录留下的设置缓存：应用没起来时，说明页按它的主题显示
+    await context.addInitScript((th) => localStorage.setItem("aircreach.settings", JSON.stringify({ catalog: { items: [] }, snapshot: { account: "zhu", values: { "ui.theme": th } } })), theme);
+    let ops = 0;
+    await context.route("**/api/op/**", (route) => ((ops += 1), createCtlFixtures({ theme })(route)));
+    const page = await context.newPage();
+    await page.goto(prodBase + "/overview");
+    await page.getByText("网页和 CTL 的版本不一致").waitFor();
+    await page.waitForTimeout(300);
+    await checkShell(page, "contract-connect-" + theme);
+    results.push({ label: "contract-connect-no-ops-" + theme, ok: ops === 0 });
+    await page.screenshot({ path: outDir + "/contract-connect-" + theme + ".png" });
+    await context.close();
+  }
+  const { context, page } = await open(prodBase, "/services", "dark", { admin: true });
+  const header = page.waitForRequest((r) => r.url().includes("/api/op/"));
+  await page.getByText("服务概况").first().waitFor();
+  const sent = (await header).headers()["x-aircreach-contract"];
+  // CTL 升级了：之后的请求都被 409 拒，/api/contract 报新指纹
+  await context.unroute("**/api/op/**");
+  await context.unroute("**/api/contract");
+  await context.route("**/api/op/**", contractMismatchFixture(stale));
+  await context.route("**/api/contract", createContractFixture(stale));
+  await page.getByRole("button", { name: "刷新" }).first().click();
+  await page.getByText("网页和 CTL 的版本不一致").waitFor();
+  await page.waitForTimeout(500);
+  results.push({ label: "contract-header", ok: /^[0-9a-f]{64}$/.test(sent ?? "") });
+  await checkShell(page, "contract-request-dark");
+  await page.screenshot({ path: outDir + "/contract-request-dark.png" });
+  await context.close();
+}
+{
   const { context, page } = await open(prodBase, "/identity", "glass");
   await page.waitForTimeout(500);
   await page.screenshot({ path: outDir + "/no-access-glass.png" });
@@ -276,6 +315,7 @@ for (const theme of ["dark", "light", "glass"]) {
 {
   // 生产包里 /showcase 不存在：落到根级 404 页
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
+  await context.route("**/api/contract", createContractFixture());
   await context.route("**/api/op/**", createCtlFixtures({ theme: "dark" }));
   const page = await context.newPage();
   await page.goto(prodBase + "/showcase");

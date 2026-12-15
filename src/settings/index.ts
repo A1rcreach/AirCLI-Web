@@ -8,3 +8,4 @@ export { SettingsProvider } from "./SettingsProvider";
 export { SettingsPanel, type SettingsExtraPage } from "./SettingsPanel";
 export { useResolvedSetting, useSettingValue, useSetSetting, useSettingsState } from "./settings-context";
 export { createCtlSettingSource } from "./ctl-source";
+export { readSettingsCache } from "./cache";

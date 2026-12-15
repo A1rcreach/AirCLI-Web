@@ -33,7 +33,8 @@ src/
   theme/                   主题状态（data-theme、存储）
   i18n/                    文案表（messages/zh-CN.ts 为键的来源，en.ts 类型强制对齐）、Provider、translate
   access/                  权限事实消费：FactSource、权限仓库与 hooks、页面门禁、无权页、说明卡、表单组（access-ui.md）
-  ctl/                     CTL 传输层：网页调用后端的唯一通道（信封、修订号、确认头）
+  ctl/                     CTL 传输层：网页调用后端的唯一通道（信封、修订号、确认头、契约头）、契约守卫、写指纹文件的构建插件
+  contract/                后端 tools/apigen 生成的 contract.ts（npm run contract:sync 从后端提交复制，不手改）
   layout/                  外框与页面骨架
   components/
     base/                  基础组件（每个组件一个文件，测试同目录）

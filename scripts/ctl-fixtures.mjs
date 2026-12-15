@@ -1,7 +1,10 @@
 /**
  * 截图用的 CTL 夹具（测试替身，只给 scripts/ 用；生产代码里没有假实现）。
  * 用 Playwright 的 route 拦截 /api/op/*，按 op 返回契约形状的数据；setting.set 会改动内存里的值。
+ * /api/contract 另由 createContractFixture 拦截（网页打开时先核对契约指纹）。
  */
+import { readFileSync } from "node:fs";
+
 const allow = (effect = "read", confirm = "none") => ({ allow: true, effect, confirm });
 const deny = (reason_code, effect = "read") => ({ allow: false, reason_code, effect, confirm: "none" });
 
@@ -310,6 +313,19 @@ const LOG_TEXT = [
 ];
 const logLine = (i) => ({ at: (Math.floor(Date.now() / 1000) - (600 - i) * 2) * 1e6 + (i * 7919) % 1e6, text: LOG_TEXT[(i * 5) % LOG_TEXT.length] });
 
+/** 构建所用契约的指纹（src/contract/contract.ts） */
+export const CONTRACT_FINGERPRINT = /export const fingerprint = "([0-9a-f]{64})";/.exec(readFileSync(new URL("../src/contract/contract.ts", import.meta.url), "utf8"))[1];
+
+/** GET /api/contract 的替身：默认与网页一致；给别的指纹时模拟“CTL 已升级、页面是旧的” */
+export function createContractFixture(fingerprint = CONTRACT_FINGERPRINT) {
+  return (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: { fingerprint, contract: {} }, authz_revision: 0 }) });
+}
+
+/** 契约头对不上时 CTL 的应答（409 AIR-CONFLICT，dispatch 的原文） */
+export function contractMismatchFixture(theirs) {
+  return (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { message: 'AIR-CONFLICT: contract mismatch: the console was built for contract "' + CONTRACT_FINGERPRINT + '", this service speaks "' + theirs + '" (reload the console)', request_id: "r-c0n7" }, authz_revision: 42 }) });
+}
+
 export function createCtlFixtures({ theme = "dark", admin = false, gateway = "running" } = {}) {
   let linkCerts = LINK_CERTS.map((c) => ({ ...c }));
   const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
@@ -475,7 +491,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     const op = new URL(req.url()).pathname.split("/").pop();
     const params = JSON.parse(req.postData() || "{}");
     const h = handlers[op];
-    if (!h) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "denied " + op, code: "AIR-DENIED" } }) });
+    if (!h) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "AIR-DENIED: denied " + op, request_id: "" } }) });
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: h(params), authz_revision: 42 }) });
   };
 }

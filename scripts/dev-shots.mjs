@@ -5,7 +5,7 @@
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { mkdirSync } from "node:fs";
-import { createCtlFixtures } from "./ctl-fixtures.mjs";
+import { createContractFixture, createCtlFixtures } from "./ctl-fixtures.mjs";
 
 const outDir = process.argv[2] ?? "/workspace/aircli-web-shots";
 mkdirSync(outDir, { recursive: true });
@@ -16,6 +16,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const results = [];
 for (const theme of ["dark", "light", "glass"]) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
+  await context.route("**/api/contract", createContractFixture());
   await context.route("**/api/op/**", createCtlFixtures({ theme }));
   const page = await context.newPage();
   page.setDefaultTimeout(180000);

@@ -23,6 +23,7 @@ import { SETTING_HINTS } from "../modules/registry";
 import type { ThemeName } from "../theme/theme";
 import type { Locale } from "../i18n/locale";
 import type { AppSources } from "./sources";
+import { ContractGate } from "./ContractGate";
 
 function TooltipFromSettings({ children }: { children: ReactNode }) {
   return <TooltipProvider delayDuration={useSettingValue("ui.tooltip_delay_ms", 300)}>{children}</TooltipProvider>;
@@ -55,27 +56,29 @@ function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) 
 export function AppProviders({ children, sources, theme, locale, storage }: { children: ReactNode; sources: AppSources; theme?: ThemeName; locale?: Locale; storage?: Storage }) {
   const [s] = useState(sources);
   return (
-    <SettingsProvider source={s.settings} hints={SETTING_HINTS} storage={storage}>
-      <ThemeProvider forced={theme}>
-        <AppearanceEffects />
-        <I18nProvider forced={locale}>
-          <SessionContext.Provider value={s.session}>
-            <AccessProvider store={s.access}>
-              <FactoryNoticeProvider source={s.factory}>
-                <InboxProvider source={s.notifications}>
-                  <ModuleSources s={s}>
-                    <ShortcutProvider>
-                      <TooltipFromSettings>
-                        <ToastProvider>{children}</ToastProvider>
-                      </TooltipFromSettings>
-                    </ShortcutProvider>
-                  </ModuleSources>
-                </InboxProvider>
-              </FactoryNoticeProvider>
-            </AccessProvider>
-          </SessionContext.Provider>
-        </I18nProvider>
-      </ThemeProvider>
-    </SettingsProvider>
+    <ContractGate guard={s.contract} locale={locale} theme={theme}>
+      <SettingsProvider source={s.settings} hints={SETTING_HINTS} storage={storage}>
+        <ThemeProvider forced={theme}>
+          <AppearanceEffects />
+          <I18nProvider forced={locale}>
+            <SessionContext.Provider value={s.session}>
+              <AccessProvider store={s.access}>
+                <FactoryNoticeProvider source={s.factory}>
+                  <InboxProvider source={s.notifications}>
+                    <ModuleSources s={s}>
+                      <ShortcutProvider>
+                        <TooltipFromSettings>
+                          <ToastProvider>{children}</ToastProvider>
+                        </TooltipFromSettings>
+                      </ShortcutProvider>
+                    </ModuleSources>
+                  </InboxProvider>
+                </FactoryNoticeProvider>
+              </AccessProvider>
+            </SessionContext.Provider>
+          </I18nProvider>
+        </ThemeProvider>
+      </SettingsProvider>
+    </ContractGate>
   );
 }

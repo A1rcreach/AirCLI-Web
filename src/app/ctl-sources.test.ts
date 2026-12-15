@@ -8,7 +8,7 @@ import { createCtlSystemSource } from "../modules/system/source";
 import { createCtlFactorySource } from "../modules/identity/factory";
 import { createCtlServicesSource } from "../modules/services/source";
 
-type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { message: string; code?: string } };
+type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { message: string } };
 
 function transportWith(handler: Handler, confirm: Record<string, "none" | "click" | "hold"> = {}) {
   const calls: { op: string; body: Record<string, unknown>; confirm: string | undefined }[] = [];
@@ -112,7 +112,7 @@ describe("系统信息的 CTL 实现", () => {
 
 describe("设置的 CTL 实现", () => {
   it("非管理员：system.show 被拒时只用 Public 项；未知键丢弃；写后重取快照并带确认头", async () => {
-    const { transport, calls } = transportWith((op) => (op === "setting.system.show" ? { status: 403, error: { message: "denied", code: "AIR-DENIED" } } : op === "setting.show" ? { result: show } : { result: {} }), { "setting.system.set": "hold" });
+    const { transport, calls } = transportWith((op) => (op === "setting.system.show" ? { status: 403, error: { message: "AIR-DENIED: denied" } } : op === "setting.show" ? { result: show } : { result: {} }), { "setting.system.set": "hold" });
     const source = createCtlSettingSource(transport);
     const snap = await source.show();
     expect(snap.values).toEqual({ "ui.theme": "glass" });
@@ -122,7 +122,7 @@ describe("设置的 CTL 实现", () => {
     expect(calls.find((c) => c.op === "setting.system.set")).toMatchObject({ body: { key: "plugin.allow_forms", value: true }, confirm: "hold:setting.system.set" });
   });
   it("目录：digest 未变时不重发；后端错误转成 SettingRejected", async () => {
-    const { transport } = transportWith((op, body) => (op === "setting.catalog" ? { result: body.digest === "d1" ? { digest: "d1", unchanged: true } : { digest: "d1", unchanged: false, items: [], categories: {} } } : { status: 400, error: { message: "bad", code: "AIR-INVALID" } }));
+    const { transport } = transportWith((op, body) => (op === "setting.catalog" ? { result: body.digest === "d1" ? { digest: "d1", unchanged: true } : { digest: "d1", unchanged: false, items: [], categories: {} } } : { status: 400, error: { message: "AIR-INVALID: bad" } }));
     const source = createCtlSettingSource(transport);
     expect(await source.catalog("d1")).toEqual({ unchanged: true, digest: "d1" });
     expect(await source.catalog()).toMatchObject({ unchanged: false });

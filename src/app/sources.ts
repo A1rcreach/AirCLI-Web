@@ -1,4 +1,4 @@
-import { createCtlTransport } from "../ctl";
+import { createContractGuard, createCtlTransport, type ContractGuard } from "../ctl";
 import { createAccessStore, createCtlFactSource, type AccessStore } from "../access";
 import { createCtlSettingSource, type SettingSource } from "../settings";
 import { createCtlFactorySource, type FactorySource } from "../modules/identity/factory";
@@ -17,6 +17,8 @@ import { createCtlServicesSource, type ServicesSource } from "../modules/service
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个 CTL 传输层。 */
 export interface AppSources {
+  /** 前后端契约指纹的核对（应用最外层的契约门用） */
+  contract: ContractGuard;
   access: AccessStore;
   settings: SettingSource;
   factory: FactorySource;
@@ -40,6 +42,7 @@ export function createCtlSources(): AppSources {
   const access = createAccessStore(createCtlFactSource(transport));
   ref.access = access;
   return {
+    contract: createContractGuard(transport),
     access,
     settings: createCtlSettingSource(transport),
     factory: createCtlFactorySource(transport),

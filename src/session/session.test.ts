@@ -24,7 +24,7 @@ describe("会话", () => {
   });
 
   it("登录被拒时抛出带状态的错误，但不算会话失效", async () => {
-    const { fetchImpl } = fakeFetch({ "/api/login": { status: 403, body: { error: { message: "sign-in refused", code: "denied" } } } });
+    const { fetchImpl } = fakeFetch({ "/api/login": { status: 403, body: { error: { message: "AIR-DENIED: sign-in refused" } } } });
     const session = createCtlSessionSource(createCtlTransport({ fetchImpl }));
     const signedOut = vi.fn();
     session.onSignedOut(signedOut);
