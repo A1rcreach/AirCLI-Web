@@ -34,7 +34,7 @@
 /_shell                                 无路径布局：AppShell 外框只渲染一次，业务路由都在主区 Outlet 里
   /overview
   /services                             服务统一列表：systemd / Docker / K8s 一张表（?q &phase[] &runtime[] &group &sort &dir）
-    /services/adopt                     收养向导（?source=unit &ref &target &step=unit|service|preview；后端现在只有 unit 来源）
+    /services/adopt                     收养向导（?source=unit|container &ref &target &kind &step=object|service|preview）
     /services/$name                     详情布局：固定头部（相位、运行时标签、来源、通用操作）；默认标签是概览
       /services/$name/logs              （?since=<unix>：深链的起点）
       /services/$name/metrics           资源
@@ -106,18 +106,18 @@
 - 视觉：唯一使用 hero 光晕 + 航迹线的业务页。
 
 ### 服务
-数据都来自后端 S1（2e5b127）与 S2（9f619d3，Docker 只读运行时）的 CTL op：`runtime.list`（运行时探测）、`runtime.start`、`service.list`（每 5 秒重读）、`service.show`（详情，每 5 秒重读）、`service.logs`、`service.stats`、`service.candidates`、`service.adopt`、`service.unit` 与六个生命周期写 op。实现位置：`src/modules/services/`。
+数据都来自后端 S1（2e5b127）、S2（9f619d3，Docker 运行时）与 S3（04a6a2a，Docker 生命周期与容器收养）的 CTL op：`runtime.list`（运行时探测）、`runtime.start`、`service.list`（每 5 秒重读）、`service.show`（详情，每 5 秒重读）、`service.logs`、`service.stats`、`service.candidates`、`service.adopt`、`service.unit` 与六个生命周期写 op。实现位置：`src/modules/services/`。
 - 列表（左栏）：相位圆点、名字、unit（容器显示镜像）、运行时标签、开机启动；已安装的服务期望运行却停着或失败（或期望停止却在跑）时标“偏离期望”。头部有相位分布条、搜索（名字、unit、类型）、相位筛选（只列出现的相位，带数量），都在地址里（`?q &phase`）；要处理的排在上面。宽度存 `service.list_width`，分隔条拖动或方向键调。
-- 概况（没选中服务时的右栏）：相位环、需要处理的服务（带后端原因）、运行时卡片（`runtime.list` 的探测状态、版本、端点、原因和服务数；停着的给管理员“启动”，`runtime.start`、点击确认）、可收养的 unit 数和未登记的容器数（有 `service.candidates` 权限才显示；容器不走收养，提示用 `airctl service register --container` 登记）。
+- 概况（没选中服务时的右栏）：相位环、需要处理的服务（带后端原因）、运行时卡片（`runtime.list` 的探测状态、版本、端点、原因和服务数；停着的给管理员“启动”，`runtime.start`、点击确认）、可收养的对象数（unit 与容器分开计数；有 `service.candidates` 权限才显示）。
 - 详情头部：运行时、来源（airctl 管理 / 已收养 / 仅登记）、类型、特权、未安装、只观测（能力描述符里所有动作都不支持时）；名字与相位、systemd 的 active/sub 状态或容器的 status/health、unit 名或容器名与短 ID、相位原因；systemd 显示主进程、重启次数、端口、运行身份、开机启动，容器显示镜像、重启次数、端口映射、重启策略、启动时间。问不到运行时（没有能力描述符）时显示一条警示，全部操作不可用。
 - 操作（启动、停止、重启、重载、开机启动 / 取消开机启动）：能不能点只看能力描述符（`capabilities.ops`，后端已按相位收紧，不能时显示后端原因）和权限快照（`service.<动作>` 按服务名做资源级判定，确认档来自快照，现为点击），决定 30，不另做约束层。开机启动按 unit 文件状态只显示该做的那个，状态说不清（static 等）时两个都显示。
 - 概览标签：期望与实际（运行、开机启动逐项对照）、实时资源（CPU、内存迷你趋势）、运行状态（systemd 或 Docker 的原生报告）、规格（说明、类型、来源、端口、依赖、修订、例外审批、产物摘要、是否落后于契约）、unit 来源（unit 文件、drop-in 清单、用户与组、工作目录、启动命令）。
 - 日志标签：工具条固定（最后 100 / 500 / 1000 / 2000 行或最近 10 分钟 / 1 小时 / 4 小时 / 1 天、正则搜索、时间、折行、跟随、刷新），日志区独立滚动、等宽。第一页按 `service.logs_tail` 读最后 N 行或某个时刻之后；跟随时每秒带后端给的游标读新行（`logs.follow` 能力允许时），内存最多留 5000 行；滚到上面时不再贴底，浮出“回到最新（N 条新）”；后端截断（2000 行或 1 MiB）时写明。时间、折行、默认行数都是用户设置。
 - 资源标签：每 2 秒一次 `service.stats`，最近 5 分钟只在内存里（切标签页不丢，离开服务就丢）；CPU 按相邻两次累计时间之差算（一个核 = 100%），内存带上限环，任务数，磁盘与网络速率；运行时不记的计数（-1）写“不记录”；能力描述符说不支持时写后端原因。
 - Unit 标签（systemd，`/services/$name/x/systemd.unit`）：airctl 写在 unit 上的 drop-in 原文（`service.unit`，只有管理员能读，没有权限时写原因）。
-- 收养向导（`/services/adopt`，对话框，头和底部按钮固定、中间滚动）：选 unit（`service.candidates` 里来源是 unit 的；`service.adopt` 只接受 unit，容器候选不列；blocked 的灰掉并写原因）→ 选接手的服务（只能选已创建、未安装的 airctl 服务，名字和类型取自它；没有时说明先用 `airctl service create` 创建）→ 预览（`service.adopt` dry run，显示后端消息、契约与预览摘要）→ 用户点“确认收养”并在气泡里再确认，才带着预览摘要发正式请求。没有自动收养；预览之后对象有变化时后端拒绝，要重新预览；刷新页面后预览不保留，要重新预览。
+- 收养向导（`/services/adopt`，对话框，头和底部按钮固定、中间滚动）：选对象（`service.candidates` 的 unit 与容器分两组；blocked 的灰掉并写原因）→ unit：选接手的服务（只能选已创建、未安装的 airctl 服务，名字和类型取自它；没有时说明先用 `airctl service create` 创建）；容器：不用先创建，填服务名（默认取容器名改成合法服务名，即时校验格式、airctl 保留名和重名，以服务端为准）、选类型（后端的五种 kind，默认 container）；同名容器已有 docker 服务时就是换绑，名字取它、类型锁定 → 预览（`service.adopt` dry run，显示后端消息、契约与预览摘要）→ 用户点“确认收养”并在气泡里再确认，才带着预览摘要发正式请求。没有自动收养；预览之后对象有变化时后端拒绝，要重新预览；刷新页面后预览不保留，要重新预览。
 - 运行时类别：来自 `runtime.list`（public-read，每次现探测，四态 not_installed / stopped / unreachable / ready）。not_installed 的运行时整类不出现：没有运行时卡片、没有运行时过滤项；只剩一种运行时时不显示运行时过滤。已经登记的服务不因运行时没装而藏起来，它的相位和原因照常显示。
-- Docker（S2）：容器只观测，能力描述符里六个动作都不支持、原因是后端给的那句；按钮照常出现、不可点、写原因，日志和资源按 `capabilities.read`（停着的容器没有资源采样）。概览多一块“容器”：镜像与镜像 ID、端口映射、网络、挂载（类型、来源 → 目标、rw/ro）、标签。开机启动对照行只在 systemd 或期望里写了开机启动时显示。
+- Docker（S2、S3）：动作能不能点只看能力描述符：启动、停止、重启随容器状态（原因是后端那句“not while the container is …”），没有重载，开机启动与取消由重启策略决定，都不可点并写后端原因；日志和资源按 `capabilities.read`（停着的容器没有资源采样）。概览多一块“容器”：镜像与镜像 ID、端口映射、网络、挂载（类型、来源 → 目标、rw/ro）、标签。开机启动对照行只在 systemd 或期望里写了开机启动时显示。
 - 网关没有自己的 unit，不出现在服务列表里，状态只在“网关和站点”页显示。
 - 还没做：内置服务（CTL 自己，`service.builtin.list`，重启要“先回执再重启”并提示会打断所有站点的在途连接）、卸载（`service.uninstall`）、事件与审计标签、服务设置标签。
 

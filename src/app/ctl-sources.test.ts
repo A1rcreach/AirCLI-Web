@@ -70,12 +70,20 @@ describe("服务的 CTL 实现", () => {
     const source = createCtlServicesSource(transport);
     const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "" }, name: "grafana", kind: "app" };
     const preview = await source.previewAdopt(req);
-    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service" } });
+    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service", container: "", containerId: "", restart: "" } });
     expect((await source.adopt(req, preview.preview)).opId).toBe("op-9");
     expect(calls.map((c) => c.body)).toEqual([
       { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", kind: "app", dry_run: true, preview: "" },
       { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", kind: "app", dry_run: false, preview: "p1" },
     ]);
+  });
+  it("收养容器：引用写成 docker 形式，契约里的容器名、完整 ID 和重启策略原样带回", async () => {
+    const spec = { name: "watchtower", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "watchtower", id: "5a0b7c3d2e19ffff", restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
+    const { transport, calls } = transportWith(() => ({ result: { message: "m", preview: "p2", spec } }), { "service.adopt": "click" });
+    const source = createCtlServicesSource(transport);
+    const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19" }, name: "watchtower", kind: "container" });
+    expect(preview.spec).toEqual({ description: "", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "", container: "watchtower", containerId: "5a0b7c3d2e19ffff", restart: "unless-stopped" });
+    expect(calls[0]?.body).toEqual({ source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, name: "watchtower", kind: "container", dry_run: true, preview: "" });
   });
   it("运行时探测读 runtime.list；启动运行时是 runtime.start，带确认头", async () => {
     const { transport, calls } = transportWith((op) => (op === "runtime.list" ? { result: { runtimes: { systemd: { state: "ready", endpoint: "system bus" }, docker: { state: "not_installed", reason: "no socket" } } } } : { result: { op_id: "o", message: "docker started" } }), { "runtime.start": "click" });

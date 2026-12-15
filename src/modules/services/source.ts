@@ -179,7 +179,8 @@ export interface AdoptResult {
   message: string;
   preview: string;
   opId: string;
-  spec: { description: string; desired: Desired; dependsOn: readonly string[]; unit: string };
+  /** 将记录的契约：systemd 是 unit 名；容器是容器名、完整 ID 与重启策略（读自容器，收养不改它） */
+  spec: { description: string; desired: Desired; dependsOn: readonly string[]; unit: string; container: string; containerId: string; restart: string };
 }
 
 /** 服务模块的数据源：service.list / show / logs / stats / candidates / adopt / unit 与六个生命周期写 op。 */
@@ -208,7 +209,7 @@ interface WireDocker { id: string; name: string; status: string; health?: string
 interface WireSystemd { load_state: string; load_error?: string; active_state: string; sub_state: string; unit_file_state: string; fragment_path?: string; drop_ins?: string[] | null; exec_start?: string[] | null; user?: string; group?: string; working_dir?: string; main_pid?: number; n_restarts?: number; exec_main_status?: number; can_reload: boolean }
 interface WireDesired { state: string; enabled?: boolean; policy: string }
 interface WireInfo { name: string; kind: string; origin: string; runtime: string; ref: WireRef; installed: boolean; revision: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
-interface WireSpec { name: string; kind: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string } } }; monitor: { paths: string[] | null; ports: number[] | null; external_deps: string[] | null }; desired: WireDesired; depends_on: string[] | null }
+interface WireSpec { name: string; kind: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string } }; docker?: { container: string; id: string; restart: string } }; monitor: { paths: string[] | null; ports: number[] | null; external_deps: string[] | null }; desired: WireDesired; depends_on: string[] | null }
 interface WireShow { info: WireInfo; spec: WireSpec; plain: boolean; approvals: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
 interface WireSample { cpu_ns: number; mem_bytes: number; mem_limit: number; pids: number; io_read: number; io_write: number; net_rx: number; net_tx: number; at: number }
 interface WireAdopt { op_id?: string; message: string; preview: string; spec: WireSpec }
@@ -247,7 +248,7 @@ const toService = (w: WireInfo): Service => ({
 const toSample = (s: WireSample): Sample => ({ cpuNs: s.cpu_ns, memBytes: s.mem_bytes, memLimit: s.mem_limit, pids: s.pids, ioRead: s.io_read, ioWrite: s.io_write, netRx: s.net_rx, netTx: s.net_tx, at: s.at });
 const toAdopt = (w: WireAdopt): AdoptResult => ({
   message: w.message, preview: w.preview, opId: w.op_id ?? "",
-  spec: { description: w.spec.description, desired: toDesired(w.spec.desired), dependsOn: w.spec.depends_on ?? [], unit: w.spec.runtime.systemd?.unit?.name ?? "" },
+  spec: { description: w.spec.description, desired: toDesired(w.spec.desired), dependsOn: w.spec.depends_on ?? [], unit: w.spec.runtime.systemd?.unit?.name ?? "", container: w.spec.runtime.docker?.container ?? "", containerId: w.spec.runtime.docker?.id ?? "", restart: w.spec.runtime.docker?.restart ?? "" },
 });
 const wireRef = (r: RuntimeRef): WireRef => (r.kind === "systemd" ? { kind: r.kind, systemd: { unit: r.unit } } : r.kind === "docker" ? { kind: r.kind, docker: { name: r.container, id: r.containerId } } : { kind: r.kind });
 

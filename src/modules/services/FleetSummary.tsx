@@ -12,7 +12,7 @@ import { useAvailability } from "../../access";
 import { AppLink } from "../../routing";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
-import { adoptable, installedRuntimes, phaseColor, phaseCounts, ringArcs, runtimeTone, type ServiceSearch } from "./model";
+import { installedRuntimes, phaseColor, phaseCounts, ringArcs, runtimeTone, type ServiceSearch } from "./model";
 import { PHASES, type Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 
@@ -138,8 +138,9 @@ function AdoptCardBody() {
   const source = useServicesSource();
   const candidates = useResource((signal) => source.candidates(signal), [source]);
   const list = dataOf(candidates) ?? [];
-  const open = list.filter((c) => adoptable(c) && !c.blocked);
-  const containers = list.filter((c) => c.source === "container").length;
+  const open = list.filter((c) => !c.blocked);
+  const units = open.filter((c) => c.source === "unit").length;
+  const containers = open.length - units;
   return (
     <AppLink to="/services/adopt" className="group relative overflow-hidden rounded-lg border border-line-subtle bg-accent-soft p-4 transition-[border-color,transform] duration-normal hover:-translate-y-px hover:border-accent">
       <span className="flex items-center gap-3">
@@ -149,7 +150,7 @@ function AdoptCardBody() {
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-fg">{t("services.adopt.card", { n: open.length })}</span>
           <span className="block text-xs text-fg-secondary">{t("services.adopt.cardHint")}</span>
-          {containers ? <span className="mt-1 block font-mono text-2xs text-fg-tertiary">{t("services.adopt.containers", { n: containers })}</span> : null}
+          {open.length ? <span className="mt-1 block font-mono text-2xs text-fg-tertiary">{t("services.adopt.split", { units, containers })}</span> : null}
         </span>
         <ArrowRight aria-hidden className="size-4 text-accent-fg transition-transform duration-fast group-hover:translate-x-0.5" />
       </span>

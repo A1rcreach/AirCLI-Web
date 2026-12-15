@@ -1,6 +1,6 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Eye, Lock, Terminal } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Eye, Link2, Lock, Terminal } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
@@ -16,13 +16,13 @@ import { useRunAction } from "../../components/composite/run-action";
 import { dataOf, useResource } from "../../primitive/async";
 import { describeCause, useAvailability } from "../../access";
 import { useNavigation } from "../../routing";
-import { PhaseOrb } from "./labels";
+import { PhaseOrb, RuntimeChip } from "./labels";
 import type { AdoptRequest, AdoptResult, Candidate, Service } from "./source";
-import { ADOPT_STEPS, adoptable, adoptTargets, type AdoptSearch, type AdoptStep } from "./model";
+import { ADOPT_STEPS, SERVICE_KINDS, adoptTargets, candidateMatches, refName, serviceNameProblem, suggestedName, type AdoptSearch, type AdoptStep } from "./model";
 import { useServicesSource } from "./services-source-context";
 
 /**
- * 收养向导（对话框，头和底部按钮固定、中间滚动）：选 unit → 选目标服务 → 预览 → 确认。
+ * 收养向导（对话框，头和底部按钮固定、中间滚动）：选对象（systemd unit 或 Docker 容器）→ 选目标服务（unit）或命名服务（容器）→ 预览 → 确认。
  * 预览是 service.adopt 的 dry run，不改任何东西；只有用户在预览之后点确认，才带着预览摘要发正式请求。
  * 不会自动收养：预览和确认是两次明确的点击，预览之后对象有变化时后端拒绝（要重新预览）。
  */
@@ -51,19 +51,28 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   const run = useRunAction();
   const list = useContext(ListDetailContext);
   const candidates = useResource((signal) => source.candidates(signal), [source]);
-  const units = dataOf(candidates)?.filter(adoptable);
   const services = useResource((signal) => source.list(signal), [source]);
   const [preview, setPreview] = useState<{ key: string; result: AdoptResult } | null>(null);
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const step = search.step ?? "unit";
+  const step = search.step ?? "object";
   const go = (patch: AdoptSearch, replace = false) => void navigate({ to: "/services/adopt", search: { ...search, ...patch }, replace });
 
-  const candidate = (units ?? []).find((c) => c.ref.unit === search.ref && c.source === (search.source ?? "unit") && !c.blocked);
-  const target = adoptTargets(dataOf(services) ?? []).find((s) => s.name === search.target);
-  const request: AdoptRequest | null = candidate && target ? { source: candidate.source, ref: candidate.ref, name: target.name, kind: target.kind } : null;
-  const key = request ? [request.source, request.ref.unit, request.name, request.kind].join("|") : "";
+  const all = dataOf(services) ?? [];
+  const candidate = (dataOf(candidates) ?? []).find((c) => candidateMatches(c, search.source, search.ref) && !c.blocked);
+  const container = candidate?.source === "container";
+  const object = candidate ? refName(candidate.ref) : (search.ref ?? "");
+  // unit：目标是已创建、未安装的服务（名字和类型取自它）；容器：名字和类型由用户定，同名的 docker 服务已在就是换绑
+  const unitTarget = !container ? adoptTargets(all).find((s) => s.name === search.target) : undefined;
+  const rebind = container ? all.find((s) => s.runtime === "docker" && s.ref.container === object) : undefined;
+  const name = container ? (search.target ?? (dataOf(services) ? suggestedName(object, all) : "")) : (unitTarget?.name ?? "");
+  const clash = container ? all.find((s) => s.name === name && s !== rebind) : undefined;
+  const kind = container ? (rebind && rebind.name === name ? rebind.kind : (search.kind ?? "container")) : (unitTarget?.kind ?? "");
+  const nameProblem = container ? (serviceNameProblem(name) ?? (clash ? "taken" : null)) : null;
+  const request: AdoptRequest | null = candidate && name && !nameProblem && (container || unitTarget) ? { source: candidate.source, ref: candidate.ref, name, kind } : null;
+  const key = request ? [request.source, refName(request.ref), request.name, request.kind].join("|") : "";
   const current = preview && preview.key === key ? preview.result : null;
+  const missing = !candidate ? t("services.adopt.pickObject") : nameProblem ? t(("services.adopt.name." + nameProblem) as MessageKey) : !request ? t("services.adopt.pickService") : undefined;
 
   const runPreview = async () => {
     if (!request) return;
@@ -81,13 +90,13 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   };
   const confirm = async () => {
     if (!request || !current) return;
-    if (await run(() => source.adopt(request, current.preview), t("services.adopt.done", { unit: request.ref.unit, name: request.name }))) {
+    if (await run(() => source.adopt(request, current.preview), t("services.adopt.done", { object, name: request.name }))) {
       list?.reload();
       void navigate({ to: "/services/$name", params: { name: request.name } });
     }
   };
 
-  const back = step === "service" ? "unit" : step === "preview" ? "service" : null;
+  const back = step === "service" ? "object" : step === "preview" ? "service" : null;
   const footer = (
     <div className="flex w-full items-center justify-between gap-2">
       <Button variant="ghost" onClick={onClose}>
@@ -99,12 +108,12 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
             {t("services.adopt.back")}
           </Button>
         ) : null}
-        {step === "unit" ? (
-          <Button variant="primary" icon={<ArrowRight aria-hidden className="size-3.5" />} unavailableReason={candidate ? undefined : t("services.adopt.pickUnit")} onClick={() => go({ step: "service" })}>
+        {step === "object" ? (
+          <Button variant="primary" icon={<ArrowRight aria-hidden className="size-3.5" />} unavailableReason={candidate ? undefined : t("services.adopt.pickObject")} onClick={() => go({ step: "service" })}>
             {t("services.adopt.next")}
           </Button>
         ) : step === "service" ? (
-          <Button variant="primary" loading={busy} icon={<Eye aria-hidden className="size-3.5" />} unavailableReason={!candidate ? t("services.adopt.pickUnit") : !target ? t("services.adopt.pickService") : undefined} onClick={() => void runPreview()}>
+          <Button variant="primary" loading={busy} icon={<Eye aria-hidden className="size-3.5" />} unavailableReason={missing} onClick={() => void runPreview()}>
             {t("services.adopt.preview")}
           </Button>
         ) : (
@@ -113,8 +122,8 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
             resource={request?.name}
             variant="primary"
             icon={<ArrowDownToLine aria-hidden className="size-3.5" />}
-            blocked={!request ? t("services.adopt.pickService") : !current ? t("services.adopt.previewFirst") : undefined}
-            question={request ? t("services.adopt.question", { unit: request.ref.unit, name: request.name }) : undefined}
+            blocked={missing ?? (!current ? t("services.adopt.previewFirst") : undefined)}
+            question={request ? t("services.adopt.question", { object, name: request.name }) : undefined}
             onRun={() => void confirm()}
           >
             {t("services.adopt.confirm")}
@@ -128,17 +137,19 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
     <DialogContent title={t("services.adopt.title")} description={t("services.adopt.desc")} width="lg" footer={footer}>
       <Stepper step={step} />
       <div className="mt-5">
-        {step === "unit" ? (
-          <UnitStep candidates={units} error={candidates.status === "error" ? candidates.error : null} retry={candidates.reload} search={search} onPick={(c) => go({ source: c.source, ref: c.ref.unit }, true)} />
+        {step === "object" ? (
+          <ObjectStep candidates={dataOf(candidates)} error={candidates.status === "error" ? candidates.error : null} retry={candidates.reload} search={search} onPick={(c) => go({ source: c.source, ref: refName(c.ref), target: undefined, kind: undefined }, true)} />
+        ) : step === "service" && container ? (
+          <ContainerStep container={object} loaded={Boolean(dataOf(services))} name={name} kind={kind} rebind={rebind && rebind.name === name ? rebind : undefined} problem={nameProblem} onName={(v) => go({ target: v }, true)} onKind={(v) => go({ kind: v }, true)} error={previewError} />
         ) : step === "service" ? (
-          <ServiceStep services={dataOf(services)} unit={candidate?.ref.unit ?? search.ref ?? ""} selected={search.target} onPick={(s) => go({ target: s.name }, true)} error={previewError} />
+          <ServiceStep services={dataOf(services)} unit={object} selected={search.target} onPick={(s) => go({ target: s.name }, true)} error={previewError} />
         ) : current && request ? (
           <PreviewStep request={request} result={current} />
         ) : (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-fg-secondary">{t("services.adopt.previewMissing")}</p>
             {previewError ? <ErrorCallout error={previewError} /> : null}
-            <Button icon={<Eye aria-hidden className="size-3.5" />} loading={busy} unavailableReason={request ? undefined : t("services.adopt.pickService")} onClick={() => void runPreview()}>
+            <Button icon={<Eye aria-hidden className="size-3.5" />} loading={busy} unavailableReason={missing} onClick={() => void runPreview()}>
               {t("services.adopt.preview")}
             </Button>
           </div>
@@ -193,35 +204,46 @@ function Choice({ selected, disabled, onClick, children }: { selected: boolean; 
   );
 }
 
-function UnitStep({ candidates, error, retry, search, onPick }: { candidates?: readonly Candidate[]; error: unknown; retry: () => void; search: AdoptSearch; onPick: (c: Candidate) => void }) {
+/** 第一步：选对象。unit 与容器分两组（只有出现的来源才有组），blocked 的灰掉并写原因 */
+function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?: readonly Candidate[]; error: unknown; retry: () => void; search: AdoptSearch; onPick: (c: Candidate) => void }) {
   const { t } = useI18n();
   const [q, setQ] = useState("");
   if (error && !candidates) return <ErrorCallout error={error} onRetry={retry} />;
   if (!candidates) return <Skeleton className="h-40 w-full" />;
-  const shown = candidates.filter((c) => !q || (c.ref.unit + " " + c.summary).toLowerCase().includes(q.toLowerCase()));
+  const shown = candidates.filter((c) => !q || (refName(c.ref) + " " + c.summary).toLowerCase().includes(q.toLowerCase()));
+  const groups = (["unit", "container"] as const).map((src) => [src, shown.filter((c) => c.source === src)] as const).filter(([, list]) => list.length > 0);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-fg-secondary">{t("services.adopt.unitHint")}</p>
-      <SearchInput label={t("services.adopt.unitSearch")} clearLabel={t("services.search.clear")} placeholder="nginx.service" mono value={q} onChange={setQ} />
+      <p className="text-sm text-fg-secondary">{t("services.adopt.objectHint")}</p>
+      <SearchInput label={t("services.adopt.objectSearch")} clearLabel={t("services.search.clear")} placeholder="nginx.service / grafana" mono value={q} onChange={setQ} />
       {candidates.length === 0 ? (
         <p className="py-6 text-center text-sm text-fg-tertiary">{t("services.adopt.noCandidates")}</p>
       ) : (
-        <div role="radiogroup" aria-label={t("services.adopt.step.unit")} className="flex flex-col gap-1.5">
-          {shown.map((c) => (
-            <Choice key={c.source + ":" + c.ref.unit} selected={search.ref === c.ref.unit} disabled={Boolean(c.blocked)} onClick={() => onPick(c)}>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-mono text-sm text-fg">{c.ref.unit}</span>
-                <span className="block truncate font-mono text-2xs text-fg-tertiary">{c.summary}</span>
-              </span>
-              {c.blocked ? (
-                <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-fg-tertiary" title={c.blocked}>
-                  <Lock aria-hidden className="size-3" />
-                  {c.blocked}
-                </span>
-              ) : (
-                <span className="shrink-0 rounded-full bg-inset px-2 font-mono text-2xs text-fg-tertiary">{c.source}</span>
-              )}
-            </Choice>
+        <div role="radiogroup" aria-label={t("services.adopt.step.object")} className="flex flex-col gap-4">
+          {groups.map(([src, list]) => (
+            <section key={src} aria-label={t(("services.adopt.group." + src) as MessageKey)} className="flex flex-col gap-1.5">
+              <h3 className="type-overline flex items-center gap-2">
+                {t(("services.adopt.group." + src) as MessageKey)}
+                <span className="font-mono text-fg-tertiary">{list.length}</span>
+              </h3>
+              {list.map((c) => (
+                <Choice key={c.source + ":" + refName(c.ref)} selected={candidateMatches(c, search.source, search.ref)} disabled={Boolean(c.blocked)} onClick={() => onPick(c)}>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className="truncate font-mono text-sm text-fg">{refName(c.ref)}</span>
+                      {c.ref.containerId ? <span className="shrink-0 font-mono text-2xs text-fg-tertiary">{c.ref.containerId.slice(0, 12)}</span> : null}
+                    </span>
+                    <span className="block truncate font-mono text-2xs text-fg-tertiary">{c.summary}</span>
+                  </span>
+                  {c.blocked ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-fg-tertiary" title={c.blocked}>
+                      <Lock aria-hidden className="size-3" />
+                      {c.blocked}
+                    </span>
+                  ) : null}
+                </Choice>
+              ))}
+            </section>
           ))}
         </div>
       )}
@@ -261,15 +283,72 @@ function ServiceStep({ services, unit, selected, onPick, error }: { services?: r
   );
 }
 
+/**
+ * 第二步（容器）：容器不需要先创建服务。名字默认取容器名（改成合法的服务名）；同名的 docker 服务已在时就是换绑到重建后的新容器，类型沿用它。
+ * 名字的格式和是否被占用即时提示，最终以服务端为准。
+ */
+function ContainerStep({ container, loaded, name, kind, rebind, problem, onName, onKind, error }: { container: string; loaded: boolean; name: string; kind: string; rebind?: Service; problem: string | null; onName: (v: string) => void; onKind: (v: string) => void; error: unknown }) {
+  const { t } = useI18n();
+  const id = useId();
+  if (!loaded) return <Skeleton className="h-40 w-full" />;
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-fg-secondary">{t("services.adopt.containerHint", { container })}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={id + "-name"} className="text-xs font-medium text-fg-secondary">
+            {t("services.adopt.name")}
+          </label>
+          <input
+            id={id + "-name"}
+            value={name}
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={id + "-name-hint"}
+            onChange={(e) => onName(e.target.value)}
+            className={clsx("h-9 rounded-sm border bg-inset px-3 font-mono text-sm text-fg outline-none transition-colors focus:border-accent", problem ? "border-state-danger" : "border-line")}
+          />
+          <p id={id + "-name-hint"} className={clsx("text-xs", problem ? "text-state-danger" : "text-fg-tertiary")}>
+            {problem ? t(("services.adopt.name." + problem) as MessageKey) : t("services.adopt.nameHint")}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={id + "-kind"} className="text-xs font-medium text-fg-secondary">
+            {t("services.spec.kind")}
+          </label>
+          <select id={id + "-kind"} value={kind} disabled={Boolean(rebind)} onChange={(e) => onKind(e.target.value)} className="h-9 rounded-sm border border-line bg-inset px-2 font-mono text-sm text-fg outline-none focus:border-accent disabled:opacity-60">
+            {SERVICE_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {rebind ? (
+        <p className="flex items-start gap-2 rounded-md border border-state-info/40 bg-state-info-soft px-3 py-2 text-xs text-state-info">
+          <Link2 aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {t("services.adopt.rebind", { name: rebind.name, container })}
+        </p>
+      ) : null}
+      <p className="text-xs text-fg-tertiary">{t("services.adopt.containerNote")}</p>
+      {error ? <ErrorCallout error={error} /> : null}
+    </div>
+  );
+}
+
 function PreviewStep({ request, result }: { request: AdoptRequest; result: AdoptResult }) {
   const { t } = useI18n();
   const d = result.spec.desired;
+  const container = request.source === "container";
   return (
     <div className="flex flex-col gap-4">
       <div className="relative overflow-hidden rounded-lg border border-line-subtle bg-inset p-4">
         <div aria-hidden className="glow-hero pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative flex items-center gap-3">
-          <span className="truncate font-mono text-sm text-fg">{request.ref.unit}</span>
+          <RuntimeChip runtime={request.ref.kind} />
+          <span className="truncate font-mono text-sm text-fg">{refName(request.ref)}</span>
           <span aria-hidden className="trail-line w-12 shrink-0" />
           <span className="truncate font-mono text-sm text-accent-fg">{request.name}</span>
         </div>
@@ -277,7 +356,13 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
       </div>
       <Fields
         items={[
-          [t("services.adopt.p.unit"), result.spec.unit || request.ref.unit, { mono: true }],
+          ...(container
+            ? ([
+                [t("services.adopt.p.container"), result.spec.container || refName(request.ref), { mono: true }],
+                [t("services.dk.id"), result.spec.containerId ? <HashText key="id" value={result.spec.containerId} size={16} /> : null],
+                [t("services.fact.restartPolicy"), result.spec.restart, { mono: true }],
+              ] as const)
+            : ([[t("services.adopt.p.unit"), result.spec.unit || refName(request.ref), { mono: true }]] as const)),
           [t("services.spec.kind"), request.kind],
           [t("services.adopt.p.desired"), <span key="d" className="font-mono text-xs">{[d.state, d.enabled === null ? null : d.enabled ? "enabled" : "disabled", d.policy].filter(Boolean).join(" · ")}</span>],
           [t("services.spec.dependsOn"), result.spec.dependsOn.join(", ") || null, { mono: true }],
@@ -285,7 +370,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
           [t("services.adopt.p.digest"), <HashText key="h" value={result.preview} size={16} />],
         ]}
       />
-      <p className="rounded-md bg-state-info-soft px-3 py-2 text-xs text-state-info">{t("services.adopt.previewNote")}</p>
+      <p className="rounded-md bg-state-info-soft px-3 py-2 text-xs text-state-info">{t(container ? "services.adopt.previewNoteContainer" : "services.adopt.previewNote")}</p>
     </div>
   );
 }

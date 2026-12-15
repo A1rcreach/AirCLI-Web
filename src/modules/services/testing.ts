@@ -1,4 +1,5 @@
 import type { Action, AdoptRequest, AdoptResult, Candidate, Capabilities, LogChunk, LogLine, Phase, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative } from "./source";
+import { refName } from "./model";
 
 const yes: Support = { ok: true, reason: "" };
 const no = (reason: string): Support => ({ ok: false, reason });
@@ -31,11 +32,15 @@ export const unitRef = (unit: string): RuntimeRef => ({ kind: "systemd", unit, c
 export const containerRef = (container: string, containerId = container + "0123456789ab"): RuntimeRef => ({ kind: "docker", unit: "", container, containerId });
 
 /** 与后端 docker 后端的能力描述一致：容器只观测，动作一律不支持；停着的容器没有资源采样 */
-export const OBSERVED = "airctl observes containers only; it does not start or stop them yet";
+/** 容器能力表照后端 docker.Describe：启动、停止、重启看容器状态；没有 reload，开机自启由重启策略决定 */
+export const NO_RELOAD = "a container has no reload (a signal is not one)";
+export const NO_ENABLE = "the container's restart policy decides whether the engine starts it; airctl does not change it";
+const FROM: Record<"start" | "stop" | "restart", readonly string[]> = { start: ["created", "exited"], stop: ["running", "restarting", "paused"], restart: ["running", "exited"] };
 export function containerCapabilities(status: string): Capabilities {
-  const no = { ok: false, reason: OBSERVED };
+  const by = (a: keyof typeof FROM) => (FROM[a].includes(status) ? yes : { ok: false, reason: "not while the container is " + status });
+  const noEnable = { ok: false, reason: NO_ENABLE };
   return {
-    ops: { start: no, stop: no, restart: no, reload: no, enable: no, disable: no },
+    ops: { start: by("start"), stop: by("stop"), restart: by("restart"), reload: { ok: false, reason: NO_RELOAD }, enable: noEnable, disable: noEnable },
     read: { logs: yes, "logs.follow": yes, stats: status === "running" ? yes : { ok: false, reason: "the container is not running" } },
   };
 }
@@ -91,16 +96,20 @@ const AFTER: Partial<Record<Action, Phase>> = { start: "running", stop: "stopped
  */
 export function createTestServicesSource(init: { services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; runtimes?: Record<string, RuntimeStatus> } = {}) {
   let tick = 0;
-  const digest = (r: AdoptRequest) => "p-" + r.name + "-" + r.ref.unit;
+  const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.ref.unit || r.ref.container);
   const find = (name: string) => {
     const s = self.data.find((x) => x.name === name);
     if (!s) throw new Error("no service " + name);
     return s;
   };
-  const answer = (r: AdoptRequest, preview: string, opId: string): AdoptResult => ({
-    message: opId ? "unit " + r.ref.unit + " adopted by " + r.name : "unit " + r.ref.unit + " would be adopted by " + r.name + "; adopt again with this preview to record it",
-    preview, opId, spec: { description: r.name, desired: { state: "running", enabled: true, policy: "observe" }, dependsOn: [], unit: r.ref.unit },
-  });
+  const answer = (r: AdoptRequest, preview: string, opId: string): AdoptResult => {
+    const what = r.ref.kind === "docker" ? "container " + r.ref.container : "unit " + r.ref.unit;
+    return {
+      message: opId ? what + " adopted by " + r.name : what + " would be adopted by " + r.name + "; adopt again with this preview to record it",
+      preview, opId,
+      spec: { description: r.name, desired: { state: "running", enabled: r.ref.kind === "docker" ? null : true, policy: "observe" }, dependsOn: [], unit: r.ref.unit, container: r.ref.container, containerId: r.ref.containerId, restart: r.ref.kind === "docker" ? "unless-stopped" : "" },
+    };
+  };
   const self = {
     data: [...(init.services ?? [service()])],
     log: [...(init.log ?? [])],
@@ -130,17 +139,22 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
       const s = find(name);
       const phase = AFTER[action] ?? s.phase;
       const fileState = action === "enable" ? "enabled" : action === "disable" ? "disabled" : s.systemd?.unitFileState;
+      if (s.docker) {
+        const status = phase === "running" ? "running" : "exited";
+        Object.assign(s, { phase, capabilities: containerCapabilities(status), docker: { ...s.docker, status } });
+        return;
+      }
       Object.assign(s, { phase, capabilities: capabilitiesFor(phase), systemd: s.systemd ? { ...s.systemd, unitFileState: fileState } : null });
     },
     async candidates() {
       return self.candidatesNow;
     },
     async previewAdopt(r: AdoptRequest) {
-      self.calls.push("preview " + r.ref.unit + " -> " + r.name);
+      self.calls.push("preview " + refName(r.ref) + " -> " + r.name + (r.ref.kind === "docker" ? " (" + r.kind + ")" : ""));
       return answer(r, digest(r), "");
     },
     async adopt(r: AdoptRequest, preview: string) {
-      self.calls.push("adopt " + r.ref.unit + " -> " + r.name + " " + preview);
+      self.calls.push("adopt " + refName(r.ref) + " -> " + r.name + " " + preview);
       if (preview !== digest(r)) throw new Error("changed since the preview");
       return answer(r, preview, "op-1");
     },

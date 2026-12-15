@@ -285,17 +285,20 @@ const SERVICES = [
 ];
 SERVICES[8].native = undefined;
 SERVICES[8].capabilities = { ops: { start: { ok: false, reason: "the service is not installed" }, stop: { ok: false, reason: "the service is absent" }, restart: { ok: false, reason: "the service is absent" }, reload: { ok: false, reason: "the service is absent" }, enable: { ok: false, reason: "the unit does not exist" }, disable: { ok: false, reason: "the unit does not exist" } }, read: { logs: { ok: false, reason: "the unit does not exist" }, "logs.follow": { ok: false, reason: "the unit does not exist" }, stats: { ok: false, reason: "the unit does not exist" } } };
-const OBSERVED = { ok: false, reason: "airctl observes containers only; it does not start or stop them yet" };
+// 容器能力照后端 docker.Describe：启动、停止、重启看容器状态；没有 reload；开机自启由重启策略决定
+const ACT_FROM = { start: ["created", "exited"], stop: ["running", "restarting", "paused"], restart: ["running", "exited"] };
+const NO_ENABLE = { ok: false, reason: "the container's restart policy decides whether the engine starts it; airctl does not change it" };
+const ctrOps = (status) => ({ ...Object.fromEntries(Object.entries(ACT_FROM).map(([a, from]) => [a, from.includes(status) ? { ok: true } : { ok: false, reason: "not while the container is " + status }])), reload: { ok: false, reason: "a container has no reload (a signal is not one)" }, enable: NO_ENABLE, disable: NO_ENABLE });
 const ctr = (name, status, o = {}) => ({
-  name, kind: o.kind ?? "app", origin: "registered", runtime: "docker", ref: { kind: "docker", docker: { name, id: o.id } }, installed: true, revision: 1, run_as: "", privileged: false,
+  name, kind: o.kind ?? "app", origin: o.origin ?? "adopted", runtime: "docker", ref: { kind: "docker", docker: { name, id: o.id } }, installed: true, revision: 1, run_as: "", privileged: false,
   phase: status === "running" ? (o.health === "unhealthy" ? "degraded" : "running") : status === "exited" && o.exit ? "failed" : "stopped", ...(o.reason ? { reason: o.reason } : {}),
   native: { docker: { id: o.id, name, status, ...(o.health ? { health: o.health } : {}), exit_code: o.exit ?? 0, oom_killed: o.oom ?? false, restart_count: o.restarts ?? 0, restart: o.restart ?? "unless-stopped", image: o.image, image_id: "sha256:" + o.id.repeat(6).slice(0, 64), started_at: status === "running" ? new Date(Date.now() - 3 * 86400e3).toISOString() : "2026-12-14T22:41:07Z", ports: o.ports ?? [], mounts: o.mounts ?? [], networks: o.networks ?? ["bridge"], labels: o.labels ?? {} } },
-  capabilities: { ops: Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => [a, OBSERVED])), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } } },
+  capabilities: { ops: ctrOps(status), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } } },
   desired: { state: "running", policy: "observe" }, ports: (o.ports ?? []).map((p) => p.host_port).filter(Boolean), depends_on: [],
 });
 SERVICES.push(
   ctr("uptime-kuma", "running", { id: "8e1f4c2a9b03", image: "louislam/uptime-kuma:1.23.15", health: "healthy", ports: [{ container_port: 3001, proto: "tcp", host_ip: "127.0.0.1", host_port: 3002 }], mounts: [{ type: "volume", source: "uptime-kuma", destination: "/app/data", rw: true }], labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "uptime-kuma", "org.opencontainers.image.version": "1.23.15" }, networks: ["monitoring_default"] }),
-  ctr("minio", "exited", { id: "c47d0e9f1a26", image: "minio/minio:RELEASE.2024-11-07T00-52-20Z", exit: 137, oom: true, restarts: 4, restart: "on-failure:5", reason: "exited with code 137 (OOM killed)", ports: [{ container_port: 9000, proto: "tcp", host_ip: "127.0.0.1", host_port: 9000 }, { container_port: 9001, proto: "tcp", host_ip: "127.0.0.1", host_port: 9001 }], mounts: [{ type: "bind", source: "/srv/minio/data", destination: "/data", rw: true }, { type: "bind", source: "/etc/minio/config.env", destination: "/etc/config.env", rw: false }], kind: "storage" }),
+  ctr("minio", "exited", { id: "c47d0e9f1a26", image: "minio/minio:RELEASE.2024-11-07T00-52-20Z", exit: 137, oom: true, restarts: 4, restart: "on-failure:5", origin: "registered", reason: "exited with code 137 (OOM killed)", ports: [{ container_port: 9000, proto: "tcp", host_ip: "127.0.0.1", host_port: 9000 }, { container_port: 9001, proto: "tcp", host_ip: "127.0.0.1", host_port: 9001 }], mounts: [{ type: "bind", source: "/srv/minio/data", destination: "/data", rw: true }, { type: "bind", source: "/etc/minio/config.env", destination: "/etc/config.env", rw: false }], kind: "storage" }),
 );
 const RUNTIMES = { systemd: { state: "ready", version: "255", endpoint: "system bus" }, docker: { state: "ready", version: "27.3.1", endpoint: "unix:///run/docker.sock" } };
 const CANDIDATES = [
@@ -415,7 +418,16 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "service.candidates": () => ({ candidates: CANDIDATES }),
     "runtime.list": () => ({ runtimes: RUNTIMES }),
     "runtime.start": (p) => ({ op_id: "op-rt", message: p.runtime + " started" }),
-    "service.adopt": (p) => ({ ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "unit " + p.ref.systemd.unit + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "adopted", preview: "3b9f0c7e1a2d4f6b8c0e2a4d6f8b0c2e4a6d8f0b2c4e6a8d0f2b4c6e8a0d2f4b", spec: { name: p.name, kind: p.kind, description: "监控看板", runtime: { kind: "systemd", systemd: { unit: { name: p.ref.systemd.unit } } }, monitor: { paths: [], ports: [3001], external_deps: [] }, desired: { state: "running", enabled: true, policy: "observe" }, depends_on: [] } }),
+    "service.adopt": (p) => {
+      const preview = "3b9f0c7e1a2d4f6b8c0e2a4d6f8b0c2e4a6d8f0b2c4e6a8d0f2b4c6e8a0d2f4b";
+      if (p.source === "container") {
+        const c = CANDIDATES.find((x) => x.ref.docker?.name === p.ref.docker.name);
+        const phase = c.summary.startsWith("running") ? "running" : "stopped";
+        const id = c.ref.docker.id + "f".repeat(52);
+        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "container " + p.ref.docker.name + " would be adopted by " + p.name + " (" + phase + "); adopt again with this preview to record it" : "container " + p.ref.docker.name + " adopted by " + p.name + " (" + phase + "); service start, stop and restart act on it, service delete releases it (the container stays)", preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "docker", docker: { container: p.ref.docker.name, id, restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: phase, policy: "observe" }, depends_on: [] } };
+      }
+      return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "unit " + p.ref.systemd.unit + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "adopted", preview, spec: { name: p.name, kind: p.kind, description: "监控看板", runtime: { kind: "systemd", systemd: { unit: { name: p.ref.systemd.unit } } }, monitor: { paths: [], ports: [3001], external_deps: [] }, desired: { state: "running", enabled: true, policy: "observe" }, depends_on: [] } };
+    },
     "service.unit": (p) => ({ unit: SERVICES.find((s) => s.name === p.name).ref.systemd.unit, text: "# 由 airctl 生成，请勿手改\n[Service]\nUser=" + p.name + "\nGroup=" + p.name + "\nNoNewPrivileges=yes\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nReadWritePaths=/srv/" + p.name + "/data\nRestart=on-failure\nRestartSec=5\n\n[Unit]\nStartLimitIntervalSec=60\nStartLimitBurst=3" }),
     "system.health": () => ({ operations: 1284, failed: 3, unfinished: 0, audit_records: 1284, audit_chain: "ok" }),
     "system.config.show": () => ({

@@ -108,9 +108,27 @@ export function refName(ref: RuntimeRef): string {
   return ref.unit || ref.container;
 }
 
-/** service.adopt 接受的来源只有 unit（契约里 adopt 的 source 取值）；容器走 service register --container 登记 */
-export function adoptable(c: Candidate): boolean {
-  return c.source === "unit";
+/** 候选在地址里的写法：来源 + 对象名（unit 名或容器名） */
+export function candidateMatches(c: Candidate, source: string | undefined, ref: string | undefined): boolean {
+  return c.source === source && refName(c.ref) === ref;
+}
+
+/** 服务类型（后端 domain/service 的 Kinds：服务所在的顶层目录）；收养容器时新建记录要选一个 */
+export const SERVICE_KINDS = ["server", "workspace", "agents", "container", "system"] as const;
+
+/** 服务名（后端 validate.ServiceName 的规则，airctl 开头保留）：表单即时提示，最终以服务端为准 */
+export function serviceNameProblem(name: string): "format" | "reserved" | null {
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(name)) return "format";
+  if (name === "airctl" || name.startsWith("airctl-")) return "reserved";
+  return null;
+}
+
+/** 收养容器时建议的服务名：同名的 docker 服务已在就是它（容器重建后换绑），否则把容器名改成合法的服务名 */
+export function suggestedName(container: string, services: readonly Service[]): string {
+  const bound = services.find((s) => s.runtime === "docker" && s.ref.container === container);
+  if (bound) return bound.name;
+  const name = container.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
+  return name && !serviceNameProblem(name) ? name : "";
 }
 
 /** 运行时探测状态的语气 */
@@ -187,14 +205,15 @@ export function parseLogSearch(raw: Record<string, unknown>): { since?: number }
 export const LOG_RANGES = [["10m", 600], ["1h", 3600], ["4h", 14_400], ["1d", 86_400]] as const;
 export type LogRange = (typeof LOG_RANGES)[number][0];
 
-export type AdoptStep = "unit" | "service" | "preview";
-export const ADOPT_STEPS: readonly AdoptStep[] = ["unit", "service", "preview"];
+export type AdoptStep = "object" | "service" | "preview";
+export const ADOPT_STEPS: readonly AdoptStep[] = ["object", "service", "preview"];
 
-/** /services/adopt 的搜索参数：候选来源与对象、目标服务、步骤（刷新、后退都回到同一步） */
+/** /services/adopt 的搜索参数：候选来源（unit / container）与对象名、目标服务名、类型（只有容器要选）、步骤（刷新、后退都回到同一步） */
 export interface AdoptSearch {
   source?: string;
   ref?: string;
   target?: string;
+  kind?: string;
   step?: AdoptStep;
 }
 
@@ -204,12 +223,13 @@ export function parseAdoptSearch(raw: Record<string, unknown>): AdoptSearch {
   out.source = str(raw.source);
   out.ref = str(raw.ref);
   out.target = str(raw.target);
+  out.kind = str(raw.kind);
   const step = str(raw.step);
   if (step && (ADOPT_STEPS as readonly string[]).includes(step)) out.step = step as AdoptStep;
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as AdoptSearch;
 }
 
-/** 收养的目标：已创建、还没安装的 managed 服务（后端要求，名字和类型取自它） */
+/** 收养 unit 的目标：已创建、还没安装的 managed 服务（后端要求，名字和类型取自它）；容器不需要先创建 */
 export const adoptTargets = (services: readonly Service[]) => services.filter((s) => s.origin === "managed" && !s.installed);
 
 /** 运行时专属面板（/services/$name/x/$panel）：现在只有 systemd 的 unit */

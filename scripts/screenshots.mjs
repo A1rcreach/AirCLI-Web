@@ -239,6 +239,8 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/services/web/metrics", "services-metrics-dark", "任务数", { admin: true, wait: 16000 }],
     ["/services/nginx/x/systemd.unit", "services-unit-light", "airctl drop-in", { admin: true }],
     ["/services/adopt?source=unit&ref=grafana-server.service&step=service", "services-adopt-dark", "把 grafana-server.service 交给哪个服务？", { admin: true }],
+    ["/services/adopt", "services-adopt-objects-light", "Docker 容器", { admin: true }],
+    ["/services/adopt?source=container&ref=watchtower&step=service", "services-adopt-container-dark", "服务名", { admin: true }],
     ["/services/backup", "services-member-dark", "期望与实际", {}],
     ["/services/uptime-kuma", "services-docker-dark", "期望与实际", { admin: true }],
     ["/services/minio", "services-docker-light", "期望与实际", { admin: true }],
@@ -256,6 +258,12 @@ for (const theme of ["dark", "light", "glass"]) {
       await page.getByText("预览摘要", { exact: true }).waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: outDir + "/services-adopt-preview-dark.png" });
+    }
+    if (name === "services-adopt-container-dark") {
+      await page.getByRole("button", { name: "预览" }).click();
+      await page.getByText("unless-stopped").waitFor();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: outDir + "/services-adopt-container-preview-dark.png" });
     }
     await context.close();
   }

@@ -18,7 +18,7 @@ import { useSetSetting, useSettingValue } from "../../settings";
 import { FleetSummary } from "./FleetSummary";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
-import { LIST_POLL_MS, bootEnabled, adoptable, filterServices, installedRuntimes, isDrifted, phaseColor, phaseCounts, refName, type ServiceSearch } from "./model";
+import { LIST_POLL_MS, bootEnabled, filterServices, installedRuntimes, isDrifted, phaseColor, phaseCounts, refName, type ServiceSearch } from "./model";
 import { PHASES, type Phase, type Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 
@@ -249,6 +249,6 @@ function AdoptEntry() {
 function CandidateCount() {
   const source = useServicesSource();
   const candidates = useResource((signal) => source.candidates(signal), [source]);
-  const n = (dataOf(candidates) ?? []).filter((c) => adoptable(c) && !c.blocked).length;
+  const n = (dataOf(candidates) ?? []).filter((c) => !c.blocked).length;
   return n ? <span className="ml-0.5 rounded-full bg-accent px-1.5 font-mono text-2xs leading-4 text-fg-on-accent">{n}</span> : null;
 }
