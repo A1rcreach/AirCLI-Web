@@ -13,7 +13,7 @@
 | 运行 | 总览 | /overview | `system.health` | `system.health`、`cert.list`、`monitor.findings`、`audit.authz.list`、`notify.count`、`gateway.status`（服务卡等 S1） |
 | 运行 | 服务 | /services（含收养向导 /services/adopt） | `service.list` | `service.list/show/status/logs/unit`、`service.start/stop/restart/enable/disable/uninstall` |
 | 接入 | 网关和站点 | /sites | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply`（网关是 CTL 子进程，没有安装、重启、卸载 op） |
-| 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.remote.list/issue/revoke` |
+| 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.link.list/revoke`（远程 CLI 证书 `cert.remote.*` 在身份 › 令牌） |
 | 安全 | 身份和角色 | /identity | `identity.account.list` | `identity.account.*`、`policy.show`、`policy.role.*`、`policy.explain`、`identity.oidc.client.*`、`identity.oidc.key.*` |
 | 安全 | 审计 | /audit | `audit.authz.list` | `audit.authz.list/verify`、`audit.exec.list/verify` |
 | 观测 | 通知 | /notifications | `notify.list` | `notify.list/count/read/unread/read_all` |
@@ -54,7 +54,7 @@
       /identity/tokens/$kind/$id
   /audit                                （?layer=authz|exec &from &to &user &op &entry &result &q &request）
     /audit/$layer/$seq                  审计条目详情
-  /certificates                         站点证书（?kind=acme|import &expiring=30|14|7 &q）
+  /certificates                         站点证书（?kind=acme|import &expiring=30|14|7 &q）；?view=link 链路 CA 与 CTL 链路证书
     /certificates/$name
   /sites                                站点与网关状态
     /sites/$name
@@ -127,7 +127,12 @@
 - 详情 `/certificates/$name`（`cert.show`）在详情面板：域名、签发者、生效与到期、SHA-256 指纹、证书链张数与 PEM（可复制）、相关审计链接；删除（`cert.delete`）的确认档按后端 Spec.Confirm。
 - 申请（`cert.acme`）：对话框填名字与域名（逗号或空格分隔，去重转小写）；私钥由守护进程生成，网页只拿到公开记录；签发后直接进新证书详情。
 - 导入（`cert.import`）不在网页做：要上传私钥 PEM，与“私钥不经过网页”冲突，走 CLI。
-- 链路 CA 与链路证书等后端 L-1（`cert.link.*`）；远程 CLI 证书属于身份，放在 `/identity/tokens?kind=remote`，不在这里重复。
+- 链路 CA 与链路证书（`?view=link`，`cert.link.list`，admin-only；非管理员的分区写明原因，不去读）：
+  - 链路 CA 卡：守护进程自己的 CA，后端没有单独的 op；CA 证书是每张链路证书 PEM（`certificate` 字段：证书在前、CA 在后）里的第二张，页面显示它的 SHA-256 指纹（浏览器里算）并可复制 PEM。
+  - CTL 链路证书表（`LinkCert`：`link`、`generation`、`serial` 小写十六进制、`not_after`、`revoked_at`、`fingerprint`、`certificate`；后端按签发先后给，页面新的在前）：代次、序列号、到期、指纹、状态（当前 = 最新一张没吊销的；已换代；已吊销并写吊销时间；已过期）。web.link 不是 tcp 时没有链路证书，表格写明。
+  - 吊销（`cert.link.revoke` `{link:"ctl", serial, reason}` → `{op_id, revoked, current}`，admin-only，确认档由后端声明，现为按住）：对话框显示序列号、指纹、到期，理由必填（1–200 字符、无控制字符，前端即时提示，最终以服务端为准）。吊销与换发是同一个计划步骤：守护进程立刻签发下一代，CTL 下次连接用新证书，仍用旧证书的连接在下一帧被断开；序列号已不是当前那张返回 AIR-CONFLICT；成功后所有管理员收到通知（topic `cert.link_revoked`），表格重读出现新一代。
+  - 远程 CLI 入口的服务端证书（link `remote`）不吊销（客户端不查服务端证书吊销，它只活 24 小时），`cert.link.list` 也不返回它。
+  - 远程 CLI 证书（link `remote/<名字>`，同一个 CA 签发）属于身份，放在 `/identity/tokens?kind=remote`：`cert.remote.list` 返回同样的 `LinkCert`，名字取 link 去掉 `remote/`，一个名字可有多代（行键用序列号，详情取当前那张）；`cert.remote.revoke` `{name, reason}` 同样要理由、按住确认。
 
 ### 身份和角色
 - 四个分区各是独立地址（`/identity` 重定向到账号）：账号、角色、会话、令牌，共用一个页框和分区导航；详情都进详情面板。全部 admin-only。
@@ -136,7 +141,7 @@
 - 出厂值不另造数据：取历史里最近一次“出厂”或“重置”写入的版本；当前版本记录的模板摘要与它不同，说明之后模板又变了（新模板只有重置后才会进历史），显示“出厂模板已更新”。
 - 编辑规则、新建 / 删除自定义角色暂不在网页做（规则编辑器单独设计），先用 CLI，页面上写明。
 - 会话：后端没有列出或吊销会话的 op，也没排进批次，保留规划占位并写明“未排期”。
-- 令牌（`?kind=client|key|remote`，默认 client）：OIDC 客户端（`identity.oidc.client.list`；删除）、签名密钥（`identity.oidc.key.list`；按算法轮换）、远程 CLI 证书（`cert.remote.list`；吊销）。详情 `/identity/tokens/$kind/$id`，路径里的类别与 `?kind` 保持一致。新建客户端（密钥只显示一次）与签发远程证书（私钥在使用者本机）走 CLI。轮换宽限期设置在 `/system`。
+- 令牌（`?kind=client|key|remote`，默认 client）：OIDC 客户端（`identity.oidc.client.list`；删除）、签名密钥（`identity.oidc.key.list`；按算法轮换）、远程 CLI 证书（`cert.remote.list`；吊销要填理由，`cert.remote.revoke` `{name, reason}`）。详情 `/identity/tokens/$kind/$id`，路径里的类别与 `?kind` 保持一致。新建客户端（密钥只显示一次）与签发远程证书（私钥在使用者本机）走 CLI。轮换宽限期设置在 `/system`。
 - 默认角色升级提示：横幅（角色页顶部）与收件箱提醒共用 `FactoryNotice`，内容来自 `policy.factory.show` / `policy.factory.dismiss`（后端 C-1 批次之前无数据就不显示）；收件箱里的“查看差异”链接到 `/identity/roles/<角色>?diff=factory`。
 
 ### 审计

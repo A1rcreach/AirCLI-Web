@@ -137,6 +137,20 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
+  const { context, page } = await open(prodBase, "/certificates?view=link", theme, { admin: true });
+  await page.getByRole("table", { name: "CTL 链路证书" }).waitFor();
+  await page.getByRole("region", { name: "链路 CA（守护进程）" }).getByText(/^[0-9a-f]{2}:/).waitFor();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: outDir + "/certificates-link-" + theme + ".png" });
+  if (theme === "dark") {
+    await page.getByRole("button", { name: "吊销并换发" }).click();
+    await page.getByLabel("吊销理由").fill("例行轮换：怀疑旧主机泄露");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/certificates-link-revoke-dark.png" });
+  }
+  await context.close();
+}
+for (const theme of ["dark", "light", "glass"]) {
   const { context, page } = await open(prodBase, "/sites", theme, { admin: true });
   await page.getByRole("table", { name: "站点列表" }).waitFor();
   await page.getByRole("region", { name: "网关进程" }).getByText("运行中").waitFor();

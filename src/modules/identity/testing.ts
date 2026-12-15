@@ -83,9 +83,9 @@ export function createTestIdentitySource(init: TestIdentity = {}): IdentitySourc
       calls.push("rotate " + alg);
     },
     remoteCerts: async () => data.remote,
-    revokeRemote: async (name) => {
-      calls.push("revoke " + name);
-      data.remote = data.remote.map((c) => (c.name === name ? { ...c, revokedAt: 1_766_000_000 } : c));
+    revokeRemote: async (name, reason) => {
+      calls.push("revoke " + name + " " + reason);
+      data.remote = data.remote.map((c) => (c.name === name && !c.revokedAt ? { ...c, revokedAt: 1_766_000_000 } : c));
     },
   };
   return self;

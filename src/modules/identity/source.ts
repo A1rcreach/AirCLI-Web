@@ -91,6 +91,8 @@ export interface RemoteCert {
   serial: string;
   notAfter: number;
   revokedAt: number;
+  /** 证书 DER 的 SHA-256（十六进制） */
+  fingerprint: string;
   /** PEM：证书 + CA 证书 */
   certificate: string;
 }
@@ -118,7 +120,8 @@ export interface IdentitySource {
   keys(signal?: AbortSignal): Promise<readonly OidcKey[]>;
   rotateKey(alg: string): Promise<void>;
   remoteCerts(signal?: AbortSignal): Promise<readonly RemoteCert[]>;
-  revokeRemote(name: string): Promise<void>;
+  /** 吊销 name 的当前证书；理由必填（1–200 字符） */
+  revokeRemote(name: string, reason: string): Promise<void>;
 }
 
 interface WireAccount { name: string; roles: string[] | null; host?: string; host_uid?: number; disabled: boolean; password: boolean; totp: boolean; locked_until?: number; note?: string; created_at: number }
@@ -128,7 +131,10 @@ interface WireRole { name: string; builtin: boolean; note: string; version: numb
 interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; factory_digest: string; created_by: string; created_at: number }
 interface WireClient { id: string; sign_alg: string; public: boolean; redirect_uris?: string[] | null; account?: string; note?: string; created_by: string; created_at: number }
 interface WireKey { id: string; alg: string; current: boolean; created_at: number; retire_at?: number }
-interface WireRemote { name: string; generation: number; serial: string; not_after: number; revoked_at?: number; certificate: string }
+/** cert.remote.list 的记录就是链路 CA 的 LinkCert，link 为 remote/<名字> */
+interface WireRemote { link: string; generation: number; serial: string; not_after: number; revoked_at?: number; fingerprint: string; certificate: string }
+
+const REMOTE_PREFIX = "remote/";
 
 const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
 const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: r.selector.names ?? [], kinds: r.selector.kinds ?? [], plainOnly: r.selector.plain_only } });
@@ -136,7 +142,7 @@ const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note:
 const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, factoryDigest: v.factory_digest, createdBy: v.created_by, createdAt: v.created_at });
 const toClient = (c: WireClient): OidcClient => ({ id: c.id, signAlg: c.sign_alg, public: c.public, redirectUris: c.redirect_uris ?? [], account: c.account ?? "", note: c.note ?? "", createdBy: c.created_by, createdAt: c.created_at });
 const toKey = (k: WireKey): OidcKey => ({ id: k.id, alg: k.alg, current: k.current, createdAt: k.created_at, retireAt: k.retire_at ?? 0 });
-const toRemote = (c: WireRemote): RemoteCert => ({ name: c.name, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, certificate: c.certificate });
+const toRemote = (c: WireRemote): RemoteCert => ({ name: c.link.startsWith(REMOTE_PREFIX) ? c.link.slice(REMOTE_PREFIX.length) : c.link, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
 export function createCtlIdentitySource(transport: CtlTransport): IdentitySource {
   const read = async <T>(op: string, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
@@ -163,6 +169,6 @@ export function createCtlIdentitySource(transport: CtlTransport): IdentitySource
     keys: async (signal) => ((await read<WireKey[] | null>("identity.oidc.key.list", {}, signal)) ?? []).map(toKey),
     rotateKey: (alg) => write("identity.oidc.key.rotate", { alg }),
     remoteCerts: async (signal) => ((await read<{ certs: WireRemote[] | null }>("cert.remote.list", {}, signal)).certs ?? []).map(toRemote),
-    revokeRemote: (name) => write("cert.remote.revoke", { name }),
+    revokeRemote: (name, reason) => write("cert.remote.revoke", { name, reason }),
   };
 }

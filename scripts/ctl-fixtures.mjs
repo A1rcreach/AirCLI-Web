@@ -75,6 +75,16 @@ const AUDIT = (() => {
 })();
 
 // 证书夹具：到期时间相对“现在”，各档都有
+const FP = (s) => Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(s.charCodeAt(i % s.length) * 11 + i * 3) % 16]).join("");
+const LINK_CA_PEM = "-----BEGIN CERTIFICATE-----\nMIIBkTCCATegAwIBAgIBATAKBggqhkjOPQQDAjAaMRgwFgYDVQQDEw9haXJjdGwgbGlu\nayBDQTAeFw0yNjEyMDEwMDAwMDBaFw0zNjEyMDEwMDAwMDBa\n-----END CERTIFICATE-----";
+const LINK_CERTS = (() => {
+  const now = Math.floor(Date.now() / 1000);
+  const day = 86400;
+  const leaf = (n) => "-----BEGIN CERTIFICATE-----\nMIIBfzCCASWgAwIBAgIIc3RsaW5r" + "QUJDREVGR0hJSktMTU5PUFFSU1RVVldY".slice(0, 8 + n) + "\n-----END CERTIFICATE-----\n" + LINK_CA_PEM;
+  const mk = (generation, serial, issued, revoked) => ({ link: "ctl", generation, serial, not_after: now + (issued + 90) * day, ...(revoked ? { revoked_at: now + revoked * day } : {}), fingerprint: FP("ctl" + serial), certificate: leaf(generation) });
+  return [mk(1, "51c0e2a9f7d34b18", -200, -110), mk(2, "7e94b0c3a1d25f66", -110, -40), mk(3, "a3f81d06c2e9b745", -40, 0)];
+})();
+
 const GATEWAY_SITES = [
   { name: "aircreach", hosts: ["aircreach.dev", "www.aircreach.dev"], cert: "aircreach.dev", routes: [{ path: "/", upstream: "console" }, { path: "/grafana", upstream: "127.0.0.1:3000" }] },
   { name: "api", hosts: ["api.aircreach.dev"], cert: "api", routes: [{ path: "/", upstream: "unix:/run/api/api.sock" }] },
@@ -146,9 +156,9 @@ const IDENTITY = (() => {
       { id: "rs-2026-08-01", alg: "RS256", current: true, created_at: now - 136 * day },
     ],
     remote: [
-      { name: "zhu-laptop", generation: 3, serial: "4f1a9c02be77d310", not_after: now + 80 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxzCCAW2gAwIBAgIIT xqcAr533EDAKBggqhkjOPQQDAjAa\n-----END CERTIFICATE-----" },
-      { name: "li-desktop", generation: 1, serial: "9be0c11d55a2e004", not_after: now + 12 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxjCCAWygAwIBAgIIm+DBHVWi4AQwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
-      { name: "old-ci", generation: 2, serial: "02c4e6a8f0b1d3e5", not_after: now + 40 * day, revoked_at: now - 5 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxTCCAWugAwIBAgIIAsTmqPCx0+UwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
+      { link: "remote/zhu-laptop", fingerprint: FP("zhu-laptop"), generation: 3, serial: "4f1a9c02be77d310", not_after: now + 80 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxzCCAW2gAwIBAgIIT xqcAr533EDAKBggqhkjOPQQDAjAa\n-----END CERTIFICATE-----" },
+      { link: "remote/li-desktop", fingerprint: FP("li-desktop"), generation: 1, serial: "9be0c11d55a2e004", not_after: now + 12 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxjCCAWygAwIBAgIIm+DBHVWi4AQwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
+      { link: "remote/old-ci", fingerprint: FP("old-ci"), generation: 2, serial: "02c4e6a8f0b1d3e5", not_after: now + 40 * day, revoked_at: now - 5 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxTCCAWugAwIBAgIIAsTmqPCx0+UwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
     ],
   };
 })();
@@ -186,6 +196,7 @@ const MONITOR = (() => {
 })();
 
 export function createCtlFixtures({ theme = "dark", admin = false, gateway = "running" } = {}) {
+  let linkCerts = LINK_CERTS.map((c) => ({ ...c }));
   const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
   const values = { "ui.theme": theme, "ui.shortcuts_go_to": ["g s=services", "g n=notifications"] };
   let revision = 1;
@@ -209,7 +220,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
               "identity.account.role.add": allow("write", "hold"), "identity.account.role.remove": allow("write", "hold"), "policy.show": allow(), "policy.role.show": allow(), "policy.role.history": allow(),
               "policy.role.rollback": allow("write", "hold"), "policy.role.reset": allow("write", "hold"), "identity.oidc.client.list": allow(), "identity.oidc.client.delete": allow("write", "hold"),
               "identity.oidc.key.list": allow(), "identity.oidc.key.rotate": allow("write", "hold"), "cert.remote.list": allow(), "cert.remote.revoke": allow("write", "hold"),
-              "gateway.site.set": allow("write", "click"), "gateway.site.delete": allow("write", "hold"), "gateway.apply": allow("write", "hold"),
+              "cert.link.list": allow(), "cert.link.revoke": allow("write", "hold"), "gateway.site.set": allow("write", "click"), "gateway.site.delete": allow("write", "hold"), "gateway.apply": allow("write", "hold"),
             }
           : { "identity.account.list": deny("class-admin-only") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
@@ -272,6 +283,15 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "gateway.site.set": (p) => (gatewaySites.splice(0, gatewaySites.length, p.site, ...gatewaySites.filter((s) => s.name !== p.site.name)), { op_id: "op-1", message: "stored" }),
     "gateway.site.delete": (p) => (gatewaySites.splice(0, gatewaySites.length, ...gatewaySites.filter((s) => s.name !== p.name)), { op_id: "op-2", message: "deleted" }),
     "gateway.apply": () => ({ op_id: "op-3", message: "applied" }),
+    "cert.link.list": () => ({ certs: linkCerts }),
+    "cert.link.revoke": (p) => {
+      const now = Math.floor(Date.now() / 1000);
+      const cur = linkCerts.find((c) => c.serial === p.serial);
+      const revoked = { ...cur, revoked_at: now };
+      const next = { ...cur, generation: cur.generation + 1, serial: "c0" + cur.serial.slice(2), fingerprint: FP("next" + cur.serial), not_after: now + 90 * 86400 };
+      linkCerts = [...linkCerts.map((c) => (c.serial === p.serial ? revoked : c)), next];
+      return { op_id: "op-9", revoked, current: next };
+    },
     "cert.list": () => ({ certs: CERTS.map((c) => ({ ...c, chain: undefined })) }),
     "cert.show": (p) => CERTS.find((c) => c.name === p.name),
     "policy.factory.show": () => ({ pending: { role: "member", from_digest: "3f9a1c0e7b2d44aa", to_digest: "8c21de9f0a6b13ce", published_at: "2026-12-13T08:00:00Z" } }),

@@ -36,7 +36,7 @@ function identity() {
       ],
       deployer: [roleVersion({ role: "deployer", version: 1, rules: [rule(["service.*"], [], ["docker"])], digest: "D1" })],
     },
-    remote: [{ name: "laptop", generation: 2, serial: "0a1b2c", notAfter: Math.floor(Date.now() / 1000) + 86400 * 30, revokedAt: 0, certificate: "-----BEGIN CERTIFICATE-----" }],
+    remote: [{ name: "laptop", generation: 2, serial: "0a1b2c", notAfter: Math.floor(Date.now() / 1000) + 86400 * 30, revokedAt: 0, fingerprint: "ef".repeat(32), certificate: "-----BEGIN CERTIFICATE-----" }],
   });
 }
 
@@ -116,8 +116,10 @@ describe("身份页", () => {
     await renderRoute("/identity/tokens/remote/laptop", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     const table = await screen.findByRole("table", { name: "远程 CLI 证书" });
     expect(within(table).getByText("laptop")).toBeTruthy();
-    await userEvent.click(await screen.findByRole("button", { name: "吊销证书" }));
-    await waitFor(() => expect(src.calls).toEqual(["revoke laptop"]));
+    expect((await screen.findByRole("button", { name: /^吊销证书/ })).getAttribute("aria-disabled")).toBe("true");
+    await userEvent.type(screen.getByLabelText("吊销理由"), "笔记本丢失");
+    await userEvent.click(screen.getByRole("button", { name: "吊销证书" }));
+    await waitFor(() => expect(src.calls).toEqual(["revoke laptop 笔记本丢失"]));
     expect(await within(table).findByText("已吊销")).toBeTruthy();
   });
 

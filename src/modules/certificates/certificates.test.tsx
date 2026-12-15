@@ -3,8 +3,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
-import { chainLength, expiryTier, filterCerts, parseCertSearch, parseDomains } from "./model";
-import { createTestCertSource, siteCert } from "./testing";
+import { chainLength, currentLinkCert, expiryTier, filterCerts, linkCertState, parseCertSearch, parseDomains, pemBlocks, pemFingerprint, revokeReasonIssue } from "./model";
+import { createTestCertSource, linkCert, siteCert } from "./testing";
 
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -36,6 +36,64 @@ describe("证书模型", () => {
     expect(parseDomains("a.com, b.com  a.com\nC.com")).toEqual(["a.com", "b.com", "c.com"]);
     expect(chainLength("-----BEGIN CERTIFICATE-----\n-----BEGIN CERTIFICATE-----")).toBe(2);
     expect(chainLength(undefined)).toBe(0);
+  });
+});
+
+describe("链路证书模型", () => {
+  it("当前证书、状态、PEM 拆分与指纹、吊销理由", async () => {
+    const t = 1_000_000;
+    const certs = [linkCert({ generation: 1, serial: "01", notAfter: t + 100, revokedAt: t - 10 }), linkCert({ generation: 2, serial: "02", notAfter: t + 100 }), linkCert({ generation: 3, serial: "03", notAfter: t - 1 })];
+    // 最新一张没吊销的就是当前（过期与否由状态另外表达）
+    expect(currentLinkCert(certs)?.serial).toBe("03");
+    expect(certs.map((c) => linkCertState(c, certs[1], t))).toEqual(["revoked", "current", "expired"]);
+    expect(linkCertState(linkCert({ serial: "09", notAfter: t + 5 }), certs[1], t)).toBe("superseded");
+    const pem = linkCert({}).certificate;
+    expect(pemBlocks(pem)).toHaveLength(2);
+    // "QkJC" 是 "BBB" 的 base64
+    expect(await pemFingerprint(pemBlocks(pem)[1] ?? "")).toBe(await sha("BBB"));
+    expect(await pemFingerprint("-----BEGIN CERTIFICATE-----\n!!\n-----END CERTIFICATE-----")).toBeNull();
+    expect(["", "  ", "丢失", "x".repeat(201), "a\u0007b"].map(revokeReasonIssue)).toEqual(["empty", "empty", null, "long", "control"]);
+    expect(parseCertSearch({ view: "link" })).toEqual({ view: "link" });
+    expect(parseCertSearch({ view: "x" })).toEqual({});
+  });
+});
+
+async function sha(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const LINK_ADMIN = { "cert.list": verdict(true), "cert.link.list": verdict(true), "cert.link.revoke": verdict(true, "write", "none") };
+
+describe("链路证书分区", () => {
+  it("链路 CA、证书列表；吊销要写理由，吊销后换发新一代", async () => {
+    const t = now();
+    const certSource = createTestCertSource([], [linkCert({ generation: 1, serial: "0a", notAfter: t + 10 * 86400, revokedAt: t - 86400 }), linkCert({ generation: 2, serial: "0b", notAfter: t + 300 * 86400 })]);
+    await renderRoute("/certificates?view=link", { certSource, accessSource: createTestFactSource({ ops: LINK_ADMIN }) });
+    const ca = await screen.findByRole("region", { name: "链路 CA（守护进程）" });
+    const fp = (await sha("BBB")).replace(/(..)(?=.)/g, "$1:");
+    expect(await within(ca).findByText(fp)).toBeTruthy();
+    expect(within(ca).getByText("CTL 链路第 2 代")).toBeTruthy();
+    const table = screen.getByRole("table", { name: "CTL 链路证书" });
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(within(table).getByText("当前")).toBeTruthy();
+    expect(within(table).getByText("已吊销")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "吊销并换发" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: /^吊销并换发/ }).getAttribute("aria-disabled")).toBe("true");
+    await userEvent.type(within(dialog).getByLabelText("吊销理由"), "怀疑私钥泄露");
+    await userEvent.click(within(dialog).getByRole("button", { name: "吊销并换发" }));
+    await waitFor(() => expect(certSource.revocations).toEqual(["0b 怀疑私钥泄露"]));
+    await waitFor(() => expect(within(screen.getByRole("table", { name: "CTL 链路证书" })).getAllByRole("row")).toHaveLength(4));
+    expect(within(screen.getByRole("table", { name: "CTL 链路证书" })).getByText("#3")).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "CTL 链路证书" })).getAllByText("已吊销")).toHaveLength(2);
+  });
+
+  it("不是管理员：分区写明原因，不去读", async () => {
+    const certSource = createTestCertSource([], [linkCert({})]);
+    await renderRoute("/certificates?view=link", { certSource, accessSource: createTestFactSource({ ops: { "cert.list": verdict(true), "cert.link.list": verdict(false, "read", "none", "class-admin-only") } }) });
+    expect(await screen.findByText(/链路证书只有管理员能看/)).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "CTL 链路证书" })).toBeNull();
   });
 });
 

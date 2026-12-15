@@ -118,6 +118,9 @@ function KeysTable({ rows, selected, onOpen }: { rows: readonly OidcKey[]; selec
 function RemoteTable({ rows, selected, onOpen }: { rows: readonly RemoteCert[]; selected: string | null; onOpen: (id: string) => void }) {
   const { t, locale } = useI18n();
   const now = useNow();
+  // 一个名字有多代证书，行键用序列号；详情地址用名字，高亮它当前（或最新）的那张
+  const mine = rows.filter((c) => c.name === selected);
+  const selectedSerial = ([...mine].reverse().find((c) => !c.revokedAt) ?? mine.at(-1))?.serial ?? null;
   const columns: Column<RemoteCert>[] = [
     { key: "name", header: t("identity.remote.name"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{c.name}</span> },
     { key: "gen", header: t("identity.remote.generation"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.generation}</span> },
@@ -125,7 +128,7 @@ function RemoteTable({ rows, selected, onOpen }: { rows: readonly RemoteCert[]; 
     { key: "until", header: t("cert.col.notAfter"), cell: (c) => <span className="flex flex-col"><span className="font-mono text-xs text-fg-secondary">{formatDateTime(locale, c.notAfter)}</span><span className="text-xs text-fg-tertiary">{formatRelative(locale, c.notAfter, now)}</span></span> },
     { key: "state", header: t("identity.col.state"), cell: (c) => <RemoteState cert={c} now={now} /> },
   ];
-  return <DataTable label={t("identity.tokens.remote")} columns={columns} rows={rows} rowKey={(c) => c.name} selectedKey={selected} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} onSelect={(c) => onOpen(c.name)} empty={t("identity.remote.empty")} />;
+  return <DataTable label={t("identity.tokens.remote")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={selectedSerial} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} onSelect={(c) => onOpen(c.name)} empty={t("identity.remote.empty")} />;
 }
 
 export function RemoteState({ cert, now }: { cert: RemoteCert; now: number }) {

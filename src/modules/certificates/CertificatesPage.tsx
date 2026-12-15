@@ -9,6 +9,7 @@ import { TextField } from "../../components/base/TextField";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
+import { TabLinks } from "../../components/composite/TabLinks";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
@@ -17,6 +18,7 @@ import { AcmeDialog } from "./AcmeDialog";
 import { useCertSource } from "./cert-source-context";
 import { ExpiryTimeline } from "./ExpiryTimeline";
 import { ExpiryBadge } from "./labels";
+import { LinkCertsView } from "./LinkCertsView";
 import { EXPIRING, expiryTier, filterCerts, type CertSearch } from "./model";
 import type { SiteCert } from "./source";
 
@@ -24,7 +26,7 @@ const ALL = "all";
 
 /**
  * /certificates：站点证书（cert.list，所有登录账号可读）。到期时间线、三档到期统计、表格；详情是子路由，进详情面板。
- * 链路 CA 与链路证书要等后端 L-1（cert.link.*）；远程 CLI 证书放在身份和角色的令牌页。
+ * ?view=link 是链路 CA 与 CTL 链路证书（LinkCertsView）；远程 CLI 证书放在身份和角色的令牌页。
  */
 export function CertificatesPage({ search, detail }: { search: CertSearch; detail: ReactNode }) {
   const { t, locale } = useI18n();
@@ -65,58 +67,72 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
         eyebrow={t("nav.group.edge")}
         regionLabel={title}
         actions={
-          <>
-            <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
-              {t("common.refresh")}
-            </Button>
-            <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={acmeReason} onClick={() => setAcmeOpen(true)}>
-              {t("cert.acme.open")}
-            </Button>
-          </>
+          search.view === "link" ? null : (
+            <>
+              <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
+                {t("common.refresh")}
+              </Button>
+              <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={acmeReason} onClick={() => setAcmeOpen(true)}>
+                {t("cert.acme.open")}
+              </Button>
+            </>
+          )
         }
       >
-        <ResourceView resource={certs}>
-          {(all) => {
-            const rows = filterCerts(all, search, now);
-            const count = (pred: (c: SiteCert) => boolean) => all.filter(pred).length;
-            const stats = [
-              { key: "total", label: t("cert.stat.total"), value: all.length, tone: "text-fg" },
-              { key: "d30", label: t("cert.stat.d30"), value: count((c) => expiryTier(c.notAfter, now) !== "ok"), tone: "text-state-info" },
-              { key: "d7", label: t("cert.stat.d7"), value: count((c) => ["d7", "expired"].includes(expiryTier(c.notAfter, now))), tone: "text-state-danger" },
-              { key: "expired", label: t("cert.stat.expired"), value: count((c) => expiryTier(c.notAfter, now) === "expired"), tone: "text-state-danger" },
-            ];
-            return (
-              <div className="flex flex-col gap-4">
-                <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
-                  {stats.map((s) => (
-                    <div key={s.key} className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
-                      <p className="text-xs text-fg-tertiary">{s.label}</p>
-                      <p className={"type-metric mt-1 " + s.tone}>{s.value}</p>
-                    </div>
-                  ))}
-                </div>
-                {all.length ? <ExpiryTimeline certs={all} now={now} /> : null}
-                <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
-                  <div className="col-span-2">
-                    <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("cert.filter.qPlaceholder")} />
+        <div className="mb-4">
+          <TabLinks
+            label={t("cert.views")}
+            tabs={[
+              { key: "site", label: t("cert.view.site"), to: "/certificates", search: { ...search, view: undefined }, current: search.view !== "link" },
+              { key: "link", label: t("cert.view.link"), to: "/certificates", search: { view: "link" }, current: search.view === "link" },
+            ]}
+          />
+        </div>
+        {search.view === "link" ? (
+          <LinkCertsView />
+        ) : (
+          <ResourceView resource={certs}>
+            {(all) => {
+              const rows = filterCerts(all, search, now);
+              const count = (pred: (c: SiteCert) => boolean) => all.filter(pred).length;
+              const stats = [
+                { key: "total", label: t("cert.stat.total"), value: all.length, tone: "text-fg" },
+                { key: "d30", label: t("cert.stat.d30"), value: count((c) => expiryTier(c.notAfter, now) !== "ok"), tone: "text-state-info" },
+                { key: "d7", label: t("cert.stat.d7"), value: count((c) => ["d7", "expired"].includes(expiryTier(c.notAfter, now))), tone: "text-state-danger" },
+                { key: "expired", label: t("cert.stat.expired"), value: count((c) => expiryTier(c.notAfter, now) === "expired"), tone: "text-state-danger" },
+              ];
+              return (
+                <div className="flex flex-col gap-4">
+                  <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
+                    {stats.map((s) => (
+                      <div key={s.key} className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
+                        <p className="text-xs text-fg-tertiary">{s.label}</p>
+                        <p className={"type-metric mt-1 " + s.tone}>{s.value}</p>
+                      </div>
+                    ))}
                   </div>
-                  <Select label={t("cert.col.source")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : (v as CertSearch["kind"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "acme", label: t("cert.source.acme") }, { value: "import", label: t("cert.source.import") }]} />
-                  <Select label={t("cert.filter.expiring")} value={search.expiring ? String(search.expiring) : ALL} onValueChange={(v) => setSearch({ expiring: v === ALL ? undefined : (Number(v) as CertSearch["expiring"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, ...EXPIRING.map((d) => ({ value: String(d), label: t("cert.filter.within", { n: d }) }))]} />
+                  {all.length ? <ExpiryTimeline certs={all} now={now} /> : null}
+                  <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
+                    <div className="col-span-2">
+                      <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("cert.filter.qPlaceholder")} />
+                    </div>
+                    <Select label={t("cert.col.source")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : (v as CertSearch["kind"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "acme", label: t("cert.source.acme") }, { value: "import", label: t("cert.source.import") }]} />
+                    <Select label={t("cert.filter.expiring")} value={search.expiring ? String(search.expiring) : ALL} onValueChange={(v) => setSearch({ expiring: v === ALL ? undefined : (Number(v) as CertSearch["expiring"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, ...EXPIRING.map((d) => ({ value: String(d), label: t("cert.filter.within", { n: d }) }))]} />
+                  </div>
+                  <DataTable
+                    label={t("cert.table")}
+                    columns={columns}
+                    rows={rows}
+                    rowKey={(c) => c.name}
+                    selectedKey={selected}
+                    onSelect={(c) => void navigate({ to: "/certificates/$name", params: { name: c.name }, search: { ...search } })}
+                    empty={all.length === 0 ? t("cert.empty") : t("audit.emptyFiltered")}
+                  />
                 </div>
-                <DataTable
-                  label={t("cert.table")}
-                  columns={columns}
-                  rows={rows}
-                  rowKey={(c) => c.name}
-                  selectedKey={selected}
-                  onSelect={(c) => void navigate({ to: "/certificates/$name", params: { name: c.name }, search: { ...search } })}
-                  empty={all.length === 0 ? t("cert.empty") : t("audit.emptyFiltered")}
-                />
-                <p className="text-xs text-fg-tertiary">{t("cert.linkPlanned")}</p>
-              </div>
-            );
-          }}
-        </ResourceView>
+              );
+            }}
+          </ResourceView>
+        )}
       </PageScaffold>
       <AcmeDialog
         open={acmeOpen}
