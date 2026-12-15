@@ -21,6 +21,8 @@ import type { IdentitySource } from "../modules/identity/source";
 import { createTestIdentitySource } from "../modules/identity/testing";
 import type { MonitorSource } from "../modules/monitoring/source";
 import { createTestMonitorSource } from "../modules/monitoring/testing";
+import type { SystemSource } from "../modules/system/source";
+import { createTestSystemSource } from "../modules/system/testing";
 import { MODULES } from "../modules/registry";
 
 export interface TestSources {
@@ -34,6 +36,7 @@ export interface TestSources {
   certSource?: CertSource;
   identitySource?: IdentitySource;
   monitorSource?: MonitorSource;
+  systemSource?: SystemSource;
 }
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
@@ -63,6 +66,7 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         certs: sources.certSource ?? createTestCertSource(),
         identity: sources.identitySource ?? createTestIdentitySource(),
         monitor: sources.monitorSource ?? createTestMonitorSource(),
+        system: sources.systemSource ?? createTestSystemSource(),
       }}
     >
       {routed}

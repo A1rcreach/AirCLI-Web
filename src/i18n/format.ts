@@ -19,3 +19,10 @@ export function formatRelative(locale: Locale, unixSeconds: number, nowSeconds: 
 export function daysUntil(unixSeconds: number, nowSeconds: number): number {
   return Math.ceil((unixSeconds - nowSeconds) / 86400);
 }
+
+/** 时长（秒）→ 能整除的最大单位（“12 小时”“90 秒”）；配置里的 TTL、宽限期、锁定时长用。 */
+export function formatDuration(locale: Locale, seconds: number): string {
+  const units: [Intl.NumberFormatOptions["unit"], number][] = [["day", 86400], ["hour", 3600], ["minute", 60]];
+  for (const [unit, size] of units) if (seconds >= size && seconds % size === 0) return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(seconds / size);
+  return new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "long" }).format(seconds);
+}

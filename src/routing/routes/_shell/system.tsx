@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PlannedPage } from "../../../modules/PlannedPage";
-import { systemModule } from "../../../modules/system/manifest";
+import { SystemPage } from "../../../modules/system/SystemPage";
 
 export const Route = createFileRoute("/_shell/system")({
-  component: () => <PlannedPage module={systemModule} />,
+  component: SystemPage,
 });

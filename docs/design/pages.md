@@ -21,7 +21,7 @@
 | 系统 | 运行时 | /runtimes（→ /runtimes/systemd）、/runtimes/$kind | 随后端 S1 定 | 运行时状态（四态）与引导、`runtime.start` |
 | 系统 | 插件 | /plugins（详情 ?plugin=&tab=） | `plugin.list` | `plugin.list/show/install/discard/disable/enable/remove`、`plugin.permission.approve/deny/revoke` |
 | 系统 | 设置（个人与系统配置项） | /settings/$category | —（所有账号可进；系统类别按授权禁用） | `setting.catalog/show/set/reset`、`setting.system.show/set`、`setting.policy.set/clear` |
-| 系统 | 系统信息 | /system | `system.config.show` | `system.config.show` |
+| 系统 | 系统信息 | /system | `system.settings.show`（C-1 后改名 `system.config.show`） | 同左 |
 | 开发 | 设计样张（只在开发模式） | /showcase | — | — |
 
 读权限直接用 op 名：CTL 服务按账号对该 op 的授权结论（`policy.explain`）决定导航项是否可读，前端不另起权限名。写操作的确认档（普通写 / 高危）由操作表的确认档（`Spec.Confirm`）下发，前端不写死。
@@ -63,7 +63,7 @@
   /monitoring                           （?severity &service）
   /settings                             → 第一个可见类别（一般是 /settings/appearance）
     /settings/$category                 类别来自 setting.catalog（?scope=system 区分同名的系统类别）
-  /system                               系统信息（只读，system.config.show）：daemon 与 CTL 的配置文件设置、链路证书代次
+  /system                               系统信息（只读，现为 system.settings.show，C-1 后改名 system.config.show）：daemon 与 CTL 的配置文件设置、链路证书代次
   /plugins                              插件清单与状态（?plugin=<id>&tab=permissions|versions|history）
     /plugins/$id/$                      插件页（沙箱 iframe；$ 为插件内部路径）
   /showcase                             设计样张（只在开发模式挂载，不进生产包）
@@ -161,7 +161,8 @@
 - 不可读模块的显示方式是固定设计，不在这里出现。
 
 ### 系统信息
-- `/system`：daemon 与 CTL 的配置文件设置（含 `web.read_only`）、链路证书代次、版本（`system.config.show`，只读）。
+- `/system`（只读）：守护进程（受管根目录、socket、单元目录、CTL 单元与委托账号）、CTL 服务（网页只读模式、会话时长、链路、OIDC 签发者、远程 CLI 入口；没有 web 段时写明未启用）、链路证书代次、运行时设置的当前值 / 默认值 / 范围 / 最近修改（`_seconds` 结尾的按时长显示）。
+- 数据来自现有的 `system.settings.show`；决定 13 计划在 C-1 把它改名 `system.config.show`，可改部分并入 `setting.*`。本页不接 `system.settings.set`，避免在设置面板之外再开一套写入口；后端没有版本号字段，所以不显示版本。
 
 ### 插件
 - `/plugins`：列表、右侧详情（`?plugin=<id>&tab=permissions|versions|history`）、安装与升级差异对话框，见上文 1.1 节与 platform.md 第 3 节。
