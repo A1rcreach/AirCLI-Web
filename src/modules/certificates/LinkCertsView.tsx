@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Ban, Copy, KeyRound, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime, formatRelative } from "../../i18n/format";
+
 import type { MessageKey } from "../../i18n/locale";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -39,7 +39,7 @@ export function LinkCertsView() {
 }
 
 function LinkCertsBody() {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useCertSource();
   const now = useNow();
   const certs = useResource((signal) => source.links(signal), [source]);
@@ -59,8 +59,8 @@ function LinkCertsBody() {
             header: t("cert.col.notAfter"),
             cell: (c) => (
               <span className="flex flex-col">
-                <span className="font-mono text-xs text-fg-secondary">{formatDateTime(locale, c.notAfter)}</span>
-                <span className="text-xs text-fg-tertiary">{formatRelative(locale, c.notAfter, now)}</span>
+                <span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span>
+                <span className="text-xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span>
               </span>
             ),
           },
@@ -75,7 +75,7 @@ function LinkCertsBody() {
                   <Badge tone={s.tone} dot>
                     {t(s.key)}
                   </Badge>
-                  {c.revokedAt ? <span className="text-xs text-fg-tertiary">{formatDateTime(locale, c.revokedAt)}</span> : null}
+                  {c.revokedAt ? <span className="text-xs text-fg-tertiary">{format.dateTime(c.revokedAt)}</span> : null}
                 </span>
               );
             },

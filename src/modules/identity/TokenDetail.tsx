@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Ban, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime, formatRelative } from "../../i18n/format";
+
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
@@ -58,7 +58,7 @@ export function TokenDetail({ kind, id }: { kind: TokenKind; id: string }) {
 }
 
 function ClientBody({ c, onDone }: { c: OidcClient; onDone: (ok: boolean) => void }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useIdentitySource();
   const run = useRunAction();
   return (
@@ -72,7 +72,7 @@ function ClientBody({ c, onDone }: { c: OidcClient; onDone: (ok: boolean) => voi
           [t("identity.client.alg"), c.signAlg, { mono: true }],
           [t("identity.client.account"), c.account ? <AppLink key="a" to="/identity/accounts/$user" params={{ user: c.account }} className="font-mono hover:underline">{c.account}</AppLink> : t("identity.client.noAccount")],
           [t("identity.client.redirects"), c.redirectUris.length ? <ul key="r" className="flex flex-col gap-0.5 font-mono text-xs">{c.redirectUris.map((u) => <li key={u} className="break-all">{u}</li>)}</ul> : "—"],
-          [t("identity.col.created"), (c.createdBy ? c.createdBy + " · " : "") + formatDateTime(locale, c.createdAt)],
+          [t("identity.col.created"), (c.createdBy ? c.createdBy + " · " : "") + format.dateTime(c.createdAt)],
           ...(c.note ? [[t("identity.create.note"), c.note] as const] : []),
         ]}
       />
@@ -87,19 +87,19 @@ function ClientBody({ c, onDone }: { c: OidcClient; onDone: (ok: boolean) => voi
 }
 
 function KeyBody({ k }: { k: OidcKey }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const now = useNow();
   return (
     <>
       <header className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm text-fg">{k.alg}</span>
-        {k.current ? <Badge tone="success" dot>{t("identity.key.current")}</Badge> : <Badge tone="warning">{t("identity.key.retiring", { when: formatRelative(locale, k.retireAt, now) })}</Badge>}
+        {k.current ? <Badge tone="success" dot>{t("identity.key.current")}</Badge> : <Badge tone="warning">{t("identity.key.retiring", { when: format.relative(k.retireAt, now) })}</Badge>}
       </header>
       <Fields
         items={[
           [t("identity.key.id"), k.id, { mono: true }],
-          [t("identity.col.created"), formatDateTime(locale, k.createdAt), { mono: true }],
-          ...(k.current ? [] : [[t("identity.key.retireAt"), formatDateTime(locale, k.retireAt), { mono: true }] as const]),
+          [t("identity.col.created"), format.dateTime(k.createdAt), { mono: true }],
+          ...(k.current ? [] : [[t("identity.key.retireAt"), format.dateTime(k.retireAt), { mono: true }] as const]),
         ]}
       />
       <p className="text-xs text-fg-tertiary">{t("identity.key.hint")}</p>
@@ -114,7 +114,7 @@ function latestRemote(certs: readonly RemoteCert[], name: string): RemoteCert | 
 }
 
 function RemoteBody({ c, onDone }: { c: RemoteCert; onDone: (ok: boolean) => void }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useIdentitySource();
   const run = useRunAction();
   const now = useNow();
@@ -131,13 +131,13 @@ function RemoteBody({ c, onDone }: { c: RemoteCert; onDone: (ok: boolean) => voi
           [t("identity.remote.generation"), String(c.generation), { mono: true }],
           [t("identity.remote.serial"), c.serial, { mono: true }],
           [t("cert.fingerprint"), c.fingerprint.replace(/(..)(?=.)/g, "$1:"), { mono: true }],
-          [t("cert.col.notAfter"), formatDateTime(locale, c.notAfter) + " · " + formatRelative(locale, c.notAfter, now), { mono: true }],
-          ...(c.revokedAt ? [[t("identity.remote.revokedAt"), formatDateTime(locale, c.revokedAt), { mono: true }] as const] : []),
+          [t("cert.col.notAfter"), format.dateTime(c.notAfter) + " · " + format.relative(c.notAfter, now), { mono: true }],
+          ...(c.revokedAt ? [[t("identity.remote.revokedAt"), format.dateTime(c.revokedAt), { mono: true }] as const] : []),
         ]}
       />
       <section className="flex flex-col gap-2">
         <p className="type-overline">{t("cert.pem")}</p>
-        <pre className="max-h-48 overflow-auto rounded-md bg-inset p-3 font-mono text-[11px] leading-4 text-fg-secondary">{c.certificate}</pre>
+        <pre className="max-h-48 overflow-auto rounded-md bg-inset p-3 font-mono text-2xs leading-4 text-fg-secondary">{c.certificate}</pre>
       </section>
       {c.revokedAt ? null : (
         <div className="flex flex-col gap-3 border-t border-line-subtle pt-4">

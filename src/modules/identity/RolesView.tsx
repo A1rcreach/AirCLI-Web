@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from "react";
 import { Lock, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime } from "../../i18n/format";
+
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { useResource } from "../../primitive/async";
+import { useNow } from "../../primitive/time";
+import { Time } from "../../components/composite/Time";
 import { useNavigation } from "../../routing";
 import { FactoryNotice } from "./FactoryNotice";
 import { IdentityScaffold } from "./IdentityScaffold";
@@ -16,7 +18,8 @@ import type { Role } from "./source";
 
 /** /identity/roles：角色表（policy.show）。admin 锁死（拥有一切、没有版本），user 有出厂模板，其余是自定义角色。 */
 export function RolesView({ detail }: { detail: ReactNode }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
+  const now = useNow();
   const source = useIdentitySource();
   const { navigate } = useNavigation();
   const roles = useResource((signal) => source.roles(signal), [source]);
@@ -35,7 +38,7 @@ export function RolesView({ detail }: { detail: ReactNode }) {
     { key: "kind", header: t("identity.col.kind"), cell: (r) => <Badge tone={r.builtin ? "accent" : "neutral"}>{t(r.builtin ? "identity.role.builtin" : "identity.role.custom")}</Badge> },
     { key: "version", header: t("identity.col.version"), cell: (r) => <span className="font-mono text-xs text-fg-secondary">{r.version ? "v" + r.version : "—"}</span> },
     { key: "note", header: t("identity.create.note"), cell: (r) => <span className="text-fg-secondary">{r.note}</span> },
-    { key: "created", header: t("identity.col.created"), cell: (r) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{r.createdBy ? r.createdBy + " · " : ""}{formatDateTime(locale, r.createdAt)}</span> },
+    { key: "created", header: t("identity.col.created"), cell: (r) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{r.createdBy ? r.createdBy + " · " : ""}<Time ts={r.createdAt} now={now} /></span> },
   ];
   return (
     <ListDetailContext.Provider value={{ reload: roles.reload, setSelected }}>

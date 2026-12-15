@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime, formatRelative } from "../../i18n/format";
+
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
@@ -29,7 +29,7 @@ const ALL = "all";
  * ?view=link 是链路 CA 与 CTL 链路证书（LinkCertsView）；远程 CLI 证书放在身份和角色的令牌页。
  */
 export function CertificatesPage({ search, detail }: { search: CertSearch; detail: ReactNode }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useCertSource();
   const now = useNow();
   const { navigate } = useNavigation();
@@ -50,8 +50,8 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
       header: t("cert.col.notAfter"),
       cell: (c) => (
         <span className="flex flex-col">
-          <span className="font-mono text-xs text-fg-secondary">{formatDateTime(locale, c.notAfter)}</span>
-          <span className="text-xs text-fg-tertiary">{formatRelative(locale, c.notAfter, now)}</span>
+          <span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span>
+          <span className="text-xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span>
         </span>
       ),
     },

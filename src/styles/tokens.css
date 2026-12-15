@@ -59,16 +59,20 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* 字号（Tailwind 的 text-* 工具类映射到这里，见 theme.css） */
-  --font-size-2xs: 11px;
-  --font-size-xs: 12px;
-  --font-size-sm: 13px;
-  --font-size-md: 14px;
-  --font-size-lg: 16px;
-  --font-size-xl: 20px;
-  --font-size-2xl: 24px;
-  --font-size-3xl: 32px;
-  --font-size-4xl: 44px;
+  /* 字号（Tailwind 的 text-* 工具类映射到这里，见 theme.css）；--font-scale 由配置项 ui.font_scale 设到 <html> 上 */
+  --font-scale: 1;
+
+  /* 表格行的上下内边距；配置项 ui.density = compact 时收紧（见文件末尾） */
+  --row-py: var(--space-2);
+  --font-size-2xs: calc(11px * var(--font-scale));
+  --font-size-xs: calc(12px * var(--font-scale));
+  --font-size-sm: calc(13px * var(--font-scale));
+  --font-size-md: calc(14px * var(--font-scale));
+  --font-size-lg: calc(16px * var(--font-scale));
+  --font-size-xl: calc(20px * var(--font-scale));
+  --font-size-2xl: calc(24px * var(--font-scale));
+  --font-size-3xl: calc(32px * var(--font-scale));
+  --font-size-4xl: calc(44px * var(--font-scale));
   --line-height-tight: 1.2;
   --line-height-snug: 1.35;
   --line-height-normal: 1.5;
@@ -476,4 +480,9 @@
     --color-bg-raised: #10191d;
     --color-bg-overlay: #142226;
   }
+}
+
+/* 密度：data-density 由配置项 ui.density 设到 <html> 上 */
+:root[data-density="compact"] {
+  --row-py: var(--space-1);
 }

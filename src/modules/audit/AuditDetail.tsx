@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ArrowDown, Link2, Link2Off, Scale } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime } from "../../i18n/format";
+
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
@@ -50,7 +50,7 @@ export function AuditDetail({ layer, seq, search }: { layer: "authz" | "exec"; s
 }
 
 function AuthzDetail({ record, records, search }: { record: DecisionRecord; records: readonly DecisionRecord[]; search: AuditSearch }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const [explain, setExplain] = useState(false);
   const request = useMemo(() => pairRequests(records).find((r) => r.intent?.seq === record.seq || r.result?.seq === record.seq), [records, record.seq]);
   const intent = request?.intent;
@@ -61,7 +61,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
         <p className="font-mono text-base text-fg">{record.op}</p>
         <div className="flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
           {request ? <ResultBadge result={requestResult(request)} /> : null}
-          <span className="font-mono">{formatDateTime(locale, record.ts, { seconds: true })}</span>
+          <span className="font-mono">{format.dateTime(record.ts, { seconds: true })}</span>
           <span>·</span>
           <span className="text-fg-secondary">{record.user || "—"}</span>
           <span>·</span>
@@ -133,14 +133,14 @@ function Phases({ intent, result, current, search }: { intent?: DecisionRecord; 
 }
 
 function ExecDetail({ record, records, search }: { record: ExecRecord; records: readonly ExecRecord[]; search: AuditSearch }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   return (
     <>
       <header className="flex flex-col gap-2">
         <p className="font-mono text-base text-fg">{record.op}</p>
         <div className="flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
           <ResultBadge result={record.decision === "deny" ? "denied" : record.outcome === "ok" ? "ok" : record.outcome ? "failed" : "pending"} />
-          <span className="font-mono">{formatDateTime(locale, record.ts, { seconds: true })}</span>
+          <span className="font-mono">{format.dateTime(record.ts, { seconds: true })}</span>
           <span>·</span>
           <span className="text-fg-secondary">{record.user || "—"}</span>
         </div>

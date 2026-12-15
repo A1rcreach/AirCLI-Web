@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import { useSetSetting, useSettingValue } from "../settings";
+import { createFormatter, type TimePrefs } from "./format";
 import { detectLocale, isLocale, translate, type Locale } from "./locale";
 import { I18nContext } from "./i18n-context";
 
@@ -7,6 +8,9 @@ import { I18nContext } from "./i18n-context";
 export function I18nProvider({ children, forced }: { children: ReactNode; forced?: Locale }) {
   const setting = String(useSettingValue("ui.locale", "auto"));
   const setSetting = useSetSetting();
+  const zone = String(useSettingValue("ui.time_zone", "local")) === "UTC" ? "UTC" : "local";
+  const style = String(useSettingValue("ui.time_format", "locale")) === "iso" ? "iso" : "locale";
+  const relative = useSettingValue("ui.time_relative", true);
   const locale: Locale = forced ?? (isLocale(setting) ? setting : detectLocale(globalThis.navigator?.languages ?? []));
 
   useLayoutEffect(() => {
@@ -16,10 +20,11 @@ export function I18nProvider({ children, forced }: { children: ReactNode; forced
   const value = useMemo(
     () => ({
       locale,
+      format: createFormatter(locale, { zone, style, relative } satisfies TimePrefs),
       setLocale: (next: Locale) => void setSetting("ui.locale", next).catch(() => undefined),
       t: (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(locale, key, vars),
     }),
-    [locale, setSetting],
+    [locale, zone, style, relative, setSetting],
   );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { Lock, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
-import { formatDateTime } from "../i18n/format";
+
 import { AppLink } from "../routing";
 import { ScrollRegion } from "../layout/ScrollRegion";
 import { Tooltip } from "../components/base/Tooltip";
@@ -113,7 +113,7 @@ function formatValue(value: SettingValue, desc: SettingDesc, format: SettingForm
 }
 
 function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: boolean; readOnly?: boolean }) {
-  const { t, locale } = useI18n();
+  const { t, locale, format } = useI18n();
   const resolved = useResolvedSetting(desc.key);
   const hints = useSettingHints();
   const store = useSettingsStore();
@@ -125,7 +125,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
   const hint = hints.get(desc.key);
   const fmt = (v: SettingValue) => formatValue(v, desc, hint?.format, locale, t);
   const policy = store.getState().snapshot?.policies[desc.key];
-  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: policy?.updatedBy ?? "", at: policy?.updatedAt ? formatDateTime(locale, policy.updatedAt) : "" }) : undefined;
+  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: policy?.updatedBy ?? "", at: policy?.updatedAt ? format.dateTime(policy.updatedAt) : "" }) : undefined;
   const disabled = Boolean(reason) || readOnly === true;
   const save = async (value: SettingValue) => {
     try {
@@ -156,7 +156,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
             {desc.security ? <Badge tone="warning">{locale === "zh-CN" ? "安全相关" : "Security"}</Badge> : null}
           </div>
           {text.help ? <p className="mt-0.5 text-xs text-fg-tertiary">{text.help}</p> : null}
-          <p className="mt-1 font-mono text-[11px] text-fg-disabled">
+          <p className="mt-1 font-mono text-2xs text-fg-disabled">
             {desc.key} · {t(`settings.origin.${resolved.origin}`)} · {t("settings.default", { value: fmt(desc.default) })}
           </p>
         </div>
@@ -251,7 +251,7 @@ function Control({ desc, hint, control, value, resolved, disabled, reason, label
         {(desc.values ?? []).map((v) => (
           <button key={v} type="button" aria-pressed={selected.has(v)} aria-disabled={disabled || undefined}
             onClick={() => { if (disabled) return; const next = new Set(selected); if (next.has(v)) next.delete(v); else next.add(v); onChange((desc.values ?? []).filter((x) => next.has(x))); }}
-            className={clsx("h-7 rounded-full border px-2.5 font-mono text-[11px] transition-colors", selected.has(v) ? "border-accent bg-accent-tint text-fg" : "border-line-subtle text-fg-tertiary hover:text-fg")}>
+            className={clsx("h-7 rounded-full border px-2.5 font-mono text-2xs transition-colors", selected.has(v) ? "border-accent bg-accent-tint text-fg" : "border-line-subtle text-fg-tertiary hover:text-fg")}>
             {label(v)}
           </button>
         ))}

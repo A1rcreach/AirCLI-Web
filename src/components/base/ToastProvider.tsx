@@ -2,6 +2,7 @@ import { Toast as T } from "radix-ui";
 import { CheckCircle2, AlertTriangle, XCircle, Info, Bell, X } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { useI18n } from "../../i18n/i18n-context";
+import { useSettingValue } from "../../settings";
 import { ToastContext, type ToastInput, type ToastTone } from "./toast-context";
 
 const icons: Record<ToastTone, ReactNode> = {
@@ -18,9 +19,10 @@ interface QueuedToast extends ToastInput {
 
 let nextId = 1;
 
-/** Toast：右下角堆叠，危险类不自动消失（durationMs 默认 5s，danger 为无限）。 */
+/** Toast：右下角堆叠，危险类不自动消失（durationMs 默认取配置项 ui.toast_duration_ms，danger 为无限）。 */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
+  const defaultMs = useSettingValue("ui.toast_duration_ms", 5000);
   const [toasts, setToasts] = useState<QueuedToast[]>([]);
   const notify = useCallback((toast: ToastInput) => setToasts((list) => [...list.slice(-3), { ...toast, id: nextId++ }]), []);
   const remove = (id: number) => setToasts((list) => list.filter((x) => x.id !== id));
@@ -34,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <T.Root
               key={toast.id}
-              duration={toast.durationMs ?? (tone === "danger" ? Infinity : 5000)}
+              duration={toast.durationMs ?? (tone === "danger" ? Infinity : defaultMs)}
               onOpenChange={(open) => {
                 if (!open) remove(toast.id);
               }}

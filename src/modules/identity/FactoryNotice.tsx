@@ -40,13 +40,13 @@ export function FactoryNotice({ placement }: { placement: "roles" | "inbox" }) {
       <div className="min-w-0 flex-1">
         <p className="type-label text-fg">{t("factory.title")}</p>
         <p className="mt-1 text-sm text-fg-secondary">{t("factory.body", { role: pending.role, version: pending.currentVersion })}</p>
-        <p className="mt-1 break-words font-mono text-[11px] text-fg-secondary">
+        <p className="mt-1 break-words font-mono text-2xs text-fg-secondary">
           {t("factory.added")} {pending.added.length ? pending.added.join(", ") : t("factory.none")}
         </p>
-        <p className="break-words font-mono text-[11px] text-fg-secondary">
+        <p className="break-words font-mono text-2xs text-fg-secondary">
           {t("factory.dropped")} {pending.dropped.length ? pending.dropped.join(", ") : t("factory.none")}
         </p>
-        <p className="mt-1 font-mono text-[11px] text-fg-tertiary">{pending.digest.slice(0, 12)}</p>
+        <p className="mt-1 font-mono text-2xs text-fg-tertiary">{pending.digest.slice(0, 12)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {placement === "inbox" ? (

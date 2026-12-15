@@ -109,7 +109,7 @@ export function ShowcasePage() {
                 <div className="h-20" style={{ background: `var(${v})` }} />
                 <div className="p-2.5">
                   <p className="type-label text-fg">{name}</p>
-                  <p className="font-mono text-[11px] text-fg-tertiary">{hex}</p>
+                  <p className="font-mono text-2xs text-fg-tertiary">{hex}</p>
                 </div>
               </div>
             ))}
@@ -141,7 +141,7 @@ export function ShowcasePage() {
             <div key={v} className="rounded-lg border border-line-subtle bg-surface p-2">
               <div className="h-12 rounded-md border border-line-subtle" style={{ background: `var(${v})` }} />
               <p className="mt-2 type-label text-fg">{name}</p>
-              <p className="truncate font-mono text-[10.5px] text-fg-tertiary">{v}</p>
+              <p className="truncate font-mono text-[calc(10.5px*var(--font-scale))] text-fg-tertiary">{v}</p>
             </div>
           ))}
         </div>
@@ -152,7 +152,7 @@ export function ShowcasePage() {
           <CardBody className="flex flex-col divide-y divide-line-subtle py-0">
             {typeRoles.map(([cls, meta, sample]) => (
               <div key={cls} className="grid grid-cols-1 items-baseline gap-1 py-3 compact:grid-cols-[200px_1fr]">
-                <span className="font-mono text-[11px] text-fg-tertiary">{meta}</span>
+                <span className="font-mono text-2xs text-fg-tertiary">{meta}</span>
                 <span className={`${cls} text-fg`}>{sample}</span>
               </div>
             ))}
@@ -165,7 +165,7 @@ export function ShowcasePage() {
           {[["surface", "bg-surface", "shadow-highlight"], ["raised", "bg-raised", "shadow-raised"], ["overlay", "bg-overlay", "shadow-floating"], ["glass", "material-glass", "shadow-overlay"]].map(([n, bg, sh]) => (
             <div key={n} className={`${bg} ${sh} flex h-28 flex-col justify-between rounded-lg border border-line-subtle p-3 transition-transform duration-slow ease-spring hover:-translate-y-1`}>
               <span className="type-label text-fg">{n}</span>
-              <span className="font-mono text-[11px] text-fg-tertiary">radius-lg · 12px</span>
+              <span className="font-mono text-2xs text-fg-tertiary">radius-lg · 12px</span>
             </div>
           ))}
         </div>

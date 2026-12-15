@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, formatDateTime, formatDuration, formatRelative } from "./format";
+import { createFormatter, daysUntil, formatDuration } from "./format";
+
+// 2026-12-15 13:20:05 UTC
+const TS = Date.UTC(2026, 11, 15, 13, 20, 5) / 1000;
 
 describe("时间格式", () => {
   it("相对时间取最大单位", () => {
-    expect(formatRelative("zh-CN", 1000 + 3 * 86400, 1000)).toBe("3天后");
-    expect(formatRelative("en", 1000 - 300, 1000)).toBe("5 minutes ago");
+    expect(createFormatter("zh-CN").relative(1000 + 3 * 86400, 1000)).toBe("3天后");
+    expect(createFormatter("en").relative(1000 - 300, 1000)).toBe("5 minutes ago");
   });
   it("剩余天数不足一天按一天", () => {
     expect(daysUntil(86400 * 2 - 1, 0)).toBe(2);
@@ -12,7 +15,22 @@ describe("时间格式", () => {
     expect(daysUntil(-86400 - 1, 0)).toBe(-1);
   });
   it("日期时间带年份", () => {
-    expect(formatDateTime("en", 0)).toMatch(/1970|1969/);
+    expect(createFormatter("en").dateTime(0)).toMatch(/1970|1969/);
+  });
+  it("时区 UTC：本地风格带 UTC 标记，不随机器时区变", () => {
+    const f = createFormatter("en", { zone: "UTC", style: "locale", relative: true });
+    expect(f.dateTime(TS, { seconds: true })).toBe("12/15/2026, 13:20:05 UTC");
+    expect(createFormatter("zh-CN", { zone: "UTC", style: "locale", relative: true }).dateTime(TS)).toBe("2026/12/15 13:20 UTC");
+  });
+  it("ISO 风格：UTC 以 Z 结尾，秒按需给出", () => {
+    const f = createFormatter("zh-CN", { zone: "UTC", style: "iso", relative: true });
+    expect(f.dateTime(TS, { seconds: true })).toBe("2026-12-15T13:20:05Z");
+    expect(f.dateTime(TS)).toBe("2026-12-15T13:20Z");
+  });
+  it("ISO 风格：本地时区带偏移", () => {
+    const text = createFormatter("en", { zone: "local", style: "iso", relative: true }).dateTime(TS, { seconds: true });
+    expect(text).toMatch(/^2026-12-1[56]T\d{2}:\d{2}:05[+-]\d{2}:\d{2}$/);
+    expect(new Date(text).getTime()).toBe(TS * 1000);
   });
   it("时长取能整除的最大单位", () => {
     expect(formatDuration("zh-CN", 43200)).toBe("12小时");

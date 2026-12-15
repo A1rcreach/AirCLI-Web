@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Trash2, UserCheck, UserX } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime, formatRelative } from "../../i18n/format";
+
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
@@ -19,7 +19,7 @@ import { accountState, type AccountSearch } from "./model";
 
 /** /identity/accounts/$user：账号详情。改角色、停用、删除都是高危写（确认档由后端给）；密码与 TOTP 只显示状态。 */
 export function AccountDetail({ name, search }: { name: string; search: AccountSearch }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useIdentitySource();
   const list = useListDetail(name);
   const now = useNow();
@@ -59,8 +59,8 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                   [t("identity.col.host"), a.host ? a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "") : t("identity.hostNone"), { mono: Boolean(a.host) }],
                   [t("identity.password"), a.password ? t("identity.password.set") : t("identity.password.unset")],
                   [t("identity.col.totp"), a.totp ? t("identity.totp.on") : t("identity.totp.off")],
-                  ...(a.lockedUntil > now ? [[t("identity.lockedUntil"), formatDateTime(locale, a.lockedUntil) + " · " + formatRelative(locale, a.lockedUntil, now)] as const] : []),
-                  [t("identity.col.created"), formatDateTime(locale, a.createdAt), { mono: true }],
+                  ...(a.lockedUntil > now ? [[t("identity.lockedUntil"), format.dateTime(a.lockedUntil) + " · " + format.relative(a.lockedUntil, now)] as const] : []),
+                  [t("identity.col.created"), format.dateTime(a.createdAt), { mono: true }],
                   ...(a.note ? [[t("identity.create.note"), a.note] as const] : []),
                 ]}
               />

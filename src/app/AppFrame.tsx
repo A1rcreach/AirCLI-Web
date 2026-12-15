@@ -1,6 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseBinding, useShortcut } from "../primitive/keyboard";
-import { useSettingValue } from "../settings";
+import { useSettingsState, useSettingValue } from "../settings";
 import { useCurrentRoute, useNavigation } from "../routing";
 import { describeCause, ModuleGate, useAccessState, useAccessStore } from "../access";
 import { useI18n } from "../i18n/i18n-context";
@@ -80,6 +80,22 @@ function GoToShortcuts() {
   return entries.map((e) => <GoToShortcut key={e} entry={e} />);
 }
 
+/** 侧栏和详情面板的默认状态来自 ui.sidebar_collapsed / ui.inspector_open：设置第一次可用时应用一次，之后用户在本次会话里的开合不再被覆盖；详情面板默认关闭，所以只在配置为打开时才去开它（不然会把刚由详情页打开的面板关掉）。 */
+function LayoutDefaults() {
+  const { status } = useSettingsState();
+  const collapsed = useSettingValue("ui.sidebar_collapsed", false);
+  const inspector = useSettingValue("ui.inspector_open", false);
+  const { setSidebarCollapsed, setInspectorOpen } = useShell();
+  const applied = useRef(false);
+  useEffect(() => {
+    if (applied.current || status === "empty") return;
+    applied.current = true;
+    setSidebarCollapsed(collapsed);
+    if (inspector) setInspectorOpen(true);
+  }, [status, collapsed, inspector, setSidebarCollapsed, setInspectorOpen]);
+  return null;
+}
+
 /** 外框布局（由 src/routing/routes/_shell.tsx 装配）：外框只渲染一次，页面切换只替换主区内容。 */
 export function AppFrame({ children }: { children: ReactNode }) {
   const { t } = useI18n();
@@ -87,7 +103,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const module = findModuleByPath(pathname);
   useSignedOutRedirect();
   return (
-    <AppShell sidebar={<Sidebar />} topbar={<Topbar notifications={<NotificationBell />} account={<AccountMenu />} />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /></>} skipLabel={t("shell.skipToContent")}>
+    <AppShell sidebar={<Sidebar />} topbar={<Topbar notifications={<NotificationBell />} account={<AccountMenu />} />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /><LayoutDefaults /></>} skipLabel={t("shell.skipToContent")}>
       {module ? (
         <ModuleGate requires={module.requires} title={t(module.titleKey)}>
           {children}

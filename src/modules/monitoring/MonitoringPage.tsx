@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime, formatRelative } from "../../i18n/format";
+
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -14,6 +14,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
+import { Time } from "../../components/composite/Time";
 import { useNavigation } from "../../routing";
 import { useMonitorSource } from "./monitor-source-context";
 import { FINDING_KINDS, ITEM_CATEGORIES, filterFindings, filterItems, modeText, type MonitorSearch } from "./model";
@@ -103,7 +104,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
 }
 
 function Summary({ items, findings, openOnly }: { items: { items: Record<ItemCategory, readonly MonitorItem[]>; lastScan: ScanInfo | null } | null; findings: readonly Finding[] | null; openOnly: boolean }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const now = useNow();
   const open = findings?.filter((f) => !f.resolvedAt) ?? [];
   const scan = items?.lastScan;
@@ -126,7 +127,7 @@ function Summary({ items, findings, openOnly }: { items: { items: Record<ItemCat
       <p className="flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
         {scan ? (
           <>
-            <span>{t("monitor.lastScan", { when: formatRelative(locale, scan.finishedAt || scan.startedAt, now), at: formatDateTime(locale, scan.startedAt) })}</span>
+            <span>{t("monitor.lastScan", { when: format.relative(scan.finishedAt || scan.startedAt, now), at: format.dateTime(scan.startedAt) })}</span>
             <span>·</span>
             <span>{t("monitor.scanStats", { entries: scan.entries, findings: scan.findings, mode: scan.mode })}</span>
             {scan.complete ? null : <Badge tone="warning">{t("monitor.scanIncomplete")}</Badge>}
@@ -142,7 +143,7 @@ function Summary({ items, findings, openOnly }: { items: { items: Record<ItemCat
 }
 
 function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: number }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const now = useNow();
   const known = (k: string) => (FINDING_KINDS as readonly string[]).includes(k);
   const columns: Column<Finding>[] = [
@@ -159,21 +160,22 @@ function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: numbe
       ),
     },
     { key: "declared", header: t("monitor.col.declared"), cell: (f) => (f.declared ? <Badge tone="neutral">{t("monitor.declared")}</Badge> : null) },
-    { key: "seen", header: t("monitor.col.seen"), cell: (f) => <span className="flex flex-col whitespace-nowrap text-xs"><span className="text-fg-secondary">{formatRelative(locale, f.lastSeen, now)}</span><span className="text-fg-tertiary">{t("monitor.firstSeen", { at: formatDateTime(locale, f.firstSeen) })}</span></span> },
-    { key: "state", header: t("identity.col.state"), cell: (f) => (f.resolvedAt ? <Badge tone="success">{t("monitor.resolved", { when: formatRelative(locale, f.resolvedAt, now) })}</Badge> : <Badge tone="neutral" dot live>{t("monitor.state.openOne")}</Badge>) },
+    { key: "seen", header: t("monitor.col.seen"), cell: (f) => <span className="flex flex-col whitespace-nowrap text-xs"><span className="text-fg-secondary">{format.relative(f.lastSeen, now)}</span><span className="text-fg-tertiary">{t("monitor.firstSeen", { at: format.dateTime(f.firstSeen) })}</span></span> },
+    { key: "state", header: t("identity.col.state"), cell: (f) => (f.resolvedAt ? <Badge tone="success">{t("monitor.resolved", { when: format.relative(f.resolvedAt, now) })}</Badge> : <Badge tone="neutral" dot live>{t("monitor.state.openOne")}</Badge>) },
   ];
   return <DataTable label={t("monitor.view.findings")} columns={columns} rows={rows} rowKey={(f) => String(f.id)} rowTone={(f) => (f.resolvedAt ? "muted" : undefined)} empty={total ? t("audit.emptyFiltered") : t("monitor.findings.empty")} />;
 }
 
 function ItemsTable({ rows }: { rows: readonly MonitorItem[] }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
+  const now = useNow();
   const columns: Column<MonitorItem>[] = [
     { key: "path", header: t("monitor.col.path"), cell: (i) => <span className="break-all font-mono text-xs text-fg">{i.path}</span> },
     { key: "kind", header: t("monitor.col.itemKind"), cell: (i) => <span className="text-xs text-fg-secondary">{i.kind || "—"}</span> },
     { key: "service", header: t("monitor.col.service"), cell: (i) => (i.service ? <span className="font-mono text-xs">{i.service}</span> : <span className="text-fg-tertiary">—</span>) },
     { key: "owner", header: t("monitor.col.owner"), cell: (i) => <span className="font-mono text-xs text-fg-secondary">{i.uid + ":" + i.gid}</span> },
     { key: "mode", header: t("monitor.col.mode"), cell: (i) => <span className="whitespace-nowrap font-mono text-xs text-fg-secondary">{modeText(i.mode, i.isDir)}</span> },
-    { key: "seen", header: t("monitor.col.lastSeen"), cell: (i) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{i.lastSeen ? formatDateTime(locale, i.lastSeen) : "—"}</span> },
+    { key: "seen", header: t("monitor.col.lastSeen"), cell: (i) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{i.lastSeen ? <Time ts={i.lastSeen} now={now} /> : "—"}</span> },
   ];
   return <DataTable label={t("monitor.view.items")} columns={columns} rows={rows} rowKey={(i) => i.path} empty={t("monitor.items.empty")} />;
 }

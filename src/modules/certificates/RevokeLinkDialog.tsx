@@ -6,14 +6,14 @@ import { Fields } from "../../components/composite/Fields";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime } from "../../i18n/format";
+
 import { useCertSource } from "./cert-source-context";
 import { REASON_ISSUE_KEY, revokeReasonIssue } from "./model";
 import type { LinkCert } from "./source";
 
 /** 吊销 CTL 链路的当前证书：理由必填；守护进程在同一步换发下一张，确认档（按住 / 点击）来自后端声明。父组件挂载它就是打开。 */
 export function RevokeLinkDialog({ cert, onClose, onDone }: { cert: LinkCert; onClose: () => void; onDone: () => void }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useCertSource();
   const run = useRunAction();
   const [reason, setReason] = useState("");
@@ -48,7 +48,7 @@ export function RevokeLinkDialog({ cert, onClose, onDone }: { cert: LinkCert; on
             items={[
               [t("cert.link.col.serial"), cert.serial, { mono: true }],
               [t("cert.fingerprint"), cert.fingerprint.replace(/(..)(?=.)/g, "$1:"), { mono: true }],
-              [t("cert.col.notAfter"), formatDateTime(locale, cert.notAfter), { mono: true }],
+              [t("cert.col.notAfter"), format.dateTime(cert.notAfter), { mono: true }],
             ]}
           />
           <TextField label={t("cert.revoke.reason")} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} description={t("cert.revoke.reasonHint")} />

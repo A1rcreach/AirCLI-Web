@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime } from "../../i18n/format";
+
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
@@ -11,6 +11,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
+import { Time } from "../../components/composite/Time";
 import { describeCause, useAvailability } from "../../access";
 import { useNavigation } from "../../routing";
 import { CreateAccountDialog } from "./CreateAccountDialog";
@@ -24,7 +25,7 @@ const ALL = "all";
 
 /** /identity/accounts：账号表（identity.account.list）；角色取并集，绑定的本机账号决定本机资源归属。 */
 export function AccountsView({ search, detail }: { search: AccountSearch; detail: ReactNode }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const source = useIdentitySource();
   const now = useNow();
   const { navigate } = useNavigation();
@@ -49,7 +50,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
     { key: "host", header: t("identity.col.host"), cell: (a) => (a.host ? <span className="font-mono text-xs text-fg-secondary">{a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "")}</span> : <span className="text-fg-tertiary">—</span>) },
     { key: "totp", header: t("identity.col.totp"), cell: (a) => (a.totp ? <Badge tone="success">{t("identity.totp.on")}</Badge> : <span className="text-xs text-fg-tertiary">{t("identity.totp.off")}</span>) },
     { key: "state", header: t("identity.col.state"), cell: (a) => <AccountStateBadge state={accountState(a, now)} /> },
-    { key: "created", header: t("identity.col.created"), cell: (a) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{formatDateTime(locale, a.createdAt)}</span> },
+    { key: "created", header: t("identity.col.created"), cell: (a) => <Time ts={a.createdAt} now={now} className="whitespace-nowrap font-mono text-xs text-fg-tertiary" /> },
   ];
 
   return (

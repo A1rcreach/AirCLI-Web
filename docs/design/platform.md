@@ -191,6 +191,8 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 
 前端不显示的键：目录里有、前端没有任何地方用得上的键不进 `SETTING_KEYS`，面板不显示它们，代码也不读它们。现在有 8 个：`ui.byte_unit`（前端不显示任何字节量）、`notify.toast_min_severity` 与 `notify.desktop`（通知只在窗口获得焦点和授权修订变化时刷新，没有推送，弹提示条和桌面通知都没有触发时机）、`service.*` 5 项（服务页还没有做）。对应的功能做出来时再把键加回 `SETTING_KEYS`，同时加上用处和测试。其余的键与后端 d01e929 的目录逐项一致，目录项的 `pattern`（list 项每个元素要整串匹配的正则）前端也按它做即时校验。
 
+界面偏好的落点（每个键只有一个读取处）：`ui.font_scale` 与 `ui.density` 由 `src/theme/AppearanceEffects.tsx` 设到 `<html>`——`--font-scale` 缩放全部字号令牌（`text-*` 工具类都映射到令牌，不再写 `text-[Npx]`），`data-density="compact"` 收紧表格行的上下内边距（`--row-py`）；`ui.time_zone`、`ui.time_format`、`ui.time_relative` 由 `I18nProvider` 读成 `useI18n().format`（`src/i18n/format.ts` 的 `Formatter`），页面不再自己调 `toLocaleString`；列表里的单个时间用 `<Time>`（相对时间，悬停是精确时间，关闭相对时间则直接给精确时间），详情与对话框里要精确值时用 `format.dateTime`，“多久之后 / 之前”的语句用 `format.relative`；`ui.toast_duration_ms` 由 `ToastProvider` 读（危险类仍不自动消失）；`ui.sidebar_collapsed` 与 `ui.inspector_open` 是外框的初始状态，设置第一次可用时应用一次（`AppFrame` 的 `LayoutDefaults`），之后本次会话里的开合不再被覆盖。
+
 system 作用范围（全系统一个值，只有管理员能改，经 `setting.system.set`，按住确认）：
 
 | 键 | 类型与取值 | 默认 | 类别 | 安全 | Public | 声明模块 |

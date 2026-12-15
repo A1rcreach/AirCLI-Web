@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { KeyRound, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { Locale } from "../../i18n/locale";
-import { formatDateTime, formatRelative } from "../../i18n/format";
+
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
+import { Time } from "../../components/composite/Time";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { ListDetailContext } from "../../components/composite/list-detail";
@@ -87,36 +87,37 @@ function RotateButtons({ onDone }: { onDone: () => void }) {
   );
 }
 
-const date = (locale: Locale, ts: number) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{formatDateTime(locale, ts)}</span>;
+const date = (ts: number, now: number) => <Time ts={ts} now={now} className="whitespace-nowrap font-mono text-xs text-fg-tertiary" />;
 
 function ClientsTable({ rows, selected, onOpen }: { rows: readonly OidcClient[]; selected: string | null; onOpen: (id: string) => void }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
+  const now = useNow();
   const columns: Column<OidcClient>[] = [
     { key: "id", header: t("identity.client.id"), cell: (c) => <span className="flex flex-col"><span className="font-mono text-sm font-medium text-fg">{c.id}</span>{c.note ? <span className="text-xs text-fg-tertiary">{c.note}</span> : null}</span> },
     { key: "type", header: t("identity.client.type"), cell: (c) => <Badge tone={c.public ? "info" : "neutral"}>{t(c.public ? "identity.client.public" : "identity.client.confidential")}</Badge> },
     { key: "alg", header: t("identity.client.alg"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.signAlg}</span> },
     { key: "account", header: t("identity.client.account"), cell: (c) => (c.account ? <span className="font-mono text-xs">{c.account}</span> : <span className="text-fg-tertiary">—</span>) },
     { key: "redirects", header: t("identity.client.redirects"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.redirectUris[0] ?? "—"}{c.redirectUris.length > 1 ? " +" + (c.redirectUris.length - 1) : ""}</span> },
-    { key: "created", header: t("identity.col.created"), cell: (c) => date(locale, c.createdAt) },
+    { key: "created", header: t("identity.col.created"), cell: (c) => date(c.createdAt, now) },
   ];
   return <DataTable label={t("identity.tokens.client")} columns={columns} rows={rows} rowKey={(c) => c.id} selectedKey={selected} onSelect={(c) => onOpen(c.id)} empty={t("identity.client.empty")} />;
 }
 
 function KeysTable({ rows, selected, onOpen }: { rows: readonly OidcKey[]; selected: string | null; onOpen: (id: string) => void }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const now = useNow();
   const columns: Column<OidcKey>[] = [
     { key: "id", header: t("identity.key.id"), cell: (k) => <span className="font-mono text-xs text-fg">{k.id}</span> },
     { key: "alg", header: t("identity.client.alg"), cell: (k) => <span className="font-mono text-xs text-fg-secondary">{k.alg}</span> },
-    { key: "state", header: t("identity.col.state"), cell: (k) => (k.current ? <Badge tone="success" dot>{t("identity.key.current")}</Badge> : <Badge tone="warning">{t("identity.key.retiring", { when: formatRelative(locale, k.retireAt, now) })}</Badge>) },
-    { key: "created", header: t("identity.col.created"), cell: (k) => date(locale, k.createdAt) },
+    { key: "state", header: t("identity.col.state"), cell: (k) => (k.current ? <Badge tone="success" dot>{t("identity.key.current")}</Badge> : <Badge tone="warning">{t("identity.key.retiring", { when: format.relative(k.retireAt, now) })}</Badge>) },
+    { key: "created", header: t("identity.col.created"), cell: (k) => date(k.createdAt, now) },
   ];
   const sorted = [...rows].sort((a, b) => a.alg.localeCompare(b.alg) || Number(b.current) - Number(a.current) || b.createdAt - a.createdAt);
   return <DataTable label={t("identity.tokens.key")} columns={columns} rows={sorted} rowKey={(k) => k.id} selectedKey={selected} onSelect={(k) => onOpen(k.id)} empty={t("identity.key.empty")} />;
 }
 
 function RemoteTable({ rows, selected, onOpen }: { rows: readonly RemoteCert[]; selected: string | null; onOpen: (id: string) => void }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const now = useNow();
   // 一个名字有多代证书，行键用序列号；详情地址用名字，高亮它当前（或最新）的那张
   const mine = rows.filter((c) => c.name === selected);
@@ -125,7 +126,7 @@ function RemoteTable({ rows, selected, onOpen }: { rows: readonly RemoteCert[]; 
     { key: "name", header: t("identity.remote.name"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{c.name}</span> },
     { key: "gen", header: t("identity.remote.generation"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.generation}</span> },
     { key: "serial", header: t("identity.remote.serial"), cell: (c) => <span className="font-mono text-xs text-fg-tertiary">{c.serial.slice(0, 16)}</span> },
-    { key: "until", header: t("cert.col.notAfter"), cell: (c) => <span className="flex flex-col"><span className="font-mono text-xs text-fg-secondary">{formatDateTime(locale, c.notAfter)}</span><span className="text-xs text-fg-tertiary">{formatRelative(locale, c.notAfter, now)}</span></span> },
+    { key: "until", header: t("cert.col.notAfter"), cell: (c) => <span className="flex flex-col"><span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span><span className="text-xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span></span> },
     { key: "state", header: t("identity.col.state"), cell: (c) => <RemoteState cert={c} now={now} /> },
   ];
   return <DataTable label={t("identity.tokens.remote")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={selectedSerial} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} onSelect={(c) => onOpen(c.name)} empty={t("identity.remote.empty")} />;

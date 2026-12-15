@@ -6,6 +6,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Tooltip } from "../../components/base/Tooltip";
 import { AppLink, useCurrentRoute } from "../../routing";
+import { useNow } from "../../primitive/time";
 import { useInbox } from "./inbox-context";
 import { NotificationRow } from "./NotificationRow";
 
@@ -14,6 +15,7 @@ const PREVIEW = 5;
 /** 顶栏通知入口：铃铛 + 未读数，弹层列出最近几条；与 /notifications 页共用同一个收件箱状态。 */
 export function NotificationBell() {
   const { t } = useI18n();
+  const now = useNow();
   const { state, store } = useInbox();
   const a = useAvailability("notify.list");
   const { pathname } = useCurrentRoute();
@@ -37,7 +39,7 @@ export function NotificationBell() {
         <Popover.Trigger aria-label={label} className="relative inline-flex size-8 items-center justify-center rounded-sm text-fg-tertiary transition-colors duration-fast hover:bg-hover hover:text-fg">
           <Bell aria-hidden className="size-4" />
           {state.unread > 0 ? (
-            <span aria-hidden className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-semibold leading-none text-fg-on-accent shadow-[0_0_10px_var(--color-accent-glow)]">
+            <span aria-hidden className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[calc(10px*var(--font-scale))] font-semibold leading-none text-fg-on-accent shadow-[0_0_10px_var(--color-accent-glow)]">
               {state.unread > 99 ? "99+" : state.unread}
             </span>
           ) : null}
@@ -54,7 +56,7 @@ export function NotificationBell() {
           <ul className="max-h-96 overflow-y-auto overscroll-contain p-1.5">
             {state.items.length === 0 ? <li className="px-3 py-8 text-center text-sm text-fg-tertiary">{t("inbox.empty")}</li> : null}
             {state.items.slice(0, PREVIEW).map((n) => (
-              <NotificationRow key={n.id} n={n} compact onRead={() => void store.read([n.id])} />
+              <NotificationRow key={n.id} n={n} now={now} compact onRead={() => void store.read([n.id])} />
             ))}
           </ul>
           <div className="border-t border-line-subtle px-4 py-2 text-right">

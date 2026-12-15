@@ -22,7 +22,7 @@ export function PluginFrame({ plugin, path = "index.html" }: { plugin: PluginSta
   const csp = contentSecurityPolicy(effective);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <p className="font-mono text-[11px] text-fg-tertiary">{t("plugins.effective", { sandbox })}</p>
+      <p className="font-mono text-2xs text-fg-tertiary">{t("plugins.effective", { sandbox })}</p>
       <iframe
         key={sandbox + csp}
         title={t("plugins.frame.title", { name: plugin.manifest.name })}

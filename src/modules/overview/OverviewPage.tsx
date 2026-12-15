@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, Boxes, Globe, ShieldCheck, ScrollText, ServerCog } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatRelative } from "../../i18n/format";
+
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
 import { Skeleton } from "../../components/base/Skeleton";
@@ -136,7 +136,7 @@ function HealthTile() {
 }
 
 function CertTile() {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useCertSource();
   const now = useNow();
   const certs = useResource((signal) => source.list(signal), [source]);
@@ -152,7 +152,7 @@ function CertTile() {
               <Metric value={soon.length} tone={soon.length ? "text-state-info" : undefined} label={t("cert.stat.d30")} />
               <Metric value={urgent} tone={urgent ? "text-state-danger" : undefined} label={t("cert.stat.d7")} />
             </div>
-            <p className="truncate text-xs text-fg-tertiary">{next ? t("overview.cert.next", { name: next.name, when: formatRelative(locale, next.notAfter, now) }) : t("overview.cert.allGood", { n: all.length })}</p>
+            <p className="truncate text-xs text-fg-tertiary">{next ? t("overview.cert.next", { name: next.name, when: format.relative(next.notAfter, now) }) : t("overview.cert.allGood", { n: all.length })}</p>
           </div>
         );
       }}
@@ -183,7 +183,7 @@ function MonitorTile() {
 }
 
 function GatewayTile() {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useGatewaySource();
   const now = useNow(STATUS_POLL_MS);
   const status = useResource((signal) => source.status(signal), [source]);
@@ -201,7 +201,7 @@ function GatewayTile() {
             </div>
             <p className="truncate text-xs text-fg-tertiary">
               {s.phase === "backoff" && s.retryAt
-                ? t("sites.backoffAt", { when: formatRelative(locale, s.retryAt, now) })
+                ? t("sites.backoffAt", { when: format.relative(s.retryAt, now) })
                 : s.sandbox
                   ? t("overview.gateway.line", { sandbox: sandboxText(s.sandbox), n: s.sites })
                   : t("sites.sandbox.noneHint")}
@@ -233,7 +233,7 @@ function InboxTile() {
 }
 
 function RecentAudit() {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useAuditSource();
   const now = useNow();
   const records = useResource((signal) => source.authz(100, signal), [source]);
@@ -247,7 +247,7 @@ function RecentAudit() {
             {rows.map((r) => (
               <li key={r.key}>
                 <AppLink to="/audit/$layer/$seq" params={{ layer: "authz", seq: String(r.head.seq) }} className="flex items-center gap-3 rounded-sm px-1 py-2 hover:bg-hover">
-                  <span className="w-20 shrink-0 text-xs text-fg-tertiary">{formatRelative(locale, r.head.ts, now)}</span>
+                  <span className="w-20 shrink-0 text-xs text-fg-tertiary">{format.relative(r.head.ts, now)}</span>
                   <span className="w-20 shrink-0 truncate text-sm text-fg">{r.head.user || "—"}</span>
                   <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-secondary">{r.head.op}</span>
                   <ResultBadge result={requestResult(r)} />

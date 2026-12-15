@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { History, RotateCcw } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime } from "../../i18n/format";
+
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
@@ -67,7 +67,7 @@ export function RoleDetail({ name, search }: { name: string; search: RoleSearch 
 }
 
 function VersionedRole({ current, history, search, setSearch, onChanged }: { current: RoleVersion; history: readonly RoleVersion[]; search: RoleSearch; setSearch: (p: Partial<RoleSearch>) => void; onChanged: () => void }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useIdentitySource();
   const run = useRunAction();
   const viewed = history.find((v) => v.version === search.version) ?? current;
@@ -96,13 +96,13 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
             )
           ) : null}
         </div>
-        <p className="text-xs text-fg-tertiary">{t("identity.version.by", { by: current.createdBy, at: formatDateTime(locale, current.createdAt) })}</p>
+        <p className="text-xs text-fg-tertiary">{t("identity.version.by", { by: current.createdBy, at: format.dateTime(current.createdAt) })}</p>
       </header>
       <Fields
         items={[
           [t("identity.digest"), <HashText key="d" value={current.digest} size={16} />],
           ...(current.factoryDigest ? [[t("identity.factoryDigest"), <HashText key="f" value={current.factoryDigest} size={16} />] as const] : []),
-          ...(factory ? [[t("identity.factory.baseline"), "v" + factory.baseline.version + " · " + formatDateTime(locale, factory.baseline.createdAt)] as const] : []),
+          ...(factory ? [[t("identity.factory.baseline"), "v" + factory.baseline.version + " · " + format.dateTime(factory.baseline.createdAt)] as const] : []),
         ]}
       />
       {factory?.templateChanged ? <p className="rounded-md bg-state-warning-soft px-3 py-2 text-xs text-state-warning">{t("identity.factory.newTemplateHint")}</p> : null}
@@ -118,7 +118,7 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
               {t("identity.diff.summary", { from: "v" + against.version, to: "v" + viewed.version, added: diff.added.length, removed: diff.removed.length })}
             </p>
             {diff.opsAdded.length || diff.opsRemoved.length ? (
-              <p className="flex flex-wrap gap-x-2 font-mono text-[11px] leading-5">
+              <p className="flex flex-wrap gap-x-2 font-mono text-2xs leading-5">
                 {diff.opsAdded.map((o) => <span key={"+" + o} className="text-state-success">+{o}</span>)}
                 {diff.opsRemoved.map((o) => <span key={"-" + o} className="text-state-danger">−{o}</span>)}
               </p>
@@ -164,8 +164,8 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
               >
                 <span className="w-9 font-mono text-xs text-fg">v{v.version}</span>
                 <VersionSourceBadge source={v.source} />
-                <span className="min-w-0 flex-1 truncate text-xs text-fg-tertiary">{v.createdBy + " · " + formatDateTime(locale, v.createdAt)}</span>
-                <span className="font-mono text-[11px] text-fg-tertiary">{t("identity.rulesCount", { n: v.rules.length })}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-fg-tertiary">{v.createdBy + " · " + format.dateTime(v.createdAt)}</span>
+                <span className="font-mono text-2xs text-fg-tertiary">{t("identity.rulesCount", { n: v.rules.length })}</span>
               </AppLink>
             </li>
           ))}

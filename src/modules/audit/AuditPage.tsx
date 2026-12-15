@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime } from "../../i18n/format";
+
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
@@ -30,7 +30,7 @@ const ALL = "all";
  * 后端只给“最近 N 条”，所以窗口大小也在地址里（?limit），过滤全部在本页做。
  */
 export function AuditPage({ search, detail }: { search: AuditSearch; detail: ReactNode }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useAuditSource();
   const { navigate } = useNavigation();
   const layer = search.layer ?? "authz";
@@ -61,7 +61,7 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
   };
 
   const title = t("module.audit");
-  const time = (ts: number) => <span className="whitespace-nowrap font-mono text-xs text-fg-secondary">{formatDateTime(locale, ts, { seconds: true })}</span>;
+  const time = (ts: number) => <span className="whitespace-nowrap font-mono text-xs text-fg-secondary">{format.dateTime(ts, { seconds: true })}</span>;
   const authzColumns: Column<AuditRequest>[] = [
     { key: "time", header: t("audit.col.time"), cell: (r) => time(r.head.ts), className: "w-44" },
     { key: "user", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.head.user || "—"}</span> },

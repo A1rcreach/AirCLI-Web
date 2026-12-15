@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ThemeProvider } from "../theme/ThemeProvider";
+import { AppearanceEffects } from "../theme/AppearanceEffects";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { AccessProvider } from "../access";
 import { FactoryNoticeProvider } from "../modules/identity/FactoryNotice";
@@ -53,6 +54,7 @@ export function AppProviders({ children, sources, theme, locale, storage }: { ch
   return (
     <SettingsProvider source={s.settings} hints={SETTING_HINTS} storage={storage}>
       <ThemeProvider forced={theme}>
+        <AppearanceEffects />
         <I18nProvider forced={locale}>
           <SessionContext.Provider value={s.session}>
             <AccessProvider store={s.access}>

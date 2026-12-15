@@ -48,7 +48,7 @@ export function PluginsPage({ source, search }: { source: PluginSource; search: 
                     <span className="flex items-center gap-2 text-sm font-medium text-fg">
                       <Puzzle aria-hidden className="size-4 text-accent-fg" />
                       {p.manifest.name}
-                      <span className="font-mono text-[11px] text-fg-tertiary">{p.manifest.version}</span>
+                      <span className="font-mono text-2xs text-fg-tertiary">{p.manifest.version}</span>
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={p.state === "enabled" ? "success" : "warning"} dot>{t(`plugins.state.${p.state}`)}</Badge>

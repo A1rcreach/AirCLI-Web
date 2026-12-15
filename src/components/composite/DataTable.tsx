@@ -30,7 +30,7 @@ export function DataTable<R>({ label, columns, rows, rowKey, onSelect, selectedK
         <thead className="sticky top-0 z-10 bg-surface">
           <tr className="border-b border-line-subtle text-left">
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={clsx("whitespace-nowrap px-3 py-2 text-xs font-medium text-fg-tertiary", c.className)}>
+              <th key={c.key} scope="col" className={clsx("whitespace-nowrap px-3 py-(--row-py) text-xs font-medium text-fg-tertiary", c.className)}>
                 {c.header}
               </th>
             ))}
@@ -64,7 +64,7 @@ export function DataTable<R>({ label, columns, rows, rowKey, onSelect, selectedK
                 )}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={clsx("px-3 py-2 align-middle", c.className)}>
+                  <td key={c.key} className={clsx("px-3 py-(--row-py) align-middle", c.className)}>
                     {c.cell(row)}
                   </td>
                 ))}

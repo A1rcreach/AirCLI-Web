@@ -23,7 +23,7 @@ export function Sidebar() {
         {compact ? null : (
           <span className="flex items-baseline gap-2">
             <BrandMark variant="wordmark" size={30} label={t("app.name")} className="-ml-3 -mr-4" />
-            <span className="font-mono text-[11px] text-fg-tertiary">{t("app.product")}</span>
+            <span className="font-mono text-2xs text-fg-tertiary">{t("app.product")}</span>
           </span>
         )}
       </div>

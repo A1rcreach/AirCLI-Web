@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { formatDateTime, formatRelative } from "../../i18n/format";
+
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
@@ -18,7 +18,7 @@ import { chainLength, type CertSearch } from "./model";
 
 /** /certificates/$name：证书详情（cert.show），进详情面板。删除是高危写（cert.delete，确认档由后端给）。 */
 export function CertificateDetail({ name, search }: { name: string; search: CertSearch }) {
-  const { t, locale } = useI18n();
+  const { t, format } = useI18n();
   const source = useCertSource();
   const page = useListDetail(name);
   const now = useNow();
@@ -49,8 +49,8 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
               items={[
                 [t("cert.col.domains"), <ul key="d" className="flex flex-col gap-0.5 font-mono text-xs">{c.domains.map((d) => <li key={d}>{d}</li>)}</ul>],
                 [t("cert.col.issuer"), c.issuer],
-                [t("cert.notBefore"), formatDateTime(locale, c.notBefore), { mono: true }],
-                [t("cert.col.notAfter"), formatDateTime(locale, c.notAfter) + " · " + formatRelative(locale, c.notAfter, now), { mono: true }],
+                [t("cert.notBefore"), format.dateTime(c.notBefore), { mono: true }],
+                [t("cert.col.notAfter"), format.dateTime(c.notAfter) + " · " + format.relative(c.notAfter, now), { mono: true }],
                 [t("cert.fingerprint"), c.fingerprint.replace(/(..)(?=.)/g, "$1:"), { mono: true }],
                 [t("cert.chain"), t("cert.chainCount", { n: chainLength(c.chain) })],
               ]}
@@ -68,7 +68,7 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
                     {copied ? t("common.copied") : t("common.copy")}
                   </Button>
                 </div>
-                <pre className="max-h-56 overflow-auto rounded-md bg-inset p-3 font-mono text-[11px] leading-4 text-fg-secondary">{c.chain}</pre>
+                <pre className="max-h-56 overflow-auto rounded-md bg-inset p-3 font-mono text-2xs leading-4 text-fg-secondary">{c.chain}</pre>
               </section>
             ) : null}
             <AppLink to="/audit" search={{ q: name }} className="text-sm text-accent-fg hover:underline">

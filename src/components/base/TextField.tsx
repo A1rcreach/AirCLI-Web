@@ -29,7 +29,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           id={id}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={describedBy(id, error, description)}
-          className={clsx("h-full min-w-0 flex-1 bg-transparent outline-none focus-visible:shadow-none placeholder:text-fg-tertiary disabled:cursor-not-allowed", mono && "font-mono text-[12.5px]")}
+          className={clsx("h-full min-w-0 flex-1 bg-transparent outline-none focus-visible:shadow-none placeholder:text-fg-tertiary disabled:cursor-not-allowed", mono && "font-mono text-[calc(12.5px*var(--font-scale))]")}
           {...rest}
         />
         {trailing ? <span className="text-fg-tertiary">{trailing}</span> : null}

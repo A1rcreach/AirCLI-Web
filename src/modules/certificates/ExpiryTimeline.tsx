@@ -31,7 +31,7 @@ export function ExpiryTimeline({ certs, now }: { certs: readonly SiteCert[]; now
           <div className="absolute inset-y-0 bg-[linear-gradient(90deg,var(--brand-contrail),transparent)] opacity-30" style={{ left: pct(30) + "%", right: 0 }} />
         </div>
         {[0, 7, 14, 30, 60, 90].map((d) => (
-          <span key={d} aria-hidden className="absolute top-9 -translate-x-1/2 font-mono text-[10px] text-fg-tertiary" style={{ left: pct(d) + "%" }}>
+          <span key={d} aria-hidden className="absolute top-9 -translate-x-1/2 font-mono text-[calc(10px*var(--font-scale))] text-fg-tertiary" style={{ left: pct(d) + "%" }}>
             {d === 0 ? t("cert.today") : d + "d"}
           </span>
         ))}
@@ -41,7 +41,7 @@ export function ExpiryTimeline({ certs, now }: { certs: readonly SiteCert[]; now
             return (
               <li key={c.name} className="absolute top-0 -translate-x-1/2" style={{ left: pct(pos(c)) + "%" }}>
                 <AppLink to="/certificates/$name" params={{ name: c.name }} className="group flex flex-col items-center">
-                  <span className={clsx("mb-1 whitespace-nowrap rounded-sm px-1 font-mono text-[10px] leading-4 text-fg-secondary group-hover:text-fg", i % 2 ? "-translate-y-4" : "")}>{c.name}</span>
+                  <span className={clsx("mb-1 whitespace-nowrap rounded-sm px-1 font-mono text-[calc(10px*var(--font-scale))] leading-4 text-fg-secondary group-hover:text-fg", i % 2 ? "-translate-y-4" : "")}>{c.name}</span>
                   <span
                     className={clsx(
                       "size-3 rounded-full border-2 border-page shadow-[0_0_0_1px_var(--color-border-default)] transition-transform group-hover:scale-125",
