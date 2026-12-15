@@ -98,7 +98,7 @@ src/routing/
 
 ## 6. 配置注册表与设置面板
 
-现状：后端 C-1（044f1de）已交付 `setting.*` 整组（目录、读、个人写、system 值、管理员策略）、`system.config.show` 与出厂模板提示（`policy.factory.*`）；设置面板的唯一数据来源是 `setting.*`，旧的 `system.settings.show/set` 已删除，前端没有第二套。后端目录现有 31 项（user 26 项：ui 14、notify 2、service 5、audit 2、cert / identity / gateway 各 1 个列表；system 5 项：identity 3、reconcile 1、cert 1）；前端已按决定做好、但后端目录里还没有的键见 6.6 的“等后端声明”。
+现状：后端 C-1（044f1de）已交付 `setting.*` 整组（目录、读、自助操作、system 值、管理员策略）、`system.config.show` 与出厂模板提示（`policy.factory.*`）；设置面板的唯一数据来源是 `setting.*`，旧的 `system.settings.show/set` 已删除，前端没有第二套。后端目录现有 31 项（user 26 项：ui 14、notify 2、service 5、audit 2、cert / identity / gateway 各 1 个列表；system 5 项：identity 3、reconcile 1、cert 1）；前端已按决定做好、但后端目录里还没有的键见 6.6 的“等后端声明”。
 
 定稿见服务抽象计划 §5.6.2“前端配置注册表与用户设置”，调研与逐项理由见 aircli-notes/research-frontend-settings.md。采用“注册加聚合”：配置项只在后端声明，前端模块只登记展示提示，配置面板只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识具体模块。增删模块不改面板。
 
@@ -133,8 +133,8 @@ src/routing/
 | --- | --- | --- | --- | --- |
 | setting.catalog | self | 读 | none | {digest?} → {digest, unchanged, items?, categories?} |
 | setting.show | self | 读 | none | {} → {account, catalog_digest, revision, values, policies, effective, system_effective} |
-| setting.set | self | 个人写 | none | {key, value} → {revision, effective}；只接受 user 项，被锁或低于下限 → AIR-INVALID；没有账号的调用者（本机 root）→ AIR-INVALID |
-| setting.reset | self | 个人写 | none | {keys[]}（空 = 全部）→ {revision, effective} |
+| setting.set | self | 自助操作 | none | {key, value} → {revision, effective}；只接受 user 项，被锁或低于下限 → AIR-INVALID；没有账号的调用者（本机 root）→ AIR-INVALID |
+| setting.reset | self | 自助操作 | none | {keys[]}（空 = 全部）→ {revision, effective} |
 | setting.system.show | admin-only | 读 | none | {items:[{key, current, default, updated_by?, updated_at?}]}；范围与文案取自目录 |
 | setting.system.set | admin-only | 写 | hold | {key, value} → 该项的 {key, current, default, updated_by, updated_at} |
 | setting.policy.set | admin-only | 写 | hold | {key, lock?, floor?} → {key, lock?, floor?, updated_by, updated_at}；只对 lockable / floor 的项 |
@@ -142,7 +142,7 @@ src/routing/
 | system.config.show | admin-only | 读 | none | {daemon, ctl, links}：daemon 与 CTL 的配置文件设置、链路证书代次，不含密钥材料 |
 
 - C-1 删除了 `system.settings.set` 与 CLI 的 `airctl system settings`；`system.settings.show` 改名为 `system.config.show`（去掉可修改部分）。全部 `setting.*` 调用都进 CTL 审计。
-- 个人写（Personal）：后端 `module.Effect` 增加第三个值 Personal，表示只改调用者自己的界面设置或阅读状态：不需要确认档，不受只读模式影响，照常授权与审计。`notify.read` / `notify.unread` / `notify.read_all` 同批改为 Personal。所以改主题、标已读都不弹确认气泡，只读模式下也能改。
+- 自助操作（self_service）：后端 `module.Effect` 增加第三个值，表示只改调用者自己的界面设置或阅读状态：不需要确认档，不受只读模式影响，照常授权与审计。`notify.read` / `notify.unread` / `notify.read_all` 同批改为自助操作。所以改主题、标已读都不弹确认气泡，只读模式下也能改。
 
 ### 6.5 按住确认时长（ui.confirm_hold_ms）
 

@@ -7,7 +7,7 @@ import { NotificationBell } from "./NotificationBell";
 import { NotificationsPage } from "./NotificationsPage";
 import { createTestNotificationSource, notification } from "./testing";
 
-const ops = { "notify.list": verdict(true), "notify.read": verdict(true, "personal"), "notify.read_all": verdict(true, "personal") };
+const ops = { "notify.list": verdict(true), "notify.read": verdict(true, "self_service"), "notify.read_all": verdict(true, "self_service") };
 
 describe("通知入口与收件箱共用一份状态", () => {
   it("铃铛显示未读数；在页面上全部标为已读后铃铛同步清零", async () => {

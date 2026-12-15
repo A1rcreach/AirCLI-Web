@@ -34,12 +34,12 @@
 
 | 档位 | 用于 | 交互 | 组件 |
 | --- | --- | --- | --- |
-| none | 只读操作、可撤销的界面状态、个人写 | 直接执行 | Button |
+| none | 只读操作、可撤销的界面状态、自助操作 | 直接执行 | Button |
 | click | 重启服务、保存站点等普通写 | 点一下 → 确认气泡（问题 + 后果说明 + 取消 / 确认） | ConfirmButton |
 | hold | 卸载收编、删除账号、吊销证书、轮换密钥、重置默认角色 | 按用户的 `ui.confirm_method`：hold 为按住 `ui.confirm_hold_ms`（默认 1.2 秒，800–3000 毫秒，管理员可设下限或锁定）进度条走满才执行，中途松开取消，键盘按住空格或回车；type 为输入操作名后确认 | HoldToConfirmButton / TypeToConfirmButton |
 
 - 业务页只写 `<ActionButton op=… resource=…>`，权限、原因、确认档自动串好。
-- 个人写（setting.set、setting.reset、notify.read*）没有确认档，也不受只读模式影响（platform.md 第 6.4 节）。
+- 自助操作（setting.set、setting.reset、notify.read*）没有确认档，也不受只读模式影响（platform.md 第 6.4 节）。
 - CLI 不套用这套机制，统一 Y/N。
 
 ## 5. 只读模式

@@ -18,7 +18,7 @@ import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore
 
 /**
  * 配置面板：只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识任何业务模块。
- * user 项立即保存（个人写，不弹确认）；system 项按住应用。
+ * user 项立即保存（自助操作，不弹确认）；system 项按住应用。
  */
 export function SettingsPanel({ category, scope }: { category: string; scope: SettingScope }) {
   const { t, locale } = useI18n();

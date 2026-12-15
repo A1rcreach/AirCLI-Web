@@ -64,7 +64,7 @@ export class SettingsStore {
     return resolveSetting(desc, { user: s?.values[key], system: s?.systemValues[key], policy: s?.policies[key] });
   }
 
-  /** user 项走 setting.set（个人写），system 项走 setting.system.set。乐观更新，失败回滚并把错误交给调用方显示。 */
+  /** user 项走 setting.set（自助操作），system 项走 setting.system.set。乐观更新，失败回滚并把错误交给调用方显示。 */
   async set(key: SettingKey, value: SettingValue): Promise<void> {
     const desc = this.desc(key);
     const before = this.state;
