@@ -137,6 +137,24 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
+  const { context, page } = await open(prodBase, "/monitoring", theme);
+  await page.getByRole("table").waitFor();
+  if (theme === "dark") {
+    await page.getByLabel("服务名").fill("web");
+    await page.getByRole("button", { name: "检查", exact: true }).click();
+    await page.getByText("mode 0777", { exact: true }).scrollIntoViewIfNeeded();
+  }
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: outDir + "/monitoring-" + theme + ".png" });
+  await context.close();
+}
+{
+  const { context, page } = await open(prodBase, "/monitoring?view=items&category=unregistered", "dark");
+  await page.getByRole("table").waitFor();
+  await page.screenshot({ path: outDir + "/monitoring-items-dark.png" });
+  await context.close();
+}
+for (const theme of ["dark", "light", "glass"]) {
   const { context, page } = await open(prodBase, "/identity/accounts", theme, { admin: true });
   await page.getByRole("table").waitFor();
   await page.screenshot({ path: outDir + "/identity-accounts-" + theme + ".png" });

@@ -9,6 +9,7 @@ import { SessionContext } from "../session";
 import { AuditSourceContext } from "../modules/audit/audit-source-context";
 import { CertSourceContext } from "../modules/certificates/cert-source-context";
 import { IdentitySourceContext } from "../modules/identity/identity-source-context";
+import { MonitorSourceContext } from "../modules/monitoring/monitor-source-context";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { ShortcutProvider } from "../primitive/keyboard";
@@ -28,7 +29,9 @@ function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) 
     <PluginSourceContext.Provider value={s.plugins}>
       <AuditSourceContext.Provider value={s.audit}>
         <CertSourceContext.Provider value={s.certs}>
-          <IdentitySourceContext.Provider value={s.identity}>{children}</IdentitySourceContext.Provider>
+          <IdentitySourceContext.Provider value={s.identity}>
+            <MonitorSourceContext.Provider value={s.monitor}>{children}</MonitorSourceContext.Provider>
+          </IdentitySourceContext.Provider>
         </CertSourceContext.Provider>
       </AuditSourceContext.Provider>
     </PluginSourceContext.Provider>

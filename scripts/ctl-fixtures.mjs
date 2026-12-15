@@ -147,6 +147,38 @@ const IDENTITY = (() => {
   };
 })();
 
+// 监控夹具：后端时间是毫秒
+const MONITOR = (() => {
+  const now = Date.now();
+  const min = 60_000;
+  const item = (path, name, kind, category, service, uid, mode, is_dir = true) => ({ path, name, kind, category, service, uid, gid: uid, mode, is_dir, first_seen: now - 40 * 1440 * min, last_seen: now - 12 * min });
+  const f = (id, kind, subject, detail, severity, ageMin, extra = {}) => ({ id, kind, subject, detail, severity, declared: false, first_seen: now - ageMin * min, last_seen: now - 12 * min, resolved_at: 0, ...extra });
+  return {
+    items: {
+      registered: [
+        item("/srv/airctl/services/web", "web", "systemd", "registered", "web", 1001, 0o755),
+        item("/srv/airctl/services/web/uploads", "uploads", "systemd", "registered", "web", 1001, 0o777),
+        item("/srv/airctl/services/api", "api", "docker", "registered", "api", 1002, 0o750),
+        item("/srv/airctl/services/api/data", "data", "docker", "registered", "api", 0, 0o700),
+        item("/srv/airctl/services/grafana", "grafana", "docker", "registered", "grafana", 472, 0o755),
+        item("/srv/airctl/services/backup", "backup", "systemd", "registered", "backup", 1003, 0o750),
+        item("/srv/airctl/services/backup/backup.timer", "backup.timer", "systemd", "registered", "backup", 0, 0o644, false),
+      ],
+      unregistered: [item("/srv/airctl/services/old-blog", "old-blog", "", "unregistered", "", 1000, 0o755), item("/srv/airctl/services/tmp-test.sh", "tmp-test.sh", "", "unregistered", "", 1000, 0o775, false)],
+      system: [item("/srv/airctl", "airctl", "", "system", "", 0, 0o755), item("/srv/airctl/state", "state", "", "system", "", 0, 0o700)],
+    },
+    last_scan: { mode: "full", started_at: now - 14 * min, finished_at: now - 14 * min + 3200, complete: true, entries: 1284, findings: 5 },
+    findings: [
+      f(11, "world_writable", "/srv/airctl/services/web/uploads", "mode 0777: anyone on the host can write here", "warn", 3 * 1440),
+      f(12, "owner_mismatch", "/srv/airctl/services/api/data", "owned by uid 0, service runs as uid 1002", "warn", 260),
+      f(13, "unregistered", "/srv/airctl/services/old-blog", "no registered service claims this entry", "warn", 9 * 1440),
+      f(14, "external_dep", "/opt/shared/fonts", "grafana reads a path outside the managed root", "info", 20 * 1440, { declared: true }),
+      f(15, "symlink_escape", "/srv/airctl/services/web/current", "symlink points to /home/li/build", "warn", 50),
+      f(16, "path_missing", "/srv/airctl/services/backup/archive", "declared path does not exist", "info", 5 * 1440, { resolved_at: now - 2 * 1440 * min }),
+    ],
+  };
+})();
+
 export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
   const values = { "ui.theme": theme, "ui.shortcuts_go_to": ["g s=services", "g n=notifications"] };
   let revision = 1;
@@ -173,7 +205,7 @@ export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
             }
           : { "identity.account.list": deny("class-admin-only") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
-        "monitor.items": allow(), "plugin.list": allow(), "system.config.show": allow(),
+        "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "click"), "monitor.check": allow(), "plugin.list": allow(), "system.config.show": allow(),
         "policy.factory.show": allow(), "policy.factory.dismiss": allow("write"),
         "setting.system.set": deny("class-admin-only", "write"),
       },
@@ -183,6 +215,10 @@ export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
     "audit.exec.list": (p) => AUDIT.exec.slice(-(p.limit || 100)),
     "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, message: "chain intact" }),
     "audit.exec.verify": () => ({ records: AUDIT.exec.length, ok: true, head: AUDIT.exec.at(-1).hash, message: "chain intact" }),
+    "monitor.items": () => ({ ...MONITOR.items, last_scan: MONITOR.last_scan }),
+    "monitor.findings": (p) => ({ findings: MONITOR.findings.filter((f) => !p.open || !f.resolved_at) }),
+    "monitor.scan": () => MONITOR.last_scan,
+    "monitor.check": (p) => ({ service: p.name, status: "warn", checks: [{ name: "unit", status: "pass", detail: "active (running) for 10s" }, { name: "port 3000", status: "pass", detail: "listening" }, { name: "path uploads", status: "warn", detail: "mode 0777" }] }),
     "identity.account.list": () => IDENTITY.accounts,
     "policy.show": () => ({ roles: IDENTITY.roles }),
     "policy.role.show": (p) => {
