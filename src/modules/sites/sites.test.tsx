@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
+import { createTestSettingSource } from "../../settings/testing";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestCertSource, siteCert } from "../certificates/testing";
 import { draftIssue, draftOf, filterSites, parseHosts, parseSiteSearch, phaseOf, sandboxAbi } from "./model";
@@ -152,5 +153,14 @@ describe("网关与站点页", () => {
     await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), accessSource: createTestFactSource({ ops: { "gateway.status": verdict(true), "gateway.site.set": verdict(false, "write", "none", "class-admin-only"), "gateway.apply": verdict(false, "write", "none", "class-admin-only") } }) });
     expect((await screen.findByRole("button", { name: /^新建站点/ })).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("button", { name: /^应用到网关/ }).getAttribute("aria-disabled")).toBe("true");
+  });
+});
+
+describe("站点表的列", () => {
+  it("按 gateway.columns 的选择和顺序显示", async () => {
+    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), settingSource: createTestSettingSource({ values: { "gateway.columns": ["upstream", "name"] } }) });
+    const table = await screen.findByRole("table", { name: "站点列表" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["上游", "站点"]);
+    expect(within(table).getByText("/grafana → 127.0.0.1:3000")).toBeTruthy();
   });
 });

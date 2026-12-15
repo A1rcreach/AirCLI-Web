@@ -34,6 +34,9 @@ const MINOR = [
 ];
 // 列配置：取值是列 id，文案按取值下发
 const COLUMNS = [
+  ["cert.columns", "证书表的列", "Certificate columns", { name: ["名字", "Name"], kind: ["类型", "Kind"], domains: ["域名", "Domains"], issuer: ["签发者", "Issuer"], not_after: ["到期时间", "Expires"], source: ["来源", "Source"] }],
+  ["identity.columns", "账号表的列", "Account columns", { name: ["账号", "Account"], roles: ["角色", "Roles"], host: ["本机账号", "Host account"], totp: ["两步验证", "Two-step"], disabled: ["状态", "Status"], locked_until: ["锁定到", "Locked until"], created_at: ["创建", "Created"] }],
+  ["gateway.columns", "站点表的列", "Site columns", { name: ["站点", "Site"], domain: ["域名", "Domains"], upstream: ["上游", "Upstream"], cert: ["证书", "Certificate"] }],
   ["audit.columns", "审计表的列", "Audit columns", { time: ["时间", "Time"], account: ["账号", "Account"], entry: ["入口", "Entry"], op: ["操作", "Operation"], target: ["对象", "Target"], result: ["结果", "Result"], request_id: ["请求 ID", "Request ID"] }],
 ];
 CATALOG.categories.lists = { "zh-CN": "列表", en: "Lists" };

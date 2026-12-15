@@ -193,6 +193,8 @@ user 作用范围（每个账号自己的值，存服务端，本地缓存）：
 
 界面偏好的落点（每个键只有一个读取处）：`ui.font_scale` 与 `ui.density` 由 `src/theme/AppearanceEffects.tsx` 设到 `<html>`——`--font-scale` 缩放全部字号令牌（`text-*` 工具类都映射到令牌，不再写 `text-[Npx]`），`data-density="compact"` 收紧表格行的上下内边距（`--row-py`）；`ui.time_zone`、`ui.time_format`、`ui.time_relative` 由 `I18nProvider` 读成 `useI18n().format`（`src/i18n/format.ts` 的 `Formatter`），页面不再自己调 `toLocaleString`；列表里的单个时间用 `<Time>`（相对时间，悬停是精确时间，关闭相对时间则直接给精确时间），详情与对话框里要精确值时用 `format.dateTime`，“多久之后 / 之前”的语句用 `format.relative`；`ui.toast_duration_ms` 由 `ToastProvider` 读（危险类仍不自动消失）；`ui.sidebar_collapsed` 与 `ui.inspector_open` 是外框的初始状态，设置第一次可用时应用一次（`AppFrame` 的 `LayoutDefaults`），之后本次会话里的开合不再被覆盖。
 
+列表类设置的落点：四个列配置（`audit.columns`、`cert.columns`、`identity.columns`、`gateway.columns`）在各自的表格页读，取值就是列的 key，由 `pickColumns`（`src/components/composite/columns.ts`）挑列并排序，取值表里这一页拿不到数据的列（审计的 `target`、证书的 `kind`）略过，一列都挑不出时显示全部；设置面板用 `ordered-checklist` 控件（显示 / 隐藏与上下移）编辑，提示登记在各模块的 `settings.ts`。映射：证书页 `not_after` 列同时带到期徽标（没有单独的状态列）；账号页 `disabled` 列是账号状态徽标、`locked_until` 列是锁定到期时刻；站点页 `domain` 是域名、`upstream` 是“路径 → 上游”。`audit.default_range` 是审计页没有地址参数时的时间范围。
+
 system 作用范围（全系统一个值，只有管理员能改，经 `setting.system.set`，按住确认）：
 
 | 键 | 类型与取值 | 默认 | 类别 | 安全 | Public | 声明模块 |

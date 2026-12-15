@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
+import { createTestSettingSource } from "../../settings/testing";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { accountState, diffRules, factoryState, filterAccounts, parseAccountSearch, parseRoleSearch, parseTokenSearch } from "./model";
 import { account, createTestIdentitySource, roleVersion, rule } from "./testing";
@@ -126,5 +127,13 @@ describe("身份页", () => {
   it("会话：没有后端接口，写明未排期", async () => {
     await renderRoute("/identity/sessions", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     expect(await screen.findByText("后端还没有对应的接口，也没有排进任何批次；这里只有规划中的信息结构。")).toBeTruthy();
+  });
+});
+
+describe("账号表的列", () => {
+  it("按 identity.columns 的选择和顺序显示", async () => {
+    await renderRoute("/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }), settingSource: createTestSettingSource({ values: { "identity.columns": ["totp", "name", "locked_until"] } }) });
+    const table = await screen.findByRole("table", { name: "账号" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["两步验证", "账号", "锁定到"]);
   });
 });

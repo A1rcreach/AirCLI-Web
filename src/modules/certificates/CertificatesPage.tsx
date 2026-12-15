@@ -21,6 +21,9 @@ import { ExpiryBadge } from "./labels";
 import { LinkCertsView } from "./LinkCertsView";
 import { EXPIRING, expiryTier, filterCerts, type CertSearch } from "./model";
 import type { SiteCert } from "./source";
+import { pickColumns } from "../../components/composite/columns";
+import { useSettingValue } from "../../settings";
+import { CERT_COLUMNS } from "./settings";
 
 const ALL = "all";
 
@@ -40,23 +43,26 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
   const setSearch = (patch: Partial<CertSearch>) => void navigate({ to: "/certificates", search: { ...search, ...patch }, replace: true });
   const [selected, setSelected] = useState<string | null>(null);
 
-  const columns: Column<SiteCert>[] = [
+  const columnIds = useSettingValue<readonly string[]>("cert.columns", CERT_COLUMNS);
+  const columns: Column<SiteCert>[] = pickColumns(columnIds, [
     { key: "name", header: t("cert.col.name"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{c.name}</span> },
     { key: "domains", header: t("cert.col.domains"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.domains.slice(0, 3).join(", ") + (c.domains.length > 3 ? " +" + (c.domains.length - 3) : "")}</span> },
     { key: "source", header: t("cert.col.source"), cell: (c) => <span className="text-fg-secondary">{t(c.source === "acme" ? "cert.source.acme" : "cert.source.import")}</span> },
     { key: "issuer", header: t("cert.col.issuer"), cell: (c) => <span className="text-fg-secondary">{c.issuer}</span> },
     {
-      key: "expiry",
+      key: "not_after",
       header: t("cert.col.notAfter"),
       cell: (c) => (
-        <span className="flex flex-col">
-          <span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span>
-          <span className="text-xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span>
+        <span className="flex items-center gap-3">
+          <span className="flex flex-col">
+            <span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span>
+            <span className="text-xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span>
+          </span>
+          <ExpiryBadge notAfter={c.notAfter} now={now} />
         </span>
       ),
     },
-    { key: "status", header: t("cert.col.status"), cell: (c) => <ExpiryBadge notAfter={c.notAfter} now={now} /> },
-  ];
+  ]);
 
   const title = t("module.certificates");
   return (

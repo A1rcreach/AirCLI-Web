@@ -20,6 +20,9 @@ import { useIdentitySource } from "./identity-source-context";
 import { AccountStateBadge, RoleChips } from "./labels";
 import { accountState, filterAccounts, type AccountSearch } from "./model";
 import type { Account } from "./source";
+import { pickColumns } from "../../components/composite/columns";
+import { useSettingValue } from "../../settings";
+import { ACCOUNT_COLUMNS } from "./settings";
 
 const ALL = "all";
 
@@ -35,7 +38,8 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
   const create = useAvailability("identity.account.create");
   const setSearch = (patch: Partial<AccountSearch>) => void navigate({ to: "/identity/accounts", search: { ...search, ...patch }, replace: true });
 
-  const columns: Column<Account>[] = [
+  const columnIds = useSettingValue<readonly string[]>("identity.columns", ACCOUNT_COLUMNS);
+  const columns: Column<Account>[] = pickColumns(columnIds, [
     {
       key: "name",
       header: t("identity.col.account"),
@@ -49,9 +53,10 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
     { key: "roles", header: t("identity.col.roles"), cell: (a) => <RoleChips roles={a.roles} /> },
     { key: "host", header: t("identity.col.host"), cell: (a) => (a.host ? <span className="font-mono text-xs text-fg-secondary">{a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "")}</span> : <span className="text-fg-tertiary">—</span>) },
     { key: "totp", header: t("identity.col.totp"), cell: (a) => (a.totp ? <Badge tone="success">{t("identity.totp.on")}</Badge> : <span className="text-xs text-fg-tertiary">{t("identity.totp.off")}</span>) },
-    { key: "state", header: t("identity.col.state"), cell: (a) => <AccountStateBadge state={accountState(a, now)} /> },
-    { key: "created", header: t("identity.col.created"), cell: (a) => <Time ts={a.createdAt} now={now} className="whitespace-nowrap font-mono text-xs text-fg-tertiary" /> },
-  ];
+    { key: "disabled", header: t("identity.col.state"), cell: (a) => <AccountStateBadge state={accountState(a, now)} /> },
+    { key: "locked_until", header: t("identity.col.lockedUntil"), cell: (a) => (a.lockedUntil > now ? <Time ts={a.lockedUntil} now={now} className="whitespace-nowrap font-mono text-xs text-fg-secondary" /> : <span className="text-fg-tertiary">—</span>) },
+    { key: "created_at", header: t("identity.col.created"), cell: (a) => <Time ts={a.createdAt} now={now} className="whitespace-nowrap font-mono text-xs text-fg-tertiary" /> },
+  ]);
 
   return (
     <ListDetailContext.Provider value={{ reload: accounts.reload, setSelected }}>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
+import { createTestSettingSource } from "../../settings/testing";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { chainLength, currentLinkCert, expiryTier, filterCerts, linkCertState, parseCertSearch, parseDomains, pemBlocks, pemFingerprint, revokeReasonIssue } from "./model";
 import { createTestCertSource, linkCert, siteCert } from "./testing";
@@ -135,5 +136,14 @@ describe("证书页", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "申请" }));
     await waitFor(() => expect(certSource.certs.map((c) => c.domains)).toEqual([["shop.example.com", "www.shop.example.com"]]));
     expect(await screen.findByText("2 张（叶子在前）")).toBeTruthy();
+  });
+});
+
+describe("证书表的列", () => {
+  it("按 cert.columns 的选择和顺序显示；没有数据的“类型”略过，到期时间列带到期状态", async () => {
+    await renderRoute("/certificates", { certSource: createTestCertSource(sample()), settingSource: createTestSettingSource({ values: { "cert.columns": ["not_after", "kind", "name"] } }) });
+    const table = await screen.findByRole("table", { name: "站点证书" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["到期时间", "名字"]);
+    expect(within(table).getByText("剩 5 天")).toBeTruthy();
   });
 });

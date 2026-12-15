@@ -20,6 +20,9 @@ import { SiteDialog } from "./SiteDialog";
 import { UpgradeNote } from "./UpgradeNote";
 import { STATUS_POLL_MS, filterSites, type SiteSearch } from "./model";
 import type { GatewaySite } from "./source";
+import { pickColumns } from "../../components/composite/columns";
+import { useSettingValue } from "../../settings";
+import { SITE_COLUMNS } from "./settings";
 
 /**
  * /sites：网关（CTL 服务的子进程）的状态、站点、证书落位。
@@ -48,16 +51,27 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
   };
   const setQuery = (q: string) => void navigate({ to: "/sites", search: { ...search, q: q || undefined }, replace: true });
 
-  const columns: Column<GatewaySite>[] = [
+  const columnIds = useSettingValue<readonly string[]>("gateway.columns", SITE_COLUMNS);
+  const columns: Column<GatewaySite>[] = pickColumns(columnIds, [
     { key: "name", header: t("sites.col.name"), cell: (s) => <span className="font-mono text-sm font-medium text-fg">{s.name}</span> },
-    { key: "hosts", header: t("sites.col.hosts"), cell: (s) => <span className="font-mono text-xs text-fg-secondary">{s.hosts.slice(0, 3).join(", ") + (s.hosts.length > 3 ? " +" + (s.hosts.length - 3) : "")}</span> },
+    { key: "domain", header: t("sites.col.hosts"), cell: (s) => <span className="font-mono text-xs text-fg-secondary">{s.hosts.slice(0, 3).join(", ") + (s.hosts.length > 3 ? " +" + (s.hosts.length - 3) : "")}</span> },
     {
       key: "cert",
       header: t("sites.col.cert"),
       cell: (s) => (s.cert ? <span className="font-mono text-xs text-fg-secondary">{s.cert}</span> : <span className="text-xs text-fg-tertiary">{t("sites.noCert")}</span>),
     },
-    { key: "routes", header: t("sites.col.routes"), cell: (s) => <span className="font-mono text-xs text-fg-secondary">{s.routes.map((r) => r.path).join("  ")}</span> },
-  ];
+    {
+      key: "upstream",
+      header: t("sites.col.upstream"),
+      cell: (s) => (
+        <span className="flex flex-col font-mono text-xs text-fg-secondary">
+          {s.routes.map((r) => (
+            <span key={r.path}>{r.path + " → " + (r.upstream === "console" ? t("sites.upstream.console") : r.upstream)}</span>
+          ))}
+        </span>
+      ),
+    },
+  ]);
 
   const title = t("module.sites");
   return (
