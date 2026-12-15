@@ -20,7 +20,7 @@
 16. **路由形状：设置面板 /settings/$category（同名系统类别用 ?scope=system），只读系统信息 /system（读 system.config.show），运行时状态与引导 /runtimes/$kind，插件详情用 /plugins?plugin=<id>&tab=permissions|versions|history，不新增路由。** 理由：运行时和系统信息不是注册表里的配置项，放进 /settings 就要在面板里写特例；插件详情是列表的临时查看。替代：/settings/ctl、/settings/daemon、/settings/runtimes。
 17. **前端第一阶段自动开工。** 用户在 2026-12-13 授权：总计划（服务抽象计划 §5.6）和本设计文档完成后，前端第一阶段直接实现，不再等批准。顺序：app-shell 布局、路由、内置字体、配置注册表与聚合面板、新标志接入、插件权限清单的宿主侧。
 18. **标志采用方向三（Prism A）精修版，已定稿。** 用户在 2026-12-13 确认静态图标、动态循环、字标和图标与字标互相变形四件不再审阅（brand.md 第 4 节）。
-19. **权限消费模块已定稿并实现（aircli-notes/research-frontend-permissions.md）。** 前端 src/access/ 只经 index 导出；唯一事实来源调用 policy.capabilities / policy.check / policy.explain，经 src/ctl/ 传输层；按 authz_revision 失效，v1 不推送；导航与命令面板无权项保持可见、aria-disabled、可聚焦、给原因，直达显示无权页；ActionButton 的确认档来自操作表。依赖的后端接口作为独立小批次（设计稿第 9.1 节）。
+19. **权限消费模块已定稿并实现（aircli-notes/research-frontend-permissions.md）。** 前端 src/access/ 只经 index 导出；唯一事实来源调用 policy.capabilities / policy.check / policy.explain，经 src/ctl/ 传输层；按 authz_revision 失效，v1 不推送；导航与命令面板无权项保持可见、aria-disabled、可聚焦、给原因，直达显示无权页；ActionButton 的确认档来自操作表。后端 A-1（d01e929）已交付 policy.capabilities / policy.check，应答都与 policy.explain 走同一条判定路径；资源级判定同一轮渲染里合成一次 policy.check（至多 200 条，超过分批）。
 20. **三套主题：深色（默认）、浅色、玻璃；ui.theme 取值 dark / light / glass。** 玻璃在不支持 backdrop-filter 或 prefers-reduced-transparency 时退化为不透明面板。理由：用户在 2026-12-13 选择三套都做。替代：只要深色加浅色。
 21. **确认方式：user 项 ui.confirm_method（hold / type），默认 hold，管理员可锁定，不与减少动效绑定。** type 模式要求输入操作名。设置描述以后端 Go Configurer 为唯一来源，前端只加显示提示（后端项见设计稿第 9.1 节）。理由：给不便长按的人一个等价方式。替代：只有按住确认。
 22. **设计样张只在开发模式出现。** 路由与代码都不进生产包，构建产物需检查。理由：样张是开发工具。替代：在正式构建的“开发”分组保留。

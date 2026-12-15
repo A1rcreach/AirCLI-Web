@@ -230,7 +230,7 @@ system 作用范围（全系统一个值，只有管理员能改，经 `setting.
 
 前端怎样消费后端的授权事实写在 aircli-notes/research-frontend-permissions.md，界面表现见 access-ui.md，决定见 decisions.md 第 19 条。要点：
 
-- 后端给事实、前端不求值：账号级事实一次取全集（`policy.capabilities`），资源级事实按需批量取（`policy.check`），说明用 `policy.explain`；每份事实带 `authz_revision`，拒绝带固定原因码。
+- 后端给事实、前端不求值：账号级事实一次取全集（`policy.capabilities`），资源级事实按需取（`policy.check`，同一轮渲染里要的合成一次，每次至多 200 条），说明用 `policy.explain`；每份事实带 `authz_revision`，拒绝带固定原因码。
 - 功能模块只声明 op（可带资源名）：模块清单的 `requires`、`ActionButton`、`AccessFieldset`；只有 `src/access/` 接触权限事实，来源只经 `FactSource`，所有请求只经 `src/ctl/` 传输层。
 - 导航、命令面板、按钮、表单组、通知入口一律“禁用并给原因”，不隐藏；直达无权页面显示无权页。适用性与业务状态不属于权限模块，由业务模块自己表达（research 第 4.7 节，决定 27）。
 - 依赖的后端接口作为独立后端批次（research 第 9 节），前端不改后端，也没有任何运行时假实现。

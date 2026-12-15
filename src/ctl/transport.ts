@@ -7,7 +7,7 @@ export type ConfirmTier = "none" | "click" | "hold";
 
 export interface CtlResponse<T> {
   result: T;
-  /** 后端信封上的授权修订号；后端小批次落地前可能缺失 */
+  /** 后端信封上的授权修订号（读不到时后端给 0）；应答不是信封时为 null */
   authzRevision: number | null;
 }
 

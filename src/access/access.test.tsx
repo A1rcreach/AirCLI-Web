@@ -50,6 +50,17 @@ describe("AccessStore", () => {
     store.availability({ op: "service.restart", resource: "nginx.service" });
     expect(source.checks).toHaveLength(1);
   });
+  it("同一轮里要的资源级裁决合成一次 policy.check，超过 200 条分批", async () => {
+    const ops: Record<string, ReturnType<typeof verdict>> = {};
+    for (let i = 0; i < 450; i++) ops["service.restart@u" + i] = verdict(true, "write", "click");
+    const source = createTestFactSource({ ops });
+    const store = new AccessStore(source);
+    await store.refresh();
+    for (let i = 0; i < 450; i++) store.availability({ op: "service.restart", resource: "u" + i });
+    await vi.waitFor(() => expect(store.availability({ op: "service.restart", resource: "u449" }).state).toBe("available"));
+    expect(source.checks.map((c) => c.length)).toEqual([200, 200, 50]);
+    expect(store.availability({ op: "service.restart", resource: "u0" }).state).toBe("available");
+  });
   it("断开连接只影响写", async () => {
     const source = createTestFactSource({ ops: { a: verdict(true, "read"), b: verdict(true, "write") } });
     const store = new AccessStore(source);

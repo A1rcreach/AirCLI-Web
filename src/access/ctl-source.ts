@@ -5,7 +5,7 @@ interface WireVerdict { allow: boolean; reason_code?: string; effect: "read" | "
 
 const toVerdict = (w: WireVerdict): Verdict => ({ allow: w.allow, reasonCode: !w.allow && isReasonCode(w.reason_code) ? w.reason_code : null, effect: w.effect, confirm: w.confirm });
 
-/** FactSource 的唯一实现：policy.capabilities / policy.check / policy.explain（契约见设计稿“后端小批次”）。 */
+/** FactSource 的唯一实现：policy.capabilities / policy.check / policy.explain。 */
 export function createCtlFactSource(transport: CtlTransport): FactSource {
   return {
     async snapshot(): Promise<Snapshot> {

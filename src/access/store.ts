@@ -7,6 +7,9 @@ export interface AccessState {
   failed: boolean;
 }
 
+/** policy.check 一次最多回答的条数（后端 api.PolicyCheckMax） */
+const CHECK_MAX = 200;
+
 const key = (n: Need) => n.op + "\u0000" + (n.resource ?? "");
 
 /**
@@ -17,6 +20,7 @@ export class AccessStore {
   private state: AccessState = { snapshot: null, online: true, failed: false };
   private resourceVerdicts = new Map<string, Verdict>();
   private inflight = new Set<string>();
+  private queued: Need[] = [];
   private listeners = new Set<() => void>();
   private refreshing: Promise<void> | null = null;
   private stopWatch: () => void;
@@ -69,18 +73,27 @@ export class AccessStore {
     const hit = this.resourceVerdicts.get(k);
     if (hit || this.inflight.has(k)) return hit;
     this.inflight.add(k);
-    queueMicrotask(() => {
+    // 同一轮渲染里要的资源级裁决合成一次（或几次，每次至多 200 条）policy.check
+    if (this.queued.push(need) === 1) queueMicrotask(() => this.flushChecks());
+    return undefined;
+  }
+
+  private flushChecks() {
+    const needs = this.queued.splice(0);
+    for (let i = 0; i < needs.length; i += CHECK_MAX) {
+      const chunk = needs.slice(i, i + CHECK_MAX);
       void this.source
-        .check([need])
+        .check(chunk)
         .then(({ verdicts }) => {
-          const v = verdicts[0];
-          if (v) this.resourceVerdicts.set(k, v);
+          chunk.forEach((n, j) => {
+            const v = verdicts[j];
+            if (v) this.resourceVerdicts.set(key(n), v);
+          });
           this.set({ ...this.state });
         })
         .catch(() => undefined)
-        .finally(() => this.inflight.delete(k));
-    });
-    return undefined;
+        .finally(() => chunk.forEach((n) => this.inflight.delete(key(n))));
+    }
   }
 
   /** 传输层用它给写请求加确认头：档位来自快照里该 op 的 Spec.Confirm */
