@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestSettingSource } from "../../settings/testing";
-import { actionSupport, bootEnabled, candidateMatches, serviceNameProblem, suggestedName, dockerPort, dockerStarted, installedRuntimes, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
+import { actionSupport, bootEnabled, candidateMatches, commandLine, formatAge, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, installedRuntimes, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
 import type { Service } from "./source";
-import { NO_ENABLE, NO_RELOAD, capabilitiesFor, candidate, containerRef, containerService, runtimeStatus, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
+import { NO_ENABLE, NO_RELOAD, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, runtimeStatus, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
 
 const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
 const WRITES = Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => ["service." + a, verdict(true, "write", "click")]));
@@ -65,6 +65,15 @@ describe("服务模型", () => {
     expect(suggestedName("Grafana_OSS.1", [])).toBe("grafana-oss-1");
     expect(suggestedName("redis", [containerService({ name: "cache", ref: containerRef("redis") })])).toBe("cache");
     expect(suggestedName("___", [])).toBe("");
+    expect(candidateMatches(processCandidate({ pid: 77 }), "process", "77")).toBe(true);
+    expect(commandLine(processInfo())).toBe("/usr/bin/node server.js --port 3000");
+    expect(suggestedProcessName(processInfo({ exe: "/opt/My App/bin/Worker_1" }))).toBe("worker-1");
+    expect(formatAge("zh-CN", 93_784)).toBe("1天 2小时");
+    expect(formatAge("en", 312)).toBe("5 min 12 sec");
+    expect(formatAge("en", 0)).toBe("0 sec");
+    expect(parseAdoptSearch({ source: "process", ref: 4242, env: ["PORT", "PORT", "NODE_ENV"], step: "service" })).toEqual({ source: "process", ref: "4242", env: ["PORT", "NODE_ENV"], step: "service" });
+    expect(lifecycleRefusal({ name: "x", origin: "registered", installed: true })).toContain("registered");
+    expect(lifecycleRefusal({ name: "x", origin: "adopted", installed: false })).toBe("");
   });
   it("CPU 与速率按相邻两次采样的差算；计数不可用为 null", () => {
     const a = { sample: sample({ cpuNs: 1e9, ioRead: 1000 }), receivedAt: 10_000 };
@@ -243,6 +252,22 @@ describe("服务页", () => {
     await waitFor(() => expect(within(actions).getByRole("button", { name: /^启动/ }).getAttribute("aria-disabled")).toBeNull());
   });
 
+  it("只登记的服务：生命周期按钮完全照后端能力表不可点并写后端原因，日志和资源照常", async () => {
+    setWidth(1440);
+    const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), containerService({ name: "minio", origin: "registered", status: "running" })] });
+    await renderRoute("/services/minio", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    const actions = await screen.findByRole("group", { name: "服务操作" });
+    const buttons = within(actions).getAllByRole("button");
+    expect(buttons).toHaveLength(6);
+    for (const b of buttons) {
+      expect(b.getAttribute("aria-disabled")).toBe("true");
+      expect(document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent).toContain("service minio is registered; airctl never changes it");
+    }
+    expect(screen.getByRole("link", { name: "日志" })).toBeTruthy();
+    expect(screen.queryByText("只观测")).toBeNull();
+    expect(servicesSource.calls).toEqual([]);
+  });
+
   it("运行时停着：管理员可以启动（runtime.start），成功后重新探测", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: fleet(), runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("stopped", { reason: "docker.service is inactive" }) } });
@@ -284,6 +309,81 @@ describe("服务页", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "确认收养" }));
     await userEvent.click(screen.getByRole("button", { name: "确认" }));
     await waitFor(() => expect(servicesSource.calls[1]).toBe("adopt Grafana_OSS -> grafana-oss p-grafana-oss-Grafana_OSS"));
+  });
+
+  it("收养进程：进程候选单独一组，显示 PID、命令、用户、年龄；blocked 的禁用并写后端原因", async () => {
+    const cands = [candidate(), processCandidate(), processCandidate({ pid: 900, argv: ["python3", "worker.py"], exe: "/usr/bin/python3", user: "app" }, "managed by pm2")];
+    await renderRoute("/services/adopt", { servicesSource: createTestServicesSource({ services: fleet(), candidates: cands }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    const dialog = await screen.findByRole("dialog", { name: "收养" });
+    const group = await within(dialog).findByRole("region", { name: "进程" });
+    const ok = within(group).getByRole("radio", { name: /pid 4242/ });
+    expect(ok.getAttribute("aria-disabled")).toBeNull();
+    expect(ok.textContent).toContain("/usr/bin/node server.js --port 3000");
+    expect(ok.textContent).toContain("deploy");
+    expect(ok.textContent).toContain("1天 2小时");
+    expect(ok.textContent).toContain("2 个子进程");
+    expect(ok.textContent).toContain("3000");
+    const blocked = within(group).getByRole("radio", { name: /pid 900/ });
+    expect(blocked.getAttribute("aria-disabled")).toBe("true");
+    expect(blocked.textContent).toContain("managed by pm2");
+  });
+
+  it("收养进程：命名服务、只按名字勾选环境变量；预览展示计划步骤与后端说明；先预览，确认后带摘要提交", async () => {
+    const servicesSource = createTestServicesSource({ services: fleet(), candidates: [processCandidate()] });
+    await renderRoute("/services/adopt", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    const dialog = await screen.findByRole("dialog", { name: "收养" });
+    await userEvent.click(await within(dialog).findByRole("radio", { name: /pid 4242/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
+    const name = await within(dialog).findByRole("textbox", { name: "服务名" });
+    expect((name as HTMLInputElement).value).toBe("node");
+    expect((within(dialog).getByRole("combobox", { name: "类型" }) as HTMLSelectElement).value).toBe("server");
+    expect(within(dialog).getByText(/\/srv\/airctl\/services\/server\/api-worker/)).toBeTruthy();
+    expect(within(dialog).getByText("带进服务的环境变量（已选 0 / 共 4）")).toBeTruthy();
+    await userEvent.clear(name);
+    await userEvent.type(name, "api-worker");
+    await userEvent.click(within(dialog).getByRole("switch", { name: "NODE_ENV" }));
+    await userEvent.click(within(dialog).getByRole("switch", { name: "PORT" }));
+    expect(within(dialog).getByText("带进服务的环境变量（已选 2 / 共 4）")).toBeTruthy();
+    expect(servicesSource.calls).toEqual([]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
+    expect(await within(dialog).findByText("计划步骤")).toBeTruthy();
+    expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker (server) env NODE_ENV,PORT"]);
+    const plan = within(dialog).getByRole("region", { name: "计划步骤" });
+    expect(within(plan).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "1写入 api-worker 的 unit drop-in",
+      "2启用 api-worker（开机启动）",
+      "3停掉进程 4242 和它的 2 个子进程（先 SIGTERM，10 秒后 SIGKILL）",
+      "4启动 api-worker",
+    ]);
+    expect(within(dialog).getByText(/handover fails|if the handover fails/)).toBeTruthy();
+    expect(within(dialog).getByText("NODE_ENV, PORT")).toBeTruthy();
+    expect(within(dialog).queryByText("AWS_SECRET_ACCESS_KEY")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "确认收养" }));
+    expect(servicesSource.calls).toHaveLength(1);
+    expect(await screen.findByText("停掉进程 4242，并交给 api-worker 重新启动？")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "确认" }));
+    await waitFor(() => expect(servicesSource.calls[1]).toBe("adopt pid 4242 -> api-worker p-api-worker-4242-NODE_ENV+PORT"));
+  });
+
+  it("收养进程：名字是已创建、未安装的 managed 服务时交给它，类型锁定、不带环境变量", async () => {
+    const draft = service({ name: "api-worker", kind: "agents", installed: false, phase: "unknown", capabilities: capabilitiesFor("stopped") });
+    const servicesSource = createTestServicesSource({ services: [...fleet(), draft], candidates: [processCandidate()] });
+    await renderRoute("/services/adopt?source=process&ref=4242&step=service&target=api-worker", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    const dialog = await screen.findByRole("dialog", { name: "收养" });
+    expect(await within(dialog).findByText(/已创建、未安装的服务，进程会交给它/)).toBeTruthy();
+    const kind = within(dialog).getByRole("combobox", { name: "类型" }) as HTMLSelectElement;
+    expect(kind.value).toBe("agents");
+    expect(kind.disabled).toBe(true);
+    expect(within(dialog).queryByRole("switch")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
+    await waitFor(() => expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker (agents)"]));
+  });
+
+  it("收养进程：名字被别的服务占用时即时提示，不能预览", async () => {
+    await renderRoute("/services/adopt?source=process&ref=4242&step=service&target=web", { servicesSource: createTestServicesSource({ services: fleet(), candidates: [processCandidate()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    const dialog = await screen.findByRole("dialog", { name: "收养" });
+    expect((await within(dialog).findAllByText("这个名字已经有服务在用")).length).toBeGreaterThan(0);
+    expect(within(dialog).getByRole("button", { name: /^预览/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("收养容器：同名容器已有 docker 服务时是换绑，名字取它、类型锁定", async () => {

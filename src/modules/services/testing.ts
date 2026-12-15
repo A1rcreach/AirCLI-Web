@@ -1,4 +1,4 @@
-import type { Action, AdoptRequest, AdoptResult, Candidate, Capabilities, LogChunk, LogLine, Phase, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative } from "./source";
+import type { Action, AdoptRequest, AdoptResult, Candidate, Capabilities, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative } from "./source";
 import { refName } from "./model";
 
 const yes: Support = { ok: true, reason: "" };
@@ -31,7 +31,6 @@ export function systemdNative(p: Partial<SystemdNative> = {}): SystemdNative {
 export const unitRef = (unit: string): RuntimeRef => ({ kind: "systemd", unit, container: "", containerId: "" });
 export const containerRef = (container: string, containerId = container + "0123456789ab"): RuntimeRef => ({ kind: "docker", unit: "", container, containerId });
 
-/** 与后端 docker 后端的能力描述一致：容器只观测，动作一律不支持；停着的容器没有资源采样 */
 /** 容器能力表照后端 docker.Describe：启动、停止、重启看容器状态；没有 reload，开机自启由重启策略决定 */
 export const NO_RELOAD = "a container has no reload (a signal is not one)";
 export const NO_ENABLE = "the container's restart policy decides whether the engine starts it; airctl does not change it";
@@ -52,25 +51,42 @@ export function dockerNative(p: Partial<DockerNative> = {}): DockerNative {
   };
 }
 
-/** 登记的容器服务（origin registered，运行时 docker） */
+/** 收养的容器服务（origin adopted，运行时 docker）；origin 传 registered 就是只登记的 */
 export function containerService(p: Partial<Service> & { status?: string } = {}): Service {
   const { status = "running", ...rest } = p;
   const name = rest.name ?? "grafana";
-  return service({ name, kind: "app", origin: "registered", runtime: "docker", ref: containerRef(name), systemd: null, docker: dockerNative({ name, status }), capabilities: containerCapabilities(status), phase: status === "running" ? "running" : "stopped", ...rest });
+  return service({ name, kind: "app", origin: "adopted", runtime: "docker", ref: containerRef(name), systemd: null, docker: dockerNative({ name, status }), capabilities: containerCapabilities(status), phase: status === "running" ? "running" : "stopped", ...rest });
 }
 
 export function runtimeStatus(state: string, p: Partial<RuntimeStatus> = {}): RuntimeStatus {
   return { state, version: "", endpoint: "", reason: "", ...p };
 }
 
+/**
+ * 记录本身排除的生命周期操作（后端 lifecycleRefusal）：只登记的服务 airctl 从不改它，未安装的 managed 服务还没有东西可管。
+ * 后端把它折进 ServiceInfo.capabilities：所有生命周期操作不可用，原因就是这句；读操作照运行时的。
+ */
+export function lifecycleRefusal(s: Pick<Service, "name" | "origin" | "installed">): string {
+  if (s.origin === "registered") return "service " + s.name + " is registered; airctl never changes it";
+  if (s.origin === "managed" && !s.installed) return "service " + s.name + " is not installed";
+  return "";
+}
+
+/** 把记录的来源折进运行时的能力表，和后端 capabilities() 一样 */
+export function foldOrigin(s: Pick<Service, "name" | "origin" | "installed">, caps: Capabilities): Capabilities {
+  const why = lifecycleRefusal(s);
+  return why ? { ops: Object.fromEntries(Object.keys(caps.ops).map((op) => [op, no(why)])), read: caps.read } : caps;
+}
+
 export function service(p: Partial<Service> = {}): Service {
   const phase = p.phase ?? "running";
   const name = p.name ?? "web";
-  return {
+  const s: Service = {
     name, kind: "app", origin: "managed", runtime: "systemd", ref: unitRef("airctl-" + name + ".service"), installed: true, revision: 3, runAs: name, privileged: false,
     phase, reason: "", systemd: systemdNative(), docker: null, capabilities: capabilitiesFor(phase), desired: { state: "running", enabled: true, policy: "auto" },
     ports: [8080], dependsOn: [], target: "", note: "", ...p,
   };
+  return { ...s, capabilities: s.capabilities && foldOrigin(s, s.capabilities) };
 }
 
 export function serviceDetail(info: Service, p: Partial<ServiceDetail> = {}): ServiceDetail {
@@ -85,7 +101,21 @@ export function sample(p: Partial<Sample> = {}): Sample {
 }
 
 export function candidate(p: Partial<Candidate> = {}): Candidate {
-  return { source: "unit", ref: unitRef("nginx.service"), summary: "active/running (enabled)", blocked: "", ...p };
+  return { source: "unit", ref: unitRef("nginx.service"), process: null, summary: "active/running (enabled)", blocked: "", ...p };
+}
+
+/** 一个 nohup 起的 node 进程（会话 cgroup、年龄 1 天多、两个子进程、监听 3000） */
+export function processInfo(p: Partial<ProcessInfo> = {}): ProcessInfo {
+  return {
+    pid: 4242, start: 91_338_201, user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js", "--port", "3000"], cwd: "/srv/airctl/services/server/api-worker",
+    ageSec: 93_784, tree: [4243, 4250], ports: [3000], stdout: "/var/log/api-worker.log", stderr: "/var/log/api-worker.log", envNames: ["API_URL", "AWS_SECRET_ACCESS_KEY", "NODE_ENV", "PORT"], ...p,
+  };
+}
+
+/** 进程候选：没有运行时引用（kind 为空） */
+export function processCandidate(p: Partial<ProcessInfo> = {}, blocked = ""): Candidate {
+  const process = processInfo(p);
+  return { source: "process", ref: { kind: "", unit: "", container: "", containerId: "" }, process, summary: process.exe + " (" + process.user + ", pid " + process.pid + ")", blocked };
 }
 
 const AFTER: Partial<Record<Action, Phase>> = { start: "running", stop: "stopped", restart: "running" };
@@ -96,18 +126,22 @@ const AFTER: Partial<Record<Action, Phase>> = { start: "running", stop: "stopped
  */
 export function createTestServicesSource(init: { services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; runtimes?: Record<string, RuntimeStatus> } = {}) {
   let tick = 0;
-  const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.ref.unit || r.ref.container);
+  const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container) + (r.env.length ? "-" + r.env.join("+") : "");
   const find = (name: string) => {
     const s = self.data.find((x) => x.name === name);
     if (!s) throw new Error("no service " + name);
     return s;
   };
   const answer = (r: AdoptRequest, preview: string, opId: string): AdoptResult => {
-    const what = r.ref.kind === "docker" ? "container " + r.ref.container : "unit " + r.ref.unit;
+    const proc = r.process ? (self.candidatesNow.find((c) => c.process?.pid === r.process?.pid)?.process ?? null) : null;
+    const what = proc ? "process " + proc.pid : r.ref.kind === "docker" ? "container " + r.ref.container : "unit " + r.ref.unit;
     return {
       message: opId ? what + " adopted by " + r.name : what + " would be adopted by " + r.name + "; adopt again with this preview to record it",
       preview, opId,
       spec: { description: r.name, desired: { state: "running", enabled: r.ref.kind === "docker" ? null : true, policy: "observe" }, dependsOn: [], unit: r.ref.unit, container: r.ref.container, containerId: r.ref.containerId, restart: r.ref.kind === "docker" ? "unless-stopped" : "" },
+      exec: proc ? { argv: [proc.exe, ...proc.argv.slice(1)], workingDir: proc.cwd.replace(/^.*\/services\/[^/]+\/[^/]+\/?/, ""), user: proc.user, group: proc.group, envNames: [...r.env].sort() } : null,
+      process: proc,
+      notes: proc ? ["the service is down from the stop of process " + proc.pid + " and its " + proc.tree.length + " descendants (SIGTERM, SIGKILL after 10s) until airctl-" + r.name + ".service runs", "it wrote its output to " + proc.stdout + "; airctl-" + r.name + ".service writes it to the journal (service logs)", "if the handover fails, the daemon starts the process again as it was, in a transient unit"] : [],
     };
   };
   const self = {
@@ -141,20 +175,20 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
       const fileState = action === "enable" ? "enabled" : action === "disable" ? "disabled" : s.systemd?.unitFileState;
       if (s.docker) {
         const status = phase === "running" ? "running" : "exited";
-        Object.assign(s, { phase, capabilities: containerCapabilities(status), docker: { ...s.docker, status } });
+        Object.assign(s, { phase, capabilities: foldOrigin(s, containerCapabilities(status)), docker: { ...s.docker, status } });
         return;
       }
-      Object.assign(s, { phase, capabilities: capabilitiesFor(phase), systemd: s.systemd ? { ...s.systemd, unitFileState: fileState } : null });
+      Object.assign(s, { phase, capabilities: foldOrigin(s, capabilitiesFor(phase)), systemd: s.systemd ? { ...s.systemd, unitFileState: fileState } : null });
     },
     async candidates() {
       return self.candidatesNow;
     },
     async previewAdopt(r: AdoptRequest) {
-      self.calls.push("preview " + refName(r.ref) + " -> " + r.name + (r.ref.kind === "docker" ? " (" + r.kind + ")" : ""));
+      self.calls.push("preview " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + (r.source === "unit" ? "" : " (" + r.kind + ")") + (r.env.length ? " env " + r.env.join(",") : ""));
       return answer(r, digest(r), "");
     },
     async adopt(r: AdoptRequest, preview: string) {
-      self.calls.push("adopt " + refName(r.ref) + " -> " + r.name + " " + preview);
+      self.calls.push("adopt " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + " " + preview);
       if (preview !== digest(r)) throw new Error("changed since the preview");
       return answer(r, preview, "op-1");
     },

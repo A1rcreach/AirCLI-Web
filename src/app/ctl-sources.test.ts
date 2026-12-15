@@ -68,9 +68,9 @@ describe("服务的 CTL 实现", () => {
     const spec = { name: "grafana", kind: "app", description: "看板", runtime: { kind: "systemd", systemd: { unit: { name: "grafana-server.service" } } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith((_op, body) => ({ result: { ...(body.dry_run ? {} : { op_id: "op-9" }), message: "m", preview: "p1", spec } }), { "service.adopt": "click" });
     const source = createCtlServicesSource(transport);
-    const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "" }, name: "grafana", kind: "app" };
+    const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "" }, process: null, env: [], name: "grafana", kind: "app" };
     const preview = await source.previewAdopt(req);
-    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service", container: "", containerId: "", restart: "" } });
+    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service", container: "", containerId: "", restart: "" }, exec: null, process: null, notes: [] });
     expect((await source.adopt(req, preview.preview)).opId).toBe("op-9");
     expect(calls.map((c) => c.body)).toEqual([
       { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", kind: "app", dry_run: true, preview: "" },
@@ -81,9 +81,24 @@ describe("服务的 CTL 实现", () => {
     const spec = { name: "watchtower", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "watchtower", id: "5a0b7c3d2e19ffff", restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith(() => ({ result: { message: "m", preview: "p2", spec } }), { "service.adopt": "click" });
     const source = createCtlServicesSource(transport);
-    const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19" }, name: "watchtower", kind: "container" });
+    const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19" }, process: null, env: [], name: "watchtower", kind: "container" });
     expect(preview.spec).toEqual({ description: "", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "", container: "watchtower", containerId: "5a0b7c3d2e19ffff", restart: "unless-stopped" });
     expect(calls[0]?.body).toEqual({ source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, name: "watchtower", kind: "container", dry_run: true, preview: "" });
+  });
+  it("收养进程：请求带 pid 与启动时刻、只带环境变量名；回答里契约的环境变量值被丢掉，只留名字", async () => {
+    const wireProcess = { process: { pid: 4242, start: 91338201 }, user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js"], cwd: "/srv/airctl/services/server/api", age_sec: 93784, tree: [4243], ports: [3000], stdout: "/var/log/api.log", stderr: "/var/log/api.log", env_names: ["NODE_ENV", "TOKEN"] };
+    const spec = { name: "api", kind: "server", description: "", runtime: { kind: "systemd", systemd: { run: { user: "deploy", group: "deploy" }, exec: { argv: ["/usr/bin/node", "server.js"], working_dir: "", env: { NODE_ENV: "production-secret-value" }, env_paths: {} }, unit: { name: "airctl-api.service" } } }, monitor: { paths: [], ports: [3000], external_deps: [] }, desired: { state: "running", enabled: true, policy: "auto" }, depends_on: null };
+    const { transport, calls } = transportWith((op) => ({ result: op === "service.candidates" ? { candidates: [{ source: "process", ref: { kind: "" }, process: wireProcess, summary: "/usr/bin/node (deploy, pid 4242)", blocked: "managed by pm2" }] } : { message: "m", preview: "p3", spec, process: wireProcess, unit: "[Service]\nEnvironment=NODE_ENV=production-secret-value", notes: ["the service is down …"] } }), { "service.adopt": "click" });
+    const source = createCtlServicesSource(transport);
+    const cand = (await source.candidates())[0];
+    if (!cand) throw new Error("no candidate");
+    expect(cand).toMatchObject({ source: "process", blocked: "managed by pm2", process: { pid: 4242, start: 91338201, user: "deploy", envNames: ["NODE_ENV", "TOKEN"], ports: [3000], tree: [4243] } });
+    const preview = await source.previewAdopt({ source: "process", ref: cand.ref, process: { pid: 4242, start: 91338201 }, env: ["NODE_ENV"], name: "api", kind: "server" });
+    expect(preview.exec).toEqual({ argv: ["/usr/bin/node", "server.js"], workingDir: "", user: "deploy", group: "deploy", envNames: ["NODE_ENV"] });
+    expect(preview.notes).toEqual(["the service is down …"]);
+    expect(preview.process?.pid).toBe(4242);
+    expect(JSON.stringify(preview)).not.toContain("production-secret-value");
+    expect(calls.at(-1)?.body).toEqual({ source: "process", ref: { kind: "" }, process: { pid: 4242, start: 91338201 }, env: ["NODE_ENV"], name: "api", kind: "server", dry_run: true, preview: "" });
   });
   it("运行时探测读 runtime.list；启动运行时是 runtime.start，带确认头", async () => {
     const { transport, calls } = transportWith((op) => (op === "runtime.list" ? { result: { runtimes: { systemd: { state: "ready", endpoint: "system bus" }, docker: { state: "not_installed", reason: "no socket" } } } } : { result: { op_id: "o", message: "docker started" } }), { "runtime.start": "click" });

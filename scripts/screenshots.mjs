@@ -241,6 +241,9 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/services/adopt?source=unit&ref=grafana-server.service&step=service", "services-adopt-dark", "把 grafana-server.service 交给哪个服务？", { admin: true }],
     ["/services/adopt", "services-adopt-objects-light", "Docker 容器", { admin: true }],
     ["/services/adopt?source=container&ref=watchtower&step=service", "services-adopt-container-dark", "服务名", { admin: true }],
+    ["/services/adopt?source=process&ref=4242", "services-adopt-processes-dark", "进程", { admin: true }],
+    ["/services/adopt?source=process&ref=4242&step=service", "services-adopt-process-dark", "带进服务的环境变量", { admin: true }],
+    ["/services/minio", "services-registered-light", "仅登记", { admin: true }],
     ["/services/backup", "services-member-dark", "期望与实际", {}],
     ["/services/uptime-kuma", "services-docker-dark", "期望与实际", { admin: true }],
     ["/services/minio", "services-docker-light", "期望与实际", { admin: true }],
@@ -258,6 +261,27 @@ for (const theme of ["dark", "light", "glass"]) {
       await page.getByText("预览摘要", { exact: true }).waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: outDir + "/services-adopt-preview-dark.png" });
+    }
+    if (name === "services-adopt-processes-dark") {
+      await page.getByRole("region", { name: "进程" }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-adopt-processes-dark.png" });
+    }
+    if (name === "services-adopt-process-dark") {
+      await page.getByRole("textbox", { name: "服务名" }).fill("api-worker");
+      await page.getByRole("switch", { name: "NODE_ENV" }).click();
+      await page.getByRole("switch", { name: "PORT" }).click();
+      await page.getByRole("switch", { name: "TZ" }).click();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-adopt-process-dark.png" });
+      await page.getByRole("button", { name: "预览" }).click();
+      await page.getByRole("region", { name: "计划步骤" }).waitFor();
+      if (await page.getByText("value-of-").count()) throw new Error("环境变量的值出现在页面上");
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: outDir + "/services-adopt-process-preview-dark.png" });
+      await page.getByRole("region", { name: "后端的说明" }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-adopt-process-plan-dark.png" });
     }
     if (name === "services-adopt-container-dark") {
       await page.getByRole("button", { name: "预览" }).click();

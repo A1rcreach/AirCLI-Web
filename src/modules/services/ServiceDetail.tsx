@@ -1,5 +1,5 @@
 import { useContext, type ReactNode } from "react";
-import { ArrowLeft, Eye, ShieldAlert, Unplug } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Unplug } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { Badge } from "../../components/base/Badge";
@@ -116,12 +116,6 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
                 </Badge>
               ) : null}
               {!s.installed ? <Badge tone="info">{t("services.notInstalled")}</Badge> : null}
-              {s.capabilities && Object.values(s.capabilities.ops).every((x) => !x.ok) ? (
-                <Badge tone="info">
-                  <Eye aria-hidden className="size-3" />
-                  {t("services.observedOnly")}
-                </Badge>
-              ) : null}
             </div>
             <h2 className="type-headline flex items-center gap-3 font-mono text-fg">
               <PhaseOrb phase={s.phase} size="lg" />

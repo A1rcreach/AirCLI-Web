@@ -1,5 +1,6 @@
 import type { BadgeTone } from "../../components/base/Badge";
-import { PHASES, type Action, type Candidate, type Phase, type RuntimeRef, type RuntimeStatus, type Sample, type Service, type Support } from "./source";
+import type { Locale } from "../../i18n/locale";
+import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type RuntimeStatus, type Sample, type Service, type Support } from "./source";
 
 /** 列表自动重读的间隔（毫秒）：相位变化在这个节奏里看到 */
 export const LIST_POLL_MS = 5_000;
@@ -108,9 +109,34 @@ export function refName(ref: RuntimeRef): string {
   return ref.unit || ref.container;
 }
 
-/** 候选在地址里的写法：来源 + 对象名（unit 名或容器名） */
+/** 候选的对象名：unit 名、容器名；进程是它的 PID（进程候选没有运行时引用） */
+export function candidateObject(c: Candidate): string {
+  return c.process ? String(c.process.pid) : refName(c.ref);
+}
+
+/** 候选在地址里的写法：来源 + 对象名 */
 export function candidateMatches(c: Candidate, source: string | undefined, ref: string | undefined): boolean {
-  return c.source === source && refName(c.ref) === ref;
+  return c.source === source && candidateObject(c) === ref;
+}
+
+/** 进程的命令行：和后端写进服务契约的一样，程序取绝对路径，参数照原样 */
+export const commandLine = (p: ProcessInfo): string => [p.exe, ...p.argv.slice(1)].join(" ");
+
+/** 进程收养的计划步骤（后端 service.adopt 的计划，顺序固定；失败时整体回滚并把进程按原样拉起） */
+export const PROCESS_PLAN = ["dropin", "enable", "stop", "start"] as const;
+
+/** 进程已运行的时间：最大的两个单位（“3 天 4 小时”“5 分 12 秒”） */
+export function formatAge(locale: Locale, seconds: number): string {
+  const units: [Intl.NumberFormatOptions["unit"], number][] = [["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
+  const parts: string[] = [];
+  let rest = Math.max(0, Math.floor(seconds));
+  for (const [unit, size] of units) {
+    const n = Math.floor(rest / size);
+    rest -= n * size;
+    if (n > 0 && parts.length < 2) parts.push(new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" }).format(n));
+    else if (parts.length) break;
+  }
+  return parts.join(" ") || new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short" }).format(0);
 }
 
 /** 服务类型（后端 domain/service 的 Kinds：服务所在的顶层目录）；收养容器时新建记录要选一个 */
@@ -123,12 +149,20 @@ export function serviceNameProblem(name: string): "format" | "reserved" | null {
   return null;
 }
 
+/** 把任意名字改成合法的服务名：小写，非法字符换成连字符；改不成就是空 */
+function sanitizeName(raw: string): string {
+  const name = raw.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
+  return name && !serviceNameProblem(name) ? name : "";
+}
+
 /** 收养容器时建议的服务名：同名的 docker 服务已在就是它（容器重建后换绑），否则把容器名改成合法的服务名 */
 export function suggestedName(container: string, services: readonly Service[]): string {
-  const bound = services.find((s) => s.runtime === "docker" && s.ref.container === container);
-  if (bound) return bound.name;
-  const name = container.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
-  return name && !serviceNameProblem(name) ? name : "";
+  return services.find((s) => s.runtime === "docker" && s.ref.container === container)?.name ?? sanitizeName(container);
+}
+
+/** 收养进程时建议的服务名：程序文件名改成合法的服务名 */
+export function suggestedProcessName(p: ProcessInfo): string {
+  return sanitizeName(p.exe.split("/").at(-1) ?? "");
 }
 
 /** 运行时探测状态的语气 */
@@ -208,22 +242,27 @@ export type LogRange = (typeof LOG_RANGES)[number][0];
 export type AdoptStep = "object" | "service" | "preview";
 export const ADOPT_STEPS: readonly AdoptStep[] = ["object", "service", "preview"];
 
-/** /services/adopt 的搜索参数：候选来源（unit / container）与对象名、目标服务名、类型（只有容器要选）、步骤（刷新、后退都回到同一步） */
+/** /services/adopt 的搜索参数：候选来源（unit / container / process）与对象名（进程是 PID）、目标服务名、类型（容器和进程要选）、环境变量名（进程）、步骤（刷新、后退都回到同一步） */
 export interface AdoptSearch {
   source?: string;
   ref?: string;
   target?: string;
   kind?: string;
+  /** 进程收养要带进服务契约的环境变量名 */
+  env?: string[];
   step?: AdoptStep;
 }
 
 export function parseAdoptSearch(raw: Record<string, unknown>): AdoptSearch {
   const out: AdoptSearch = {};
-  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+  // 地址里的 4242 会被路由当成数字解析回来：PID、纯数字的服务名都要认
+  const str = (v: unknown) => (typeof v === "number" ? String(v) : typeof v === "string" && v.trim() ? v.trim() : undefined);
   out.source = str(raw.source);
   out.ref = str(raw.ref);
   out.target = str(raw.target);
   out.kind = str(raw.kind);
+  const env = list(raw.env);
+  if (env.length) out.env = [...new Set(env)];
   const step = str(raw.step);
   if (step && (ADOPT_STEPS as readonly string[]).includes(step)) out.step = step as AdoptStep;
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as AdoptSearch;
