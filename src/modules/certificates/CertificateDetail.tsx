@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { formatDateTime, formatRelative } from "../../i18n/format";
@@ -7,12 +7,12 @@ import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
+import { useListDetail } from "../../components/composite/list-detail";
 import { Button } from "../../components/base/Button";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useCertSource } from "./cert-source-context";
-import { useCertsPage } from "./certs-context";
 import { ExpiryBadge } from "./labels";
 import { chainLength, type CertSearch } from "./model";
 
@@ -20,17 +20,12 @@ import { chainLength, type CertSearch } from "./model";
 export function CertificateDetail({ name, search }: { name: string; search: CertSearch }) {
   const { t, locale } = useI18n();
   const source = useCertSource();
-  const page = useCertsPage();
+  const page = useListDetail(name);
   const now = useNow();
   const run = useRunAction();
   const { navigate } = useNavigation();
   const cert = useResource((signal) => source.show(name, signal), [source, name]);
   const [copied, setCopied] = useState(false);
-  const { setSelected } = page;
-  useEffect(() => {
-    setSelected(name);
-    return () => setSelected(null);
-  }, [name, setSelected]);
   const close = useCallback(() => void navigate({ to: "/certificates", search: { ...search } }), [navigate, search]);
   const remove = async () => {
     if (await run(() => source.remove(name), t("cert.deleted", { name }))) {

@@ -1,0 +1,179 @@
+import { useCallback } from "react";
+import { History, RotateCcw } from "lucide-react";
+import { clsx } from "clsx";
+import { useI18n } from "../../i18n/i18n-context";
+import { formatDateTime } from "../../i18n/format";
+import { InspectorContent } from "../../layout/InspectorContent";
+import { Fields } from "../../components/composite/Fields";
+import { HashText } from "../../components/composite/HashText";
+import { ResourceView } from "../../components/composite/ResourceView";
+import { ActionButton } from "../../components/composite/ActionButton";
+import { useRunAction } from "../../components/composite/run-action";
+import { useListDetail } from "../../components/composite/list-detail";
+import { Select } from "../../components/base/Select";
+import { Badge } from "../../components/base/Badge";
+import { useResource } from "../../primitive/async";
+import { AppLink, useNavigation } from "../../routing";
+import { useIdentitySource } from "./identity-source-context";
+import { RuleRow, VersionSourceBadge } from "./labels";
+import { diffRules, factoryState, type RoleSearch } from "./model";
+import type { RoleDetail as RoleDetailData, RoleVersion } from "./source";
+
+const NONE = "none";
+const FACTORY = "factory";
+
+/**
+ * /identity/roles/$role（?version 查看哪个版本，?diff 与哪个版本比较）。
+ * 版本不可变、改动只追加；回滚 = 把旧版本复制成新版本，重置 = 采用出厂模板（只有 user）。两者都带 expect_version 防并发覆盖。
+ * 出厂值不另造数据：取历史里最近一次出厂或重置写入的版本。
+ */
+export function RoleDetail({ name, search }: { name: string; search: RoleSearch }) {
+  const { t } = useI18n();
+  const source = useIdentitySource();
+  const list = useListDetail(name);
+  const { navigate } = useNavigation();
+  const data = useResource(async (signal): Promise<{ detail: RoleDetailData; history: readonly RoleVersion[] }> => {
+    const [detail, history] = await Promise.all([source.role(name, signal), source.history(name, signal)]);
+    return { detail, history };
+  }, [source, name]);
+  const close = useCallback(() => void navigate({ to: "/identity/roles" }), [navigate]);
+  const setSearch = (patch: Partial<RoleSearch>) => void navigate({ to: "/identity/roles/$role", params: { role: name }, search: { ...search, ...patch }, replace: true });
+  return (
+    <InspectorContent title={name} onClose={close}>
+      <ResourceView resource={data}>
+        {({ detail, history }) =>
+          detail.current ? (
+            <VersionedRole
+              current={detail.current}
+              history={history}
+              search={search}
+              setSearch={setSearch}
+              onChanged={() => {
+                list.reload();
+                data.reload();
+                setSearch({ version: undefined, diff: undefined });
+              }}
+            />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <Badge tone="accent">{t("identity.role.locked")}</Badge>
+              <p className="text-sm text-fg-secondary">{t("identity.role.adminLocked")}</p>
+            </div>
+          )
+        }
+      </ResourceView>
+    </InspectorContent>
+  );
+}
+
+function VersionedRole({ current, history, search, setSearch, onChanged }: { current: RoleVersion; history: readonly RoleVersion[]; search: RoleSearch; setSearch: (p: Partial<RoleSearch>) => void; onChanged: () => void }) {
+  const { t, locale } = useI18n();
+  const source = useIdentitySource();
+  const run = useRunAction();
+  const viewed = history.find((v) => v.version === search.version) ?? current;
+  const factory = factoryState(current, history);
+  const against = search.diff === "factory" ? factory?.baseline : search.diff ? history.find((v) => v.version === search.diff) : undefined;
+  const diff = against ? diffRules(against.rules, viewed.rules) : null;
+  const diffOptions = [
+    { value: NONE, label: t("identity.diff.none") },
+    ...(factory ? [{ value: FACTORY, label: t("identity.diff.factory", { v: factory.baseline.version }) }] : []),
+    ...[...history].reverse().filter((v) => v.version !== viewed.version).map((v) => ({ value: String(v.version), label: "v" + v.version + (v.version === current.version ? " · " + t("identity.version.current") : "") })),
+  ];
+  const diffValue = !against ? NONE : search.diff === "factory" ? FACTORY : String(against.version);
+  return (
+    <>
+      <header className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-base text-fg">v{current.version}</span>
+          <VersionSourceBadge source={current.source} />
+          {factory ? (
+            factory.templateChanged ? (
+              <Badge tone="warning" dot>{t("identity.factory.newTemplate")}</Badge>
+            ) : factory.matches ? (
+              <Badge tone="success" dot>{t("identity.factory.matches")}</Badge>
+            ) : (
+              <Badge tone="info" dot>{t("identity.factory.diverged")}</Badge>
+            )
+          ) : null}
+        </div>
+        <p className="text-xs text-fg-tertiary">{t("identity.version.by", { by: current.createdBy, at: formatDateTime(locale, current.createdAt) })}</p>
+      </header>
+      <Fields
+        items={[
+          [t("identity.digest"), <HashText key="d" value={current.digest} size={16} />],
+          ...(current.factoryDigest ? [[t("identity.factoryDigest"), <HashText key="f" value={current.factoryDigest} size={16} />] as const] : []),
+          ...(factory ? [[t("identity.factory.baseline"), "v" + factory.baseline.version + " · " + formatDateTime(locale, factory.baseline.createdAt)] as const] : []),
+        ]}
+      />
+      {factory?.templateChanged ? <p className="rounded-md bg-state-warning-soft px-3 py-2 text-xs text-state-warning">{t("identity.factory.newTemplateHint")}</p> : null}
+
+      <section className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-2">
+          <Select label={t("identity.version.view")} value={String(viewed.version)} onValueChange={(v) => setSearch({ version: Number(v) === current.version ? undefined : Number(v) })} options={[...history].reverse().map((v) => ({ value: String(v.version), label: "v" + v.version + (v.version === current.version ? " · " + t("identity.version.current") : "") }))} />
+          <Select label={t("identity.diff.against")} value={diffValue} onValueChange={(v) => setSearch({ diff: v === NONE ? undefined : v === FACTORY ? "factory" : Number(v) })} options={diffOptions} />
+        </div>
+        {diff && against ? (
+          <>
+            <p className="text-xs text-fg-secondary">
+              {t("identity.diff.summary", { from: "v" + against.version, to: "v" + viewed.version, added: diff.added.length, removed: diff.removed.length })}
+            </p>
+            {diff.opsAdded.length || diff.opsRemoved.length ? (
+              <p className="flex flex-wrap gap-x-2 font-mono text-[11px] leading-5">
+                {diff.opsAdded.map((o) => <span key={"+" + o} className="text-state-success">+{o}</span>)}
+                {diff.opsRemoved.map((o) => <span key={"-" + o} className="text-state-danger">−{o}</span>)}
+              </p>
+            ) : null}
+            <ul aria-label={t("identity.rules")} className="flex flex-col gap-1.5">
+              {diff.removed.map((r, i) => <RuleRow key={"r" + i} rule={r} tone="removed" />)}
+              {diff.added.map((r, i) => <RuleRow key={"a" + i} rule={r} tone="added" />)}
+              {diff.kept.map((r, i) => <RuleRow key={"k" + i} rule={r} />)}
+            </ul>
+          </>
+        ) : (
+          <ul aria-label={t("identity.rules")} className="flex flex-col gap-1.5">
+            {viewed.rules.map((r, i) => <RuleRow key={i} rule={r} />)}
+            {viewed.rules.length === 0 ? <li className="text-sm text-fg-tertiary">{t("identity.rules.empty")}</li> : null}
+          </ul>
+        )}
+      </section>
+
+      <div className="flex flex-wrap gap-2 border-t border-line-subtle pt-4">
+        {viewed.version !== current.version ? (
+          <ActionButton op="policy.role.rollback" icon={<History aria-hidden className="size-3.5" />} question={t("identity.rollbackQuestion", { role: current.role, v: viewed.version })} onRun={() => void run(() => source.rollback(current.role, viewed.version, current.version), t("identity.rolledBack", { role: current.role, v: viewed.version })).then((ok) => ok && onChanged())}>
+            {t("identity.rollback", { v: viewed.version })}
+          </ActionButton>
+        ) : null}
+        {factory && (!factory.matches || factory.templateChanged) ? (
+          <ActionButton op="policy.role.reset" icon={<RotateCcw aria-hidden className="size-3.5" />} question={t("identity.resetQuestion", { role: current.role })} onRun={() => void run(() => source.reset(current.role, current.version), t("identity.wasReset", { role: current.role })).then((ok) => ok && onChanged())}>
+            {t("identity.reset")}
+          </ActionButton>
+        ) : null}
+      </div>
+
+      <section className="flex flex-col gap-2">
+        <p className="type-overline">{t("identity.history")}</p>
+        <ol className="flex flex-col">
+          {[...history].reverse().map((v) => (
+            <li key={v.version}>
+              <AppLink
+                to="/identity/roles/$role"
+                params={{ role: current.role }}
+                search={v.version === current.version ? {} : { version: v.version }}
+                aria-current={v.version === viewed.version ? "true" : undefined}
+                className={clsx("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-hover", v.version === viewed.version && "bg-selected")}
+              >
+                <span className="w-9 font-mono text-xs text-fg">v{v.version}</span>
+                <VersionSourceBadge source={v.source} />
+                <span className="min-w-0 flex-1 truncate text-xs text-fg-tertiary">{v.createdBy + " · " + formatDateTime(locale, v.createdAt)}</span>
+                <span className="font-mono text-[11px] text-fg-tertiary">{t("identity.rulesCount", { n: v.rules.length })}</span>
+              </AppLink>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <AppLink to="/audit" search={{ op: "policy.role." }} className="text-sm text-accent-fg hover:underline">
+        {t("identity.role.auditLink")}
+      </AppLink>
+    </>
+  );
+}

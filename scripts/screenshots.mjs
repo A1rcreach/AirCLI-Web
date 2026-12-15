@@ -14,9 +14,9 @@ mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome" });
 const results = [];
 
-async function open(base, path, theme) {
+async function open(base, path, theme, { admin = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
-  await context.route("**/api/op/**", createCtlFixtures({ theme }));
+  await context.route("**/api/op/**", createCtlFixtures({ theme, admin }));
   const page = await context.newPage();
   // 开发服务器首次访问要预构建依赖，放宽等待
   page.setDefaultTimeout(120000);
@@ -135,6 +135,31 @@ for (const theme of ["dark", "light", "glass"]) {
     await page.screenshot({ path: outDir + "/certificates-acme-dark.png" });
   }
   await context.close();
+}
+for (const theme of ["dark", "light", "glass"]) {
+  const { context, page } = await open(prodBase, "/identity/accounts", theme, { admin: true });
+  await page.getByRole("table").waitFor();
+  await page.screenshot({ path: outDir + "/identity-accounts-" + theme + ".png" });
+  await context.close();
+}
+{
+  const shots = [
+    ["/identity/accounts/li", "identity-account-detail-dark", "多个角色取并集"],
+    ["/identity/roles/user?diff=factory", "identity-role-diff-dark", "版本历史"],
+    ["/identity/roles", "identity-roles-dark", null],
+    ["/identity/tokens?kind=key", "identity-keys-dark", null],
+    ["/identity/tokens/remote/li-desktop?kind=remote", "identity-remote-detail-dark", "吊销证书"],
+    ["/identity/tokens/client/grafana", "identity-client-detail-glass", "删除客户端"],
+    ["/identity/sessions", "identity-sessions-light", null],
+  ];
+  for (const [path, name, waitText] of shots) {
+    const theme = name.split("-").pop();
+    const { context, page } = await open(prodBase, path, theme, { admin: true });
+    if (waitText) await page.getByText(waitText).first().waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/" + name + ".png" });
+    await context.close();
+  }
 }
 {
   const { context, page } = await open(prodBase, "/identity", "glass");

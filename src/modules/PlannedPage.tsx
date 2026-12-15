@@ -1,15 +1,13 @@
-import type { ReactNode } from "react";
 import { useI18n } from "../i18n/i18n-context";
 import { Badge } from "../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../components/base/Card";
 import { Skeleton } from "../components/base/Skeleton";
 import { PageScaffold } from "../layout/PageScaffold";
-import type { ModuleManifest } from "./module-manifest";
+import type { ModuleManifest, PlannedSection } from "./module-manifest";
 
-/** 路由占位：展示该页规划中的信息结构与骨架屏。业务实现时整页替换。 */
-/** notice：页面顶部的待处理提示（如默认角色升级提示），由路由装配处传入 */
-export function PlannedPage({ module, notice }: { module: ModuleManifest; notice?: ReactNode }) {
-  const { t, locale } = useI18n();
+/** 路由占位：展示该页规划中的信息结构、在等哪个后端批次与骨架屏。业务实现时整页替换。 */
+export function PlannedPage({ module }: { module: ModuleManifest }) {
+  const { t } = useI18n();
   const title = t(module.titleKey);
   return (
     <PageScaffold
@@ -20,10 +18,19 @@ export function PlannedPage({ module, notice }: { module: ModuleManifest; notice
       regionLabel={title}
       actions={<Badge tone="accent" dot>{t("page.planned")}</Badge>}
     >
-      {notice}
-      <p className="mb-5 text-sm text-fg-tertiary">{t("page.planned.note")}</p>
+      <PlannedBody sections={module.sections ?? []} waitsFor={module.waitsFor} />
+    </PageScaffold>
+  );
+}
+
+/** 占位的正文：已实现模块里还没有后端的那一块（如身份 › 会话）也用它，所以单独导出。 */
+export function PlannedBody({ sections, waitsFor }: { sections: readonly PlannedSection[]; waitsFor?: string }) {
+  const { t, locale } = useI18n();
+  return (
+    <>
+      <p className="mb-5 text-sm text-fg-tertiary">{waitsFor ? t("page.planned.waits", { batch: waitsFor }) : t("page.planned.unscheduled")}</p>
       <div className="grid grid-cols-1 gap-4 compact:grid-cols-2 wide:grid-cols-3">
-        {(module.sections ?? []).map((section) => (
+        {sections.map((section) => (
           <Card key={section.title.en} as="article" interactive>
             <CardHeader title={section.title[locale]} />
             <CardBody className="flex flex-col gap-3">
@@ -44,6 +51,6 @@ export function PlannedPage({ module, notice }: { module: ModuleManifest; notice
           </Card>
         ))}
       </div>
-    </PageScaffold>
+    </>
   );
 }

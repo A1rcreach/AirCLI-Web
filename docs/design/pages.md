@@ -123,11 +123,14 @@
 - 链路 CA 与链路证书等后端 L-1（`cert.link.*`）；远程 CLI 证书属于身份，放在 `/identity/tokens?kind=remote`，不在这里重复。
 
 ### 身份和角色
-- 账号：用户名、绑定的本机 uid、角色（多个，权限取并集，显示“由哪个角色授予”）、TOTP 状态、锁定状态。
-- 角色：admin（锁定徽标，所有编辑入口显示“已锁定”原因）；User 默认角色（当前版本号、出厂版本、版本历史、回滚、重置为出厂，修改前差异预览：多 / 少哪些操作、影响多少账号）；自定义角色（自由增删改）。
-- OIDC：客户端、签名密钥（EdDSA / ES256 / RS256，每种独立轮换）、轮换宽限期设置（默认 10 分钟，最低 1 分钟）。
-- 默认角色升级提示：升级带来新的出厂默认时只提示，不自动补。管理员在 `/identity/roles` 或 `/identity/roles/user` 时，页面顶部显示一条情境横幅，内容来自 `policy.factory.show`：差异摘要、“查看差异”“重置为出厂”（`policy.role.reset`，按住确认）“忽略此版本”（`policy.factory.dismiss`，点击确认）；收到 `policy.factory.changed` 后刷新。横幅和通知中心的提醒来自同一个后端事件和状态，确认或忽略一次，两处同时消失。
-- 删除账号、重置默认角色、轮换签名密钥 = 高危。
+- 四个分区各是独立地址（`/identity` 重定向到账号）：账号、角色、会话、令牌，共用一个页框和分区导航；详情都进详情面板。全部 admin-only。
+- 账号（`identity.account.list`，`?q &role`）：名字与备注、角色（多个取并集）、绑定的本机账号与 uid、两步验证、状态（停用 > 登录锁定 > 未设密码 > 正常）、创建时间。新建（`identity.account.create`：名字、角色多选、可选本机账号与备注；密码只能用 CLI 设，不经过网页）。详情 `/identity/accounts/$user`：字段、逐个移除角色、添加角色、启用 / 停用、删除、本账号审计链接；确认档全部按后端 Spec.Confirm。后端没有单账号 show，详情取列表里的那一条。
+- 角色（`policy.show`）：admin 锁定（没有版本、不能编辑）、user 内置有出厂模板、其余自定义。详情 `/identity/roles/$role?version&diff`（`policy.role.show` + `policy.role.history`）：生效版本、来源（出厂 / 编辑 / 重置 / 回滚）、规则摘要；`?version` 查看任一版本，`?diff=<版本号>|factory` 与另一版本或出厂值比较（整条规则增减 + 操作名增减，规则按后端规范形式比较）；版本历史列表。回滚（`policy.role.rollback`）与重置（`policy.role.reset`，只有带出厂模板的角色）都带 expect_version。
+- 出厂值不另造数据：取历史里最近一次“出厂”或“重置”写入的版本；当前版本记录的模板摘要与它不同，说明之后模板又变了（新模板只有重置后才会进历史），显示“出厂模板已更新”。
+- 编辑规则、新建 / 删除自定义角色暂不在网页做（规则编辑器单独设计），先用 CLI，页面上写明。
+- 会话：后端没有列出或吊销会话的 op，也没排进批次，保留规划占位并写明“未排期”。
+- 令牌（`?kind=client|key|remote`，默认 client）：OIDC 客户端（`identity.oidc.client.list`；删除）、签名密钥（`identity.oidc.key.list`；按算法轮换）、远程 CLI 证书（`cert.remote.list`；吊销）。详情 `/identity/tokens/$kind/$id`，路径里的类别与 `?kind` 保持一致。新建客户端（密钥只显示一次）与签发远程证书（私钥在使用者本机）走 CLI。轮换宽限期设置在 `/system`。
+- 默认角色升级提示：横幅（角色页顶部）与收件箱提醒共用 `FactoryNotice`，内容来自 `policy.factory.show` / `policy.factory.dismiss`（后端 C-1 批次之前无数据就不显示）；收件箱里的“查看差异”链接到 `/identity/roles/<角色>?diff=factory`。
 
 ### 审计
 - 两层，用分段导航切换（`?layer=exec`）：授权审计（`audit.authz.list`，CTL 的决定链，意图与结果按 request_id 配成一行）与执行审计（`audit.exec.list`，守护进程实际执行的记录）。

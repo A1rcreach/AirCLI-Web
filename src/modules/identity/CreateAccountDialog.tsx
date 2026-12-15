@@ -1,0 +1,79 @@
+import { useState } from "react";
+import { Dialog, DialogContent } from "../../components/base/Dialog";
+import { TextField } from "../../components/base/TextField";
+import { Switch } from "../../components/base/Switch";
+import { Button } from "../../components/base/Button";
+import { ActionButton } from "../../components/composite/ActionButton";
+import { ResourceView } from "../../components/composite/ResourceView";
+import { useRunAction } from "../../components/composite/run-action";
+import { useResource } from "../../primitive/async";
+import { useI18n } from "../../i18n/i18n-context";
+import { useIdentitySource } from "./identity-source-context";
+
+/** 新建账号：名字、角色（多选，取并集）、可选绑定的本机账号与备注。密码由本人或管理员之后用 CLI 设置（不经过网页）。 */
+export function CreateAccountDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (name: string) => void }) {
+  const { t } = useI18n();
+  const source = useIdentitySource();
+  const run = useRunAction();
+  const roles = useResource((signal) => (open ? source.roles(signal) : Promise.resolve([])), [source, open]);
+  const [name, setName] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [host, setHost] = useState("");
+  const [note, setNote] = useState("");
+  const submit = async () => {
+    if (await run(() => source.createAccount({ name, roles: picked, host: host || undefined, note: note || undefined }), t("identity.create.done", { name }))) {
+      onDone(name);
+      setName("");
+      setPicked([]);
+      setHost("");
+      setNote("");
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={t("identity.create.title")}
+        description={t("identity.create.desc")}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              {t("dialog.cancel")}
+            </Button>
+            {name ? (
+              <ActionButton op="identity.account.create" variant="primary" question={t("identity.create.question", { name })} onRun={() => void submit()}>
+                {t("identity.create.submit")}
+              </ActionButton>
+            ) : (
+              <Button variant="primary" unavailableReason={t("identity.create.incomplete")}>
+                {t("identity.create.submit")}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <TextField label={t("identity.create.name")} mono value={name} onChange={(e) => setName(e.target.value.trim())} />
+          <fieldset className="flex flex-col gap-3">
+            <legend className="type-label mb-2 text-fg">{t("identity.col.roles")}</legend>
+            <ResourceView resource={roles}>
+              {(all) =>
+                all.map((r) => (
+                  <Switch
+                    key={r.name}
+                    label={<span className="font-mono">{r.name}</span>}
+                    description={r.note || undefined}
+                    checked={picked.includes(r.name)}
+                    onCheckedChange={(on) => setPicked((p) => (on ? [...p, r.name] : p.filter((x) => x !== r.name)))}
+                  />
+                ))
+              }
+            </ResourceView>
+            <p className="text-xs text-fg-tertiary">{t("identity.create.rolesHint")}</p>
+          </fieldset>
+          <TextField label={t("identity.create.host")} mono value={host} onChange={(e) => setHost(e.target.value.trim())} description={t("identity.create.hostHint")} />
+          <TextField label={t("identity.create.note")} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

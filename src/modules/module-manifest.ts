@@ -26,4 +26,6 @@ export interface ModuleManifest {
   requires: OpName | null;
   /** 规划占位页的信息结构；页面实现后删掉（只有 PlannedPage 读它） */
   sections?: readonly PlannedSection[];
+  /** 规划占位页在等的后端批次（如 "S1"），写进占位说明；页面实现后与 sections 一起删掉 */
+  waitsFor?: string;
 }

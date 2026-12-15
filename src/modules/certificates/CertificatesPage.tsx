@@ -8,12 +8,12 @@ import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
+import { ListDetailContext } from "../../components/composite/list-detail";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { useNavigation } from "../../routing";
 import { AcmeDialog } from "./AcmeDialog";
-import { CertsContext } from "./certs-context";
 import { useCertSource } from "./cert-source-context";
 import { ExpiryTimeline } from "./ExpiryTimeline";
 import { ExpiryBadge } from "./labels";
@@ -58,7 +58,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
 
   const title = t("module.certificates");
   return (
-    <CertsContext.Provider value={{ reload: certs.reload, setSelected }}>
+    <ListDetailContext.Provider value={{ reload: certs.reload, setSelected }}>
       <PageScaffold
         title={title}
         description={t("module.certificates.desc")}
@@ -128,6 +128,6 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
         }}
       />
       {detail}
-    </CertsContext.Provider>
+    </ListDetailContext.Provider>
   );
 }

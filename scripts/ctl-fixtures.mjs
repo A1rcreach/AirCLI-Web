@@ -92,7 +92,62 @@ const CERTS = (() => {
   ].map((c) => ({ ...c, chain: pem(c.source === "import" ? 3 : 2) }));
 })();
 
-export function createCtlFixtures({ theme = "dark" } = {}) {
+// 身份夹具：账号、角色版本（user 有出厂模板）、OIDC 客户端与签名密钥、远程 CLI 证书
+const IDENTITY = (() => {
+  const now = Math.floor(Date.now() / 1000);
+  const day = 86400;
+  const r = (ops, names = [], kinds = [], plain_only = false) => ({ ops, selector: { names, kinds, plain_only } });
+  const factory = [r(["service.status", "service.logs", "service.list"]), r(["notify.list", "notify.read"]), r(["cert.list"])];
+  const v = (role, version, rules, source, digest, factory_digest, created_by, ago) => ({ role, version, rules, digest, source, factory_digest, created_by, created_at: now - ago * day });
+  const versions = {
+    user: [
+      v("user", 1, factory, "factory", "3f9a1c0e7b2d44aa91c2", "3f9a1c0e7b2d44aa91c2", "airctl", 120),
+      v("user", 2, [...factory, r(["service.restart"], ["web", "api"])], "edit", "a1b2c3d4e5f60718293a", "3f9a1c0e7b2d44aa91c2", "zhu", 64),
+      v("user", 3, [...factory, r(["service.restart", "service.start", "service.stop"], ["web", "api"]), r(["gateway.status"])], "edit", "c0ffee11223344556677", "3f9a1c0e7b2d44aa91c2", "zhu", 21),
+      v("user", 4, [factory[0], factory[2], r(["service.restart", "service.start", "service.stop"], ["web", "api"]), r(["gateway.status"])], "edit", "8c21de9f0a6b13ce77aa", "3f9a1c0e7b2d44aa91c2", "li", 3),
+    ],
+    deployer: [
+      v("deployer", 1, [r(["service.*"], [], ["docker"])], "edit", "d1d1d1d1d1d1d1d1d1d1", "", "zhu", 40),
+      v("deployer", 2, [r(["service.*"], [], ["docker", "systemd"], true), r(["audit.exec.list"])], "edit", "d2d2d2d2d2d2d2d2d2d2", "", "zhu", 9),
+    ],
+    viewer: [v("viewer", 1, [r(["service.status", "service.logs"]), r(["monitor.findings"])], "edit", "e1e1e1e1e1e1e1e1e1e1", "", "zhu", 30)],
+  };
+  return {
+    accounts: [
+      { name: "zhu", roles: ["admin"], host: "zhu", host_uid: 1000, disabled: false, password: true, totp: true, note: "所有者", created_at: now - 200 * day },
+      { name: "li", roles: ["user", "deployer"], host: "li", host_uid: 1001, disabled: false, password: true, totp: true, note: "运维", created_at: now - 90 * day },
+      { name: "wang", roles: ["user"], disabled: false, password: true, totp: false, locked_until: now + 600, created_at: now - 60 * day },
+      { name: "ci-bot", roles: ["deployer"], host: "deploy", host_uid: 998, disabled: false, password: true, totp: false, note: "CI 部署", created_at: now - 45 * day },
+      { name: "chen", roles: ["viewer"], disabled: false, password: false, totp: false, note: "新同事", created_at: now - 2 * day },
+      { name: "old-intern", roles: ["user"], disabled: true, password: true, totp: false, created_at: now - 300 * day },
+    ],
+    roles: [
+      { name: "admin", builtin: true, note: "全部权限，锁定", version: 0, created_by: "", created_at: now - 200 * day },
+      { name: "user", builtin: true, note: "默认角色", version: 4, created_by: "airctl", created_at: now - 200 * day },
+      { name: "deployer", builtin: false, note: "容器与单元部署", version: 2, created_by: "zhu", created_at: now - 40 * day },
+      { name: "viewer", builtin: false, note: "只读查看", version: 1, created_by: "zhu", created_at: now - 30 * day },
+    ],
+    versions,
+    clients: [
+      { id: "grafana", sign_alg: "EdDSA", public: false, redirect_uris: ["https://grafana.aircreach.dev/login/generic_oauth"], note: "监控面板", created_by: "zhu", created_at: now - 50 * day },
+      { id: "wiki", sign_alg: "ES256", public: true, redirect_uris: ["https://docs.aircreach.dev/auth/callback", "http://127.0.0.1:8080/callback"], created_by: "zhu", created_at: now - 20 * day },
+      { id: "backup-agent", sign_alg: "EdDSA", public: false, account: "ci-bot", note: "client_credentials", created_by: "li", created_at: now - 7 * day },
+    ],
+    keys: [
+      { id: "ed-2026-12-01", alg: "EdDSA", current: true, created_at: now - 14 * day },
+      { id: "ed-2026-09-02", alg: "EdDSA", current: false, created_at: now - 104 * day, retire_at: now + 2 * day },
+      { id: "es-2026-10-10", alg: "ES256", current: true, created_at: now - 66 * day },
+      { id: "rs-2026-08-01", alg: "RS256", current: true, created_at: now - 136 * day },
+    ],
+    remote: [
+      { name: "zhu-laptop", generation: 3, serial: "4f1a9c02be77d310", not_after: now + 80 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxzCCAW2gAwIBAgIIT xqcAr533EDAKBggqhkjOPQQDAjAa\n-----END CERTIFICATE-----" },
+      { name: "li-desktop", generation: 1, serial: "9be0c11d55a2e004", not_after: now + 12 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxjCCAWygAwIBAgIIm+DBHVWi4AQwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
+      { name: "old-ci", generation: 2, serial: "02c4e6a8f0b1d3e5", not_after: now + 40 * day, revoked_at: now - 5 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxTCCAWugAwIBAgIIAsTmqPCx0+UwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
+    ],
+  };
+})();
+
+export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
   const values = { "ui.theme": theme, "ui.shortcuts_go_to": ["g s=services", "g n=notifications"] };
   let revision = 1;
   let unreadIds = new Set([1, 2, 3]);
@@ -109,7 +164,14 @@ export function createCtlFixtures({ theme = "dark" } = {}) {
       web_read_only: false,
       ops: {
         "system.status": allow(), "service.list": allow(), "gateway.status": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
-        "identity.account.list": deny("class-admin-only"), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
+        ...(admin
+          ? {
+              "identity.account.list": allow(), "identity.account.create": allow("write", "click"), "identity.account.disable": allow("write", "hold"), "identity.account.enable": allow("write", "click"), "identity.account.delete": allow("write", "hold"),
+              "identity.account.role.add": allow("write", "hold"), "identity.account.role.remove": allow("write", "hold"), "policy.show": allow(), "policy.role.show": allow(), "policy.role.history": allow(),
+              "policy.role.rollback": allow("write", "hold"), "policy.role.reset": allow("write", "hold"), "identity.oidc.client.list": allow(), "identity.oidc.client.delete": allow("write", "hold"),
+              "identity.oidc.key.list": allow(), "identity.oidc.key.rotate": allow("write", "hold"), "cert.remote.list": allow(), "cert.remote.revoke": allow("write", "hold"),
+            }
+          : { "identity.account.list": deny("class-admin-only") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
         "monitor.items": allow(), "plugin.list": allow(), "system.config.show": allow(),
         "policy.factory.show": allow(), "policy.factory.dismiss": allow("write"),
@@ -121,6 +183,16 @@ export function createCtlFixtures({ theme = "dark" } = {}) {
     "audit.exec.list": (p) => AUDIT.exec.slice(-(p.limit || 100)),
     "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, message: "chain intact" }),
     "audit.exec.verify": () => ({ records: AUDIT.exec.length, ok: true, head: AUDIT.exec.at(-1).hash, message: "chain intact" }),
+    "identity.account.list": () => IDENTITY.accounts,
+    "policy.show": () => ({ roles: IDENTITY.roles }),
+    "policy.role.show": (p) => {
+      const role = IDENTITY.roles.find((r) => r.name === p.name);
+      return { role, current: (IDENTITY.versions[p.name] || []).find((v) => v.version === role.version) || null };
+    },
+    "policy.role.history": (p) => ({ versions: IDENTITY.versions[p.name] || [] }),
+    "identity.oidc.client.list": () => IDENTITY.clients,
+    "identity.oidc.key.list": () => IDENTITY.keys,
+    "cert.remote.list": () => ({ certs: IDENTITY.remote }),
     "cert.list": () => ({ certs: CERTS.map((c) => ({ ...c, chain: undefined })) }),
     "cert.show": (p) => CERTS.find((c) => c.name === p.name),
     "policy.factory.show": () => ({ pending: { role: "member", from_digest: "3f9a1c0e7b2d44aa", to_digest: "8c21de9f0a6b13ce", published_at: "2026-12-13T08:00:00Z" } }),

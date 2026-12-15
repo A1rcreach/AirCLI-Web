@@ -44,7 +44,7 @@ export function FactoryNotice({ placement }: { placement: "roles" | "inbox" }) {
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {placement === "inbox" ? (
-          <AppLink to="/identity" className="text-sm text-accent-fg underline-offset-4 hover:underline">
+          <AppLink to="/identity/roles/$role" params={{ role: pending.role }} search={{ diff: "factory" }} className="text-sm text-accent-fg underline-offset-4 hover:underline">
             {t("factory.review")}
           </AppLink>
         ) : null}
