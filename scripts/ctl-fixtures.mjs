@@ -288,7 +288,7 @@ const SERVICES = [
 SERVICES[8].native = undefined;
 // 记录本身排除的生命周期操作折进能力表（后端 capabilities()）：只登记的服务 airctl 从不改它，未安装的 managed 服务还没有东西可管；读操作照运行时的
 // 扩展写同样折：登记的一律不可，未安装的 managed 全部不可（读保留）；受管容器换掉对象的扩展用 install/uninstall
-const EXT_READS = ["top", "logs.export"];
+const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history"];
 const EXT_REPLACES = ["remove", "purge", "recreate"];
 const foldOrigin = (s) => {
   const why = s.origin === "registered" ? "service " + s.name + " is registered; airctl never changes it" : s.origin === "managed" && !s.installed ? "service " + s.name + " is not installed" : "";
@@ -332,7 +332,44 @@ SERVICES.push(
   ctr("minio", "exited", { id: "c47d0e9f1a26", image: "minio/minio:RELEASE.2024-11-07T00-52-20Z", exit: 137, oom: true, restarts: 4, restart: "on-failure:5", origin: "registered", reason: "exited with code 137 (OOM killed)", ports: [{ container_port: 9000, proto: "tcp", host_ip: "127.0.0.1", host_port: 9000 }, { container_port: 9001, proto: "tcp", host_ip: "127.0.0.1", host_port: 9001 }], mounts: [{ type: "bind", source: "/srv/minio/data", destination: "/data", rw: true }, { type: "bind", source: "/etc/minio/config.env", destination: "/etc/config.env", rw: false }], kind: "storage" }),
 );
 SERVICES.forEach(foldOrigin);
-const RUNTIMES = { systemd: { state: "ready", version: "255", endpoint: "system bus" }, docker: { state: "ready", version: "27.3.1", endpoint: "unix:///run/docker.sock" } };
+// 工作负载（运行时 kube）：能力照后端 kube.Describe——start 只在副本数为 0 时、stop 在有副本时；有 HPA 的和 DaemonSet 不能启动、停止或缩放；rollout.undo 只限 Deployment
+const kubeCaps = (k) => {
+  const fixed = k.kind === "daemonset" ? "a DaemonSet has no replica count to set" : k.hpa ? "the replicas are managed by the HPA " + k.hpa : "";
+  const refuse = (ok, why) => (fixed ? { ok: false, reason: fixed } : ok ? { ok: true } : { ok: false, reason: why });
+  return {
+    ops: { start: refuse(k.replicas === 0, "the workload already has " + k.replicas + " replicas"), stop: refuse(k.replicas > 0, "the workload has no replicas"), restart: k.replicas > 0 ? { ok: true } : { ok: false, reason: "the workload has no replicas" },
+      reload: { ok: false, reason: "a workload has no reload" }, enable: { ok: false, reason: "a workload has no boot policy" }, disable: { ok: false, reason: "a workload has no boot policy" } },
+    read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: k.replicas > 0 ? { ok: true } : { ok: false, reason: "the workload has no running pods" } },
+    ext: { scale: fixed ? { ok: false, reason: fixed } : { ok: true }, pods: { ok: true }, related: { ok: true }, hpa: k.hpa ? { ok: true } : { ok: false, reason: "the workload has no HPA" }, history: { ok: true }, "rollout.undo": k.kind === "deployment" ? { ok: true } : { ok: false, reason: "only a Deployment can be rolled back" } },
+    panels: ["kube.pods", "kube.related", "kube.hpa", "kube.history"],
+  };
+};
+const kubePod = (name, i, o = {}) => ({ name, phase: o.phase ?? "Running", node: o.node ?? "node-" + (1 + (i % 3)), ip: o.phase === "Pending" ? "" : "10.42." + (i % 3) + "." + (20 + i), ready: o.ready ?? true, restarts: o.restarts ?? 0, ...(o.waiting ? { waiting: o.waiting } : {}), started_at: o.phase === "Pending" ? "0001-01-01T00:00:00Z" : new Date(Date.now() - (2 + i) * 3600e3).toISOString() });
+const kube = (name, o = {}) => {
+  const k = { uid: o.uid ?? "7c1d9e52-" + name + "-4b1e-9a3f-0c2d8e6f1a7b", namespace: o.ns ?? "shop", kind: o.kind ?? "deployment", name, replicas: o.replicas ?? 3, ready: o.ready ?? o.replicas ?? 3, updated: o.updated ?? o.replicas ?? 3, available: o.ready ?? o.replicas ?? 3, generation: o.generation ?? 12, observed_generation: o.generation ?? 12, images: o.images ?? ["registry.example.com/shop/" + name + ":2.8.1"], selector: "app=" + name, pods: o.pods, ...(o.hpa ? { hpa: o.hpa } : {}), ...(o.managedBy ? { managed_by: o.managedBy } : {}), helm: o.helm ?? false, labels: { app: name, "app.kubernetes.io/part-of": "shop" } };
+  const phase = k.replicas === 0 ? "stopped" : k.ready < k.replicas ? "degraded" : "running";
+  return {
+    name, kind: o.svcKind ?? "app", origin: o.origin ?? "adopted", runtime: "kube", ref: { kind: "kube", kube: { namespace: k.namespace, kind: k.kind, name, uid: k.uid, replicas: Math.max(1, k.replicas) } }, installed: true, revision: 1, run_as: "", privileged: false, phase,
+    ...(phase === "degraded" ? { reason: k.ready + " of " + k.replicas + " replicas are ready" } : {}), native: { kube: k }, capabilities: kubeCaps(k),
+    desired: { state: "running", policy: "observe" }, ports: [], depends_on: [],
+  };
+};
+SERVICES.push(
+  kube("storefront", { replicas: 3, pods: ["storefront-6d8f7c9b5-4kx2p", "storefront-6d8f7c9b5-9tq7m", "storefront-6d8f7c9b5-zl5c8"].map((n, i) => kubePod(n, i)) }),
+  kube("orders-api", { ns: "shop", replicas: 5, ready: 4, updated: 5, generation: 31, hpa: "orders-api", helm: true, images: ["registry.example.com/shop/orders-api:5.2.0", "registry.example.com/shop/otel-sidecar:0.9.1"], pods: [0, 1, 2, 3, 4].map((i) => kubePod("orders-api-7b9c5d6f8-" + "m2k9x7q4w"[i] + "h" + i, i, i === 4 ? { ready: false, restarts: 6, waiting: "CrashLoopBackOff" } : {})) }),
+  kube("ledger", { ns: "finance", kind: "statefulset", replicas: 3, managedBy: "argocd", origin: "registered", svcKind: "database", images: ["registry.example.com/finance/ledger:1.14.0"], pods: [0, 1, 2].map((i) => kubePod("ledger-" + i, i)) }),
+  kube("log-shipper", { ns: "kube-system", kind: "daemonset", replicas: 3, svcKind: "agent", images: ["fluent/fluent-bit:3.2"], pods: [0, 1, 2].map((i) => kubePod("log-shipper-" + "xk7nq"[i] + "2f9", i)) }),
+);
+SERVICES.slice(-4).forEach(foldOrigin);
+const KUBE_RELATED = { services: [{ name: "storefront", detail: "ClusterIP 10.43.18.7 · 80/tcp → 8080" }], ingresses: [{ name: "storefront", detail: "shop.example.com → storefront:80 (tls)" }], config_maps: [{ name: "storefront-config", detail: "3 keys" }], secrets: [{ name: "storefront-tls", detail: "kubernetes.io/tls" }] };
+const KUBE_REVISIONS = [7, 6, 5, 4].map((revision, i) => ({ revision, images: ["registry.example.com/shop/storefront:2.8." + (1 - i < 0 ? 0 : 1 - i) + (i > 1 ? "-rc" + (4 - i) : "")], created: new Date(Date.now() - (i * 5 + 1) * 86400e3).toISOString(), current: i === 0 }));
+class Refusal extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+const RUNTIMES = { systemd: { state: "ready", version: "255", endpoint: "system bus" }, docker: { state: "ready", version: "27.3.1", endpoint: "unix:///run/docker.sock" }, kube: { state: "ready", version: "v1.31.4", endpoint: "https://10.43.0.1:6443" } };
 const procCandidate = (p, blocked) => ({ source: "process", ref: { kind: "" }, process: { process: { pid: p.pid, start: p.start }, ...Object.fromEntries(Object.entries(p).filter(([k]) => !["pid", "start"].includes(k))) }, summary: p.exe + " … (" + p.user + ", pid " + p.pid + ")", ...(blocked ? { blocked } : {}) });
 const CANDIDATES = [
   { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, summary: "active/running (enabled)" },
@@ -341,6 +378,9 @@ const CANDIDATES = [
   { source: "unit", ref: { kind: "systemd", systemd: { unit: "airctl-ctl.service" } }, summary: "active/running (enabled)", blocked: "airctl's own unit" },
   { source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, summary: "running (containrrr/watchtower)" },
   { source: "container", ref: { kind: "docker", docker: { name: "registry", id: "9d2c1b0a8f47" } }, summary: "exited (registry:2)" },
+  { source: "workload", ref: { kind: "kube", kube: { namespace: "shop", kind: "deployment", name: "checkout", uid: "a41b7d20-checkout-4c7e-8e21-5f60b3d19c88", replicas: 2 } }, summary: "deployment · 2 replicas · registry.example.com/shop/checkout:3.1.0" },
+  { source: "workload", ref: { kind: "kube", kube: { namespace: "finance", kind: "statefulset", name: "ledger-replica", uid: "e90c3f11-ledger-replica-47aa-9d02-71c8a5e4b6f0", replicas: 2 } }, summary: "statefulset · 2 replicas", observed: "argocd" },
+  { source: "workload", ref: { kind: "kube", kube: { namespace: "monitoring", kind: "daemonset", name: "node-exporter", uid: "5b8e2a77-node-exporter-4e90-b3d4-2c1f0a9e8d65", replicas: 0 } }, summary: "daemonset · 3 nodes" },
   procCandidate({ pid: 4242, start: 91338201, user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js", "--port", "3000"], cwd: "/srv/airctl/services/server/api-worker", age_sec: 93784, cgroup: "/user.slice/user-1001.slice/session-12.scope", tree: [4243, 4250], ports: [3000], stdout: "/var/log/api-worker.log", stderr: "/var/log/api-worker.log", env_names: ["API_URL", "AWS_SECRET_ACCESS_KEY", "HOME", "NODE_ENV", "PORT", "TZ"] }),
   procCandidate({ pid: 3011, start: 80211457, user: "app", group: "app", uid: 1004, gid: 1004, exe: "/usr/bin/python3", argv: ["python3", "worker.py"], cwd: "/home/app/jobs", age_sec: 604800, cgroup: "/system.slice/pm2-app.service", tree: [], ports: [], stdout: "/dev/null", stderr: "/dev/null", env_names: ["HOME", "PATH"] }, "managed by pm2"),
 ];
@@ -384,6 +424,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
       ops: {
         "system.status": allow(), "system.health": allow(), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
         "service.ext.docker.top": allow(), "service.ext.docker.logs.export": allow(), ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "recreate"].map((n) => ["service.ext.docker." + n, allow("write", "click")])), "service.ext.docker.purge": admin ? allow("write", "hold") : deny("class-admin-only", "write"),
+        ...Object.fromEntries(["pods", "related", "hpa", "history"].map((n) => ["service.ext.kube." + n, allow()])), "service.ext.kube.scale": allow("write", "click"), "service.ext.kube.rollout.undo": admin ? allow("write", "hold") : deny("class-admin-only", "write"),
         "service.start": allow("write", "click"), "service.stop": allow("write", "click"), "service.restart": allow("write", "click"), "service.reload": allow("write", "click"), "service.enable": allow("write", "click"), "service.disable": allow("write", "click"), "runtime.list": allow(), "gateway.status": allow(), "gateway.site.list": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
         ...(admin
           ? {
@@ -427,7 +468,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "service.status": (p) => SERVICES.find((s) => s.name === p.name),
     "service.show": (p) => {
       const info = SERVICES.find((s) => s.name === p.name);
-      return { info, spec: { name: info.name, kind: info.kind, description: { web: "公司官网与下单前端", api: "订单与客户 API", nginx: "入口反向代理（发行版 unit）", postgres: "主数据库", worker: "后台任务队列", redis: "会话与缓存", metrics: "主机指标采集", backup: "夜间备份任务", grafana: "监控看板", "uptime-kuma": "外部可用性探测（compose 项目 monitoring）", minio: "对象存储" }[info.name] ?? "", runtime: { kind: info.runtime }, monitor: { paths: [], ports: info.ports ?? [], external_deps: [] }, desired: info.desired, depends_on: info.depends_on }, plain: true, approvals: info.privileged ? ["privileged"] : [], artifact_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", stale: info.name === "api", expected: { installed_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", exec_start: info.native?.systemd?.exec_start ?? [], uid: 1001, gid: 1001 } };
+      return { info, spec: { name: info.name, kind: info.kind, description: { web: "公司官网与下单前端", api: "订单与客户 API", nginx: "入口反向代理（发行版 unit）", postgres: "主数据库", worker: "后台任务队列", redis: "会话与缓存", metrics: "主机指标采集", backup: "夜间备份任务", grafana: "监控看板", "uptime-kuma": "外部可用性探测（compose 项目 monitoring）", minio: "对象存储", storefront: "商城前端（Deployment）", "orders-api": "订单 API（Deployment，HPA 管副本）", ledger: "总账数据库（StatefulSet，Argo CD 管着）", "log-shipper": "节点日志采集（DaemonSet）" }[info.name] ?? "", runtime: { kind: info.runtime }, monitor: { paths: [], ports: info.ports ?? [], external_deps: [] }, desired: info.desired, depends_on: info.depends_on }, plain: true, approvals: info.privileged ? ["privileged"] : [], artifact_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", stale: info.name === "api", expected: { installed_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", exec_start: info.native?.systemd?.exec_start ?? [], uid: 1001, gid: 1001 } };
     },
     "service.logs": (p) => {
       const total = 600 + Math.floor((Date.now() / 1000) % 100000 / 3);
@@ -443,7 +484,8 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "service.stats": (p) => {
       const t = Date.now() / 1000;
       const seed = p.name.length;
-      return { cpu_ns: Math.floor(t * 1e9 * (0.18 + seed * 0.01) + Math.sin(t / 7) * 4e8), mem_bytes: Math.floor((180 + seed * 12 + Math.sin(t / 11) * 18) * 1048576), mem_limit: 512 * 1048576, pids: 12 + (Math.floor(t / 5) % 4), io_read: Math.floor(t * 40000), io_write: Math.floor(t * 120000 + Math.sin(t / 3) * 80000), net_rx: -1, net_tx: -1, at: Math.floor(t) };
+      if (SERVICES.find((s) => s.name === p.name)?.runtime === "kube") return { cpu_ns: -1, cpu_rate: Math.floor(((0.4 + seed * 0.05) + Math.sin(t / 6) * 0.15) * 1e9), mem_bytes: Math.floor((420 + seed * 20 + Math.sin(t / 9) * 30) * 1048576), mem_limit: 1536 * 1048576, pids: -1, io_read: -1, io_write: -1, net_rx: -1, net_tx: -1, at: Math.floor(t) };
+      return { cpu_rate: -1, cpu_ns: Math.floor(t * 1e9 * (0.18 + seed * 0.01) + Math.sin(t / 7) * 4e8), mem_bytes: Math.floor((180 + seed * 12 + Math.sin(t / 11) * 18) * 1048576), mem_limit: 512 * 1048576, pids: 12 + (Math.floor(t / 5) % 4), io_read: Math.floor(t * 40000), io_write: Math.floor(t * 120000 + Math.sin(t / 3) * 80000), net_rx: -1, net_tx: -1, at: Math.floor(t) };
     },
     "service.start": (p) => ({ op_id: "op-" + p.name, message: "started" }),
     "service.stop": (p) => ({ op_id: "op-" + p.name, message: "stopped" }),
@@ -454,11 +496,23 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "service.ext.docker.top": () => ({ titles: ["PID", "USER", "%CPU", "COMMAND"], processes: [["8120", "root", "0.3", "/usr/bin/tini -- /run.sh"], ["8151", "grafana", "2.1", "grafana server --homepath=/usr/share/grafana"], ["8203", "grafana", "0.0", "/usr/share/grafana/plugins/renderer"]] }),
     "service.ext.docker.logs.export": () => ({ text: LOG_TEXT.map((t, i) => "2026-12-15T13:" + String(10 + i).padStart(2, "0") + ":00Z " + t).join("\n"), cut: false }),
     ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "purge", "recreate"].map((n) => ["service.ext.docker." + n, (p) => ({ op_id: "op-" + n + "-" + p.name, message: n + " done" })])),
+    "service.ext.kube.pods": (p) => ({ pods: SERVICES.find((s) => s.name === p.name).native.kube.pods }),
+    "service.ext.kube.related": () => KUBE_RELATED,
+    "service.ext.kube.hpa": (p) => ({ name: SERVICES.find((s) => s.name === p.name).native.kube.hpa, min: 3, max: 12, current: 5, desired: 6 }),
+    "service.ext.kube.history": () => ({ revisions: KUBE_REVISIONS }),
+    "service.ext.kube.scale": (p) => ({ op_id: "op-scale-" + p.name, message: "scaled to " + p.replicas }),
+    "service.ext.kube.rollout.undo": (p) => ({ op_id: "op-undo-" + p.name, message: "rolled back to revision " + p.revision }),
     "service.candidates": () => ({ candidates: CANDIDATES }),
     "runtime.list": () => ({ runtimes: RUNTIMES }),
     "runtime.start": (p) => ({ op_id: "op-rt", message: p.runtime + " started" }),
     "service.adopt": (p) => {
       const preview = "3b9f0c7e1a2d4f6b8c0e2a4d6f8b0c2e4a6d8f0b2c4e6a8d0f2b4c6e8a0d2f4b";
+      if (p.source === "workload") {
+        const c = CANDIDATES.find((x) => x.source === "workload" && x.ref.kube.name === p.ref.kube.name);
+        const w = c.ref.kube;
+        if (c.observed) throw new Refusal(409, "AIR-UNSAFE: workload " + w.namespace + "/" + w.kind + "/" + w.name + " is kept converged by " + c.observed + ": airctl can only register it, not adopt it (service register)");
+        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "workload " + w.namespace + "/" + w.kind + "/" + w.name + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "workload " + w.namespace + "/" + w.kind + "/" + w.name + " adopted by " + p.name + "; service start, stop and restart act on it, service delete releases it (the workload stays)", preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "kube", kube: w }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
+      }
       if (p.source === "container") {
         const c = CANDIDATES.find((x) => x.ref.docker?.name === p.ref.docker.name);
         const phase = c.summary.startsWith("running") ? "running" : "stopped";
@@ -551,6 +605,11 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     const params = JSON.parse(req.postData() || "{}");
     const h = handlers[op];
     if (!h) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "AIR-DENIED: denied " + op, request_id: "" } }) });
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: h(params), authz_revision: 42 }) });
+    try {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: h(params), authz_revision: 42 }) });
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      return route.fulfill({ status: e.status, contentType: "application/json", body: JSON.stringify({ error: { message: e.message, request_id: "" } }) });
+    }
   };
 }

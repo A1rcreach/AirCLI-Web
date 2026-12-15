@@ -56,10 +56,57 @@ describe("服务的 CTL 实现", () => {
     const source = createCtlServicesSource(transport);
     await source.ext("grafana-c", "service.ext.docker.kill", { signal: "SIGTERM" });
     expect(calls[0]).toMatchObject({ op: "service.ext.docker.kill", body: { name: "grafana-c", signal: "SIGTERM" }, confirm: "click:service.ext.docker.kill" });
-    expect(await source.panel("grafana-c", "docker.top")).toEqual({ kind: "table", titles: ["PID", "CMD"], rows: [["1", "/run.sh"]] });
+    expect(await source.panel("grafana-c", "docker.top")).toEqual({ kind: "table", columns: ["PID", "CMD"], rows: [["1", "/run.sh"]] });
     expect(await source.panel("grafana-c", "docker.logs")).toEqual({ kind: "logs", text: "a\nb", cut: true });
     expect(calls.slice(1).map((c) => [c.op, c.body])).toEqual([["service.ext.docker.top", { name: "grafana-c" }], ["service.ext.docker.logs.export", { name: "grafana-c" }]]);
     await expect(source.panel("grafana-c", "no.such")).rejects.toThrow("unknown panel");
+  });
+  it("工作负载：原生报告、引用与候选照契约映射（kube 子对象、observed、source=workload）", async () => {
+    const kube = { uid: "u-1", namespace: "prod", kind: "deployment", name: "api", replicas: 3, ready: 2, updated: 3, available: 2, generation: 7, observed_generation: 6, images: ["r/api:1"], selector: "app=api", pods: [{ name: "api-1", phase: "Running", node: "n1", ip: "10.0.0.5", ready: true, restarts: 2, waiting: "CrashLoopBackOff", started_at: "2026-12-15T08:00:00Z" }, { name: "api-2", phase: "Pending", node: "", ip: "", ready: false, restarts: 0, started_at: "0001-01-01T00:00:00Z" }], hpa: "api-hpa", managed_by: "argocd", helm: true, labels: { app: "api" } };
+    const wire = { ...info, name: "api", runtime: "kube", ref: { kind: "kube", kube: { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 } }, native: { kube }, capabilities: undefined };
+    const cand = { source: "workload", ref: wire.ref, summary: "deployment · 3 replicas", observed: "argocd" };
+    const { transport } = transportWith((op) => (op === "service.list" ? { result: { services: [wire] } } : { result: { candidates: [cand, { ...cand, observed: undefined }] } }));
+    const source = createCtlServicesSource(transport);
+    const [api] = await source.list();
+    expect(api?.ref).toEqual({ kind: "kube", unit: "", container: "", containerId: "", workload: { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 } });
+    expect(api?.kube).toMatchObject({ replicas: 3, ready: 2, observedGeneration: 6, images: ["r/api:1"], hpa: "api-hpa", managedBy: "argocd", helm: true, labels: { app: "api" } });
+    expect(api?.kube?.pods[0]).toEqual({ name: "api-1", phase: "Running", node: "n1", ip: "10.0.0.5", ready: true, restarts: 2, waiting: "CrashLoopBackOff", startedAt: "2026-12-15T08:00:00Z" });
+    expect(api?.kube?.pods[1]?.waiting).toBe("");
+    expect((await source.candidates()).map((c) => [c.source, c.observed])).toEqual([["workload", "argocd"], ["workload", ""]]);
+  });
+  it("工作负载：收养请求的引用写成 kube 形式，回答里带回工作负载身份；被拒的原因原样抛出", async () => {
+    const workload = { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 };
+    const spec = { name: "api", kind: "container", description: "", runtime: { kind: "kube", kube: workload }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
+    const { transport, calls } = transportWith((_op, body) => (body.name === "gitops" ? { status: 409, error: { message: "workload prod/deployment/api is kept converged by argocd" } } : { result: { message: "m", preview: "p3", spec, steps: ["service.register"] } }), { "service.adopt": "click" });
+    const source = createCtlServicesSource(transport);
+    const req = { source: "workload", ref: { kind: "kube", unit: "", container: "", containerId: "", workload }, process: null, env: [], name: "api", kind: "container" };
+    expect((await source.previewAdopt(req)).spec.workload).toEqual(workload);
+    expect(calls[0]?.body).toEqual({ source: "workload", ref: { kind: "kube", kube: workload }, name: "api", kind: "container", dry_run: true, preview: "" });
+    await expect(source.previewAdopt({ ...req, name: "gitops" })).rejects.toThrow(/kept converged by argocd/);
+  });
+  it("工作负载：缩放的 replicas 是数字、回滚的 revision 是数字；修订历史、Pod 与关联对象、HPA 面板各整理成自己的形状；资源样本的 cpu_rate 单独映射", async () => {
+    const revisions = [{ revision: 7, images: ["r/api:2"], created: "2026-12-15T08:00:00Z", current: true }, { revision: 6, images: null, created: "0001-01-01T00:00:00Z", current: false }];
+    const { transport, calls } = transportWith((op) =>
+      op === "service.ext.kube.history" ? { result: { revisions } }
+      : op === "service.ext.kube.pods" ? { result: { pods: [{ name: "api-1", phase: "Running", node: "n1", ip: "10.0.0.5", ready: true, restarts: 0, started_at: "2026-12-15T08:00:00Z" }] } }
+      : op === "service.ext.kube.related" ? { result: { services: [{ name: "api", detail: "ClusterIP" }], ingresses: null, config_maps: [{ name: "api-cfg", detail: "2 keys" }], secrets: null } }
+      : op === "service.ext.kube.hpa" ? { result: { name: "api-hpa", min: 2, max: 9, current: 3, desired: 4 } }
+      : op === "service.stats" ? { result: { cpu_ns: -1, cpu_rate: 1_500_000_000, mem_bytes: 1, mem_limit: 0, pids: -1, io_read: -1, io_write: -1, net_rx: -1, net_tx: -1, at: 5 } }
+      : { result: { op_id: "o", message: "ok" } },
+    { "service.ext.kube.scale": "click", "service.ext.kube.rollout.undo": "hold" });
+    const source = createCtlServicesSource(transport);
+    await source.ext("api", "service.ext.kube.scale", { replicas: 5 });
+    await source.ext("api", "service.ext.kube.rollout.undo", { revision: 6 });
+    expect(calls.map((c) => [c.op, c.body, c.confirm])).toEqual([["service.ext.kube.scale", { name: "api", replicas: 5 }, "click:service.ext.kube.scale"], ["service.ext.kube.rollout.undo", { name: "api", revision: 6 }, "hold:service.ext.kube.rollout.undo"]]);
+    expect(await source.revisions("api")).toEqual([{ revision: 7, images: ["r/api:2"], created: "2026-12-15T08:00:00Z", current: true }, { revision: 6, images: [], created: "0001-01-01T00:00:00Z", current: false }]);
+    const pods = await source.panel("api", "kube.pods");
+    expect(pods).toMatchObject({ kind: "table", columns: [{ key: "name" }, { key: "phase" }, { key: "ready" }, { key: "restarts" }, { key: "waiting" }, { key: "node" }, { key: "ip" }, { key: "started" }] });
+    expect(pods.kind === "table" && pods.rows[0]).toEqual(["api-1", "Running", true, 0, "", "n1", "10.0.0.5", new Date("2026-12-15T08:00:00Z")]);
+    expect(await source.panel("api", "kube.related")).toMatchObject({ kind: "table", rows: [["Service", "api", "ClusterIP"], ["ConfigMap", "api-cfg", "2 keys"]] });
+    expect(await source.panel("api", "kube.hpa")).toEqual({ kind: "kv", items: [{ key: "name", value: "api-hpa" }, { key: "min", value: 2 }, { key: "max", value: 9 }, { key: "current", value: 3 }, { key: "desired", value: 4 }] });
+    const history = await source.panel("api", "kube.history");
+    expect(history.kind === "table" && history.rows).toEqual([["#7", "r/api:2", new Date("2026-12-15T08:00:00Z"), true], ["#6", "", "", false]]);
+    expect(await source.stats("api")).toMatchObject({ cpuNs: -1, cpuRate: 1_500_000_000, pids: -1 });
   });
   it("日志带 tail / since / cursor；生命周期动作是 service.<动作>，带确认头", async () => {
     const { transport, calls } = transportWith((op) => (op === "service.logs" ? { result: { lines: [{ at: 1, text: "x" }], cursor: "c2", cut: true } } : { result: { op_id: "o", message: "ok" } }), { "service.restart": "click" });
@@ -78,9 +125,9 @@ describe("服务的 CTL 实现", () => {
     const spec = { name: "grafana", kind: "app", description: "看板", runtime: { kind: "systemd", systemd: { unit: { name: "grafana-server.service" } } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith((_op, body) => ({ result: { ...(body.dry_run ? {} : { op_id: "op-9" }), message: "m", preview: "p1", spec, steps: ["service.register"] } }), { "service.adopt": "click" });
     const source = createCtlServicesSource(transport);
-    const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "" }, process: null, env: [], name: "grafana", kind: "app" };
+    const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "", workload: null }, process: null, env: [], name: "grafana", kind: "app" };
     const preview = await source.previewAdopt(req);
-    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service", container: "", containerId: "", restart: "" }, exec: null, process: null, notes: [], steps: ["service.register"] });
+    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service", container: "", containerId: "", restart: "", workload: null }, exec: null, process: null, notes: [], steps: ["service.register"] });
     expect((await source.adopt(req, preview.preview)).opId).toBe("op-9");
     expect(calls.map((c) => c.body)).toEqual([
       { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", kind: "app", dry_run: true, preview: "" },
@@ -91,8 +138,8 @@ describe("服务的 CTL 实现", () => {
     const spec = { name: "watchtower", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "watchtower", id: "5a0b7c3d2e19ffff", restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith(() => ({ result: { message: "m", preview: "p2", spec } }), { "service.adopt": "click" });
     const source = createCtlServicesSource(transport);
-    const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19" }, process: null, env: [], name: "watchtower", kind: "container" });
-    expect(preview.spec).toEqual({ description: "", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "", container: "watchtower", containerId: "5a0b7c3d2e19ffff", restart: "unless-stopped" });
+    const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19", workload: null }, process: null, env: [], name: "watchtower", kind: "container" });
+    expect(preview.spec).toEqual({ description: "", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "", container: "watchtower", containerId: "5a0b7c3d2e19ffff", restart: "unless-stopped", workload: null });
     expect(calls[0]?.body).toEqual({ source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, name: "watchtower", kind: "container", dry_run: true, preview: "" });
   });
   it("收养进程：请求带 pid 与启动时刻、只带环境变量名；回答里的环境变量是脱敏的，前端只留名字；计划步骤和 cgroup 照后端", async () => {

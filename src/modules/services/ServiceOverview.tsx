@@ -11,7 +11,7 @@ import { AppLink } from "../../routing";
 import { PhaseText } from "./labels";
 import { useBytes, useOriginLabel } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, bootEnabled, cpuPercent, dockerPort, dockerStarted } from "./model";
-import type { DockerNative } from "./source";
+import type { DockerNative, KubeNative } from "./source";
 import { useServiceDetail } from "./service-detail-context";
 
 const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
@@ -24,6 +24,7 @@ export function ServiceOverview() {
   const origin = useOriginLabel();
   const sd = s.systemd;
   const dk = s.docker;
+  const kb = s.kube;
   const started = dk ? dockerStarted(dk.startedAt) : null;
   return (
     <ScrollRegion label={t("services.tab.overview")} restorationId="services.tab">
@@ -54,6 +55,18 @@ export function ServiceOverview() {
                 [t("services.fact.restartPolicy"), dk.restart, { mono: true }],
                 [t("services.fact.started"), started ? format.dateTime(started) : null],
                 [t("services.dk.id"), <HashText key="id" value={dk.id} />],
+              ]}
+            />
+          ) : kb ? (
+            <Fields
+              items={[
+                [t("services.fact.workload"), kb.kind + " · " + kb.namespace + "/" + kb.name, { mono: true }],
+                [t("services.kube.replicas"), <span key="r" className="font-mono text-xs">{kb.replicas}</span>],
+                [t("services.kube.ready"), <span key="rd" className={clsx("font-mono text-xs", kb.ready < kb.replicas && "text-state-warning")}>{kb.ready + " / " + kb.replicas}</span>],
+                [t("services.kube.updated"), kb.updated, { mono: true }],
+                [t("services.kube.available"), kb.available, { mono: true }],
+                [t("services.kube.generation"), <span key="g" className={clsx("font-mono text-xs", kb.observedGeneration < kb.generation && "text-state-warning")}>{kb.observedGeneration + " / " + kb.generation}</span>],
+                [t("services.kube.uid"), <HashText key="uid" value={kb.uid} />],
               ]}
             />
           ) : (
@@ -104,6 +117,7 @@ export function ServiceOverview() {
           </Panel>
         ) : null}
         {dk ? <ContainerPanel docker={dk} /> : null}
+        {kb ? <WorkloadPanel kube={kb} /> : null}
       </div>
     </ScrollRegion>
   );
@@ -149,6 +163,17 @@ function DesiredVsActual() {
       have: boot === null ? <span className="font-mono text-xs">{s.systemd?.unitFileState || "—"}</span> : boot ? t("services.boot.on") : t("services.boot.off"),
       ok: s.desired.enabled === null || boot === null ? null : s.desired.enabled === boot,
     },
+    ...(s.kube && s.ref.workload && s.kube.kind !== "daemonset"
+      ? [
+          {
+            key: "replicas",
+            label: t("services.kube.replicas"),
+            want: <span className="font-mono text-xs">{s.desired.state === "stopped" ? 0 : s.ref.workload.replicas}</span>,
+            have: <span className="font-mono text-xs">{s.kube.replicas}</span>,
+            ok: s.kube.replicas === (s.desired.state === "stopped" ? 0 : s.ref.workload.replicas),
+          },
+        ]
+      : []),
   ].filter((r) => r.key !== "boot" || s.systemd || s.desired?.enabled !== null);
   return (
     <div className="flex flex-col gap-3">
@@ -226,6 +251,67 @@ function LiveResources() {
           </div>
         </div>
       )}
+    </Panel>
+  );
+}
+
+/**
+ * 工作负载的原生报告（native.kube，只读观测）：镜像、谁在管它（HPA、GitOps、Helm 的提醒）、选择器、Pod 一行一个（等什么写出来）、标签。
+ * Pod 详情与修订历史在各自的面板标签里。
+ */
+function WorkloadPanel({ kube: k }: { kube: KubeNative }) {
+  const { t } = useI18n();
+  const labels = Object.entries(k.labels).sort(([a], [b]) => a.localeCompare(b));
+  return (
+    <Panel title={t("services.overview.workload")} className="wide:col-span-2">
+      <Fields
+        items={[
+          [t("services.fact.image"), k.images.length ? <Chips key="i" items={k.images} /> : null],
+          [t("services.fact.hpa"), k.hpa, { mono: true }],
+          [
+            t("services.fact.managedBy"),
+            k.managedBy || k.helm ? (
+              <span key="m" className="flex flex-wrap items-center gap-1.5">
+                {k.managedBy ? <Badge tone="info">{k.managedBy}</Badge> : null}
+                {k.helm ? <Badge tone="warning">Helm</Badge> : null}
+              </span>
+            ) : null,
+          ],
+          [t("services.kube.selector"), k.selector, { mono: true }],
+        ]}
+      />
+      {k.managedBy ? <p className="mt-3 text-xs text-state-warning">{t("services.kube.managedNote", { by: k.managedBy })}</p> : null}
+      {k.helm ? <p className="mt-3 text-xs text-state-warning">{t("services.kube.helmNote")}</p> : null}
+      <div className="mt-4">
+        <p className="type-overline mb-1.5">{t("services.kube.pods", { n: k.pods.length })}</p>
+        {k.pods.length === 0 ? (
+          <p className="text-sm text-fg-tertiary">{t("services.kube.noPods")}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line-subtle overflow-hidden rounded-md border border-line-subtle bg-inset font-mono text-xs">
+            {k.pods.map((p) => (
+              <li key={p.name} className="grid grid-cols-[minmax(0,1fr)_5rem_3rem_minmax(0,auto)] items-center gap-3 px-3 py-1.5">
+                <span className="truncate text-fg" title={p.name}>{p.name}</span>
+                <span className={clsx(p.ready ? "text-state-success" : "text-state-warning")}>{p.phase}</span>
+                <span className="text-fg-tertiary" title={t("services.fact.restarts")}>{"↻ " + p.restarts}</span>
+                <span className="truncate text-state-warning" title={p.waiting}>{p.waiting}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {labels.length ? (
+        <div className="mt-4">
+          <p className="type-overline mb-1.5">{t("services.dk.labels")}</p>
+          <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-0.5 font-mono text-2xs">
+            {labels.map(([key, v]) => (
+              <div key={key} className="contents">
+                <dt className="truncate text-fg-tertiary" title={key}>{key}</dt>
+                <dd className="truncate text-fg-secondary" title={v}>{v || "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
     </Panel>
   );
 }

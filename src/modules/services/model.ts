@@ -1,6 +1,6 @@
 import type { BadgeTone } from "../../components/base/Badge";
 import type { Locale } from "../../i18n/locale";
-import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type RuntimeStatus, type Sample, type Service, type Support } from "./source";
+import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type RuntimeStatus, type Sample, type Service, type Support, type Workload } from "./source";
 
 /** 列表自动重读的间隔（毫秒）：相位变化在这个节奏里看到 */
 export const LIST_POLL_MS = 5_000;
@@ -9,7 +9,7 @@ export const LOG_FOLLOW_MS = 1_000;
 /** 资源采样间隔（毫秒）与内存里保留的时长 */
 export const STATS_POLL_MS = 2_000;
 export const STATS_WINDOW_MS = 5 * 60_000;
-/** 扩展面板里表格（top）的重读间隔 */
+/** 扩展面板里表格与键值（进程、Pod、HPA……）的重读间隔 */
 export const PANEL_POLL_MS = 5_000;
 /** service.logs 单次最多返回的行数（后端上限） */
 export const LOG_MAX_LINES = 2000;
@@ -36,7 +36,7 @@ export function parseServiceSearch(raw: Record<string, unknown>): ServiceSearch 
 export function filterServices(services: readonly Service[], search: ServiceSearch): Service[] {
   const q = search.q?.toLowerCase();
   return services
-    .filter((s) => !q || [s.name, s.kind, refName(s.ref), s.runtime, s.note, s.docker?.image ?? ""].some((x) => x.toLowerCase().includes(q)))
+    .filter((s) => !q || [s.name, s.kind, refName(s.ref), s.runtime, s.note, s.docker?.image ?? "", ...(s.kube?.images ?? [])].some((x) => x.toLowerCase().includes(q)))
     .filter((s) => !search.phase?.length || search.phase.includes(s.phase))
     .filter((s) => !search.runtime?.length || search.runtime.includes(s.runtime))
     .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase] || a.name.localeCompare(b.name));
@@ -85,7 +85,7 @@ export function isDrifted(s: Service): boolean {
   return false;
 }
 
-const RUNTIME_ORDER = ["systemd", "docker"];
+const RUNTIME_ORDER = ["systemd", "docker", "kube"];
 
 /** 运行时类别：按 runtime.list 的探测结果，没装的（not_installed）整类不出现；systemd 在前 */
 export function installedRuntimes(status: Readonly<Record<string, RuntimeStatus>>): string[] {
@@ -106,12 +106,12 @@ export function dockerPort(p: { containerPort: number; proto: string; hostIp: st
   return (p.hostPort ? (p.hostIp ? p.hostIp + ":" : "") + p.hostPort + "→" : "") + p.containerPort + "/" + p.proto;
 }
 
-/** 运行时对象的名字：systemd 是 unit 名，docker 是容器名 */
+/** 运行时对象的名字：systemd 是 unit 名，docker 是容器名，kube 是 namespace/kind/name */
 export function refName(ref: RuntimeRef): string {
-  return ref.unit || ref.container;
+  return ref.unit || ref.container || (ref.workload ? [ref.workload.namespace, ref.workload.kind, ref.workload.name].join("/") : "");
 }
 
-/** 候选的对象名：unit 名、容器名；进程是它的 PID（进程候选没有运行时引用） */
+/** 候选的对象名：unit 名、容器名、namespace/kind/name；进程是它的 PID（进程候选没有运行时引用） */
 export function candidateObject(c: Candidate): string {
   return c.process ? String(c.process.pid) : refName(c.ref);
 }
@@ -162,6 +162,12 @@ export function suggestedName(container: string, services: readonly Service[]): 
   return services.find((s) => s.runtime === "docker" && s.ref.container === container)?.name ?? sanitizeName(container);
 }
 
+/** 收养工作负载时建议的服务名：同一个工作负载的 kube 服务已在就是它（工作负载重建后换绑），否则把工作负载名改成合法的服务名 */
+export function suggestedWorkloadName(w: Workload, services: readonly Service[]): string {
+  const same = (x: Workload | null) => x?.namespace === w.namespace && x.kind === w.kind && x.name === w.name;
+  return services.find((s) => s.runtime === "kube" && same(s.ref.workload))?.name ?? sanitizeName(w.name);
+}
+
 /** 收养进程时建议的服务名：程序文件名改成合法的服务名 */
 export function suggestedProcessName(p: ProcessInfo): string {
   return sanitizeName(p.exe.split("/").at(-1) ?? "");
@@ -201,8 +207,12 @@ export interface TimedSample {
   receivedAt: number;
 }
 
-/** 两次采样之间的 CPU 占用（一个核 = 100%）；计数不可用或时间没走时为 null */
+/**
+ * CPU 占用（一个核 = 100%）：运行时给了当前用量（cpuRate，纳核，kube）就直接用它；
+ * 否则按累计时间（cpuNs）在相邻两次采样之间算，计数不可用（-1）或时间没走时为 null
+ */
 export function cpuPercent(prev: TimedSample | undefined, next: TimedSample): number | null {
+  if (next.sample.cpuRate >= 0) return next.sample.cpuRate / 1e7;
   if (!prev || prev.sample.cpuNs < 0 || next.sample.cpuNs < 0) return null;
   const dt = next.receivedAt - prev.receivedAt;
   const used = next.sample.cpuNs - prev.sample.cpuNs;

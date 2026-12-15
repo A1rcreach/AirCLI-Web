@@ -197,7 +197,7 @@ function ServiceRow({ service: s, search, current }: { service: Service; search:
           {refName(s.ref) ? (
             <>
               <span aria-hidden>·</span>
-              <span className="truncate font-mono text-2xs">{s.docker ? s.docker.image : refName(s.ref)}</span>
+              <span className="truncate font-mono text-2xs">{s.docker ? s.docker.image : s.kube ? refName(s.ref) + " · " + s.kube.ready + "/" + s.kube.replicas : refName(s.ref)}</span>
             </>
           ) : null}
         </span>

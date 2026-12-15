@@ -249,6 +249,16 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/services/minio", "services-docker-light", "期望与实际", { admin: true }],
     ["/services/uptime-kuma/x/docker.top", "services-docker-top-dark", "COMMAND", { admin: true }],
     ["/services/uptime-kuma/x/docker.logs", "services-docker-logs-light", "GET /healthz", { admin: true }],
+    ["/services/storefront", "services-kube-dark", "期望与实际", { admin: true }],
+    ["/services/orders-api", "services-kube-hpa-light", "期望与实际", { admin: true }],
+    ["/services/ledger", "services-kube-gitops-dark", "仅登记", { admin: true }],
+    ["/services/storefront/x/kube.pods", "services-kube-pods-dark", "重启", { admin: true }],
+    ["/services/orders-api/x/kube.pods", "services-kube-pods-crash-light", "CrashLoopBackOff", { admin: true }],
+    ["/services/storefront/x/kube.related", "services-kube-related-dark", "关联对象", { admin: true }],
+    ["/services/orders-api/x/kube.hpa", "services-kube-hpa-panel-light", "最多副本", { admin: true }],
+    ["/services/storefront/x/kube.history", "services-kube-history-dark", "创建于", { admin: true }],
+    ["/services/adopt", "services-adopt-workloads-light", "Kubernetes 工作负载", { admin: true }],
+    ["/services/adopt?source=workload&ref=shop%2Fdeployment%2Fcheckout&step=service", "services-adopt-workload-dark", "服务名", { admin: true }],
   ];
   for (const [path, name, waitText, opts] of shots) {
     const theme = name.split("-").pop();
@@ -295,6 +305,45 @@ for (const theme of ["dark", "light", "glass"]) {
       await page.getByRole("dialog", { name: "彻底删除 uptime-kuma" }).waitFor();
       await page.waitForTimeout(300);
       await page.screenshot({ path: outDir + "/services-docker-purge-dark.png" });
+    }
+    if (name === "services-kube-dark") {
+      await page.getByRole("button", { name: "调整副本数" }).click();
+      await page.getByRole("dialog", { name: "调整副本数 storefront" }).waitFor();
+      await page.getByRole("spinbutton", { name: /副本数/ }).fill("0");
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-kube-scale-range-dark.png" });
+      await page.getByRole("spinbutton", { name: /副本数/ }).fill("5");
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-kube-scale-dark.png" });
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "回滚修订" }).click();
+      const dialog = page.getByRole("dialog", { name: "回滚修订 storefront" });
+      await dialog.waitFor();
+      await dialog.getByRole("combobox", { name: /修订/ }).click();
+      await page.getByRole("option").first().waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-kube-undo-options-dark.png" });
+      await page.getByRole("option").first().click();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-kube-undo-dark.png" });
+    }
+    if (name === "services-adopt-workloads-light") {
+      await page.getByRole("region", { name: "Kubernetes 工作负载" }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-adopt-workloads-light.png" });
+      await page.getByRole("radio", { name: /ledger-replica/ }).click();
+      await page.getByRole("button", { name: "下一步" }).click();
+      await page.getByRole("textbox", { name: "服务名" }).waitFor();
+      await page.getByRole("button", { name: "预览" }).click();
+      await page.getByText(/kept converged by argocd/).waitFor();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: outDir + "/services-adopt-workload-gitops-light.png" });
+    }
+    if (name === "services-adopt-workload-dark") {
+      await page.getByRole("button", { name: "预览" }).click();
+      await page.getByText("预览摘要", { exact: true }).waitFor();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: outDir + "/services-adopt-workload-preview-dark.png" });
     }
     if (name === "services-adopt-container-dark") {
       await page.getByRole("button", { name: "预览" }).click();

@@ -19,7 +19,7 @@ import { describeCause, useAvailability } from "../../access";
 import { useNavigation } from "../../routing";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import type { AdoptRequest, AdoptResult, Candidate, ProcessInfo, Service } from "./source";
-import { ADOPT_STEPS, ADOPT_INTENTS, SERVICE_KINDS, adoptTargets, candidateMatches, candidateObject, commandLine, formatAge, refName, serviceNameProblem, suggestedName, suggestedProcessName, type AdoptSearch, type AdoptStep } from "./model";
+import { ADOPT_STEPS, ADOPT_INTENTS, SERVICE_KINDS, adoptTargets, candidateMatches, candidateObject, commandLine, formatAge, refName, serviceNameProblem, suggestedName, suggestedProcessName, suggestedWorkloadName, type AdoptSearch, type AdoptStep } from "./model";
 import { useServicesSource } from "./services-source-context";
 
 /**
@@ -64,21 +64,25 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   const sourceKind = candidate?.source;
   const container = sourceKind === "container";
   const processSource = sourceKind === "process";
-  const named = container || processSource;
+  const workloadSource = sourceKind === "workload";
+  const workload = candidate?.ref.workload ?? null;
+  const named = container || processSource || workloadSource;
   const proc = candidate?.process ?? null;
   const object = candidate ? candidateObject(candidate) : (search.ref ?? "");
   const objectLabel = processSource ? t("services.adopt.objectProcess", { pid: object }) : object;
   // unit：目标是已创建、未安装的服务（名字和类型取自它）。
   // 容器与进程：名字和类型由用户定。容器：同名的 docker 服务已在就是换绑；进程：名字是已创建、未安装的 managed 服务就交给它（契约必须一致）
   const unitTarget = sourceKind === "unit" ? adoptTargets(all).find((s) => s.name === search.target) : undefined;
-  const name = named ? (search.target ?? (!dataOf(services) ? "" : container ? suggestedName(object, all) : proc ? suggestedProcessName(proc) : "")) : (unitTarget?.name ?? "");
+  const name = named ? (search.target ?? (!dataOf(services) ? "" : container ? suggestedName(object, all) : workload ? suggestedWorkloadName(workload, all) : proc ? suggestedProcessName(proc) : "")) : (unitTarget?.name ?? "");
   const reusable = container
     ? all.find((s) => s.runtime === "docker" && s.ref.container === object && s.name === name)
-    : processSource
+    : workloadSource
+      ? all.find((s) => s.runtime === "kube" && s.ref.workload && refName(s.ref) === object && s.name === name)
+      : processSource
       ? adoptTargets(all).find((s) => s.name === name)
       : undefined;
   const clash = named ? all.find((s) => s.name === name && s !== reusable) : undefined;
-  const kind = named ? (reusable?.kind ?? search.kind ?? (container ? "container" : "server")) : (unitTarget?.kind ?? "");
+  const kind = named ? (reusable?.kind ?? search.kind ?? (container || workloadSource ? "container" : "server")) : (unitTarget?.kind ?? "");
   const env = processSource && proc && !reusable ? (search.env ?? []).filter((n) => proc.envNames.includes(n)) : [];
   const nameProblem = named ? (serviceNameProblem(name) ?? (clash ? "taken" : null)) : null;
   const request: AdoptRequest | null =
@@ -157,6 +161,12 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
             {reusable ? <Note>{t("services.adopt.rebind", { name: reusable.name, container: object })}</Note> : null}
             <p className="text-xs text-fg-tertiary">{t("services.adopt.containerNote")}</p>
           </NamingStep>
+        ) : step === "service" && workloadSource ? (
+          <NamingStep intro={t("services.adopt.workloadHint", { workload: object })} loaded={Boolean(dataOf(services))} name={name} kind={kind} kindLocked={Boolean(reusable)} problem={nameProblem} onName={(v) => go({ target: v }, true)} onKind={(v) => go({ kind: v }, true)} error={previewError}>
+            {reusable ? <Note>{t("services.adopt.rebindWorkload", { name: reusable.name, workload: object })}</Note> : null}
+            {candidate?.observed ? <Note>{t("services.adopt.observedNote", { observed: candidate.observed })}</Note> : null}
+            <p className="text-xs text-fg-tertiary">{t("services.adopt.workloadNote")}</p>
+          </NamingStep>
         ) : step === "service" && processSource && proc ? (
           <NamingStep intro={t("services.adopt.processHint", { pid: object })} loaded={Boolean(dataOf(services))} name={name} kind={kind} kindLocked={Boolean(reusable)} problem={nameProblem} onName={(v) => go({ target: v, env: undefined }, true)} onKind={(v) => go({ kind: v }, true)} error={previewError}>
             {reusable ? <Note>{t("services.adopt.processExisting", { name: reusable.name })}</Note> : <EnvPicker names={proc.envNames} selected={env} onChange={(next) => go({ env: next.length ? next : undefined }, true)} />}
@@ -232,11 +242,11 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
   if (error && !candidates) return <ErrorCallout error={error} onRetry={retry} />;
   if (!candidates) return <Skeleton className="h-40 w-full" />;
   const shown = candidates.filter((c) => !q || (candidateObject(c) + " " + c.summary + " " + (c.process ? commandLine(c.process) + " " + c.process.user : "")).toLowerCase().includes(q.toLowerCase()));
-  const groups = (["unit", "container", "process"] as const).map((src) => [src, shown.filter((c) => c.source === src)] as const).filter(([, list]) => list.length > 0);
+  const groups = (["unit", "container", "workload", "process"] as const).map((src) => [src, shown.filter((c) => c.source === src)] as const).filter(([, list]) => list.length > 0);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-fg-secondary">{t("services.adopt.objectHint")}</p>
-      <SearchInput label={t("services.adopt.objectSearch")} clearLabel={t("services.search.clear")} placeholder="nginx.service / grafana / node" mono value={q} onChange={setQ} />
+      <SearchInput label={t("services.adopt.objectSearch")} clearLabel={t("services.search.clear")} placeholder="nginx.service / grafana / default/deployment/web / node" mono value={q} onChange={setQ} />
       {candidates.length === 0 ? (
         <p className="py-6 text-center text-sm text-fg-tertiary">{t("services.adopt.noCandidates")}</p>
       ) : (
@@ -264,6 +274,11 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
                     <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-fg-tertiary" title={c.blocked}>
                       <Lock aria-hidden className="mt-px size-3 shrink-0" />
                       {c.blocked}
+                    </span>
+                  ) : c.observed ? (
+                    <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-state-warning" title={c.observed}>
+                      <Eye aria-hidden className="mt-px size-3 shrink-0" />
+                      {t("services.adopt.observed", { observed: c.observed })}
                     </span>
                   ) : null}
                 </Choice>
@@ -426,6 +441,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
   const { t, locale } = useI18n();
   const d = result.spec.desired;
   const container = request.source === "container";
+  const wl = result.spec.workload;
   const { process: proc, exec } = result;
   const desired = <span key="d" className="font-mono text-xs">{[d.state, d.enabled === null ? null : d.enabled ? "enabled" : "disabled", d.policy].filter(Boolean).join(" · ")}</span>;
   return (
@@ -475,7 +491,13 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
       ) : (
         <Fields
           items={[
-            ...(container
+            ...(wl
+              ? ([
+                  [t("services.adopt.p.workload"), wl.kind + " · " + wl.namespace + "/" + wl.name, { mono: true }],
+                  [t("services.kube.uid"), wl.uid ? <HashText key="uid" value={wl.uid} size={16} /> : null],
+                  [t("services.adopt.p.replicas"), wl.kind === "daemonset" ? null : wl.replicas, { mono: true }],
+                ] as const)
+              : container
               ? ([
                   [t("services.adopt.p.container"), result.spec.container || refName(request.ref), { mono: true }],
                   [t("services.dk.id"), result.spec.containerId ? <HashText key="id" value={result.spec.containerId} size={16} /> : null],
@@ -491,7 +513,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
         />
       )}
       {proc && exec ? null : <PlanSteps request={request} result={result} />}
-      <p className="rounded-md bg-state-info-soft px-3 py-2 text-xs text-state-info">{t(proc ? "services.adopt.previewNoteProcess" : container ? "services.adopt.previewNoteContainer" : "services.adopt.previewNote")}</p>
+      <p className="rounded-md bg-state-info-soft px-3 py-2 text-xs text-state-info">{t(proc ? "services.adopt.previewNoteProcess" : container ? "services.adopt.previewNoteContainer" : wl ? "services.adopt.previewNoteWorkload" : "services.adopt.previewNote")}</p>
     </div>
   );
 }

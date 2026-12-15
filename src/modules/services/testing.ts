@@ -1,4 +1,4 @@
-import type { Action, AdoptRequest, AdoptResult, Candidate, Capabilities, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative } from "./source";
+import type { Action, AdoptRequest, AdoptResult, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Revision, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, Workload } from "./source";
 import { refName } from "./model";
 import type { PanelData } from "./source";
 
@@ -31,8 +31,10 @@ export function systemdNative(p: Partial<SystemdNative> = {}): SystemdNative {
   };
 }
 
-export const unitRef = (unit: string): RuntimeRef => ({ kind: "systemd", unit, container: "", containerId: "" });
-export const containerRef = (container: string, containerId = container + "0123456789ab"): RuntimeRef => ({ kind: "docker", unit: "", container, containerId });
+export const unitRef = (unit: string): RuntimeRef => ({ kind: "systemd", unit, container: "", containerId: "", workload: null });
+export const containerRef = (container: string, containerId = container + "0123456789ab"): RuntimeRef => ({ kind: "docker", unit: "", container, containerId, workload: null });
+export const workloadOf = (name: string, p: Partial<Workload> = {}): Workload => ({ namespace: "default", kind: "deployment", name, uid: "7c1d9e52-" + name, replicas: 3, ...p });
+export const workloadRef = (name: string, p: Partial<Workload> = {}): RuntimeRef => ({ kind: "kube", unit: "", container: "", containerId: "", workload: workloadOf(name, p) });
 
 /**
  * 容器能力表照后端 docker.Describe：启动、停止、重启看容器状态；没有 reload；
@@ -80,6 +82,59 @@ export function containerService(p: Partial<Service> & { status?: string } = {})
   return service({ name, kind: "app", origin: "adopted", runtime: "docker", ref: containerRef(name), systemd: null, docker: dockerNative({ name, status }), capabilities: containerCapabilities(status, rest.docker?.restart), phase: status === "running" ? "running" : "stopped", ...rest });
 }
 
+export function kubeNative(p: Partial<KubeNative> = {}): KubeNative {
+  const name = p.name ?? "web";
+  const replicas = p.replicas ?? 3;
+  return {
+    uid: "7c1d9e52-" + name, namespace: "default", kind: "deployment", name, replicas, ready: replicas, updated: replicas, available: replicas, generation: 5, observedGeneration: 5,
+    images: ["registry.example/" + name + ":1.4.2"], selector: "app=" + name,
+    pods: Array.from({ length: replicas }, (_, i) => ({ name: name + "-6d8f7c9b5-" + "abcde"[i % 5] + "x2k" + i, phase: "Running", node: "node-" + (1 + (i % 2)), ip: "10.42.0." + (10 + i), ready: true, restarts: 0, waiting: "", startedAt: "2026-12-15T08:00:00Z" })),
+    hpa: "", managedBy: "", helm: false, labels: { app: name }, ...p,
+  };
+}
+
+/**
+ * 工作负载能力表照后端 kube.Describe：start 只在副本数为 0 时、stop 在有副本时、restart 在有副本时；没有 reload，也没有开机启动；
+ * 有 HPA 的和 DaemonSet 不能启动、停止或缩放（副本数不归 airctl 管）；扩展 scale 同理，hpa 只在有 HPA 时，rollout.undo 只限 Deployment。
+ */
+export function kubeCapabilities(k: KubeNative): Capabilities {
+  const unscalable = k.kind === "daemonset" ? "a DaemonSet has no replica count to set" : k.hpa ? "the replicas are managed by the HPA " + k.hpa : "";
+  const stopped = k.replicas === 0;
+  const lifecycle = (ok: boolean, why: string) => (unscalable ? no(unscalable) : ok ? yes : no(why));
+  return {
+    ops: {
+      start: lifecycle(stopped, "the workload already has " + k.replicas + " replicas"),
+      stop: lifecycle(!stopped, "the workload has no replicas"),
+      restart: stopped ? no("the workload has no replicas") : yes,
+      reload: no("a workload has no reload"),
+      enable: no("a workload has no boot policy"),
+      disable: no("a workload has no boot policy"),
+    },
+    read: { logs: yes, "logs.follow": yes, stats: stopped ? no("the workload has no running pods") : yes },
+    ext: {
+      scale: unscalable ? no(unscalable) : yes,
+      pods: yes,
+      related: yes,
+      hpa: k.hpa ? yes : no("the workload has no HPA"),
+      history: k.kind === "deployment" || k.kind === "statefulset" || k.kind === "daemonset" ? yes : no("no revision history"),
+      "rollout.undo": k.kind === "deployment" ? yes : no("only a Deployment can be rolled back"),
+    },
+    panels: ["kube.pods", "kube.related", "kube.hpa", "kube.history"],
+  };
+}
+
+/** 登记或收养的工作负载服务（运行时 kube）；replicas 是集群里现在的副本数 */
+export function kubeService(p: Partial<Service> & { native?: Partial<KubeNative> } = {}): Service {
+  const { native, ...rest } = p;
+  const name = rest.name ?? native?.name ?? "web";
+  const k = kubeNative({ name, ...native });
+  const phase: Phase = k.replicas === 0 ? "stopped" : k.ready < k.replicas ? "degraded" : "running";
+  return service({
+    name, kind: "app", origin: "adopted", runtime: "kube", ref: workloadRef(k.name, { namespace: k.namespace, kind: k.kind, uid: k.uid, replicas: Math.max(1, k.replicas) }), systemd: null, docker: null, kube: k,
+    capabilities: kubeCapabilities(k), phase, desired: { state: "running", enabled: null, policy: "observe" }, ports: [], ...rest,
+  });
+}
+
 export function runtimeStatus(state: string, p: Partial<RuntimeStatus> = {}): RuntimeStatus {
   return { state, version: "", endpoint: "", reason: "", ...p };
 }
@@ -95,7 +150,7 @@ export function lifecycleRefusal(s: Pick<Service, "name" | "origin" | "installed
 }
 
 /** docker 扩展里的读（其余都是写）和换掉对象的写（后端 api.Extensions） */
-const EXT_READS = ["top", "logs.export"];
+const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history"];
 const EXT_REPLACES = ["remove", "purge", "recreate"];
 
 /** 把记录的来源折进运行时的能力表，和后端 capabilities() 一样：生命周期与扩展写按来源排除，读保留；受管容器的换掉对象的扩展用 install/uninstall */
@@ -118,7 +173,7 @@ export function service(p: Partial<Service> = {}): Service {
   const name = p.name ?? "web";
   const s: Service = {
     name, kind: "app", origin: "managed", runtime: "systemd", ref: unitRef("airctl-" + name + ".service"), installed: true, revision: 3, runAs: name, privileged: false,
-    phase, reason: "", systemd: systemdNative(), docker: null, capabilities: capabilitiesFor(phase), desired: { state: "running", enabled: true, policy: "auto" },
+    phase, reason: "", systemd: systemdNative(), docker: null, kube: null, capabilities: capabilitiesFor(phase), desired: { state: "running", enabled: true, policy: "auto" },
     ports: [8080], dependsOn: [], target: "", note: "", ...p,
   };
   return { ...s, capabilities: s.capabilities && foldOrigin(s, s.capabilities) };
@@ -132,11 +187,11 @@ export function serviceDetail(info: Service, p: Partial<ServiceDetail> = {}): Se
 }
 
 export function sample(p: Partial<Sample> = {}): Sample {
-  return { cpuNs: 1_000_000_000, memBytes: 64 << 20, memLimit: 512 << 20, pids: 7, ioRead: 1 << 20, ioWrite: 2 << 20, netRx: -1, netTx: -1, at: 1_766_000_000, ...p };
+  return { cpuNs: 1_000_000_000, cpuRate: -1, memBytes: 64 << 20, memLimit: 512 << 20, pids: 7, ioRead: 1 << 20, ioWrite: 2 << 20, netRx: -1, netTx: -1, at: 1_766_000_000, ...p };
 }
 
 export function candidate(p: Partial<Candidate> = {}): Candidate {
-  return { source: "unit", ref: unitRef("nginx.service"), process: null, summary: "active/running (enabled)", blocked: "", ...p };
+  return { source: "unit", ref: unitRef("nginx.service"), process: null, summary: "active/running (enabled)", blocked: "", observed: "", ...p };
 }
 
 /** 一个 nohup 起的 node 进程（会话 cgroup、年龄 1 天多、两个子进程、监听 3000） */
@@ -150,7 +205,37 @@ export function processInfo(p: Partial<ProcessInfo> = {}): ProcessInfo {
 /** 进程候选：没有运行时引用（kind 为空） */
 export function processCandidate(p: Partial<ProcessInfo> = {}, blocked = ""): Candidate {
   const process = processInfo(p);
-  return { source: "process", ref: { kind: "", unit: "", container: "", containerId: "" }, process, summary: process.exe + " (" + process.user + ", pid " + process.pid + ")", blocked };
+  return { source: "process", ref: { kind: "", unit: "", container: "", containerId: "", workload: null }, process, summary: process.exe + " (" + process.user + ", pid " + process.pid + ")", blocked, observed: "" };
+}
+
+/** 工作负载候选（source workload）：observed 是让它保持收敛的 GitOps 工具，有它就只能登记 */
+export function workloadCandidate(name: string, p: Partial<Workload> = {}, observed = ""): Candidate {
+  const ref = workloadRef(name, p);
+  return { source: "workload", ref, process: null, summary: ref.workload?.kind + " · " + ref.workload?.replicas + " replicas", blocked: "", observed };
+}
+
+/** 工作负载的默认修订历史（新的在前，第一个是当前的） */
+export const REVISIONS: readonly Revision[] = [
+  { revision: 7, images: ["registry.example/web:1.4.2"], created: "2026-12-15T08:00:00Z", current: true },
+  { revision: 6, images: ["registry.example/web:1.4.1"], created: "2026-12-12T10:30:00Z", current: false },
+  { revision: 5, images: ["registry.example/web:1.4.0"], created: "2026-12-08T09:15:00Z", current: false },
+];
+
+/** kube 面板的内容：和后端的面板读同一个形状（panels.ts 按读 op 整理成这种） */
+function kubePanel(id: string, k: KubeNative | null): PanelData | null {
+  if (!k) return null;
+  switch (id) {
+    case "kube.pods":
+      return { kind: "table", columns: ["name", "phase", "ready", "restarts", "waiting", "node", "ip", "started"].map((key) => ({ key })), rows: k.pods.map((p) => [p.name, p.phase, p.ready, p.restarts, p.waiting, p.node, p.ip, new Date(p.startedAt)]) };
+    case "kube.related":
+      return { kind: "table", columns: ["kind", "name", "detail"].map((key) => ({ key })), rows: [["Service", k.name, "ClusterIP 80/tcp"], ["Ingress", k.name, k.name + ".example.com"], ["ConfigMap", k.name + "-config", "2 keys"]] };
+    case "kube.hpa":
+      return { kind: "kv", items: [{ key: "name", value: k.hpa || "—" }, { key: "min", value: 2 }, { key: "max", value: 10 }, { key: "current", value: k.replicas }, { key: "desired", value: k.replicas }] };
+    case "kube.history":
+      return { kind: "table", columns: ["revision", "images", "created", "current"].map((key) => ({ key })), rows: REVISIONS.map((r) => ["#" + r.revision, r.images.join(", "), new Date(r.created), r.current]) };
+    default:
+      return null;
+  }
 }
 
 const AFTER: Partial<Record<Action, Phase>> = { start: "running", stop: "stopped", restart: "running" };
@@ -159,9 +244,9 @@ const AFTER: Partial<Record<Action, Phase>> = { start: "running", stop: "stopped
  * 服务替身：内存里的服务；动作按能力表改相位，写操作记在 calls 里。
  * 日志是 log 里的行，游标是行号；stats 每次 CPU 累加 0.2 秒；收养的预览摘要由请求推出，正式请求核对它。
  */
-export function createTestServicesSource(init: { services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; runtimes?: Record<string, RuntimeStatus>; panels?: Record<string, PanelData> } = {}) {
+export function createTestServicesSource(init: { services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; runtimes?: Record<string, RuntimeStatus>; panels?: Record<string, PanelData>; revisions?: Record<string, readonly Revision[]> } = {}) {
   let tick = 0;
-  const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container) + (r.env.length ? "-" + r.env.join("+") : "");
+  const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container || (r.ref.workload ? refName(r.ref) : "")) + (r.env.length ? "-" + r.env.join("+") : "");
   const find = (name: string) => {
     const s = self.data.find((x) => x.name === name);
     if (!s) throw new Error("no service " + name);
@@ -169,11 +254,11 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
   };
   const answer = (r: AdoptRequest, preview: string, opId: string): AdoptResult => {
     const proc = r.process ? (self.candidatesNow.find((c) => c.process?.pid === r.process?.pid)?.process ?? null) : null;
-    const what = proc ? "process " + proc.pid : r.ref.kind === "docker" ? "container " + r.ref.container : "unit " + r.ref.unit;
+    const what = proc ? "process " + proc.pid : r.ref.kind === "kube" ? "workload " + refName(r.ref) : r.ref.kind === "docker" ? "container " + r.ref.container : "unit " + r.ref.unit;
     return {
       message: opId ? what + " adopted by " + r.name : what + " would be adopted by " + r.name + "; adopt again with this preview to record it",
       preview, opId,
-      spec: { description: r.name, desired: { state: "running", enabled: r.ref.kind === "docker" ? null : true, policy: "observe" }, dependsOn: [], unit: r.ref.unit, container: r.ref.container, containerId: r.ref.containerId, restart: r.ref.kind === "docker" ? "unless-stopped" : "" },
+      spec: { description: r.name, desired: { state: "running", enabled: r.ref.kind === "docker" || r.ref.kind === "kube" ? null : true, policy: "observe" }, dependsOn: [], unit: r.ref.unit, container: r.ref.container, containerId: r.ref.containerId, restart: r.ref.kind === "docker" ? "unless-stopped" : "", workload: r.ref.workload },
       exec: proc ? { argv: [proc.exe, ...proc.argv.slice(1)], workingDir: proc.cwd.replace(/^.*\/services\/[^/]+\/[^/]+\/?/, ""), user: proc.user, group: proc.group, envNames: [...r.env].sort() } : null,
       process: proc,
       steps: proc ? ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] : ["service.register"],
@@ -202,12 +287,18 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
       find(name);
       const base = init.samples?.[tick % (init.samples.length || 1)] ?? sample();
       tick += 1;
-      return { ...base, cpuNs: base.cpuNs + tick * 200_000_000 };
+      return { ...base, cpuNs: base.cpuNs < 0 ? base.cpuNs : base.cpuNs + tick * 200_000_000 };
     },
     async act(name: string, action: Action) {
       self.calls.push(action + " " + name);
       const s = find(name);
       const phase = AFTER[action] ?? s.phase;
+      if (s.kube) {
+        const replicas = action === "stop" ? 0 : action === "start" ? Math.max(1, s.ref.workload?.replicas ?? 1) : s.kube.replicas;
+        const kube = { ...s.kube, replicas, ready: replicas, updated: replicas, available: replicas };
+        Object.assign(s, { phase: replicas ? "running" : "stopped", kube, capabilities: foldOrigin(s, kubeCapabilities(kube)) });
+        return;
+      }
       const fileState = action === "enable" ? "enabled" : action === "disable" ? "disabled" : s.systemd?.unitFileState;
       if (s.docker) {
         const status = s.docker.status === "paused" && !AFTER[action] ? "paused" : phase === "running" ? "running" : "exited";
@@ -218,9 +309,14 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
       Object.assign(s, { phase, capabilities: foldOrigin(s, capabilitiesFor(phase)), systemd: s.systemd ? { ...s.systemd, unitFileState: fileState } : null });
     },
     /** 扩展写：记在 calls 里；pause、unpause、kill 改容器状态（能力表跟着变），别的只记录 */
-    async ext(name: string, op: string, params: Readonly<Record<string, string | boolean>>) {
+    async ext(name: string, op: string, params: Readonly<Record<string, string | boolean | number>>) {
       const s = find(name);
       self.calls.push(op.replace(/^service\.ext\.[a-z]+\./, "ext ") + " " + name + (Object.keys(params).length ? " " + JSON.stringify(params) : ""));
+      if (s.kube && op.endsWith(".scale")) {
+        const replicas = Number(params.replicas);
+        const kube = { ...s.kube, replicas, ready: replicas, updated: replicas, available: replicas };
+        Object.assign(s, { phase: replicas ? "running" : "stopped", kube, capabilities: foldOrigin(s, kubeCapabilities(kube)) });
+      }
       const status = op.endsWith(".pause") ? "paused" : op.endsWith(".unpause") ? "running" : op.endsWith(".kill") ? "exited" : null;
       if (status && s.docker) {
         const phase: Phase = status === "paused" ? "paused" : status === "running" ? "running" : "stopped";
@@ -229,12 +325,19 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
     },
     async panel(name: string, id: string): Promise<PanelData> {
       self.calls.push("panel " + id + " " + name);
-      return init.panels?.[id] ?? (id === "docker.top" ? { kind: "table", titles: ["PID", "USER", "COMMAND"], rows: [["4242", "grafana", "/run.sh"], ["4300", "grafana", "grafana server"]] } : { kind: "logs", text: "t=1 level=info msg=started\nt=2 level=warn msg=slow", cut: false });
+      const k = find(name).kube;
+      return init.panels?.[id] ?? kubePanel(id, k) ?? (id === "docker.top" ? { kind: "table", columns: ["PID", "USER", "COMMAND"], rows: [["4242", "grafana", "/run.sh"], ["4300", "grafana", "grafana server"]] } : { kind: "logs", text: "t=1 level=info msg=started\nt=2 level=warn msg=slow", cut: false });
+    },
+    async revisions(name: string) {
+      self.calls.push("revisions " + name);
+      return init.revisions?.[name] ?? REVISIONS;
     },
     async candidates() {
       return self.candidatesNow;
     },
     async previewAdopt(r: AdoptRequest) {
+      const observed = self.candidatesNow.find((c) => c.source === "workload" && refName(c.ref) === refName(r.ref))?.observed;
+      if (r.source === "workload" && observed) throw new Error("workload " + refName(r.ref) + " is kept converged by " + observed + ": it can only be registered, not adopted");
       self.calls.push("preview " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + (r.source === "unit" ? "" : " (" + r.kind + ")") + (r.env.length ? " env " + r.env.join(",") : ""));
       return answer(r, digest(r), "");
     },

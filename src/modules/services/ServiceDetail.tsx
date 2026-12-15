@@ -85,8 +85,17 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
   const color = phaseColor(s.phase);
   const boot = bootEnabled(s);
   const dk = s.docker;
+  const kb = s.kube;
   const started = dk ? dockerStarted(dk.startedAt) : null;
-  const facts: [string, ReactNode][] = dk
+  const facts: [string, ReactNode][] = kb
+    ? [
+        [t("services.fact.workload"), kb.kind + " · " + kb.namespace],
+        [t("services.fact.replicas"), kb.ready + " / " + kb.replicas],
+        [t("services.fact.image"), kb.images.length ? kb.images.join(", ") : "—"],
+        [t("services.fact.managedBy"), kb.managedBy || (kb.helm ? "Helm" : "—")],
+        [t("services.fact.hpa"), kb.hpa || "—"],
+      ]
+    : dk
     ? [
         [t("services.fact.image"), dk.image],
         [t("services.fact.restarts"), dk.restartCount],
