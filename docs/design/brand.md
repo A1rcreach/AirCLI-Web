@@ -177,6 +177,8 @@
 | `--brand-gradient` | 青 → 雾 → 杏，100deg，oklab | 品牌渐变 |
 | `--brand-trail` | 透明 → 青 → 白，90deg | 航迹线 |
 | `--brand-trail-width` | 1.5px | 航迹线宽 |
+| `--brand-trail-color` | 航迹青（浅色主题 `#19acba`） | SVG 里描的航迹（登录页） |
+| `--brand-gradient-text` | 品牌渐变（浅色主题换成深青 → 深杏） | 渐变文字 `text-brand-gradient`，保证白底对比度 |
 | `--brand-node-size` | 6px | 节点直径 |
 | `--brand-contour-gap` | 28px | 等高线间距 |
 | `--brand-contour-opacity` | 0.06 | 等高线不透明度 |

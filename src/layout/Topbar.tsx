@@ -35,7 +35,7 @@ function IconButton({ label, onClick, pressed, children }: { label: string; onCl
 
 /** 顶栏：面包屑、命令面板入口、详情面板开关、主题与语言。高度固定，带玻璃材质。 */
 /** notifications：通知入口（由应用装配点传入，外框不认识业务模块） */
-export function Topbar({ notifications }: { notifications?: ReactNode }) {
+export function Topbar({ notifications, account }: { notifications?: ReactNode; account?: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
   const { setCommandOpen, inspectorOpen, setInspectorOpen, narrow, setNavOpen } = useShell();
@@ -106,9 +106,7 @@ export function Topbar({ notifications }: { notifications?: ReactNode }) {
         <IconButton label={`${t("shell.toggleInspector")} · Ctrl .`} pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>
           <PanelRight aria-hidden className="size-4" />
         </IconButton>
-        <span aria-label={t("shell.account")} className="ml-1 inline-flex size-7 items-center justify-center rounded-full bg-[conic-gradient(from_200deg,var(--brand-contrail),var(--brand-mist),var(--brand-dawn),var(--brand-contrail))] p-px">
-          <span className="flex size-full items-center justify-center rounded-full bg-raised font-display text-[11px] font-semibold text-fg">Z</span>
-        </span>
+        {account}
       </div>
     </header>
   );

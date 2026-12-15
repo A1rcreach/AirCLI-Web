@@ -91,6 +91,9 @@
   --animate-pop-in: pop-in var(--motion-duration-fast) var(--motion-ease-out);
   --animate-toast-in: toast-in var(--motion-duration-slow) var(--motion-ease-spring);
   --animate-node-pulse: node-pulse 2.4s var(--motion-ease-out) infinite;
+  --animate-trail-draw: trail-draw var(--motion-duration-trail) var(--motion-ease-out) both;
+  --animate-trail-comet: trail-comet 4.2s var(--motion-ease-in-out) infinite;
+  --animate-rise-in: rise-in var(--motion-duration-slow) var(--motion-ease-out) both;
 }
 
 /* 字体层级：页面只用这些角色，不直接拼字号字重。表格见 docs/design/tokens.md 第 4 节 */
@@ -99,6 +102,13 @@
   font-size: var(--font-size-4xl);
   line-height: var(--line-height-tight);
   font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-display);
+}
+@utility type-brand {
+  font-family: var(--font-brand);
+  font-size: clamp(2rem, 1.2rem + 1.6vw, 2.75rem);
+  line-height: 1.15;
+  font-weight: var(--font-weight-regular);
   letter-spacing: var(--letter-spacing-display);
 }
 @utility type-headline {
@@ -182,6 +192,22 @@
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(12px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+/* 航迹描线：路径用 pathLength=1，虚线偏移从 1 走到 0 */
+@keyframes trail-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+/* 沿航迹飞行的一小段亮光：虚线 "段长 1"，偏移从 1+段长 走到 0 */
+@keyframes trail-comet {
+  0% { stroke-dashoffset: 1.1; opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @keyframes node-pulse {
   0% { box-shadow: 0 0 0 0 var(--color-accent-glow); }

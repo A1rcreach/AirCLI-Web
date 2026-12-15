@@ -4,6 +4,7 @@ import { createCtlSettingSource, type SettingSource } from "../settings";
 import { createCtlFactorySource, type FactorySource } from "../modules/identity/factory";
 import { createCtlPluginSource } from "../modules/plugins/ctl-source";
 import type { PluginSource } from "../modules/plugins/source";
+import { createCtlSessionSource, type SessionSource } from "../session";
 import { createCtlNotificationSource, type NotificationSource } from "../modules/notifications/source";
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个 CTL 传输层。 */
@@ -13,6 +14,7 @@ export interface AppSources {
   factory: FactorySource;
   plugins: PluginSource;
   notifications: NotificationSource;
+  session: SessionSource;
 }
 
 export function createCtlSources(): AppSources {
@@ -27,5 +29,6 @@ export function createCtlSources(): AppSources {
     factory: createCtlFactorySource(transport),
     plugins: createCtlPluginSource(transport),
     notifications: createCtlNotificationSource(transport),
+    session: createCtlSessionSource(transport),
   };
 }

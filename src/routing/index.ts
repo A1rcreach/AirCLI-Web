@@ -6,4 +6,5 @@ export type { RoutePath, RouteParams, RouteSearch } from "./paths";
 export { AppLink } from "./AppLink";
 export { useNavigation, useCurrentRoute, useIsActive, isPathActive, type NavigateTarget } from "./navigation";
 export { buildHref } from "./deep-link";
+export { hardNavigate } from "./hard-navigate";
 export { scrollRestorationProps } from "./scroll";

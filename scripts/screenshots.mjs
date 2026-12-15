@@ -1,5 +1,5 @@
 /**
- * 截图：三套主题（通知页：顶栏铃铛、收件箱、升级提示、Q6 无权导航提示）、总览与设置页、无权页，
+ * 截图：三套主题的登录页（含被拒状态与窄屏）、通知页（：顶栏铃铛、收件箱、升级提示、Q6 无权导航提示）、总览与设置页、无权页，
  * 并确认生产包里没有 /showcase。同时检查“整页不滚动”。开发服务器里的样张页见 dev-shots.mjs。
  * 用法：npm run build && node scripts/screenshots.mjs [输出目录]（默认 /workspace/aircli-web-shots，仓库外）。
  * 后端接口由 ctl-fixtures.mjs 拦截返回（测试替身，只在脚本里）。
@@ -63,6 +63,46 @@ for (const theme of ["dark", "light", "glass"]) {
     await page.screenshot({ path: outDir + "/overview-" + theme + ".png" });
     await context.close();
   }
+}
+async function openLogin(theme, viewport = { width: 1440, height: 900 }) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: "zh-CN" });
+  await context.route("**/api/op/**", createCtlFixtures({ theme }));
+  // 登录夹具：密码 demo 之外一律按后端的统一拒绝返回 403
+  await context.route("**/api/login", (route) => {
+    const body = JSON.parse(route.request().postData() ?? "{}");
+    return body.password === "demo"
+      ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: { user: body.user, expires_at: 0 } }) })
+      : route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "sign-in refused", code: "denied", request_id: "r-7f3a" } }) });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(120000);
+  await page.goto(prodBase + "/login?redirect=/audit");
+  await page.waitForSelector("form[aria-label]");
+  await page.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);
+  await page.evaluate(() => document.fonts.ready);
+  // 等航迹描线（1400ms）和入场动画走完
+  await page.waitForTimeout(2200);
+  return { context, page };
+}
+for (const theme of ["dark", "light", "glass"]) {
+  const { context, page } = await openLogin(theme);
+  await checkShell(page, "login-" + theme);
+  await page.screenshot({ path: outDir + "/login-" + theme + ".png" });
+  if (theme === "dark") {
+    await page.getByLabel("账号").fill("zhu");
+    await page.getByLabel("密码", { exact: true }).fill("wrong");
+    await page.getByRole("button", { name: "登录" }).click();
+    await page.getByRole("alert").waitFor();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: outDir + "/login-refused-dark.png" });
+  }
+  await context.close();
+}
+{
+  const { context, page } = await openLogin("glass", { width: 390, height: 844 });
+  await checkShell(page, "login-narrow-glass");
+  await page.screenshot({ path: outDir + "/login-narrow-glass.png" });
+  await context.close();
 }
 {
   const { context, page } = await open(prodBase, "/identity", "glass");

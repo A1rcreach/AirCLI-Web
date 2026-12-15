@@ -21,10 +21,11 @@ export function useNavigation() {
   return { navigate: go, back };
 }
 
-/** 当前路径。 */
-export function useCurrentRoute(): { pathname: string } {
+/** 当前路径；href 含查询串与锚点（登录后回跳用）。 */
+export function useCurrentRoute(): { pathname: string; href: string } {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  return { pathname };
+  const href = useRouterState({ select: (s) => s.location.href });
+  return { pathname, href };
 }
 
 /** 当前路径是否落在 path 上（默认前缀匹配）。 */

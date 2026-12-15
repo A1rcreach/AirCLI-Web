@@ -37,7 +37,7 @@
   border-radius: var(--radius-full);
 }
 @utility text-brand-gradient {
-  background: var(--brand-gradient);
+  background: var(--brand-gradient-text);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

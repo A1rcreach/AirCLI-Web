@@ -67,13 +67,14 @@
 
 ```
 src/routing/
-  index.ts             唯一出口：RoutePath、RouteParams、RouteSearch、AppLink、useNavigation、useCurrentRoute、useIsActive、isPathActive、buildHref、scrollRestorationProps
+  index.ts             唯一出口：RoutePath、RouteParams、RouteSearch、AppLink、useNavigation、useCurrentRoute、useIsActive、isPathActive、buildHref、hardNavigate、scrollRestorationProps
   paths.ts             RoutePath：生成路由树里所有可跳转路径（FileRoutesByTo 的键）的联合类型
   RouterHost.tsx       创建路由器（浏览器 history，scrollRestoration，全局错误边界）并挂载；只在 main.tsx 用
   error-boundary.tsx   RouteErrorBoundary：路由器的 defaultErrorComponent，渲染 app/ErrorPage（细节、请求 ID、重试 = 重置边界并重新加载）
   dev-routes.tsx       withDevRoutes()：只在开发模式挂载的路由（设计样张），生产构建里整个模块被摇掉
   AppLink.tsx          <AppLink to params search exact>：受类型检查的链接，当前项带 aria-current="page"
-  navigation.ts        useNavigation()：navigate({ to, params, search, replace })、back()；useCurrentRoute()；useIsActive(path, { exact })
+  navigation.ts        useNavigation()：navigate({ to, params, search, replace })、back()；useCurrentRoute()（pathname、href）；useIsActive(path, { exact })
+  hard-navigate.ts     hardNavigate(href)：整页跳转，只在会话变化（登录成功、退出登录）时用
   deep-link.ts         buildHref({ to, params, search })：纯函数，生成深链（CLI、通知、审计详情用同一个格式）
   scroll.ts            scrollRestorationProps(id)：ScrollRegion 的 restorationId 转成路由器认识的属性
   testing.tsx          createTestRouterElement：测试用内存 history 路由器（只给 src/testing 用）
@@ -81,6 +82,8 @@ src/routing/
   boundary.test.ts     架构测试：路由库只在本目录、没有 react-router 依赖、清单路径都在路由树里、lint 反例被拦
   routes/              文件式路由（TanStack 约定；$ 为参数，_shell 为无路径布局）；routeTree.gen.ts 由插件生成并提交
 ```
+
+会话（`src/session/`）：source.ts（SessionSource：login、logout、onSignedOut；唯一实现经传输层的 `POST /api/login`、`/api/logout`，任一响应 401 即会话失效）、session-context.ts（由应用装配点注入）、redirect.ts（safeRedirect、parseLoginSearch：回跳只接受站内路径）、useSignedOutRedirect.ts（外框挂一次：失效时带 `?redirect=<当前地址>` 软跳到 /login）、AccountMenu.tsx（顶栏头像：账号、角色、退出登录）、testing.ts。登录页本身在 `src/modules/login/`（不进导航清单）。登录成功与退出登录都整页跳转：权限快照、设置、收件箱等状态按身份缓存，整页重建是唯一的重置方式。
 
 - 定义路由：路由结构的唯一来源是 `src/routing/routes/`。路由文件只做装配：从功能模块引入页面组件和搜索参数解析函数，接上 TanStack 的 `createFileRoute`。
 - 搜索参数：每个功能模块在自己目录里写纯函数 `parseXxxSearch(raw: Record<string, unknown>): XxxSearch`（手写校验，不引入 zod；非法值按默认值处理，不报错），路由文件把它交给 `validateSearch`。模块代码里没有任何路由库的类型。

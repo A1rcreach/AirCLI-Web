@@ -14,6 +14,7 @@ import { NotificationBell } from "../modules/notifications/NotificationBell";
 import { StatusBar } from "../layout/StatusBar";
 import { Inspector } from "../layout/Inspector";
 import { useShell } from "../layout/shell-context";
+import { AccountMenu, useSignedOutRedirect } from "../session";
 import { CommandPalette } from "../components/composite/CommandPalette";
 import type { Command } from "../components/composite/command-filter";
 
@@ -84,8 +85,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { pathname } = useCurrentRoute();
   const module = findModuleByPath(pathname);
+  useSignedOutRedirect();
   return (
-    <AppShell sidebar={<Sidebar />} topbar={<Topbar notifications={<NotificationBell />} />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /></>} skipLabel={t("shell.skipToContent")}>
+    <AppShell sidebar={<Sidebar />} topbar={<Topbar notifications={<NotificationBell />} account={<AccountMenu />} />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /></>} skipLabel={t("shell.skipToContent")}>
       {module ? (
         <ModuleGate requires={module.requires} title={t(module.titleKey)}>
           {children}

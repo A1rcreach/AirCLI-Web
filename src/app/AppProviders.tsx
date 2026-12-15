@@ -5,6 +5,7 @@ import { AccessProvider } from "../access";
 import { FactoryNoticeProvider } from "../modules/identity/FactoryNotice";
 import { InboxProvider } from "../modules/notifications/InboxProvider";
 import { PluginSourceContext } from "../modules/plugins/plugin-source-context";
+import { SessionContext } from "../session";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { ShortcutProvider } from "../primitive/keyboard";
@@ -25,19 +26,21 @@ export function AppProviders({ children, sources, theme, locale, storage }: { ch
     <SettingsProvider source={s.settings} hints={SETTING_HINTS} storage={storage}>
       <ThemeProvider forced={theme}>
         <I18nProvider forced={locale}>
-          <AccessProvider store={s.access}>
-            <FactoryNoticeProvider source={s.factory}>
-              <InboxProvider source={s.notifications}>
-                <PluginSourceContext.Provider value={s.plugins}>
-                  <ShortcutProvider>
-                    <TooltipFromSettings>
-                      <ToastProvider>{children}</ToastProvider>
-                    </TooltipFromSettings>
-                  </ShortcutProvider>
-                </PluginSourceContext.Provider>
-              </InboxProvider>
-            </FactoryNoticeProvider>
-          </AccessProvider>
+          <SessionContext.Provider value={s.session}>
+            <AccessProvider store={s.access}>
+              <FactoryNoticeProvider source={s.factory}>
+                <InboxProvider source={s.notifications}>
+                  <PluginSourceContext.Provider value={s.plugins}>
+                    <ShortcutProvider>
+                      <TooltipFromSettings>
+                        <ToastProvider>{children}</ToastProvider>
+                      </TooltipFromSettings>
+                    </ShortcutProvider>
+                  </PluginSourceContext.Provider>
+                </InboxProvider>
+              </FactoryNoticeProvider>
+            </AccessProvider>
+          </SessionContext.Provider>
         </I18nProvider>
       </ThemeProvider>
     </SettingsProvider>

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root"
 import { Route as IndexRouteImport } from "./routes/index"
 import { Route as ShellRouteImport } from "./routes/_shell"
+import { Route as LoginRouteImport } from "./routes/login"
 import { Route as ShellAuditRouteImport } from "./routes/_shell/audit"
 import { Route as ShellCertificatesRouteImport } from "./routes/_shell/certificates"
 import { Route as ShellIdentityRouteImport } from "./routes/_shell/identity"
@@ -34,6 +35,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const ShellRoute = ShellRouteImport.update({
   id: "/_shell",
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: "/login",
+  path: "/login",
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShellAuditRoute = ShellAuditRouteImport.update({
@@ -114,6 +120,7 @@ const ShellPluginsIdSplatRoute = ShellPluginsIdSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
+  "/login": typeof LoginRoute
   "/audit": typeof ShellAuditRoute
   "/certificates": typeof ShellCertificatesRoute
   "/identity": typeof ShellIdentityRoute
@@ -132,6 +139,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
+  "/login": typeof LoginRoute
   "/audit": typeof ShellAuditRoute
   "/certificates": typeof ShellCertificatesRoute
   "/identity": typeof ShellIdentityRoute
@@ -152,6 +160,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/": typeof IndexRoute
   "/_shell": typeof ShellRouteWithChildren
+  "/login": typeof LoginRoute
   "/_shell/audit": typeof ShellAuditRoute
   "/_shell/certificates": typeof ShellCertificatesRoute
   "/_shell/identity": typeof ShellIdentityRoute
@@ -172,6 +181,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | "/"
+    | "/login"
     | "/audit"
     | "/certificates"
     | "/identity"
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | "/"
+    | "/login"
     | "/audit"
     | "/certificates"
     | "/identity"
@@ -209,6 +220,7 @@ export interface FileRouteTypes {
     | "__root__"
     | "/"
     | "/_shell"
+    | "/login"
     | "/_shell/audit"
     | "/_shell/certificates"
     | "/_shell/identity"
@@ -229,6 +241,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ShellRoute: typeof ShellRouteWithChildren
+  LoginRoute: typeof LoginRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -245,6 +258,13 @@ declare module "@tanstack/react-router" {
       path: ""
       fullPath: "/"
       preLoaderRoute: typeof ShellRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/login": {
+      id: "/login"
+      path: "/login"
+      fullPath: "/login"
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/_shell/audit": {
@@ -396,6 +416,7 @@ const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ShellRoute: ShellRouteWithChildren,
+  LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

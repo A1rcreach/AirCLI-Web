@@ -159,6 +159,9 @@
   --brand-dawn: #ffc9a8;            /* 破晓杏：渐变终点，仅作装饰，不承载状态 */
   --brand-ink: #041417;             /* 墨：航迹青实心上的文字 */
   --brand-gradient: linear-gradient(100deg in oklab, var(--brand-contrail) 0%, var(--brand-mist) 48%, var(--brand-dawn) 100%);
+  /* 渐变文字：深色、玻璃主题直接用品牌渐变；浅色主题换成同色相的深色段，保证白底上的对比度 */
+  --brand-gradient-text: var(--brand-gradient);
+  --brand-trail-color: var(--brand-contrail); /* 描在 SVG 里的航迹颜色（浅色主题加深） */
   --brand-trail: linear-gradient(90deg in oklab, transparent 0%, rgb(61 214 230 / 0.5) 60%, var(--brand-contrail) 92%, #ffffff 100%);
   --brand-trail-width: 1.5px;
   --brand-node-size: 6px;
@@ -290,6 +293,8 @@
 
 /* ---------- 浅色 ---------- */
 [data-theme="light"] {
+  --brand-trail-color: var(--palette-contrail-500);
+  --brand-gradient-text: linear-gradient(100deg in oklab, var(--brand-contrail-deep) 0%, #0b8792 48%, #b4602f 100%);
   color-scheme: light;
 
   --color-bg-page: #fafafb;

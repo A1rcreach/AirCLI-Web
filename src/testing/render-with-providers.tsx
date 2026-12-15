@@ -11,6 +11,8 @@ import { createTestFactSource, verdict } from "../access/testing";
 import { createTestSettingSource } from "../settings/testing";
 import { createTestPluginSource } from "../modules/plugins/testing";
 import { createTestNotificationSource } from "../modules/notifications/testing";
+import type { SessionSource } from "../session";
+import { createTestSessionSource } from "../session/testing";
 import { MODULES } from "../modules/registry";
 
 export interface TestSources {
@@ -19,6 +21,7 @@ export interface TestSources {
   factorySource?: FactorySource;
   pluginSource?: PluginSource;
   notificationSource?: NotificationSource;
+  sessionSource?: SessionSource;
 }
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
@@ -35,6 +38,7 @@ export async function renderWithProviders(ui: ReactElement, { route = "/", ...so
         factory: sources.factorySource ?? NO_FACTORY_UPDATE,
         plugins: sources.pluginSource ?? createTestPluginSource(),
         notifications: sources.notificationSource ?? createTestNotificationSource(),
+        session: sources.sessionSource ?? createTestSessionSource(),
       }}
     >
       {routed}

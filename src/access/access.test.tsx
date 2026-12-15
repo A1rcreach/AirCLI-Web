@@ -96,8 +96,8 @@ describe("架构", () => {
     const bad = runtime.filter((f) => !relative(src, f).startsWith("access/")).filter((f) => /from\s+["'][^"']*access\/(?!index)[^"']+["']/.test(readFileSync(f, "utf8")));
     expect(bad.map((f) => relative(src, f))).toEqual([]);
   });
-  it("只有传输层直接请求 /api/op", () => {
-    const bad = runtime.filter((f) => !relative(src, f).startsWith("ctl/")).filter((f) => /\/api\/op/.test(readFileSync(f, "utf8")));
+  it("只有传输层直接请求 /api/（op 与会话入口）", () => {
+    const bad = runtime.filter((f) => !relative(src, f).startsWith("ctl/")).filter((f) => /["'`]\/api\//.test(readFileSync(f, "utf8")));
     expect(bad.map((f) => relative(src, f))).toEqual([]);
   });
 });
