@@ -5,10 +5,16 @@ export type OpName = string;
 
 export type Effect = "read" | "write";
 
-/** 后端 PolicyDecision 的拒绝原因码 */
-export type ReasonCode =
-  | "unknown-op" | "class-link-only" | "no-account" | "not-owner" | "no-role" | "not-listed" | "class-admin-only"
-  | "no-service-facts" | "selector-mismatch" | "no-rule" | "account-disabled" | "account-gone" | "unreadable";
+/** 后端 PolicyDecision 的拒绝原因码（policy.ReasonCodes 里账号界面会出现的拒绝词）；每个词在两种语言里都有文案 */
+export const DENIAL_CODES = [
+  "unknown-op", "class-link-only", "no-account", "not-owner", "no-role", "not-listed", "class-admin-only",
+  "no-service-facts", "selector-mismatch", "no-rule", "account-disabled", "account-gone", "unreadable",
+] as const;
+export type ReasonCode = (typeof DENIAL_CODES)[number];
+
+export function isReasonCode(value: unknown): value is ReasonCode {
+  return (DENIAL_CODES as readonly unknown[]).includes(value);
+}
 
 /** 单个 op 的服务端裁决（policy.capabilities / policy.check 的条目） */
 export interface Verdict {

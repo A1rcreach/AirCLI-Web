@@ -1,9 +1,9 @@
 import type { CtlTransport } from "../ctl";
-import type { Explanation, FactSource, Need, ReasonCode, Snapshot, Verdict } from "./model";
+import { isReasonCode, type Explanation, type FactSource, type Need, type Snapshot, type Verdict } from "./model";
 
 interface WireVerdict { allow: boolean; reason_code?: string; effect: "read" | "write"; confirm: "none" | "click" | "hold" }
 
-const toVerdict = (w: WireVerdict): Verdict => ({ allow: w.allow, reasonCode: w.allow ? null : ((w.reason_code ?? null) as ReasonCode | null), effect: w.effect, confirm: w.confirm });
+const toVerdict = (w: WireVerdict): Verdict => ({ allow: w.allow, reasonCode: !w.allow && isReasonCode(w.reason_code) ? w.reason_code : null, effect: w.effect, confirm: w.confirm });
 
 /** FactSource 的唯一实现：policy.capabilities / policy.check / policy.explain（契约见设计稿“后端小批次”）。 */
 export function createCtlFactSource(transport: CtlTransport): FactSource {
