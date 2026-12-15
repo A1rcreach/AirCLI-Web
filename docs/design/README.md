@@ -1,6 +1,6 @@
 # AirCreach 网页前端设计文档（第一阶段）
 
-状态：设计已完成。用户在 2026-12-13 授权：总计划（服务抽象计划 §5.6）和本文完成后，前端第一阶段自动开工，不再等批准（decisions.md 第 20 条）。标志方向三（Prism A）已定稿（第 21 条）。权限消费模块是草案，待用户审阅（platform.md 第 7 节）。仍待用户决定的见 open-questions.md 第 1、4（后半）、8、13 条。
+状态：设计已完成。用户在 2026-12-13 授权：总计划（服务抽象计划 §5.6）和本文完成后，前端第一阶段自动开工，不再等批准（decisions.md 第 20 条）。标志方向三（Prism A）已定稿（第 21 条）。权限消费模块已定稿并实现（platform.md 第 7 节，决定 22）。目前没有待确认项（open-questions.md）。
 
 ## 前提（已定）
 
@@ -26,7 +26,7 @@
 | [decisions.md](decisions.md) | 本轮自定的设计决定（决定 / 理由 / 替代方案） |
 | [open-questions.md](open-questions.md) | 待确认：需要拍板的点 |
 
-仓库外的来源（aircli-notes/）：plan-service-abstraction.md §5.6.1–5.6.4（路由、配置注册表与用户设置、默认角色出厂更新提示、插件权限与安全，定稿）；research-frontend-settings.md、research-plugin-permissions.md（调研）；research-frontend-permissions.md（权限消费模块，草案，待用户审阅）。
+仓库外的来源（aircli-notes/）：plan-service-abstraction.md §5.6.1–5.6.4（路由、配置注册表与用户设置、默认角色出厂更新提示、插件权限与安全，定稿）；research-frontend-settings.md、research-plugin-permissions.md（调研）；research-frontend-permissions.md（权限消费模块，定稿）。
 
 ## 自查方式
 

@@ -19,7 +19,7 @@
 
 ### 业务阶段计划的复合组件
 
-DataTable（虚拟滚动、列配置、sticky 表头）、SplitView（可拖动两栏）、DiffView（配置 / 权限差异）、PermissionMatrix、ExplainCard、AuditTrail、EmptyState（航迹母题）、TrailLoader（航迹描线加载）、CodeBlock / LogView（等宽、独立滚动）、FormSection、SegmentedControl、DropdownMenu、Tabs。
+DataTable（虚拟滚动、列配置、sticky 表头）、SplitView（可拖动两栏）、DiffView（配置 / 权限差异）、PermissionMatrix、AuditTrail、EmptyState（航迹母题）、TrailLoader（航迹描线加载）、CodeBlock / LogView（等宽、独立滚动）、FormSection、SegmentedControl、DropdownMenu、Tabs。
 
 ## 2. 目录结构
 
@@ -32,7 +32,8 @@ src/
   styles/                  tokens.css、theme.css、base.css、materials.css、app.css
   theme/                   主题状态（data-theme、存储）
   i18n/                    文案表（messages/zh-CN.ts 为键的来源，en.ts 类型强制对齐）、Provider、translate
-  access/                  权限模型投影（decide、describeDenial）、AccessProvider、演示会话
+  access/                  权限事实消费：FactSource、权限仓库与 hooks、页面门禁、无权页、说明卡、表单组（access-ui.md）
+  ctl/                     CTL 传输层：网页调用后端的唯一通道（信封、修订号、确认头）
   layout/                  外框与页面骨架
   components/
     base/                  基础组件（每个组件一个文件，测试同目录）
