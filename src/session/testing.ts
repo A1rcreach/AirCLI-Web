@@ -30,6 +30,10 @@ export function createTestSessionSource(login: (p: LoginParams) => Promise<Login
       if (!data.sessions.some((s) => s.id === id)) throw new Error("AIR-NOTFOUND");
       data.sessions = data.sessions.filter((s) => s.id !== id);
     },
+    revokeAll: async (user) => {
+      sessionCalls.push("revoke-all " + user);
+      data.sessions = data.sessions.filter((s) => s.user !== user);
+    },
     onSignedOut(l) {
       listeners.add(l);
       return () => listeners.delete(l);

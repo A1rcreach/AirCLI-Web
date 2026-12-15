@@ -1,6 +1,6 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Eye, Link2, Lock, Terminal } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Eye, Link2, Lock, PackagePlus } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { Locale, MessageKey } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
@@ -9,6 +9,7 @@ import { Skeleton } from "../../components/base/Skeleton";
 import { Switch } from "../../components/base/Switch";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { InlineError } from "../../components/composite/InlineError";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { ListDetailContext } from "../../components/composite/list-detail";
@@ -16,10 +17,12 @@ import { SearchInput } from "../../components/composite/SearchInput";
 import { useRunAction } from "../../components/composite/run-action";
 import { dataOf, useResource } from "../../primitive/async";
 import { describeCause, useAvailability } from "../../access";
+import { serviceKinds } from "../../contract/contract";
 import { useNavigation } from "../../routing";
+import { NewServiceButton } from "./CreateService";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import type { AdoptRequest, AdoptResult, Candidate, ProcessInfo, Service } from "./source";
-import { ADOPT_STEPS, ADOPT_INTENTS, SERVICE_KINDS, adoptTargets, candidateMatches, candidateObject, commandLine, formatAge, refName, serviceNameProblem, suggestedName, suggestedProcessName, suggestedWorkloadName, type AdoptSearch, type AdoptStep } from "./model";
+import { ADOPT_STEPS, ADOPT_INTENTS, adoptTargets, candidateMatches, candidateObject, commandLine, formatAge, refName, serviceNameProblem, suggestedName, suggestedProcessName, suggestedWorkloadName, type AdoptSearch, type AdoptStep } from "./model";
 import { useServicesSource } from "./services-source-context";
 
 /**
@@ -89,7 +92,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
     candidate && name && !nameProblem && (named || unitTarget) ? { source: candidate.source, ref: candidate.ref, process: proc ? { pid: proc.pid, start: proc.start } : null, env, name, kind } : null;
   const key = request ? [request.source, object, proc?.start ?? "", request.name, request.kind, env.join(",")].join("|") : "";
   const current = preview && preview.key === key ? preview.result : null;
-  const missing = !candidate ? t("services.adopt.pickObject") : nameProblem ? t(("services.adopt.name." + nameProblem) as MessageKey) : !request ? t("services.adopt.pickService") : undefined;
+  const missing = !candidate ? t("services.adopt.pickObject") : nameProblem ? t(("services.name." + nameProblem) as MessageKey) : !request ? t("services.adopt.pickService") : undefined;
 
   const runPreview = async () => {
     if (!request) return;
@@ -179,7 +182,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
         ) : (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-fg-secondary">{t("services.adopt.previewMissing")}</p>
-            {previewError ? <ErrorCallout error={previewError} /> : null}
+            {previewError ? <InlineError error={previewError} /> : null}
             <Button icon={<Eye aria-hidden className="size-3.5" />} loading={busy} unavailableReason={missing} onClick={() => void runPreview()}>
               {t("services.adopt.preview")}
             </Button>
@@ -319,11 +322,13 @@ function ServiceStep({ services, unit, selected, onPick, error }: { services?: r
       {targets.length === 0 ? (
         <div className="flex flex-col gap-2 rounded-md border border-dashed border-line-strong p-4">
           <p className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
-            <Terminal aria-hidden className="size-4 text-accent-fg" />
+            <PackagePlus aria-hidden className="size-4 text-accent-fg" />
             {t("services.adopt.noTargets")}
           </p>
           <p className="text-xs text-fg-tertiary">{t("services.adopt.noTargetsHint")}</p>
-          <code className="rounded-sm bg-inset px-2 py-1 font-mono text-xs text-fg">airctl service create {"<name>"} --kind {"<kind>"}</code>
+          <div>
+            <NewServiceButton />
+          </div>
         </div>
       ) : (
         <div role="radiogroup" aria-label={t("services.adopt.step.service")} className="flex flex-col gap-1.5">
@@ -336,7 +341,7 @@ function ServiceStep({ services, unit, selected, onPick, error }: { services?: r
           ))}
         </div>
       )}
-      {error ? <ErrorCallout error={error} /> : null}
+      {error ? <InlineError error={error} /> : null}
     </div>
   );
 }
@@ -364,7 +369,7 @@ function NamingStep({ intro, loaded, name, kind, kindLocked, problem, onName, on
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <div className="flex flex-col gap-1.5">
           <label htmlFor={id + "-name"} className="text-xs font-medium text-fg-secondary">
-            {t("services.adopt.name")}
+            {t("services.name")}
           </label>
           <input
             id={id + "-name"}
@@ -377,7 +382,7 @@ function NamingStep({ intro, loaded, name, kind, kindLocked, problem, onName, on
             className={clsx("h-9 rounded-sm border bg-inset px-3 font-mono text-sm text-fg outline-none transition-colors focus:border-accent", problem ? "border-state-danger" : "border-line")}
           />
           <p id={id + "-name-hint"} className={clsx("text-xs", problem ? "text-state-danger" : "text-fg-tertiary")}>
-            {problem ? t(("services.adopt.name." + problem) as MessageKey) : t("services.adopt.nameHint")}
+            {problem ? t(("services.name." + problem) as MessageKey) : t("services.name.hint")}
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -385,7 +390,7 @@ function NamingStep({ intro, loaded, name, kind, kindLocked, problem, onName, on
             {t("services.spec.kind")}
           </label>
           <select id={id + "-kind"} value={kind} disabled={kindLocked} onChange={(e) => onKind(e.target.value)} className="h-9 rounded-sm border border-line bg-inset px-2 font-mono text-sm text-fg outline-none focus:border-accent disabled:opacity-60">
-            {SERVICE_KINDS.map((k) => (
+            {serviceKinds.map((k) => (
               <option key={k} value={k}>
                 {k}
               </option>
@@ -394,7 +399,7 @@ function NamingStep({ intro, loaded, name, kind, kindLocked, problem, onName, on
         </div>
       </div>
       {children}
-      {error ? <ErrorCallout error={error} /> : null}
+      {error ? <InlineError error={error} /> : null}
     </div>
   );
 }

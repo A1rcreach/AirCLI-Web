@@ -12,6 +12,7 @@ import { useSession } from "./session-context";
 
 /**
  * 登录会话列表，带“结束会话”。user 不给是自己的（设置页“我的登录会话”），给了是那个账号的（身份页账号详情，admin）。
+ * user 给了时底部另有“结束全部会话”（`identity.session.revoke_all`，管理员，确认档由后端给，当前为按住确认）。
  * 结束当前会话时确认问题写明会立刻退出登录；之后的第一个请求得到 401，走统一的登出跳转。
  */
 export function SessionList({ user, label }: { user?: string; label: string }) {
@@ -21,7 +22,16 @@ export function SessionList({ user, label }: { user?: string; label: string }) {
   const run = useRunAction();
   const sessions = useResource((signal) => source.sessions(user, signal), [source, user]);
   const time = (ts: number) => <Time ts={ts} now={now} className="font-mono" />;
+  const revokeAll =
+    user && sessions.status === "ready" && sessions.data.length > 0 ? (
+      <div className="flex justify-end">
+        <ActionButton op="identity.session.revoke_all" resource={user} variant="danger" icon={<LogOut aria-hidden className="size-3.5" />} onRun={() => void run(() => source.revokeAll(user), t("session.revokedAll", { user })).then((ok) => ok && sessions.reload())}>
+          {t("session.revokeAll")}
+        </ActionButton>
+      </div>
+    ) : null;
   return (
+    <div className="flex flex-col gap-3">
     <ResourceView resource={sessions}>
       {(rows) =>
         rows.length === 0 ? (
@@ -65,5 +75,7 @@ export function SessionList({ user, label }: { user?: string; label: string }) {
         )
       }
     </ResourceView>
+    {revokeAll}
+    </div>
   );
 }

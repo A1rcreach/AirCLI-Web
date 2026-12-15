@@ -138,12 +138,28 @@ describe("身份页", () => {
     await waitFor(() => expect(within(screen.getByRole("list", { name: "li 的登录会话" })).getAllByRole("listitem")).toHaveLength(1));
   });
 
+  it("账号详情的“结束全部会话”是管理员的 hold 档：输入操作名确认后结束这个账号的全部会话", async () => {
+    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", user: "li", via: "web", createdAt: 1_766_000_300 }), signInSession({ id: "b", user: "li", via: "cli-remote", createdAt: 1_766_000_200 }), signInSession({ id: "c", user: "zhu", current: true })]);
+    const settingSource = createTestSettingSource({ values: { "ui.confirm_method": "type" } });
+    await renderRoute("/identity/accounts/li", { identitySource: identity(), sessionSource, settingSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke_all": verdict(true, "write", "hold") } }) });
+    await screen.findByRole("list", { name: "li 的登录会话" });
+    const button = screen.getByRole("button", { name: "结束全部会话" });
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
+    await userEvent.click(button);
+    await userEvent.type(await screen.findByLabelText(/输入操作名以确认/), "identity.session.revoke_all{Enter}");
+    await waitFor(() => expect(sessionSource.sessionCalls).toContain("revoke-all li"));
+    expect(await screen.findByText("没有登录会话。")).toBeTruthy();
+    expect(sessionSource.data.sessions.map((s) => s.user)).toEqual(["zhu"]);
+    expect(screen.queryByRole("button", { name: "结束全部会话" })).toBeNull();
+  });
+
   it("账号详情打开自己的账号：不列会话，指向设置页", async () => {
     const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "c", user: "zhu", current: true })]);
     await renderRoute("/identity/accounts/zhu", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ account: "zhu", ops: ADMIN_OPS }) });
     const link = await screen.findByRole("link", { name: "前往“我的登录会话”" });
     expect(link.getAttribute("href")).toBe("/settings/sessions");
     expect(sessionSource.sessionCalls).toEqual([]);
+    expect(screen.queryByRole("button", { name: "结束全部会话" })).toBeNull();
   });
 
   it("身份页没有单独的会话分区", async () => {

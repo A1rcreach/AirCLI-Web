@@ -8,13 +8,16 @@ import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { Button } from "../../components/base/Button";
 import { Skeleton } from "../../components/base/Skeleton";
 import { Tooltip } from "../../components/base/Tooltip";
+import { Time } from "../../components/composite/Time";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { dataOf, useResource, usePoll, type LiveResource } from "../../primitive/async";
+import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink, useNavigation } from "../../routing";
 import { useSetSetting, useSettingValue } from "../../settings";
+import { NewServiceButton } from "./CreateService";
 import { FleetSummary } from "./FleetSummary";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
@@ -100,6 +103,7 @@ function ServiceListPane({ services, search, selected }: { services: LiveResourc
             </h1>
           </div>
           <div className="flex items-center gap-1">
+            <NewServiceButton />
             <AdoptEntry />
             <Tooltip content={t("common.refresh")}>
               <Button variant="ghost" size="sm" aria-label={t("common.refresh")} icon={<RefreshCw aria-hidden className={clsx("size-3.5", services.status === "loading" && "animate-spin")} />} onClick={services.reload} />
@@ -174,6 +178,7 @@ function ServiceRow({ service: s, search, current }: { service: Service; search:
   const phaseLabel = usePhaseLabel();
   const boot = bootEnabled(s);
   const drift = isDrifted(s);
+  const now = useNow();
   return (
     <AppLink
       to="/services/$name"
@@ -204,6 +209,12 @@ function ServiceRow({ service: s, search, current }: { service: Service; search:
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
         <RuntimeChip runtime={s.runtime} />
+        {s.changedAt > 0 ? (
+          <span className="text-2xs text-fg-tertiary">
+            <span className="sr-only">{t("services.changedAt")} </span>
+            <Time ts={s.changedAt} now={now} />
+          </span>
+        ) : null}
         {boot === null ? null : (
           <span className={clsx("inline-flex items-center gap-1 text-2xs", boot ? "text-accent-fg" : "text-fg-tertiary")} title={boot ? t("services.boot.on") : t("services.boot.off")}>
             <Power aria-hidden className="size-3" />

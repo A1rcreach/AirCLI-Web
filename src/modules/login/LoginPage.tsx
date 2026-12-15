@@ -146,7 +146,7 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
               {failure ? (
                 <div role="alert" className="rounded-md border border-state-danger/40 bg-state-danger/10 px-3 py-2.5 text-sm text-fg">
                   <p>{failure.text}</p>
-                  {failure.requestId ? <p className="mt-1 font-mono text-xs text-fg-tertiary">{t("login.requestId", { id: failure.requestId })}</p> : null}
+                  {failure.requestId ? <p className="mt-1 font-mono text-xs text-fg-tertiary">{t("error.requestId", { id: failure.requestId })}</p> : null}
                 </div>
               ) : null}
               <Button type="submit" variant="primary" size="lg" loading={busy} className="mt-2 w-full">

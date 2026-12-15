@@ -1,8 +1,8 @@
 /**
  * CTL 传输层：网页调用 CTL 的唯一通道（POST /api/op/<op>、会话入口 POST /api/login、/api/logout，以及 GET /api/contract）。
- * 每个请求都带契约头 X-AirCreach-Contract: <构建时编进来的契约指纹>（src/contract/contract.ts）；CTL 对不上就 409 AIR-CONFLICT "contract mismatch"，
+ * 每个请求都带契约头 X-AirCreach-Contract: <构建时编进来的契约指纹>（src/contract/contract.ts）；CTL 对不上就 409 AIR-CONTRACT，
  * 这类失败在 CtlError.contractMismatch 和响应元信息里标出来，由契约守卫（contract-guard.ts）整页提示。
- * 解析统一响应信封 {result, authz_revision} / {error}，并把每次响应携带的 authz_revision 广播给订阅者（权限模块据此判断快照是否过期）。
+ * 解析统一响应信封 {result, authz_revision} / {error: {code, message, request_id}}（调用方只按 code 判断，不看消息文字），并把每次响应携带的 authz_revision 广播给订阅者（权限模块据此判断快照是否过期）。
  * 确认档位令牌按 "<tier>:<op>" 写进确认头；档位由创建时注入的 confirmTier 解析（应用里接权限快照），调用方不传。
  */
 import { fingerprint as contractFingerprint } from "../contract/contract";
@@ -26,9 +26,9 @@ export class CtlError extends Error {
     super(message);
     this.name = "CtlError";
   }
-  /** CTL 说网页的契约指纹和它的不一致（升级后还开着旧页面）：重试没用，只能刷新 */
+  /** CTL 说网页的契约指纹和它的不一致（升级后还开着旧页面，AIR-CONTRACT）：重试没用，只能刷新 */
   get contractMismatch(): boolean {
-    return this.status === 409 && this.code === "AIR-CONFLICT" && this.message.startsWith("contract mismatch");
+    return this.code === "AIR-CONTRACT";
   }
   /** 网络不通或服务不可用：界面按“未连接”处理 */
   get offline(): boolean {
@@ -81,14 +81,8 @@ const CONTRACT_HEADER = "X-AirCreach-Contract";
 interface Envelope {
   result?: unknown;
   authz_revision?: number;
-  /** 后端把错误码写在消息开头："AIR-CONFLICT: contract mismatch: …"；内部错误只有 "AIR-INTERNAL" */
-  error?: { message?: string; request_id?: string };
-}
-
-/** 从错误消息里拆出错误码和其余文字 */
-function splitCode(message: string): { code: string | null; text: string } {
-  const m = /^(AIR-[A-Z]+)(?::\s*([\s\S]*))?$/.exec(message);
-  return m ? { code: m[1] ?? null, text: m[2] || m[1] || message } : { code: null, text: message };
+  /** code 是稳定的 AIR-* 码（契约的 ErrorCode），request_id 对应审计的请求 ID（没有时为空串） */
+  error?: { code?: string; message?: string; request_id?: string };
 }
 
 export function createCtlTransport({ fetchImpl = (...a: Parameters<typeof fetch>) => fetch(...a), base = "", confirmTier = () => "none", fingerprint = contractFingerprint }: { fetchImpl?: typeof fetch; base?: string; confirmTier?: (op: string) => ConfirmTier; fingerprint?: string } = {}): CtlTransport {
@@ -115,8 +109,7 @@ export function createCtlTransport({ fetchImpl = (...a: Parameters<typeof fetch>
     }
     const rev = typeof body.authz_revision === "number" ? body.authz_revision : null;
     if (!res.ok || body.error) {
-      const { code, text } = splitCode(body.error?.message ?? res.statusText);
-      const err = new CtlError(res.status, text, code, body.error?.request_id || null, rev);
+      const err = new CtlError(res.status, body.error?.message || res.statusText, body.error?.code || null, body.error?.request_id || null, rev);
       emit({ authzRevision: rev, online: !err.offline, status: res.status, contractMismatch: err.contractMismatch });
       throw err;
     }

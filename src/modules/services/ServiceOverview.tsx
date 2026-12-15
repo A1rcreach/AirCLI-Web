@@ -7,6 +7,8 @@ import { Badge } from "../../components/base/Badge";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { Sparkline } from "../../components/composite/Sparkline";
+import { Time } from "../../components/composite/Time";
+import { useNow } from "../../primitive/time";
 import { AppLink } from "../../routing";
 import { PhaseText } from "./labels";
 import { useBytes, useOriginLabel } from "./use-labels";
@@ -26,6 +28,7 @@ export function ServiceOverview() {
   const dk = s.docker;
   const kb = s.kube;
   const started = dk ? dockerStarted(dk.startedAt) : null;
+  const now = useNow();
   return (
     <ScrollRegion label={t("services.tab.overview")} restorationId="services.tab">
       <div className="grid grid-cols-1 gap-4 p-6 wide:grid-cols-2">
@@ -84,6 +87,7 @@ export function ServiceOverview() {
               [t("services.spec.dependsOn"), s.dependsOn.length ? <Chips key="d" items={s.dependsOn} /> : null],
               [t("services.spec.target"), s.target, { mono: true }],
               [t("services.spec.revision"), "#" + s.revision, { mono: true }],
+              [t("services.changedAt"), s.changedAt > 0 ? <Time key="ch" ts={s.changedAt} now={now} seconds /> : null, { mono: true }],
               [t("services.spec.note"), s.note],
               [t("services.spec.approvals"), detail.approvals.length ? <Chips key="ap" items={detail.approvals} /> : null],
               [t("services.spec.artifact"), detail.artifactDigest ? <HashText key="h" value={detail.artifactDigest} /> : null],

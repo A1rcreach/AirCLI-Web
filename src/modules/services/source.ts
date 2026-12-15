@@ -1,5 +1,5 @@
 import type { CtlTransport } from "../../ctl";
-import type { ExtKubeHistoryResult, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
+import type { ServiceCreateParams, ExtKubeHistoryResult, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
 import { panelOf } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
 
@@ -159,6 +159,8 @@ export interface Service {
   ref: RuntimeRef;
   installed: boolean;
   revision: number;
+  /** 最近一次变化（契约改动、收养、相位变化）的时间，unix 秒；0 是后端没有记录 */
+  changedAt: number;
   runAs: string;
   privileged: boolean;
   phase: Phase;
@@ -295,7 +297,21 @@ export interface AdoptResult {
   notes: readonly string[];
 }
 
-/** 服务模块的数据源：service.list / show / logs / stats / candidates / adopt / unit 与六个生命周期写 op。 */
+/**
+ * service.create 的请求：网页新建的是 airctl 托管的 systemd 服务（airctl 渲染 unit；运行身份、重启策略、加固等照后端默认）。
+ * 新建的只是契约，还没有安装；Docker 托管服务的契约（镜像、挂载等）还没有网页表单。
+ */
+export interface CreateRequest {
+  name: string;
+  kind: string;
+  description: string;
+  /** 启动命令的 argv：argv[0] 是绝对路径或相对服务目录 */
+  argv: readonly string[];
+  /** 监控关注的监听端口 */
+  ports: readonly number[];
+}
+
+/** 服务模块的数据源：service.list / show / logs / stats / candidates / adopt / create / unit 与六个生命周期写 op。 */
 export interface ServicesSource {
   list(signal?: AbortSignal): Promise<readonly Service[]>;
   show(name: string, signal?: AbortSignal): Promise<ServiceDetail>;
@@ -313,6 +329,8 @@ export interface ServicesSource {
   previewAdopt(req: AdoptRequest): Promise<AdoptResult>;
   /** 正式收养：必须带回预览摘要（后端核对，不同即拒绝） */
   adopt(req: AdoptRequest, preview: string): Promise<AdoptResult>;
+  /** 新建一个托管服务的契约（service.create） */
+  create(req: CreateRequest): Promise<void>;
   /** airctl 在 unit 上的 drop-in 文本（service.unit，admin-only） */
   unit(name: string, signal?: AbortSignal): Promise<{ unit: string; text: string }>;
   /** 各运行时的探测结果（runtime.list，所有登录账号可读） */
@@ -326,7 +344,7 @@ interface WireRef { kind: string; systemd?: { unit: string }; docker?: { name: s
 interface WireDocker { id: string; name: string; status: string; health?: string; exit_code: number; oom_killed: boolean; restart_count: number; restart: string; image: string; image_id: string; started_at: string; ports: { container_port: number; proto: string; host_ip: string; host_port: number }[] | null; mounts: { type: string; source: string; destination: string; rw: boolean }[] | null; networks: string[] | null; labels: Record<string, string> | null }
 interface WireSystemd { load_state: string; load_error?: string; active_state: string; sub_state: string; unit_file_state: string; fragment_path?: string; drop_ins?: string[] | null; exec_start?: string[] | null; user?: string; group?: string; working_dir?: string; main_pid?: number; n_restarts?: number; exec_main_status?: number; can_reload: boolean }
 interface WireDesired { state: string; enabled?: boolean; policy: string }
-interface WireInfo { name: string; kind: string; origin: string; runtime: string; ref: WireRef; installed: boolean; revision: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; kube?: WireKube }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
+interface WireInfo { name: string; kind: string; origin: string; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; kube?: WireKube }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
 interface WireProcess { process: { pid: number; start: number }; cgroup: string; user: string; group: string; uid: number; gid: number; exe: string; argv: string[] | null; cwd: string; age_sec: number; tree: number[] | null; ports: number[] | null; stdout: string; stderr: string; env_names: string[] | null }
 interface WireSpec { name: string; kind: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; restart: string }; kube?: WireKubeSpec }; monitor: { paths: string[] | null; ports: number[] | null; external_deps: string[] | null }; desired: WireDesired; depends_on: string[] | null }
 interface WireShow { info: WireInfo; spec: WireSpec; plain: boolean; approvals: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
@@ -363,7 +381,7 @@ const toSystemd = (s: WireSystemd): SystemdNative => ({
   mainPid: s.main_pid ?? 0, restarts: s.n_restarts ?? 0, exitStatus: s.exec_main_status ?? 0, canReload: s.can_reload,
 });
 const toService = (w: WireInfo): Service => ({
-  name: w.name, kind: w.kind, origin: w.origin, runtime: w.runtime, ref: toRef(w.ref), installed: w.installed, revision: w.revision, runAs: w.run_as, privileged: w.privileged,
+  name: w.name, kind: w.kind, origin: w.origin, runtime: w.runtime, ref: toRef(w.ref), installed: w.installed, revision: w.revision, changedAt: w.changed_at, runAs: w.run_as, privileged: w.privileged,
   phase: isPhase(w.phase) ? w.phase : "unknown", reason: w.reason ?? "",
   systemd: w.native?.systemd ? toSystemd(w.native.systemd) : null,
   docker: w.native?.docker ? toDocker(w.native.docker) : null,
@@ -389,6 +407,17 @@ const toAdopt = (w: WireAdopt): AdoptResult => ({
 const wireRef = (r: RuntimeRef): WireRef =>
   r.kind === "systemd" ? { kind: r.kind, systemd: { unit: r.unit } } : r.kind === "docker" ? { kind: r.kind, docker: { name: r.container, id: r.containerId } } : r.kind === "kube" && r.workload ? { kind: r.kind, kube: r.workload } : { kind: r.kind };
 
+/** 空串、空表的字段交给后端补默认值（运行身份、工作目录、重启策略、加固、期望状态与策略） */
+const createParams = (r: CreateRequest): ServiceCreateParams => ({
+  name: r.name,
+  kind: r.kind,
+  description: r.description,
+  runtime: { kind: "systemd", systemd: { run: { user: "", group: "" }, exec: { argv: [...r.argv], working_dir: "", env: {}, env_paths: {} }, unit: { name: "", restart: "", restart_sec: 0, hardening: "", read_write_paths: [] }, credentials: [] } },
+  monitor: { paths: [], ports: [...r.ports], external_deps: [] },
+  desired: { state: "", policy: "" },
+  depends_on: [],
+});
+
 export function createCtlServicesSource(transport: CtlTransport): ServicesSource {
   const read = async <T>(op: string, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
   const adopt = async (req: AdoptRequest, dryRun: boolean, preview: string) =>
@@ -409,6 +438,7 @@ export function createCtlServicesSource(transport: CtlTransport): ServicesSource
       return { lines: r.lines ?? [], cursor: r.cursor, cut: r.cut };
     },
     stats: async (name, signal) => toSample(await read<WireSample>("service.stats", { name }, signal)),
+    create: async (req) => void (await transport.call("service.create", createParams(req))),
     act: async (name, action) => void (await transport.call("service." + action, { name })),
     ext: async (name, op, params) => void (await transport.call(op, { name, ...params })),
     async panel(name, id, signal) {

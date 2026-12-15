@@ -271,7 +271,7 @@ const svc = (name, phase, o = {}) => {
   const unit = o.unit ?? "airctl-" + name + ".service";
   const [active, sub] = SVC_STATE[phase] ?? ["inactive", "dead"];
   return {
-    name, kind: o.kind ?? "app", origin: o.origin ?? "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit } }, installed: o.installed ?? true, revision: o.revision ?? 3,
+    name, kind: o.kind ?? "app", origin: o.origin ?? "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit } }, installed: o.installed ?? true, revision: o.revision ?? 3, changed_at: Math.floor(Date.now() / 1000) - 7200,
     run_as: o.user ?? name, privileged: o.privileged ?? false, phase, ...(o.reason ? { reason: o.reason } : {}),
     native: { systemd: { load_state: "loaded", active_state: active, sub_state: sub, unit_file_state: o.boot ?? "enabled", fragment_path: o.fragment ?? "/etc/systemd/system/" + unit, drop_ins: o.dropIns ?? ["/etc/systemd/system/" + unit + ".d/50-airctl.conf"], exec_start: [o.exec ?? "/srv/" + name + "/bin/" + name], user: o.user ?? name, group: o.user ?? name, working_dir: "/srv/" + name, main_pid: phase === "running" || phase === "degraded" ? o.pid ?? 4000 + name.length * 37 : 0, n_restarts: o.restarts ?? 0, exec_main_status: phase === "failed" ? 1 : 0, can_reload: o.canReload ?? true } },
     capabilities: SVC_CAPS(phase, { reload: o.canReload ?? true }), desired: { state: o.desired ?? "running", enabled: true, policy: o.policy ?? "auto" },
@@ -325,7 +325,7 @@ const ctrExt = (status) => ({
   recreate: { ok: true },
 });
 const ctr = (name, status, o = {}) => ({
-  name, kind: o.kind ?? "app", origin: o.origin ?? "adopted", runtime: "docker", ref: { kind: "docker", docker: { name, id: o.id } }, installed: true, revision: 1, run_as: "", privileged: false,
+  name, kind: o.kind ?? "app", origin: o.origin ?? "adopted", runtime: "docker", ref: { kind: "docker", docker: { name, id: o.id } }, installed: true, revision: 1, changed_at: Math.floor(Date.now() / 1000) - 5400, run_as: "", privileged: false,
   phase: status === "running" ? (o.health === "unhealthy" ? "degraded" : "running") : status === "exited" && o.exit ? "failed" : "stopped", ...(o.reason ? { reason: o.reason } : {}),
   native: { docker: { id: o.id, name, status, ...(o.health ? { health: o.health } : {}), exit_code: o.exit ?? 0, oom_killed: o.oom ?? false, restart_count: o.restarts ?? 0, restart: o.restart ?? "unless-stopped", image: o.image, image_id: "sha256:" + o.id.repeat(6).slice(0, 64), started_at: status === "running" ? new Date(Date.now() - 3 * 86400e3).toISOString() : "2026-12-14T22:41:07Z", ports: o.ports ?? [], mounts: o.mounts ?? [], networks: o.networks ?? ["bridge"], labels: o.labels ?? {} } },
   capabilities: { ops: ctrOps(status, o.restart ?? "unless-stopped"), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } }, ext: ctrExt(status), panels: ["docker.top", "docker.logs"] },
@@ -353,7 +353,7 @@ const kube = (name, o = {}) => {
   const k = { uid: o.uid ?? "7c1d9e52-" + name + "-4b1e-9a3f-0c2d8e6f1a7b", namespace: o.ns ?? "shop", kind: o.kind ?? "deployment", name, replicas: o.replicas ?? 3, ready: o.ready ?? o.replicas ?? 3, updated: o.updated ?? o.replicas ?? 3, available: o.ready ?? o.replicas ?? 3, generation: o.generation ?? 12, observed_generation: o.generation ?? 12, images: o.images ?? ["registry.example.com/shop/" + name + ":2.8.1"], selector: "app=" + name, pods: o.pods, ...(o.hpa ? { hpa: o.hpa } : {}), ...(o.managedBy ? { managed_by: o.managedBy } : {}), helm: o.helm ?? false, labels: { app: name, "app.kubernetes.io/part-of": "shop" } };
   const phase = k.replicas === 0 ? "stopped" : k.ready < k.replicas ? "degraded" : "running";
   return {
-    name, kind: o.svcKind ?? "app", origin: o.origin ?? "adopted", runtime: "kube", ref: { kind: "kube", kube: { namespace: k.namespace, kind: k.kind, name, uid: k.uid, replicas: Math.max(1, k.replicas) } }, installed: true, revision: 1, run_as: "", privileged: false, phase,
+    name, kind: o.svcKind ?? "app", origin: o.origin ?? "adopted", runtime: "kube", ref: { kind: "kube", kube: { namespace: k.namespace, kind: k.kind, name, uid: k.uid, replicas: Math.max(1, k.replicas) } }, installed: true, revision: 1, changed_at: Math.floor(Date.now() / 1000) - 600, run_as: "", privileged: false, phase,
     ...(phase === "degraded" ? { reason: k.ready + " of " + k.replicas + " replicas are ready" } : {}), native: { kube: k }, capabilities: kubeCaps(k),
     desired: { state: "running", policy: "observe" }, ports: [], depends_on: [],
   };
@@ -368,9 +368,11 @@ SERVICES.slice(-4).forEach(foldOrigin);
 const KUBE_RELATED = { services: [{ name: "storefront", detail: "ClusterIP 10.43.18.7 · 80/tcp → 8080" }], ingresses: [{ name: "storefront", detail: "shop.example.com → storefront:80 (tls)" }], config_maps: [{ name: "storefront-config", detail: "3 keys" }], secrets: [{ name: "storefront-tls", detail: "kubernetes.io/tls" }] };
 const KUBE_REVISIONS = [7, 6, 5, 4].map((revision, i) => ({ revision, images: ["registry.example.com/shop/storefront:2.8." + (1 - i < 0 ? 0 : 1 - i) + (i > 1 ? "-rc" + (4 - i) : "")], created: new Date(Date.now() - (i * 5 + 1) * 86400e3).toISOString(), current: i === 0 }));
 class Refusal extends Error {
-  constructor(status, message) {
+  constructor(status, code, message, requestId = "") {
     super(message);
     this.status = status;
+    this.code = code;
+    this.requestId = requestId;
   }
 }
 const RUNTIMES = { systemd: { state: "ready", version: "255", endpoint: "system bus" }, docker: { state: "ready", version: "27.3.1", endpoint: "unix:///run/docker.sock" }, kube: { state: "ready", version: "v1.31.4", endpoint: "https://10.43.0.1:6443" } };
@@ -403,9 +405,9 @@ export function createContractFixture(fingerprint = CONTRACT_FINGERPRINT) {
   return (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: { fingerprint, contract: {} }, authz_revision: 0 }) });
 }
 
-/** 契约头对不上时 CTL 的应答（409 AIR-CONFLICT，dispatch 的原文） */
+/** 契约头对不上时 CTL 的应答（409 AIR-CONTRACT，dispatch 的原文） */
 export function contractMismatchFixture(theirs) {
-  return (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { message: 'AIR-CONFLICT: contract mismatch: the console was built for contract "' + CONTRACT_FINGERPRINT + '", this service speaks "' + theirs + '" (reload the console)', request_id: "r-c0n7" }, authz_revision: 42 }) });
+  return (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-CONTRACT", message: 'contract mismatch: the console was built for contract "' + CONTRACT_FINGERPRINT + '", this service speaks "' + theirs + '" (reload the console)', request_id: "r-c0n7" }, authz_revision: 42 }) });
 }
 
 export function createCtlFixtures({ theme = "dark", admin = false, gateway = "running" } = {}) {
@@ -437,9 +439,9 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
               "policy.role.rollback": allow("write", "hold"), "policy.role.reset": allow("write", "hold"), "identity.oidc.client.list": allow(), "identity.oidc.client.delete": allow("write", "hold"),
               "identity.oidc.key.list": allow(), "identity.oidc.key.rotate": allow("write", "hold"), "cert.remote.list": allow(), "cert.remote.revoke": allow("write", "hold"),
               "cert.link.list": allow(), "cert.link.revoke": allow("write", "hold"), "gateway.site.set": allow("write", "click"), "gateway.site.delete": allow("write", "hold"), "gateway.apply": allow("write", "hold"),
-              "service.candidates": allow(), "service.adopt": allow("write", "click"), "service.unit": allow(), "runtime.start": allow("write", "click"),
+              "service.candidates": allow(), "service.adopt": allow("write", "hold"), "identity.session.revoke_all": allow("write", "hold"), "service.unit": allow(), "runtime.start": allow("write", "click"),
             }
-          : { "identity.account.list": deny("class-admin-only"), "service.candidates": deny("class-admin-only"), "service.adopt": deny("class-admin-only", "write"), "service.unit": deny("class-admin-only"), "runtime.start": deny("class-admin-only", "write") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
+          : { "identity.account.list": deny("class-admin-only"), "service.candidates": deny("class-admin-only"), "service.adopt": deny("class-admin-only", "write"), "identity.session.revoke_all": deny("class-admin-only", "write"), "service.unit": deny("class-admin-only"), "runtime.start": deny("class-admin-only", "write") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "identity.session.list": allow(), "identity.session.revoke": allow("write", "click"),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
         "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "click"), "monitor.check": allow(), "plugin.list": allow(), "system.config.show": allow(),
@@ -506,6 +508,12 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     "service.ext.kube.history": () => ({ revisions: KUBE_REVISIONS }),
     "service.ext.kube.scale": (p) => ({ op_id: "op-scale-" + p.name, message: "scaled to " + p.replicas }),
     "service.ext.kube.rollout.undo": (p) => ({ op_id: "op-undo-" + p.name, message: "rolled back to revision " + p.revision }),
+    "service.create": (p) => {
+      if (SERVICES.some((s) => s.name === p.name)) throw new Refusal(409, "AIR-CONFLICT", "service " + p.name + " already exists; use service update to change its contract", "r-5c07");
+      if (p.runtime.systemd.exec.argv[0] === "") throw new Refusal(400, "AIR-INVALID", "invalid exec argument 0", "r-5c08");
+      SERVICES.push(svc(p.name, "absent", { installed: false, kind: p.kind, boot: "", ports: p.monitor.ports, note: p.description }));
+      return { op_id: "op-create-" + p.name, message: "service " + p.name + " created" };
+    },
     "service.candidates": () => ({ candidates: CANDIDATES }),
     "runtime.list": () => ({ runtimes: RUNTIMES }),
     "runtime.start": (p) => ({ op_id: "op-rt", message: p.runtime + " started" }),
@@ -514,7 +522,7 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
       if (p.source === "workload") {
         const c = CANDIDATES.find((x) => x.source === "workload" && x.ref.kube.name === p.ref.kube.name);
         const w = c.ref.kube;
-        if (c.observed) throw new Refusal(409, "AIR-UNSAFE: workload " + w.namespace + "/" + w.kind + "/" + w.name + " is kept converged by " + c.observed + ": airctl can only register it, not adopt it (service register)");
+        if (c.observed) throw new Refusal(422, "AIR-UNSAFE", "workload " + w.namespace + "/" + w.kind + "/" + w.name + " is kept converged by " + c.observed + ": airctl can only register it, not adopt it (service register)", "r-8a41");
         return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "workload " + w.namespace + "/" + w.kind + "/" + w.name + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "workload " + w.namespace + "/" + w.kind + "/" + w.name + " adopted by " + p.name + "; service start, stop and restart act on it, service delete releases it (the workload stays)", preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "kube", kube: w }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
       }
       if (p.source === "container") {
@@ -542,6 +550,10 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     }),
     "identity.account.list": () => IDENTITY.accounts,
     "identity.session.list": (p) => ({ sessions: SESSIONS.filter((s) => s.user === (p.user || "zhu")).sort((a, b) => b.created_at - a.created_at) }),
+    "identity.session.revoke_all": (p) => {
+      SESSIONS.splice(0, SESSIONS.length, ...SESSIONS.filter((s) => s.user !== p.user));
+      return {};
+    },
     "identity.session.revoke": (p) => {
       SESSIONS.splice(0, SESSIONS.length, ...SESSIONS.filter((s) => s.id !== p.id));
       return {};
@@ -608,12 +620,12 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
     const op = new URL(req.url()).pathname.split("/").pop();
     const params = JSON.parse(req.postData() || "{}");
     const h = handlers[op];
-    if (!h) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "AIR-DENIED: denied " + op, request_id: "" } }) });
+    if (!h) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-DENIED", message: "denied " + op, request_id: "" } }) });
     try {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: h(params), authz_revision: 42 }) });
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
-      return route.fulfill({ status: e.status, contentType: "application/json", body: JSON.stringify({ error: { message: e.message, request_id: "" } }) });
+      return route.fulfill({ status: e.status, contentType: "application/json", body: JSON.stringify({ error: { code: e.code, message: e.message, request_id: e.requestId } }) });
     }
   };
 }

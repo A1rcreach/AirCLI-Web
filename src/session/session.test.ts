@@ -23,12 +23,18 @@ describe("会话", () => {
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ user: "zhu", password: "pw" });
   });
 
+  it("结束账号的全部会话走 identity.session.revoke_all，参数是账号名", async () => {
+    const { fetchImpl, calls } = fakeFetch({ "/api/op/identity.session.revoke_all": { status: 200, body: { result: { ok: true } } } });
+    await createCtlSessionSource(createCtlTransport({ fetchImpl })).revokeAll("li");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ user: "li" });
+  });
+
   it("登录被拒时抛出带状态的错误，但不算会话失效", async () => {
-    const { fetchImpl } = fakeFetch({ "/api/login": { status: 403, body: { error: { message: "AIR-DENIED: sign-in refused" } } } });
+    const { fetchImpl } = fakeFetch({ "/api/login": { status: 403, body: { error: { code: "AIR-DENIED", message: "sign-in refused", request_id: "r-9" } } } });
     const session = createCtlSessionSource(createCtlTransport({ fetchImpl }));
     const signedOut = vi.fn();
     session.onSignedOut(signedOut);
-    await expect(session.login({ user: "zhu", password: "x" })).rejects.toMatchObject({ status: 403 });
+    await expect(session.login({ user: "zhu", password: "x" })).rejects.toMatchObject({ status: 403, code: "AIR-DENIED", requestId: "r-9" });
     expect(signedOut).not.toHaveBeenCalled();
   });
 

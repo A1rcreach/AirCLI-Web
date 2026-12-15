@@ -141,8 +141,52 @@ export function formatAge(locale: Locale, seconds: number): string {
   return parts.join(" ") || new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short" }).format(0);
 }
 
-/** 服务类型（后端 domain/service 的 Kinds：服务所在的顶层目录）；收养容器时新建记录要选一个 */
-export const SERVICE_KINDS = ["server", "workspace", "agents", "container", "system"] as const;
+/**
+ * 新建服务表单里的启动命令：空白分隔，单引号或双引号里的空白不分隔（引号本身不进参数），反斜杠转义下一个字符。
+ * 空的（或引号没配对）是 null；其余校验（argv[0] 的路径、参数里的秘密）以服务端为准。
+ */
+export function parseCommandLine(text: string): string[] | null {
+  const argv: string[] = [];
+  let cur = "";
+  let started = false;
+  let quote: string | null = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (quote) {
+      if (c === quote) quote = null;
+      else if (c === "\\" && quote === '"' && i + 1 < text.length) cur += text.charAt(++i);
+      else cur += c;
+    } else if (c === '"' || c === "'") {
+      quote = c;
+      started = true;
+    } else if (c === "\\" && i + 1 < text.length) {
+      cur += text.charAt(++i);
+      started = true;
+    } else if (/\s/.test(c)) {
+      if (started) argv.push(cur);
+      cur = "";
+      started = false;
+    } else {
+      cur += c;
+      started = true;
+    }
+  }
+  if (quote) return null;
+  if (started) argv.push(cur);
+  return argv.length ? argv : null;
+}
+
+/** 新建服务表单里的端口：逗号或空白分隔的 1–65535，重复的合并；写错了是 null，空串是空表 */
+export function parsePorts(text: string): number[] | null {
+  const parts = text.split(/[\s,]+/).filter(Boolean);
+  const ports: number[] = [];
+  for (const p of parts) {
+    const n = Number(p);
+    if (!/^\d+$/.test(p) || n < 1 || n > 65535) return null;
+    if (!ports.includes(n)) ports.push(n);
+  }
+  return ports;
+}
 
 /** 服务名（后端 validate.ServiceName 的规则，airctl 开头保留）：表单即时提示，最终以服务端为准 */
 export function serviceNameProblem(name: string): "format" | "reserved" | null {

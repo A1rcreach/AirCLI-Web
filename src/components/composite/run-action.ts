@@ -15,7 +15,7 @@ export function useRunAction() {
         return true;
       } catch (err) {
         const ctl = err instanceof CtlError ? err : null;
-        const detail = [err instanceof Error ? err.message : String(err), ctl?.code, ctl?.requestId && t("login.requestId", { id: ctl.requestId })].filter(Boolean).join(" · ");
+        const detail = [err instanceof Error ? err.message : String(err), ctl?.code, ctl?.requestId && t("error.requestId", { id: ctl.requestId })].filter(Boolean).join(" · ");
         toast({ title: t("action.failed"), description: detail, tone: "danger" });
         return false;
       }

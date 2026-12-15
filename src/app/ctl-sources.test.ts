@@ -39,7 +39,7 @@ describe("出厂模板提示的 CTL 实现", () => {
 
 describe("服务的 CTL 实现", () => {
   const info = {
-    name: "web", kind: "app", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-web.service" } }, installed: true, revision: 3, run_as: "web", privileged: false, phase: "running",
+    name: "web", kind: "app", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-web.service" } }, installed: true, revision: 3, changed_at: 1_766_000_000, run_as: "web", privileged: false, phase: "running",
     native: { systemd: { load_state: "loaded", active_state: "active", sub_state: "running", unit_file_state: "enabled", main_pid: 42, can_reload: false } },
     capabilities: { ops: { start: { ok: false, reason: "the service is running" }, stop: { ok: true } }, read: { logs: { ok: true }, stats: { ok: false, reason: "no counters" } }, ext: { pause: { ok: true }, kill: { ok: false, reason: "not while the container is exited" } }, panels: ["docker.top"] },
     desired: { state: "running", enabled: true, policy: "auto" }, ports: null, depends_on: null,
@@ -47,9 +47,22 @@ describe("服务的 CTL 实现", () => {
   it("ServiceInfo：能力描述符与原生报告照契约映射；缺相位当 unknown，没有能力描述符就是 null", async () => {
     const { transport } = transportWith(() => ({ result: { services: [info, { ...info, name: "lost", phase: undefined, native: undefined, capabilities: undefined, reason: "daemon unreachable" }] } }));
     const [web, lost] = await createCtlServicesSource(transport).list();
-    expect(web).toMatchObject({ ref: { kind: "systemd", unit: "airctl-web.service" }, runAs: "web", ports: [], dependsOn: [], systemd: { unitFileState: "enabled", mainPid: 42, restarts: 0, dropIns: [] } });
+    expect(web).toMatchObject({ ref: { kind: "systemd", unit: "airctl-web.service" }, runAs: "web", changedAt: 1_766_000_000, ports: [], dependsOn: [], systemd: { unitFileState: "enabled", mainPid: 42, restarts: 0, dropIns: [] } });
     expect(web?.capabilities).toEqual({ ops: { start: { ok: false, reason: "the service is running" }, stop: { ok: true, reason: "" } }, read: { logs: { ok: true, reason: "" }, stats: { ok: false, reason: "no counters" } }, ext: { pause: { ok: true, reason: "" }, kill: { ok: false, reason: "not while the container is exited" } }, panels: ["docker.top"] });
     expect(lost).toMatchObject({ phase: "unknown", reason: "daemon unreachable", capabilities: null, systemd: null });
+  });
+  it("新建服务：service.create 的契约只填名字、类型、说明、启动命令和端口，其余留空交给后端补默认值，带确认头", async () => {
+    const { transport, calls } = transportWith(() => ({ result: { op_id: "op-1", message: "created" } }), { "service.create": "click" });
+    await createCtlServicesSource(transport).create({ name: "api", kind: "agents", description: "demo", argv: ["./run.sh", "--x"], ports: [8080] });
+    expect(calls[0]).toMatchObject({
+      op: "service.create",
+      confirm: "click:service.create",
+      body: {
+        name: "api", kind: "agents", description: "demo",
+        runtime: { kind: "systemd", systemd: { run: { user: "", group: "" }, exec: { argv: ["./run.sh", "--x"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "", restart: "", restart_sec: 0, hardening: "", read_write_paths: [] }, credentials: [] } },
+        monitor: { paths: [], ports: [8080], external_deps: [] }, desired: { state: "", policy: "" }, depends_on: [],
+      },
+    });
   });
   it("扩展：写是 service.ext.<运行时>.<名字>，只带服务名和填了的参数，带确认头；面板按声明读它的扩展读，表格与日志各整理成自己的形状", async () => {
     const { transport, calls } = transportWith((op) => (op === "service.ext.docker.top" ? { result: { titles: ["PID", "CMD"], processes: [["1", "/run.sh"]] } } : op === "service.ext.docker.logs.export" ? { result: { text: "a\nb", cut: true } } : { result: { op_id: "o", message: "ok" } }), { "service.ext.docker.kill": "click" });
@@ -77,12 +90,12 @@ describe("服务的 CTL 实现", () => {
   it("工作负载：收养请求的引用写成 kube 形式，回答里带回工作负载身份；被拒的原因原样抛出", async () => {
     const workload = { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 };
     const spec = { name: "api", kind: "container", description: "", runtime: { kind: "kube", kube: workload }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
-    const { transport, calls } = transportWith((_op, body) => (body.name === "gitops" ? { status: 409, error: { message: "workload prod/deployment/api is kept converged by argocd" } } : { result: { message: "m", preview: "p3", spec, steps: ["service.register"] } }), { "service.adopt": "click" });
+    const { transport, calls } = transportWith((_op, body) => (body.name === "gitops" ? { status: 422, error: { code: "AIR-UNSAFE", message: "workload prod/deployment/api is kept converged by argocd", request_id: "r-1" } } : { result: { message: "m", preview: "p3", spec, steps: ["service.register"] } }), { "service.adopt": "click" });
     const source = createCtlServicesSource(transport);
     const req = { source: "workload", ref: { kind: "kube", unit: "", container: "", containerId: "", workload }, process: null, env: [], name: "api", kind: "container" };
     expect((await source.previewAdopt(req)).spec.workload).toEqual(workload);
     expect(calls[0]?.body).toEqual({ source: "workload", ref: { kind: "kube", kube: workload }, name: "api", kind: "container", dry_run: true, preview: "" });
-    await expect(source.previewAdopt({ ...req, name: "gitops" })).rejects.toThrow(/kept converged by argocd/);
+    await expect(source.previewAdopt({ ...req, name: "gitops" })).rejects.toMatchObject({ code: "AIR-UNSAFE", status: 422, requestId: "r-1", message: expect.stringContaining("kept converged by argocd") });
   });
   it("工作负载：缩放的 replicas 是数字、回滚的 revision 是数字；修订历史、Pod 与关联对象、HPA 面板各整理成自己的形状；资源样本的 cpu_rate 单独映射", async () => {
     const revisions = [{ revision: 7, images: ["r/api:2"], created: "2026-12-15T08:00:00Z", current: true }, { revision: 6, images: null, created: "0001-01-01T00:00:00Z", current: false }];
@@ -193,7 +206,7 @@ describe("系统信息的 CTL 实现", () => {
 
 describe("设置的 CTL 实现", () => {
   it("非管理员：system.show 被拒时只用 Public 项；未知键丢弃；写后重取快照并带确认头", async () => {
-    const { transport, calls } = transportWith((op) => (op === "setting.system.show" ? { status: 403, error: { message: "AIR-DENIED: denied" } } : op === "setting.show" ? { result: show } : { result: {} }), { "setting.system.set": "hold" });
+    const { transport, calls } = transportWith((op) => (op === "setting.system.show" ? { status: 403, error: { code: "AIR-DENIED", message: "denied", request_id: "" } } : op === "setting.show" ? { result: show } : { result: {} }), { "setting.system.set": "hold" });
     const source = createCtlSettingSource(transport);
     const snap = await source.show();
     expect(snap.values).toEqual({ "ui.theme": "glass" });

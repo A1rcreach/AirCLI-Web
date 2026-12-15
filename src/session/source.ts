@@ -22,6 +22,8 @@ export interface SessionSource {
   sessions(user: string | undefined, signal?: AbortSignal): Promise<readonly SignInSession[]>;
   /** identity.session.revoke：结束一个会话，它的令牌从下一个请求起被拒（自己的或 admin） */
   revoke(id: string): Promise<void>;
+  /** identity.session.revoke_all：结束一个账号的全部会话（含网页和远程 CLI），只给管理员；后端对自己的账号也照做，页面不提供 */
+  revokeAll(user: string): Promise<void>;
   /** 会话失效时通知；订阅时如果已经失效，立刻通知一次（启动时的首个请求可能早于订阅） */
   onSignedOut(listener: () => void): () => void;
 }
@@ -44,6 +46,7 @@ export function createCtlSessionSource(transport: CtlTransport): SessionSource {
       return (result.sessions ?? []).map((s) => ({ id: s.id, user: s.user, via: s.via, createdAt: s.created_at, lastSeenAt: s.last_seen_at, expiresAt: s.expires_at, current: s.current }));
     },
     revoke: async (id) => void (await transport.call("identity.session.revoke", { id })),
+    revokeAll: async (user) => void (await transport.call("identity.session.revoke_all", { user })),
     onSignedOut(listener) {
       listeners.add(listener);
       if (signedOut) listener();

@@ -4,7 +4,7 @@ import type { CtlTransport } from "./transport";
  * 契约守卫的状态：
  * - checking：页面刚打开，正在 GET /api/contract；这时不发任何 op
  * - ok：CTL 说的契约和网页构建时编进来的一致
- * - mismatch：不一致。when = connect 是打开页面时就对不上（一个 op 都没发）；request 是用着用着被 CTL 以 409 "contract mismatch" 拒了（升级后还开着旧页面）
+ * - mismatch：不一致。when = connect 是打开页面时就对不上（一个 op 都没发）；request 是用着用着被 CTL 以 409 AIR-CONTRACT 拒了（升级后还开着旧页面）
  * - unreachable：核对时没拿到应答（网络不通、CTL 不在）
  */
 export type ContractState =
@@ -19,14 +19,13 @@ export interface ContractGuard {
   readonly ours: string;
   state(): ContractState;
   subscribe(listener: () => void): () => void;
-  /** 核对一次（打开页面时；连不上时重试）；正在核对时不重复发 */
+  /** 核对一次（打开页面时；连不上时重试）。每次都发 GET /api/contract：缓存和重新校验（ETag、304）交给浏览器的标准缓存，这里不再自己记 */
   check(): void;
 }
 
 export function createContractGuard(transport: CtlTransport): ContractGuard {
   const ours = transport.fingerprint;
   let state: ContractState = { kind: "checking" };
-  let inflight = false;
   const listeners = new Set<() => void>();
   const set = (next: ContractState) => {
     state = next;
@@ -54,15 +53,11 @@ export function createContractGuard(transport: CtlTransport): ContractGuard {
       return () => listeners.delete(listener);
     },
     check() {
-      if (inflight || state.kind === "ok" || state.kind === "mismatch") return;
-      inflight = true;
       if (state.kind !== "checking") set({ kind: "checking" });
       transport.contract().then(
         (fp) => set(fp === ours ? { kind: "ok" } : { kind: "mismatch", ours, theirs: fp, when: "connect" }),
         (error: unknown) => set({ kind: "unreachable", error }),
-      ).finally(() => {
-        inflight = false;
-      });
+      );
     },
   };
 }

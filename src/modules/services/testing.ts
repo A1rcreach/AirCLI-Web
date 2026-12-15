@@ -1,4 +1,5 @@
-import type { Action, AdoptRequest, AdoptResult, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Revision, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, Workload } from "./source";
+import type { Action, AdoptRequest, CreateRequest, AdoptResult, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Revision, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, Workload } from "./source";
+import { CtlError } from "../../ctl";
 import { refName } from "./model";
 import type { PanelData } from "./source";
 
@@ -172,7 +173,7 @@ export function service(p: Partial<Service> = {}): Service {
   const phase = p.phase ?? "running";
   const name = p.name ?? "web";
   const s: Service = {
-    name, kind: "app", origin: "managed", runtime: "systemd", ref: unitRef("airctl-" + name + ".service"), installed: true, revision: 3, runAs: name, privileged: false,
+    name, kind: "app", origin: "managed", runtime: "systemd", ref: unitRef("airctl-" + name + ".service"), installed: true, revision: 3, changedAt: 1_766_000_000, runAs: name, privileged: false,
     phase, reason: "", systemd: systemdNative(), docker: null, kube: null, capabilities: capabilitiesFor(phase), desired: { state: "running", enabled: true, policy: "auto" },
     ports: [8080], dependsOn: [], target: "", note: "", ...p,
   };
@@ -337,7 +338,7 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
     },
     async previewAdopt(r: AdoptRequest) {
       const observed = self.candidatesNow.find((c) => c.source === "workload" && refName(c.ref) === refName(r.ref))?.observed;
-      if (r.source === "workload" && observed) throw new Error("workload " + refName(r.ref) + " is kept converged by " + observed + ": it can only be registered, not adopted");
+      if (r.source === "workload" && observed) throw new CtlError(422, "workload " + refName(r.ref) + " is kept converged by " + observed + ": it can only be registered, not adopted", "AIR-UNSAFE", "req-adopt-1", null);
       self.calls.push("preview " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + (r.source === "unit" ? "" : " (" + r.kind + ")") + (r.env.length ? " env " + r.env.join(",") : ""));
       return answer(r, digest(r), "");
     },
@@ -345,6 +346,11 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
       self.calls.push("adopt " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + " " + preview);
       if (preview !== digest(r)) throw new Error("changed since the preview");
       return answer(r, preview, "op-1");
+    },
+    async create(r: CreateRequest) {
+      self.calls.push("create " + r.name + " (" + r.kind + ") " + JSON.stringify(r.argv) + (r.ports.length ? " ports " + r.ports.join(",") : "") + (r.description ? " " + r.description : ""));
+      if (self.data.some((s) => s.name === r.name)) throw new Error("service " + r.name + " already exists; use service update to change its contract");
+      self.data = [...self.data, service({ name: r.name, kind: r.kind, installed: false, phase: "absent", reason: "", systemd: null, capabilities: null, ports: [...r.ports], changedAt: Math.floor(Date.now() / 1000) })];
     },
     runtimesNow: { ...(init.runtimes ?? { systemd: runtimeStatus("ready", { endpoint: "system bus" }) }) } as Record<string, RuntimeStatus>,
     async runtimes() {

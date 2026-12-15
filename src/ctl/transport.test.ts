@@ -16,7 +16,7 @@ function fetchWith(reply: (url: string) => Reply) {
   return { fetchImpl, calls };
 }
 const headersOf = (init: RequestInit | undefined) => init?.headers as Record<string, string>;
-const MISMATCH = 'AIR-CONFLICT: contract mismatch: the console was built for contract "a", this service speaks "b" (reload the console)';
+const MISMATCH = { code: "AIR-CONTRACT", message: 'the console was built for contract "a", this service speaks "b" (reload the console)', request_id: "r1" };
 
 describe("传输层的契约头", () => {
   it("每个请求都带 X-AirCreach-Contract：op、登录、登出和 GET /api/contract；默认是 src/contract 的指纹", async () => {
@@ -38,11 +38,11 @@ describe("传输层的契约头", () => {
     expect(headersOf(calls[3]?.init)["X-AirCreach-Request"]).toBeUndefined();
   });
 
-  it("错误码取自消息开头；契约不一致的 409 在错误和元信息里都标出来", async () => {
+  it("错误信封 {code, message, request_id}：按 code 判断，契约不一致（AIR-CONTRACT，409）在错误和元信息里都标出来，消息文字里写什么都不影响", async () => {
     const replies: Record<string, Reply> = {
-      "/api/op/a": { status: 409, body: { error: { message: MISMATCH, request_id: "r1" } } },
-      "/api/op/b": { status: 409, body: { error: { message: "AIR-CONFLICT: the service changed since the preview" } } },
-      "/api/op/c": { status: 500, body: { error: { message: "AIR-INTERNAL", request_id: "r2" } } },
+      "/api/op/a": { status: 409, body: { error: MISMATCH } },
+      "/api/op/b": { status: 409, body: { error: { code: "AIR-CONFLICT", message: "contract mismatch: but it is a plain conflict", request_id: "" } } },
+      "/api/op/c": { status: 500, body: { error: { code: "AIR-INTERNAL", message: "internal error", request_id: "r2" } } },
       "/api/op/d": { status: 401, body: { error: { message: "not signed in", request_id: "" } } },
     };
     const t = createCtlTransport({ fetchImpl: fetchWith((url) => replies[url] ?? {}).fetchImpl, fingerprint: "a" });
@@ -50,9 +50,9 @@ describe("传输层的契约头", () => {
     t.onResponse((m) => metas.push(m));
     const errs = await Promise.all(["a", "b", "c", "d"].map((op) => t.call(op).then(() => null, (e: unknown) => e as CtlError)));
     expect(errs.map((e) => e && [e.code, e.message, e.requestId, e.contractMismatch])).toEqual([
-      ["AIR-CONFLICT", MISMATCH.slice("AIR-CONFLICT: ".length), "r1", true],
-      ["AIR-CONFLICT", "the service changed since the preview", null, false],
-      ["AIR-INTERNAL", "AIR-INTERNAL", "r2", false],
+      ["AIR-CONTRACT", MISMATCH.message, "r1", true],
+      ["AIR-CONFLICT", "contract mismatch: but it is a plain conflict", null, false],
+      ["AIR-INTERNAL", "internal error", "r2", false],
       [null, "not signed in", null, false],
     ]);
     expect(metas.map((m) => m.contractMismatch)).toEqual([true, false, false, false]);
@@ -60,15 +60,16 @@ describe("传输层的契约头", () => {
 });
 
 describe("契约守卫", () => {
-  it("打开时核对：一致是 ok，不一致是 connect 的 mismatch（带 CTL 的指纹），核对中不重复发", async () => {
+  it("打开时核对：一致是 ok，不一致是 connect 的 mismatch（带 CTL 的指纹）；每次核对都发请求，缓存交给浏览器", async () => {
     let theirs = "a";
     const { fetchImpl, calls } = fetchWith(() => ({ body: { result: { fingerprint: theirs, contract: {} } } }));
     const ok = createContractGuard(createCtlTransport({ fetchImpl, fingerprint: "a" }));
     expect(ok.state()).toEqual({ kind: "checking" });
     ok.check();
-    ok.check();
     await vi.waitFor(() => expect(ok.state()).toEqual({ kind: "ok" }));
-    expect(calls).toHaveLength(1);
+    expect(calls.map((c) => [c.url, c.init.cache, headersOf(c.init)["If-None-Match"]])).toEqual([["/api/contract", undefined, undefined]]);
+    ok.check();
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
     theirs = "b";
     const stale = createContractGuard(createCtlTransport({ fetchImpl, fingerprint: "a" }));
     const seen = vi.fn();
@@ -89,9 +90,9 @@ describe("契约守卫", () => {
     await vi.waitFor(() => expect(guard.state()).toEqual({ kind: "ok" }));
   });
 
-  it("用着时任一请求被 409 contract mismatch 拒：切到 request 的 mismatch，再去问 CTL 现在的指纹", async () => {
+  it("用着时任一请求被 409 AIR-CONTRACT 拒：切到 request 的 mismatch，再去问 CTL 现在的指纹", async () => {
     let served = "a";
-    const { fetchImpl } = fetchWith((url) => (url.endsWith("/api/contract") ? { body: { result: { fingerprint: served, contract: {} } } } : url.endsWith("/api/op/x") ? { status: 409, body: { error: { message: MISMATCH } } } : { body: { result: {} } }));
+    const { fetchImpl } = fetchWith((url) => (url.endsWith("/api/contract") ? { body: { result: { fingerprint: served, contract: {} } } } : url.endsWith("/api/op/x") ? { status: 409, body: { error: MISMATCH } } : { body: { result: {} } }));
     const transport = createCtlTransport({ fetchImpl, fingerprint: "a" });
     const guard = createContractGuard(transport);
     guard.check();

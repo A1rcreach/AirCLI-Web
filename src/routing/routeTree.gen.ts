@@ -30,6 +30,7 @@ import { Route as ShellRuntimesIndexRouteImport } from "./routes/_shell/runtimes
 import { Route as ShellRuntimesKindRouteImport } from "./routes/_shell/runtimes/$kind"
 import { Route as ShellServicesNameRouteImport } from "./routes/_shell/services/$name"
 import { Route as ShellServicesAdoptRouteImport } from "./routes/_shell/services/adopt"
+import { Route as ShellServicesNewRouteImport } from "./routes/_shell/services/new"
 import { Route as ShellSettingsIndexRouteImport } from "./routes/_shell/settings/index"
 import { Route as ShellSettingsCategoryRouteImport } from "./routes/_shell/settings/$category"
 import { Route as ShellSitesNameRouteImport } from "./routes/_shell/sites/$name"
@@ -147,6 +148,11 @@ const ShellServicesAdoptRoute = ShellServicesAdoptRouteImport.update({
   path: "/adopt",
   getParentRoute: () => ShellServicesRoute,
 } as any)
+const ShellServicesNewRoute = ShellServicesNewRouteImport.update({
+  id: "/new",
+  path: "/new",
+  getParentRoute: () => ShellServicesRoute,
+} as any)
 const ShellSettingsIndexRoute = ShellSettingsIndexRouteImport.update({
   id: "/settings/",
   path: "/settings/",
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/services/$name": typeof ShellServicesNameRouteWithChildren
   "/services/adopt": typeof ShellServicesAdoptRoute
+  "/services/new": typeof ShellServicesNewRoute
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/sites/$name": typeof ShellSitesNameRoute
   "/identity/": typeof ShellIdentityIndexRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   "/identity/tokens": typeof ShellIdentityTokensRouteWithChildren
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/services/adopt": typeof ShellServicesAdoptRoute
+  "/services/new": typeof ShellServicesNewRoute
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/sites/$name": typeof ShellSitesNameRoute
   "/identity": typeof ShellIdentityIndexRoute
@@ -299,6 +307,7 @@ export interface FileRoutesById {
   "/_shell/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/_shell/services/$name": typeof ShellServicesNameRouteWithChildren
   "/_shell/services/adopt": typeof ShellServicesAdoptRoute
+  "/_shell/services/new": typeof ShellServicesNewRoute
   "/_shell/settings/$category": typeof ShellSettingsCategoryRoute
   "/_shell/sites/$name": typeof ShellSitesNameRoute
   "/_shell/identity/": typeof ShellIdentityIndexRoute
@@ -335,6 +344,7 @@ export interface FileRouteTypes {
     | "/runtimes/$kind"
     | "/services/$name"
     | "/services/adopt"
+    | "/services/new"
     | "/settings/$category"
     | "/sites/$name"
     | "/identity/"
@@ -368,6 +378,7 @@ export interface FileRouteTypes {
     | "/identity/tokens"
     | "/runtimes/$kind"
     | "/services/adopt"
+    | "/services/new"
     | "/settings/$category"
     | "/sites/$name"
     | "/identity"
@@ -403,6 +414,7 @@ export interface FileRouteTypes {
     | "/_shell/runtimes/$kind"
     | "/_shell/services/$name"
     | "/_shell/services/adopt"
+    | "/_shell/services/new"
     | "/_shell/settings/$category"
     | "/_shell/sites/$name"
     | "/_shell/identity/"
@@ -574,6 +586,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellServicesAdoptRouteImport
       parentRoute: typeof ShellServicesRoute
     }
+    "/_shell/services/new": {
+      id: "/_shell/services/new"
+      path: "/new"
+      fullPath: "/services/new"
+      preLoaderRoute: typeof ShellServicesNewRouteImport
+      parentRoute: typeof ShellServicesRoute
+    }
     "/_shell/settings/": {
       id: "/_shell/settings/"
       path: "/settings"
@@ -704,11 +723,13 @@ const ShellServicesNameRouteWithChildren =
 interface ShellServicesRouteChildren {
   ShellServicesNameRoute: typeof ShellServicesNameRouteWithChildren
   ShellServicesAdoptRoute: typeof ShellServicesAdoptRoute
+  ShellServicesNewRoute: typeof ShellServicesNewRoute
 }
 
 const ShellServicesRouteChildren: ShellServicesRouteChildren = {
   ShellServicesNameRoute: ShellServicesNameRouteWithChildren,
   ShellServicesAdoptRoute: ShellServicesAdoptRoute,
+  ShellServicesNewRoute: ShellServicesNewRoute,
 }
 
 const ShellServicesRouteWithChildren = ShellServicesRoute._addFileChildren(
