@@ -214,7 +214,8 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/identity/tokens?kind=key", "identity-keys-dark", null],
     ["/identity/tokens/remote/li-desktop?kind=remote", "identity-remote-detail-dark", "吊销证书"],
     ["/identity/tokens/client/grafana", "identity-client-detail-glass", "删除客户端"],
-    ["/identity/sessions", "identity-sessions-light", null],
+    ["/settings/sessions", "settings-sessions-light", "当前会话"],
+    ["/identity/accounts/li", "identity-account-sessions-light", "结束会话"],
   ];
   for (const [path, name, waitText] of shots) {
     const theme = name.split("-").pop();

@@ -13,6 +13,8 @@ import { Badge } from "../../components/base/Badge";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
+import { useAccessState } from "../../access";
+import { SessionList } from "../../session";
 import { useIdentitySource } from "./identity-source-context";
 import { AccountStateBadge } from "./labels";
 import { accountState, type AccountSearch } from "./model";
@@ -29,6 +31,8 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
   const accounts = useResource((signal) => source.accounts(signal), [source]);
   const roles = useResource((signal) => source.roles(signal), [source]);
   const [adding, setAdding] = useState("");
+  // 自己的会话只在设置页“我的登录会话”里管理，这里只管别人的
+  const self = useAccessState().snapshot?.account === name;
   const close = useCallback(() => void navigate({ to: "/identity/accounts", search: { ...search } }), [navigate, search]);
   const act = async (fn: () => Promise<void>, done: string, after?: () => void) => {
     if (await run(fn, done)) {
@@ -90,6 +94,19 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                     </ActionButton>
                   </div>
                 ) : null}
+              </section>
+              <section className="flex flex-col gap-2">
+                <p className="type-overline">{t("identity.session.title")}</p>
+                {self ? (
+                  <p className="text-sm text-fg-tertiary">
+                    {t("identity.session.selfNote")}{" "}
+                    <AppLink to="/settings/$category" params={{ category: "sessions" }} className="text-accent-fg hover:underline">
+                      {t("identity.session.selfLink")}
+                    </AppLink>
+                  </p>
+                ) : (
+                  <SessionList user={name} label={t("identity.session.label", { name })} />
+                )}
               </section>
               <AppLink to="/audit" search={{ user: name }} className="text-sm text-accent-fg hover:underline">
                 {t("identity.auditLink")}

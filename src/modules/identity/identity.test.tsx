@@ -5,7 +5,8 @@ import { renderRoute } from "../../testing/render-with-providers";
 import { createTestSettingSource } from "../../settings/testing";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { accountState, diffRules, factoryState, filterAccounts, parseAccountSearch, parseRoleSearch, parseTokenSearch } from "./model";
-import { account, createTestIdentitySource, roleVersion, rule, session } from "./testing";
+import { account, createTestIdentitySource, roleVersion, rule } from "./testing";
+import { createTestSessionSource, signInSession } from "../../session/testing";
 
 const ADMIN_OPS = Object.fromEntries(
   [
@@ -124,34 +125,31 @@ describe("身份页", () => {
     expect(await within(table).findByText("已吊销")).toBeTruthy();
   });
 
-  it("会话：默认是自己的，当前会话有标记；结束别的会话后重读", async () => {
-    const src = createTestIdentitySource({
-      accounts: [account({ name: "zhu" })],
-      sessions: [session({ id: "a", via: "web", createdAt: 1_766_000_300, current: true }), session({ id: "b", via: "cli-remote", createdAt: 1_766_000_200 }), session({ id: "c", user: "li", createdAt: 1_766_000_100 })],
-    });
-    await renderRoute("/identity/sessions", { identitySource: src, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke": verdict(true, "write", "click") } }) });
-    const table = await screen.findByRole("table", { name: "会话" });
-    expect(within(table).getAllByRole("row")).toHaveLength(3);
-    expect(within(table).getByText("当前会话")).toBeTruthy();
-    expect(src.calls).toEqual(["sessions "]);
-    const rows = within(table).getAllByRole("row");
-    await userEvent.click(within(rows[2] as HTMLElement).getByRole("button", { name: "结束会话" }));
-    await userEvent.click(await screen.findByRole("button", { name: "确认" }));
-    await waitFor(() => expect(src.calls).toContain("session- b"));
-    await waitFor(() => expect(within(screen.getByRole("table", { name: "会话" })).getAllByRole("row")).toHaveLength(2));
+  it("账号详情里管理别人的登录会话：只列这个账号的，结束后重读", async () => {
+    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", user: "li", via: "web", createdAt: 1_766_000_300 }), signInSession({ id: "b", user: "li", via: "cli-remote", createdAt: 1_766_000_200 }), signInSession({ id: "c", user: "zhu", current: true })]);
+    await renderRoute("/identity/accounts/li", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke": verdict(true, "write", "click") } }) });
+    const list = await screen.findByRole("list", { name: "li 的登录会话" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(sessionSource.sessionCalls).toEqual(["list li"]);
+    await userEvent.click(within(within(list).getAllByRole("listitem")[1] as HTMLElement).getByRole("button", { name: "结束会话" }));
+    expect(await screen.findByText("结束 li 的这个会话？它的令牌从下一个请求起被拒绝。")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "确认" }));
+    await waitFor(() => expect(sessionSource.sessionCalls).toContain("revoke b"));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "li 的登录会话" })).getAllByRole("listitem")).toHaveLength(1));
   });
 
-  it("会话：?user= 看别人的；输入框回车换人；没有权限时按钮写明原因", async () => {
-    const src = createTestIdentitySource({ sessions: [session({ id: "c", user: "li" }), session({ id: "a" })] });
-    await renderRoute("/identity/sessions?user=li", { identitySource: src, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke": verdict(false, "write", "click", "class-admin-only") } }) });
-    const table = await screen.findByRole("table", { name: "会话" });
-    expect(within(table).getAllByRole("row")).toHaveLength(2);
-    expect(src.calls).toEqual(["sessions li"]);
-    expect(within(table).getByRole("button", { name: /^结束会话/ }).getAttribute("aria-disabled")).toBe("true");
-    const input = screen.getByRole("textbox", { name: "账号" });
-    await userEvent.clear(input);
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(src.calls.at(-1)).toBe("sessions "));
+  it("账号详情打开自己的账号：不列会话，指向设置页", async () => {
+    const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "c", user: "zhu", current: true })]);
+    await renderRoute("/identity/accounts/zhu", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ account: "zhu", ops: ADMIN_OPS }) });
+    const link = await screen.findByRole("link", { name: "前往“我的登录会话”" });
+    expect(link.getAttribute("href")).toBe("/settings/sessions");
+    expect(sessionSource.sessionCalls).toEqual([]);
+  });
+
+  it("身份页没有单独的会话分区", async () => {
+    await renderRoute("/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    const tabs = await screen.findByRole("navigation", { name: "身份和角色分区" });
+    expect(within(tabs).getAllByRole("link").map((l) => l.textContent)).toEqual(["账号", "角色", "令牌"]);
   });
 });
 

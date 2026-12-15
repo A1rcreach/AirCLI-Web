@@ -49,7 +49,6 @@
       /identity/accounts/$user
     /identity/roles
       /identity/roles/$role             （?version &diff）
-    /identity/sessions                  （?user；空是自己的）
     /identity/tokens                    OIDC 客户端、签名密钥、远程 CLI 令牌（?kind=client|key|remote）
       /identity/tokens/$kind/$id
   /audit                                （?layer=authz|exec &user &op &result &range &from &to &limit）
@@ -63,6 +62,7 @@
   /monitoring                           （?severity &service）
   /settings                             → 第一个可见类别（一般是 /settings/appearance）
     /settings/$category                 类别来自 setting.catalog（?scope=system 区分同名的系统类别）
+    /settings/sessions                  我的登录会话（“个人”组里的非配置项页面，所有账号都能进）
   /system                               系统信息（只读，system.config.show）：daemon 与 CTL 的配置文件设置、链路证书代次
   /plugins                              插件清单与状态（?plugin=<id>&tab=permissions|versions|history）
     /plugins/$id/$                      插件页（沙箱 iframe；$ 为插件内部路径）
@@ -82,7 +82,7 @@
 - 服务管理：`/services` 布局渲染两栏，左栏是列表 ScrollRegion（restorationId `services.list`），右栏是 Outlet；`$name` 布局在右栏渲染固定头部和 sticky 标签条，标签内容是独立的 ScrollRegion（`services.tab`）。宽度 < 1280 时右栏改为详情面板抽屉，路由不变。只有已安装的运行时出现在 `runtime[]` 过滤和分组里；通用标签（概览、日志、监控、事件与审计、设置）所有运行时都有，运行时特有标签排在后面，由后端描述符决定。
 - 切换选中项或标签时，列表因为布局路由不重挂而保持滚动位置；标签内容区导航后回顶，后退时按历史恢复；日志区不参与自动恢复，跟随模式由日志组件自己管理。
 - 运行时设置：`/runtimes` 列出全部运行时及状态；未安装的显示官方安装文档链接，不提供安装按钮；已停止的提供“启动”（按住确认）。
-- 身份认证与授权：账号、角色、会话、令牌各是“列表 + 详情子路由”；角色版本和差异用 `?version`、`?diff`，回滚、重置的差异预览也由这两个参数驱动。
+- 身份认证与授权：账号、角色、令牌各是“列表 + 详情子路由”；角色版本和差异用 `?version`、`?diff`，回滚、重置的差异预览也由这两个参数驱动。
 - 审计：`/audit` 列表的全部过滤条件在搜索参数里；条目详情 `/audit/$layer/$seq` 默认进详情面板。其他页面的“查看审计”入口就是带过滤参数的 `/audit?...` 链接（站点页 `op=gateway.site.`、证书页 `op=cert.`、账号页 `user=`、角色页 `op=policy.role.`；服务端没有按对象名过滤，所以不按单个站点或证书缩小）。
 - 深链（CLI 输出、通知、审计详情都用这些 history 路径，由 `buildHref` 生成）：`/services/<名字>`、`/services/<名字>/logs?since=<unix>&instance=<实例>`、未登记容器 `/services/adopt?source=container&ref=<容器名>`、K8s 工作负载 `/services/<名字>/x/kube.pods?instance=<pod>`、审计条目 `/audit/authz/<seq>`、按请求过滤 `/audit?request=<请求 ID>`、`/runtimes/docker`、`/certificates/<名字>`、`/sites/<名字>`、`/notifications/<id>`。
 
@@ -135,12 +135,12 @@
   - 远程 CLI 证书（link `remote/<名字>`，同一个 CA 签发）属于身份，放在 `/identity/tokens?kind=remote`：`cert.remote.list` 返回同样的 `LinkCert`，名字取 link 去掉 `remote/`，一个名字可有多代（行键用序列号，详情取当前那张）；`cert.remote.revoke` `{name, reason}` 同样要理由、按住确认。
 
 ### 身份和角色
-- 四个分区各是独立地址（`/identity` 重定向到账号）：账号、角色、会话、令牌，共用一个页框和分区导航；详情都进详情面板。除会话外都是 admin-only。
+- 四个分区各是独立地址（`/identity` 重定向到账号）：账号、角色、令牌，共用一个页框和分区导航；详情都进详情面板。全部 admin-only。
 - 账号（`identity.account.list`，`?q &role`）：名字与备注、角色（多个取并集）、绑定的本机账号与 uid、两步验证、状态（停用 > 登录锁定 > 未设密码 > 正常）、创建时间。新建（`identity.account.create`：名字、角色多选、可选本机账号与备注；密码只能用 CLI 设，不经过网页）。详情 `/identity/accounts/$user`：字段、逐个移除角色、添加角色、启用 / 停用、删除、本账号审计链接；确认档全部按后端 Spec.Confirm。后端没有单账号 show，详情取列表里的那一条。
 - 角色（`policy.show`）：admin 锁定（没有版本、不能编辑）、user 内置有出厂模板、其余自定义。详情 `/identity/roles/$role?version&diff`（`policy.role.show` + `policy.role.history`）：生效版本、来源（出厂 / 编辑 / 重置 / 回滚）、规则摘要；`?version` 查看任一版本，`?diff=<版本号>|factory` 与另一版本或出厂值比较（整条规则增减 + 操作名增减，规则按后端规范形式比较）；版本历史列表。回滚（`policy.role.rollback`）与重置（`policy.role.reset`，只有带出厂模板的角色）都带 expect_version。
 - 出厂值不另造数据：取历史里最近一次“出厂”或“重置”写入的版本；当前版本记录的模板摘要与它不同，说明之后模板又变了（新模板只有重置后才会进历史），显示“出厂模板已更新”。
 - 编辑规则、新建 / 删除自定义角色暂不在网页做（规则编辑器单独设计），先用 CLI，页面上写明。
-- 会话（后端 A-1，d01e929）：`identity.session.list` `{user?}` → `{sessions:[{id, user, via, created_at, last_seen_at, expires_at, current}]}`，新的在前，`user` 空是自己的、看别人的要 admin，结果里没有令牌；`identity.session.revoke` `{id}`（自己的或 admin，点击确认；不存在 → AIR-NOTFOUND）结束一个会话，它的令牌从下一个请求起被拒。页面是账号输入框（`?user=`，空是自己的）加表：账号、入口、登录时间、最近活动（后端至多每 60 秒更新一次）、到期、当前会话标记、“结束会话”；结束当前会话的确认问题写明会立刻退出登录。没有“按账号全部结束”：后端只有单个吊销，前端不循环调用。身份页本身要 `identity.account.list`（admin-only）才进导航，所以这一页现在只有管理员走得到；普通账号管理自己的会话要另给入口（见汇报）。
+- 登录会话（后端 A-1，d01e929）：`identity.session.list` `{user?}` → `{sessions:[{id, user, via, created_at, last_seen_at, expires_at, current}]}`，新的在前，`user` 空是自己的、看别人的要 admin，结果里没有令牌；`identity.session.revoke` `{id}`（自己的或 admin，点击确认；不存在 → AIR-NOTFOUND）结束一个会话，它的令牌从下一个请求起被拒。同一件事只在一处做：自己的会话只在设置页“我的登录会话”（`/settings/sessions`，见设置一节）；管理别人的会话只在身份页的账号详情里（“登录会话”一节，列这个账号的会话、可结束）。账号详情打开的是自己的账号时不列会话，只给一条去设置页的链接。身份页没有单独的会话分区，也没有 `?user=` 参数。列表组件 `SessionList`（`src/session/`）两处共用：入口、当前会话标记、登录 / 最近活动（后端至多每 60 秒更新）/ 到期时间、“结束会话”；结束当前会话的确认问题写明会立刻退出登录。没有“按账号全部结束”：后端只有单个吊销（S6 之后补），前端不循环调用。
 - 令牌（`?kind=client|key|remote`，默认 client）：OIDC 客户端（`identity.oidc.client.list`；删除）、签名密钥（`identity.oidc.key.list`；按算法轮换）、远程 CLI 证书（`cert.remote.list`；吊销要填理由，`cert.remote.revoke` `{name, reason}`）。详情 `/identity/tokens/$kind/$id`，路径里的类别与 `?kind` 保持一致。新建客户端（密钥只显示一次）与签发远程证书（私钥在使用者本机）走 CLI。轮换宽限期设置在 `/system`。
 - 默认角色升级提示：横幅（角色页顶部）与收件箱提醒共用 `FactoryNotice`，内容来自 `policy.factory.show`（admin-only，读：`{digest, version, current_version, added, dropped, state, decided_by?, decided_at?}`，`state` 为 `pending` 才显示，`dismissed` / `adopted` 都没有提示）与 `policy.factory.dismiss` `{digest}`（admin-only，写，点击确认；摘要已变或已决定返回 AIR-CONFLICT）。提示卡写明当前仍生效的版本、重置会加入和去掉的操作与新模板摘要；没有权限的账号不拉取。收件箱里的“查看差异”链接到 `/identity/roles/user?diff=factory`；采纳仍是 `policy.role.reset`（后端在同一事务里把提示置为 `adopted`），页面不另设采纳按钮。
 
@@ -166,6 +166,7 @@
 - 不做 CPU / 内存等指标和告警：指标在后端规划里，告警不做。
 
 ### 设置
+- “我的登录会话”（`/settings/sessions`）：所有账号都能进，只列、只结束自己的会话（`identity.session.list` 不带 `user`）。它不是配置项，由设置模块经 `SettingsPanel` 的 `pages` 交给面板，面板只负责把它放进“个人”组的导航和页框，仍然不认识业务模块。
 - 路由 `/settings/$category`，结构、取值顺序、缓存同步、锁定呈现与完整键名表见 platform.md 第 6 节（定稿来源：服务抽象计划 §5.6.2）。面板只读“目录 + 提示”，不认识具体模块。
 - 左侧类别分“个人”（外观、语言与时间、确认与交互、通知、列表与日志、布局、插件）与“系统”（登录与令牌、调和与证书、插件）两组；非管理员的“系统”类别禁用、不可点击，悬停显示所需权限。
 - 每项一行：标题、说明、控件、默认值、来源（管理员策略 / 用户值 / 默认值）、“恢复默认”；user 项立即保存（自助操作，不弹确认），system 项与策略按住确认。

@@ -5,6 +5,6 @@ export type { SettingSource } from "./source";
 export { SettingRejected } from "./source";
 export { resolveSetting, validateSetting, type Resolved, type SettingOrigin } from "./resolve";
 export { SettingsProvider } from "./SettingsProvider";
-export { SettingsPanel } from "./SettingsPanel";
+export { SettingsPanel, type SettingsExtraPage } from "./SettingsPanel";
 export { useResolvedSetting, useSettingValue, useSetSetting, useSettingsState } from "./settings-context";
 export { createCtlSettingSource } from "./ctl-source";

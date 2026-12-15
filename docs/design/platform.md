@@ -85,7 +85,7 @@ src/routing/
 
 读取与列表（各业务页共用，一件事一套）：`src/primitive/async` 的 useResource（依赖变化或 reload 时重读，旧请求取消，刷新期间保留旧数据）；`src/components/composite` 的 ResourceView（加载骨架、失败说明与重试、成功渲染）、ErrorCallout（错误页与页内失败共用）、DataTable（吸顶表头、可点选行）、Fields（键值列表）、HashText（长哈希缩写）、TabLinks（每段一个地址的分段导航）；时间格式在 `src/i18n/format.ts`。各业务模块的数据源都按“source.ts 接口 + CTL 实现 + *-source-context 注入 + testing.ts 替身”组织，只在 app/sources.ts 创建。页面级测试用 `renderRoute(path)`（整棵真实路由树）。
 
-会话（`src/session/`）：source.ts（SessionSource：login、logout、onSignedOut；唯一实现经传输层的 `POST /api/login`、`/api/logout`，任一响应 401 即会话失效）、session-context.ts（由应用装配点注入）、redirect.ts（safeRedirect、parseLoginSearch：回跳只接受站内路径）、useSignedOutRedirect.ts（外框挂一次：失效时带 `?redirect=<当前地址>` 软跳到 /login）、AccountMenu.tsx（顶栏头像：账号、角色、退出登录）、testing.ts。登录页本身在 `src/modules/login/`（不进导航清单）。登录成功与退出登录都整页跳转：权限快照、设置、收件箱等状态按身份缓存，整页重建是唯一的重置方式。
+会话（`src/session/`）：source.ts（SessionSource：login、logout、onSignedOut，以及登录会话的 sessions / revoke（`identity.session.list` / `revoke`）；唯一实现经传输层的 `POST /api/login`、`/api/logout`，任一响应 401 即会话失效）、session-context.ts（由应用装配点注入）、redirect.ts（safeRedirect、parseLoginSearch：回跳只接受站内路径）、useSignedOutRedirect.ts（外框挂一次：失效时带 `?redirect=<当前地址>` 软跳到 /login）、AccountMenu.tsx（顶栏头像：账号、角色、退出登录）、testing.ts。登录页本身在 `src/modules/login/`（不进导航清单）。登录成功与退出登录都整页跳转：权限快照、设置、收件箱等状态按身份缓存，整页重建是唯一的重置方式。 SessionList.tsx（登录会话列表与“结束会话”，设置页“我的登录会话”和身份页账号详情共用）。
 
 - 定义路由：路由结构的唯一来源是 `src/routing/routes/`。路由文件只做装配：从功能模块引入页面组件和搜索参数解析函数，接上 TanStack 的 `createFileRoute`。
 - 搜索参数：每个功能模块在自己目录里写纯函数 `parseXxxSearch(raw: Record<string, unknown>): XxxSearch`（手写校验，不引入 zod；非法值按默认值处理，不报错），路由文件把它交给 `validateSearch`。模块代码里没有任何路由库的类型。

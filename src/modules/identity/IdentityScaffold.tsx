@@ -3,9 +3,9 @@ import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { TabLinks } from "../../components/composite/TabLinks";
 
-export type IdentitySection = "accounts" | "roles" | "sessions" | "tokens";
+export type IdentitySection = "accounts" | "roles" | "tokens";
 
-/** 身份和角色四个分区共用的页框：标题 + 分区导航；每个分区是独立地址，详情各自进详情面板。 */
+/** 身份和角色三个分区共用的页框：标题 + 分区导航；每个分区是独立地址，详情各自进详情面板。 */
 export function IdentityScaffold({ section, actions, children }: { section: IdentitySection; actions?: ReactNode; children: ReactNode }) {
   const { t } = useI18n();
   const title = t("module.identity");
@@ -17,7 +17,6 @@ export function IdentityScaffold({ section, actions, children }: { section: Iden
           tabs={[
             { key: "accounts", label: t("identity.accounts"), to: "/identity/accounts", current: section === "accounts" },
             { key: "roles", label: t("identity.roles"), to: "/identity/roles", current: section === "roles" },
-            { key: "sessions", label: t("identity.sessions"), to: "/identity/sessions", current: section === "sessions" },
             { key: "tokens", label: t("identity.tokens"), to: "/identity/tokens", current: section === "tokens" },
           ]}
         />

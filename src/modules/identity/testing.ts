@@ -1,9 +1,4 @@
-import type { Account, IdentitySource, OidcClient, OidcKey, RemoteCert, Role, RoleRule, RoleVersion, Session } from "./source";
-
-/** 测试用会话：当前登录的是 zhu（sessions 不带 user 时返回 zhu 的） */
-export function session(p: Partial<Session>): Session {
-  return { id: "s1", user: "zhu", via: "web", createdAt: 1_766_000_000, lastSeenAt: 1_766_000_100, expiresAt: 1_766_086_400, current: false, ...p };
-}
+import type { Account, IdentitySource, OidcClient, OidcKey, RemoteCert, Role, RoleRule, RoleVersion } from "./source";
 
 export function account(p: Partial<Account>): Account {
   return { name: "zhu", roles: ["admin"], host: "", hostUid: null, disabled: false, password: true, totp: false, lockedUntil: 0, note: "", createdAt: 1_765_000_000, ...p };
@@ -24,12 +19,11 @@ interface TestIdentity {
   clients?: OidcClient[];
   keys?: OidcKey[];
   remote?: RemoteCert[];
-  sessions?: Session[];
 }
 
 /** 身份替身：内存数据；写操作改动它，并记下调用 */
 export function createTestIdentitySource(init: TestIdentity = {}): IdentitySource & { data: Required<TestIdentity>; calls: string[] } {
-  const data: Required<TestIdentity> = { accounts: [], roles: [], versions: {}, clients: [], keys: [], remote: [], sessions: [], ...structuredClone(init) };
+  const data: Required<TestIdentity> = { accounts: [], roles: [], versions: {}, clients: [], keys: [], remote: [], ...structuredClone(init) };
   const calls: string[] = [];
   const edit = (name: string, f: (a: Account) => Account) => (data.accounts = data.accounts.map((a) => (a.name === name ? f(a) : a)));
   const pointer = (name: string) => data.roles.find((r) => r.name === name)?.version ?? 0;
@@ -92,15 +86,6 @@ export function createTestIdentitySource(init: TestIdentity = {}): IdentitySourc
     revokeRemote: async (name, reason) => {
       calls.push("revoke " + name + " " + reason);
       data.remote = data.remote.map((c) => (c.name === name && !c.revokedAt ? { ...c, revokedAt: 1_766_000_000 } : c));
-    },
-    sessions: async (user) => {
-      calls.push("sessions " + (user ?? ""));
-      return data.sessions.filter((s) => s.user === (user ?? "zhu")).sort((a, b) => b.createdAt - a.createdAt);
-    },
-    revokeSession: async (id) => {
-      calls.push("session- " + id);
-      if (!data.sessions.some((s) => s.id === id)) throw new Error("AIR-NOTFOUND");
-      data.sessions = data.sessions.filter((s) => s.id !== id);
     },
   };
   return self;

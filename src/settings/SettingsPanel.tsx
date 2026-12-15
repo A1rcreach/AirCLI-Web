@@ -20,8 +20,16 @@ import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore
 /**
  * 配置面板：只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识任何业务模块。
  * user 项立即保存（自助操作，不弹确认）；system 项按住应用。
+ * 不是配置项、但属于“个人”这一组的页面（如我的登录会话）由装配方经 pages 交进来，面板只负责导航和页框。
  */
-export function SettingsPanel({ category, scope }: { category: string; scope: SettingScope }) {
+export interface SettingsExtraPage {
+  /** 地址里的类别段：/settings/<id> */
+  id: string;
+  title: string;
+  content: ReactNode;
+}
+
+export function SettingsPanel({ category, scope, pages = [] }: { category: string; scope: SettingScope; pages?: readonly SettingsExtraPage[] }) {
   const { t, locale } = useI18n();
   const state = useSettingsState();
   const catalog = state.catalog;
@@ -29,7 +37,8 @@ export function SettingsPanel({ category, scope }: { category: string; scope: Se
   const groups: [SettingScope, string[]][] = (["user", "system"] as const).map((s) => [s, [...new Set(catalog.items.filter((d) => d.scope === s).sort((a, b) => a.order - b.order).map((d) => d.category))]]);
   const items = catalog.items.filter((d) => d.scope === scope && d.category === category).sort((a, b) => a.order - b.order);
   const publicItems = scope === "user" ? catalog.items.filter((d) => d.scope === "system" && d.public && d.category === category) : [];
-  const title = catalog.categories[category]?.[locale] ?? category;
+  const page = scope === "user" ? pages.find((p) => p.id === category) : undefined;
+  const title = page ? page.title : (catalog.categories[category]?.[locale] ?? category);
   const offline = state.status === "offline";
 
   return (
@@ -40,24 +49,10 @@ export function SettingsPanel({ category, scope }: { category: string; scope: Se
             <div key={s} className="mb-5">
               <p className="type-overline mb-1.5 px-2">{t(s === "user" ? "settings.group.personal" : "settings.group.system")}</p>
               <ul className="flex flex-col gap-0.5">
-                {cats.map((c) => {
-                  const active = c === category && s === scope;
-                  return (
-                    <li key={c}>
-                      <AppLink
-                        to="/settings/$category"
-                        params={{ category: c }}
-                        search={s === "system" ? { scope: "system" } : undefined}
-                        exact
-                        aria-current={active ? "page" : undefined}
-                        className={clsx("relative flex h-8 items-center rounded-md px-2 text-sm transition-colors duration-fast", active ? "bg-(--sidebar-item-bg-active) text-fg" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg")}
-                      >
-                        <span aria-hidden className={clsx("absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent transition-opacity", active ? "opacity-100" : "opacity-0")} />
-                        {catalog.categories[c]?.[locale] ?? c}
-                      </AppLink>
-                    </li>
-                  );
-                })}
+                {cats.map((c) => (
+                  <CategoryLink key={c} id={c} scope={s} active={c === category && s === scope} label={catalog.categories[c]?.[locale] ?? c} />
+                ))}
+                {s === "user" ? pages.map((p) => <CategoryLink key={p.id} id={p.id} scope="user" active={p.id === category && scope === "user"} label={p.title} />) : null}
               </ul>
             </div>
           ))}
@@ -67,8 +62,9 @@ export function SettingsPanel({ category, scope }: { category: string; scope: Se
         <div className="mx-auto w-full max-w-3xl px-8 pb-16 pt-8">
           <p className="type-overline mb-2">{t(scope === "user" ? "settings.group.personal" : "settings.group.system")}</p>
           <h1 className="type-headline mb-6 text-fg">{title}</h1>
-          {items.length === 0 && publicItems.length === 0 ? <p className="text-sm text-fg-tertiary">{t("settings.unknownCategory", { category })}</p> : null}
-          {scope === "system" ? (
+          {page ? page.content : null}
+          {!page && items.length === 0 && publicItems.length === 0 ? <p className="text-sm text-fg-tertiary">{t("settings.unknownCategory", { category })}</p> : null}
+          {page ? null : scope === "system" ? (
             <AccessFieldset op="setting.system.set" legend={title}>
               <SettingList items={items} offline={offline} />
             </AccessFieldset>
@@ -88,6 +84,24 @@ export function SettingsPanel({ category, scope }: { category: string; scope: Se
         </div>
       </ScrollRegion>
     </div>
+  );
+}
+
+function CategoryLink({ id, scope, active, label }: { id: string; scope: SettingScope; active: boolean; label: string }) {
+  return (
+    <li>
+      <AppLink
+        to="/settings/$category"
+        params={{ category: id }}
+        search={scope === "system" ? { scope: "system" } : undefined}
+        exact
+        aria-current={active ? "page" : undefined}
+        className={clsx("relative flex h-8 items-center rounded-md px-2 text-sm transition-colors duration-fast", active ? "bg-(--sidebar-item-bg-active) text-fg" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg")}
+      >
+        <span aria-hidden className={clsx("absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent transition-opacity", active ? "opacity-100" : "opacity-0")} />
+        {label}
+      </AppLink>
+    </li>
   );
 }
 

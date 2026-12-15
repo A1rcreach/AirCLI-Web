@@ -25,7 +25,6 @@ import { Route as ShellCertificatesNameRouteImport } from "./routes/_shell/certi
 import { Route as ShellIdentityIndexRouteImport } from "./routes/_shell/identity/index"
 import { Route as ShellIdentityAccountsRouteImport } from "./routes/_shell/identity/accounts"
 import { Route as ShellIdentityRolesRouteImport } from "./routes/_shell/identity/roles"
-import { Route as ShellIdentitySessionsRouteImport } from "./routes/_shell/identity/sessions"
 import { Route as ShellIdentityTokensRouteImport } from "./routes/_shell/identity/tokens"
 import { Route as ShellRuntimesIndexRouteImport } from "./routes/_shell/runtimes/index"
 import { Route as ShellRuntimesKindRouteImport } from "./routes/_shell/runtimes/$kind"
@@ -117,11 +116,6 @@ const ShellIdentityRolesRoute = ShellIdentityRolesRouteImport.update({
   path: "/identity/roles",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellIdentitySessionsRoute = ShellIdentitySessionsRouteImport.update({
-  id: "/identity/sessions",
-  path: "/identity/sessions",
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellIdentityTokensRoute = ShellIdentityTokensRouteImport.update({
   id: "/identity/tokens",
   path: "/identity/tokens",
@@ -195,7 +189,6 @@ export interface FileRoutesByFullPath {
   "/certificates/$name": typeof ShellCertificatesNameRoute
   "/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
   "/identity/roles": typeof ShellIdentityRolesRouteWithChildren
-  "/identity/sessions": typeof ShellIdentitySessionsRoute
   "/identity/tokens": typeof ShellIdentityTokensRouteWithChildren
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/settings/$category": typeof ShellSettingsCategoryRoute
@@ -224,7 +217,6 @@ export interface FileRoutesByTo {
   "/certificates/$name": typeof ShellCertificatesNameRoute
   "/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
   "/identity/roles": typeof ShellIdentityRolesRouteWithChildren
-  "/identity/sessions": typeof ShellIdentitySessionsRoute
   "/identity/tokens": typeof ShellIdentityTokensRouteWithChildren
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/settings/$category": typeof ShellSettingsCategoryRoute
@@ -255,7 +247,6 @@ export interface FileRoutesById {
   "/_shell/certificates/$name": typeof ShellCertificatesNameRoute
   "/_shell/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
   "/_shell/identity/roles": typeof ShellIdentityRolesRouteWithChildren
-  "/_shell/identity/sessions": typeof ShellIdentitySessionsRoute
   "/_shell/identity/tokens": typeof ShellIdentityTokensRouteWithChildren
   "/_shell/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/_shell/settings/$category": typeof ShellSettingsCategoryRoute
@@ -286,7 +277,6 @@ export interface FileRouteTypes {
     | "/certificates/$name"
     | "/identity/accounts"
     | "/identity/roles"
-    | "/identity/sessions"
     | "/identity/tokens"
     | "/runtimes/$kind"
     | "/settings/$category"
@@ -315,7 +305,6 @@ export interface FileRouteTypes {
     | "/certificates/$name"
     | "/identity/accounts"
     | "/identity/roles"
-    | "/identity/sessions"
     | "/identity/tokens"
     | "/runtimes/$kind"
     | "/settings/$category"
@@ -345,7 +334,6 @@ export interface FileRouteTypes {
     | "/_shell/certificates/$name"
     | "/_shell/identity/accounts"
     | "/_shell/identity/roles"
-    | "/_shell/identity/sessions"
     | "/_shell/identity/tokens"
     | "/_shell/runtimes/$kind"
     | "/_shell/settings/$category"
@@ -478,13 +466,6 @@ declare module "@tanstack/react-router" {
       path: "/identity/roles"
       fullPath: "/identity/roles"
       preLoaderRoute: typeof ShellIdentityRolesRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/identity/sessions": {
-      id: "/_shell/identity/sessions"
-      path: "/identity/sessions"
-      fullPath: "/identity/sessions"
-      preLoaderRoute: typeof ShellIdentitySessionsRouteImport
       parentRoute: typeof ShellRoute
     }
     "/_shell/identity/tokens": {
@@ -649,7 +630,6 @@ interface ShellRouteChildren {
   ShellSystemRoute: typeof ShellSystemRoute
   ShellIdentityAccountsRoute: typeof ShellIdentityAccountsRouteWithChildren
   ShellIdentityRolesRoute: typeof ShellIdentityRolesRouteWithChildren
-  ShellIdentitySessionsRoute: typeof ShellIdentitySessionsRoute
   ShellIdentityTokensRoute: typeof ShellIdentityTokensRouteWithChildren
   ShellRuntimesKindRoute: typeof ShellRuntimesKindRoute
   ShellSettingsCategoryRoute: typeof ShellSettingsCategoryRoute
@@ -671,7 +651,6 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellSystemRoute: ShellSystemRoute,
   ShellIdentityAccountsRoute: ShellIdentityAccountsRouteWithChildren,
   ShellIdentityRolesRoute: ShellIdentityRolesRouteWithChildren,
-  ShellIdentitySessionsRoute: ShellIdentitySessionsRoute,
   ShellIdentityTokensRoute: ShellIdentityTokensRouteWithChildren,
   ShellRuntimesKindRoute: ShellRuntimesKindRoute,
   ShellSettingsCategoryRoute: ShellSettingsCategoryRoute,
