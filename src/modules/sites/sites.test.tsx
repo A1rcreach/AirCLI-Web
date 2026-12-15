@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderRoute } from "../../testing/render-with-providers";
+import { createTestFactSource, verdict } from "../../access/testing";
+import { createTestCertSource, siteCert } from "../certificates/testing";
+import { draftIssue, draftOf, filterSites, parseHosts, parseSiteSearch, phaseOf, sandboxAbi } from "./model";
+import { createTestGatewaySource, gatewaySite, gatewayStatus } from "./testing";
+
+const now = () => Math.floor(Date.now() / 1000);
+
+const WRITES = {
+  "gateway.status": verdict(true),
+  "gateway.site.list": verdict(true),
+  "gateway.site.set": verdict(true, "write", "none"),
+  "gateway.site.delete": verdict(true, "write", "none"),
+  "gateway.apply": verdict(true, "write", "none"),
+};
+
+function sample() {
+  return [
+    gatewaySite({ name: "web", hosts: ["example.com", "www.example.com"], cert: "web", routes: [{ path: "/", upstream: "console" }, { path: "/grafana", upstream: "127.0.0.1:3000" }] }),
+    gatewaySite({ name: "acme-only", hosts: ["new.example.com"], cert: "", routes: [{ path: "/", upstream: "unix:/run/app.sock" }] }),
+  ];
+}
+
+describe("网关与站点模型", () => {
+  it("相位与沙箱解析", () => {
+    expect(["starting", "running", "backoff", "stopped", "unit"].map(phaseOf)).toEqual(["starting", "running", "backoff", "stopped", null]);
+    expect(["landlock ABI 6", "landlock ABI 3", "", "other"].map(sandboxAbi)).toEqual([6, 3, null, null]);
+  });
+  it("搜索与过滤", () => {
+    expect(parseSiteSearch({ q: " web " })).toEqual({ q: "web" });
+    expect(parseSiteSearch({ q: 3 })).toEqual({});
+    expect(filterSites(sample(), {}).map((s) => s.name)).toEqual(["acme-only", "web"]);
+    expect(filterSites(sample(), { q: "GRAFANA" }).map((s) => s.name)).toEqual(["web"]);
+    expect(filterSites(sample(), { q: "app.sock" }).map((s) => s.name)).toEqual(["acme-only"]);
+  });
+  it("表单即时校验与后端规则一致", () => {
+    const ok = { name: "blog", hosts: "Blog.example.com, *.example.org", cert: "", routes: [{ path: "/", upstream: "console" }] };
+    expect(parseHosts(ok.hosts)).toEqual(["blog.example.com", "*.example.org"]);
+    expect(draftIssue(ok)).toBeNull();
+    expect(draftIssue({ ...ok, name: "Bad_Name" })?.issue).toBe("name");
+    expect(draftIssue({ ...ok, hosts: "" })?.issue).toBe("hosts");
+    expect(draftIssue({ ...ok, hosts: "localhost" })).toEqual({ issue: "host", value: "localhost" });
+    expect(draftIssue({ ...ok, routes: [] })?.issue).toBe("routes");
+    expect(draftIssue({ ...ok, routes: [{ path: "grafana", upstream: "console" }] })).toEqual({ issue: "path", value: "grafana" });
+    expect(draftIssue({ ...ok, routes: [{ path: "/a", upstream: "console" }, { path: "/a", upstream: "console" }] })).toEqual({ issue: "pathTwice", value: "/a" });
+    expect(draftIssue({ ...ok, routes: [{ path: "/", upstream: " " }] })?.issue).toBe("upstream");
+    expect(draftOf().routes).toEqual([{ path: "/", upstream: "console" }]);
+  });
+});
+
+describe("网关与站点页", () => {
+  it("状态卡显示相位、代次、PID、沙箱；说明升级方式；没有安装、重启、卸载", async () => {
+    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ startedAt: now() - 120 }), sites: sample() }) });
+    const card = await screen.findByRole("region", { name: "网关进程" });
+    expect(within(card).getByText("运行中")).toBeTruthy();
+    expect(within(card).getByText("#3")).toBeTruthy();
+    expect(within(card).getByText("4242")).toBeTruthy();
+    expect(within(card).getByText("Landlock ABI 6")).toBeTruthy();
+    expect(within(card).getByText(/前启动/)).toBeTruthy();
+    const upgrade = screen.getByRole("region", { name: "升级网关" });
+    expect(upgrade.textContent).toMatch(/不需要按钮/);
+    expect(upgrade.textContent).toMatch(/零停机/);
+    expect(upgrade.textContent).toMatch(/升级成功只记事件/);
+    expect(screen.queryByRole("button", { name: /安装|重启|卸载/ })).toBeNull();
+    const placed = screen.getByRole("table", { name: "证书落位" });
+    expect(within(placed).getByText("/var/lib/airctl/place/web/g2")).toBeTruthy();
+  });
+
+  it("退避中：写明下次重试与最近一次退出", async () => {
+    const status = gatewayStatus({ phase: "backoff", pid: 0, restarts: 3, retryAt: now() + 30, lastExit: "exit status 1" });
+    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status }) });
+    const card = await screen.findByRole("region", { name: "网关进程" });
+    expect(within(card).getByText("等待重试")).toBeTruthy();
+    expect(within(card).getByRole("status").textContent).toMatch(/自动重启/);
+    expect(within(card).getByText("exit status 1")).toBeTruthy();
+    expect(within(card).getByText("3")).toBeTruthy();
+  });
+
+  it("沙箱不可用：写明网关不会启动", async () => {
+    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ phase: "stopped", pid: 0, sandbox: "" }) }) });
+    const card = await screen.findByRole("region", { name: "网关进程" });
+    expect(within(card).getByText("不可用")).toBeTruthy();
+    expect(within(card).getByText(/网关不会启动/)).toBeTruthy();
+  });
+
+  it("旧内核（ABI 3）提示挡不住 TCP bind", async () => {
+    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ sandbox: "landlock ABI 3" }) }) });
+    const card = await screen.findByRole("region", { name: "网关进程" });
+    expect(within(card).getByText(/挡不住 TCP bind/)).toBeTruthy();
+  });
+
+  it("CTL 没有配置网关", async () => {
+    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: null }) });
+    expect((await screen.findByRole("region", { name: "网关进程" })).textContent).toMatch(/没有配置网关/);
+    expect(screen.queryByRole("table", { name: "证书落位" })).toBeNull();
+  });
+
+  it("站点表按地址过滤；点一行进详情，删除后回到列表", async () => {
+    const gatewaySource = createTestGatewaySource({ sites: sample() });
+    await renderRoute("/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }) });
+    const table = await screen.findByRole("table", { name: "站点列表" });
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
+    await userEvent.click(within(table).getByText(/^example\.com, www/));
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText("/grafana")).toBeTruthy();
+    expect(within(panel).getByText("console（CTL 控制台）")).toBeTruthy();
+    expect(within(panel).getByText("127.0.0.1:3000")).toBeTruthy();
+    expect(within(panel).getByText("/var/lib/airctl/place/web/g2")).toBeTruthy();
+    await userEvent.click(within(panel).getByRole("button", { name: "删除站点" }));
+    await waitFor(() => expect(gatewaySource.calls).toContain("delete web"));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "详情" })).toBeNull());
+    expect(within(await screen.findByRole("table", { name: "站点列表" })).queryByText("web")).toBeNull();
+  });
+
+  it("无证书的站点在详情里写明只响应 ACME 验证", async () => {
+    await renderRoute("/sites/acme-only", { gatewaySource: createTestGatewaySource({ sites: sample() }) });
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText(/只响应 80 端口上的 ACME 验证/)).toBeTruthy();
+  });
+
+  it("新建站点：表单不合规时按钮写原因，合规后保存并进详情", async () => {
+    const gatewaySource = createTestGatewaySource();
+    await renderRoute("/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }), certSource: createTestCertSource([siteCert({ name: "blog" })]) });
+    await userEvent.click(await screen.findByRole("button", { name: "新建站点" }));
+    const dialog = await screen.findByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: /^保存站点/ });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(save.textContent).toMatch(/站点名只能用小写字母/);
+    await userEvent.type(within(dialog).getByLabelText("站点名"), "blog");
+    await userEvent.type(within(dialog).getByLabelText("域名"), "blog.example.com");
+    await userEvent.clear(within(dialog).getByLabelText("上游 1"));
+    await userEvent.type(within(dialog).getByLabelText("上游 1"), "127.0.0.1:8080");
+    await userEvent.click(within(dialog).getByRole("button", { name: "保存站点" }));
+    await waitFor(() => expect(gatewaySource.calls).toEqual(["set blog"]));
+    expect(gatewaySource.sitesNow[0]).toEqual({ name: "blog", hosts: ["blog.example.com"], cert: "", routes: [{ path: "/", upstream: "127.0.0.1:8080" }] });
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText("127.0.0.1:8080")).toBeTruthy();
+  });
+
+  it("应用到网关", async () => {
+    const gatewaySource = createTestGatewaySource({ sites: sample() });
+    await renderRoute("/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }) });
+    await userEvent.click(await screen.findByRole("button", { name: "应用到网关" }));
+    await waitFor(() => expect(gatewaySource.calls).toEqual(["apply"]));
+  });
+
+  it("没有写权限：按钮仍在，写明原因", async () => {
+    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), accessSource: createTestFactSource({ ops: { "gateway.status": verdict(true), "gateway.site.set": verdict(false, "write", "none", "class-admin-only"), "gateway.apply": verdict(false, "write", "none", "class-admin-only") } }) });
+    expect((await screen.findByRole("button", { name: /^新建站点/ })).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: /^应用到网关/ }).getAttribute("aria-disabled")).toBe("true");
+  });
+});

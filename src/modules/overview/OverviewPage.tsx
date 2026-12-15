@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, Boxes, Globe, ShieldCheck, ScrollText, ServerCog } from "lucide-react";
-import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { formatRelative } from "../../i18n/format";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
 import { Skeleton } from "../../components/base/Skeleton";
 import { HashText } from "../../components/composite/HashText";
-import { useResource, type LiveResource } from "../../primitive/async";
+import { Metric } from "../../components/composite/Metric";
+import { useResource, usePoll, type LiveResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability, type OpName } from "../../access";
 import { AppLink, type RoutePath, type RouteSearch } from "../../routing";
@@ -18,11 +18,14 @@ import { useAuditSource } from "../audit/audit-source-context";
 import { pairRequests, requestResult } from "../audit/model";
 import { ResultBadge } from "../audit/labels";
 import { useInbox } from "../notifications/inbox-context";
+import { useGatewaySource } from "../sites/gateway-source-context";
+import { PhaseBadge } from "../sites/labels";
+import { STATUS_POLL_MS, sandboxAbi } from "../sites/model";
 import { useOverviewSource } from "./overview-source-context";
 
 /**
  * /overview：一屏看全局。每张卡只读自己模块的真实数据源，没有权限的卡写明原因而不是隐藏；
- * 服务（等后端 S1）与网关和站点（等 G-2）还没有数据源，卡片写明在等哪个批次。
+ * 服务（等后端 S1）还没有数据源，卡片写明在等哪个批次。
  */
 export function OverviewPage() {
   const { t } = useI18n();
@@ -50,8 +53,10 @@ export function OverviewPage() {
           </Gated>
         </div>
         <div className="flex flex-col gap-4">
+          <Gated op="gateway.status" title={t("overview.gateway")} icon={<Globe aria-hidden className="size-4" />} to="/sites">
+            <GatewayTile />
+          </Gated>
           <Waiting title={t("module.services")} icon={<Boxes aria-hidden className="size-4" />} batch="S1" text={t("overview.services.waits")} />
-          <Waiting title={t("module.sites")} icon={<Globe aria-hidden className="size-4" />} batch="G-2" text={t("overview.sites.waits")} />
         </div>
       </div>
     </PageScaffold>
@@ -108,15 +113,6 @@ function Loaded<T>({ resource, children }: { resource: LiveResource<T>; children
       </p>
     );
   return <>{resource.data === undefined ? null : children(resource.data)}</>;
-}
-
-function Metric({ value, tone, label }: { value: ReactNode; tone?: string; label: ReactNode }) {
-  return (
-    <div className="flex flex-col">
-      <span className={clsx("type-metric", tone ?? "text-fg")}>{value}</span>
-      <span className="text-xs text-fg-tertiary">{label}</span>
-    </div>
-  );
 }
 
 function HealthTile() {
@@ -184,6 +180,43 @@ function MonitorTile() {
       }}
     </Loaded>
   );
+}
+
+function GatewayTile() {
+  const { t, locale } = useI18n();
+  const source = useGatewaySource();
+  const now = useNow(STATUS_POLL_MS);
+  const status = useResource((signal) => source.status(signal), [source]);
+  usePoll(status.reload, STATUS_POLL_MS);
+  return (
+    <Loaded resource={status}>
+      {(s) =>
+        s === null ? (
+          <p className="text-xs text-fg-tertiary">{t("sites.notConfigured")}</p>
+        ) : (
+          <div className="flex flex-1 flex-col justify-between gap-3">
+            <div className="flex items-end justify-between gap-4">
+              <Metric value={"#" + s.generation} label={t("sites.generation")} />
+              <PhaseBadge phase={s.phase} />
+            </div>
+            <p className="truncate text-xs text-fg-tertiary">
+              {s.phase === "backoff" && s.retryAt
+                ? t("sites.backoffAt", { when: formatRelative(locale, s.retryAt, now) })
+                : s.sandbox
+                  ? t("overview.gateway.line", { sandbox: sandboxText(s.sandbox), n: s.sites })
+                  : t("sites.sandbox.noneHint")}
+            </p>
+          </div>
+        )
+      }
+    </Loaded>
+  );
+}
+
+/** "landlock ABI 6" → "Landlock ABI 6" */
+function sandboxText(sandbox: string): string {
+  const abi = sandboxAbi(sandbox);
+  return abi === null ? sandbox : "Landlock ABI " + abi;
 }
 
 function InboxTile() {

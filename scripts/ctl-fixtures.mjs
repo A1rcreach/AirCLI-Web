@@ -75,6 +75,12 @@ const AUDIT = (() => {
 })();
 
 // 证书夹具：到期时间相对“现在”，各档都有
+const GATEWAY_SITES = [
+  { name: "aircreach", hosts: ["aircreach.dev", "www.aircreach.dev"], cert: "aircreach.dev", routes: [{ path: "/", upstream: "console" }, { path: "/grafana", upstream: "127.0.0.1:3000" }] },
+  { name: "api", hosts: ["api.aircreach.dev"], cert: "api", routes: [{ path: "/", upstream: "unix:/run/api/api.sock" }] },
+  { name: "shop-draft", hosts: ["shop.aircreach.dev"], cert: "", routes: [{ path: "/", upstream: "127.0.0.1:8080" }] },
+];
+
 const CERTS = (() => {
   const now = Math.floor(Date.now() / 1000);
   const day = 86400;
@@ -179,7 +185,8 @@ const MONITOR = (() => {
   };
 })();
 
-export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
+export function createCtlFixtures({ theme = "dark", admin = false, gateway = "running" } = {}) {
+  const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
   const values = { "ui.theme": theme, "ui.shortcuts_go_to": ["g s=services", "g n=notifications"] };
   let revision = 1;
   let unreadIds = new Set([1, 2, 3]);
@@ -195,13 +202,14 @@ export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
       subject: { account: "zhu", roles: ["member", "ops"] },
       web_read_only: false,
       ops: {
-        "system.status": allow(), "system.health": allow(), "service.list": allow(), "gateway.status": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
+        "system.status": allow(), "system.health": allow(), "service.list": allow(), "gateway.status": allow(), "gateway.site.list": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
         ...(admin
           ? {
               "identity.account.list": allow(), "identity.account.create": allow("write", "click"), "identity.account.disable": allow("write", "hold"), "identity.account.enable": allow("write", "click"), "identity.account.delete": allow("write", "hold"),
               "identity.account.role.add": allow("write", "hold"), "identity.account.role.remove": allow("write", "hold"), "policy.show": allow(), "policy.role.show": allow(), "policy.role.history": allow(),
               "policy.role.rollback": allow("write", "hold"), "policy.role.reset": allow("write", "hold"), "identity.oidc.client.list": allow(), "identity.oidc.client.delete": allow("write", "hold"),
               "identity.oidc.key.list": allow(), "identity.oidc.key.rotate": allow("write", "hold"), "cert.remote.list": allow(), "cert.remote.revoke": allow("write", "hold"),
+              "gateway.site.set": allow("write", "click"), "gateway.site.delete": allow("write", "hold"), "gateway.apply": allow("write", "hold"),
             }
           : { "identity.account.list": deny("class-admin-only") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
@@ -241,6 +249,29 @@ export function createCtlFixtures({ theme = "dark", admin = false } = {}) {
     "identity.oidc.client.list": () => IDENTITY.clients,
     "identity.oidc.key.list": () => IDENTITY.keys,
     "cert.remote.list": () => ({ certs: IDENTITY.remote }),
+    "gateway.status": () => {
+      const now = Math.floor(Date.now() / 1000);
+      const backoff = gateway === "backoff";
+      return {
+        phase: backoff ? "backoff" : "running",
+        generation: backoff ? 7 : 4,
+        pid: backoff ? 0 : 20417,
+        started_at: now - (backoff ? 95 : 3 * 3600 + 600),
+        restarts: backoff ? 3 : 0,
+        retry_at: backoff ? now + 24 : undefined,
+        last_exit: backoff ? "exit status 1" : undefined,
+        sandbox: "landlock ABI 6",
+        sites: gatewaySites.length,
+        certs: [
+          { name: "aircreach.dev", target: "/var/lib/airctl/place/aircreach.dev/g3", fingerprint: CERTS[0].fingerprint, previous_target: "/var/lib/airctl/place/aircreach.dev/g2", previous_fingerprint: CERTS[1].fingerprint },
+          { name: "api", target: "/var/lib/airctl/place/api/g1", fingerprint: CERTS[1].fingerprint },
+        ],
+      };
+    },
+    "gateway.site.list": () => ({ sites: gatewaySites }),
+    "gateway.site.set": (p) => (gatewaySites.splice(0, gatewaySites.length, p.site, ...gatewaySites.filter((s) => s.name !== p.site.name)), { op_id: "op-1", message: "stored" }),
+    "gateway.site.delete": (p) => (gatewaySites.splice(0, gatewaySites.length, ...gatewaySites.filter((s) => s.name !== p.name)), { op_id: "op-2", message: "deleted" }),
+    "gateway.apply": () => ({ op_id: "op-3", message: "applied" }),
     "cert.list": () => ({ certs: CERTS.map((c) => ({ ...c, chain: undefined })) }),
     "cert.show": (p) => CERTS.find((c) => c.name === p.name),
     "policy.factory.show": () => ({ pending: { role: "member", from_digest: "3f9a1c0e7b2d44aa", to_digest: "8c21de9f0a6b13ce", published_at: "2026-12-13T08:00:00Z" } }),

@@ -10,7 +10,7 @@
 
 | 分组 | 页面 | 路由 | 读权限（决定导航项是否可读的 op） | 页面用到的 op |
 | --- | --- | --- | --- | --- |
-| 运行 | 总览 | /overview | `system.health` | `system.health`、`cert.list`、`monitor.findings`、`audit.authz.list`、`notify.count`（服务卡等 S1，网关卡等 G-2） |
+| 运行 | 总览 | /overview | `system.health` | `system.health`、`cert.list`、`monitor.findings`、`audit.authz.list`、`notify.count`、`gateway.status`（服务卡等 S1） |
 | 运行 | 服务 | /services（含收养向导 /services/adopt） | `service.list` | `service.list/show/status/logs/unit`、`service.start/stop/restart/enable/disable/uninstall` |
 | 接入 | 网关和站点 | /sites | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply`（网关是 CTL 子进程，没有安装、重启、卸载 op） |
 | 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.remote.list/issue/revoke` |
@@ -103,7 +103,8 @@
   - 监控（`monitor.findings`，admin）：未解决的警告与提示、最新一条警告的对象。
   - 通知：收件箱的未读数与最新一条（与顶栏铃铛同一份状态）。
   - 最近的请求（`audit.authz.list` 最近 100 条按请求配对，显示 8 条）：时间、账号、操作、结果，点进审计详情。
-- 服务（等后端 S1）与网关和站点（等 G-2）还没有数据源，卡片写明在等哪个批次。进入总览需要 `system.health`。
+- 网关：进程相位、代次、沙箱与站点数（`gateway.status`，每 10 秒重读）；退避中写下次重试，沙箱不可用写原因，CTL 没配置网关时写明；点进 /sites。
+- 服务（等后端 S1）还没有数据源，卡片写明在等哪个批次。进入总览需要 `system.health`。
 - 快捷操作暂不做：常用操作都是服务操作，等 S1 之后和服务卡一起设计。
 - 视觉：唯一使用 hero 光晕 + 航迹线的业务页。
 
@@ -115,9 +116,10 @@
 
 ### 网关和站点
 - 网关是 CTL 服务的子进程（Caddy，在 Landlock 沙箱里运行），没有自己的 unit、账号和组；80/443 由 airctl-http.socket / airctl-https.socket 交给 CTL，再原样传给子进程。页面不提供安装、重启、卸载网关的操作。
-- 网关状态（`gateway.status`，结果结构以后端 G-2 提交后的 `GatewayStatusResult` 为准）：进程相位、代号（generation）、PID、启动时间、连续重启次数、下次重试时间、最近一次退出原因、沙箱 ABI；已生效配置；各站点证书（证书名、指纹、到期、落位状态）。崩溃后按退避自动重启（1 秒起翻倍，封顶 5 分钟，永不放弃），页面显示下次重试时间；沙箱不可用时网关不启动，页面写明内核原因。
-- 站点（`gateway.site.list/set/delete`）：域名、上游、引用的证书名；新增和编辑表单。站点改动只写 ctl.db，`gateway.apply` 才加载到网关（普通写）；网关子进程不在运行时 apply 被拒绝，原因写进程相位。
-- 事件（经 `system.events`，均由 CTL 服务发出）：`gateway.process_started`、`gateway.process_exited`、`gateway.process_failed`（同时通知管理员）、`gateway.upgraded`、`gateway.upgrade_failed`（同时通知）、`gateway.applied`、`gateway.load_failed`、`gateway.rolled_back`、`gateway.rollback_failed`、`gateway.placement_failed`、`gateway.placement_recovered`。页面按事件刷新状态。
+- 网关状态（`gateway.status` 返回 `GatewayStatusResult`，所有登录账号可读；CTL 没有配置网关时是 AIR-UNSUPPORTED，页面写明“没有配置网关”）：进程相位（starting / running / backoff / stopped）、代次（generation，CTL 每启动一次网关程序加一，升级交接后也加一）、PID、启动时间（Unix 秒）、连续重启次数、下次重试时间（只在 backoff）、最近一次退出原因、沙箱（空串 = 内核没有 Landlock，网关不启动；否则 `landlock ABI N`，N 低于 4 时提示挡不住 TCP bind）、已存站点数，以及上次通过健康检查的配置里每张证书的落位（证书名、落位目录、叶子指纹、前一次的落位）。状态卡每 10 秒重读一次（标签页在后台时不读）。崩溃后按退避自动重启（1 秒起翻倍，封顶 5 分钟，永不放弃），页面显示下次重试时间；沙箱不可用时网关不启动，页面写明内核原因。
+- 站点（`gateway.site.list` 所有登录账号可读；`gateway.site.set` 管理员、点击确认；`gateway.site.delete`、`gateway.apply` 管理员、按住确认，档位都来自权限快照）：一个站点是站点名 + 域名（1–16 个，可用 `*.example.com`）+ 证书名（空 = 还没有证书，只响应 80 端口上的 ACME 验证）+ 路由（路径前缀 → 上游，上游是 `console`、`unix:/绝对路径` 或回环 `host:port`）。没有单独的 show op，详情读 `site.list`。表单的即时校验与后端 domain/gateway 的规则一致，最终以服务端结果为准；`site.set` 要求引用的证书存在。站点改动只写 ctl.db，`gateway.apply` 才加载到网关并做健康检查；网关子进程不在运行时 apply 被拒绝，原因写进程相位。
+- 升级：替换网关程序文件即可，不需要按钮（零停机）。CTL 每 10 秒查看程序文件（inode、大小、修改时间），连续两次看到同一个新文件才交接：新一代在旧一代旁边就绪，按已生效的配置加载并通过健康检查后接手，旧一代在宽限期（CTL 配置 `gateway.grace_seconds`，默认 30，1–300）内收尾；没接上就停掉新一代、旧一代继续服务、通知管理员，同一个文件不再重试，换文件才再试。页面的“升级网关”卡写明这些。
+- 事件：后端发 `gateway.process_started`、`gateway.process_exited`、`gateway.process_failed`、`gateway.upgraded`、`gateway.upgrade_failed`、`gateway.applied`、`gateway.load_failed`、`gateway.rolled_back`、`gateway.rollback_failed`、`gateway.placement_failed`、`gateway.placement_recovered`，但 `system.events` 是流式 op，网页的 `/api/op/` 入口不提供流式 op（返回 404），网页读不到事件流。网页看到它们的途径只有两条：状态卡每 10 秒重读，代次和相位的变化就是进程与升级事件的结果；会通知管理员的事件进收件箱（`process_exited`、`process_failed`、`placement_failed`、`upgrade_failed`、`rollback_failed`，通知的 topic 就是事件名）。`gateway.upgraded` 只有事件、没有通知，所以升级成功进不了收件箱；要进收件箱，需要后端给它发一条 info 通知，或提供一个非流式的事件查询 op（列入后端待办）。
 - 不做配置预览：后端没有只读的渲染 op。
 
 ### 证书

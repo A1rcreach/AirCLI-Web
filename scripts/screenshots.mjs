@@ -14,9 +14,9 @@ mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome" });
 const results = [];
 
-async function open(base, path, theme, { admin = false } = {}) {
+async function open(base, path, theme, { admin = false, gateway = "running" } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
-  await context.route("**/api/op/**", createCtlFixtures({ theme, admin }));
+  await context.route("**/api/op/**", createCtlFixtures({ theme, admin, gateway }));
   const page = await context.newPage();
   // 开发服务器首次访问要预构建依赖，放宽等待
   page.setDefaultTimeout(120000);
@@ -134,6 +134,31 @@ for (const theme of ["dark", "light", "glass"]) {
     await page.waitForTimeout(400);
     await page.screenshot({ path: outDir + "/certificates-acme-dark.png" });
   }
+  await context.close();
+}
+for (const theme of ["dark", "light", "glass"]) {
+  const { context, page } = await open(prodBase, "/sites", theme, { admin: true });
+  await page.getByRole("table", { name: "站点列表" }).waitFor();
+  await page.getByRole("region", { name: "网关进程" }).getByText("运行中").waitFor();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: outDir + "/sites-" + theme + ".png" });
+  if (theme === "dark") {
+    await page.getByRole("table", { name: "站点列表" }).getByText("aircreach.dev, www.aircreach.dev").click();
+    await page.getByText("/grafana").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/sites-detail-dark.png" });
+    await page.getByRole("button", { name: "编辑站点" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/sites-edit-dark.png" });
+  }
+  await context.close();
+}
+{
+  const { context, page } = await open(prodBase, "/sites", "dark", { admin: true, gateway: "backoff" });
+  await page.getByRole("region", { name: "网关进程" }).getByText("等待重试").waitFor();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: outDir + "/sites-backoff-dark.png" });
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {

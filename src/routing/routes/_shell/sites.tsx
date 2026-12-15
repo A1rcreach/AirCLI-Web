@@ -1,7 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PlannedPage } from "../../../modules/PlannedPage";
-import { sitesModule } from "../../../modules/sites/manifest";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { SitesPage } from "../../../modules/sites/SitesPage";
+import { parseSiteSearch } from "../../../modules/sites/model";
 
 export const Route = createFileRoute("/_shell/sites")({
-  component: () => <PlannedPage module={sitesModule} />,
+  validateSearch: parseSiteSearch,
+  component: function SitesRoute() {
+    return <SitesPage search={Route.useSearch()} detail={<Outlet />} />;
+  },
 });

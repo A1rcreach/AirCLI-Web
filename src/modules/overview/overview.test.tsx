@@ -5,18 +5,20 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestCertSource, siteCert } from "../certificates/testing";
 import { createTestMonitorSource, finding } from "../monitoring/testing";
 import { createTestAuditSource, decision } from "../audit/testing";
+import { createTestGatewaySource, gatewayStatus, gatewaySite } from "../sites/testing";
 import { createTestOverviewSource } from "./testing";
 
 const now = () => Math.floor(Date.now() / 1000);
 
 describe("总览", () => {
-  it("每张卡读自己的数据源；没有权限的卡写原因；未接入的写明在等哪个批次", async () => {
+  it("每张卡读自己的数据源；没有权限的卡写原因；服务卡写明在等哪个批次", async () => {
     await renderRoute("/overview", {
-      accessSource: createTestFactSource({ ops: { "system.health": verdict(true), "cert.list": verdict(true), "monitor.findings": verdict(false, "read", "none", "class-admin-only"), "audit.authz.list": verdict(true) } }),
+      accessSource: createTestFactSource({ ops: { "system.health": verdict(true), "gateway.status": verdict(true), "cert.list": verdict(true), "monitor.findings": verdict(false, "read", "none", "class-admin-only"), "audit.authz.list": verdict(true) } }),
       overviewSource: createTestOverviewSource({ operations: 42, failed: 2, unfinished: 1, auditRecords: 42, auditChain: "broken at seq 9" }),
       certSource: createTestCertSource([siteCert({ name: "api", notAfter: now() + 3 * 86400 }), siteCert({ name: "web", notAfter: now() + 90 * 86400 })]),
       monitorSource: createTestMonitorSource({ findings: [finding({})] }),
       auditSource: createTestAuditSource({ authz: [decision({ requestId: "r1", op: "service.restart", user: "zhu" })] }),
+      gatewaySource: createTestGatewaySource({ status: gatewayStatus({ generation: 5, sandbox: "landlock ABI 6", sites: 3 }), sites: [gatewaySite({})] }),
     });
     const health = await screen.findByRole("region", { name: "守护进程" });
     expect(await within(health).findByText("执行审计哈希链异常：broken at seq 9")).toBeTruthy();
@@ -28,6 +30,24 @@ describe("总览", () => {
     const audit = screen.getByRole("region", { name: "最近的请求" });
     expect(await within(audit).findByText("service.restart")).toBeTruthy();
     expect(screen.getByText("等后端 S1")).toBeTruthy();
-    expect(screen.getByText("等后端 G-2")).toBeTruthy();
+    expect(screen.queryByText("等后端 G-2")).toBeNull();
+    const gateway = screen.getByRole("region", { name: "网关" });
+    expect(await within(gateway).findByText("#5")).toBeTruthy();
+    expect(within(gateway).getByText("运行中")).toBeTruthy();
+    expect(within(gateway).getByText("Landlock ABI 6 · 3 个站点")).toBeTruthy();
+  });
+
+  it("网关卡：退避中写下次重试；沙箱不可用写原因；没有配置网关时写明", async () => {
+    const backoff = gatewayStatus({ phase: "backoff", pid: 0, retryAt: now() + 20, restarts: 2 });
+    const { unmount } = await renderRoute("/overview", { gatewaySource: createTestGatewaySource({ status: backoff }) });
+    const gateway = await screen.findByRole("region", { name: "网关" });
+    expect(await within(gateway).findByText("等待重试")).toBeTruthy();
+    expect(within(gateway).getByText(/后自动重启|秒后自动重启/)).toBeTruthy();
+    unmount();
+    const none = await renderRoute("/overview", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ phase: "stopped", pid: 0, sandbox: "" }) }) });
+    expect(await within(await screen.findByRole("region", { name: "网关" })).findByText(/网关不会启动/)).toBeTruthy();
+    none.unmount();
+    await renderRoute("/overview", { gatewaySource: createTestGatewaySource({ status: null }) });
+    expect(await within(await screen.findByRole("region", { name: "网关" })).findByText(/没有配置网关/)).toBeTruthy();
   });
 });

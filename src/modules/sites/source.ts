@@ -1,0 +1,110 @@
+import { CtlError, type CtlTransport } from "../../ctl";
+
+/** 网关进程（CTL 服务的子进程）的状态（gateway.status，所有登录账号可读） */
+export interface GatewayStatus {
+  /** starting / running / backoff / stopped */
+  phase: string;
+  /** 代次：CTL 进程每启动一次网关程序加一；升级交接后也加一 */
+  generation: number;
+  pid: number;
+  /** Unix 秒，0 = 还没有 */
+  startedAt: number;
+  /** 上次稳定运行以来的连续重启次数 */
+  restarts: number;
+  /** backoff 时的下次启动时间（Unix 秒），否则 0 */
+  retryAt: number;
+  lastExit: string;
+  /** 沙箱，如 "landlock ABI 6"；空串 = 内核不提供，网关不会启动 */
+  sandbox: string;
+  /** 已存的站点数 */
+  sites: number;
+  /** 上次通过的配置里每张证书的落位 */
+  certs: readonly PlacedCert[];
+}
+
+export interface PlacedCert {
+  name: string;
+  target: string;
+  fingerprint: string;
+  previousTarget: string;
+  previousFingerprint: string;
+}
+
+export interface GatewayRoute {
+  path: string;
+  /** "console"（CTL 服务）、回环 "host:port" 或 "unix:/path" */
+  upstream: string;
+}
+
+export interface GatewaySite {
+  name: string;
+  hosts: readonly string[];
+  /** 证书名；空串 = 还没有证书，只响应 80 端口上的 ACME 验证 */
+  cert: string;
+  routes: readonly GatewayRoute[];
+}
+
+export interface GatewaySource {
+  /** null = CTL 服务没有配置网关（AIR-UNSUPPORTED） */
+  status(signal?: AbortSignal): Promise<GatewayStatus | null>;
+  sites(signal?: AbortSignal): Promise<readonly GatewaySite[]>;
+  /** 新建或整体替换；只写 ctl.db，apply 之后才进网关 */
+  setSite(site: GatewaySite): Promise<void>;
+  deleteSite(name: string): Promise<void>;
+  /** 渲染已存的站点、落位证书、加载并做健康检查 */
+  apply(): Promise<void>;
+}
+
+interface WireStatus {
+  phase: string;
+  generation: number;
+  pid: number;
+  started_at: number;
+  restarts: number;
+  retry_at?: number;
+  last_exit?: string;
+  sandbox: string;
+  sites: number;
+  certs: { name: string; target: string; fingerprint: string; previous_target?: string; previous_fingerprint?: string }[] | null;
+}
+interface WireSite { name: string; hosts: string[] | null; cert: string; routes: GatewayRoute[] | null }
+
+const toSite = (s: WireSite): GatewaySite => ({ name: s.name, hosts: s.hosts ?? [], cert: s.cert, routes: s.routes ?? [] });
+
+export function createCtlGatewaySource(transport: CtlTransport): GatewaySource {
+  return {
+    async status(signal) {
+      try {
+        const { result: r } = await transport.call<WireStatus>("gateway.status", {}, { signal });
+        return {
+          phase: r.phase,
+          generation: r.generation,
+          pid: r.pid,
+          startedAt: r.started_at,
+          restarts: r.restarts,
+          retryAt: r.retry_at ?? 0,
+          lastExit: r.last_exit ?? "",
+          sandbox: r.sandbox,
+          sites: r.sites,
+          certs: (r.certs ?? []).map((c) => ({ name: c.name, target: c.target, fingerprint: c.fingerprint, previousTarget: c.previous_target ?? "", previousFingerprint: c.previous_fingerprint ?? "" })),
+        };
+      } catch (err) {
+        if (err instanceof CtlError && err.code === "AIR-UNSUPPORTED") return null;
+        throw err;
+      }
+    },
+    async sites(signal) {
+      const { result } = await transport.call<{ sites: WireSite[] | null }>("gateway.site.list", {}, { signal });
+      return (result.sites ?? []).map(toSite);
+    },
+    async setSite(site) {
+      await transport.call("gateway.site.set", { site: { name: site.name, hosts: site.hosts, cert: site.cert, routes: site.routes } });
+    },
+    async deleteSite(name) {
+      await transport.call("gateway.site.delete", { name });
+    },
+    async apply() {
+      await transport.call("gateway.apply", {});
+    },
+  };
+}
