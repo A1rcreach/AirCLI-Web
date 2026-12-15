@@ -69,7 +69,9 @@
 src/routing/
   index.ts             唯一出口：RoutePath、RouteParams、RouteSearch、AppLink、useNavigation、useCurrentRoute、useIsActive、isPathActive、buildHref、scrollRestorationProps
   paths.ts             RoutePath：生成路由树里所有可跳转路径（FileRoutesByTo 的键）的联合类型
-  RouterHost.tsx       创建路由器（浏览器 history，scrollRestoration）并挂载；只在 main.tsx 用
+  RouterHost.tsx       创建路由器（浏览器 history，scrollRestoration，全局错误边界）并挂载；只在 main.tsx 用
+  error-boundary.tsx   RouteErrorBoundary：路由器的 defaultErrorComponent，渲染 app/ErrorPage（细节、请求 ID、重试 = 重置边界并重新加载）
+  dev-routes.tsx       withDevRoutes()：只在开发模式挂载的路由（设计样张），生产构建里整个模块被摇掉
   AppLink.tsx          <AppLink to params search exact>：受类型检查的链接，当前项带 aria-current="page"
   navigation.ts        useNavigation()：navigate({ to, params, search, replace })、back()；useCurrentRoute()；useIsActive(path, { exact })
   deep-link.ts         buildHref({ to, params, search })：纯函数，生成深链（CLI、通知、审计详情用同一个格式）
@@ -78,7 +80,6 @@ src/routing/
   vite.ts              routingVitePlugin()：文件式路由插件配置；vite.config.ts 只经这里接入
   boundary.test.ts     架构测试：路由库只在本目录、没有 react-router 依赖、清单路径都在路由树里、lint 反例被拦
   routes/              文件式路由（TanStack 约定；$ 为参数，_shell 为无路径布局）；routeTree.gen.ts 由插件生成并提交
-  （guards.ts 随权限消费模块审阅后再加；search.ts 随第一个带搜索参数的业务页加）
 ```
 
 - 定义路由：路由结构的唯一来源是 `src/routing/routes/`。路由文件只做装配：从功能模块引入页面组件和搜索参数解析函数，接上 TanStack 的 `createFileRoute`。
@@ -87,7 +88,7 @@ src/routing/
 - 模块清单（manifest）不定义路由，只引用 `RoutePath` 里的路径，继续作为导航、命令面板、面包屑的元数据来源。
 - 滚动恢复：路由器打开 scrollRestoration，按滚动区缓存位置；`ScrollRegion` 的 `restorationId` 属性由 `src/routing` 转成 TanStack 需要的属性，组件本身不知道路由库。
 - 强制：ESLint `no-restricted-imports` 在 `src/routing/**` 以外禁止 `@tanstack/react-router`、`@tanstack/router-*`，全仓禁止 `react-router`。另有一个测试扫描 `src/`，发现 `src/routing/` 以外引用了路由库就失败；还检查每个模块清单的路径都在生成的路由树里。
-- 测试：组件测试用 `src/testing/` 里的 `renderWithRouter`，它内部用 `createMemoryHistory`，测试代码同样不直接引用路由库。
+- 测试：组件测试用 `src/testing/` 里的 `renderWithProviders`（错误边界与线上相同），它内部用 `createMemoryHistory`，测试代码同样不直接引用路由库。
 - 换库的代价：要重写 `src/routing/` 的实现和 `routes/` 下的装配文件；接口、功能模块、app-shell 和组件不动。
 
 ## 6. 配置注册表与设置面板
