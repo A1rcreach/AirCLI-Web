@@ -57,6 +57,7 @@ const AUDIT = (() => {
     ["ops-bot", "oidc", "service.list", "allow", "ok"], ["wang", "web:plugin:grafana", "monitor.items", "allow", "ok"], ["zhu", "cli", "policy.role.edit", "allow", "dry-run"],
     ["zhu", "cli", "policy.role.edit", "allow", "ok"], ["li", "web", "service.stop", "deny", ""], ["", "", "cert.renew", "allow", "ok"], ["wang", "web", "gateway.site.set", "allow", "AIR-CONFLICT"],
   ];
+  const AUDIT_START = Math.floor(Date.now() / 1000) - 36 * 1370 - 600; // 最后一条在十分钟前，默认范围（24 小时）内能看到
   const authz = [];
   const exec = [];
   let seq = 0;
@@ -64,7 +65,7 @@ const AUDIT = (() => {
   let eseq = 0;
   for (let i = 0; i < 36; i++) {
     const [user, via, op, decision, outcome] = plan[i % plan.length];
-    const ts = 1765600000 + i * 1370;
+    const ts = AUDIT_START + i * 1370;
     const rid = "req-" + (4100 + i).toString(16);
     const roles = user === "zhu" ? ["role:admin"] : user ? ["role:member`3"] : [];
     const push = (r) => {
