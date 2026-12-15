@@ -117,6 +117,25 @@ for (const theme of ["dark", "light", "glass"]) {
   }
   await context.close();
 }
+for (const theme of ["dark", "light", "glass"]) {
+  const { context, page } = await open(prodBase, "/certificates", theme);
+  await page.getByRole("table").waitFor();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: outDir + "/certificates-" + theme + ".png" });
+  if (theme === "dark") {
+    await page.getByRole("table").getByText("api", { exact: true }).click();
+    await page.getByText("SHA-256 指纹").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/certificates-detail-dark.png" });
+    await page.goto(prodBase + "/certificates");
+    await page.getByRole("button", { name: "申请证书" }).click();
+    await page.getByLabel("名字").fill("shop");
+    await page.getByLabel("域名").fill("shop.aircreach.dev, www.shop.aircreach.dev");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/certificates-acme-dark.png" });
+  }
+  await context.close();
+}
 {
   const { context, page } = await open(prodBase, "/identity", "glass");
   await page.waitForTimeout(500);

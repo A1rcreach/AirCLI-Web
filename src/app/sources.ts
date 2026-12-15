@@ -5,6 +5,7 @@ import { createCtlFactorySource, type FactorySource } from "../modules/identity/
 import { createCtlPluginSource } from "../modules/plugins/ctl-source";
 import type { PluginSource } from "../modules/plugins/source";
 import { createCtlAuditSource, type AuditSource } from "../modules/audit/source";
+import { createCtlCertSource, type CertSource } from "../modules/certificates/source";
 import { createCtlSessionSource, type SessionSource } from "../session";
 import { createCtlNotificationSource, type NotificationSource } from "../modules/notifications/source";
 
@@ -17,6 +18,7 @@ export interface AppSources {
   notifications: NotificationSource;
   session: SessionSource;
   audit: AuditSource;
+  certs: CertSource;
 }
 
 export function createCtlSources(): AppSources {
@@ -33,5 +35,6 @@ export function createCtlSources(): AppSources {
     notifications: createCtlNotificationSource(transport),
     session: createCtlSessionSource(transport),
     audit: createCtlAuditSource(transport),
+    certs: createCtlCertSource(transport),
   };
 }

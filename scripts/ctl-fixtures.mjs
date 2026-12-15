@@ -74,6 +74,24 @@ const AUDIT = (() => {
   return { authz, exec };
 })();
 
+// 证书夹具：到期时间相对“现在”，各档都有
+const CERTS = (() => {
+  const now = Math.floor(Date.now() / 1000);
+  const day = 86400;
+  const pem = (n) => Array.from({ length: n }, (_, i) => "-----BEGIN CERTIFICATE-----\nMIIF" + "QzCCBCugAwIBAgISA".repeat(3) + i + "\n" + "kZ2Vyc2lnbjEwMC4GA1UECxMn".repeat(2) + "\n-----END CERTIFICATE-----").join("\n");
+  const fp = (s) => Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(s.charCodeAt(i % s.length) * 7 + i * 5) % 16]).join("");
+  const mk = (name, domains, days, source = "acme", issuer = "Let's Encrypt R11") => ({ name, source, domains, issuer, not_before: now + (days - 90) * day, not_after: now + days * day, fingerprint: fp(name) });
+  return [
+    mk("aircreach.dev", ["aircreach.dev", "www.aircreach.dev"], 9),
+    mk("api", ["api.aircreach.dev"], 4),
+    mk("grafana", ["grafana.aircreach.dev"], 23),
+    mk("status", ["status.aircreach.dev"], 51),
+    mk("docs", ["docs.aircreach.dev", "help.aircreach.dev", "kb.aircreach.dev", "faq.aircreach.dev"], 77),
+    mk("intranet", ["intranet.corp.lan"], 310, "import", "AirCreach Internal CA"),
+    mk("legacy", ["old.aircreach.dev"], -3),
+  ].map((c) => ({ ...c, chain: pem(c.source === "import" ? 3 : 2) }));
+})();
+
 export function createCtlFixtures({ theme = "dark" } = {}) {
   const values = { "ui.theme": theme, "ui.shortcuts_go_to": ["g s=services", "g n=notifications"] };
   let revision = 1;
@@ -90,7 +108,7 @@ export function createCtlFixtures({ theme = "dark" } = {}) {
       subject: { account: "zhu", roles: ["member", "ops"] },
       web_read_only: false,
       ops: {
-        "system.status": allow(), "service.list": allow(), "gateway.status": allow(), "cert.list": allow(),
+        "system.status": allow(), "service.list": allow(), "gateway.status": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "click"), "cert.delete": allow("write", "hold"),
         "identity.account.list": deny("class-admin-only"), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
         "monitor.items": allow(), "plugin.list": allow(), "system.config.show": allow(),
@@ -103,6 +121,8 @@ export function createCtlFixtures({ theme = "dark" } = {}) {
     "audit.exec.list": (p) => AUDIT.exec.slice(-(p.limit || 100)),
     "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, message: "chain intact" }),
     "audit.exec.verify": () => ({ records: AUDIT.exec.length, ok: true, head: AUDIT.exec.at(-1).hash, message: "chain intact" }),
+    "cert.list": () => ({ certs: CERTS.map((c) => ({ ...c, chain: undefined })) }),
+    "cert.show": (p) => CERTS.find((c) => c.name === p.name),
     "policy.factory.show": () => ({ pending: { role: "member", from_digest: "3f9a1c0e7b2d44aa", to_digest: "8c21de9f0a6b13ce", published_at: "2026-12-13T08:00:00Z" } }),
     "setting.catalog": (p) => (p.digest === CATALOG.digest ? { digest: CATALOG.digest, unchanged: true } : CATALOG),
     "setting.show": () => ({ account: "zhu", catalog_digest: CATALOG.digest, revision, values, policies: {}, system_effective: { "plugin.allow_forms": true } }),

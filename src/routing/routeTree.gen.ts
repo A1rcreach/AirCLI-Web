@@ -22,6 +22,7 @@ import { Route as ShellPluginsRouteImport } from "./routes/_shell/plugins"
 import { Route as ShellServicesRouteImport } from "./routes/_shell/services"
 import { Route as ShellSitesRouteImport } from "./routes/_shell/sites"
 import { Route as ShellSystemRouteImport } from "./routes/_shell/system"
+import { Route as ShellCertificatesNameRouteImport } from "./routes/_shell/certificates/$name"
 import { Route as ShellRuntimesIndexRouteImport } from "./routes/_shell/runtimes/index"
 import { Route as ShellRuntimesKindRouteImport } from "./routes/_shell/runtimes/$kind"
 import { Route as ShellSettingsIndexRouteImport } from "./routes/_shell/settings/index"
@@ -93,6 +94,11 @@ const ShellSystemRoute = ShellSystemRouteImport.update({
   path: "/system",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellCertificatesNameRoute = ShellCertificatesNameRouteImport.update({
+  id: "/$name",
+  path: "/$name",
+  getParentRoute: () => ShellCertificatesRoute,
+} as any)
 const ShellRuntimesIndexRoute = ShellRuntimesIndexRouteImport.update({
   id: "/runtimes/",
   path: "/runtimes/",
@@ -128,7 +134,7 @@ export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/login": typeof LoginRoute
   "/audit": typeof ShellAuditRouteWithChildren
-  "/certificates": typeof ShellCertificatesRoute
+  "/certificates": typeof ShellCertificatesRouteWithChildren
   "/identity": typeof ShellIdentityRoute
   "/monitoring": typeof ShellMonitoringRoute
   "/notifications": typeof ShellNotificationsRoute
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   "/services": typeof ShellServicesRoute
   "/sites": typeof ShellSitesRoute
   "/system": typeof ShellSystemRoute
+  "/certificates/$name": typeof ShellCertificatesNameRoute
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/runtimes/": typeof ShellRuntimesIndexRoute
@@ -148,7 +155,7 @@ export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/login": typeof LoginRoute
   "/audit": typeof ShellAuditRouteWithChildren
-  "/certificates": typeof ShellCertificatesRoute
+  "/certificates": typeof ShellCertificatesRouteWithChildren
   "/identity": typeof ShellIdentityRoute
   "/monitoring": typeof ShellMonitoringRoute
   "/notifications": typeof ShellNotificationsRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   "/services": typeof ShellServicesRoute
   "/sites": typeof ShellSitesRoute
   "/system": typeof ShellSystemRoute
+  "/certificates/$name": typeof ShellCertificatesNameRoute
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/runtimes": typeof ShellRuntimesIndexRoute
@@ -170,7 +178,7 @@ export interface FileRoutesById {
   "/_shell": typeof ShellRouteWithChildren
   "/login": typeof LoginRoute
   "/_shell/audit": typeof ShellAuditRouteWithChildren
-  "/_shell/certificates": typeof ShellCertificatesRoute
+  "/_shell/certificates": typeof ShellCertificatesRouteWithChildren
   "/_shell/identity": typeof ShellIdentityRoute
   "/_shell/monitoring": typeof ShellMonitoringRoute
   "/_shell/notifications": typeof ShellNotificationsRoute
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   "/_shell/services": typeof ShellServicesRoute
   "/_shell/sites": typeof ShellSitesRoute
   "/_shell/system": typeof ShellSystemRoute
+  "/_shell/certificates/$name": typeof ShellCertificatesNameRoute
   "/_shell/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/_shell/settings/$category": typeof ShellSettingsCategoryRoute
   "/_shell/runtimes/": typeof ShellRuntimesIndexRoute
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | "/services"
     | "/sites"
     | "/system"
+    | "/certificates/$name"
     | "/runtimes/$kind"
     | "/settings/$category"
     | "/runtimes/"
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | "/services"
     | "/sites"
     | "/system"
+    | "/certificates/$name"
     | "/runtimes/$kind"
     | "/settings/$category"
     | "/runtimes"
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | "/_shell/services"
     | "/_shell/sites"
     | "/_shell/system"
+    | "/_shell/certificates/$name"
     | "/_shell/runtimes/$kind"
     | "/_shell/settings/$category"
     | "/_shell/runtimes/"
@@ -349,6 +361,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellSystemRouteImport
       parentRoute: typeof ShellRoute
     }
+    "/_shell/certificates/$name": {
+      id: "/_shell/certificates/$name"
+      path: "/$name"
+      fullPath: "/certificates/$name"
+      preLoaderRoute: typeof ShellCertificatesNameRouteImport
+      parentRoute: typeof ShellCertificatesRoute
+    }
     "/_shell/runtimes/": {
       id: "/_shell/runtimes/"
       path: "/runtimes"
@@ -406,9 +425,20 @@ const ShellAuditRouteWithChildren = ShellAuditRoute._addFileChildren(
   ShellAuditRouteChildren,
 )
 
+interface ShellCertificatesRouteChildren {
+  ShellCertificatesNameRoute: typeof ShellCertificatesNameRoute
+}
+
+const ShellCertificatesRouteChildren: ShellCertificatesRouteChildren = {
+  ShellCertificatesNameRoute: ShellCertificatesNameRoute,
+}
+
+const ShellCertificatesRouteWithChildren =
+  ShellCertificatesRoute._addFileChildren(ShellCertificatesRouteChildren)
+
 interface ShellRouteChildren {
   ShellAuditRoute: typeof ShellAuditRouteWithChildren
-  ShellCertificatesRoute: typeof ShellCertificatesRoute
+  ShellCertificatesRoute: typeof ShellCertificatesRouteWithChildren
   ShellIdentityRoute: typeof ShellIdentityRoute
   ShellMonitoringRoute: typeof ShellMonitoringRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
@@ -426,7 +456,7 @@ interface ShellRouteChildren {
 
 const ShellRouteChildren: ShellRouteChildren = {
   ShellAuditRoute: ShellAuditRouteWithChildren,
-  ShellCertificatesRoute: ShellCertificatesRoute,
+  ShellCertificatesRoute: ShellCertificatesRouteWithChildren,
   ShellIdentityRoute: ShellIdentityRoute,
   ShellMonitoringRoute: ShellMonitoringRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,

@@ -7,6 +7,7 @@ import { InboxProvider } from "../modules/notifications/InboxProvider";
 import { PluginSourceContext } from "../modules/plugins/plugin-source-context";
 import { SessionContext } from "../session";
 import { AuditSourceContext } from "../modules/audit/audit-source-context";
+import { CertSourceContext } from "../modules/certificates/cert-source-context";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { ShortcutProvider } from "../primitive/keyboard";
@@ -24,7 +25,9 @@ function TooltipFromSettings({ children }: { children: ReactNode }) {
 function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) {
   return (
     <PluginSourceContext.Provider value={s.plugins}>
-      <AuditSourceContext.Provider value={s.audit}>{children}</AuditSourceContext.Provider>
+      <AuditSourceContext.Provider value={s.audit}>
+        <CertSourceContext.Provider value={s.certs}>{children}</CertSourceContext.Provider>
+      </AuditSourceContext.Provider>
     </PluginSourceContext.Provider>
   );
 }

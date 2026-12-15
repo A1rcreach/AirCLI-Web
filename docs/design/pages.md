@@ -54,7 +54,7 @@
       /identity/tokens/$kind/$id
   /audit                                （?layer=authz|exec &from &to &user &op &entry &result &q &request）
     /audit/$layer/$seq                  审计条目详情
-  /certificates                         （?kind &expiring）
+  /certificates                         站点证书（?kind=acme|import &expiring=30|14|7 &q）
     /certificates/$name
   /sites                                站点与网关状态
     /sites/$name
@@ -116,8 +116,11 @@
 - 不做配置预览：后端没有只读的渲染 op。
 
 ### 证书
-- 清单：站点证书、链路 CA、双向 TLS 客户端证书；到期时间线（30 / 14 / 7 天三档颜色 + 文字）。
-- 详情：主体、SAN、指纹、签发者链、用途。签发 = 普通写；吊销、轮换 CA = 高危。
+- 清单（`cert.list`，所有登录账号可读）：四格统计（总数、30 天内、7 天内或已过期、已过期），未来 90 天到期时间线（7 / 14 / 30 天三档底色；节点是进详情的链接，超出 90 天的收在右端、过期的收在左端），表格按到期时间升序；过滤 `?kind` `?expiring` `?q` 都在客户端做（后端只给全量）。“剩 N 天”不足一天按一天算，与“已过期”的分界是到期时刻本身。
+- 详情 `/certificates/$name`（`cert.show`）在详情面板：域名、签发者、生效与到期、SHA-256 指纹、证书链张数与 PEM（可复制）、相关审计链接；删除（`cert.delete`）的确认档按后端 Spec.Confirm。
+- 申请（`cert.acme`）：对话框填名字与域名（逗号或空格分隔，去重转小写）；私钥由守护进程生成，网页只拿到公开记录；签发后直接进新证书详情。
+- 导入（`cert.import`）不在网页做：要上传私钥 PEM，与“私钥不经过网页”冲突，走 CLI。
+- 链路 CA 与链路证书等后端 L-1（`cert.link.*`）；远程 CLI 证书属于身份，放在 `/identity/tokens?kind=remote`，不在这里重复。
 
 ### 身份和角色
 - 账号：用户名、绑定的本机 uid、角色（多个，权限取并集，显示“由哪个角色授予”）、TOTP 状态、锁定状态。

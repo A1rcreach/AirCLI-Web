@@ -15,7 +15,7 @@ export function formatRelative(locale: Locale, unixSeconds: number, nowSeconds: 
   return rtf.format(Math.round(diff), "second");
 }
 
-/** 剩余整天数（向下取整；已过期为负）。证书到期分档用。 */
+/** 剩余天数，不足一天按一天算（“剩 1 天”到当天结束为止）；已过的时刻为 0 或负。证书到期用。 */
 export function daysUntil(unixSeconds: number, nowSeconds: number): number {
-  return Math.floor((unixSeconds - nowSeconds) / 86400);
+  return Math.ceil((unixSeconds - nowSeconds) / 86400);
 }

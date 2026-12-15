@@ -1,0 +1,133 @@
+import { useState, type ReactNode } from "react";
+import { Plus, RefreshCw } from "lucide-react";
+import { useI18n } from "../../i18n/i18n-context";
+import { formatDateTime, formatRelative } from "../../i18n/format";
+import { PageScaffold } from "../../layout/PageScaffold";
+import { Button } from "../../components/base/Button";
+import { Select } from "../../components/base/Select";
+import { TextField } from "../../components/base/TextField";
+import { DataTable, type Column } from "../../components/composite/DataTable";
+import { ResourceView } from "../../components/composite/ResourceView";
+import { useResource } from "../../primitive/async";
+import { useNow } from "../../primitive/time";
+import { describeCause, useAvailability } from "../../access";
+import { useNavigation } from "../../routing";
+import { AcmeDialog } from "./AcmeDialog";
+import { CertsContext } from "./certs-context";
+import { useCertSource } from "./cert-source-context";
+import { ExpiryTimeline } from "./ExpiryTimeline";
+import { ExpiryBadge } from "./labels";
+import { EXPIRING, expiryTier, filterCerts, type CertSearch } from "./model";
+import type { SiteCert } from "./source";
+
+const ALL = "all";
+
+/**
+ * /certificates：站点证书（cert.list，所有登录账号可读）。到期时间线、三档到期统计、表格；详情是子路由，进详情面板。
+ * 链路 CA 与链路证书要等后端 L-1（cert.link.*）；远程 CLI 证书放在身份和角色的令牌页。
+ */
+export function CertificatesPage({ search, detail }: { search: CertSearch; detail: ReactNode }) {
+  const { t, locale } = useI18n();
+  const source = useCertSource();
+  const now = useNow();
+  const { navigate } = useNavigation();
+  const certs = useResource((signal) => source.list(signal), [source]);
+  const [acmeOpen, setAcmeOpen] = useState(false);
+  const acme = useAvailability("cert.acme");
+  const acmeReason = acme.state === "unavailable" ? describeCause(acme.cause, t) : undefined;
+  const setSearch = (patch: Partial<CertSearch>) => void navigate({ to: "/certificates", search: { ...search, ...patch }, replace: true });
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const columns: Column<SiteCert>[] = [
+    { key: "name", header: t("cert.col.name"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{c.name}</span> },
+    { key: "domains", header: t("cert.col.domains"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.domains.slice(0, 3).join(", ") + (c.domains.length > 3 ? " +" + (c.domains.length - 3) : "")}</span> },
+    { key: "source", header: t("cert.col.source"), cell: (c) => <span className="text-fg-secondary">{t(c.source === "acme" ? "cert.source.acme" : "cert.source.import")}</span> },
+    { key: "issuer", header: t("cert.col.issuer"), cell: (c) => <span className="text-fg-secondary">{c.issuer}</span> },
+    {
+      key: "expiry",
+      header: t("cert.col.notAfter"),
+      cell: (c) => (
+        <span className="flex flex-col">
+          <span className="font-mono text-xs text-fg-secondary">{formatDateTime(locale, c.notAfter)}</span>
+          <span className="text-xs text-fg-tertiary">{formatRelative(locale, c.notAfter, now)}</span>
+        </span>
+      ),
+    },
+    { key: "status", header: t("cert.col.status"), cell: (c) => <ExpiryBadge notAfter={c.notAfter} now={now} /> },
+  ];
+
+  const title = t("module.certificates");
+  return (
+    <CertsContext.Provider value={{ reload: certs.reload, setSelected }}>
+      <PageScaffold
+        title={title}
+        description={t("module.certificates.desc")}
+        eyebrow={t("nav.group.edge")}
+        regionLabel={title}
+        actions={
+          <>
+            <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
+              {t("common.refresh")}
+            </Button>
+            <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={acmeReason} onClick={() => setAcmeOpen(true)}>
+              {t("cert.acme.open")}
+            </Button>
+          </>
+        }
+      >
+        <ResourceView resource={certs}>
+          {(all) => {
+            const rows = filterCerts(all, search, now);
+            const count = (pred: (c: SiteCert) => boolean) => all.filter(pred).length;
+            const stats = [
+              { key: "total", label: t("cert.stat.total"), value: all.length, tone: "text-fg" },
+              { key: "d30", label: t("cert.stat.d30"), value: count((c) => expiryTier(c.notAfter, now) !== "ok"), tone: "text-state-info" },
+              { key: "d7", label: t("cert.stat.d7"), value: count((c) => ["d7", "expired"].includes(expiryTier(c.notAfter, now))), tone: "text-state-danger" },
+              { key: "expired", label: t("cert.stat.expired"), value: count((c) => expiryTier(c.notAfter, now) === "expired"), tone: "text-state-danger" },
+            ];
+            return (
+              <div className="flex flex-col gap-4">
+                <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
+                  {stats.map((s) => (
+                    <div key={s.key} className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
+                      <p className="text-xs text-fg-tertiary">{s.label}</p>
+                      <p className={"type-metric mt-1 " + s.tone}>{s.value}</p>
+                    </div>
+                  ))}
+                </div>
+                {all.length ? <ExpiryTimeline certs={all} now={now} /> : null}
+                <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
+                  <div className="col-span-2">
+                    <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("cert.filter.qPlaceholder")} />
+                  </div>
+                  <Select label={t("cert.col.source")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : (v as CertSearch["kind"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "acme", label: t("cert.source.acme") }, { value: "import", label: t("cert.source.import") }]} />
+                  <Select label={t("cert.filter.expiring")} value={search.expiring ? String(search.expiring) : ALL} onValueChange={(v) => setSearch({ expiring: v === ALL ? undefined : (Number(v) as CertSearch["expiring"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, ...EXPIRING.map((d) => ({ value: String(d), label: t("cert.filter.within", { n: d }) }))]} />
+                </div>
+                <DataTable
+                  label={t("cert.table")}
+                  columns={columns}
+                  rows={rows}
+                  rowKey={(c) => c.name}
+                  selectedKey={selected}
+                  onSelect={(c) => void navigate({ to: "/certificates/$name", params: { name: c.name }, search: { ...search } })}
+                  empty={all.length === 0 ? t("cert.empty") : t("audit.emptyFiltered")}
+                />
+                <p className="text-xs text-fg-tertiary">{t("cert.linkPlanned")}</p>
+              </div>
+            );
+          }}
+        </ResourceView>
+      </PageScaffold>
+      <AcmeDialog
+        open={acmeOpen}
+        onOpenChange={setAcmeOpen}
+        onDone={(name) => {
+          setAcmeOpen(false);
+          certs.reload();
+          void navigate({ to: "/certificates/$name", params: { name }, search: { ...search } });
+        }}
+      />
+      {detail}
+    </CertsContext.Provider>
+  );
+}

@@ -15,6 +15,8 @@ import type { SessionSource } from "../session";
 import { createTestSessionSource } from "../session/testing";
 import type { AuditSource } from "../modules/audit/source";
 import { createTestAuditSource } from "../modules/audit/testing";
+import type { CertSource } from "../modules/certificates/source";
+import { createTestCertSource } from "../modules/certificates/testing";
 import { MODULES } from "../modules/registry";
 
 export interface TestSources {
@@ -25,6 +27,7 @@ export interface TestSources {
   notificationSource?: NotificationSource;
   sessionSource?: SessionSource;
   auditSource?: AuditSource;
+  certSource?: CertSource;
 }
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
@@ -51,6 +54,7 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         notifications: sources.notificationSource ?? createTestNotificationSource(),
         session: sources.sessionSource ?? createTestSessionSource(),
         audit: sources.auditSource ?? createTestAuditSource(),
+        certs: sources.certSource ?? createTestCertSource(),
       }}
     >
       {routed}
