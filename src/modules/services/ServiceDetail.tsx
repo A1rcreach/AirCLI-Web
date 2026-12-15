@@ -20,6 +20,7 @@ import { ServiceDetailContext } from "./service-detail-context";
 import type { Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 import { useStatsStream } from "./use-streams";
+import { useServiceEvents } from "./use-service-events";
 
 /**
  * /services/$name：详情外框。头部（名字、相位与原因、运行时、来源、操作按钮）与标签页固定，标签页内容各自滚动。
@@ -31,6 +32,7 @@ export function ServiceDetail({ name, search, children }: { name: string; search
   const list = useContext(ListDetailContext);
   const detail = useResource((signal) => source.show(name, signal), [source, name]);
   usePoll(detail.reload, LIST_POLL_MS);
+  useServiceEvents(detail.reload, name);
   const data = dataOf(detail);
   const info = data?.info;
   const statsSupport = info ? readSupport(info, "stats", t("services.noCaps")) : { ok: false, reason: "" };

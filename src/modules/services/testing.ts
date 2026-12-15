@@ -1,4 +1,4 @@
-import type { Action, AdoptRequest, CreateRequest, AdoptResult, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Revision, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, Workload } from "./source";
+import type { Action, AdoptRequest, CreateRequest, AdoptResult, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, Workload } from "./source";
 import { CtlError } from "../../ctl";
 import { refName } from "./model";
 import type { PanelData } from "./source";
@@ -216,7 +216,7 @@ export function workloadCandidate(name: string, p: Partial<Workload> = {}, obser
 }
 
 /** 工作负载的默认修订历史（新的在前，第一个是当前的） */
-export const REVISIONS: readonly Revision[] = [
+export const REVISIONS: readonly { revision: number; images: readonly string[]; created: string; current: boolean }[] = [
   { revision: 7, images: ["registry.example/web:1.4.2"], created: "2026-12-15T08:00:00Z", current: true },
   { revision: 6, images: ["registry.example/web:1.4.1"], created: "2026-12-12T10:30:00Z", current: false },
   { revision: 5, images: ["registry.example/web:1.4.0"], created: "2026-12-08T09:15:00Z", current: false },
@@ -245,7 +245,7 @@ const AFTER: Partial<Record<Action, Phase>> = { start: "running", stop: "stopped
  * 服务替身：内存里的服务；动作按能力表改相位，写操作记在 calls 里。
  * 日志是 log 里的行，游标是行号；stats 每次 CPU 累加 0.2 秒；收养的预览摘要由请求推出，正式请求核对它。
  */
-export function createTestServicesSource(init: { services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; runtimes?: Record<string, RuntimeStatus>; panels?: Record<string, PanelData>; revisions?: Record<string, readonly Revision[]> } = {}) {
+export function createTestServicesSource(init: { services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; runtimes?: Record<string, RuntimeStatus>; panels?: Record<string, PanelData> } = {}) {
   let tick = 0;
   const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container || (r.ref.workload ? refName(r.ref) : "")) + (r.env.length ? "-" + r.env.join("+") : "");
   const find = (name: string) => {
@@ -328,10 +328,6 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
       self.calls.push("panel " + id + " " + name);
       const k = find(name).kube;
       return init.panels?.[id] ?? kubePanel(id, k) ?? (id === "docker.top" ? { kind: "table", columns: ["PID", "USER", "COMMAND"], rows: [["4242", "grafana", "/run.sh"], ["4300", "grafana", "grafana server"]] } : { kind: "logs", text: "t=1 level=info msg=started\nt=2 level=warn msg=slow", cut: false });
-    },
-    async revisions(name: string) {
-      self.calls.push("revisions " + name);
-      return init.revisions?.[name] ?? REVISIONS;
     },
     async candidates() {
       return self.candidatesNow;

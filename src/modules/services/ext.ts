@@ -13,6 +13,7 @@ interface ExtensionDescriptor {
   readonly undo?: string;
   readonly panel?: string;
   readonly replaces?: boolean;
+  readonly params: readonly ExtParam[];
 }
 interface PanelDescriptor {
   readonly id: string;
@@ -24,10 +25,23 @@ interface PanelDescriptor {
 const EXTENSIONS: readonly ExtensionDescriptor[] = extensions;
 const PANELS: readonly PanelDescriptor[] = panels;
 
+/** 扩展的一个参数（契约 extensions[].params）：表单按它生成，前端不认具体的扩展 */
+export interface ExtParam {
+  name: string;
+  /** string 文本；bool 开关；int 整数；enum 从 values 里选；secret_ref 秘密的引用名（不是秘密本身） */
+  kind: "string" | "bool" | "int" | "enum" | "secret_ref";
+  required: boolean;
+  /** enum 的可选值 */
+  values?: readonly string[];
+  default?: string | boolean | number;
+  /** int 的下限 */
+  min?: number;
+}
+
 /** 服务详情里的一个扩展写动作：能不能做看 capabilities.ext[name]，确认档位看权限快照里 op 的档位 */
 export interface ExtAction {
   name: string;
-  /** 运行时.名字：文案和参数表单按它认（名字只在运行时内唯一） */
+  /** 运行时.名字：文案按它找（名字只在运行时内唯一） */
   key: string;
   op: string;
   /** high：管理员专属、长按确认 */
@@ -35,31 +49,47 @@ export interface ExtAction {
   /** final：不可撤销；replaces：换掉了对象（服务的身份跟着变） */
   undo: "reversible" | "final";
   replaces: boolean;
+  /** 契约声明的参数；没有参数的点一下（按确认档位确认）就做，有参数的先在对话框里填 */
+  params: readonly ExtParam[];
 }
 
+/** 表单里一个参数填的值：开关是布尔，别的都是文本（int 也先是文本） */
+export type ParamValue = string | boolean;
+
+/** 表单打开时的初值：契约给了 default 就用它，bool 默认关，别的空 */
+export function initialParams(params: readonly ExtParam[]): Record<string, ParamValue> {
+  return Object.fromEntries(params.map((p) => [p.name, p.kind === "bool" ? p.default === true : p.default === undefined ? "" : String(p.default)]));
+}
+
+/** 一个参数填的值的检查结果：send 是要传的值（不传是 undefined），problem 是不能传的原因 */
+export type ParamCheck = { send?: string | boolean | number; problem?: "required" | "int" | "min" | "enum" };
+
 /**
- * 扩展的参数表单：契约只给参数的类型，没有字段说明，所以前端按名字认得的扩展才有表单（docker 的 kill、remove、purge、recreate）。
- * text 是可留空的文本（留空不传），flag 是开关（关着不传）；没有表单的扩展点一下（按确认档位确认）就做。
+ * 按契约检查并整理一个参数：非必填且空的、等于默认值的不传（后端自己补）；必填的总是传。
+ * int 要是整数且不小于 min；enum 要在 values 里。范围的上限以后端为准（契约只给下限）。
  */
-export type ParamField =
-  | { key: string; kind: "text"; mono?: boolean }
-  | { key: string; kind: "flag" }
-  /** 整数，页面按 min..max 检查（后端也检查）；default 取服务当前的值 */
-  | { key: string; kind: "number"; min: number; max: number; from?: "replicas" }
-  /** 从工作负载的修订历史里选一个修订号（不含当前的） */
-  | { key: string; kind: "revision" };
-const FORCE: ParamField = { key: "force", kind: "flag" };
-/** 表单按 runtime.name 认；scale 的 1–1000 是后端的范围（缩到 0 用停止），rollout.undo 的修订号从 history 读来选 */
-export const EXT_PARAMS: Readonly<Record<string, readonly ParamField[]>> = {
-  "docker.kill": [{ key: "signal", kind: "text", mono: true }],
-  "docker.remove": [FORCE],
-  "docker.purge": [FORCE],
-  "docker.recreate": [{ key: "image", kind: "text", mono: true }],
-  "kube.scale": [{ key: "replicas", kind: "number", min: 1, max: 1000, from: "replicas" }],
-  "kube.rollout.undo": [{ key: "revision", kind: "revision" }],
-};
-/** 有文案（services.ext.<运行时>.<名字> 一组）的扩展；别的扩展用它声明的名字 */
-export const EXT_LABELED = ["docker.pause", "docker.unpause", "docker.kill", "docker.logs.clear", "docker.remove", "docker.purge", "docker.recreate", "kube.scale", "kube.rollout.undo"] as const;
+export function checkParam(p: ExtParam, v: ParamValue | undefined): ParamCheck {
+  if (p.kind === "bool") {
+    const on = v === true;
+    return p.required || on !== (p.default === true) ? { send: on } : {};
+  }
+  const text = typeof v === "string" ? v.trim() : "";
+  if (!text) return p.required ? { problem: "required" } : {};
+  const sameAsDefault = !p.required && p.default !== undefined && text === String(p.default);
+  switch (p.kind) {
+    case "int": {
+      const n = Number(text);
+      if (!/^-?\d+$/.test(text)) return { problem: "int" };
+      if (p.min !== undefined && n < p.min) return { problem: "min" };
+      return sameAsDefault ? {} : { send: n };
+    }
+    case "enum":
+      if (!p.values?.includes(text)) return { problem: "enum" };
+      return sameAsDefault ? {} : { send: text };
+    default:
+      return sameAsDefault ? {} : { send: text };
+  }
+}
 
 /** 前端认得的面板种类（后端只声明种类，前端不认运行时）；别的种类先不出现 */
 export const PANEL_KINDS = ["table", "kv", "logs"] as const;
@@ -81,7 +111,7 @@ export interface ServicePanel {
 export function extActions(s: Service): ExtAction[] {
   const ext = s.capabilities?.ext ?? {};
   return EXTENSIONS.filter((d) => d.runtime === s.runtime && d.scope === "service" && d.effect === "write" && d.name in ext)
-    .map((d): ExtAction => ({ name: d.name, key: d.runtime + "." + d.name, op: d.op, danger: d.danger === "high" ? "high" : "normal", undo: d.undo === "reversible" ? "reversible" : "final", replaces: Boolean(d.replaces) }))
+    .map((d): ExtAction => ({ name: d.name, key: d.runtime + "." + d.name, op: d.op, danger: d.danger === "high" ? "high" : "normal", undo: d.undo === "reversible" ? "reversible" : "final", replaces: Boolean(d.replaces), params: d.params }))
     .sort((a, b) => Number(a.undo === "final") - Number(b.undo === "final") || Number(a.danger === "high") - Number(b.danger === "high") || a.name.localeCompare(b.name));
 }
 

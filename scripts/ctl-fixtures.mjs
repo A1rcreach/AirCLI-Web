@@ -405,6 +405,14 @@ export function createContractFixture(fingerprint = CONTRACT_FINGERPRINT) {
   return (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: { fingerprint, contract: {} }, authz_revision: 0 }) });
 }
 
+/**
+ * GET /api/events（SSE）的替身：请求挂着不应答，页面的 EventSource 一直处于“正在连接”，没有事件也不触发重连提示。
+ * （Playwright 的 route.fulfill 只能一次给完整个响应，给了流就会立刻结束、浏览器反复重连。）
+ */
+export function createEventsFixture() {
+  return () => {};
+}
+
 /** 契约头对不上时 CTL 的应答（409 AIR-CONTRACT，dispatch 的原文） */
 export function contractMismatchFixture(theirs) {
   return (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-CONTRACT", message: 'contract mismatch: the console was built for contract "' + CONTRACT_FINGERPRINT + '", this service speaks "' + theirs + '" (reload the console)', request_id: "r-c0n7" }, authz_revision: 42 }) });
@@ -439,9 +447,9 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
               "policy.role.rollback": allow("write", "hold"), "policy.role.reset": allow("write", "hold"), "identity.oidc.client.list": allow(), "identity.oidc.client.delete": allow("write", "hold"),
               "identity.oidc.key.list": allow(), "identity.oidc.key.rotate": allow("write", "hold"), "cert.remote.list": allow(), "cert.remote.revoke": allow("write", "hold"),
               "cert.link.list": allow(), "cert.link.revoke": allow("write", "hold"), "gateway.site.set": allow("write", "click"), "gateway.site.delete": allow("write", "hold"), "gateway.apply": allow("write", "hold"),
-              "service.candidates": allow(), "service.adopt": allow("write", "hold"), "identity.session.revoke_all": allow("write", "hold"), "service.unit": allow(), "runtime.start": allow("write", "click"),
+              "service.candidates": allow(), "service.create": allow("write", "click"), "service.adopt": allow("write", "hold"), "identity.session.revoke_all": allow("write", "hold"), "service.unit": allow(), "runtime.start": allow("write", "click"),
             }
-          : { "identity.account.list": deny("class-admin-only"), "service.candidates": deny("class-admin-only"), "service.adopt": deny("class-admin-only", "write"), "identity.session.revoke_all": deny("class-admin-only", "write"), "service.unit": deny("class-admin-only"), "runtime.start": deny("class-admin-only", "write") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
+          : { "identity.account.list": deny("class-admin-only"), "service.candidates": deny("class-admin-only"), "service.create": deny("class-admin-only", "write"), "service.adopt": deny("class-admin-only", "write"), "identity.session.revoke_all": deny("class-admin-only", "write"), "service.unit": deny("class-admin-only"), "runtime.start": deny("class-admin-only", "write") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "identity.session.list": allow(), "identity.session.revoke": allow("write", "click"),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
         "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "click"), "monitor.check": allow(), "plugin.list": allow(), "system.config.show": allow(),

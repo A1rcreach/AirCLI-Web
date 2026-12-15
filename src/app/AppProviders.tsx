@@ -7,6 +7,7 @@ import { FactoryNoticeProvider } from "../modules/identity/FactoryNotice";
 import { InboxProvider } from "../modules/notifications/InboxProvider";
 import { PluginSourceContext } from "../modules/plugins/plugin-source-context";
 import { SessionContext } from "../session";
+import { EventStreamContext } from "../events";
 import { AuditSourceContext } from "../modules/audit/audit-source-context";
 import { CertSourceContext } from "../modules/certificates/cert-source-context";
 import { IdentitySourceContext } from "../modules/identity/identity-source-context";
@@ -62,6 +63,7 @@ export function AppProviders({ children, sources, theme, locale, storage }: { ch
           <AppearanceEffects />
           <I18nProvider forced={locale}>
             <SessionContext.Provider value={s.session}>
+              <EventStreamContext.Provider value={s.events}>
               <AccessProvider store={s.access}>
                 <FactoryNoticeProvider source={s.factory}>
                   <InboxProvider source={s.notifications}>
@@ -75,6 +77,7 @@ export function AppProviders({ children, sources, theme, locale, storage }: { ch
                   </InboxProvider>
                 </FactoryNoticeProvider>
               </AccessProvider>
+              </EventStreamContext.Provider>
             </SessionContext.Provider>
           </I18nProvider>
         </ThemeProvider>

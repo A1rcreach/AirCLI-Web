@@ -6,14 +6,13 @@ import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Select } from "../../components/base/Select";
-import { Skeleton } from "../../components/base/Skeleton";
 import { Switch } from "../../components/base/Switch";
 import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { InlineError } from "../../components/composite/InlineError";
 import { useRunAction } from "../../components/composite/run-action";
-import { dataOf, useResource } from "../../primitive/async";
-import { EXT_LABELED, EXT_PARAMS, extActions, type ExtAction, type ParamField } from "./ext";
+import { useToast } from "../../components/base/toast-context";
+import { checkParam, extActions, initialParams, type ExtAction, type ExtParam, type ParamCheck, type ParamValue } from "./ext";
 import type { Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 
@@ -28,8 +27,6 @@ const ICONS: Record<string, ReactNode> = {
   "kube.scale": <Scaling aria-hidden className="size-3.5" />,
   "kube.rollout.undo": <Undo2 aria-hidden className="size-3.5" />,
 };
-
-const labeled = (key: string) => (EXT_LABELED as readonly string[]).includes(key);
 
 /**
  * 运行时扩展写动作（后端 capabilities.ext 里这个服务现在能做的，声明在契约 extensions）。
@@ -48,7 +45,7 @@ export function ExtActions({ service: s, onDone }: { service: Service; onDone: (
       <span className="type-overline mr-1">{group}</span>
       {actions.map((a, i) => (
         <span key={a.key} className={i === firstFinal && i > 0 ? "ml-2 border-l border-line-subtle pl-3.5" : undefined}>
-          {(EXT_PARAMS[a.key] ?? []).length > 0 ? <ParamAction action={a} service={s} onDone={onDone} /> : <PlainAction action={a} service={s} onDone={onDone} />}
+          {a.params.length > 0 ? <ParamAction action={a} service={s} onDone={onDone} /> : <PlainAction action={a} service={s} onDone={onDone} />}
         </span>
       ))}
     </div>
@@ -56,17 +53,17 @@ export function ExtActions({ service: s, onDone }: { service: Service; onDone: (
 }
 
 function useExt(action: ExtAction, s: Service, onDone: () => void) {
-  const { t } = useI18n();
+  const { t, tOr } = useI18n();
   const source = useServicesSource();
   const run = useRunAction();
-  const known = labeled(action.key) ? action.key : null;
-  const label = known ? t(("services.ext." + known) as MessageKey) : action.name;
-  const question = known ? t(("services.ext.confirm." + known) as MessageKey, { name: s.name }) : label + " " + s.name + "？";
-  const done = known ? t(("services.ext.done." + known) as MessageKey, { name: s.name }) : label + " " + s.name;
+  // 文案按 运行时.名字 找；后端新增的扩展还没有文案时用它声明的名字
+  const label = tOr("services.ext." + action.key, action.name);
+  const question = tOr("services.ext.confirm." + action.key, label + " " + s.name + "？", { name: s.name });
+  const done = tOr("services.ext.done." + action.key, label + " " + s.name, { name: s.name });
   const sup = s.capabilities?.ext[action.name];
   const blocked = sup?.ok ? undefined : sup?.reason || t("services.noCaps");
   const exec = async (params: Readonly<Record<string, string | boolean | number>>) => (await run(() => source.ext(s.name, action.op, params), done)) && (onDone(), true);
-  return { label, question, blocked, exec, variant: action.danger === "high" ? ("danger" as const) : ("secondary" as const) };
+  return { label, question, done, blocked, exec, variant: action.danger === "high" ? ("danger" as const) : ("secondary" as const) };
 }
 
 function PlainAction({ action, service: s, onDone }: { action: ExtAction; service: Service; onDone: () => void }) {
@@ -78,27 +75,39 @@ function PlainAction({ action, service: s, onDone }: { action: ExtAction; servic
   );
 }
 
-type Values = Record<string, string | boolean>;
-
-/** 表单打开时的初值：number 的 from 取服务现在的值（副本数至少 1），别的空 */
-const initial = (fields: readonly ParamField[], s: Service): Values =>
-  Object.fromEntries(fields.flatMap((f) => (f.kind === "number" && f.from === "replicas" ? [[f.key, String(Math.max(f.min, s.kube?.replicas ?? 0))]] : [])));
-
+/** 有参数的动作：对话框里按契约的参数生成表单（string / secret_ref 文本，bool 开关，int 数字，enum 下拉），确认按钮就是那个 ActionButton；后端拒绝时贴在对话框里 */
 function ParamAction({ action, service: s, onDone }: { action: ExtAction; service: Service; onDone: () => void }) {
-  const { t } = useI18n();
+  const { t, tOr } = useI18n();
   const x = useExt(action, s, onDone);
   const a = useAvailability(action.op, s.name);
-  const fields = EXT_PARAMS[action.key] ?? [];
+  const source = useServicesSource();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<Values>({});
+  const [values, setValues] = useState<Record<string, ParamValue>>({});
+  const [error, setError] = useState<unknown>(null);
   const reason = x.blocked ?? (a.state === "unavailable" ? describeCause(a.cause, t) : a.state === "pending" ? t("access.pending") : undefined);
-  const set = (key: string, v: string | boolean) => setValues({ ...values, [key]: v });
-  const checked = fields.map((f) => checkField(f, values[f.key], t));
-  const params = Object.fromEntries(fields.flatMap((f, i) => (checked[i]?.value === undefined ? [] : [[f.key, checked[i].value]])));
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const set = (name: string, v: ParamValue) => (setValues({ ...values, [name]: v }), setTouched(new Set(touched).add(name)));
+  const checked = action.params.map((p) => checkParam(p, values[p.name]));
+  const params = Object.fromEntries(action.params.flatMap((p, i) => (checked[i]?.send === undefined ? [] : [[p.name, checked[i].send]])));
   const problem = checked.find((c) => c.problem)?.problem;
+  const problemText = (c: ParamCheck, p: ExtParam) =>
+    c.problem === "required" ? t("services.ext.param.required") : c.problem === "int" ? t("services.ext.param.int") : c.problem === "min" ? t("services.ext.param.min", { min: p.min ?? 0 }) : c.problem === "enum" ? t("services.ext.param.enum") : undefined;
+  const run = async () => {
+    setError(null);
+    try {
+      await source.ext(s.name, action.op, params);
+    } catch (err) {
+      setError(err);
+      return;
+    }
+    toast({ title: x.done, tone: "success" });
+    setOpen(false);
+    onDone();
+  };
   return (
     <>
-      <Button variant={x.variant} icon={ICONS[action.key]} unavailableReason={reason} onClick={() => (setValues(initial(fields, s)), setOpen(true))}>
+      <Button variant={x.variant} icon={ICONS[action.key]} unavailableReason={reason} onClick={() => (setValues(initialParams(action.params)), setTouched(new Set()), setError(null), setOpen(true))}>
         {x.label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -109,75 +118,49 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
           footer={
             <>
               <Button onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
-              <ActionButton
-                op={action.op}
-                resource={s.name}
-                variant={x.variant}
-                blocked={x.blocked ?? problem}
-                question={x.question}
-                onRun={() => void x.exec(params).then((ok) => ok && setOpen(false))}
-              >
+              <ActionButton op={action.op} resource={s.name} variant={x.variant} blocked={x.blocked ?? (problem ? t("services.ext.param.fix") : undefined)} question={x.question} onRun={() => void run()}>
                 {x.label}
               </ActionButton>
             </>
           }
         >
           <div className="flex flex-col gap-4">
-            {fields.map((f, i) => {
-              const base = "services.ext.param." + action.key + "." + f.key;
-              const label = t(base as MessageKey);
-              const desc = t((base + ".desc") as MessageKey);
-              if (f.kind === "flag") return <Switch key={f.key} label={label} description={desc} checked={values[f.key] === true} onCheckedChange={(v) => set(f.key, v)} />;
-              if (f.kind === "revision") return <RevisionField key={f.key} service={s} label={label} description={desc} value={String(values[f.key] ?? "")} onChange={(v) => set(f.key, v)} />;
-              const text = typeof values[f.key] === "string" ? String(values[f.key]) : "";
+            {action.params.map((p, i) => {
+              const base = "services.ext.param." + action.key + "." + p.name;
+              const label = tOr(base, p.name);
+              const desc = tOr(base + ".desc", "");
+              const v = values[p.name];
+              const c = checked[i];
+              // 没碰过的必填项先不标红，只是不能提交
+              const err = c && (c.problem !== "required" || touched.has(p.name)) ? problemText(c, p) : undefined;
+              if (p.kind === "bool") return <Switch key={p.name} label={label} description={desc || undefined} checked={v === true} onCheckedChange={(on) => set(p.name, on)} />;
+              if (p.kind === "enum") {
+                return <Select key={p.name} label={label} description={desc || undefined} error={err} placeholder={t("services.ext.param.pick")} value={typeof v === "string" && v ? v : undefined} onValueChange={(next) => set(p.name, next)} options={(p.values ?? []).map((o) => ({ value: o, label: o }))} />;
+              }
+              const text = typeof v === "string" ? v : "";
+              const hint = p.kind === "secret_ref" ? [desc, t("services.ext.param.secretRef")].filter(Boolean).join(" ") : desc;
               return (
                 <TextField
-                  key={f.key}
+                  key={p.name}
                   label={label}
-                  optional={f.kind === "text"}
-                  mono={f.kind === "number" || f.mono}
-                  type={f.kind === "number" ? "number" : undefined}
-                  inputMode={f.kind === "number" ? "numeric" : undefined}
-                  description={desc}
-                  error={f.kind === "number" && checked[i]?.problem ? checked[i].problem : undefined}
+                  optional={!p.required}
+                  mono
+                  type={p.kind === "int" ? "number" : undefined}
+                  inputMode={p.kind === "int" ? "numeric" : undefined}
+                  min={p.kind === "int" ? p.min : undefined}
+                  spellCheck={false}
+                  autoComplete="off"
+                  description={hint || undefined}
+                  error={err}
                   value={text}
-                  onChange={(e) => set(f.key, e.target.value)}
+                  onChange={(e) => set(p.name, e.target.value)}
                 />
               );
             })}
+            {error ? <InlineError error={error} /> : null}
           </div>
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-/** 一个字段填的值：能传的值（空的不传）或不能传的原因 */
-function checkField(f: ParamField, v: string | boolean | undefined, t: ReturnType<typeof useI18n>["t"]): { value?: string | boolean | number; problem?: string } {
-  if (f.kind === "flag") return v === true ? { value: true } : {};
-  const text = typeof v === "string" ? v.trim() : "";
-  if (f.kind === "text") return text ? { value: text } : {};
-  if (f.kind === "revision") return text ? { value: Number(text) } : { problem: t("services.ext.param.pickRevision") };
-  const n = Number(text);
-  return text && Number.isInteger(n) && n >= f.min && n <= f.max ? { value: n } : { problem: t("services.ext.param.range", { min: f.min, max: f.max }) };
-}
-
-/** 修订号：从工作负载的修订历史（kube.history 读）里选，当前的修订不能选（回滚到它没有意义） */
-function RevisionField({ service: s, label, description, value, onChange }: { service: Service; label: string; description: string; value: string; onChange: (v: string) => void }) {
-  const { t, format } = useI18n();
-  const source = useServicesSource();
-  const revisions = useResource((signal) => source.revisions(s.name, signal), [source, s.name]);
-  const list = dataOf(revisions)?.filter((r) => !r.current);
-  if (revisions.status === "error" && !list) return <ErrorCallout error={revisions.error} onRetry={revisions.reload} />;
-  if (!list) return <Skeleton className="h-9 w-full" />;
-  return (
-    <Select
-      label={label}
-      description={list.length === 0 ? t("services.ext.param.noRevisions") : description}
-      placeholder={t("services.ext.param.pickRevision")}
-      value={value || undefined}
-      onValueChange={onChange}
-      options={list.map((r) => ({ value: String(r.revision), label: "#" + r.revision + " · " + r.images.join(", ") + (Date.parse(r.created) > 0 ? " · " + format.dateTime(Math.floor(Date.parse(r.created) / 1000)) : "") }))}
-    />
   );
 }

@@ -6,6 +6,8 @@ export interface I18nState {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  /** 键是运行时按后端声明拼出来的（扩展名、参数名）：有文案就翻译，没有就用 fallback（后端的名字） */
+  tOr: (key: string, fallback: string, vars?: Record<string, string | number>) => string;
   /** 日期时间与相对时间，按 ui.time_zone / ui.time_format / ui.time_relative 显示 */
   format: Formatter;
 }

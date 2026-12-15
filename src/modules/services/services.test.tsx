@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestSettingSource } from "../../settings/testing";
-import { serviceKinds } from "../../contract/contract";
+import { extensions, serviceKinds } from "../../contract/contract";
 import { CtlError } from "../../ctl";
+import { createTestEventStream } from "../../events/testing";
+import { checkParam, extActions, initialParams, type ExtParam } from "./ext";
 import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, refName, suggestedWorkloadName, commandLine, formatAge, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, installedRuntimes, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
 import type { Service } from "./source";
 import { NO_RELOAD, REVISIONS, kubeService, workloadCandidate, workloadOf, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, dockerNative, runtimeStatus, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
@@ -109,6 +111,36 @@ describe("服务模型", () => {
   });
 });
 
+describe("扩展参数表单", () => {
+  const p = (x: Partial<ExtParam> & Pick<ExtParam, "name" | "kind">): ExtParam => ({ required: false, ...x });
+  it("初值：契约的 default，bool 默认关，别的空", () => {
+    expect(initialParams([p({ name: "signal", kind: "enum", values: ["KILL", "TERM"], default: "KILL" }), p({ name: "force", kind: "bool" }), p({ name: "on", kind: "bool", default: true }), p({ name: "image", kind: "string" }), p({ name: "n", kind: "int", default: 3 })])).toEqual({ signal: "KILL", force: false, on: true, image: "", n: "3" });
+  });
+  it("检查：非必填的空值和默认值不传，必填的总是传；int 要整数且不小于 min，enum 要在 values 里", () => {
+    expect(checkParam(p({ name: "image", kind: "string" }), "  ")).toEqual({});
+    expect(checkParam(p({ name: "image", kind: "string" }), " nginx:1 ")).toEqual({ send: "nginx:1" });
+    expect(checkParam(p({ name: "image", kind: "string", required: true }), "")).toEqual({ problem: "required" });
+    expect(checkParam(p({ name: "auth", kind: "secret_ref" }), "vault:registry")).toEqual({ send: "vault:registry" });
+    expect(checkParam(p({ name: "force", kind: "bool", default: false }), false)).toEqual({});
+    expect(checkParam(p({ name: "force", kind: "bool", default: false }), true)).toEqual({ send: true });
+    expect(checkParam(p({ name: "keep", kind: "bool", default: true }), false)).toEqual({ send: false });
+    const sig = p({ name: "signal", kind: "enum", values: ["KILL", "TERM"], default: "KILL" });
+    expect(checkParam(sig, "KILL")).toEqual({});
+    expect(checkParam(sig, "TERM")).toEqual({ send: "TERM" });
+    expect(checkParam(sig, "STOP")).toEqual({ problem: "enum" });
+    const n = p({ name: "replicas", kind: "int", required: true, min: 0 });
+    expect(checkParam(n, "0")).toEqual({ send: 0 });
+    expect(checkParam(n, "-1")).toEqual({ problem: "min" });
+    expect(checkParam(n, "2.5")).toEqual({ problem: "int" });
+    expect(checkParam(n, "")).toEqual({ problem: "required" });
+  });
+  it("契约里每个服务作用域的写扩展都能生成表单：参数种类都是认得的", () => {
+    const kinds = new Set(extensions.flatMap((d) => d.params.map((x) => x.kind)));
+    expect([...kinds].every((k) => ["string", "bool", "int", "enum", "secret_ref"].includes(k))).toBe(true);
+    expect(extActions(kubeService({ name: "web" })).map((a) => [a.name, a.params.map((x) => x.name + ":" + x.kind)])).toEqual([["scale", ["replicas:int"]], ["rollout.undo", ["revision:int"]]]);
+  });
+});
+
 describe("新建服务", () => {
   it("启动命令按空白切分，引号里的空白不切、反斜杠转义；空的或引号没配对是 null", () => {
     expect(parseCommandLine("./run.sh --port 8080")).toEqual(["./run.sh", "--port", "8080"]);
@@ -208,6 +240,56 @@ describe("服务页", () => {
     const detail = await screen.findByRole("region", { name: "规格" });
     expect(within(detail).getByText("最近变化")).toBeTruthy();
     expect(within(detail).getByText("2小时前")).toBeTruthy();
+  });
+
+  it("运行时事件：service.* 事件一到就重读列表（连发的合并成一次），不用等轮询；与详情无关的服务事件不重读详情", async () => {
+    setWidth(1440);
+    const eventStream = createTestEventStream();
+    const servicesSource = createTestServicesSource({ services: [service({ name: "web", phase: "running" }), service({ name: "worker", phase: "running" })] });
+    let lists = 0;
+    let shows = 0;
+    const counted = { ...servicesSource, list: () => (lists++, servicesSource.list()), show: (n: string) => (shows++, servicesSource.show(n)) };
+    await renderRoute("/services/web", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
+    const rows = await screen.findByRole("region", { name: "服务" });
+    await within(rows).findByText("worker");
+    await screen.findByRole("region", { name: "规格" });
+    expect(eventStream.subscribers).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /失败/ })).toBeNull();
+    const [l0, s0] = [lists, shows];
+
+    const worker = servicesSource.data.find((s) => s.name === "worker");
+    if (!worker) throw new Error("no worker");
+    worker.phase = "failed";
+    eventStream.emit({ kind: "service.phase_changed", subject: "worker", data: JSON.stringify({ phase: "failed", previous: "running" }) });
+    eventStream.emit({ kind: "service.updated", subject: "worker" });
+    expect(await screen.findByRole("button", { name: /失败/ })).toBeTruthy();
+    expect(lists).toBe(l0 + 1);
+    expect(shows).toBe(s0);
+
+    eventStream.emit({ kind: "service.restarted", subject: "web" });
+    await waitFor(() => expect(shows).toBe(s0 + 1));
+
+    const l1 = lists;
+    eventStream.emit({ kind: "monitor.alert", subject: "web" });
+    eventStream.emit({ kind: "service.updated", subject: "web" });
+    await waitFor(() => expect(lists).toBe(l1 + 1));
+  });
+
+  it("事件流断线时标题下出现一行不打扰的提示，重连成功后消失并重读一次（断线期间可能漏了事件）", async () => {
+    setWidth(1440);
+    const eventStream = createTestEventStream("live");
+    const servicesSource = createTestServicesSource({ services: [service({ name: "web" })] });
+    let lists = 0;
+    const counted = { ...servicesSource, list: () => (lists++, servicesSource.list()) };
+    await renderRoute("/services", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
+    await screen.findByText("web");
+    expect(screen.queryByRole("status")).toBeNull();
+    const before = lists;
+    act(() => eventStream.setStatus("reconnecting"));
+    expect((await screen.findByRole("status")).textContent).toContain("实时更新已中断");
+    act(() => eventStream.setStatus("live"));
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    await waitFor(() => expect(lists).toBe(before + 1));
   });
 
   it("窄屏只显示一栏；没有候选权限时收养按钮写原因", async () => {
@@ -446,11 +528,16 @@ describe("服务页", () => {
     const group = await screen.findByRole("group", { name: "容器操作" });
     await userEvent.click(within(group).getByRole("button", { name: "发信号终止" }));
     const dialog = await screen.findByRole("dialog", { name: "发信号终止 grafana-c" });
-    await userEvent.type(within(dialog).getByRole("textbox", { name: /信号/ }), "SIGTERM");
+    // 信号是 enum：选项和默认值来自契约的参数声明
+    const signal = within(dialog).getByRole("combobox", { name: "信号" });
+    expect(signal.textContent).toBe("KILL");
+    await userEvent.click(signal);
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["KILL", "TERM", "INT", "HUP", "QUIT", "USR1", "USR2"]);
+    await userEvent.click(screen.getByRole("option", { name: "TERM" }));
     expect(servicesSource.calls).toEqual([]);
     await userEvent.click(within(dialog).getByRole("button", { name: "发信号终止" }));
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
-    await waitFor(() => expect(servicesSource.calls).toEqual(['ext kill grafana-c {"signal":"SIGTERM"}']));
+    await waitFor(() => expect(servicesSource.calls).toEqual(['ext kill grafana-c {"signal":"TERM"}']));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "发信号终止 grafana-c" })).toBeNull());
     const remove = within(group).getByRole("button", { name: /^删除容器/ });
     expect(remove.getAttribute("aria-disabled")).toBe("true");
@@ -631,22 +718,26 @@ describe("Kubernetes 工作负载", () => {
     expect(screen.getAllByText("api-hpa").length).toBeGreaterThan(0);
   });
 
-  it("缩放：默认当前副本数，只收 1 到 1000 的整数；确认后带着 replicas 写 service.ext.kube.scale，副本数跟着变", async () => {
+  it("缩放：replicas 是契约声明的必填整数（不小于 0）；确认后带着 replicas 写 service.ext.kube.scale，副本数跟着变", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [kubeService({ name: "web", native: { replicas: 3 } })] });
     await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
     await userEvent.click(await screen.findByRole("button", { name: "调整副本数" }));
     const dialog = await screen.findByRole("dialog", { name: "调整副本数 web" });
     const replicas = within(dialog).getByRole("spinbutton", { name: /副本数/ }) as HTMLInputElement;
-    expect(replicas.value).toBe("3");
+    expect(replicas.value).toBe("");
+    expect(replicas.min).toBe("0");
     const run = () => within(dialog).getByRole("button", { name: /^调整副本数/ });
-    for (const bad of ["0", "1001", "2.5"]) {
+    expect(run().getAttribute("aria-disabled")).toBe("true");
+    expect(within(dialog).queryByText("必填")).toBeNull();
+    for (const [bad, why] of [["-1", "要是不小于 0 的整数"], ["2.5", "要是整数"]] as const) {
       await userEvent.clear(replicas);
       await userEvent.type(replicas, bad);
-      expect(within(dialog).getAllByText("要是 1 到 1000 的整数").length).toBeGreaterThan(0);
+      expect(within(dialog).getAllByText(why).length).toBeGreaterThan(0);
       expect(run().getAttribute("aria-disabled")).toBe("true");
     }
     await userEvent.clear(replicas);
+    expect(within(dialog).getAllByText("必填").length).toBeGreaterThan(0);
     await userEvent.type(replicas, "5");
     await userEvent.click(run());
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
@@ -655,25 +746,25 @@ describe("Kubernetes 工作负载", () => {
     expect(servicesSource.data[0]?.kube?.replicas).toBe(5);
   });
 
-  it("回滚：修订从修订历史里选（当前的不列），没选不能提交；高危的按权限快照长按", async () => {
+  it("回滚：revision 是契约声明的必填整数（不小于 1），没填不能提交；高危的按权限快照长按", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [kubeService({ name: "web" })] });
     await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
     await userEvent.click(await screen.findByRole("button", { name: "回滚修订" }));
     const dialog = await screen.findByRole("dialog", { name: "回滚修订 web" });
     const run = within(dialog).getByRole("button", { name: /^回滚修订/ });
-    await waitFor(() => expect(servicesSource.calls).toContain("revisions web"));
     expect(run.getAttribute("aria-disabled")).toBe("true");
-    await userEvent.click(await within(dialog).findByRole("combobox", { name: /修订/ }));
-    const options = await screen.findAllByRole("option");
-    expect(options.map((o) => (o.textContent ?? "").slice(0, 2))).toEqual(["#6", "#5"]);
-    expect(options.some((o) => (o.textContent ?? "").startsWith("#" + REVISIONS[0]?.revision))).toBe(false);
-    await userEvent.click(options[0] as HTMLElement);
+    const revision = within(dialog).getByRole("spinbutton", { name: /修订/ }) as HTMLInputElement;
+    expect(revision.min).toBe("1");
+    await userEvent.type(revision, "0");
+    expect(within(dialog).getAllByText("要是不小于 1 的整数").length).toBeGreaterThan(0);
+    expect(run.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.clear(revision);
+    await userEvent.type(revision, String(REVISIONS[1]?.revision));
     await waitFor(() => expect(run.getAttribute("aria-disabled")).toBeNull());
     expect(run.getAttribute("data-phase")).toBe("idle");
     expect(servicesSource.calls.filter((c) => c.startsWith("ext"))).toEqual([]);
   });
-
   it("面板：Pod 与关联对象渲染成表格，HPA 是键值，修订历史显示当前；标签按 capabilities.panels", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [kubeService({ name: "web", native: { replicas: 2, hpa: "web-hpa" } })] });

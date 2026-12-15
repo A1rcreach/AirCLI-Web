@@ -19,6 +19,11 @@ export function detectLocale(languages: readonly string[]): Locale {
   return languages.some((l) => l.toLowerCase().startsWith("zh")) || languages.length === 0 ? "zh-CN" : "en";
 }
 
+/** 这个语言（或回退的中文）有没有这条文案：按声明动态拼出来的键（后端声明的扩展名、参数名）先问再取，没有就显示后端的名字 */
+export function hasMessage(locale: Locale, key: string): key is MessageKey {
+  return key in CATALOGS[locale] || key in CATALOGS["zh-CN"];
+}
+
 /** 纯函数翻译：{name} 占位符替换；缺键时回退中文，再回退键名本身。 */
 export function translate(locale: Locale, key: MessageKey, vars?: Record<string, string | number>): string {
   const template = CATALOGS[locale][key] ?? CATALOGS["zh-CN"][key] ?? key;

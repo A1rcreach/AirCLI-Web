@@ -1,4 +1,4 @@
-import { createContractGuard, createCtlTransport, type ContractGuard } from "../ctl";
+import { createContractGuard, createCtlEventStream, createCtlTransport, type ContractGuard, type EventStream } from "../ctl";
 import { createAccessStore, createCtlFactSource, type AccessStore } from "../access";
 import { createCtlSettingSource, type SettingSource } from "../settings";
 import { createCtlFactorySource, type FactorySource } from "../modules/identity/factory";
@@ -19,6 +19,8 @@ import { createCtlServicesSource, type ServicesSource } from "../modules/service
 export interface AppSources {
   /** 前后端契约指纹的核对（应用最外层的契约门用） */
   contract: ContractGuard;
+  /** 运行时事件推送（GET /api/events），整个应用一条流 */
+  events: EventStream;
   access: AccessStore;
   settings: SettingSource;
   factory: FactorySource;
@@ -43,6 +45,7 @@ export function createCtlSources(): AppSources {
   ref.access = access;
   return {
     contract: createContractGuard(transport),
+    events: createCtlEventStream({ probe: () => transport.call("identity.whoami") }),
     access,
     settings: createCtlSettingSource(transport),
     factory: createCtlFactorySource(transport),

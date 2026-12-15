@@ -7,7 +7,7 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { mkdirSync } from "node:fs";
-import { contractMismatchFixture, createContractFixture, createCtlFixtures } from "./ctl-fixtures.mjs";
+import { contractMismatchFixture, createContractFixture, createCtlFixtures, createEventsFixture } from "./ctl-fixtures.mjs";
 
 const outDir = process.argv[2] ?? "/workspace/aircli-web-shots";
 mkdirSync(outDir, { recursive: true });
@@ -17,6 +17,7 @@ const results = [];
 async function open(base, path, theme, { admin = false, gateway = "running" } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
   await context.route("**/api/contract", createContractFixture());
+  await context.route("**/api/events**", createEventsFixture());
   await context.route("**/api/op/**", createCtlFixtures({ theme, admin, gateway }));
   const page = await context.newPage();
   // 开发服务器首次访问要预构建依赖，放宽等待
@@ -68,6 +69,7 @@ for (const theme of ["dark", "light", "glass"]) {
 async function openLogin(theme, viewport = { width: 1440, height: 900 }) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: "zh-CN" });
   await context.route("**/api/contract", createContractFixture());
+  await context.route("**/api/events**", createEventsFixture());
   await context.route("**/api/op/**", createCtlFixtures({ theme }));
   // 登录夹具：密码 demo 之外一律按后端的统一拒绝返回 403
   await context.route("**/api/login", (route) => {
@@ -239,6 +241,7 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/services/web/metrics", "services-metrics-dark", "任务数", { admin: true, wait: 16000 }],
     ["/services/nginx/x/systemd.unit", "services-unit-light", "airctl drop-in", { admin: true }],
     ["/services/adopt?source=unit&ref=grafana-server.service&step=service", "services-adopt-dark", "把 grafana-server.service 交给哪个服务？", { admin: true }],
+    ["/services/new", "services-new-dark", "服务名", { admin: true }],
     ["/services/adopt", "services-adopt-objects-light", "Docker 容器", { admin: true }],
     ["/services/adopt?source=container&ref=watchtower&step=service", "services-adopt-container-dark", "服务名", { admin: true }],
     ["/services/adopt?source=process&ref=4242", "services-adopt-processes-dark", "进程", { admin: true }],
@@ -297,7 +300,6 @@ for (const theme of ["dark", "light", "glass"]) {
     }
     if (name === "services-docker-dark") {
       await page.getByRole("button", { name: "发信号终止" }).click();
-      await page.getByRole("textbox", { name: /信号/ }).fill("SIGTERM");
       await page.waitForTimeout(300);
       await page.screenshot({ path: outDir + "/services-docker-kill-dark.png" });
       await page.keyboard.press("Escape");
@@ -309,9 +311,9 @@ for (const theme of ["dark", "light", "glass"]) {
     if (name === "services-kube-dark") {
       await page.getByRole("button", { name: "调整副本数" }).click();
       await page.getByRole("dialog", { name: "调整副本数 storefront" }).waitFor();
-      await page.getByRole("spinbutton", { name: /副本数/ }).fill("0");
+      await page.getByRole("spinbutton", { name: /副本数/ }).fill("");
       await page.waitForTimeout(300);
-      await page.screenshot({ path: outDir + "/services-kube-scale-range-dark.png" });
+      await page.screenshot({ path: outDir + "/services-kube-scale-required-dark.png" });
       await page.getByRole("spinbutton", { name: /副本数/ }).fill("5");
       await page.waitForTimeout(300);
       await page.screenshot({ path: outDir + "/services-kube-scale-dark.png" });
@@ -319,11 +321,7 @@ for (const theme of ["dark", "light", "glass"]) {
       await page.getByRole("button", { name: "回滚修订" }).click();
       const dialog = page.getByRole("dialog", { name: "回滚修订 storefront" });
       await dialog.waitFor();
-      await dialog.getByRole("combobox", { name: /修订/ }).click();
-      await page.getByRole("option").first().waitFor();
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: outDir + "/services-kube-undo-options-dark.png" });
-      await page.getByRole("option").first().click();
+      await dialog.getByRole("spinbutton", { name: /修订/ }).fill("3");
       await page.waitForTimeout(300);
       await page.screenshot({ path: outDir + "/services-kube-undo-dark.png" });
     }
@@ -355,6 +353,7 @@ for (const theme of ["dark", "light", "glass"]) {
   }
   const narrow = await browser.newContext({ viewport: { width: 900, height: 820 }, deviceScaleFactor: 2, locale: "zh-CN" });
   await narrow.route("**/api/contract", createContractFixture());
+  await narrow.route("**/api/events**", createEventsFixture());
   await narrow.route("**/api/op/**", createCtlFixtures({ theme: "dark", admin: true }));
   const page = await narrow.newPage();
   await page.goto(prodBase + "/services/redis");
@@ -370,6 +369,7 @@ for (const theme of ["dark", "light", "glass"]) {
   for (const theme of ["dark", "light"]) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
     await context.route("**/api/contract", createContractFixture(stale));
+    await context.route("**/api/events**", createEventsFixture());
     // 上次登录留下的设置缓存：应用没起来时，说明页按它的主题显示
     await context.addInitScript((th) => localStorage.setItem("aircreach.settings", JSON.stringify({ catalog: { items: [] }, snapshot: { account: "zhu", values: { "ui.theme": th } } })), theme);
     let ops = 0;
@@ -392,6 +392,7 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.unroute("**/api/contract");
   await context.route("**/api/op/**", contractMismatchFixture(stale));
   await context.route("**/api/contract", createContractFixture(stale));
+  await context.route("**/api/events**", createEventsFixture());
   await page.getByRole("button", { name: "刷新" }).first().click();
   await page.getByText("网页和 CTL 的版本不一致").waitFor();
   await page.waitForTimeout(500);
@@ -410,6 +411,7 @@ for (const theme of ["dark", "light", "glass"]) {
   // 生产包里 /showcase 不存在：落到根级 404 页
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
   await context.route("**/api/contract", createContractFixture());
+  await context.route("**/api/events**", createEventsFixture());
   await context.route("**/api/op/**", createCtlFixtures({ theme: "dark" }));
   const page = await context.newPage();
   await page.goto(prodBase + "/showcase");

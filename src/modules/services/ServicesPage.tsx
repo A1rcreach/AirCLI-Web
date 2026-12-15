@@ -17,7 +17,9 @@ import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink, useNavigation } from "../../routing";
 import { useSetSetting, useSettingValue } from "../../settings";
+import { EventStatusHint } from "../../events";
 import { NewServiceButton } from "./CreateService";
+import { useServiceEvents } from "./use-service-events";
 import { FleetSummary } from "./FleetSummary";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
@@ -37,6 +39,7 @@ export function ServicesPage({ search, selected, detail }: { search: ServiceSear
   const source = useServicesSource();
   const services = useResource((signal) => source.list(signal), [source]);
   usePoll(services.reload, LIST_POLL_MS);
+  useServiceEvents(services.reload);
   const width = useSettingValue<number>("service.list_width", WIDTH.fallback);
   const setSetting = useSetSetting();
   const single = useViewportWidth() < BREAKPOINTS.inspector;
@@ -101,6 +104,7 @@ function ServiceListPane({ services, search, selected }: { services: LiveResourc
               {title}
               {dataOf(services) ? <span className="font-mono text-sm font-normal text-fg-tertiary">{all.length}</span> : null}
             </h1>
+            <EventStatusHint />
           </div>
           <div className="flex items-center gap-1">
             <NewServiceButton />

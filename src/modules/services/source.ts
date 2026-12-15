@@ -1,5 +1,5 @@
 import type { CtlTransport } from "../../ctl";
-import type { ServiceCreateParams, ExtKubeHistoryResult, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
+import type { ServiceCreateParams, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
 import { panelOf } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
 
@@ -131,14 +131,6 @@ export interface KubeNative {
   managedBy: string;
   helm: boolean;
   labels: Readonly<Record<string, string>>;
-}
-
-/** 工作负载的一个修订（history 读，新的在前）；current 是正在用的那个 */
-export interface Revision {
-  revision: number;
-  images: readonly string[];
-  created: string;
-  current: boolean;
 }
 
 /** 运行时的探测结果（runtime.list，每次现探测）：not_installed 的运行时整类不显示 */
@@ -322,8 +314,6 @@ export interface ServicesSource {
   ext(name: string, op: string, params: Readonly<Record<string, string | boolean | number>>): Promise<void>;
   /** 扩展面板的内容：读填充它的扩展，按面板种类整理（panels.ts） */
   panel(name: string, panel: string, signal?: AbortSignal): Promise<PanelData>;
-  /** 工作负载的修订历史（service.ext.kube.history，新的在前）：回滚要从里面选一个修订号 */
-  revisions(name: string, signal?: AbortSignal): Promise<readonly Revision[]>;
   candidates(signal?: AbortSignal): Promise<readonly Candidate[]>;
   /** dry run：只预览 */
   previewAdopt(req: AdoptRequest): Promise<AdoptResult>;
@@ -368,7 +358,6 @@ const toKube = (k: WireKube): KubeNative => ({
   uid: k.uid, namespace: k.namespace, kind: k.kind, name: k.name, replicas: k.replicas, ready: k.ready, updated: k.updated, available: k.available, generation: k.generation, observedGeneration: k.observed_generation,
   images: k.images ?? [], selector: k.selector, pods: (k.pods ?? []).map(toPod), hpa: k.hpa ?? "", managedBy: k.managed_by ?? "", helm: k.helm, labels: k.labels ?? {},
 });
-const toRevision = (r: ExtKubeHistoryResult["revisions"][number]): Revision => ({ revision: r.revision, images: r.images ?? [], created: r.created, current: r.current });
 const toDocker = (d: WireDocker): DockerNative => ({
   id: d.id, name: d.name, status: d.status, health: d.health ?? "", exitCode: d.exit_code, oomKilled: d.oom_killed, restartCount: d.restart_count, restart: d.restart, image: d.image, imageId: d.image_id, startedAt: d.started_at,
   ports: (d.ports ?? []).map((p) => ({ containerPort: p.container_port, proto: p.proto, hostIp: p.host_ip, hostPort: p.host_port })),
@@ -447,7 +436,6 @@ export function createCtlServicesSource(transport: CtlTransport): ServicesSource
       if (!p || !reader) throw new Error("unknown panel " + id);
       return reader(await read<never>(p.readOp, { name }, signal));
     },
-    revisions: async (name, signal) => ((await read<ExtKubeHistoryResult>("service.ext.kube.history", { name }, signal)).revisions ?? []).map(toRevision),
     candidates: async (signal) => ((await read<{ candidates: { source: string; ref: WireRef; process?: WireProcess; summary: string; blocked?: string; observed?: string }[] | null }>("service.candidates", {}, signal)).candidates ?? []).map((c) => ({ source: c.source, ref: toRef(c.ref), process: c.process ? toProcess(c.process) : null, summary: c.summary, blocked: c.blocked ?? "", observed: c.observed ?? "" })),
     previewAdopt: (req) => adopt(req, true, ""),
     adopt: (req, preview) => adopt(req, false, preview),

@@ -111,7 +111,7 @@ describe("服务的 CTL 实现", () => {
     await source.ext("api", "service.ext.kube.scale", { replicas: 5 });
     await source.ext("api", "service.ext.kube.rollout.undo", { revision: 6 });
     expect(calls.map((c) => [c.op, c.body, c.confirm])).toEqual([["service.ext.kube.scale", { name: "api", replicas: 5 }, "click:service.ext.kube.scale"], ["service.ext.kube.rollout.undo", { name: "api", revision: 6 }, "hold:service.ext.kube.rollout.undo"]]);
-    expect(await source.revisions("api")).toEqual([{ revision: 7, images: ["r/api:2"], created: "2026-12-15T08:00:00Z", current: true }, { revision: 6, images: [], created: "0001-01-01T00:00:00Z", current: false }]);
+    expect(await source.panel("api", "kube.history")).toMatchObject({ kind: "table", rows: [["#7", "r/api:2", expect.anything(), true], ["#6", "", expect.anything(), false]] });
     const pods = await source.panel("api", "kube.pods");
     expect(pods).toMatchObject({ kind: "table", columns: [{ key: "name" }, { key: "phase" }, { key: "ready" }, { key: "restarts" }, { key: "waiting" }, { key: "node" }, { key: "ip" }, { key: "started" }] });
     expect(pods.kind === "table" && pods.rows[0]).toEqual(["api-1", "Running", true, 0, "", "n1", "10.0.0.5", new Date("2026-12-15T08:00:00Z")]);
