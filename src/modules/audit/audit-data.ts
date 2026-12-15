@@ -1,19 +1,30 @@
 import { createContext, useContext } from "react";
-import type { LiveResource } from "../../primitive/async";
-import type { AuditLimit } from "./search";
+import type { PagedResource } from "../../primitive/async";
 import type { DecisionRecord, ExecRecord } from "./source";
 
 /**
- * 列表页读到的窗口，详情子路由直接用它（同一份数据，不重复请求）。只放数据：
+ * 列表页读到的记录，详情子路由直接用它（同一份数据，不重复请求）；只有当前层的那份有值。
  * “选中行、写后重读列表”走通用的 list-detail，审计这里不再有第二套。
  */
 export interface AuditData {
-  limit: AuditLimit;
-  authz: LiveResource<readonly DecisionRecord[]>;
-  exec: LiveResource<readonly ExecRecord[]> | null;
+  layer: "authz" | "exec";
+  authz: PagedResource<DecisionRecord> | null;
+  exec: PagedResource<ExecRecord> | null;
 }
 
 export const AuditDataContext = createContext<AuditData | null>(null);
+
+export function useAuthzData(): PagedResource<DecisionRecord> {
+  const { authz } = useAuditData();
+  if (!authz) throw new Error("当前不是授权审计层");
+  return authz;
+}
+
+export function useExecData(): PagedResource<ExecRecord> {
+  const { exec } = useAuditData();
+  if (!exec) throw new Error("当前不是执行审计层");
+  return exec;
+}
 
 export function useAuditData(): AuditData {
   const v = useContext(AuditDataContext);

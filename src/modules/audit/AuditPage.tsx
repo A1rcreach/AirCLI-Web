@@ -7,175 +7,243 @@ import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
 import { Skeleton } from "../../components/base/Skeleton";
+import { CommitTextField } from "../../components/composite/CommitTextField";
 import { DataTable, type Column } from "../../components/composite/DataTable";
+import { EntryLabel } from "../../components/composite/EntryLabel";
 import { HashText } from "../../components/composite/HashText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
-import { useResource, type LiveResource } from "../../primitive/async";
+import { Time } from "../../components/composite/Time";
+import { pickColumns } from "../../components/composite/columns";
+import { useResource, usePagedResource, type LiveResource, type PagedResource } from "../../primitive/async";
+import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
+import { useSettingValue } from "../../settings";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { AuditDataContext } from "./audit-data";
+import { AuditDataContext, useAuthzData, useExecData } from "./audit-data";
 import { useAuditSource } from "./audit-source-context";
-import { EntryLabel, ResultBadge } from "./labels";
-import { filterExec, filterRequests, pairRequests, parseAuditKey, requestResult, type AuditRequest, type Entry, type RequestResult } from "./model";
-import { AUDIT_LIMITS, hasFilter, type AuditSearch } from "./search";
-import type { ChainCheck, ExecRecord } from "./source";
+import { ResultBadge } from "./labels";
+import { execResult, pairRequests, parseAuditKey, requestResult, type AuditRequest } from "./model";
+import { auditQuery } from "./query";
+import { AUDIT_LIMITS, AUDIT_RANGES, AUDIT_RESULTS, hasFilter, type AuditRange, type AuditResultFilter, type AuditSearch } from "./search";
+import type { AuditQuery, ChainCheck, ExecRecord } from "./source";
 
-const ENTRIES: readonly Entry[] = ["web", "plugin", "cli", "cli-remote", "oidc", "system", "other"];
-const RESULTS: readonly RequestResult[] = ["ok", "denied", "failed", "dry-run", "pending"];
 const ALL = "all";
+const DEFAULT_RANGES = ["1h", "24h", "7d", "30d"] as const;
+const DEFAULT_COLUMNS: readonly string[] = ["time", "account", "entry", "op", "target", "result", "request_id"];
 
 /**
  * /audit：两层审计（授权 / 执行）的日志表、过滤、哈希链校验；条目详情是子路由（detail），渲染进详情面板。
- * 后端只给“最近 N 条”，所以窗口大小也在地址里（?limit），过滤全部在本页做。
+ * 过滤和翻页都在服务端（audit.authz.list / audit.exec.list）：条件在地址里，换条件从第一页重读，“加载更多”按游标读下一页。
  */
 export function AuditPage({ search, detail }: { search: AuditSearch; detail: ReactNode }) {
-  const { t, format } = useI18n();
+  const { t } = useI18n();
   const source = useAuditSource();
   const { navigate } = useNavigation();
   const layer = search.layer ?? "authz";
-  const limit = search.limit ?? 500;
-  const authz = useResource((signal) => source.authz(limit, signal), [source, limit]);
-  const execRes = useResource((signal) => (layer === "exec" ? source.exec(limit, signal) : Promise.resolve([] as readonly ExecRecord[])), [source, limit, layer]);
+  const rangeSetting = String(useSettingValue("audit.default_range", "24h"));
+  const defaultRange = DEFAULT_RANGES.find((r) => r === rangeSetting) ?? "24h";
+  const zone = String(useSettingValue("ui.time_zone", "local")) === "UTC" ? "UTC" : "local";
+  // 起算时刻在开始读第一页时定下来、翻页期间不动（游标只对同一组条件有效）；刷新时重定
+  const [anchor, setAnchor] = useState(() => Math.floor(Date.now() / 1000));
+  const [tick, setTick] = useState(0);
+  const query = useMemo(
+    () => auditQuery(search, { now: anchor, defaultRange, zone }),
+    [search, anchor, defaultRange, zone],
+  );
+  const queryKey = JSON.stringify(query);
   const chain = useResource((signal) => source.verify(layer, signal), [source, layer]);
-  const exec = layer === "exec" ? execRes : null;
   // 详情子路由挂载时登记选中项，表格据此高亮
   const [selectedKey, setSelected] = useState<string | null>(null);
-  const selected = parseAuditKey(selectedKey);
 
   const setSearch = useCallback((patch: Partial<AuditSearch>) => void navigate({ to: "/audit", search: { ...search, ...patch }, replace: true }), [navigate, search]);
-  const openDetail = (l: "authz" | "exec", seq: number) => void navigate({ to: "/audit/$layer/$seq", params: { layer: l, seq: String(seq) }, search: { ...search } });
-
-  const requests = useMemo(() => (authz.status === "ready" ? pairRequests(authz.data) : []), [authz]);
-  const users = useMemo(() => {
-    const names = new Set<string>();
-    if (authz.status === "ready") authz.data.forEach((r) => names.add(r.user));
-    if (exec?.status === "ready") exec.data.forEach((r) => names.add(r.user));
-    return [...names].filter(Boolean).sort();
-  }, [authz, exec]);
-
   const refresh = () => {
-    authz.reload();
-    execRes.reload();
+    setAnchor(Math.floor(Date.now() / 1000));
+    setTick((n) => n + 1);
     chain.reload();
   };
 
   const title = t("module.audit");
-  const time = (ts: number) => <span className="whitespace-nowrap font-mono text-xs text-fg-secondary">{format.dateTime(ts, { seconds: true })}</span>;
-  const authzColumns: Column<AuditRequest>[] = [
-    { key: "time", header: t("audit.col.time"), cell: (r) => time(r.head.ts), className: "w-44" },
-    { key: "user", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.head.user || "—"}</span> },
+  const body = { search, selected: parseAuditKey(selectedKey) };
+  const Data = layer === "authz" ? AuthzData : ExecData;
+  return (
+    <ListDetailContext.Provider value={{ reload: refresh, setSelected }}>
+      <Data query={query} queryKey={queryKey} tick={tick}>
+      <PageScaffold
+        title={title}
+        description={t("module.audit.desc")}
+        eyebrow={t("nav.group.security")}
+        regionLabel={title}
+        actions={
+          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
+            {t("common.refresh")}
+          </Button>
+        }
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <TabLinks
+            label={t("module.audit")}
+            tabs={[
+              { key: "authz", label: t("audit.layer.authz"), to: "/audit", search: { ...search, layer: undefined }, current: layer === "authz" },
+              { key: "exec", label: t("audit.layer.exec"), to: "/audit", search: { ...search, layer: "exec", result: search.result === "dry-run" ? undefined : search.result }, current: layer === "exec" },
+            ]}
+          />
+          <ChainStatus chain={chain} onVerify={chain.reload} />
+        </div>
+        <p className="mb-4 text-sm text-fg-tertiary">{t(layer === "exec" ? "audit.layer.exec.desc" : "audit.layer.authz.desc")}</p>
+
+        <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 inspector:grid-cols-5 [&>*]:min-w-0">
+          <CommitTextField label={t("audit.filter.user")} value={search.user ?? ""} onCommit={(v) => setSearch({ user: v || undefined })} placeholder="zhu" />
+          <Select
+            label={t("audit.filter.result")}
+            value={search.result ?? ALL}
+            onValueChange={(v) => setSearch({ result: v === ALL ? undefined : (v as AuditResultFilter) })}
+            options={[{ value: ALL, label: t("audit.filter.all") }, ...AUDIT_RESULTS.filter((r) => layer === "authz" || r !== "dry-run").map((r) => ({ value: r, label: t(("audit.result." + r) as "audit.result.ok") }))]}
+          />
+          <CommitTextField label={t("audit.filter.op")} mono value={search.op ?? ""} onCommit={(v) => setSearch({ op: v || undefined })} placeholder="service." description={t("audit.filter.opHint")} />
+          <Select
+            label={t("audit.filter.range")}
+            value={search.range ?? defaultRange}
+            disabled={Boolean(search.from || search.to)}
+            onValueChange={(v) => setSearch({ range: v as AuditRange })}
+            options={AUDIT_RANGES.map((r) => ({ value: r, label: t(("audit.range." + r) as "audit.range.24h") }))}
+          />
+          <Select label={t("audit.filter.limit")} value={String(search.limit ?? 100)} onValueChange={(v) => setSearch({ limit: Number(v) as AuditSearch["limit"] })} options={AUDIT_LIMITS.map((n) => ({ value: String(n), label: t("audit.filter.limitValue", { n }) }))} />
+          <TextField label={t("audit.filter.from")} type="date" value={search.from ?? ""} onChange={(e) => setSearch({ from: e.target.value || undefined })} />
+          <TextField label={t("audit.filter.to")} type="date" value={search.to ?? ""} onChange={(e) => setSearch({ to: e.target.value || undefined })} />
+        </div>
+        <div className="mb-3 flex min-h-7 flex-wrap items-center gap-3">
+          {hasFilter(search) ? (
+            <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/audit", search: { layer: search.layer, limit: search.limit }, replace: true })}>
+              {t("audit.filter.clear")}
+            </Button>
+          ) : null}
+        </div>
+
+        {layer === "authz" ? <AuthzBody {...body} /> : <ExecBody {...body} />}
+      </PageScaffold>
+      {detail}
+      </Data>
+    </ListDetailContext.Provider>
+  );
+}
+
+interface DataProps {
+  query: AuditQuery;
+  queryKey: string;
+  tick: number;
+  children: ReactNode;
+}
+
+interface BodyProps {
+  search: AuditSearch;
+  selected: { layer: "authz" | "exec"; seq: number } | null;
+}
+
+/** 当前层的记录在页面层读：表格和详情面板（子路由）共用这一份 */
+function AuthzData({ query, queryKey, tick, children }: DataProps) {
+  const source = useAuditSource();
+  const records = usePagedResource((cursor, signal) => source.authz(query, cursor, signal), [source, queryKey, tick]);
+  return <AuditDataContext.Provider value={{ layer: "authz", authz: records, exec: null }}>{children}</AuditDataContext.Provider>;
+}
+
+function ExecData({ query, queryKey, tick, children }: DataProps) {
+  const source = useAuditSource();
+  const records = usePagedResource((cursor, signal) => source.exec(query, cursor, signal), [source, queryKey, tick]);
+  return <AuditDataContext.Provider value={{ layer: "exec", authz: null, exec: records }}>{children}</AuditDataContext.Provider>;
+}
+
+function AuthzBody({ search, selected }: BodyProps) {
+  const { t } = useI18n();
+  const { navigate } = useNavigation();
+  const now = useNow();
+  const columnIds = useSettingValue<readonly string[]>("audit.columns", DEFAULT_COLUMNS);
+  const records = useAuthzData();
+  const requests = useMemo(() => (records.status === "ready" ? pairRequests(records.data) : []), [records]);
+  const all: Column<AuditRequest>[] = [
+    { key: "time", header: t("audit.col.time"), cell: (r) => <Time ts={r.head.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
+    { key: "account", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.head.user || "—"}</span> },
     { key: "entry", header: t("audit.col.entry"), cell: (r) => <EntryLabel via={r.head.via} /> },
     { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.head.op}</span> },
     { key: "result", header: t("audit.col.result"), cell: (r) => <ResultBadge result={requestResult(r)} /> },
-    { key: "request", header: t("audit.col.request"), cell: (r) => <HashText value={r.head.requestId} size={10} />, className: "w-32" },
+    { key: "request_id", header: t("audit.col.request"), cell: (r) => <HashText value={r.head.requestId} size={10} />, className: "w-32" },
   ];
-  const execColumns: Column<ExecRecord>[] = [
-    { key: "seq", header: t("audit.col.seq"), cell: (r) => <span className="font-mono text-xs text-fg-tertiary">#{r.seq}</span>, className: "w-16" },
-    { key: "time", header: t("audit.col.time"), cell: (r) => time(r.ts), className: "w-44" },
-    { key: "user", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.user || "—"}</span> },
-    { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.op}</span> },
-    { key: "result", header: t("audit.col.result"), cell: (r) => <ResultBadge result={r.decision === "deny" ? "denied" : r.outcome === "ok" ? "ok" : r.outcome ? "failed" : "pending"} /> },
-    { key: "process", header: t("audit.col.process"), cell: (r) => <span className="font-mono text-xs text-fg-tertiary">{"uid " + r.uid + " · pid " + r.pid}</span> },
-    { key: "opId", header: t("audit.col.opId"), cell: (r) => <HashText value={r.opId} size={10} />, className: "w-32" },
-  ];
-
   return (
-    <ListDetailContext.Provider value={{ reload: refresh, setSelected }}>
-      <AuditDataContext.Provider value={{ limit, authz, exec }}>
-        <PageScaffold
-          title={title}
-          description={t("module.audit.desc")}
-          eyebrow={t("nav.group.security")}
-          regionLabel={title}
-          actions={
-            <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
-              {t("common.refresh")}
-            </Button>
-          }
-        >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <TabLinks
-              label={t("module.audit")}
-              tabs={[
-                { key: "authz", label: t("audit.layer.authz"), to: "/audit", search: { ...search, layer: undefined }, current: layer === "authz" },
-                { key: "exec", label: t("audit.layer.exec"), to: "/audit", search: { ...search, layer: "exec", entry: undefined }, current: layer === "exec" },
-              ]}
+    <>
+      <ResourceView resource={records}>
+        {(rows) => (
+          <>
+            <p className="mb-2 font-mono text-xs text-fg-tertiary">{t("audit.summary.authz", { n: rows.length, requests: requests.length })}</p>
+            <DataTable
+              label={t("audit.layer.authz")}
+              columns={pickColumns(columnIds, all)}
+              rows={requests}
+              rowKey={(r) => r.key}
+              selectedKey={selected && selected.layer === "authz" ? requests.find((r) => r.intent?.seq === selected.seq || r.result?.seq === selected.seq)?.key : null}
+              onSelect={(r) => void navigate({ to: "/audit/$layer/$seq", params: { layer: "authz", seq: String(r.head.seq) }, search: { ...search } })}
+              rowTone={(r) => (requestResult(r) === "denied" ? "danger" : undefined)}
+              empty={hasFilter(search) ? t("audit.emptyFiltered") : t("audit.empty")}
             />
-            <ChainStatus chain={chain} onVerify={chain.reload} />
-          </div>
-          <p className="mb-4 text-sm text-fg-tertiary">{t(layer === "exec" ? "audit.layer.exec.desc" : "audit.layer.authz.desc")}</p>
+            <MoreFooter records={records} />
+          </>
+        )}
+      </ResourceView>
+    </>
+  );
+}
 
-          <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 inspector:grid-cols-5 [&>*]:min-w-0">
-            <Select label={t("audit.filter.user")} value={search.user ?? ALL} onValueChange={(v) => setSearch({ user: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...users.map((u) => ({ value: u, label: u }))]} />
-            {layer === "authz" ? (
-              <Select label={t("audit.filter.entry")} value={search.entry ?? ALL} onValueChange={(v) => setSearch({ entry: v === ALL ? undefined : (v as Entry) })} options={[{ value: ALL, label: t("audit.filter.all") }, ...ENTRIES.map((e) => ({ value: e, label: t(("audit.entry." + e) as "audit.entry.web") }))]} />
-            ) : null}
-            <Select label={t("audit.filter.result")} value={search.result ?? ALL} onValueChange={(v) => setSearch({ result: v === ALL ? undefined : (v as RequestResult) })} options={[{ value: ALL, label: t("audit.filter.all") }, ...RESULTS.filter((r) => layer === "authz" || r === "ok" || r === "denied" || r === "failed").map((r) => ({ value: r, label: t(("audit.result." + r) as "audit.result.ok") }))]} />
-            <TextField label={t("audit.filter.op")} mono value={search.op ?? ""} onChange={(e) => setSearch({ op: e.target.value || undefined })} placeholder="service." />
-            <Select label={t("audit.filter.limit")} value={String(limit)} onValueChange={(v) => setSearch({ limit: Number(v) as AuditSearch["limit"] })} options={AUDIT_LIMITS.map((n) => ({ value: String(n), label: t("audit.filter.limitValue", { n }) }))} />
-            <div className="col-span-2 inspector:col-span-3">
-              <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("audit.filter.qPlaceholder")} />
-            </div>
-            <TextField label={t("audit.filter.from")} type="date" value={search.from ?? ""} onChange={(e) => setSearch({ from: e.target.value || undefined })} />
-            <TextField label={t("audit.filter.to")} type="date" value={search.to ?? ""} onChange={(e) => setSearch({ to: e.target.value || undefined })} />
-          </div>
-          <div className="mb-3 flex min-h-7 flex-wrap items-center gap-3">
-            {search.request ? <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-xs text-accent-fg">{t("audit.filter.request", { id: search.request })}</span> : null}
-            {hasFilter(search) ? (
-              <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/audit", search: { layer: search.layer, limit: search.limit }, replace: true })}>
-                {t("audit.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
+function ExecBody({ search, selected }: BodyProps) {
+  const { t } = useI18n();
+  const { navigate } = useNavigation();
+  const now = useNow();
+  const columnIds = useSettingValue<readonly string[]>("audit.columns", DEFAULT_COLUMNS);
+  const records = useExecData();
+  const seq: Column<ExecRecord> = { key: "seq", header: t("audit.col.seq"), cell: (r) => <span className="font-mono text-xs text-fg-tertiary">#{r.seq}</span>, className: "w-16" };
+  const all: Column<ExecRecord>[] = [
+    { key: "time", header: t("audit.col.time"), cell: (r) => <Time ts={r.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
+    { key: "account", header: t("audit.col.user"), cell: (r) => <span className="font-medium text-fg">{r.user || "—"}</span> },
+    { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.op}</span> },
+    { key: "result", header: t("audit.col.result"), cell: (r) => <ResultBadge result={execResult(r)} /> },
+    { key: "request_id", header: t("audit.col.request"), cell: (r) => <HashText value={r.requestId} size={10} />, className: "w-32" },
+  ];
+  return (
+    <>
+      <ResourceView resource={records}>
+        {(rows) => (
+          <>
+            <p className="mb-2 font-mono text-xs text-fg-tertiary">{t("audit.summary.exec", { n: rows.length })}</p>
+            <DataTable
+              label={t("audit.layer.exec")}
+              columns={[seq, ...pickColumns(columnIds, all)]}
+              rows={rows}
+              rowKey={(r) => String(r.seq)}
+              selectedKey={selected && selected.layer === "exec" ? String(selected.seq) : null}
+              onSelect={(r) => void navigate({ to: "/audit/$layer/$seq", params: { layer: "exec", seq: String(r.seq) }, search: { ...search } })}
+              rowTone={(r) => (r.decision === "deny" ? "danger" : undefined)}
+              empty={hasFilter(search) ? t("audit.emptyFiltered") : t("audit.empty")}
+            />
+            <MoreFooter records={records} />
+          </>
+        )}
+      </ResourceView>
+    </>
+  );
+}
 
-          {layer === "authz" ? (
-            <ResourceView resource={authz}>
-              {(records) => {
-                const rows = filterRequests(requests, search);
-                return (
-                  <>
-                    <p className="mb-2 font-mono text-xs text-fg-tertiary">{t("audit.summary", { shown: rows.length, total: requests.length, limit })}</p>
-                    <DataTable
-                      label={t("audit.layer.authz")}
-                      columns={authzColumns}
-                      rows={rows}
-                      rowKey={(r) => r.key}
-                      selectedKey={selected && selected.layer === "authz" ? requests.find((r) => r.intent?.seq === selected.seq || r.result?.seq === selected.seq)?.key : null}
-                      onSelect={(r) => openDetail("authz", r.head.seq)}
-                      rowTone={(r) => (requestResult(r) === "denied" ? "danger" : undefined)}
-                      empty={records.length === 0 ? t("audit.empty") : t("audit.emptyFiltered")}
-                    />
-                  </>
-                );
-              }}
-            </ResourceView>
-          ) : (
-            <ResourceView resource={execRes}>
-              {(records) => {
-                const rows = filterExec(records, search);
-                return (
-                  <>
-                    <p className="mb-2 font-mono text-xs text-fg-tertiary">{t("audit.summary", { shown: rows.length, total: records.length, limit })}</p>
-                    <DataTable
-                      label={t("audit.layer.exec")}
-                      columns={execColumns}
-                      rows={rows}
-                      rowKey={(r) => String(r.seq)}
-                      selectedKey={selected && selected.layer === "exec" ? String(selected.seq) : null}
-                      onSelect={(r) => openDetail("exec", r.seq)}
-                      rowTone={(r) => (r.decision === "deny" ? "danger" : undefined)}
-                      empty={records.length === 0 ? t("audit.empty") : t("audit.emptyFiltered")}
-                    />
-                  </>
-                );
-              }}
-            </ResourceView>
-          )}
-        </PageScaffold>
-        {detail}
-      </AuditDataContext.Provider>
-    </ListDetailContext.Provider>
+/** 表格下面：还有下一页就给“加载更多”，读失败给提示（已读到的页保留，再点重试），到头了说一声 */
+function MoreFooter<T>({ records }: { records: PagedResource<T> }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-3 flex items-center justify-center gap-3 text-xs text-fg-tertiary">
+      {records.moreError !== undefined ? <span role="alert" className="text-state-danger">{t("audit.more.failed")}</span> : null}
+      {records.hasMore ? (
+        <Button size="sm" disabled={records.loadingMore} onClick={records.loadMore}>
+          {records.loadingMore ? t("audit.more.loading") : t("audit.more")}
+        </Button>
+      ) : (
+        <span>{t("audit.end")}</span>
+      )}
+    </div>
   );
 }
 

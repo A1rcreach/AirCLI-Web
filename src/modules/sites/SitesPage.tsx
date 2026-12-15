@@ -91,7 +91,7 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
                 <p className="text-xs text-fg-tertiary">{t("sites.applyHint")}</p>
               </div>
               <div className="w-64">
-                <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setQuery(e.target.value)} placeholder={t("sites.filter.placeholder")} />
+                <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setQuery(e.target.value)} placeholder={t("sites.filter.placeholder")} />
               </div>
             </div>
             <ResourceView resource={sites}>

@@ -71,7 +71,7 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
                 <pre className="max-h-56 overflow-auto rounded-md bg-inset p-3 font-mono text-2xs leading-4 text-fg-secondary">{c.chain}</pre>
               </section>
             ) : null}
-            <AppLink to="/audit" search={{ q: name }} className="text-sm text-accent-fg hover:underline">
+            <AppLink to="/audit" search={{ op: "cert." }} className="text-sm text-accent-fg hover:underline">
               {t("cert.auditLink")}
             </AppLink>
             <div className="border-t border-line-subtle pt-4">

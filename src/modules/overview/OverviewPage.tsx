@@ -236,7 +236,7 @@ function RecentAudit() {
   const { t, format } = useI18n();
   const source = useAuditSource();
   const now = useNow();
-  const records = useResource((signal) => source.authz(100, signal), [source]);
+  const records = useResource((signal) => source.authz({ limit: 100 }, null, signal).then((page) => page.items), [source]);
   return (
     <Loaded resource={records}>
       {(all) => {
@@ -246,7 +246,7 @@ function RecentAudit() {
           <ol className="flex flex-col divide-y divide-line-subtle">
             {rows.map((r) => (
               <li key={r.key}>
-                <AppLink to="/audit/$layer/$seq" params={{ layer: "authz", seq: String(r.head.seq) }} className="flex items-center gap-3 rounded-sm px-1 py-2 hover:bg-hover">
+                <AppLink to="/audit/$layer/$seq" params={{ layer: "authz", seq: String(r.head.seq) }} search={{ range: "all" }} className="flex items-center gap-3 rounded-sm px-1 py-2 hover:bg-hover">
                   <span className="w-20 shrink-0 text-xs text-fg-tertiary">{format.relative(r.head.ts, now)}</span>
                   <span className="w-20 shrink-0 truncate text-sm text-fg">{r.head.user || "—"}</span>
                   <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-secondary">{r.head.op}</span>

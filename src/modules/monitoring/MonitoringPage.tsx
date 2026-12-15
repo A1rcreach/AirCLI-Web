@@ -78,7 +78,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
             <Select label={t("monitor.filter.state")} value={search.state ?? "open"} onValueChange={(v) => setSearch({ state: v === "all" ? "all" : undefined })} options={[{ value: "open", label: t("monitor.state.open") }, { value: "all", label: t("monitor.state.all") }]} />
             <Select label={t("monitor.filter.severity")} value={search.severity ?? ALL} onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : (v as MonitorSearch["severity"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "warn", label: t("monitor.severity.warn") }, { value: "info", label: t("monitor.severity.info") }]} />
             <Select label={t("monitor.filter.kind")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...FINDING_KINDS.map((k) => ({ value: k, label: t(("monitor.kind." + k) as "monitor.kind.unregistered") }))]} />
-            <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("monitor.filter.qPlaceholder")} />
+            <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("monitor.filter.qPlaceholder")} />
           </div>
           <ResourceView resource={findings}>{(all) => <FindingsTable rows={filterFindings(all, search)} total={all.length} />}</ResourceView>
         </>
@@ -89,7 +89,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
               <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 [&>*]:min-w-0">
                 <Select label={t("monitor.filter.category")} value={search.category ?? "registered"} onValueChange={(v) => setSearch({ category: v === "registered" ? undefined : (v as MonitorSearch["category"]) })} options={ITEM_CATEGORIES.map((c) => ({ value: c, label: t(("monitor.category." + c) as "monitor.category.registered") + " · " + data.items[c].length }))} />
                 <div className="col-span-1 compact:col-span-3">
-                  <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("monitor.filter.itemsPlaceholder")} />
+                  <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("monitor.filter.itemsPlaceholder")} />
                 </div>
               </div>
               <p className="mb-3 text-sm text-fg-tertiary">{t(("monitor.category." + (search.category ?? "registered") + ".desc") as "monitor.category.registered.desc")}</p>

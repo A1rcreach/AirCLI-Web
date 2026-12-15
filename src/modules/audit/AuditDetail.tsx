@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, Link2, Link2Off, Scale } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
@@ -12,12 +12,17 @@ import { ExplainCard } from "../../access";
 import { useListDetail } from "../../components/composite/list-detail";
 import { AppLink, useNavigation } from "../../routing";
 import { useAuditData } from "./audit-data";
-import { EntryLabel, ResultBadge } from "./labels";
-import { auditKey, chainLinks, pairRequests, requestResult } from "./model";
+import { EntryLabel } from "../../components/composite/EntryLabel";
+import type { PagedResource } from "../../primitive/async";
+import { ResultBadge } from "./labels";
+import { auditKey, chainLinks, execResult, pairRequests, requestResult } from "./model";
 import type { AuditSearch } from "./search";
 import type { DecisionRecord, ExecRecord } from "./source";
 
-/** /audit/$layer/$seq：审计条目详情，放进详情面板。数据来自列表页读到的窗口。 */
+/**
+ * /audit/$layer/$seq：审计条目详情，放进详情面板。数据来自列表页读到的记录；这一条还没读到时接着往后翻页，
+ * 直到读到它、翻到比它更旧的记录（说明当前过滤条件下没有它）或翻完。
+ */
 export function AuditDetail({ layer, seq, search }: { layer: "authz" | "exec"; seq: number; search: AuditSearch }) {
   const { t } = useI18n();
   const data = useAuditData();
@@ -25,28 +30,31 @@ export function AuditDetail({ layer, seq, search }: { layer: "authz" | "exec"; s
   useListDetail(auditKey(layer, seq));
   const close = useCallback(() => void navigate({ to: "/audit", search: { ...search } }), [navigate, search]);
   const title = t("audit.detail.title", { layer: t(layer === "exec" ? "audit.layer.exec" : "audit.layer.authz"), seq });
-  const missing = <p className="text-sm text-fg-tertiary">{t("audit.detail.missing", { seq, limit: data.limit })}</p>;
   return (
     <InspectorContent title={title} onClose={close}>
-      {layer === "exec" ? (
-        data.exec ? (
-          <ResourceView resource={data.exec}>
-            {(records) => {
-              const r = records.find((x) => x.seq === seq);
-              return r ? <ExecDetail record={r} records={records} search={search} /> : missing;
-            }}
-          </ResourceView>
-        ) : null
-      ) : (
-        <ResourceView resource={data.authz}>
-          {(records) => {
-            const r = records.find((x) => x.seq === seq);
-            return r ? <AuthzDetail record={r} records={records} search={search} /> : missing;
-          }}
-        </ResourceView>
-      )}
+      {layer === "exec" && data.exec ? (
+        <ResourceView resource={data.exec}>{(rows) => <Entry layer="exec" seq={seq} rows={rows} paged={data.exec as PagedResource<ExecRecord>} search={search} />}</ResourceView>
+      ) : layer === "authz" && data.authz ? (
+        <ResourceView resource={data.authz}>{(rows) => <Entry layer="authz" seq={seq} rows={rows} paged={data.authz as PagedResource<DecisionRecord>} search={search} />}</ResourceView>
+      ) : null}
     </InspectorContent>
   );
+}
+
+type Paging = Pick<PagedResource<unknown>, "hasMore" | "loadingMore" | "moreError" | "loadMore">;
+
+function Entry({ layer, seq, rows, paged, search }: { layer: "authz" | "exec"; seq: number; rows: readonly (DecisionRecord | ExecRecord)[]; paged: Paging; search: AuditSearch }) {
+  const { t } = useI18n();
+  const found = rows.find((x) => x.seq === seq);
+  const oldest = rows.reduce<number>((m, x) => Math.min(m, x.seq), Infinity);
+  const chase = !found && oldest > seq && paged.hasMore && !paged.loadingMore && paged.moreError === undefined;
+  const { loadMore } = paged;
+  useEffect(() => {
+    if (chase) loadMore();
+  }, [chase, loadMore, rows.length]);
+  if (found) return layer === "exec" ? <ExecDetail record={found as ExecRecord} records={rows as readonly ExecRecord[]} /> : <AuthzDetail record={found as DecisionRecord} records={rows as readonly DecisionRecord[]} search={search} />;
+  if (chase || paged.loadingMore) return <p className="text-sm text-fg-tertiary">{t("common.loading")}</p>;
+  return <p className="text-sm text-fg-tertiary">{t("audit.detail.missing", { seq, n: rows.length })}</p>;
 }
 
 function AuthzDetail({ record, records, search }: { record: DecisionRecord; records: readonly DecisionRecord[]; search: AuditSearch }) {
@@ -73,7 +81,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
 
       <Fields
         items={[
-          [t("audit.col.request"), record.requestId ? <AppLink to="/audit" search={{ request: record.requestId, limit: search.limit }} className="font-mono text-xs text-accent-fg hover:underline">{record.requestId}</AppLink> : null],
+          [t("audit.col.request"), record.requestId ? <span className="font-mono text-xs">{record.requestId}</span> : null],
           [t("audit.detail.decision"), intent?.decision, { mono: true }],
           [t("audit.detail.rule"), intent?.rule, { mono: true }],
           [t("audit.detail.reason"), intent ? [intent.reason, intent.reasonCode && "(" + intent.reasonCode + ")"].filter(Boolean).join(" ") : null],
@@ -81,7 +89,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
           [t("audit.detail.revision"), intent?.authzRevision ? String(intent.authzRevision) : null, { mono: true }],
           [t("audit.detail.outcome"), result?.outcome, { mono: true }],
           [t("audit.detail.code"), result?.code, { mono: true }],
-          [t("audit.detail.exec"), result?.execSeq ? <AppLink to="/audit/$layer/$seq" params={{ layer: "exec", seq: String(result.execSeq) }} search={{ layer: "exec", limit: search.limit }} className="text-accent-fg hover:underline">{t("audit.detail.execLink", { seq: result.execSeq })}</AppLink> : null],
+          [t("audit.detail.exec"), result?.execSeq ? <AppLink to="/audit/$layer/$seq" params={{ layer: "exec", seq: String(result.execSeq) }} search={{ layer: "exec", range: "all" }} className="text-accent-fg hover:underline">{t("audit.detail.execLink", { seq: result.execSeq })}</AppLink> : null],
           [t("audit.detail.requestSha"), <HashText key="sha" value={record.requestSha} size={16} />],
         ]}
       />
@@ -132,14 +140,14 @@ function Phases({ intent, result, current, search }: { intent?: DecisionRecord; 
   );
 }
 
-function ExecDetail({ record, records, search }: { record: ExecRecord; records: readonly ExecRecord[]; search: AuditSearch }) {
+function ExecDetail({ record, records }: { record: ExecRecord; records: readonly ExecRecord[] }) {
   const { t, format } = useI18n();
   return (
     <>
       <header className="flex flex-col gap-2">
         <p className="font-mono text-base text-fg">{record.op}</p>
         <div className="flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
-          <ResultBadge result={record.decision === "deny" ? "denied" : record.outcome === "ok" ? "ok" : record.outcome ? "failed" : "pending"} />
+          <ResultBadge result={execResult(record)} />
           <span className="font-mono">{format.dateTime(record.ts, { seconds: true })}</span>
           <span>·</span>
           <span className="text-fg-secondary">{record.user || "—"}</span>
@@ -159,11 +167,6 @@ function ExecDetail({ record, records, search }: { record: ExecRecord; records: 
           [t("audit.detail.requestSha"), <HashText key="sha" value={record.requestSha} size={16} />],
         ]}
       />
-      {record.requestId ? (
-        <AppLink to="/audit" search={{ request: record.requestId, limit: search.limit }} className="text-sm text-accent-fg hover:underline">
-          {t("audit.detail.authzLink")}
-        </AppLink>
-      ) : null}
       <Chain record={record} records={records} />
     </>
   );

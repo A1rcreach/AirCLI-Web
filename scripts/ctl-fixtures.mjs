@@ -32,6 +32,18 @@ const MINOR = [
   ["plugin.allow_inspector", "system", "bool", true, "plugins", {}],
   ["plugin.rules", "system", "list", [], "plugins", { pattern: "(allow|block) (signer:[A-Za-z0-9:_-]{1,128}|[a-z0-9][a-z0-9._-]{0,63}(@[A-Za-z0-9._+-]{1,64})?)", max_items: 200 }],
 ];
+// 列配置：取值是列 id，文案按取值下发
+const COLUMNS = [
+  ["audit.columns", "审计表的列", "Audit columns", { time: ["时间", "Time"], account: ["账号", "Account"], entry: ["入口", "Entry"], op: ["操作", "Operation"], target: ["对象", "Target"], result: ["结果", "Result"], request_id: ["请求 ID", "Request ID"] }],
+];
+CATALOG.categories.lists = { "zh-CN": "列表", en: "Lists" };
+CATALOG.items.push(
+  ...COLUMNS.map(([key, zh, en, labels], i) => {
+    const ids = Object.keys(labels);
+    return { key, scope: "user", kind: "list", default: ids, values: ids, max_items: ids.length, category: "lists", order: 50 + i, security: false, lockable: false, floor: false, public: false, text: text(zh, en, { zh: Object.fromEntries(ids.map((id) => [id, labels[id][0]])), en: Object.fromEntries(ids.map((id) => [id, labels[id][1]])) }) };
+  }),
+  { key: "audit.default_range", scope: "user", kind: "enum", default: "24h", values: ["1h", "24h", "7d", "30d"], category: "lists", order: 60, security: false, lockable: false, floor: false, public: false, text: text("审计默认范围", "Audit default range", { zh: { "1h": "最近 1 小时", "24h": "最近 24 小时", "7d": "最近 7 天", "30d": "最近 30 天" }, en: { "1h": "Last hour", "24h": "Last 24 hours", "7d": "Last 7 days", "30d": "Last 30 days" } }) },
+);
 CATALOG.items.push(...MINOR.map(([key, scope, kind, def, category, range], i) => ({ key, scope, kind, default: def, ...range, category, order: 100 + i, security: false, lockable: false, floor: false, public: false, text: text(key, key) })));
 
 // 审计夹具：确定性生成的决定链（意图 + 结果按请求配对，哈希首尾相接），以及执行审计
@@ -72,6 +84,26 @@ const AUDIT = (() => {
   }
   return { authz, exec };
 })();
+
+// 服务端的审计查询：新的在前；subject 精确，op 以“.”结尾按前缀否则精确，outcome 匹配 decision 或 outcome，since <= ts < until；游标是上一页最后一条的序号
+function auditPage(all, p) {
+  const before = p.cursor ? Number(p.cursor) : Infinity;
+  const hits = [...all]
+    .reverse()
+    .filter(
+      (r) =>
+        r.seq < before &&
+        (!p.kind || r.phase === p.kind) &&
+        (!p.subject || r.user === p.subject) &&
+        (!p.op || (p.op.endsWith(".") ? r.op.startsWith(p.op) : r.op === p.op)) &&
+        (!p.outcome || r.decision === p.outcome || r.outcome === p.outcome) &&
+        (!p.since || r.ts >= p.since) &&
+        (!p.until || r.ts < p.until),
+    );
+  const limit = p.limit || 100;
+  const records = hits.slice(0, limit);
+  return { records, ...(hits.length > limit ? { next_cursor: String(records.at(-1).seq) } : {}) };
+}
 
 // 证书夹具：到期时间相对“现在”，各档都有
 const FP = (s) => Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(s.charCodeAt(i % s.length) * 11 + i * 3) % 16]).join("");
@@ -229,8 +261,8 @@ export function createCtlFixtures({ theme = "dark", admin = false, gateway = "ru
       },
     }),
     "policy.explain": (p) => ({ subject: p.subject || "zhu", op: p.op, resource: p.resource, decision: { allow: false, rule: "", reason: p.op + " 属于 admin-only 类，只有 admin 角色可以执行", reason_code: "class-admin-only", scope: "", roles: ["role:member`3", "role:ops`2"], authz_revision: 42 }, trace: ["class " + p.op + " = admin-only", "subject " + (p.subject || "zhu") + " holds member`3, ops`2", "admin-only needs role admin → deny"] }),
-    "audit.authz.list": (p) => AUDIT.authz.slice(-(p.limit || 100)),
-    "audit.exec.list": (p) => AUDIT.exec.slice(-(p.limit || 100)),
+    "audit.authz.list": (p) => auditPage(AUDIT.authz, p),
+    "audit.exec.list": (p) => auditPage(AUDIT.exec, p),
     "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, message: "chain intact" }),
     "audit.exec.verify": () => ({ records: AUDIT.exec.length, ok: true, head: AUDIT.exec.at(-1).hash, message: "chain intact" }),
     "monitor.items": () => ({ ...MONITOR.items, last_scan: MONITOR.last_scan }),

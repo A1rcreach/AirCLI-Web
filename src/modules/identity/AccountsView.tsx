@@ -75,7 +75,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
                   <div className="col-span-2 compact:col-span-3">
-                    <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("identity.filter.qPlaceholder")} />
+                    <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("identity.filter.qPlaceholder")} />
                   </div>
                   <Select label={t("identity.col.roles")} value={search.role ?? ALL} onValueChange={(v) => setSearch({ role: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...roles.map((r) => ({ value: r, label: r }))]} />
                 </div>

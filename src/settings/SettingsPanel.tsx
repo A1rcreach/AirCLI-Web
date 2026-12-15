@@ -13,6 +13,7 @@ import type { SettingDesc, SettingScope, SettingValue } from "./catalog";
 import { AccessFieldset, useFieldsetReason } from "../access";
 import { controlFor, type SettingFormat, type SettingHint } from "./hints";
 import { SequenceListControl } from "./SequenceListControl";
+import { OrderedListControl } from "./OrderedListControl";
 import type { Resolved } from "./resolve";
 import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore } from "./settings-context";
 
@@ -244,6 +245,8 @@ function Control({ desc, hint, control, value, resolved, disabled, reason, label
     );
   } else if (control === "key-sequences") {
     body = <SequenceListControl value={Array.isArray(value) ? (value as string[]) : []} targets={hint?.sequences?.targets ?? []} disabled={disabled} labelId={labelId} onChange={(next) => onChange([...next])} />;
+  } else if (control === "ordered-checklist") {
+    body = <OrderedListControl value={Array.isArray(value) ? (value as string[]) : []} options={desc.values ?? []} label={label} disabled={disabled} labelId={labelId} onChange={onChange} />;
   } else if (control === "checklist") {
     const selected = new Set(Array.isArray(value) ? value : []);
     body = (

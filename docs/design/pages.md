@@ -52,7 +52,7 @@
     /identity/sessions                  （?user）
     /identity/tokens                    OIDC 客户端、签名密钥、远程 CLI 令牌（?kind=client|key|remote）
       /identity/tokens/$kind/$id
-  /audit                                （?layer=authz|exec &from &to &user &op &entry &result &q &request）
+  /audit                                （?layer=authz|exec &user &op &result &range &from &to &limit）
     /audit/$layer/$seq                  审计条目详情
   /certificates                         站点证书（?kind=acme|import &expiring=30|14|7 &q）；?view=link 链路 CA 与 CTL 链路证书
     /certificates/$name
@@ -83,7 +83,7 @@
 - 切换选中项或标签时，列表因为布局路由不重挂而保持滚动位置；标签内容区导航后回顶，后退时按历史恢复；日志区不参与自动恢复，跟随模式由日志组件自己管理。
 - 运行时设置：`/runtimes` 列出全部运行时及状态；未安装的显示官方安装文档链接，不提供安装按钮；已停止的提供“启动”（按住确认）。
 - 身份认证与授权：账号、角色、会话、令牌各是“列表 + 详情子路由”；角色版本和差异用 `?version`、`?diff`，回滚、重置的差异预览也由这两个参数驱动。
-- 审计：`/audit` 列表的全部过滤条件在搜索参数里；条目详情 `/audit/$layer/$seq` 默认进详情面板。其他页面的“查看审计”入口就是带过滤参数的 `/audit?...` 链接。
+- 审计：`/audit` 列表的全部过滤条件在搜索参数里；条目详情 `/audit/$layer/$seq` 默认进详情面板。其他页面的“查看审计”入口就是带过滤参数的 `/audit?...` 链接（站点页 `op=gateway.site.`、证书页 `op=cert.`、账号页 `user=`、角色页 `op=policy.role.`；服务端没有按对象名过滤，所以不按单个站点或证书缩小）。
 - 深链（CLI 输出、通知、审计详情都用这些 history 路径，由 `buildHref` 生成）：`/services/<名字>`、`/services/<名字>/logs?since=<unix>&instance=<实例>`、未登记容器 `/services/adopt?source=container&ref=<容器名>`、K8s 工作负载 `/services/<名字>/x/kube.pods?instance=<pod>`、审计条目 `/audit/authz/<seq>`、按请求过滤 `/audit?request=<请求 ID>`、`/runtimes/docker`、`/certificates/<名字>`、`/sites/<名字>`、`/notifications/<id>`。
 
 ## 2. 各页信息结构
@@ -102,7 +102,7 @@
   - 证书（`cert.list`）：30 天内 / 7 天内或已过期的张数、最近到期的一张；链接到 `/certificates?expiring=30`。
   - 监控（`monitor.findings`，admin）：未解决的警告与提示、最新一条警告的对象。
   - 通知：收件箱的未读数与最新一条（与顶栏铃铛同一份状态）。
-  - 最近的请求（`audit.authz.list` 最近 100 条按请求配对，显示 8 条）：时间、账号、操作、结果，点进审计详情。
+  - 最近的请求（`audit.authz.list` 读最近 100 条记录，按请求配对，显示 8 个；详情链接带 `range=all`）：时间、账号、操作、结果，点进审计详情。
 - 网关：进程相位、代次、沙箱与站点数（`gateway.status`，每 10 秒重读）；退避中写下次重试，沙箱不可用写原因，CTL 没配置网关时写明；点进 /sites。
 - 服务（等后端 S1）还没有数据源，卡片写明在等哪个批次。进入总览需要 `system.health`。
 - 快捷操作暂不做：常用操作都是服务操作，等 S1 之后和服务卡一起设计。
@@ -146,10 +146,10 @@
 
 ### 审计
 - 两层，用分段导航切换（`?layer=exec`）：授权审计（`audit.authz.list`，CTL 的决定链，意图与结果按 request_id 配成一行）与执行审计（`audit.exec.list`，守护进程实际执行的记录）。
-- 日志表：时间、账号、入口（网页 / 插件 / CLI / 远程 CLI / OIDC / 系统）、操作、结果（成功 / 拒绝 / 失败 / 预演 / 无结果）、请求 ID；被拒绝的行标红。
-- 后端只提供“最近 N 条”（`limit`），窗口大小在地址里（`?limit=100|500|2000`，默认 500）；账号、入口、结果、操作、关键词、日期范围、请求 ID 的过滤都在本页进行。服务端过滤与翻页游标后端尚未排期。
+- 日志表：时间、账号、入口（网页 / 插件 / CLI / 远程 CLI / OIDC / 系统）、操作、结果（成功 / 拒绝 / 失败 / 预演 / 无结果）、请求 ID；被拒绝的行标红。显示哪些列、什么顺序由用户设置 `audit.columns` 决定（`target` 列后端没有对象字段，不显示）。
+- 过滤和翻页都在服务端（A-1，d01e929）：地址里的账号（`subject`）、操作（`op`，以 `.` 结尾按前缀）、结果（`outcome`，决定或结果都匹配）、时间范围（`since` / `until`）原样交给 `audit.authz.list` / `audit.exec.list`，每页 `limit` 条（100 / 200 / 500，后端上限 500）；返回 `{records, next_cursor?}`，新的在前，“加载更多”带上 `next_cursor` 读下一页，游标只对同一组条件有效，所以换条件从第一页重读（`usePagedResource`）。时间范围默认取设置 `audit.default_range`（1h / 24h / 7d / 30d），也可选“全部”或自定日期。授权层一页按“记录”计，一次请求的意图与结果两条记录可能被分在相邻两页，先读到的页里它只有一段（没有结果的显示“无结果”）。没有按入口、关键词、请求 ID 的服务端过滤，所以页面也没有这些过滤。
 - 哈希链：页头显示服务端整链校验（`audit.authz.verify` / `audit.exec.verify`：条数、是否完整、断点序号、链头），可以重新校验。
-- 详情（`/audit/$layer/$seq`，进详情面板）：请求的两段（意图 → 结果，可互相跳转）、裁决、规则、理由与原因词、持有的角色版本、授权修订号、结果与错误码、对应的执行审计条目、请求摘要；哈希链上一条 → 本条 → 下一条（窗口内相邻检查）；“按当前策略重新判定”调 `policy.explain`（主体是该账号；审计记录不含资源名）。
+- 详情（`/audit/$layer/$seq`，进详情面板）：请求的两段（意图 → 结果，可互相跳转）、裁决、规则、理由与原因词、持有的角色版本、授权修订号、结果与错误码、对应的执行审计条目、请求摘要；哈希链上一条 → 本条 → 下一条（只检查已读到的相邻记录；没读到的写“上一条没有读到”）；地址里的条目不在已读页里时，详情接着翻页直到读到或翻完；“按当前策略重新判定”调 `policy.explain`（主体是该账号；审计记录不含资源名）。
 - 所有页面的“查看审计”入口都跳到这里并带上过滤条件。
 
 ### 通知

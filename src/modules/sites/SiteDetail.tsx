@@ -74,7 +74,7 @@ export function SiteDetail({ name, search }: { name: string; search: SiteSearch 
                 </ul>
               </section>
               <p className="text-xs text-fg-tertiary">{t("sites.applyHint")}</p>
-              <AppLink to="/audit" search={{ q: name }} className="text-sm text-accent-fg hover:underline">
+              <AppLink to="/audit" search={{ op: "gateway.site." }} className="text-sm text-accent-fg hover:underline">
                 {t("sites.auditLink")}
               </AppLink>
               <div className="flex gap-2 border-t border-line-subtle pt-4">

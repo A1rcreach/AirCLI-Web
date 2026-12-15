@@ -1,4 +1,5 @@
 import type { CtlTransport } from "../../ctl";
+import type { Page } from "../../primitive/async";
 
 /** 授权审计的一条记录（CTL 服务的决定链）：intent 是谁在哪个入口要做什么、裁决和依据；result 是随后的结果。 */
 export interface DecisionRecord {
@@ -54,33 +55,68 @@ export interface ChainCheck {
   message: string;
 }
 
-/** 审计数据源：后端只提供“最近 N 条”（audit.authz.list / audit.exec.list 的 limit），过滤在前端做。 */
+/** 服务端的结果过滤：匹配授权层的 decision 或结果的 outcome（deny 只出现在授权层的意图上） */
+export type AuditOutcome = "ok" | "deny" | "error" | "dry-run";
+
+/** 过滤条件，两层审计共用；游标只对产生它的这一组条件有效，换条件就从第一页重来。 */
+export interface AuditQuery {
+  /** 账号，精确匹配 */
+  user?: string;
+  /** 操作名；以“.”结尾按前缀匹配，否则精确匹配 */
+  op?: string;
+  outcome?: AuditOutcome;
+  /** Unix 秒，含 */
+  since?: number;
+  /** Unix 秒，不含 */
+  until?: number;
+  /** 每页条数（1–500） */
+  limit: number;
+}
+
+/** 审计数据源：过滤和翻页都在服务端（audit.authz.list / audit.exec.list），新的在前。 */
 export interface AuditSource {
-  authz(limit: number, signal?: AbortSignal): Promise<readonly DecisionRecord[]>;
-  exec(limit: number, signal?: AbortSignal): Promise<readonly ExecRecord[]>;
+  authz(query: AuditQuery, cursor: string | null, signal?: AbortSignal): Promise<Page<DecisionRecord>>;
+  exec(query: AuditQuery, cursor: string | null, signal?: AbortSignal): Promise<Page<ExecRecord>>;
   verify(layer: "authz" | "exec", signal?: AbortSignal): Promise<ChainCheck>;
 }
 
 interface WireDecision { seq: number; ts: number; phase: string; request_id: string; user: string; via: string; op: string; request_sha256: string; decision: string; rule: string; reason: string; reason_code: string; roles: string[] | null; authz_revision: number; outcome: string; code: string; exec_seq: number; prev_hash: string; hash: string }
 interface WireExec { seq: number; ts: number; uid: number; pid: number; user: string; op: string; request_sha256: string; decision: string; rule: string; reason: string; outcome: string; code: string; op_id: string; request_id: string; phase: string; prev_hash: string; hash: string }
+interface WireList<R> { records: R[] | null; next_cursor?: string }
 interface WireVerify { records: number; ok: boolean; bad_seq?: number; head: string; message: string }
+
+const wireQuery = (q: AuditQuery, cursor: string | null) => ({
+  ...(q.user ? { subject: q.user } : {}),
+  ...(q.op ? { op: q.op } : {}),
+  ...(q.outcome ? { outcome: q.outcome } : {}),
+  ...(q.since !== undefined ? { since: q.since } : {}),
+  ...(q.until !== undefined ? { until: q.until } : {}),
+  ...(cursor ? { cursor } : {}),
+  limit: q.limit,
+});
 
 export function createCtlAuditSource(transport: CtlTransport): AuditSource {
   return {
-    async authz(limit, signal) {
-      const { result } = await transport.call<WireDecision[] | null>("audit.authz.list", { limit }, { signal });
-      return (result ?? []).map((r) => ({
-        seq: r.seq, ts: r.ts, phase: r.phase === "result" ? "result" : "intent", requestId: r.request_id, user: r.user, via: r.via, op: r.op, requestSha: r.request_sha256,
-        decision: r.decision, rule: r.rule, reason: r.reason, reasonCode: r.reason_code, roles: r.roles ?? [], authzRevision: r.authz_revision, outcome: r.outcome, code: r.code,
-        execSeq: r.exec_seq, prevHash: r.prev_hash, hash: r.hash,
-      }));
+    async authz(query, cursor, signal) {
+      const { result } = await transport.call<WireList<WireDecision>>("audit.authz.list", wireQuery(query, cursor), { signal });
+      return {
+        items: (result.records ?? []).map((r) => ({
+          seq: r.seq, ts: r.ts, phase: r.phase === "result" ? "result" : "intent", requestId: r.request_id, user: r.user, via: r.via, op: r.op, requestSha: r.request_sha256,
+          decision: r.decision, rule: r.rule, reason: r.reason, reasonCode: r.reason_code, roles: r.roles ?? [], authzRevision: r.authz_revision, outcome: r.outcome, code: r.code,
+          execSeq: r.exec_seq, prevHash: r.prev_hash, hash: r.hash,
+        })),
+        next: result.next_cursor ?? null,
+      };
     },
-    async exec(limit, signal) {
-      const { result } = await transport.call<WireExec[] | null>("audit.exec.list", { limit }, { signal });
-      return (result ?? []).map((r) => ({
-        seq: r.seq, ts: r.ts, uid: r.uid, pid: r.pid, user: r.user, op: r.op, requestSha: r.request_sha256, decision: r.decision, rule: r.rule, reason: r.reason,
-        outcome: r.outcome, code: r.code, opId: r.op_id, requestId: r.request_id, phase: r.phase, prevHash: r.prev_hash, hash: r.hash,
-      }));
+    async exec(query, cursor, signal) {
+      const { result } = await transport.call<WireList<WireExec>>("audit.exec.list", wireQuery(query, cursor), { signal });
+      return {
+        items: (result.records ?? []).map((r) => ({
+          seq: r.seq, ts: r.ts, uid: r.uid, pid: r.pid, user: r.user, op: r.op, requestSha: r.request_sha256, decision: r.decision, rule: r.rule, reason: r.reason,
+          outcome: r.outcome, code: r.code, opId: r.op_id, requestId: r.request_id, phase: r.phase, prevHash: r.prev_hash, hash: r.hash,
+        })),
+        next: result.next_cursor ?? null,
+      };
     },
     async verify(layer, signal) {
       const { result } = await transport.call<WireVerify>(layer === "authz" ? "audit.authz.verify" : "audit.exec.verify", {}, { signal });

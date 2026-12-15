@@ -114,7 +114,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
                   {all.length ? <ExpiryTimeline certs={all} now={now} /> : null}
                   <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
                     <div className="col-span-2">
-                      <TextField label={t("audit.filter.q")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("cert.filter.qPlaceholder")} />
+                      <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("cert.filter.qPlaceholder")} />
                     </div>
                     <Select label={t("cert.col.source")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : (v as CertSearch["kind"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "acme", label: t("cert.source.acme") }, { value: "import", label: t("cert.source.import") }]} />
                     <Select label={t("cert.filter.expiring")} value={search.expiring ? String(search.expiring) : ALL} onValueChange={(v) => setSearch({ expiring: v === ALL ? undefined : (Number(v) as CertSearch["expiring"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, ...EXPIRING.map((d) => ({ value: String(d), label: t("cert.filter.within", { n: d }) }))]} />

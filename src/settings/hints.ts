@@ -1,7 +1,7 @@
 import type { SettingDesc, SettingKey } from "./catalog";
 import type { SequenceTarget } from "./SequenceListControl";
 
-export type SettingControl = "switch" | "select" | "segmented" | "slider" | "checklist" | "rules" | "key-sequences";
+export type SettingControl = "switch" | "select" | "segmented" | "slider" | "checklist" | "ordered-checklist" | "rules" | "key-sequences";
 export type SettingFormat = "milliseconds-as-seconds" | "percent" | "pixels" | "seconds";
 
 /** 前端模块登记的展示提示：纯数据，不含组件、不含文案；key 写错编译不过。 */
