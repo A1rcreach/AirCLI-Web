@@ -384,6 +384,31 @@ const DISK = {
   volumes: { count: 9, active: 7, size: 6_120_000_000, reclaimable: 820_000_000 },
   build_cache: { count: 61, active: 0, size: 2_240_000_000, reclaimable: 2_240_000_000 },
 };
+// 网络与卷的清单（runtime.docker.inventory）：users 是正在用它的容器名（卷含已停止的）；引擎自带的网络 builtin
+const NET = (id, name, extra = {}) => ({ id, name, driver: "bridge", scope: "local", internal: false, builtin: false, created_at: 0, labels: {}, options: {}, subnets: [], users: [], ...extra });
+const VOL = (name, extra = {}) => ({ name, driver: "local", scope: "local", mountpoint: "/var/lib/docker/volumes/" + name + "/_data", created_at: 0, labels: {}, options: {}, users: [], ...extra });
+const inventoryData = () => {
+  const at = Math.floor(Date.now() / 1000);
+  return {
+    images: [],
+    networks: [
+      NET("3f1c9a2b7d40", "bridge", { builtin: true, subnets: [{ subnet: "172.17.0.0/16", gateway: "172.17.0.1" }], users: ["watchtower"], created_at: at - 120 * 86400, options: { "com.docker.network.bridge.default_bridge": "true" } }),
+      NET("9b2e4d6f1a85", "host", { builtin: true, driver: "host", created_at: at - 120 * 86400 }),
+      NET("c7d1e0a93b52", "none", { builtin: true, driver: "null", created_at: at - 120 * 86400 }),
+      NET("5a8f2c1e6d93", "shop_default", { subnets: [{ subnet: "172.20.0.0/16", gateway: "172.20.0.1" }], users: ["shop-db-1", "shop-web-1", "shop-worker-1"], created_at: at - 9 * 86400, labels: { "com.docker.compose.project": "shop", "com.docker.compose.network": "default" } }),
+      NET("e41b7c90d2a6", "monitoring", { driver: "overlay", scope: "swarm", internal: true, subnets: [{ subnet: "10.0.3.0/24", gateway: "10.0.3.1" }], created_at: at - 3 * 86400 }),
+      NET("0d6a3f8b5e17", "scratch-net", { subnets: [{ subnet: "172.22.0.0/16", gateway: "172.22.0.1" }], created_at: at - 5 * 3600, labels: { owner: "li" } }),
+      NET("b8c20e5a7f34", "legacy-backend", { subnets: [{ subnet: "172.23.0.0/16", gateway: "172.23.0.1" }] }),
+    ],
+    volumes: [
+      VOL("shop_pgdata", { users: ["shop-db-1"], created_at: at - 9 * 86400, labels: { "com.docker.compose.project": "shop", "com.docker.compose.volume": "pgdata" } }),
+      VOL("registry-data", { users: ["registry"], created_at: at - 40 * 86400 }),
+      VOL("grafana-storage", { users: ["grafana", "grafana-old"], created_at: at - 20 * 86400, labels: { team: "ops" } }),
+      VOL("tmp-import", { created_at: at - 2 * 3600 }),
+      VOL("0f3a9c71e2d84b65a9d0c3e1f7b2486a5c0d9e7f1a3b5c7d9e0f2a4b6c8d0e1f", { driver: "local" }),
+    ],
+  };
+};
 SERVICES.forEach(foldOrigin);
 // 工作负载（运行时 kube）：能力照后端 kube.Describe——start 只在副本数为 0 时、stop 在有副本时；有 HPA 的和 DaemonSet 不能启动、停止或缩放；rollout.undo 只限 Deployment
 const kubeCaps = (k) => {
@@ -538,6 +563,7 @@ export function createTerminalSocketFixture() {
 export function createControlFixtures({ theme = "dark", admin = false, gateway = "running", podman = false, imageUpdate = false, composeRace = false } = {}) {
   let composeVersions = [composeVersion(1, COMPOSE_V1, "import", "airctl", "接管时导入", 9 * 86400), composeVersion(2, COMPOSE_V2, "set", "zhu", "加 worker", 3 * 86400), composeVersion(3, COMPOSE_V3, "set", "li", "worker 升到 3.4.1，并发 8", 5 * 3600)];
   let raced = false;
+  let inventory = inventoryData();
   let backups = BACKUPS.map((b) => ({ ...b }));
   let channelCerts = CHANNEL_CERTS.map((c) => ({ ...c }));
   const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
@@ -561,10 +587,10 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
         ...Object.fromEntries(["pods", "related", "hpa", "history"].map((n) => ["service.ext.kube." + n, allow()])), "service.ext.kube.scale": allow("write", "standard"), "service.ext.kube.rollout.undo": admin ? allow("write", "critical") : deny("admin-required", "write"),
         "service.ext.docker.network.connect": allow("write", "standard"), "service.ext.docker.network.disconnect": allow("write", "standard"), "service.ext.docker.compose.show": allow(), "service.ext.docker.compose.files": allow(), "service.ext.docker.compose.rebuild": allow("write", "standard"),
         "service.ext.docker.backup.list": allow(), "service.ext.docker.image.check": allow(), "service.template.list": allow(), "service.compose.history": allow(), "service.compose.show": allow(), "service.compose.import": allow("write", "standard"), "service.backup": allow("write", "standard"),
-        "runtime.ext.docker.df": allow(), ...Object.fromEntries(["image.pull", "image.tag", "image.prune", "network.create", "network.remove", "volume.create"].map((n) => ["runtime.ext.docker." + n, allow("write", "standard")])),
+        "runtime.ext.docker.df": allow(), ...Object.fromEntries(["image.pull", "image.tag", "image.prune", "network.create", "volume.create"].map((n) => ["runtime.ext.docker." + n, allow("write", "standard")])),
         ...(admin
-          ? { "service.ext.docker.exec": allow("write", "critical"), "service.compose.set": allow("write", "critical"), "service.restore": allow("write", "critical"), "runtime.ext.docker.engine.show": allow(), "runtime.ext.docker.engine.preview": allow(), "runtime.ext.docker.engine.set": allow("write", "critical"), "runtime.ext.docker.volume.remove": allow("write", "critical"), "runtime.ext.docker.image.remove": allow("write", "critical") }
-          : Object.fromEntries(["service.ext.docker.exec", "service.compose.set", "service.restore", "runtime.ext.docker.engine.set", "runtime.ext.docker.volume.remove", "runtime.ext.docker.image.remove"].map((op) => [op, deny("admin-required", "write")]).concat([["runtime.ext.docker.engine.show", deny("admin-required")], ["runtime.ext.docker.engine.preview", deny("admin-required")]]))),
+          ? { "service.ext.docker.exec": allow("write", "critical"), "service.compose.set": allow("write", "critical"), "service.restore": allow("write", "critical"), "runtime.ext.docker.engine.show": allow(), "runtime.ext.docker.engine.preview": allow(), "runtime.ext.docker.engine.set": allow("write", "critical"), "runtime.ext.docker.volume.remove": allow("write", "critical"), "runtime.ext.docker.image.remove": allow("write", "critical"), "runtime.ext.docker.network.remove": allow("write", "standard"), "runtime.docker.inventory": allow() }
+          : Object.fromEntries(["service.ext.docker.exec", "service.compose.set", "service.restore", "runtime.ext.docker.engine.set", "runtime.ext.docker.volume.remove", "runtime.ext.docker.network.remove", "runtime.ext.docker.image.remove"].map((op) => [op, deny("admin-required", "write")]).concat([["runtime.docker.inventory", deny("admin-required")], ["runtime.ext.docker.engine.show", deny("admin-required")], ["runtime.ext.docker.engine.preview", deny("admin-required")]]))),
         "service.start": allow("write", "standard"), "service.stop": allow("write", "standard"), "service.restart": allow("write", "standard"), "service.reload": allow("write", "standard"), "service.enable": allow("write", "standard"), "service.disable": allow("write", "standard"), "runtime.list": allow(), "gateway.status": allow(), "gateway.site.list": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "standard"), "cert.delete": allow("write", "critical"),
         ...(admin
           ? {
@@ -654,6 +680,23 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "service.candidates": () => ({ candidates: CANDIDATES }),
     "runtime.list": () => ({ runtimes: podman ? { ...RUNTIMES, docker: { state: "ready", version: "5.2.5", endpoint: "unix:///run/podman/podman.sock", flavor: "podman", unsupported: { "engine.show": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit", "engine.preview": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit", "engine.set": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit" } } } : RUNTIMES }),
     "runtime.ext.docker.df": () => DISK,
+    "runtime.docker.inventory": () => inventory,
+    // 删除照后端：引擎自带的网络拒绝（AIR-SAFETY-CHECK），还有容器在用拒绝并点名（AIR-CONFLICT）
+    "runtime.ext.docker.network.remove": (p) => {
+      const n = inventory.networks.find((x) => x.name === p.network);
+      if (!n) throw new Refusal(404, "AIR-NOT-FOUND", "network " + p.network + " not found", "r-4e21");
+      if (n.builtin) throw new Refusal(409, "AIR-SAFETY-CHECK", "network " + n.name + " is built in to the engine and cannot be removed", "r-5af0");
+      if (n.users.length) throw new Refusal(409, "AIR-CONFLICT", "network " + n.name + " is in use by: " + n.users.join(", "), "r-91c3");
+      inventory = { ...inventory, networks: inventory.networks.filter((x) => x !== n) };
+      return { op_id: "op-rt-network.remove", message: "network " + n.name + " removed" };
+    },
+    "runtime.ext.docker.volume.remove": (p) => {
+      const v = inventory.volumes.find((x) => x.name === p.volume);
+      if (!v) throw new Refusal(404, "AIR-NOT-FOUND", "volume " + p.volume + " not found", "r-4e22");
+      if (v.users.length) throw new Refusal(409, "AIR-CONFLICT", "volume " + v.name + " is in use by: " + v.users.join(", "), "r-91c4");
+      inventory = { ...inventory, volumes: inventory.volumes.filter((x) => x !== v) };
+      return { op_id: "op-rt-volume.remove", message: "volume " + v.name + " removed" };
+    },
     "runtime.ext.docker.engine.show": () => ({ path: "/etc/docker/daemon.json", exists: true, config: { log_driver: "json-file", log_max_size: "10m", log_max_file: 3, registry_mirrors: ["https://mirror.example.com"] }, other: ["data-root", "insecure-registries"] }),
     "runtime.ext.docker.engine.preview": (p) => {
       const from = { log_driver: "json-file", log_max_size: "10m", log_max_file: "3", registry_mirrors: "https://mirror.example.com" };
@@ -661,7 +704,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       const changes = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().filter((k) => from[k] !== to[k]).map((field) => ({ field, from: from[field] ?? "", to: to[field] ?? "" }));
       return { changes, restart: changes.length > 0, ...(changes.length ? { warning: { key: "reason.docker.engine_restart", args: { unit: "docker.service" } } } : {}) };
     },
-    ...Object.fromEntries(["engine.set", "image.pull", "image.tag", "image.remove", "image.prune", "network.create", "network.remove", "volume.create", "volume.remove"].map((n) => ["runtime.ext.docker." + n, () => ({ op_id: "op-rt-" + n, message: n + " done" })])),
+    ...Object.fromEntries(["engine.set", "image.pull", "image.tag", "image.remove", "image.prune", "network.create", "volume.create"].map((n) => ["runtime.ext.docker." + n, () => ({ op_id: "op-rt-" + n, message: n + " done" })])),
     "service.template.list": () => ({ templates: TEMPLATES }),
     "service.ext.docker.compose.show": () => ({ project: "shop", working_dir: COMPOSE_SHOP.working_dir, config_files: COMPOSE_SHOP.config_files, members: COMPOSE_SHOP.members.map(({ name, exit_code, ...m }) => (void exit_code, { ...m, container: name })) }),
     "service.ext.docker.compose.files": () => ({ project: "shop", working_dir: "/srv/shop", files: [{ path: "/srv/shop/compose.yaml", text: composeVersions.at(-1).text, sha256: composeVersions.at(-1).sha256 }], missing: [] }),

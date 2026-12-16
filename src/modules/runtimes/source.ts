@@ -1,5 +1,5 @@
 import type { ControlTransport, OpName } from "../../control";
-import type { ExtDFResult, ExtEnginePreviewResult, ExtEngineShowResult, RuntimeListResult } from "../../contract/contract";
+import type { DockerInventory, ExtDFResult, ExtEnginePreviewResult, ExtEngineShowResult, RuntimeListResult } from "../../contract/contract";
 import type { ExtArgs } from "../services/ext";
 
 /**
@@ -32,6 +32,8 @@ export interface RuntimesSource {
   ext(op: OpName, args: ExtArgs): Promise<void>;
   /** 磁盘占用（runtime.ext.docker.df，面板 docker.disk） */
   disk(signal?: AbortSignal): Promise<DiskUsage>;
+  /** 网络与卷的清单（runtime.docker.inventory，admin-only）：每项带使用它的容器名；删除网络、删除卷从这里选 */
+  inventory(signal?: AbortSignal): Promise<DockerInventory>;
   /** 引擎配置（runtime.ext.docker.engine.show，面板 docker.engine，admin-only） */
   engine(signal?: AbortSignal): Promise<EngineShow>;
   /** 预演引擎配置（runtime.ext.docker.engine.preview，参数与 engine.set 相同；不改任何东西） */
@@ -48,6 +50,7 @@ export function createControlRuntimesSource(transport: ControlTransport): Runtim
     start: async (kind) => void (await transport.call("runtime.start", { runtime: kind })),
     ext: async (op, args) => void (await transport.call(op, args)),
     disk: (signal) => read<DiskUsage>("runtime.ext.docker.df", {}, signal),
+    inventory: (signal) => read<DockerInventory>("runtime.docker.inventory", {}, signal),
     async engine(signal) {
       const r = await read<EngineShow>("runtime.ext.docker.engine.show", {}, signal);
       return { ...r, other: r.other ?? [] };

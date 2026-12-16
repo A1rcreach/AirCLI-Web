@@ -24,6 +24,7 @@ import { ExtFields } from "../services/ExtForm";
 import { useExtForm } from "../services/ext-form";
 import { EngineConfig } from "./EngineConfig";
 import { INSTALL_DOCS, RUNTIME_KINDS, RUNTIME_STATES, reclaimRatio, runtimeExtGroups, runtimeTone, unsupportedReason } from "./model";
+import { Inventory } from "./Inventory";
 import { useRuntimesSource } from "./runtimes-source-context";
 import type { DiskUsage, RuntimeStatus } from "./source";
 
@@ -75,13 +76,19 @@ export function RuntimesPage({ kind }: { kind: string }) {
 
 function RuntimeBody({ kind, status, onChanged }: { kind: string; status: RuntimeStatus | undefined; onChanged: () => void }) {
   const { t } = useI18n();
+  const [rev, setRev] = useState(0);
   const groups = runtimeExtGroups(kind);
   const ready = status?.state === "ready";
   return (
     <div className="flex flex-col gap-6">
       <RuntimeHero kind={kind} status={status} onChanged={onChanged} />
       {ready && status.flavor === "podman" ? <FlavorNotice status={status} /> : null}
-      {ready && kind === "docker" ? <DiskSection /> : null}
+      {ready && kind === "docker" ? <DiskSection rev={rev} /> : null}
+      {ready && kind === "docker" ? (
+        <AdminOnly op="runtime.docker.inventory">
+          <Inventory status={status} rev={rev} onChanged={() => setRev((r) => r + 1)} />
+        </AdminOnly>
+      ) : null}
       {ready && kind === "docker" ? (
         <AdminOnly op="runtime.ext.docker.engine.show">
           <EngineConfig status={status} />
@@ -186,10 +193,10 @@ function FlavorNotice({ status }: { status: RuntimeStatus }) {
 }
 
 /** 磁盘占用（面板 docker.disk，读 df）：四类各一块，大小、在用数、可回收比例条 */
-function DiskSection() {
+function DiskSection({ rev }: { rev: number }) {
   const { t } = useI18n();
   const source = useRuntimesSource();
-  const disk = useResource((signal) => source.disk(signal), [source]);
+  const disk = useResource((signal) => source.disk(signal), [source, rev]);
   return (
     <section aria-label={t("panel.docker.disk")} className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">
@@ -266,7 +273,7 @@ function ExtGroupCard({ group, actions, status }: { group: string; actions: read
 
 /**
  * 一个运行时扩展写：没有参数的按确认档位点一下就做（image.prune）；有参数的先在对话框里按契约填，确认按钮就是 ActionButton。
- * 输入确认（ui.confirm_method = type）时要输入的是对象名（第一个必填参数的值，例如卷名）。
+ * 输入确认（ui.confirm_method = type）时要输入的是对象名（第一个必填参数的值，例如镜像名）。
  */
 function RuntimeExtAction({ action, blocked }: { action: ExtAction; blocked?: string }) {
   const i18n = useI18n();

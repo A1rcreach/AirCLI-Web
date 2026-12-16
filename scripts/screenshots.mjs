@@ -397,6 +397,55 @@ async function hold(page, locator) {
     await context.close();
   }
   {
+    // 网络与卷清单：引擎自带的不能删、被容器用着的点名拒绝、没人用的从清单里选了删（删完清单刷新）
+    const { context, page } = await open(prodBase, "/runtimes/docker", "dark", { admin: true });
+    const inventory = page.getByRole("region", { name: "网络与卷" });
+    await inventory.getByText("scratch-net", { exact: true }).waitFor();
+    await inventory.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await checkShell(page, "runtimes-inventory-dark");
+    await page.screenshot({ path: outDir + "/runtimes-inventory-dark.png" });
+    results.push({ label: "runtimes-inventory-builtin-disabled", ok: (await inventory.getByRole("button", { name: "删除网络 bridge" }).getAttribute("aria-disabled")) === "true" });
+    await inventory.getByRole("button", { name: "删除网络 shop_default" }).click();
+    const inUse = page.getByRole("dialog", { name: "删除网络 shop_default" });
+    await inUse.getByRole("alert").waitFor();
+    await page.waitForTimeout(400);
+    results.push({ label: "runtimes-inventory-network-in-use-blocked", ok: (await inUse.getByRole("button", { name: /^删除网络/ }).getAttribute("aria-disabled")) === "true" && (await inUse.getByRole("alert").innerText()).includes("shop-db-1") });
+    await page.screenshot({ path: outDir + "/runtimes-network-in-use-dark.png" });
+    await page.keyboard.press("Escape");
+    await inventory.getByRole("button", { name: "删除网络 scratch-net" }).click();
+    const free = page.getByRole("dialog", { name: "删除网络 scratch-net" });
+    await free.getByRole("button", { name: /^删除网络/ }).click();
+    await page.getByRole("button", { name: "确认" }).waitFor();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: outDir + "/runtimes-network-delete-dark.png" });
+    await page.getByRole("button", { name: "确认" }).click();
+    await inventory.getByText("scratch-net", { exact: true }).waitFor({ state: "detached" });
+    results.push({ label: "runtimes-inventory-network-removed", ok: (await inventory.getByText("scratch-net", { exact: true }).count()) === 0 });
+    await context.close();
+  }
+  {
+    const { context, page } = await open(prodBase, "/runtimes/docker", "light", { admin: true });
+    const inventory = page.getByRole("region", { name: "网络与卷" });
+    await inventory.getByText("tmp-import", { exact: true }).waitFor();
+    await inventory.scrollIntoViewIfNeeded();
+    await inventory.getByRole("button", { name: "删除卷 grafana-storage" }).click();
+    const inUse = page.getByRole("dialog", { name: "删除卷 grafana-storage" });
+    await inUse.getByRole("alert").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/runtimes-volume-in-use-light.png" });
+    await page.keyboard.press("Escape");
+    await inventory.getByRole("button", { name: "删除卷 tmp-import" }).click();
+    const free = page.getByRole("dialog", { name: "删除卷 tmp-import" });
+    await free.getByRole("button", { name: /^删除卷/ }).waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/runtimes-volume-delete-light.png" });
+    await hold(page, free.getByRole("button", { name: /^删除卷/ }));
+    await inventory.getByText("tmp-import", { exact: true }).waitFor({ state: "detached" });
+    results.push({ label: "runtimes-inventory-volume-removed", ok: (await inventory.getByText("tmp-import", { exact: true }).count()) === 0 });
+    await context.close();
+  }
+  {
     const { context, page } = await open(prodBase, "/runtimes/docker", "light", { admin: true, podman: true });
     await page.getByText("这台机器上的“Docker”是 Podman").waitFor();
     await page.waitForTimeout(600);
@@ -408,7 +457,7 @@ async function hold(page, locator) {
     const { context, page } = await open(prodBase, "/runtimes/docker", "glass", {});
     await page.getByRole("meter", { name: "可回收比例" }).first().waitFor();
     await page.waitForTimeout(600);
-    results.push({ label: "runtimes-member-no-engine", ok: (await page.getByRole("region", { name: "引擎配置" }).count()) === 0 && (await page.getByRole("button", { name: "删除卷" }).count()) === 0 });
+    results.push({ label: "runtimes-member-no-engine", ok: (await page.getByRole("region", { name: "引擎配置" }).count()) === 0 && (await page.getByRole("region", { name: "网络与卷" }).count()) === 0 && (await page.getByRole("button", { name: /^删除(卷|网络)/ }).count()) === 0 });
     await page.screenshot({ path: outDir + "/runtimes-member-glass.png" });
     await context.close();
   }

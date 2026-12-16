@@ -36,12 +36,15 @@ export interface ExtGroup {
   actions: readonly ExtAction[];
 }
 
-/** 运行时作用域的写扩展按名字第一段分组（契约声明的顺序内：可撤销的在前、高危的在后）；engine 由引擎配置一节自己处理 */
+/** 不走通用动作卡片的扩展：删网络、删卷从网络与卷的清单里选（Inventory），不手输名字 */
+const LISTED_EXTENSIONS: ReadonlySet<string> = new Set(["network.remove", "volume.remove"]);
+
+/** 运行时作用域的写扩展按名字第一段分组（契约声明的顺序内：可撤销的在前、高危的在后）；engine 由引擎配置一节、清单里的删除由清单一节自己处理 */
 export function runtimeExtGroups(kind: string): ExtGroup[] {
   const groups = new Map<string, ExtAction[]>();
   for (const a of writeExtensions(kind, "runtime")) {
     const group = a.name.split(".")[0] ?? a.name;
-    if (group === "engine") continue;
+    if (group === "engine" || LISTED_EXTENSIONS.has(a.name)) continue;
     groups.set(group, [...(groups.get(group) ?? []), a]);
   }
   return [...groups].map(([group, actions]) => ({ group, actions }));

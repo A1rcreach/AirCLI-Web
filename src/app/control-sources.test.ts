@@ -226,6 +226,19 @@ describe("服务的控制服务实现", () => {
       ["runtime.ext.docker.volume.create", { volume: "pgdata" }, "standard:runtime.ext.docker.volume.create"],
     ]);
   });
+  it("网络与卷的清单读 runtime.docker.inventory（users 原样带上）；删除网络、卷写运行时扩展，参数是清单里的名字，带确认头", async () => {
+    const inventory = { images: [], networks: [{ id: "n1", name: "shop_default", driver: "bridge", scope: "local", internal: false, builtin: false, created_at: 0, labels: {}, options: {}, subnets: [], users: ["shop-db-1"] }], volumes: [{ name: "pgdata", driver: "local", scope: "local", mountpoint: "/v", created_at: 1, labels: {}, options: {}, users: [] }] };
+    const { transport, calls } = transportWith((op) => (op === "runtime.docker.inventory" ? { result: inventory } : { result: { op_id: "o", message: "ok" } }), { "runtime.ext.docker.network.remove": "standard", "runtime.ext.docker.volume.remove": "critical" });
+    const source = createControlRuntimesSource(transport);
+    expect(await source.inventory()).toEqual(inventory);
+    await source.ext("runtime.ext.docker.network.remove", { network: "shop_default" });
+    await source.ext("runtime.ext.docker.volume.remove", { volume: "pgdata" });
+    expect(calls.map((c) => [c.op, c.body, c.confirm ?? ""])).toEqual([
+      ["runtime.docker.inventory", {}, ""],
+      ["runtime.ext.docker.network.remove", { network: "shop_default" }, "standard:runtime.ext.docker.network.remove"],
+      ["runtime.ext.docker.volume.remove", { volume: "pgdata" }, "critical:runtime.ext.docker.volume.remove"],
+    ]);
+  });
   it("容器服务：ref.docker 与 native.docker 映射成容器名、镜像、端口、挂载", async () => {
     const info = {
       name: "grafana", kind: "app", origin: "registered", runtime: "docker", ref: { kind: "docker", docker: { name: "grafana", id: "3f2a" } }, installed: true, revision: 1, run_as: "", privileged: false, phase: "running", reason: "",
