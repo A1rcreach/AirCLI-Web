@@ -1,16 +1,14 @@
-import type { ConfirmTier, ControlTransport } from "../control";
-import type { AccessExplainResult, CapabilitiesResult } from "../contract/contract";
+import type { ControlTransport } from "../control";
+import type { AccessCheckResult, AccessExplainResult, CapabilitiesResult, Verdict as ContractVerdict } from "../contract/contract";
 import { isReasonCode, type Explanation, type ExplainNeed, type FactSource, type Need, type Snapshot, type Verdict } from "./model";
 
-interface WireVerdict { allow: boolean; reason_code?: string; effect: "read" | "write" | "self_service"; confirm: ConfirmTier }
-
-const toVerdict = (w: WireVerdict): Verdict => ({ allow: w.allow, reasonCode: !w.allow && isReasonCode(w.reason_code) ? w.reason_code : null, effect: w.effect, confirm: w.confirm });
+const toVerdict = (w: ContractVerdict): Verdict => ({ allow: w.allow, reasonCode: !w.allow && isReasonCode(w.reason_code) ? w.reason_code : null, effect: w.effect, confirm: w.confirm });
 
 /** FactSource 的唯一实现：access.capabilities / access.check / access.explain。 */
 export function createControlFactSource(transport: ControlTransport): FactSource {
   return {
     async snapshot(): Promise<Snapshot> {
-      const { result } = await transport.call<Omit<CapabilitiesResult, "ops"> & { ops: Record<string, WireVerdict> }>("access.capabilities");
+      const { result } = await transport.call<CapabilitiesResult>("access.capabilities");
       return {
         revision: result.authz_revision,
         account: result.caller.account,
@@ -20,7 +18,7 @@ export function createControlFactSource(transport: ControlTransport): FactSource
       };
     },
     async check(needs: readonly Need[]) {
-      const { result } = await transport.call<{ authz_revision: number; results: WireVerdict[] }>("access.check", { items: needs.map((n) => ({ op: n.op, resource: n.resource ?? "" })) });
+      const { result } = await transport.call<AccessCheckResult>("access.check", { items: needs.map((n) => ({ op: n.op, resource: n.resource ?? "" })) });
       return { revision: result.authz_revision, verdicts: result.results.map(toVerdict) };
     },
     async explain(need: ExplainNeed): Promise<Explanation> {

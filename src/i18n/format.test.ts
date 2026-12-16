@@ -33,7 +33,8 @@ describe("时间格式", () => {
     expect(new Date(text).getTime()).toBe(TS * 1000);
   });
   it("时长取能整除的最大单位", () => {
-    expect(formatDuration("zh-CN", 43200)).toBe("12小时");
+    expect(formatDuration("zh-CN", 43200)).toBe("12 小时");
+    expect(formatDuration("zh-CN", 90)).toBe("90 秒");
     expect(formatDuration("en", 90)).toBe("90 seconds");
     expect(formatDuration("en", 600)).toBe("10 minutes");
   });

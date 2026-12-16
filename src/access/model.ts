@@ -1,14 +1,11 @@
-import type { ConfirmTier, OpName } from "../control";
+import type { OpName } from "../control";
 import { hasBackendMessage, type BackendText } from "../i18n/backend-text";
+import type { ConfirmTier, Effect, ReasonCode } from "../contract/contract";
 
 export type { OpName } from "../control";
+export type { ConfirmTier, Effect, ReasonCode };
 
-/** 操作的效果：read 只读；write 改系统或其记录（要确认档，只读模式拒绝）；self_service 自助操作，只改调用者自己的界面设置或阅读状态（不要确认，只读模式放行）。 */
-export type Effect = "read" | "write" | "self_service";
-
-/** 后端的原因码（契约 ReasonCode）；文本是契约 messages 的 reason.<码> */
-export type { ReasonCode } from "../contract/contract";
-import type { ReasonCode } from "../contract/contract";
+/** 操作效果（契约 Effect）：read 只读；write 改系统或其记录（要确认档，只读模式拒绝）；self_service 自助操作，只改调用者自己的界面设置或阅读状态（不要确认，只读模式放行）。 */
 
 export function isReasonCode(value: unknown): value is ReasonCode {
   return typeof value === "string" && value !== "" && hasBackendMessage("reason." + value);

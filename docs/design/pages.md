@@ -139,7 +139,7 @@
 - 内部通道 CA 与通道证书（`?view=channel`，`cert.channel.list`，admin-only；非管理员的分区写明原因，不去读）：
   - 内部通道 CA 卡：主机代理自己的 CA，后端没有单独的 op；CA 证书是每张内部通道证书 PEM（`certificate` 字段：证书在前、CA 在后）里的第二张，页面显示它的 SHA-256 指纹（浏览器里算）并可复制 PEM。
   - 控制服务的内部通道证书表（`ChannelCert`：`channel`、`generation`、`serial` 小写十六进制、`not_after`、`revoked_at`、`fingerprint`、`certificate`；后端按签发先后给，页面新的在前）：代次、序列号、到期、指纹、状态（当前 = 最新一张没吊销的；已换代；已吊销并写吊销时间；已过期）。web.channel 不是 tcp 时没有内部通道证书，表格写明。
-  - 吊销（`cert.channel.revoke` `{channel:"ctl", serial, reason}` → `{op_id, revoked, current}`，admin-only，确认档由后端声明，现为按住）：对话框显示序列号、指纹、到期，理由必填（1–200 字符、无控制字符，前端即时提示，最终以服务端为准）。吊销与换发是同一个计划步骤：主机代理立刻签发下一代，控制服务下次连接用新证书，仍用旧证书的连接在下一帧被断开；序列号已不是当前那张返回 AIR-CONFLICT；成功后所有管理员收到通知（topic `cert.link_revoked`），表格重读出现新一代。
+  - 吊销（`cert.channel.revoke` `{channel: ChannelCTL /* "ctl" */, serial, reason}` → `{op_id, revoked, current}`，admin-only，确认档由后端声明，现为按住）：对话框显示序列号、指纹、到期，理由必填（1–200 字符、无控制字符，前端即时提示，最终以服务端为准）。吊销与换发是同一个计划步骤：主机代理立刻签发下一代，控制服务下次连接用新证书，仍用旧证书的连接在下一帧被断开；序列号已不是当前那张返回 AIR-CONFLICT；成功后所有管理员收到通知（topic `cert.channel_revoked`），表格重读出现新一代。
   - 远程命令行入口的服务端证书（link `remote`）不吊销（客户端不查服务端证书吊销，它只活 24 小时），`cert.channel.list` 也不返回它。
   - 远程命令行客户端证书（link `remote/<名字>`，同一个 CA 签发）属于身份，放在 `/identity/credentials?kind=remote`：`cert.remote_cli.list` 返回同样的 `ChannelCert`，名字取 `channel` 去掉 `remote/`，一个名字可有多代（行键用序列号，详情取当前那张）；`cert.remote_cli.revoke` `{name, reason}` 同样要理由、按住确认。
 

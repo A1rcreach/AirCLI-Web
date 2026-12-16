@@ -1,8 +1,5 @@
 import type { ControlTransport } from "../../control";
-import type { CertChannelRevokeParams, CertChannelRevokeResult, ChannelCertsResult, ChannelCert as WireChannelCert } from "../../contract/contract";
-
-/** 控制服务连主机代理的内部通道名（cert.channel.revoke 的 channel） */
-const CONTROL_CHANNEL = "ctl";
+import { ChannelCTL, type CertChannelRevokeParams, type CertChannelRevokeResult, type ChannelCertsResult, type ChannelCert as WireChannelCert } from "../../contract/contract";
 
 /** 站点证书的公开记录（cert.list / cert.show；私钥只在主机代理） */
 export interface SiteCert {
@@ -75,7 +72,7 @@ export function createControlCertSource(transport: ControlTransport): CertSource
       return (result.certs ?? []).map(toChannelCert);
     },
     async revokeChannelCert(serial, reason) {
-      const { result } = await transport.call<CertChannelRevokeResult>("cert.channel.revoke", { channel: CONTROL_CHANNEL, serial, reason } satisfies CertChannelRevokeParams);
+      const { result } = await transport.call<CertChannelRevokeResult>("cert.channel.revoke", { channel: ChannelCTL, serial, reason } satisfies CertChannelRevokeParams);
       return { revoked: toChannelCert(result.revoked), current: toChannelCert(result.current) };
     },
   };

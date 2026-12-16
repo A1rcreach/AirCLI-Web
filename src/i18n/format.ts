@@ -78,8 +78,16 @@ export function formatBytes(locale: Locale, bytes: number, unit: "iec" | "si"): 
   return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(v) + " " + names[i];
 }
 
-/** 时长（秒）→ 能整除的最大单位（“12 小时”“90 秒”）；配置里的 TTL、宽限期、锁定时长用。 */
+/** 时长（秒）→ 能整除的最大单位；配置里的 TTL、宽限期、锁定时长和后端文案的 duration 参数都用它。
+ * 中文用「N 天 / N 小时 / N 分钟 / N 秒」（数字与单位之间有空格），不用 Intl 的 long（会给出「90秒钟」，和文案「…后」拼在一起就成了「90秒钟后」）。
+ * 英文仍走 Intl long（“90 seconds”“10 minutes”）。
+ */
 export function formatDuration(locale: Locale, seconds: number): string {
+  if (locale === "zh-CN") {
+    const units: [string, number][] = [["天", 86400], ["小时", 3600], ["分钟", 60], ["秒", 1]];
+    for (const [unit, size] of units) if (seconds >= size && seconds % size === 0) return seconds / size + " " + unit;
+    return seconds + " 秒";
+  }
   const units: [Intl.NumberFormatOptions["unit"], number][] = [["day", 86400], ["hour", 3600], ["minute", 60]];
   for (const [unit, size] of units) if (seconds >= size && seconds % size === 0) return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(seconds / size);
   return new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "long" }).format(seconds);

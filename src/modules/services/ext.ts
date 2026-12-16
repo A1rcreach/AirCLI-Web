@@ -1,28 +1,11 @@
-import { extensions, panels } from "../../contract/contract";
+import { extensions, panels, type Danger, type Undo } from "../../contract/contract";
 import { PANEL_READERS } from "./panels";
 import type { Service } from "./source";
 import type { OpName } from "../../control";
 
-/** 契约里一条扩展操作的声明（contract.ts 的 extensions）：运行时专有的操作，名字、读写、危险级别、撤销方式都由后端声明 */
-interface ExtensionDescriptor {
-  readonly op: OpName;
-  readonly runtime: string;
-  readonly name: string;
-  readonly scope: string;
-  readonly effect: string;
-  readonly danger?: string;
-  readonly undo?: string;
-  readonly panel?: string;
-  readonly replaces?: boolean;
-  readonly params: readonly ExtParam[];
-}
-interface PanelDescriptor {
-  readonly id: string;
-  readonly runtime: string;
-  readonly title: string;
-  readonly kind: string;
-  readonly read: string;
-}
+/** 契约 extensions 的一条（作用域、读写、危险级别、撤销方式都是契约联合类型） */
+type ExtensionDescriptor = (typeof extensions)[number];
+type PanelDescriptor = (typeof panels)[number];
 const EXTENSIONS: readonly ExtensionDescriptor[] = extensions;
 const PANELS: readonly PanelDescriptor[] = panels;
 
@@ -54,10 +37,10 @@ export interface ExtAction {
   /** 运行时.名字：文案按它找（名字只在运行时内唯一） */
   key: string;
   op: OpName;
-  /** high：管理员专属、长按确认 */
-  danger: "normal" | "high";
-  /** final：不可撤销；replaces：换掉了对象（服务的身份跟着变） */
-  undo: "reversible" | "final";
+  /** high：管理员专属、长按确认（契约 Danger） */
+  danger: Danger;
+  /** final：不可撤销；replaces：换掉了对象（服务的身份跟着变）（契约 Undo） */
+  undo: Undo;
   replaces: boolean;
   /** 契约声明的参数；没有参数的点一下（按确认档位确认）就做，有参数的先在对话框里填 */
   params: readonly ExtParam[];
@@ -152,7 +135,7 @@ export interface ServicePanel {
 export function extActions(s: Service): ExtAction[] {
   const ext = s.capabilities?.ext ?? {};
   return EXTENSIONS.filter((d) => d.runtime === s.runtime && d.scope === "service" && d.effect === "write" && d.name in ext)
-    .map((d): ExtAction => ({ name: d.name, key: d.runtime + "." + d.name, op: d.op, danger: d.danger === "high" ? "high" : "normal", undo: d.undo === "reversible" ? "reversible" : "final", replaces: Boolean(d.replaces), params: d.params }))
+    .map((d): ExtAction => ({ name: d.name, key: d.runtime + "." + d.name, op: d.op as OpName, danger: ("danger" in d && d.danger === "high" ? "high" : "normal") satisfies Danger, undo: ("undo" in d && d.undo === "reversible" ? "reversible" : "final") satisfies Undo, replaces: Boolean("replaces" in d && d.replaces), params: d.params }))
     .sort((a, b) => Number(a.undo === "final") - Number(b.undo === "final") || Number(a.danger === "high") - Number(b.danger === "high") || a.name.localeCompare(b.name));
 }
 

@@ -1,5 +1,5 @@
 import type { ControlTransport, OpName } from "../../control";
-import type { ChannelCert, ChannelCertsResult } from "../../contract/contract";
+import { ChannelRemote, type ChannelCert, type ChannelCertsResult } from "../../contract/contract";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
 export interface Account {
@@ -133,7 +133,7 @@ interface WireVersion { role: string; version: number; rules: WireRule[] | null;
 interface WireClient { id: string; sign_alg: string; public: boolean; redirect_uris?: string[] | null; account?: string; note?: string; created_by: string; created_at: number }
 interface WireKey { id: string; alg: string; current: boolean; created_at: number; retire_at?: number }
 
-const REMOTE_PREFIX = "remote/";
+const REMOTE_PREFIX = ChannelRemote + "/";
 
 const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
 const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: r.selector.names ?? [], kinds: r.selector.kinds ?? [], plainOnly: r.selector.plain_only } });
