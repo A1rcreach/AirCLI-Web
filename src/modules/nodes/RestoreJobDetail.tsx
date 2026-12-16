@@ -47,6 +47,8 @@ export function RestoreJobDetail({ id }: { id: string }) {
         {(j) => {
           const ok = jobReallySucceeded(j.phase, j.targetResults);
           const ready = restoreReadyToConfirm(j.phase, j.targetResults);
+          const stagedWithError = j.targetResults.some((tr) => tr.phase === "staged" && tr.error);
+          const cancelled = j.phase === "cancelled";
           return (
             <div className="flex flex-col gap-5">
               <Card as="section">
@@ -55,7 +57,15 @@ export function RestoreJobDetail({ id }: { id: string }) {
                     <span className="flex flex-wrap items-center gap-3">
                       <span className="font-mono text-sm">{j.id}</span>
                       <JobPhaseBadge phase={j.phase} />
-                      {ok ? <span className="text-xs text-state-success">{t("nodes.job.appliedOk")}</span> : j.phase === "succeeded" ? <span className="text-xs text-state-warning">{t("nodes.job.notFullyApplied")}</span> : null}
+                      {cancelled ? (
+                        <span className="text-xs text-fg-tertiary">{t("nodes.restore.statusCancelled")}</span>
+                      ) : ok ? (
+                        <span className="text-xs text-state-success">{t("nodes.restore.statusApplied")}</span>
+                      ) : ready ? (
+                        <Badge tone="info">{t("nodes.restore.statusAwaiting")}</Badge>
+                      ) : j.phase === "succeeded" ? (
+                        <span className="text-xs text-state-warning">{t("nodes.job.notFullyApplied")}</span>
+                      ) : null}
                     </span>
                   }
                   actions={
@@ -73,6 +83,16 @@ export function RestoreJobDetail({ id }: { id: string }) {
                   }
                 />
                 <CardBody>
+                  {ready ? (
+                    <p className="mb-3 rounded-md border border-accent/20 bg-accent/5 px-3 py-2 text-sm text-fg-secondary">
+                      {t("nodes.restore.stagedBanner")}
+                    </p>
+                  ) : null}
+                  {ok ? (
+                    <p className="mb-3 rounded-md border border-state-success/20 bg-state-success/5 px-3 py-2 text-sm text-state-success">
+                      {t("nodes.restore.appliedBanner")}
+                    </p>
+                  ) : null}
                   <Fields
                     items={[
                       [t("nodes.restore.source"), j.sourceNodeId, { mono: true }],
@@ -109,14 +129,32 @@ export function RestoreJobDetail({ id }: { id: string }) {
                   ) : (
                     <ul className="flex flex-col gap-2">
                       {j.targetResults.map((tr) => (
-                        <li key={tr.nodeId} className="flex flex-wrap items-center gap-3 rounded-md border border-line-subtle bg-inset px-3 py-2">
-                          <span className="font-mono text-xs">{tr.nodeId}</span>
-                          <TargetPhaseBadge phase={tr.phase} />
-                          {tr.error ? <span className="text-xs text-state-danger">{tr.error}</span> : null}
+                        <li key={tr.nodeId} className="flex flex-col gap-1 rounded-md border border-line-subtle bg-inset px-3 py-2">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <span className="font-mono text-xs">{tr.nodeId}</span>
+                            <TargetPhaseBadge phase={tr.phase} />
+                            {tr.phase === "staged" ? (
+                              <span className="text-2xs text-fg-tertiary">{t("nodes.restore.targetStagedHint")}</span>
+                            ) : null}
+                            {tr.phase === "applied" ? (
+                              <span className="text-2xs text-state-success">{t("nodes.restore.targetAppliedHint")}</span>
+                            ) : null}
+                          </div>
+                          {tr.error ? (
+                            <div className="flex flex-col gap-1">
+                              <span className="text-xs text-state-danger">{tr.error}</span>
+                              {tr.phase === "staged" ? (
+                                <span className="text-xs text-state-warning">{t("nodes.restore.retryHint")}</span>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
                   )}
+                  {stagedWithError ? (
+                    <p className="mt-3 text-sm text-state-warning">{t("nodes.restore.retryBanner")}</p>
+                  ) : null}
                 </CardBody>
               </Card>
 
@@ -126,6 +164,7 @@ export function RestoreJobDetail({ id }: { id: string }) {
                   <CardBody className="flex flex-col gap-3">
                     <p className="text-sm text-fg-secondary">{t("nodes.restore.confirmDesc")}</p>
                     <p className="text-xs text-state-warning">{t("nodes.restore.confirmStopped")}</p>
+                    {stagedWithError ? <p className="text-sm text-state-warning">{t("nodes.restore.retryHint")}</p> : null}
                     <ResourceView resource={hub}>
                       {(h) => {
                         const localIsTarget = Boolean(h.nodeId) && h.nodeId === j.targetNodeId;
@@ -150,7 +189,9 @@ export function RestoreJobDetail({ id }: { id: string }) {
                         }
                         return (
                           <div className="rounded-md border border-line-subtle bg-inset p-3 text-sm text-fg-secondary">
-                            <div className="mb-2"><Badge tone="info">{t("nodes.restore.onTarget")}</Badge></div>
+                            <div className="mb-2">
+                              <Badge tone="info">{t("nodes.restore.onTarget")}</Badge>
+                            </div>
                             <p className="mt-2">{t("nodes.restore.onTargetHint", { node: j.targetNodeId, name: j.serviceName, archive: j.archive })}</p>
                             <pre className="mt-2 overflow-auto font-mono text-2xs">airctl service restore {j.serviceName} --archive {j.archive}</pre>
                           </div>

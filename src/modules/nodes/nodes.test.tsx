@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestNodesSource, sampleNode, SAMPLE_HUB } from "./testing";
-import { jobReallySucceeded } from "./model";
+import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
 import type { RestoreJob } from "./source";
 
 const NODE_OPS = Object.fromEntries(
@@ -24,6 +24,7 @@ const NODE_OPS = Object.fromEntries(
     "node.restore.list",
     "node.restore.show",
     "node.restore.create",
+    "node.restore.cancel",
     "node.desired.get",
     "node.desired.submit",
     "service.restore",
@@ -143,5 +144,91 @@ describe("异地恢复确认", () => {
     await renderRoute("/nodes/restore/rst-2", { nodesSource, accessSource: access() });
     expect(await screen.findByText("请在目标节点确认")).toBeTruthy();
     expect(screen.getByText(/airctl service restore api/)).toBeTruthy();
+  });
+});
+
+describe("异地恢复状态语义", () => {
+  it("committing 且目标 staged 时显示等待确认，不显示已恢复", async () => {
+    const job: RestoreJob = {
+      id: "rst-commit",
+      sourceNodeId: "n1",
+      targetNodeId: "hub-1",
+      serviceName: "web",
+      archive: "web-1.tgz",
+      contentSha256: "deadbeef",
+      remaps: [{ run_as_user: "1000", run_as_group: "1000", path_from: "", path_to: "", port_from: 0, port_to: 0 }],
+      phase: "committing",
+      error: "",
+      createdBy: "admin",
+      createdAt: 1,
+      updatedAt: 2,
+      targetResults: [{ nodeId: "hub-1", phase: "staged", error: "", updatedAt: 2 }],
+    };
+    expect(restoreReadyToConfirm(job.phase, job.targetResults)).toBe(true);
+    expect(jobReallySucceeded(job.phase, job.targetResults)).toBe(false);
+    const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
+    await renderRoute("/nodes/restore/rst-commit", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("等待目标确认")).toBeTruthy();
+    expect(screen.getByText(/归档已在目标暂存/)).toBeTruthy();
+    expect(screen.queryByText("已确认恢复")).toBeNull();
+    expect(screen.getByRole("button", { name: /确认恢复（本机即目标）/ })).toBeTruthy();
+  });
+
+  it("确认失败后目标仍 staged 时提示可重试", async () => {
+    const job: RestoreJob = {
+      id: "rst-retry",
+      sourceNodeId: "n1",
+      targetNodeId: "hub-1",
+      serviceName: "web",
+      archive: "web-1.tgz",
+      contentSha256: "deadbeef",
+      remaps: [{ run_as_user: "1000", run_as_group: "1000", path_from: "", path_to: "", port_from: 0, port_to: 0 }],
+      phase: "committing",
+      error: "",
+      createdBy: "admin",
+      createdAt: 1,
+      updatedAt: 2,
+      targetResults: [{ nodeId: "hub-1", phase: "staged", error: "confirm refused", updatedAt: 2 }],
+    };
+    const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
+    await renderRoute("/nodes/restore/rst-retry", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("confirm refused")).toBeTruthy();
+    expect(screen.getAllByText(/可以重试/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /确认恢复（本机即目标）/ })).toBeTruthy();
+  });
+
+  it("已取消任务显示为已取消", async () => {
+    const job: RestoreJob = {
+      id: "rst-cancel",
+      sourceNodeId: "n1",
+      targetNodeId: "n2",
+      serviceName: "api",
+      archive: "api-1.tgz",
+      contentSha256: "cafe",
+      remaps: [{ run_as_user: "0", run_as_group: "0", path_from: "", path_to: "", port_from: 0, port_to: 0 }],
+      phase: "cancelled",
+      error: "",
+      createdBy: "admin",
+      createdAt: 1,
+      updatedAt: 2,
+      targetResults: [{ nodeId: "n2", phase: "staged", error: "", updatedAt: 2 }],
+    };
+    const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
+    await renderRoute("/nodes/restore/rst-cancel", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("已取消")).toBeTruthy();
+    expect(screen.getByText("任务已取消")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /确认恢复/ })).toBeNull();
+  });
+});
+
+describe("Desired 步骤表单", () => {
+  it("默认不是提交即失败的 example JSON，而是步骤表单", async () => {
+    const nodesSource = createTestNodesSource();
+    await renderRoute("/nodes/n1", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("签名期望（Desired）")).toBeTruthy();
+    expect(screen.getByText("意图步骤")).toBeTruthy();
+    expect(screen.getByText("步骤 1")).toBeTruthy();
+    expect(screen.queryByDisplayValue('{"example":true}')).toBeNull();
+    expect(screen.getByRole("button", { name: "添加步骤" })).toBeTruthy();
   });
 });

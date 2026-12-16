@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowLeft, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { TextField } from "../../components/base/TextField";
+import { Select } from "../../components/base/Select";
 import { Badge } from "../../components/base/Badge";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
@@ -16,6 +17,14 @@ import { PageScaffold } from "../../layout/PageScaffold";
 import { NodeStatusBadge, staleHint } from "./labels";
 import { asNodeStatus } from "./model";
 import { useNodesSource } from "./nodes-source-context";
+import {
+  DESIRED_INTENTS,
+  emptyDesiredStep,
+  parseIntentsJson,
+  stepsToIntentsJson,
+  validateDesiredSteps,
+  type DesiredStepDraft,
+} from "./desired-steps";
 
 /** /nodes/$id：节点详情、Desired、改名/标签/离开/吊销。 */
 export function NodeDetail({ id }: { id: string }) {
@@ -28,11 +37,64 @@ export function NodeDetail({ id }: { id: string }) {
   const desired = useResource((signal) => source.getDesired(id, signal), [source, id]);
   const [name, setName] = useState<string | null>(null);
   const [labelsText, setLabelsText] = useState<string | null>(null);
-  const [intents, setIntents] = useState('{"example":true}');
+  const [steps, setSteps] = useState<DesiredStepDraft[]>([emptyDesiredStep()]);
+  const [showRaw, setShowRaw] = useState(false);
+  const [rawJson, setRawJson] = useState("[]");
   const [ttl, setTtl] = useState("300");
+  const [stepIssues, setStepIssues] = useState<{ index: number; message: string }[]>([]);
+
+  const intentOptions = useMemo(
+    () => DESIRED_INTENTS.map((v) => ({ value: v, label: v })),
+    [],
+  );
 
   const reload = () => {
     detail.reload();
+    desired.reload();
+  };
+
+  const patchStep = (i: number, patch: Partial<DesiredStepDraft>) => {
+    setSteps((prev) => prev.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+    setStepIssues([]);
+  };
+
+  const syncRawFromSteps = (next: DesiredStepDraft[]) => {
+    try {
+      setRawJson(JSON.stringify(
+        next.map((s) => {
+          const o: Record<string, unknown> = { intent: s.intent, target: s.target };
+          if (s.expect.trim()) o.expect = s.expect.trim();
+          if (s.payloadText.trim()) o.payload = JSON.parse(s.payloadText);
+          return o;
+        }),
+        null,
+        2,
+      ));
+    } catch {
+      setRawJson(stepsToIntentsJson(next.map((s) => ({ ...s, payloadText: "" }))));
+    }
+  };
+
+  const resolveStepsForSubmit = (): DesiredStepDraft[] => {
+    if (!showRaw) return steps;
+    const parsed = parseIntentsJson(rawJson);
+    if (!parsed) throw new Error(t("nodes.desired.rawInvalid"));
+    return parsed;
+  };
+
+  const submitDesired = async () => {
+    const draft = resolveStepsForSubmit();
+    const issues = validateDesiredSteps(draft);
+    setStepIssues(issues);
+    if (issues.length) {
+      const first = issues[0]!;
+      const where = first.index > 0 ? t("nodes.desired.stepN", { n: first.index }) : t("nodes.desired.steps");
+      throw new Error(where + "：" + localizeIssue(t, first.message));
+    }
+    const intentsJson = stepsToIntentsJson(draft);
+    await source.submitDesired(id, intentsJson, Math.max(30, Number(ttl) || 300));
+    setSteps(draft);
+    syncRawFromSteps(draft);
     desired.reload();
   };
 
@@ -144,7 +206,30 @@ export function NodeDetail({ id }: { id: string }) {
               </Card>
 
               <Card as="section">
-                <CardHeader title={t("nodes.desired.title")} />
+                <CardHeader
+                  title={t("nodes.desired.title")}
+                  actions={
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        if (!showRaw) {
+                          syncRawFromSteps(steps);
+                          setShowRaw(true);
+                        } else {
+                          const parsed = parseIntentsJson(rawJson);
+                          if (parsed) {
+                            setSteps(parsed.length ? parsed : [emptyDesiredStep()]);
+                            setStepIssues([]);
+                          }
+                          setShowRaw(false);
+                        }
+                      }}
+                    >
+                      {showRaw ? t("nodes.desired.editSteps") : t("nodes.desired.viewRaw")}
+                    </Button>
+                  }
+                />
                 <CardBody className="flex flex-col gap-3">
                   <ResourceView resource={desired}>
                     {(dv) =>
@@ -161,18 +246,114 @@ export function NodeDetail({ id }: { id: string }) {
                       )
                     }
                   </ResourceView>
-                  <TextField label={t("nodes.desired.intentsJson")} value={intents} onChange={(e) => setIntents(e.target.value)} mono />
+
+                  <p className="text-sm text-fg-secondary">{t("nodes.desired.formHint")}</p>
+
+                  {showRaw ? (
+                    <label className="flex flex-col gap-1.5">
+                      <span className="type-label text-fg">{t("nodes.desired.intentsJson")}</span>
+                      <textarea
+                        className="min-h-36 rounded-md border border-line-subtle bg-surface px-3 py-2 font-mono text-xs text-fg outline-none focus:border-accent"
+                        value={rawJson}
+                        onChange={(e) => {
+                          setRawJson(e.target.value);
+                          setStepIssues([]);
+                        }}
+                        spellCheck={false}
+                        aria-invalid={stepIssues.length > 0 || undefined}
+                      />
+                      <span className="text-xs text-fg-tertiary">{t("nodes.desired.rawHint")}</span>
+                    </label>
+                  ) : (
+                    <fieldset className="flex flex-col gap-3">
+                      <legend className="type-label text-fg">{t("nodes.desired.steps")}</legend>
+                      {steps.map((s, i) => {
+                        const localIssues = stepIssues.filter((x) => x.index === i + 1);
+                        return (
+                          <div key={i} className="rounded-md border border-line-subtle bg-inset p-3">
+                            <div className="mb-3 flex items-center justify-between gap-2">
+                              <span className="text-sm font-medium text-fg">{t("nodes.desired.stepN", { n: i + 1 })}</span>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<Trash2 aria-hidden className="size-3.5" />}
+                                disabled={steps.length <= 1}
+                                onClick={() => {
+                                  setSteps((prev) => prev.filter((_, j) => j !== i));
+                                  setStepIssues([]);
+                                }}
+                              >
+                                <span className="sr-only">{t("nodes.desired.removeStep")}</span>
+                              </Button>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 compact:grid-cols-2">
+                              <Select
+                                label={t("nodes.desired.intent")}
+                                value={s.intent}
+                                onValueChange={(v) => patchStep(i, { intent: v })}
+                                options={intentOptions}
+                                error={localIssues.find((x) => x.message.startsWith("intent") || x.message.startsWith("unknown")) ? localizeIssue(t, localIssues[0]!.message) : undefined}
+                              />
+                              <TextField
+                                label={t("nodes.desired.target")}
+                                mono
+                                value={s.target}
+                                onChange={(e) => patchStep(i, { target: e.target.value })}
+                                error={localIssues.some((x) => x.message.includes("target")) ? localizeIssue(t, "target required") : undefined}
+                              />
+                              <TextField
+                                label={t("nodes.desired.expect")}
+                                optional
+                                mono
+                                value={s.expect}
+                                onChange={(e) => patchStep(i, { expect: e.target.value })}
+                                description={t("nodes.desired.expectHint")}
+                              />
+                              <label className="flex flex-col gap-1.5 compact:col-span-2">
+                                <span className="type-label text-fg-secondary">
+                                  {t("nodes.desired.payload")} <span className="text-fg-tertiary">({t("field.optional")})</span>
+                                </span>
+                                <textarea
+                                  className="min-h-16 rounded-md border border-line-subtle bg-surface px-3 py-2 font-mono text-xs text-fg outline-none focus:border-accent"
+                                  value={s.payloadText}
+                                  onChange={(e) => patchStep(i, { payloadText: e.target.value })}
+                                  spellCheck={false}
+                                  placeholder="{}"
+                                />
+                                {localIssues.some((x) => x.message.includes("payload")) ? (
+                                  <span className="text-xs text-state-danger">{localizeIssue(t, "payload must be valid JSON")}</span>
+                                ) : (
+                                  <span className="text-xs text-fg-tertiary">{t("nodes.desired.payloadHint")}</span>
+                                )}
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <div>
+                        <Button
+                          size="sm"
+                          icon={<Plus aria-hidden className="size-3.5" />}
+                          onClick={() => {
+                            setSteps((prev) => [...prev, emptyDesiredStep()]);
+                            setStepIssues([]);
+                          }}
+                        >
+                          {t("nodes.desired.addStep")}
+                        </Button>
+                      </div>
+                      {stepIssues.some((x) => x.index === 0) ? (
+                        <p className="text-sm text-state-danger">{localizeIssue(t, stepIssues.find((x) => x.index === 0)!.message)}</p>
+                      ) : null}
+                    </fieldset>
+                  )}
+
                   <TextField label={t("nodes.desired.ttl")} type="number" value={ttl} onChange={(e) => setTtl(e.target.value)} />
                   <ActionButton
                     op="node.desired.submit"
                     resource={id}
                     blocked={offline ? t("nodes.desired.offlineBlocked") : undefined}
-                    onRun={() =>
-                      void run(async () => {
-                        await source.submitDesired(id, intents, Math.max(30, Number(ttl) || 300));
-                        desired.reload();
-                      }, t("nodes.desired.submitted"))
-                    }
+                    onRun={() => void run(submitDesired, t("nodes.desired.submitted"))}
                   >
                     {t("nodes.desired.submit")}
                   </ActionButton>
@@ -219,4 +400,22 @@ export function NodeDetail({ id }: { id: string }) {
       </ResourceView>
     </PageScaffold>
   );
+}
+
+function localizeIssue(t: (key: import("../../i18n/locale").MessageKey, vars?: Record<string, string | number>) => string, message: string): string {
+  switch (message) {
+    case "at least one step required":
+      return t("nodes.desired.errNeedStep");
+    case "intent required":
+      return t("nodes.desired.errIntent");
+    case "target required":
+      return t("nodes.desired.errTarget");
+    case "payload must be valid JSON":
+      return t("nodes.desired.errPayload");
+    default:
+      if (message.startsWith("unknown intent:")) {
+        return t("nodes.desired.errUnknownIntent", { intent: message.slice("unknown intent: ".length) });
+      }
+      return message;
+  }
 }
