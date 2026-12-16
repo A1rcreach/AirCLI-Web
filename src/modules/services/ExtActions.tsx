@@ -1,18 +1,17 @@
-import { Eraser, Pause, Play, RefreshCcw, Scaling, Skull, Trash2, Undo2, Zap } from "lucide-react";
+import { Cable, Eraser, Hammer, Pause, Play, RefreshCcw, Scaling, Skull, Trash2, Undo2, Unplug, Zap } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
-import { Select } from "../../components/base/Select";
-import { Switch } from "../../components/base/Switch";
-import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { useRunAction } from "../../components/composite/run-action";
 import { useToast } from "../../components/base/toast-context";
-import { checkParam, currentOf, extActions, initialParams, paramSourceOp, type ExtAction, type ExtParam, type ParamCheck, type ParamValue } from "./ext";
+import { currentOf, extActions, paramSourceOp, type ExtAction, type ExtArgs, type ExtParam } from "./ext";
+import { ExtFields } from "./ExtForm";
+import { useExtForm } from "./ext-form";
 import type { Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 
@@ -24,6 +23,9 @@ const ICONS: Record<string, ReactNode> = {
   "docker.remove": <Trash2 aria-hidden className="size-3.5" />,
   "docker.purge": <Skull aria-hidden className="size-3.5" />,
   "docker.recreate": <RefreshCcw aria-hidden className="size-3.5" />,
+  "docker.compose.rebuild": <Hammer aria-hidden className="size-3.5" />,
+  "docker.network.connect": <Cable aria-hidden className="size-3.5" />,
+  "docker.network.disconnect": <Unplug aria-hidden className="size-3.5" />,
   "kube.scale": <Scaling aria-hidden className="size-3.5" />,
   "kube.rollout.undo": <Undo2 aria-hidden className="size-3.5" />,
 };
@@ -64,7 +66,7 @@ function useExt(action: ExtAction, s: Service, onDone: () => void) {
   const done = tOr("services.ext.done." + action.key, label + " " + s.name, { name: s.name });
   const sup = s.capabilities?.ext[action.name];
   const blocked = sup?.ok ? undefined : sup?.reason || t("services.noCaps");
-  const exec = async (params: Readonly<Record<string, string | boolean | number>>) => (await run(() => source.ext(s.name, action.op, params), done)) && (onDone(), true);
+  const exec = async (params: ExtArgs) => (await run(() => source.ext(s.name, action.op, params), done)) && (onDone(), true);
   return { label, question, done, blocked, exec, variant: action.danger === "high" ? ("danger" as const) : ("secondary" as const) };
 }
 
@@ -77,40 +79,23 @@ function PlainAction({ action, service: s, onDone }: { action: ExtAction; servic
   );
 }
 
-/** 有参数的动作：对话框里按契约的参数生成表单（string / secret_ref 文本，bool 开关，int 数字，enum 下拉），确认按钮就是那个 ActionButton；后端拒绝时贴在对话框里 */
+/** 有参数的动作：对话框里按契约的参数生成表单（ExtForm），确认按钮就是那个 ActionButton；后端拒绝时贴在对话框里 */
 function ParamAction({ action, service: s, onDone }: { action: ExtAction; service: Service; onDone: () => void }) {
   const i18n = useI18n();
-  const { t, tOr } = i18n;
+  const { t } = i18n;
   const x = useExt(action, s, onDone);
   const a = useAvailability(action.op, s.name);
   const source = useServicesSource();
   const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<Record<string, ParamValue>>({});
+  const form = useExtForm(action.params, currentOf(s));
   const [error, setError] = useState<unknown>(null);
   const reason = x.blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
-  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
-  const set = (name: string, v: ParamValue) => (setValues({ ...values, [name]: v }), setTouched(new Set(touched).add(name)));
-  const checked = action.params.map((p) => checkParam(p, values[p.name]));
-  const params = Object.fromEntries(action.params.flatMap((p, i) => (checked[i]?.send === undefined ? [] : [[p.name, checked[i].send]])));
-  const problem = checked.find((c) => c.problem)?.problem;
-  const problemText = (c: ParamCheck, p: ExtParam) =>
-    c.problem === "required"
-      ? t("services.ext.param.required")
-      : c.problem === "int"
-        ? t("services.ext.param.int")
-        : c.problem === "min"
-          ? t("services.ext.param.min", { min: p.min ?? 0 })
-          : c.problem === "max"
-            ? t("services.ext.param.max", { max: p.max ?? 0 })
-            : c.problem === "enum"
-              ? t("services.ext.param.enum")
-              : undefined;
   const options = useParamOptions(s, action.params, open);
   const run = async () => {
     setError(null);
     try {
-      await source.ext(s.name, action.op, params);
+      await source.ext(s.name, action.op, form.args);
     } catch (err) {
       setError(err);
       return;
@@ -121,7 +106,7 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
   };
   return (
     <>
-      <Button variant={x.variant} icon={ICONS[action.key]} unavailableReason={reason} onClick={() => (setValues(initialParams(action.params, currentOf(s))), setTouched(new Set()), setError(null), setOpen(true))}>
+      <Button variant={x.variant} icon={ICONS[action.key]} unavailableReason={reason} onClick={() => (form.reset(currentOf(s)), setError(null), setOpen(true))}>
         {x.label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -132,47 +117,14 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
           footer={
             <>
               <Button onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
-              <ActionButton op={action.op} resource={s.name} variant={x.variant} blocked={x.blocked ?? (problem ? t("services.ext.param.fix") : undefined)} question={x.question} onRun={() => void run()}>
+              <ActionButton op={action.op} resource={s.name} variant={x.variant} blocked={x.blocked ?? (form.problem ? t("services.ext.param.fix") : undefined)} question={x.question} onRun={() => void run()}>
                 {x.label}
               </ActionButton>
             </>
           }
         >
           <div className="flex flex-col gap-4">
-            {action.params.map((p, i) => {
-              const base = "services.ext.param." + action.key + "." + p.name;
-              const label = tOr(base, p.name);
-              const desc = tOr(base + ".desc", "");
-              const v = values[p.name];
-              const c = checked[i];
-              // 没碰过的必填项先不标红，只是不能提交
-              const err = c && (c.problem !== "required" || touched.has(p.name)) ? problemText(c, p) : undefined;
-              if (p.kind === "bool") return <Switch key={p.name} label={label} description={desc || undefined} checked={v === true} onCheckedChange={(on) => set(p.name, on)} />;
-              const choices = p.kind === "enum" ? p.values : options[p.name];
-              if (choices) {
-                return <Select key={p.name} label={label} description={desc || undefined} error={err} placeholder={t("services.ext.param.pick")} value={typeof v === "string" && v ? v : undefined} onValueChange={(next) => set(p.name, next)} options={choices.map((o) => ({ value: o, label: o }))} />;
-              }
-              const text = typeof v === "string" ? v : "";
-              const hint = p.kind === "secret_ref" ? [desc, t("services.ext.param.secretRef")].filter(Boolean).join(" ") : desc;
-              return (
-                <TextField
-                  key={p.name}
-                  label={label}
-                  optional={!p.required}
-                  mono
-                  type={p.kind === "int" ? "number" : undefined}
-                  inputMode={p.kind === "int" ? "numeric" : undefined}
-                  min={p.kind === "int" ? p.min : undefined}
-                  max={p.kind === "int" ? p.max : undefined}
-                  spellCheck={false}
-                  autoComplete="off"
-                  description={hint || undefined}
-                  error={err}
-                  value={text}
-                  onChange={(e) => set(p.name, e.target.value)}
-                />
-              );
-            })}
+            <ExtFields params={action.params} form={form} labelBase={"services.ext.param." + action.key} options={options} />
             {error ? <InlineError error={error} /> : null}
           </div>
         </DialogContent>

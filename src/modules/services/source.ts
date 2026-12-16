@@ -1,6 +1,7 @@
-import type { ControlTransport, OpName } from "../../control";
-import type { ServiceCreateParams, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
-import { panelOf, pickOptions, type ParamFrom } from "./ext";
+import type { ControlTransport, OpName, SessionChannel, SessionEnd } from "../../control";
+import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
+import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
+import { panelOf, pickOptions, type ExtArgs, type ParamFrom } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
 
 export type { PanelData } from "./panels";
@@ -66,12 +67,13 @@ export interface Workload {
   replicas: number;
 }
 
-/** 运行时里的对象：kind 是运行时；systemd 时 unit 是 unit 名，docker 时 container 是容器名、containerId 是容器 ID，kube 时 workload 是工作负载 */
+/** 运行时里的对象：kind 是运行时；systemd 时 unit 是 unit 名，docker 时 container 是容器名、containerId 是容器 ID（compose 项目时这两个为空、project 是项目名），kube 时 workload 是工作负载 */
 export interface RuntimeRef {
   kind: string;
   unit: string;
   container: string;
   containerId: string;
+  project: string;
   workload: Workload | null;
 }
 
@@ -94,6 +96,25 @@ export interface DockerNative {
   mounts: readonly { type: string; source: string; destination: string; rw: boolean }[];
   networks: readonly string[];
   labels: Readonly<Record<string, string>>;
+}
+
+/** compose 项目的一个成员容器（compose 服务名、容器名、ID、状态） */
+export interface ComposeMember {
+  service: string;
+  name: string;
+  id: string;
+  status: string;
+  health: string;
+  exitCode: number;
+  image: string;
+}
+
+/** compose 项目的原生报告（native.compose）：工作目录、配置文件（绝对路径）与成员；相位由成员聚合 */
+export interface ComposeNative {
+  project: string;
+  workingDir: string;
+  configFiles: readonly string[];
+  members: readonly ComposeMember[];
 }
 
 /** 工作负载的一个 Pod（waiting：容器在等什么，例如 CrashLoopBackOff） */
@@ -133,14 +154,6 @@ export interface KubeNative {
   labels: Readonly<Record<string, string>>;
 }
 
-/** 运行时的探测结果（runtime.list，每次现探测）：not_installed 的运行时整类不显示 */
-export interface RuntimeStatus {
-  state: "not_installed" | "stopped" | "unreachable" | "ready" | string;
-  version: string;
-  endpoint: string;
-  reason: string;
-}
-
 /** 服务列表的一行（service.list / service.status 的 ServiceInfo） */
 export interface Service {
   name: string;
@@ -159,6 +172,8 @@ export interface Service {
   reason: string;
   systemd: SystemdNative | null;
   docker: DockerNative | null;
+  /** compose 项目（ref.project）的成员与文件清单；别的服务为 null */
+  compose: ComposeNative | null;
   kube: KubeNative | null;
   /** 主机代理问不到时没有能力描述符（相位为 unknown，原因写在 reason） */
   capabilities: Capabilities | null;
@@ -278,8 +293,8 @@ export interface AdoptResult {
   message: string;
   preview: string;
   opId: string;
-  /** 将记录的契约：systemd 是 unit 名；容器是容器名、完整 ID 与重启策略（读自容器，收养不改它）；工作负载是它的身份和副本数 */
-  spec: { description: string; desired: Desired; dependsOn: readonly string[]; unit: string; container: string; containerId: string; restart: string; workload: Workload | null };
+  /** 将记录的契约：systemd 是 unit 名；容器是容器名、完整 ID 与重启策略（读自容器，收养不改它）；compose 项目是项目名；工作负载是它的身份和副本数 */
+  spec: { description: string; desired: Desired; dependsOn: readonly string[]; unit: string; container: string; containerId: string; project: string; restart: string; workload: Workload | null };
   /** 后端的计划步骤（意图名，按执行顺序）：先记录服务，进程收养还有写 drop-in、启用、停进程、启动 */
   steps: readonly string[];
   /** 进程收养：服务将怎样启动这个进程（命令、目录、运行身份、带进契约的环境变量名；值不进前端）；其他来源为 null */
@@ -305,6 +320,25 @@ export interface CreateRequest {
 }
 
 /** 服务模块的数据源：service.list / show / logs / stats / candidates / adopt / create / unit 与六个生命周期写 op。 */
+/** 容器终端会话怎么结束的：最终响应（ended exited|client|idle|limit、exit）、错误（AIR-*）、通道被关（关闭码与消息目录键） */
+export type TerminalEnd = SessionEnd<ExecFrame>;
+
+export interface TerminalEvents {
+  /** 会话开始：容器 ID */
+  onStart: (container: string) => void;
+  /** 终端输出（原始字节；tty 模式下标准错误也在这里） */
+  onOutput: (bytes: Uint8Array) => void;
+  onEnd: (end: TerminalEnd) => void;
+}
+
+/** 一个打开着的容器终端会话 */
+export interface TerminalSession {
+  /** 键盘输入（UTF-8 编码后按 32 KiB 一块发出） */
+  write(text: string): void;
+  resize(rows: number, cols: number): void;
+  close(): void;
+}
+
 export interface ServicesSource {
   list(signal?: AbortSignal): Promise<readonly Service[]>;
   show(name: string, signal?: AbortSignal): Promise<ServiceDetail>;
@@ -312,7 +346,7 @@ export interface ServicesSource {
   stats(name: string, signal?: AbortSignal): Promise<Sample>;
   act(name: string, action: Action): Promise<void>;
   /** 扩展写（service.ext.<运行时>.<名字>，op 来自契约的声明）；params 是那个扩展的参数（不含服务名） */
-  ext(name: string, op: OpName, params: Readonly<Record<string, string | boolean | number>>): Promise<void>;
+  ext(name: string, op: OpName, params: ExtArgs): Promise<void>;
   /** 扩展面板的内容：读填充它的扩展，按面板种类整理（panels.ts） */
   panel(name: string, panel: string, signal?: AbortSignal): Promise<PanelData>;
   /** 扩展参数的可选值：读 op（契约 from.read 对应的扩展读），按 from 取值（ext.ts 的 pickOptions） */
@@ -322,24 +356,42 @@ export interface ServicesSource {
   previewAdopt(req: AdoptRequest): Promise<AdoptResult>;
   /** 正式收养：必须带回预览摘要（后端核对，不同即拒绝） */
   adopt(req: AdoptRequest, preview: string): Promise<AdoptResult>;
-  /** 新建一个托管服务的契约（service.create） */
-  create(req: CreateRequest): Promise<void>;
+  /** 新建一个托管服务的契约（service.create）：网页表单（systemdSpec）与内置模板（换上名字的模板契约）都走这一个 */
+  create(spec: ServiceCreateParams): Promise<void>;
+  /** 内置模板（service.template.list）：受管容器的完整契约，填名字后交给 create */
+  templates(signal?: AbortSignal): Promise<readonly ServiceTemplate[]>;
+  /** compose 项目文件的版本历史（service.compose.history，新到旧） */
+  composeHistory(name: string, signal?: AbortSignal): Promise<readonly ComposeVersionInfo[]>;
+  /** 一个记录下来的版本的原文（service.compose.show；version 省略 = 最新） */
+  composeShow(name: string, version: number, signal?: AbortSignal): Promise<ComposeVersionResult>;
+  /** 机器上现在的 compose 文件原文（service.ext.docker.compose.files） */
+  composeFiles(name: string, signal?: AbortSignal): Promise<ExtComposeFilesResult>;
+  /** 把机器上的文件记成新版本（service.compose.import；没变的文件不记） */
+  composeImport(name: string, note: string): Promise<ComposeImportResult>;
+  /** 改写一个 compose 文件（service.compose.set，管理员、critical；expect_version 是改的那个文件现在的最新版本，0 = 尚无） */
+  composeSet(params: ComposeSetParams): Promise<void>;
+  /** 容器服务的备份归档（service.ext.docker.backup.list，新到旧） */
+  backups(name: string, signal?: AbortSignal): Promise<readonly BackupArchive[]>;
+  /** 立即备份（service.backup）：mounts 是挂载点路径，空表 = 全部 bind / volume 挂载；返回归档名 */
+  backup(name: string, mounts: readonly string[]): Promise<string>;
+  /** 从归档恢复（service.restore，管理员、critical）：合并恢复，容器在跑会被短暂停止 */
+  restore(name: string, archive: string, mounts: readonly string[]): Promise<void>;
+  /** 镜像有没有新版本（service.ext.docker.image.check：本机摘要与仓库摘要比较） */
+  imageCheck(name: string, signal?: AbortSignal): Promise<ExtImageCheckResult>;
+  /** 容器终端（service.ext.docker.exec，经会话通道；管理员、critical，确认令牌在会话请求里） */
+  terminal(params: ExecParams, events: TerminalEvents): TerminalSession;
   /** airctl 在 unit 上的 drop-in 文本（service.unit，admin-only） */
   unit(name: string, signal?: AbortSignal): Promise<{ unit: string; text: string }>;
-  /** 各运行时的探测结果（runtime.list，所有登录账号可读） */
-  runtimes(signal?: AbortSignal): Promise<Readonly<Record<string, RuntimeStatus>>>;
-  /** 启动已安装但停着的运行时引擎（runtime.start，admin-only） */
-  startRuntime(kind: string): Promise<void>;
 }
 
 interface WireSupport { ok: boolean; reason?: string }
-interface WireRef { kind: string; systemd?: { unit: string }; docker?: { name: string; id: string }; kube?: WireKubeRef }
+interface WireRef { kind: string; systemd?: { unit: string }; docker?: { name: string; id: string; project?: string }; kube?: WireKubeRef }
 interface WireDocker { id: string; name: string; status: string; health?: string; exit_code: number; oom_killed: boolean; restart_count: number; restart: string; image: string; image_id: string; started_at: string; ports: { container_port: number; proto: string; host_ip: string; host_port: number }[] | null; mounts: { type: string; source: string; destination: string; rw: boolean }[] | null; networks: string[] | null; labels: Record<string, string> | null }
 interface WireSystemd { load_state: string; load_error?: string; active_state: string; sub_state: string; unit_file_state: string; fragment_path?: string; drop_ins?: string[] | null; exec_start?: string[] | null; user?: string; group?: string; working_dir?: string; main_pid?: number; n_restarts?: number; exec_main_status?: number; can_reload: boolean }
 interface WireDesired { state: string; enabled?: boolean; policy: string }
-interface WireInfo { name: string; kind: string; origin: string; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; kube?: WireKube }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
+interface WireInfo { name: string; kind: string; origin: string; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; compose?: WireCompose; kube?: WireKube }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
 interface WireProcess { process: { pid: number; start: number }; cgroup: string; user: string; group: string; uid: number; gid: number; exe: string; argv: string[] | null; cwd: string; age_sec: number; tree: number[] | null; ports: number[] | null; stdout: string; stderr: string; env_names: string[] | null }
-interface WireSpec { name: string; kind: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; restart: string }; kube?: WireKubeSpec }; monitor: { paths: string[] | null; ports: number[] | null; external_deps: string[] | null }; desired: WireDesired; depends_on: string[] | null }
+interface WireSpec { name: string; kind: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; project?: string; restart: string }; kube?: WireKubeSpec }; monitor: { paths: string[] | null; ports: number[] | null; external_deps: string[] | null }; desired: WireDesired; depends_on: string[] | null }
 interface WireShow { info: WireInfo; spec: WireSpec; plain: boolean; grants: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
 interface WireSample { cpu_ns: number; cpu_rate: number; mem_bytes: number; mem_limit: number; pids: number; io_read: number; io_write: number; net_rx: number; net_tx: number; at: number }
 interface WireAdopt { op_id?: string; message: string; preview: string; spec: WireSpec; process?: WireProcess; notes?: string[] | null; steps: string[] | null }
@@ -355,7 +407,7 @@ const pick = <K extends string>(m: Record<string, WireSupport> | null | undefine
   return out;
 };
 const toWorkload = (k: WireKubeRef | WireKubeSpec): Workload => ({ namespace: k.namespace, kind: k.kind, name: k.name, uid: k.uid, replicas: k.replicas });
-const toRef = (r: WireRef): RuntimeRef => ({ kind: r.kind, unit: r.systemd?.unit ?? "", container: r.docker?.name ?? "", containerId: r.docker?.id ?? "", workload: r.kube ? toWorkload(r.kube) : null });
+const toRef = (r: WireRef): RuntimeRef => ({ kind: r.kind, unit: r.systemd?.unit ?? "", container: r.docker?.name ?? "", containerId: r.docker?.id ?? "", project: r.docker?.project ?? "", workload: r.kube ? toWorkload(r.kube) : null });
 const toPod = (p: WireKubePod): KubePod => ({ name: p.name, phase: p.phase, node: p.node, ip: p.ip, ready: p.ready, restarts: p.restarts, waiting: p.waiting ?? "", startedAt: p.started_at });
 const toKube = (k: WireKube): KubeNative => ({
   uid: k.uid, namespace: k.namespace, kind: k.kind, name: k.name, replicas: k.replicas, ready: k.ready, updated: k.updated, available: k.available, generation: k.generation, observedGeneration: k.observed_generation,
@@ -365,6 +417,10 @@ const toDocker = (d: WireDocker): DockerNative => ({
   id: d.id, name: d.name, status: d.status, health: d.health ?? "", exitCode: d.exit_code, oomKilled: d.oom_killed, restartCount: d.restart_count, restart: d.restart, image: d.image, imageId: d.image_id, startedAt: d.started_at,
   ports: (d.ports ?? []).map((p) => ({ containerPort: p.container_port, proto: p.proto, hostIp: p.host_ip, hostPort: p.host_port })),
   mounts: d.mounts ?? [], networks: d.networks ?? [], labels: d.labels ?? {},
+});
+const toCompose = (c: WireCompose): ComposeNative => ({
+  project: c.project, workingDir: c.working_dir, configFiles: c.config_files ?? [],
+  members: (c.members ?? []).map((m) => ({ service: m.service, name: m.name, id: m.id, status: m.status, health: m.health ?? "", exitCode: m.exit_code, image: m.image })),
 });
 const toDesired = (d: WireDesired): Desired => ({ state: d.state, enabled: d.enabled ?? null, policy: d.policy });
 const toSystemd = (s: WireSystemd): SystemdNative => ({
@@ -377,6 +433,7 @@ const toService = (w: WireInfo): Service => ({
   phase: isPhase(w.phase) ? w.phase : "unknown", reason: w.reason ?? "",
   systemd: w.native?.systemd ? toSystemd(w.native.systemd) : null,
   docker: w.native?.docker ? toDocker(w.native.docker) : null,
+  compose: w.native?.compose ? toCompose(w.native.compose) : null,
   kube: w.native?.kube ? toKube(w.native.kube) : null,
   capabilities: w.capabilities ? { ops: pick(w.capabilities.ops, ACTIONS), read: pick(w.capabilities.read, ["logs", "logs.follow", "stats"] as const), ext: Object.fromEntries(Object.entries(w.capabilities.ext ?? {}).map(([k, v]) => [k, support(v)])), panels: w.capabilities.panels ?? [] } : null,
   desired: w.desired ? toDesired(w.desired) : null,
@@ -389,7 +446,7 @@ const toProcess = (p: WireProcess): ProcessInfo => ({
 });
 const toAdopt = (w: WireAdopt): AdoptResult => ({
   message: w.message, preview: w.preview, opId: w.op_id ?? "",
-  spec: { description: w.spec.description, desired: toDesired(w.spec.desired), dependsOn: w.spec.depends_on ?? [], unit: w.spec.runtime.systemd?.unit?.name ?? "", container: w.spec.runtime.docker?.container ?? "", containerId: w.spec.runtime.docker?.id ?? "", restart: w.spec.runtime.docker?.restart ?? "", workload: w.spec.runtime.kube ? toWorkload(w.spec.runtime.kube) : null },
+  spec: { description: w.spec.description, desired: toDesired(w.spec.desired), dependsOn: w.spec.depends_on ?? [], unit: w.spec.runtime.systemd?.unit?.name ?? "", container: w.spec.runtime.docker?.container ?? "", containerId: w.spec.runtime.docker?.id ?? "", project: w.spec.runtime.docker?.project ?? "", restart: w.spec.runtime.docker?.restart ?? "", workload: w.spec.runtime.kube ? toWorkload(w.spec.runtime.kube) : null },
   // 契约里的 env 是 名字 → <redacted>（后端预览不带值）：只要名字
   exec: w.process && w.spec.runtime.systemd?.exec ? { argv: w.spec.runtime.systemd.exec.argv ?? [], workingDir: w.spec.runtime.systemd.exec.working_dir, user: w.spec.runtime.systemd.run?.user ?? "", group: w.spec.runtime.systemd.run?.group ?? "", envNames: Object.keys(w.spec.runtime.systemd.exec.env ?? {}).sort() } : null,
   process: w.process ? toProcess(w.process) : null,
@@ -397,10 +454,10 @@ const toAdopt = (w: WireAdopt): AdoptResult => ({
   steps: w.steps ?? [],
 });
 const wireRef = (r: RuntimeRef): WireRef =>
-  r.kind === "systemd" ? { kind: r.kind, systemd: { unit: r.unit } } : r.kind === "docker" ? { kind: r.kind, docker: { name: r.container, id: r.containerId } } : r.kind === "kube" && r.workload ? { kind: r.kind, kube: r.workload } : { kind: r.kind };
+  r.kind === "systemd" ? { kind: r.kind, systemd: { unit: r.unit } } : r.kind === "docker" ? { kind: r.kind, docker: r.project ? { name: "", id: "", project: r.project } : { name: r.container, id: r.containerId } } : r.kind === "kube" && r.workload ? { kind: r.kind, kube: r.workload } : { kind: r.kind };
 
-/** 空串、空表的字段交给后端补默认值（运行身份、工作目录、重启策略、加固、期望状态与策略） */
-const createParams = (r: CreateRequest): ServiceCreateParams => ({
+/** 网页表单的 systemd 服务契约：空串、空表的字段交给后端补默认值（运行身份、工作目录、重启策略、加固、期望状态与策略） */
+export const systemdSpec = (r: CreateRequest): ServiceCreateParams => ({
   name: r.name,
   kind: r.kind,
   description: r.description,
@@ -410,7 +467,10 @@ const createParams = (r: CreateRequest): ServiceCreateParams => ({
   depends_on: [],
 });
 
-export function createControlServicesSource(transport: ControlTransport): ServicesSource {
+/** 一条 session.input 的原始字节上限（契约：≤32 KiB） */
+const INPUT_CHUNK = 32 * 1024;
+
+export function createControlServicesSource(transport: ControlTransport, channel: SessionChannel): ServicesSource {
   const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
   const adopt = async (req: AdoptRequest, dryRun: boolean, preview: string) =>
     toAdopt((await transport.call<WireAdopt>("service.adopt", { source: req.source, ref: wireRef(req.ref), process: req.process ? { pid: req.process.pid, start: req.process.start } : undefined, env: req.env.length ? req.env : undefined, name: req.name, kind: req.kind, dry_run: dryRun, preview })).result);
@@ -430,7 +490,41 @@ export function createControlServicesSource(transport: ControlTransport): Servic
       return { lines: r.lines ?? [], cursor: r.cursor, cut: r.cut };
     },
     stats: async (name, signal) => toSample(await read<WireSample>("service.stats", { name }, signal)),
-    create: async (req) => void (await transport.call("service.create", createParams(req))),
+    create: async (spec) => void (await transport.call("service.create", spec)),
+    templates: async (signal) => (await read<ServiceTemplateListResult>("service.template.list", {}, signal)).templates ?? [],
+    composeHistory: async (name, signal) => (await read<{ versions: ComposeVersionInfo[] | null }>("service.compose.history", { name }, signal)).versions ?? [],
+    composeShow: (name, version, signal) => read<ComposeVersionResult>("service.compose.show", { name, version }, signal),
+    async composeFiles(name, signal) {
+      const r = await read<ExtComposeFilesResult>("service.ext.docker.compose.files", { name }, signal);
+      return { ...r, files: r.files ?? [], missing: r.missing ?? [] };
+    },
+    async composeImport(name, note) {
+      const r = (await transport.call<ComposeImportResult>("service.compose.import", note ? { name, note } : { name })).result;
+      return { recorded: r.recorded ?? [], unchanged: r.unchanged ?? [], missing: r.missing ?? [] };
+    },
+    composeSet: async (params) => void (await transport.call("service.compose.set", params)),
+    backups: async (name, signal) => (await read<ExtBackupsResult>("service.ext.docker.backup.list", { name }, signal)).archives ?? [],
+    async backup(name, mounts) {
+      const r = (await transport.call<OpResult>("service.backup", mounts.length ? { name, mounts } : { name })).result;
+      const detail = r.detail as { archive?: string } | undefined;
+      return detail?.archive ?? "";
+    },
+    restore: async (name, archive, mounts) => void (await transport.call("service.restore", mounts.length ? { name, archive, mounts } : { name, archive })),
+    terminal(params, events) {
+      const session = channel.open<ExecFrame, ExecFrame>("service.ext.docker.exec", params, {
+        onFrame: (f) => (f.container ? events.onStart(f.container) : f.data ? events.onOutput(base64ToBytes(f.data)) : undefined),
+        onEnd: events.onEnd,
+      });
+      return {
+        write: (text) => utf8Chunks(text, INPUT_CHUNK).forEach((b) => session.input({ data: bytesToBase64(b) })),
+        resize: (rows, cols) => session.input({ rows, cols }),
+        close: () => session.close(),
+      };
+    },
+    imageCheck: async (name, signal) => {
+      const r = await read<ExtImageCheckResult>("service.ext.docker.image.check", { name }, signal);
+      return { ...r, local: r.local ?? [] };
+    },
     act: async (name, action) => void (await transport.call(`service.${action}` as const, { name })),
     ext: async (name, op, params) => void (await transport.call(op, { name, ...params })),
     async panel(name, id, signal) {
@@ -444,10 +538,5 @@ export function createControlServicesSource(transport: ControlTransport): Servic
     previewAdopt: (req) => adopt(req, true, ""),
     adopt: (req, preview) => adopt(req, false, preview),
     unit: (name, signal) => read<{ unit: string; text: string }>("service.unit", { name }, signal),
-    async runtimes(signal) {
-      const r = await read<{ runtimes: Record<string, { state: string; version?: string; endpoint?: string; reason?: string }> | null }>("runtime.list", {}, signal);
-      return Object.fromEntries(Object.entries(r.runtimes ?? {}).map(([k, v]) => [k, { state: v.state, version: v.version ?? "", endpoint: v.endpoint ?? "", reason: v.reason ?? "" }]));
-    },
-    startRuntime: async (kind) => void (await transport.call("runtime.start", { runtime: kind })),
   };
 }

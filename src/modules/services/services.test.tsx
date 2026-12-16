@@ -9,14 +9,16 @@ import { ControlError } from "../../control";
 import { createTestEventStream } from "../../events/testing";
 import { renderBackendText } from "../../i18n/backend-text";
 import { checkParam, extActions, initialParams, paramSourceOp, pickOptions, type ExtParam } from "./ext";
-import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, refName, suggestedWorkloadName, commandLine, formatAge, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, installedRuntimes, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
+import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, refName, suggestedWorkloadName, commandLine, formatAge, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
 import type { Service } from "./source";
-import { NO_RELOAD, REVISIONS, kubeService, workloadCandidate, workloadOf, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, dockerNative, runtimeStatus, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
+import { installedRuntimes } from "../runtimes/model";
+import { createTestRuntimesSource, runtimeStatus } from "../runtimes/testing";
+import { NO_RELOAD, REVISIONS, kubeService, composeRef, composeService, workloadCandidate, workloadOf, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, dockerNative, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
 
 const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
 const WRITES = Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => ["service." + a, verdict(true, "write", "standard")]));
 const EXT_WRITES = {
-  ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "recreate"].map((n) => ["service.ext.docker." + n, verdict(true, "write", "standard")])),
+  ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "recreate", "network.connect", "network.disconnect"].map((n) => ["service.ext.docker." + n, verdict(true, "write", "standard")])),
   "service.ext.docker.purge": verdict(true, "write", "critical"),
   "service.ext.docker.top": verdict(true),
   "service.ext.docker.logs.export": verdict(true),
@@ -82,9 +84,10 @@ describe("服务模型", () => {
     expect(serviceNameProblem("-x")).toBe("format");
     expect(serviceNameProblem("a".repeat(64))).toBe("format");
     expect(serviceNameProblem("airctl-web")).toBe("reserved");
-    expect(suggestedName("Grafana_OSS.1", [])).toBe("grafana-oss-1");
-    expect(suggestedName("redis", [containerService({ name: "cache", ref: containerRef("redis") })])).toBe("cache");
-    expect(suggestedName("___", [])).toBe("");
+    expect(suggestedName(containerRef("Grafana_OSS.1"), [])).toBe("grafana-oss-1");
+    expect(suggestedName(containerRef("redis"), [containerService({ name: "cache", ref: containerRef("redis") })])).toBe("cache");
+    expect(suggestedName(containerRef("___"), [])).toBe("");
+    expect(suggestedName(composeRef("shop"), [containerService({ name: "shop-c", ref: containerRef("shop") }), composeService({ name: "store", project: "shop" })])).toBe("store");
     expect(candidateMatches(processCandidate({ pid: 77 }), "process", "77")).toBe(true);
     expect(commandLine(processInfo())).toBe("/usr/bin/node server.js --port 3000");
     expect(suggestedProcessName(processInfo({ exe: "/opt/My App/bin/Worker_1" }))).toBe("worker-1");
@@ -139,7 +142,7 @@ describe("扩展参数表单", () => {
   });
   it("契约里每个服务作用域的写扩展都能生成表单：参数种类都是认得的", () => {
     const kinds = new Set(extensions.flatMap((d) => d.params.map((x) => x.kind)));
-    expect([...kinds].every((k) => ["string", "bool", "int", "enum", "secret_ref"].includes(k))).toBe(true);
+    expect([...kinds].every((k) => ["string", "bool", "int", "enum", "secret_ref", "list"].includes(k))).toBe(true);
     expect(extActions(kubeService({ name: "web" })).map((a) => [a.name, a.params.map((x) => x.name + ":" + x.kind)])).toEqual([["scale", ["replicas:int"]], ["rollout.undo", ["revision:int"]]]);
   });
 });
@@ -162,6 +165,7 @@ describe("新建服务", () => {
   it("表单：类型选项来自契约，名字即时校验，新建后进详情；服务端的拒绝贴在表单里并带请求 ID", async () => {
     const servicesSource = createTestServicesSource({ services: fleet() });
     await renderRoute("/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
     const submit = within(dialog).getByRole("button", { name: /^新建服务/ });
     expect(submit.getAttribute("aria-disabled")).toBe("true");
@@ -194,6 +198,7 @@ describe("新建服务", () => {
       throw new ControlError(422, "argv[0] \"x\" is not allowed", "AIR-SAFETY-CHECK", "req-77", null);
     };
     await renderRoute("/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
     await userEvent.type(within(dialog).getByRole("textbox", { name: "服务名" }), "api");
     await userEvent.type(within(dialog).getByRole("textbox", { name: "启动命令" }), "x");
@@ -410,8 +415,9 @@ describe("服务页", () => {
 
   it("Docker 未安装：运行时整类不出现（没有运行时筛选，概况里没有 docker）", async () => {
     setWidth(1440);
-    const servicesSource = createTestServicesSource({ services: fleet(), runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("not_installed", { reason: "no socket at /run/docker.sock" }) } });
-    await renderRoute("/services", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    const servicesSource = createTestServicesSource({ services: fleet() });
+    const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("not_installed", { reason: "no socket at /run/docker.sock" }) } });
+    await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: READS }) });
     const fleetRegion = await screen.findByRole("region", { name: "服务概况" });
     const runtimes = await within(fleetRegion).findByRole("region", { name: "运行时" });
     expect(within(runtimes).getByText("systemd")).toBeTruthy();
@@ -421,8 +427,9 @@ describe("服务页", () => {
 
   it("Docker 就绪：出现运行时筛选；容器动作能不能点看 capabilities（运行中可停可重启，不能 reload、不改开机自启）", async () => {
     setWidth(1440);
-    const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), containerService({ name: "grafana-c" })], runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("ready", { version: "27.3.1" }) } });
-    await renderRoute("/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), containerService({ name: "grafana-c" })] });
+    const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("ready", { version: "27.3.1" }) } });
+    await renderRoute("/services/grafana-c", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const actions = await screen.findByRole("group", { name: "服务操作" });
     const state = Object.fromEntries(within(actions).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-disabled") === "true" ? document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "?" : "ok"]));
     expect(state).toEqual({ "停止": "ok", "重启": "ok", ["启动" + "not while the container is running"]: "not while the container is running", ["重载" + NO_RELOAD]: NO_RELOAD, "取消开机启动": "ok" });
@@ -460,12 +467,13 @@ describe("服务页", () => {
 
   it("运行时停着：管理员可以启动（runtime.start），成功后重新探测", async () => {
     setWidth(1440);
-    const servicesSource = createTestServicesSource({ services: fleet(), runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("stopped", { reason: "docker.service is inactive" }) } });
-    await renderRoute("/services", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, "runtime.start": verdict(true, "write", "standard") } }) });
+    const servicesSource = createTestServicesSource({ services: fleet() });
+    const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("stopped", { reason: "docker.service is inactive" }) } });
+    await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, "runtime.start": verdict(true, "write", "standard") } }) });
     expect(await screen.findByText("docker.service is inactive")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "启动 docker" }));
     await userEvent.click(screen.getByRole("button", { name: "确认" }));
-    await waitFor(() => expect(servicesSource.calls).toEqual(["runtime.start docker"]));
+    await waitFor(() => expect(runtimesSource.calls).toEqual(["runtime.start docker"]));
     await waitFor(() => expect(screen.queryByText("docker.service is inactive")).toBeNull());
     expect(screen.queryByRole("button", { name: "启动 docker" })).toBeNull();
   });
@@ -513,7 +521,7 @@ describe("服务页", () => {
           return [(b.textContent ?? "").replace(why, ""), why || "ok"];
         }),
       );
-    expect(state()).toEqual({ "暂停": "ok", "恢复": "not while the container is running", "发信号终止": "ok", "清空日志": "ok", "重建": "ok", "删除容器": "ok", "彻底删除": "ok" });
+    expect(state()).toEqual({ "暂停": "ok", "恢复": "not while the container is running", "发信号终止": "ok", "清空日志": "ok", "接入网络": "ok", "断开网络": "ok", "重建": "ok", "删除容器": "ok", "彻底删除": "ok" });
     await userEvent.click(within(group).getByRole("button", { name: "暂停" }));
     expect(await screen.findByText(/暂停 grafana-c？/)).toBeTruthy();
     expect(servicesSource.calls).toEqual([]);
@@ -685,8 +693,9 @@ describe("Kubernetes 工作负载", () => {
 
   it("没装 kubernetes：整类不出现，已登记的 kube 服务照样在列表里", async () => {
     setWidth(1440);
-    const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), kubeService({ name: "legacy", origin: "registered" })], runtimes: { systemd: runtimeStatus("ready"), kube: runtimeStatus("not_installed", { reason: "no kubeconfig" }) } });
-    await renderRoute("/services", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), kubeService({ name: "legacy", origin: "registered" })] });
+    const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), kube: runtimeStatus("not_installed", { reason: "no kubeconfig" }) } });
+    await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: READS }) });
     const runtimes = await within(await screen.findByRole("region", { name: "服务概况" })).findByRole("region", { name: "运行时" });
     expect(within(runtimes).queryByText("kube")).toBeNull();
     expect(screen.queryByRole("group", { name: "按运行时筛选" })).toBeNull();
@@ -697,7 +706,6 @@ describe("Kubernetes 工作负载", () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({
       services: [kubeService({ name: "web" }), kubeService({ name: "api", native: { name: "api", kind: "statefulset", hpa: "api-hpa", managedBy: "argocd", helm: true } })],
-      runtimes: { systemd: runtimeStatus("ready"), kube: runtimeStatus("ready", { version: "v1.31" }) },
     });
     const accessSource = createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } });
     const { unmount } = await renderRoute("/services/web", { servicesSource, accessSource });

@@ -16,7 +16,7 @@ export function UnitPanel() {
   const { detail } = useServiceDetail();
   const a = useAvailability("service.unit");
   return (
-    <ScrollRegion label={t("services.tab.unit")} restorationId="services.tab">
+    <ScrollRegion label={t("services.tab.systemd.unit")} restorationId="services.tab">
       <div className="p-6">
         {a.state === "unavailable" ? (
           <p className="text-sm text-fg-tertiary">{describeCause(a.cause, i18n)}</p>

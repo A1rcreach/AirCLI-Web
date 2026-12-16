@@ -6,6 +6,8 @@ export { describeCause, reasonText } from "./reason";
 export { parseRule, ruleLabel, type RuleId } from "./rule";
 export { NoAccessPage } from "./NoAccessPage";
 export { ModuleGate } from "./ModuleGate";
+export { AdminOnly } from "./AdminOnly";
+export { useAdminVisible } from "./admin-visible";
 export { ExplainCard } from "./ExplainCard";
 export { AccessFieldset } from "./AccessFieldset";
 export { useFieldsetReason } from "./fieldset-context";

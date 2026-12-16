@@ -172,6 +172,27 @@
   --brand-contour-gap: 28px;        /* 等高线间距 */
   --brand-contour-opacity: 0.06;
   --motion-duration-trail: 1400ms;  /* 航迹描线动画 */
+
+  /* 终端：不随主题变（和真终端一样始终深底）；0–15 是 ANSI 调色板（标准 8 色 + 亮 8 色），带一点品牌青的冷调 */
+  --term-bg: #070d10;
+  --term-fg: #d6e4e8;
+  --term-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --term-0: #1b262b;
+  --term-1: #f07178;
+  --term-2: #8fd694;
+  --term-3: #f2c46d;
+  --term-4: #6cb6ff;
+  --term-5: #c792ea;
+  --term-6: #3dd6e6;
+  --term-7: #c7d3d7;
+  --term-8: #4f6168;
+  --term-9: #ff8f95;
+  --term-10: #b4f0b7;
+  --term-11: #ffdc8f;
+  --term-12: #9ccfff;
+  --term-13: #e0b8ff;
+  --term-14: #a8f0e8;
+  --term-15: #ffffff;
 }
 
 /* ---------- 深色（默认、主推） ---------- */

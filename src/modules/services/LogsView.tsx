@@ -10,6 +10,7 @@ import { useSetSetting, useSettingValue } from "../../settings";
 import { LOG_MAX_LINES, LOG_RANGES, logMatcher, readSupport, type LogRange } from "./model";
 import type { LogLine } from "./source";
 import { useServiceDetail } from "./service-detail-context";
+import { memberHue, splitMember } from "./model";
 import { useServicesSource } from "./services-source-context";
 import { useLogStream } from "./use-streams";
 
@@ -48,6 +49,8 @@ export function LogsView({ since }: { since?: number }) {
   const logs = useLogStream(source, s.name, query, following && canRead.ok);
   const match = logMatcher(pattern);
   const shown = match ? logs.lines.filter((l) => match(l.text)) : logs.lines;
+  // compose 项目的合并日志：每行前缀是成员容器名（"<容器> | "），按成员着色
+  const members = s.compose ? s.compose.members.map((m) => m.name) : null;
 
   const box = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(true);
@@ -153,7 +156,7 @@ export function LogsView({ since }: { since?: number }) {
                     )}
                   >
                     {stamps ? <span className="shrink-0 select-none text-fg-tertiary tabular-nums">{fmt(l)}</span> : null}
-                    <span className={clsx("min-w-0", wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre")}>{pattern && match ? <Highlight text={l.text} pattern={pattern} /> : l.text}</span>
+                    {members ? <MemberLine text={l.text} members={members} wrap={wrap} pattern={pattern && match ? pattern : ""} /> : <span className={clsx("min-w-0", wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre")}>{pattern && match ? <Highlight text={l.text} pattern={pattern} /> : l.text}</span>}
                   </div>
                 );
               })
@@ -236,6 +239,23 @@ function Highlight({ text, pattern }: { text: string; pattern: string }) {
           <span key={i}>{p.s}</span>
         ),
       )}
+    </>
+  );
+}
+
+/** 合并日志的一行：成员容器名做成固定宽度的彩色标签（同一成员同一颜色），其后是原文 */
+function MemberLine({ text, members, wrap, pattern }: { text: string; members: readonly string[]; wrap: boolean; pattern: string }) {
+  const split = splitMember(text);
+  const body = split ? split.rest : text;
+  const hue = split ? memberHue(split.member, members) : 0;
+  return (
+    <>
+      {split ? (
+        <span className="w-32 shrink-0 truncate select-none" style={{ color: `oklch(0.78 0.12 ${hue})` }} title={split.member}>
+          {split.member}
+        </span>
+      ) : null}
+      <span className={clsx("min-w-0", wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre")}>{pattern ? <Highlight text={body} pattern={pattern} /> : body}</span>
     </>
   );
 }

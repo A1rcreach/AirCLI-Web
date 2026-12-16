@@ -18,7 +18,7 @@
 | 安全 | 审计 | /audit | `audit.authz.list` | `audit.authz.list/verify`、`audit.exec.list/verify` |
 | 观测 | 通知 | /notifications | `notify.list` | `notify.list/count/read/unread/read_all` |
 | 观测 | 监控 | /monitoring | `monitor.items` | `monitor.items/findings/scan/check` |
-| 系统 | 运行时 | /runtimes（→ /runtimes/systemd）、/runtimes/$kind | 概况里已有运行时卡片（`runtime.list` + `runtime.start`），独立页还没做 | 运行时状态（四态）与引导、`runtime.start` |
+| 系统 | 运行时 | /runtimes（→ /runtimes/systemd）、/runtimes/$kind | 运行时状态卡、磁盘占用、引擎配置（预演 / 应用）、镜像 / 网络 / 卷的运行时扩展（S7） | 运行时状态（四态）与引导、`runtime.start`、`runtime.ext.docker.*` |
 | 系统 | 设置（个人与系统配置项） | /settings/$category | —（所有账号可进；系统类别按授权禁用） | `setting.catalog/show/set/reset`、`setting.system.show/set`、`setting.lock.set/clear` |
 | 系统 | 系统信息 | /system | `system.config.show` | 同左 |
 | 开发 | 设计样张（只在开发模式） | /showcase | — | — |
@@ -119,9 +119,21 @@
 - 扩展动作（S5、S6，头部操作按钮下一行“容器操作”或“工作负载操作”，按运行时分组）：契约的 `extensions` 声明运行时专有操作（运行时、名字、读写、危险级别、撤销方式、是否换掉对象），`capabilities.ext` 按名字给每个现在能不能做（和原因）。页面列出本运行时、服务作用域、写的扩展里 `capabilities.ext` 有的：Docker 是暂停、恢复、发信号终止、清空日志、重建、删除容器、彻底删除，Kubernetes 是调整副本数（`scale`，必填整数，契约 `min` 1、`max` 1000，缩到 0 请用“停止”；初始值取服务现在的副本数）和回滚修订（`rollout.undo`，只限 Deployment，必填整数；契约 `from` 指向扩展读 `history` 的 `revisions[].revision`，对话框打开时读一次，读到就是下拉，读不到退回数字框；权限快照给的档位是长按）；可撤销的在前，不可撤销的隔开放后面，管理员专属的（`purge`）红色。能不能点同生命周期按钮：`capabilities.ext[名字]`（不能时写后端原因，登记的服务一律不可）加权限快照，确认档位来自快照里 `service.ext.docker.<名字>` 的档位（普通写点击确认，purge 管理员按住）；不另做约束层。有参数的先在对话框里填，对话框里的确认按钮就是那个按钮。表单完全由契约 `extensions[].params` 生成（B-1 起，前端不再认扩展名）：`string` / `secret_ref` 是等宽文本框（secret_ref 只填引用名，不是密钥本身）、`bool` 是开关、`int` 是数字框（`min` / `max`；带 `from` 的从那个扩展读的列表里选）、`enum` 是下拉（`values`）；`default` 作初始值，没有默认时取服务原生字段里同名的现值（如 `replicas`）；必填的空着不能提交（编辑过才提示“必填”），非必填的留空或等于默认值就不带，必填的总是带；整数要在 `min` 到 `max` 之间，enum 要在 `values` 里。动作名、确认问题、完成提示在文案表里有就用，没有就用后端的名字。没有参数的扩展点一下就做。做错了（后端拒绝）显示在对话框里。做完重读服务。
 - 运行时面板（S5，`/services/$name/x/$panel`）：`capabilities.panels` 列出服务现在有的面板 id，契约的 `panels` 声明每个面板的标题键、种类和填充它的扩展读；前端只认种类（table、kv、logs），不认运行时，别的种类（或前端没有结果整理函数的读）不出现。表格列与键值的名字是 `panel.<面板 id>.col.<列>` / `panel.<面板 id>.<键>` 的文案，后端自带的表头原样显示；布尔写“是/否”，时间按用户的语言写本地时间。Kubernetes 有“Pod”（`kube.pods`：名字、相位、就绪、重启、在等、节点、IP、启动于）、“关联对象”（`kube.related`：Service、Ingress、ConfigMap、Secret，只列名字和一句说明，不含内容）、“自动伸缩”（`kube.hpa`，键值：名字、最少/最多/当前/期望副本；没有 HPA 时不能读，写后端原因）和“修订历史”（`kube.history`，修订号、镜像、创建时间、当前），都每 5 秒重读。Docker 有“进程”（`docker.top`，表格，每 5 秒重读）和“日志导出”（`docker.logs`，整段文本，手动刷新，后端截断时写明）；填充它的读现在不能做时（`capabilities.ext`）写后端原因。systemd 的 Unit 标签（上面）是前端自己的页，不是声明的面板。
 - 运行时事件（B-1，9584c31）：服务页订阅 `GET /api/events`（SSE，见平台文档），`service.*` 事件（`service.phase_changed` 的 data 是 `{phase, previous}`，subject 是服务名）一到就重读列表，打开着的详情只在 subject 是它自己时重读；250 毫秒内连发的合并成一次。断线重连成功后再读一次（可能漏了超过补发上限的事件）。列表与详情的 5 秒轮询仍在，作为事件之外的兜底；资源标签的 2 秒采样不变。断线时标题下出现一行小字“实时更新已中断，正在重连…”，连着时不显示。
-- 新建服务（`/services/new`，对话框，头部“新建服务”按钮，`service.create`，点击确认）：服务名（格式、保留名、重名与收养向导一致）、类型（契约的 `serviceKinds`，默认第一项）、说明、启动命令（按空白与引号拆成 argv，第一个词必须是绝对路径）、端口（逗号或空格分隔）。只做 systemd 受管服务的草稿契约：成功后服务是“未安装”，要装还得用 CLI（网页的安装还没做）；Docker 与 Kubernetes 的契约（镜像、挂载等）没有网页表单。后端的拒绝（重名、参数不合法……）显示在对话框里，带错误码和请求 ID。成功后跳到新服务的详情。
+- 新建服务（`/services/new`，对话框，头部“新建服务”按钮，`service.create`，点击确认）：默认“从模板开始”（`service.template.list`：nginx、redis、registry），选中后改服务名、主机端口（主机地址按模板，redis、registry 只绑 127.0.0.1）和挂载来源，其余照模板契约（决定 58）；“自定义 systemd 服务”是服务名（格式、保留名、重名与收养向导一致）、类型（契约的 `serviceKinds`，默认第一项）、说明、启动命令（按空白与引号拆成 argv，第一个词必须是绝对路径）、端口（逗号或空格分隔），成功后服务是“未安装”，要装还得用 CLI（网页的安装还没做）。后端的拒绝（重名、参数不合法……）显示在对话框里，带错误码和请求 ID。成功后跳到新服务的详情。
 - 网关没有自己的 unit，不出现在服务列表里，状态只在“网关和站点”页显示。
-- 还没做：运行时作用域的扩展（`runtime.ext.docker.*`：磁盘占用 `docker.disk`、镜像拉取、打标签、删除、清理、长任务回执）——没有运行时页；Kubernetes 的运行时页与运行时作用域扩展（如有）；`service.export`、受管 Docker 服务的契约（镜像、挂载等）与安装；内置服务（控制服务自己，`service.builtin.list`，重启要“先回执再重启”并提示会打断所有站点的在途连接）、卸载（`service.uninstall`）、事件与审计标签、服务设置标签。
+- compose 项目（S7）：成员事实、“项目成员”面板、合并日志按成员上色；整组启动 / 停止 / 重启走生命周期 op，“重建全部成员”是 `compose.rebuild`（后端的作业回执）；“文件”标签见决定 55，登记的项目与 Podman 上的项目只读。
+- 单个容器（S7）：概况镜像旁“检查更新”（决定 57）；“备份”标签（决定 56）；“终端”标签（只对能 `exec` 的人出现，决定 52、59）：选 shell（/bin/sh、/bin/bash、/bin/ash）和可选的用户，连接走会话通道（platform.md），容器没在跑时按钮写后端原因。
+- 还没做：Kubernetes 的运行时页与运行时作用域扩展（如有）；`service.export`、自定义 Docker 服务的契约表单（镜像、挂载等，模板之外）与安装；内置服务（控制服务自己，`service.builtin.list`，重启要“先回执再重启”并提示会打断所有站点的在途连接）、卸载（`service.uninstall`）、事件与审计标签、服务设置标签。
+
+### 运行时
+
+`/runtimes/$kind`（系统 → 运行时）。数据来自后端 S7（ce80ef7、367e428、8278f5f、aacef1d、48c636f）的 `runtime.list`、`runtime.start` 与 `runtime.ext.docker.*`。实现位置：`src/modules/runtimes/`。
+
+- 运行时状态卡：四态、版本、端点、实际引擎（`flavor`）、停着时给管理员“启动”；没装时给安装文档。
+- 磁盘占用：`docker.disk`（镜像、容器、卷、构建缓存的大小与可回收部分，比例条）。
+- 引擎配置（决定 53）：只对能 `engine.set` 的人出现；Podman 不读，写后端原因。
+- 运行时扩展（决定 51）：按镜像、网络、卷分组，动作与参数照契约；删卷、删镜像是管理员才有的 critical 操作（决定 52）。
+- Podman（决定 54）：页上列出不提供的功能与后端原因。
 
 ### 网关和站点
 - 网关是控制服务的子进程（Caddy，在 Landlock 沙箱里运行），没有自己的 unit、账号和组；80/443 由 airctl-http.socket / airctl-https.socket 交给控制服务，再原样传给子进程。页面不提供安装、重启、卸载网关的操作。

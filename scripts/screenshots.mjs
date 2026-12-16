@@ -7,18 +7,19 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { mkdirSync } from "node:fs";
-import { contractMismatchFixture, createContractFixture, createControlFixtures, createEventsFixture } from "./control-fixtures.mjs";
+import { contractMismatchFixture, createContractFixture, createControlFixtures, createEventsFixture, createTerminalSocketFixture } from "./control-fixtures.mjs";
 
 const outDir = process.argv[2] ?? "/workspace/aircli-web-shots";
 mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome" });
 const results = [];
 
-async function open(base, path, theme, { admin = false, gateway = "running" } = {}) {
+async function open(base, path, theme, { admin = false, gateway = "running", podman = false, imageUpdate = false, composeRace = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "zh-CN" });
   await context.route("**/api/contract", createContractFixture());
   await context.route("**/api/events**", createEventsFixture());
-  await context.route("**/api/op/**", createControlFixtures({ theme, admin, gateway }));
+  await context.route("**/api/op/**", createControlFixtures({ theme, admin, gateway, podman, imageUpdate, composeRace }));
+  await context.routeWebSocket("**/api/session/channel", createTerminalSocketFixture());
   const page = await context.newPage();
   // 开发服务器首次访问要预构建依赖，放宽等待
   page.setDefaultTimeout(120000);
@@ -241,7 +242,7 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/services/web/metrics", "services-metrics-dark", "任务数", { admin: true, wait: 16000 }],
     ["/services/nginx/x/systemd.unit", "services-unit-light", "AirCreach 写的 drop-in", { admin: true }],
     ["/services/adopt?source=unit&ref=grafana-server.service&step=service", "services-adopt-dark", "把 grafana-server.service 交给哪个服务？", { admin: true }],
-    ["/services/new", "services-new-dark", "服务名", { admin: true }],
+    ["/services/new", "services-new-dark", "从模板开始", { admin: true }],
     ["/services/adopt", "services-adopt-objects-light", "Docker 容器", { admin: true }],
     ["/services/adopt?source=container&ref=watchtower&step=service", "services-adopt-container-dark", "服务名", { admin: true }],
     ["/services/adopt?source=process&ref=4242", "services-adopt-processes-dark", "进程", { admin: true }],
@@ -363,6 +364,146 @@ for (const theme of ["dark", "light", "glass"]) {
   await checkShell(page, "services-narrow-dark");
   await page.screenshot({ path: outDir + "/services-narrow-dark.png" });
   await narrow.close();
+}
+/** 按住确认（默认 1.2 秒，多按一会儿） */
+async function hold(page, locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1600);
+  await page.mouse.up();
+}
+{
+  // S7：运行时页（引擎配置预演、Podman）、compose 项目（成员、合并日志、文件版本与冲突）、备份恢复、模板、镜像更新、容器终端
+  {
+    const { context, page } = await open(prodBase, "/runtimes/docker", "dark", { admin: true });
+    await page.getByRole("meter", { name: "可回收比例" }).first().waitFor();
+    await page.waitForTimeout(600);
+    await checkShell(page, "runtimes-docker-dark");
+    await page.screenshot({ path: outDir + "/runtimes-docker-dark.png" });
+    const engine = page.getByRole("region", { name: "引擎配置" });
+    await engine.scrollIntoViewIfNeeded();
+    await engine.getByRole("textbox", { name: /单个日志文件上限/ }).fill("50m");
+    await engine.getByRole("switch", { name: /^live-restore/ }).click();
+    await engine.getByRole("button", { name: /预演改动/ }).click();
+    const warning = engine.getByRole("complementary", { name: "预演结果" }).getByRole("alert");
+    await warning.waitFor();
+    await warning.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/runtimes-engine-preview-dark.png" });
+    await context.close();
+  }
+  {
+    const { context, page } = await open(prodBase, "/runtimes/docker", "light", { admin: true, podman: true });
+    await page.getByText("这台机器上的“Docker”是 Podman").waitFor();
+    await page.waitForTimeout(600);
+    await checkShell(page, "runtimes-podman-light");
+    await page.screenshot({ path: outDir + "/runtimes-podman-light.png" });
+    await context.close();
+  }
+  {
+    const { context, page } = await open(prodBase, "/runtimes/docker", "glass", {});
+    await page.getByRole("meter", { name: "可回收比例" }).first().waitFor();
+    await page.waitForTimeout(600);
+    results.push({ label: "runtimes-member-no-engine", ok: (await page.getByRole("region", { name: "引擎配置" }).count()) === 0 && (await page.getByRole("button", { name: "删除卷" }).count()) === 0 });
+    await page.screenshot({ path: outDir + "/runtimes-member-glass.png" });
+    await context.close();
+  }
+  for (const [path, name, waitText] of [
+    ["/services/shop", "services-compose-dark", "期望与实际"],
+    ["/services/shop/x/docker.compose", "services-compose-members-light", "shop-worker-1"],
+    ["/services/shop/logs", "services-compose-logs-dark", "shop-web-1"],
+  ]) {
+    const { context, page } = await open(prodBase, path, name.split("-").pop(), { admin: true });
+    await page.getByText(waitText).first().waitFor();
+    await page.waitForTimeout(600);
+    await checkShell(page, name);
+    await page.screenshot({ path: outDir + "/" + name + ".png" });
+    await context.close();
+  }
+  {
+    const { context, page } = await open(prodBase, "/services/shop/x/compose.files", "dark", { admin: true, composeRace: true });
+    const viewer = page.getByRole("region", { name: "文件内容" });
+    await viewer.getByText("CONCURRENCY").first().waitFor();
+    await page.waitForTimeout(400);
+    await checkShell(page, "services-compose-files-dark");
+    await page.screenshot({ path: outDir + "/services-compose-files-dark.png" });
+    await viewer.getByRole("button", { name: /对比 #2/ }).click();
+    await page.getByLabel("逐行对比").waitFor();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: outDir + "/services-compose-diff-dark.png" });
+    await viewer.getByRole("button", { name: /对比 #2/ }).click();
+    await viewer.getByRole("button", { name: "编辑" }).click();
+    const editor = page.getByRole("region", { name: "编辑 compose 文件" });
+    const box = editor.getByRole("textbox", { name: "编辑 compose 文件" });
+    await box.press("Control+End");
+    await box.pressSequentially("  redis:\n    image: redis:7\n");
+    await hold(page, editor.getByRole("button", { name: /保存/ }));
+    await editor.getByText("你编辑期间这个文件有了新版本 #4").waitFor();
+    await page.waitForTimeout(400);
+    await checkShell(page, "services-compose-conflict-dark");
+    await page.screenshot({ path: outDir + "/services-compose-conflict-dark.png" });
+    await context.close();
+  }
+  {
+    const { context, page } = await open(prodBase, "/services/uptime-kuma/x/docker.backup", "dark", { admin: true });
+    await page.getByRole("list", { name: "备份归档" }).waitFor();
+    await page.waitForTimeout(400);
+    await checkShell(page, "services-backup-dark");
+    await page.screenshot({ path: outDir + "/services-backup-dark.png" });
+    await page.getByRole("list", { name: "备份归档" }).getByRole("button", { name: /^恢复/ }).first().click();
+    await page.getByRole("dialog", { name: "恢复 uptime-kuma" }).waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/services-restore-dark.png" });
+    await context.close();
+  }
+  {
+    const { context, page } = await open(prodBase, "/services/new", "glass", { admin: true });
+    await page.getByRole("radiogroup", { name: "内置模板" }).waitFor();
+    await page.getByRole("radio", { name: /Redis 缓存/ }).click();
+    await page.getByText("映射到容器 6379/tcp").waitFor();
+    await page.getByRole("textbox", { name: /^服务名/ }).fill("cache");
+    await page.getByRole("textbox", { name: /映射到容器 6379/ }).fill("6380");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/services-template-glass.png" });
+    await context.close();
+  }
+  {
+    const { context, page } = await open(prodBase, "/services/uptime-kuma", "light", { admin: true, imageUpdate: true });
+    await page.getByText("期望与实际").first().waitFor();
+    await page.getByRole("button", { name: /检查更新/ }).click();
+    await page.getByText("有更新").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: outDir + "/services-image-update-light.png" });
+    await context.close();
+  }
+  for (const theme of ["dark", "glass"]) {
+    const { context, page } = await open(prodBase, "/services/uptime-kuma/x/docker.terminal", theme, { admin: true });
+    const term = page.getByRole("figure", { name: "终端" });
+    await term.waitFor();
+    await hold(page, page.getByRole("button", { name: /^连接/ }));
+    await term.getByText(/^已连接容器/).waitFor();
+    for (const cmd of ["ls", "ps", "df -h", "uname -a"]) {
+      await page.keyboard.type(cmd);
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(150);
+    }
+    await page.keyboard.type("echo $HOME");
+    await page.waitForTimeout(500);
+    results.push({ label: "terminal-live-" + theme, ok: (await term.getByText("node server/server.js").count()) > 0 });
+    await checkShell(page, "services-terminal-" + theme);
+    await page.screenshot({ path: outDir + "/services-terminal-" + theme + ".png" });
+    if (theme === "dark") {
+      for (let i = 0; i < "echo $HOME".length; i++) await page.keyboard.press("Backspace");
+      await page.keyboard.type("exit");
+      await page.keyboard.press("Enter");
+      await term.getByText("进程已退出（退出码 0）").waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: outDir + "/services-terminal-ended-dark.png" });
+    }
+    await context.close();
+  }
 }
 {
   // 契约：打开时就对不上（整页说明，不发 op）；用着用着被 409 拒（应用不可操作，上面盖说明）；每个请求都带契约头

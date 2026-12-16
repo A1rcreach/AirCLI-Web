@@ -12,8 +12,10 @@ import { dataOf, useResource, usePoll } from "../../primitive/async";
 import { AppLink, useCurrentRoute } from "../../routing";
 import { PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 import { useOriginLabel } from "./use-labels";
-import { LIST_POLL_MS, RUNTIME_PANELS, bootEnabled, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";
+import { LIST_POLL_MS, bootEnabled, frontPanels, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";
 import { ExtActions } from "./ExtActions";
+import { ImageFact } from "./ImageCheck";
+import { useAdminVisible } from "../../access";
 import { ServiceActions } from "./ServiceActions";
 import { servicePanels } from "./ext";
 import { ServiceDetailContext } from "./service-detail-context";
@@ -88,8 +90,16 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
   const boot = bootEnabled(s);
   const dk = s.docker;
   const kb = s.kube;
+  const cp = s.compose;
   const started = dk ? dockerStarted(dk.startedAt) : null;
-  const facts: [string, ReactNode][] = kb
+  const facts: [string, ReactNode][] = cp
+    ? [
+        [t("services.fact.project"), cp.project],
+        [t("services.fact.members"), cp.members.filter((m) => m.status === "running").length + " / " + cp.members.length],
+        [t("services.fact.workingDir"), cp.workingDir || "—"],
+        [t("services.fact.configFiles"), cp.configFiles.length ? cp.configFiles.map((f) => f.split("/").pop()).join(", ") : "—"],
+      ]
+    : kb
     ? [
         [t("services.fact.workload"), kb.kind + " · " + kb.namespace],
         [t("services.fact.replicas"), kb.ready + " / " + kb.replicas],
@@ -99,7 +109,7 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
       ]
     : dk
     ? [
-        [t("services.fact.image"), dk.image],
+        [t("services.fact.image"), <ImageFact key="image" service={s} image={dk.image} />],
         [t("services.fact.restarts"), dk.restartCount],
         [t("services.fact.ports"), dk.ports.length ? dk.ports.map(dockerPort).join(", ") : "—"],
         [t("services.fact.restartPolicy"), dk.restart || "—"],
@@ -191,13 +201,17 @@ function DetailTabs({ service: s, search }: { service: Service; search: ServiceS
   const { pathname } = useCurrentRoute();
   const base = "/services/" + encodeURIComponent(s.name);
   const params = { name: s.name };
+  // 容器终端是管理员专属的高危入口：策略不允许时标签整个不出现
+  const panels = servicePanels(s);
+  const terminal = panels.find((p) => p.kind === "terminal");
+  const terminalVisible = useAdminVisible(terminal?.readOp ?? "service.show", s.name);
   const tabs = [
     { key: "overview", label: t("services.tab.overview"), to: "/services/$name" as const, params, search: { ...search }, current: pathname === base || pathname === base + "/" },
     { key: "logs", label: t("services.tab.logs"), to: "/services/$name/logs" as const, params, search: { ...search }, current: pathname === base + "/logs" },
     { key: "metrics", label: t("services.tab.metrics"), to: "/services/$name/metrics" as const, params, search: { ...search }, current: pathname === base + "/metrics" },
     ...[
-      ...(RUNTIME_PANELS[s.runtime] ?? []).map((id) => ({ id, label: t("services.tab.unit") })),
-      ...servicePanels(s).map((p) => ({ id: p.id, label: t(p.title as MessageKey) })),
+      ...frontPanels(s).map((id) => ({ id, label: t(("services.tab." + id) as MessageKey) })),
+      ...panels.filter((p) => p.kind !== "terminal" || terminalVisible).map((p) => ({ id: p.id, label: t(p.title as MessageKey) })),
     ].map(({ id, label }) => ({
       key: id,
       label,

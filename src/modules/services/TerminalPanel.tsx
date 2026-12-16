@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Plug, TerminalSquare, Unplug } from "lucide-react";
+import { useI18n } from "../../i18n/i18n-context";
+import type { MessageKey } from "../../i18n/locale";
+import { Badge } from "../../components/base/Badge";
+import { Button } from "../../components/base/Button";
+import { Select } from "../../components/base/Select";
+import { TextField } from "../../components/base/TextField";
+import { ActionButton } from "../../components/composite/ActionButton";
+import { InlineError } from "../../components/composite/InlineError";
+import { TerminalView } from "../../components/composite/TerminalView";
+import { createScreen, resizeScreen, writeScreen, type TermScreen } from "../../primitive/terminal";
+import { panelRead, type ServicePanel } from "./ext";
+import type { Service, TerminalEnd, TerminalSession } from "./source";
+import { useServicesSource } from "./services-source-context";
+
+/** 可选的命令：镜像里常见的几个 shell */
+const SHELLS = ["/bin/sh", "/bin/bash", "/bin/ash"] as const;
+/** 量出真实大小之前的屏幕大小 */
+const DEFAULT_COLS = 120;
+const DEFAULT_ROWS = 32;
+
+type TermState = { kind: "idle" } | { kind: "connecting" } | { kind: "live"; container: string } | { kind: "ended"; end: TerminalEnd };
+
+/**
+ * 容器终端面板（种类 terminal，由会话型扩展读 exec 填充）：经会话通道（WebSocket）连到容器里的 shell。
+ * 连接要按 service.ext.docker.exec 的确认档位确认（管理员、critical）；连上后键盘输入直接进容器，窗口大小变了就告诉容器（resize）。
+ * 一条连接一个会话：结束（进程退出、断开、空闲或到时限、出错）后屏幕保留，“重新连接”是新会话、要重新确认。
+ * 离开页面时断开。容器现在不能开会话时（能力描述符 ext.exec 的原因）连接按钮置灰写原因。
+ */
+export function TerminalPanel({ service: s, panel }: { service: Service; panel: ServicePanel }) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const source = useServicesSource();
+  const read = panelRead(s, panel.id);
+  const [shell, setShell] = useState<string>(SHELLS[0]);
+  const [user, setUser] = useState("");
+  const [state, setState] = useState<TermState>({ kind: "idle" });
+  const [screen, setScreen] = useState<TermScreen>(() => writeScreen(createScreen(DEFAULT_COLS, DEFAULT_ROWS), "\x1b[2m" + t("services.terminal.idleHint", { cmd: SHELLS[0] }) + "\x1b[0m"));
+  const session = useRef<TerminalSession | null>(null);
+  const size = useRef({ cols: DEFAULT_COLS, rows: DEFAULT_ROWS });
+  const title = t(panel.title as MessageKey);
+
+  useEffect(() => () => session.current?.close(), []);
+
+  const note = (text: string, color: number) => setScreen((sc) => writeScreen(sc, (sc.cursor.col ? "\r\n" : "") + "\x1b[" + color + "m" + text + "\x1b[0m\r\n"));
+  const endText = (end: TerminalEnd) =>
+    end.kind === "result"
+      ? t(("services.terminal.ended." + (end.result.ended ?? "client")) as MessageKey, { exit: end.result.exit ?? 0 })
+      : end.kind === "closed"
+        ? end.reason
+          ? i18n.text(end.reason)
+          : end.code === 1006
+            ? t("services.terminal.dropped")
+            : t("services.terminal.closed")
+        : null;
+
+  const connect = () => {
+    session.current?.close();
+    const decoder = new TextDecoder();
+    const { cols, rows } = size.current;
+    setScreen(createScreen(cols, rows));
+    setState({ kind: "connecting" });
+    session.current = source.terminal(
+      { name: s.name, cmd: [shell], user, tty: true, rows, cols },
+      {
+        onStart: (container) => {
+          setState({ kind: "live", container });
+          note(t("services.terminal.started", { container: container.slice(0, 12) }), 2);
+        },
+        onOutput: (bytes) => {
+          const text = decoder.decode(bytes, { stream: true });
+          setScreen((sc) => writeScreen(sc, text));
+        },
+        onEnd: (end) => {
+          session.current = null;
+          setState({ kind: "ended", end });
+          const text = endText(end);
+          if (text) note(text, end.kind === "result" && end.result.ended === "exited" && !end.result.exit ? 2 : 33);
+        },
+      },
+    );
+  };
+
+  const onResize = useCallback((cols: number, rows: number) => {
+    if (cols === size.current.cols && rows === size.current.rows) return;
+    size.current = { cols, rows };
+    setScreen((sc) => resizeScreen(sc, cols, rows));
+    session.current?.resize(rows, cols);
+  }, []);
+
+  const live = state.kind === "live";
+  const busy = state.kind === "connecting" || live;
+  const blocked = read.ok ? undefined : read.reason || t("services.noCaps");
+  const badge =
+    state.kind === "live" ? (
+      <Badge tone="success" dot live>
+        {t("services.terminal.state.live")} · <span className="font-mono">{state.container.slice(0, 12)}</span>
+      </Badge>
+    ) : (
+      <Badge tone={state.kind === "connecting" ? "info" : state.kind === "ended" && state.end.kind !== "result" ? "warning" : "neutral"} dot={state.kind === "connecting"}>
+        {t(("services.terminal.state." + state.kind) as MessageKey)}
+      </Badge>
+    );
+  return (
+    <section aria-label={title} className="flex min-h-0 flex-1 flex-col gap-4">
+      <header className="flex flex-wrap items-end gap-4">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-fg">
+            <TerminalSquare className="size-4.5" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-medium text-fg">{title}</h3>
+            <p className="mt-0.5 max-w-[72ch] text-xs text-fg-tertiary">{t("services.terminal.desc", { name: s.name })}</p>
+          </div>
+        </div>
+        <div className="w-36">
+          <Select label={t("services.terminal.shell")} options={SHELLS.map((v) => ({ value: v, label: <span className="font-mono">{v}</span> }))} value={shell} onValueChange={setShell} disabled={busy} />
+        </div>
+        <div className="w-40">
+          <TextField label={t("services.terminal.user")} optional mono autoComplete="off" spellCheck={false} placeholder={t("services.terminal.userHint")} value={user} onChange={(e) => setUser(e.target.value)} disabled={busy} />
+        </div>
+        {busy ? (
+          <Button icon={<Unplug aria-hidden className="size-3.5" />} onClick={() => session.current?.close()}>
+            {t("services.terminal.disconnect")}
+          </Button>
+        ) : (
+          <ActionButton op="service.ext.docker.exec" resource={s.name} variant="primary" icon={<Plug aria-hidden className="size-3.5" />} blocked={blocked} onRun={connect}>
+            {state.kind === "ended" ? t("services.terminal.reconnect") : t("services.terminal.connect")}
+          </ActionButton>
+        )}
+      </header>
+      {state.kind === "ended" && state.end.kind === "error" ? <InlineError error={state.end.error} /> : null}
+      <TerminalView screen={screen} title={t("services.terminal.windowTitle", { name: s.name, cmd: shell })} label={title} status={badge} onInput={live ? (data) => session.current?.write(data) : undefined} onResize={onResize} focusKey={live ? state.container : undefined} />
+    </section>
+  );
+}

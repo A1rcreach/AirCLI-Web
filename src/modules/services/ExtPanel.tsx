@@ -12,11 +12,12 @@ import { PANEL_POLL_MS } from "./model";
 import type { PanelCell, PanelData } from "./panels";
 import { useServiceDetail } from "./service-detail-context";
 import { useServicesSource } from "./services-source-context";
+import { TerminalPanel } from "./TerminalPanel";
 
 /**
  * 运行时声明的面板（capabilities.panels）：后端只说种类（table、kv、logs），前端按种类画，不认运行时。
  * 内容是填充它的那个扩展读（读的结果怎样整理成表格或键值见 panels.ts）；那个读现在不能做时（能力描述符 ext 里）写原因。
- * 表格与键值定时重读，日志手动刷新（整段导出，不轮询）。
+ * 表格与键值定时重读，日志手动刷新（整段导出，不轮询）；终端是经会话通道的交互会话，见 TerminalPanel。
  */
 export function ExtPanel({ panel }: { panel: string }) {
   const i18n = useI18n();
@@ -27,6 +28,12 @@ export function ExtPanel({ panel }: { panel: string }) {
   const title = p ? t(p.title as MessageKey) : panel;
   const read = panelRead(s, panel);
   const a = useAvailability(panelOf(panel)?.readOp ?? "service.show", s.name);
+  if (p?.kind === "terminal")
+    return (
+      <div className="flex h-full min-h-0 flex-col p-6">
+        <TerminalPanel service={s} panel={p} />
+      </div>
+    );
   return (
     <ScrollRegion label={title} restorationId="services.tab">
       <div className="p-6">

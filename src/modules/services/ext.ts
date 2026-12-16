@@ -1,4 +1,4 @@
-import { extensions, panels, type Danger, type Undo } from "../../contract/contract";
+import { extensions, panels, type Danger, type ExtScope, type Undo } from "../../contract/contract";
 import { PANEL_READERS } from "./panels";
 import type { Service } from "./source";
 import type { OpName } from "../../control";
@@ -12,8 +12,8 @@ const PANELS: readonly PanelDescriptor[] = panels;
 /** 扩展的一个参数（契约 extensions[].params）：表单按它生成，前端不认具体的扩展 */
 export interface ExtParam {
   name: string;
-  /** string 文本；bool 开关；int 整数；enum 从 values 里选；secret_ref 秘密的引用名（不是秘密本身） */
-  kind: "string" | "bool" | "int" | "enum" | "secret_ref";
+  /** string 文本；bool 开关；int 整数；enum 从 values 里选；secret_ref 秘密的引用名（不是秘密本身）；list 字符串数组（多值输入） */
+  kind: "string" | "bool" | "int" | "enum" | "secret_ref" | "list";
   required: boolean;
   /** enum 的可选值 */
   values?: readonly string[];
@@ -46,8 +46,11 @@ export interface ExtAction {
   params: readonly ExtParam[];
 }
 
-/** 表单里一个参数填的值：开关是布尔，别的都是文本（int 也先是文本） */
-export type ParamValue = string | boolean;
+/** 发给扩展 op 的参数（不含服务名）：checkParam 整理后的值 */
+export type ExtArgs = Readonly<Record<string, string | boolean | number | readonly string[]>>;
+
+/** 表单里一个参数填的值：开关是布尔，list 是字符串数组，别的都是文本（int 也先是文本） */
+export type ParamValue = string | boolean | readonly string[];
 
 /**
  * 表单打开时的初值：契约给了 default 就用它；没有时取服务现状里同名的值（current，即运行时的原生报告，如 kube 的 replicas），
@@ -57,6 +60,7 @@ export function initialParams(params: readonly ExtParam[], current: Readonly<Rec
   return Object.fromEntries(
     params.map((p) => {
       const now = current[p.name];
+      if (p.kind === "list") return [p.name, Array.isArray(now) ? now.filter((x): x is string => typeof x === "string") : []];
       const seed = p.default ?? (typeof now === "number" || typeof now === "string" || typeof now === "boolean" ? now : undefined);
       return [p.name, p.kind === "bool" ? seed === true : seed === undefined ? "" : String(seed)];
     }),
@@ -85,13 +89,17 @@ export function pickOptions(result: unknown, from: ParamFrom): string[] {
 }
 
 /** 一个参数填的值的检查结果：send 是要传的值（不传是 undefined），problem 是不能传的原因 */
-export type ParamCheck = { send?: string | boolean | number; problem?: "required" | "int" | "min" | "max" | "enum" };
+export type ParamCheck = { send?: string | boolean | number | readonly string[]; problem?: "required" | "int" | "min" | "max" | "enum" };
 
 /**
  * 按契约检查并整理一个参数：非必填且空的、等于默认值的不传（后端自己补）；必填的总是传。
- * int 要是整数且在 min…max 之内（契约给了才查）；enum 要在 values 里。
+ * int 要是整数且在 min…max 之内（契约给了才查）；enum 要在 values 里；list 去掉空项，空表同空值。
  */
 export function checkParam(p: ExtParam, v: ParamValue | undefined): ParamCheck {
+  if (p.kind === "list") {
+    const items = Array.isArray(v) ? v.map((x) => x.trim()).filter(Boolean) : [];
+    return items.length ? { send: items } : p.required ? { problem: "required" } : {};
+  }
   if (p.kind === "bool") {
     const on = v === true;
     return p.required || on !== (p.default === true) ? { send: on } : {};
@@ -115,8 +123,8 @@ export function checkParam(p: ExtParam, v: ParamValue | undefined): ParamCheck {
   }
 }
 
-/** 前端认得的面板种类（后端只声明种类，前端不认运行时）；别的种类先不出现 */
-export const PANEL_KINDS = ["table", "kv", "logs"] as const;
+/** 前端认得的面板种类（后端只声明种类，前端不认运行时）；别的种类先不出现。terminal 是会话面板（不经 PANEL_READERS） */
+export const PANEL_KINDS = ["table", "kv", "logs", "terminal"] as const;
 export type PanelKind = (typeof PANEL_KINDS)[number];
 
 export interface ServicePanel {
@@ -134,15 +142,28 @@ export interface ServicePanel {
  */
 export function extActions(s: Service): ExtAction[] {
   const ext = s.capabilities?.ext ?? {};
-  return EXTENSIONS.filter((d) => d.runtime === s.runtime && d.scope === "service" && d.effect === "write" && d.name in ext)
+  return writeExtensions(s.runtime, "service").filter((a) => a.name in ext);
+}
+
+/**
+ * 契约里一个运行时、一个作用域的写扩展（按钮的顺序：可撤销的在前，高危的在后，同级按名字）。
+ * 会话扩展（docker 的 exec）不在里面：它不是一次请求，入口是终端面板。
+ */
+export function writeExtensions(runtime: string, scope: ExtScope): ExtAction[] {
+  return EXTENSIONS.filter((d) => d.runtime === runtime && d.scope === scope && d.effect === "write" && !("session" in d && d.session))
     .map((d): ExtAction => ({ name: d.name, key: d.runtime + "." + d.name, op: d.op as OpName, danger: ("danger" in d && d.danger === "high" ? "high" : "normal") satisfies Danger, undo: ("undo" in d && d.undo === "reversible" ? "reversible" : "final") satisfies Undo, replaces: Boolean("replaces" in d && d.replaces), params: d.params }))
     .sort((a, b) => Number(a.undo === "final") - Number(b.undo === "final") || Number(a.danger === "high") - Number(b.danger === "high") || a.name.localeCompare(b.name));
+}
+
+/** 契约里一个扩展的声明（按运行时与名字）；读写都在 */
+export function extensionOf(runtime: string, name: string): ExtensionDescriptor | undefined {
+  return EXTENSIONS.find((d) => d.runtime === runtime && d.name === name);
 }
 
 const asPanel = (p: PanelDescriptor): ServicePanel | null => {
   const kind = PANEL_KINDS.find((k) => k === p.kind);
   const read = EXTENSIONS.find((d) => d.runtime === p.runtime && d.name === p.read);
-  return kind && read && read.op in PANEL_READERS ? { id: p.id, title: p.title, kind, readOp: read.op } : null;
+  return kind && read && read.scope === "service" && (kind === "terminal" ? "session" in read && read.session : read.op in PANEL_READERS) ? { id: p.id, title: p.title, kind, readOp: read.op } : null;
 };
 
 /** 面板的声明（按 id）；认不得的种类没有 */

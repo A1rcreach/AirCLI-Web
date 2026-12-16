@@ -292,7 +292,7 @@ const SERVICES = [
 SERVICES[8].native = undefined;
 // 记录本身排除的生命周期操作折进能力表（后端 capabilities()）：只登记的服务 AirCreach 从不改它，未安装的 managed 服务还没有东西可管；读操作照运行时的
 // 扩展写同样折：登记的一律不可，未安装的 managed 全部不可（读保留）；受管容器换掉对象的扩展用 install/uninstall
-const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history"];
+const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history", "backup.list", "image.check", "compose.show", "compose.files"];
 const EXT_REPLACES = ["remove", "purge", "recreate"];
 const foldOrigin = (s) => {
   const why = s.origin === "registered" ? "service " + s.name + " is registered; AirCreach never changes it" : s.origin === "managed" && !s.installed ? "service " + s.name + " is not installed" : "";
@@ -323,18 +323,67 @@ const ctrExt = (status) => ({
   remove: { ok: true },
   purge: { ok: true },
   recreate: { ok: true },
+  exec: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" },
+  "network.connect": { ok: true },
+  "network.disconnect": { ok: true },
+  "backup.list": { ok: true },
+  "image.check": { ok: true },
 });
 const ctr = (name, status, o = {}) => ({
   name, kind: o.kind ?? "app", origin: o.origin ?? "adopted", runtime: "docker", ref: { kind: "docker", docker: { name, id: o.id } }, installed: true, revision: 1, changed_at: Math.floor(Date.now() / 1000) - 5400, run_as: "", privileged: false,
   phase: status === "running" ? (o.health === "unhealthy" ? "degraded" : "running") : status === "exited" && o.exit ? "failed" : "stopped", ...(o.reason ? { reason: o.reason } : {}),
   native: { docker: { id: o.id, name, status, ...(o.health ? { health: o.health } : {}), exit_code: o.exit ?? 0, oom_killed: o.oom ?? false, restart_count: o.restarts ?? 0, restart: o.restart ?? "unless-stopped", image: o.image, image_id: "sha256:" + o.id.repeat(6).slice(0, 64), started_at: status === "running" ? new Date(Date.now() - 3 * 86400e3).toISOString() : "2026-12-14T22:41:07Z", ports: o.ports ?? [], mounts: o.mounts ?? [], networks: o.networks ?? ["bridge"], labels: o.labels ?? {} } },
-  capabilities: { ops: ctrOps(status, o.restart ?? "unless-stopped"), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } }, ext: ctrExt(status), panels: ["docker.top", "docker.logs"] },
+  capabilities: { ops: ctrOps(status, o.restart ?? "unless-stopped"), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } }, ext: ctrExt(status), panels: ["docker.top", "docker.logs", "docker.terminal"] },
   desired: { state: "running", policy: "observe" }, ports: (o.ports ?? []).map((p) => p.host_port).filter(Boolean), depends_on: [],
 });
 SERVICES.push(
   ctr("uptime-kuma", "running", { id: "8e1f4c2a9b03", image: "louislam/uptime-kuma:1.23.15", health: "healthy", ports: [{ container_port: 3001, proto: "tcp", host_ip: "127.0.0.1", host_port: 3002 }], mounts: [{ type: "volume", source: "uptime-kuma", destination: "/app/data", rw: true }], labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "uptime-kuma", "org.opencontainers.image.version": "1.23.15" }, networks: ["monitoring_default"] }),
   ctr("minio", "exited", { id: "c47d0e9f1a26", image: "minio/minio:RELEASE.2024-11-07T00-52-20Z", exit: 137, oom: true, restarts: 4, restart: "on-failure:5", origin: "registered", reason: "exited with code 137 (OOM killed)", ports: [{ container_port: 9000, proto: "tcp", host_ip: "127.0.0.1", host_port: 9000 }, { container_port: 9001, proto: "tcp", host_ip: "127.0.0.1", host_port: 9001 }], mounts: [{ type: "bind", source: "/srv/minio/data", destination: "/data", rw: true }, { type: "bind", source: "/etc/minio/config.env", destination: "/etc/config.env", rw: false }], kind: "storage" }),
 );
+// compose 项目（接管的，文件可写）：成员照后端 ComposeNative；能力照后端——整组启停看成员状态，容器自身的扩展恒灰
+const COMPOSE_SHOP = {
+  project: "shop", working_dir: "/srv/shop", config_files: ["/srv/shop/compose.yaml"],
+  members: [
+    { service: "db", name: "shop-db-1", id: "1a2b3c4d5e6f", status: "running", health: "healthy", exit_code: 0, image: "postgres:16" },
+    { service: "web", name: "shop-web-1", id: "2b3c4d5e6f7a", status: "running", health: "healthy", exit_code: 0, image: "nginx:1.27" },
+    { service: "worker", name: "shop-worker-1", id: "3c4d5e6f7a8b", status: "running", exit_code: 0, image: "ghcr.io/acme/shop-worker:3.4.1" },
+  ],
+};
+const ACT_ON_ONE = { ok: false, reason: "act on one container by adopting it" };
+SERVICES.push({
+  name: "shop", kind: "app", origin: "adopted", runtime: "docker", ref: { kind: "docker", docker: { name: "", id: "", project: "shop" } }, installed: true, revision: 4, changed_at: Math.floor(Date.now() / 1000) - 3 * 3600, run_as: "", privileged: false, phase: "running",
+  native: { compose: COMPOSE_SHOP },
+  capabilities: {
+    ops: { start: { ok: false, reason: "every member is running" }, stop: { ok: true }, restart: { ok: true }, reload: { ok: false, reason: "a compose project has no reload" }, enable: { ok: false, reason: "the restart policy belongs to the compose file" }, disable: { ok: false, reason: "the restart policy belongs to the compose file" } },
+    read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: { ok: true } },
+    ext: { "compose.show": { ok: true }, "compose.files": { ok: true }, "compose.rebuild": { ok: true }, pause: ACT_ON_ONE, kill: ACT_ON_ONE, exec: ACT_ON_ONE },
+    panels: ["docker.compose"],
+  },
+  desired: { state: "running", policy: "observe" }, ports: [8080], depends_on: [],
+});
+const COMPOSE_V1 = "services:\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_DB: shop\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n  web:\n    image: nginx:1.27\n    ports:\n      - \"127.0.0.1:8080:80\"\n    depends_on: [db]\nvolumes:\n  pgdata: {}\n";
+const COMPOSE_V2 = COMPOSE_V1.replace("    depends_on: [db]\n", "    depends_on: [db]\n  worker:\n    image: ghcr.io/acme/shop-worker:3.4.0\n    environment:\n      QUEUE: default\n    depends_on: [db]\n");
+const COMPOSE_V3 = COMPOSE_V2.replace("shop-worker:3.4.0", "shop-worker:3.4.1").replace("      QUEUE: default\n", "      QUEUE: default\n      CONCURRENCY: \"8\"\n");
+const sha = (text) => FP("c" + text.length + text.slice(-24));
+const composeVersion = (version, text, source, author, note, ago) => ({ version, path: "/srv/shop/compose.yaml", sha256: sha(text), size: text.length, source, author, note, created_at: Math.floor(Date.now() / 1000) - ago, text });
+const BACKUPS = [
+  { archive: "uptime-kuma-20261215-030000.tar.gz", size: 48_213_504, created_at: Math.floor(Date.now() / 1000) - 20 * 3600, container: "uptime-kuma", image: "louislam/uptime-kuma:1.23.15", mounts: ["/app/data"] },
+  { archive: "uptime-kuma-20261214-030000.tar.gz", size: 47_901_184, created_at: Math.floor(Date.now() / 1000) - 44 * 3600, container: "uptime-kuma", image: "louislam/uptime-kuma:1.23.15", mounts: ["/app/data"] },
+  { archive: "uptime-kuma-20261201-030000.tar.gz", size: 39_845_888, created_at: Math.floor(Date.now() / 1000) - 14 * 86400, container: "uptime-kuma", image: "louislam/uptime-kuma:1.23.13", mounts: ["/app/data"] },
+];
+// 内置模板：与后端 control/domain/service/templates.go 同样的三份
+const tpl = (id, description, image, port, mount, command) => ({ id, description, spec: { name: "", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "", id: "", restart: "unless-stopped", image, ...(command ? { command } : {}), ports: [port], mounts: [mount] } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "report" }, depends_on: [] } });
+const TEMPLATES = [
+  tpl("nginx", "static web site: nginx serving the service's html directory on port 8080", "nginx:1.27", { container: 80, host: 8080, proto: "tcp" }, { type: "bind", source: "html", target: "/usr/share/nginx/html", read_only: true }),
+  tpl("redis", "redis 7 for local clients (127.0.0.1:6379), append-only data in the service's data directory", "redis:7", { container: 6379, host: 6379, proto: "tcp", host_ip: "127.0.0.1" }, { type: "bind", source: "data", target: "/data" }, ["redis-server", "--appendonly", "yes"]),
+  tpl("registry", "private image registry (127.0.0.1:5000), images in the service's data directory", "registry:2", { container: 5000, host: 5000, proto: "tcp", host_ip: "127.0.0.1" }, { type: "bind", source: "data", target: "/var/lib/registry" }),
+];
+const DISK = {
+  images: { count: 23, active: 11, size: 9_870_000_000, reclaimable: 3_410_000_000 },
+  containers: { count: 14, active: 11, size: 412_000_000, reclaimable: 38_000_000 },
+  volumes: { count: 9, active: 7, size: 6_120_000_000, reclaimable: 820_000_000 },
+  build_cache: { count: 61, active: 0, size: 2_240_000_000, reclaimable: 2_240_000_000 },
+};
 SERVICES.forEach(foldOrigin);
 // 工作负载（运行时 kube）：能力照后端 kube.Describe——start 只在副本数为 0 时、stop 在有副本时；有 HPA 的和 DaemonSet 不能启动、停止或缩放；rollout.undo 只限 Deployment
 const kubeCaps = (k) => {
@@ -418,7 +467,66 @@ export function contractMismatchFixture(theirs) {
   return (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-CONTRACT", message: 'contract mismatch: the console was built for contract "' + CONTRACT_FINGERPRINT + '", this service speaks "' + theirs + '" (reload the console)', request_id: "r-c0n7" }, authz_revision: 42 }) });
 }
 
-export function createControlFixtures({ theme = "dark", admin = false, gateway = "running" } = {}) {
+/**
+ * 网页会话通道（/api/session/channel，子协议 airctl.session）的替身，给 Playwright 的 routeWebSocket 用：
+ * 第一条必须是带 critical 确认令牌和契约指纹的 service.ext.docker.exec 请求（否则按后端回 AIR-INVALID / AIR-CONTRACT 并以 1000 关闭）；
+ * 之后像容器里的 /bin/sh：回显输入、回车执行几条命令（ls、ps、uname -a、df -h，其余 not found），exit 结束（ended exited）。
+ */
+export function createTerminalSocketFixture() {
+  return (ws) => {
+    const enc = (s) => Buffer.from(s, "utf8").toString("base64");
+    const frame = (result, more = true) => ws.send(JSON.stringify({ id: "1", ok: true, more, result, request_id: "r-exec", authz_revision: 42 }));
+    const out = (s) => frame({ data: enc(s), stderr: false });
+    const prompt = () => out("\x1b[1;32mroot@8e1f4c2a9b03\x1b[0m:\x1b[1;34m/app\x1b[0m# ");
+    const OUTPUT = {
+      ls: "\x1b[1;34mdata\x1b[0m  \x1b[1;34mdb\x1b[0m  \x1b[1;34mnode_modules\x1b[0m  package.json  \x1b[1;32mserver.js\x1b[0m  \x1b[1;34msrc\x1b[0m\r\n",
+      ps: "  PID USER     TIME  COMMAND\r\n    1 node     0:42 node server/server.js\r\n   27 node     0:03 /usr/bin/dumb-init -- extra/healthcheck\r\n   88 root     0:00 /bin/sh\r\n   93 root     0:00 ps\r\n",
+      "uname -a": "Linux 8e1f4c2a9b03 6.8.0-49-generic #49-Ubuntu SMP x86_64 GNU/Linux\r\n",
+      "df -h": "Filesystem      Size  Used Avail Use% Mounted on\r\noverlay          98G   41G   53G  \x1b[33m44%\x1b[0m /\r\n/dev/sda1        98G   41G   53G  \x1b[33m44%\x1b[0m /app/data\r\n",
+    };
+    let started = false;
+    let line = "";
+    ws.onMessage((raw) => {
+      const msg = JSON.parse(String(raw));
+      if (!started) {
+        started = true;
+        const bad = msg.op !== "service.ext.docker.exec" ? ["AIR-INVALID", "not a session op"] : msg.confirm !== "critical:service.ext.docker.exec" ? ["AIR-INVALID", "the request needs confirmation critical:service.ext.docker.exec"] : msg.contract !== CONTRACT_FINGERPRINT ? ["AIR-CONTRACT", "contract mismatch"] : null;
+        if (bad) {
+          ws.send(JSON.stringify({ id: "1", ok: false, more: false, error: { code: bad[0], message: bad[1] }, request_id: "r-exec" }));
+          return ws.close({ code: 1000 });
+        }
+        frame({ container: "8e1f4c2a9b03d7a1" });
+        out("\x1b[2mUptime Kuma 1.23.15 · node v18.20.5 · " + msg.params.cols + "×" + msg.params.rows + "\x1b[0m\r\n");
+        return prompt();
+      }
+      if (msg.op !== "session.input" || !msg.params.data) return;
+      for (const ch of Buffer.from(msg.params.data, "base64").toString("utf8")) {
+        if (ch === "\r") {
+          const cmd = line.trim();
+          line = "";
+          if (cmd === "exit") {
+            out("\r\nexit\r\n");
+            frame({ container: "8e1f4c2a9b03d7a1", ended: "exited", exit: 0, bytes_in: 64, bytes_out: 2048 }, false);
+            return ws.close({ code: 1000 });
+          }
+          out("\r\n" + (cmd ? OUTPUT[cmd] ?? "sh: " + cmd + ": not found\r\n" : ""));
+          prompt();
+        } else if (ch === "\x7f") {
+          if (line) out("\b \b");
+          line = line.slice(0, -1);
+        } else {
+          line += ch;
+          out(ch);
+        }
+      }
+    });
+  };
+}
+
+export function createControlFixtures({ theme = "dark", admin = false, gateway = "running", podman = false, imageUpdate = false, composeRace = false } = {}) {
+  let composeVersions = [composeVersion(1, COMPOSE_V1, "import", "airctl", "接管时导入", 9 * 86400), composeVersion(2, COMPOSE_V2, "set", "zhu", "加 worker", 3 * 86400), composeVersion(3, COMPOSE_V3, "set", "li", "worker 升到 3.4.1，并发 8", 5 * 3600)];
+  let raced = false;
+  let backups = BACKUPS.map((b) => ({ ...b }));
   let channelCerts = CHANNEL_CERTS.map((c) => ({ ...c }));
   const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
   const values = { "ui.theme": theme };
@@ -439,6 +547,12 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
         "system.status": allow(), "system.health": allow(), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
         "service.ext.docker.top": allow(), "service.ext.docker.logs.export": allow(), ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "recreate"].map((n) => ["service.ext.docker." + n, allow("write", "standard")])), "service.ext.docker.purge": admin ? allow("write", "critical") : deny("admin-required", "write"),
         ...Object.fromEntries(["pods", "related", "hpa", "history"].map((n) => ["service.ext.kube." + n, allow()])), "service.ext.kube.scale": allow("write", "standard"), "service.ext.kube.rollout.undo": admin ? allow("write", "critical") : deny("admin-required", "write"),
+        "service.ext.docker.network.connect": allow("write", "standard"), "service.ext.docker.network.disconnect": allow("write", "standard"), "service.ext.docker.compose.show": allow(), "service.ext.docker.compose.files": allow(), "service.ext.docker.compose.rebuild": allow("write", "standard"),
+        "service.ext.docker.backup.list": allow(), "service.ext.docker.image.check": allow(), "service.template.list": allow(), "service.compose.history": allow(), "service.compose.show": allow(), "service.compose.import": allow("write", "standard"), "service.backup": allow("write", "standard"),
+        "runtime.ext.docker.df": allow(), ...Object.fromEntries(["image.pull", "image.tag", "image.prune", "network.create", "network.remove", "volume.create"].map((n) => ["runtime.ext.docker." + n, allow("write", "standard")])),
+        ...(admin
+          ? { "service.ext.docker.exec": allow("write", "critical"), "service.compose.set": allow("write", "critical"), "service.restore": allow("write", "critical"), "runtime.ext.docker.engine.show": allow(), "runtime.ext.docker.engine.preview": allow(), "runtime.ext.docker.engine.set": allow("write", "critical"), "runtime.ext.docker.volume.remove": allow("write", "critical"), "runtime.ext.docker.image.remove": allow("write", "critical") }
+          : Object.fromEntries(["service.ext.docker.exec", "service.compose.set", "service.restore", "runtime.ext.docker.engine.set", "runtime.ext.docker.volume.remove", "runtime.ext.docker.image.remove"].map((op) => [op, deny("admin-required", "write")]).concat([["runtime.ext.docker.engine.show", deny("admin-required")], ["runtime.ext.docker.engine.preview", deny("admin-required")]]))),
         "service.start": allow("write", "standard"), "service.stop": allow("write", "standard"), "service.restart": allow("write", "standard"), "service.reload": allow("write", "standard"), "service.enable": allow("write", "standard"), "service.disable": allow("write", "standard"), "runtime.list": allow(), "gateway.status": allow(), "gateway.site.list": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "standard"), "cert.delete": allow("write", "critical"),
         ...(admin
           ? {
@@ -493,7 +607,10 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
         return { lines, cursor: String(from + lines.length), cut: false };
       }
       const n = Math.min(p.tail || 500, base);
-      return { lines: Array.from({ length: n }, (_, i) => logLine(base - n + i)), cursor: String(total), cut: (p.tail || 0) > base };
+      // compose 项目的合并日志：每行带 "<容器> | " 前缀（照后端）
+      const members = SERVICES.find((s) => s.name === p.name)?.native?.compose?.members;
+      const prefix = (line, i) => (members ? { ...line, text: members[(i * 7) % members.length].name + " | " + line.text } : line);
+      return { lines: Array.from({ length: n }, (_, i) => prefix(logLine(base - n + i), i)), cursor: String(total), cut: (p.tail || 0) > base };
     },
     "service.stats": (p) => {
       const t = Date.now() / 1000;
@@ -518,12 +635,51 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "service.ext.kube.rollout.undo": (p) => ({ op_id: "op-undo-" + p.name, message: "rolled back to revision " + p.revision }),
     "service.create": (p) => {
       if (SERVICES.some((s) => s.name === p.name)) throw new Refusal(409, "AIR-CONFLICT", "service " + p.name + " already exists; use service update to change its contract", "r-5c07");
-      if (p.runtime.systemd.exec.argv[0] === "") throw new Refusal(400, "AIR-INVALID", "invalid exec argument 0", "r-5c08");
+      if (p.runtime.systemd && p.runtime.systemd.exec.argv[0] === "") throw new Refusal(400, "AIR-INVALID", "invalid exec argument 0", "r-5c08");
       SERVICES.push(svc(p.name, "absent", { installed: false, kind: p.kind, boot: "", ports: p.monitor.ports, note: p.description }));
       return { op_id: "op-create-" + p.name, message: "service " + p.name + " created" };
     },
     "service.candidates": () => ({ candidates: CANDIDATES }),
-    "runtime.list": () => ({ runtimes: RUNTIMES }),
+    "runtime.list": () => ({ runtimes: podman ? { ...RUNTIMES, docker: { state: "ready", version: "5.2.5", endpoint: "unix:///run/podman/podman.sock", flavor: "podman", unsupported: { "engine.show": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit", "engine.preview": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit", "engine.set": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit" } } } : RUNTIMES }),
+    "runtime.ext.docker.df": () => DISK,
+    "runtime.ext.docker.engine.show": () => ({ path: "/etc/docker/daemon.json", exists: true, config: { log_driver: "json-file", log_max_size: "10m", log_max_file: 3, registry_mirrors: ["https://mirror.example.com"] }, other: ["data-root", "insecure-registries"] }),
+    "runtime.ext.docker.engine.preview": (p) => {
+      const from = { log_driver: "json-file", log_max_size: "10m", log_max_file: "3", registry_mirrors: "https://mirror.example.com" };
+      const to = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== false && v !== "" && !(Array.isArray(v) && !v.length)).map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : String(v)]));
+      const changes = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().filter((k) => from[k] !== to[k]).map((field) => ({ field, from: from[field] ?? "", to: to[field] ?? "" }));
+      return { changes, restart: changes.length > 0, ...(changes.length ? { warning: { key: "reason.docker.engine_restart", args: { unit: "docker.service" } } } : {}) };
+    },
+    ...Object.fromEntries(["engine.set", "image.pull", "image.tag", "image.remove", "image.prune", "network.create", "network.remove", "volume.create", "volume.remove"].map((n) => ["runtime.ext.docker." + n, () => ({ op_id: "op-rt-" + n, message: n + " done" })])),
+    "service.template.list": () => ({ templates: TEMPLATES }),
+    "service.ext.docker.compose.show": () => ({ project: "shop", working_dir: COMPOSE_SHOP.working_dir, config_files: COMPOSE_SHOP.config_files, members: COMPOSE_SHOP.members.map(({ name, exit_code, ...m }) => (void exit_code, { ...m, container: name })) }),
+    "service.ext.docker.compose.files": () => ({ project: "shop", working_dir: "/srv/shop", files: [{ path: "/srv/shop/compose.yaml", text: composeVersions.at(-1).text, sha256: composeVersions.at(-1).sha256 }], missing: [] }),
+    "service.ext.docker.compose.rebuild": (p) => ({ op_id: "op-rebuild-" + p.name, message: "rebuilt" }),
+    "service.compose.history": () => ({ versions: composeVersions.map(({ text, ...v }) => (void text, v)).reverse() }),
+    "service.compose.show": (p) => composeVersions.find((v) => v.version === (p.version || composeVersions.length)),
+    "service.compose.import": () => ({ recorded: [], unchanged: ["/srv/shop/compose.yaml"], missing: [] }),
+    "service.compose.set": (p) => {
+      if (composeRace && !raced) {
+        raced = true;
+        composeVersions = [...composeVersions, composeVersion(composeVersions.length + 1, composeVersions.at(-1).text.replace("CONCURRENCY: \"8\"", "CONCURRENCY: \"12\""), "set", "li", "并发调到 12", 60)];
+      }
+      const latest = composeVersions.at(-1).version;
+      if (p.expect_version !== latest) throw new Refusal(409, "AIR-CONFLICT", "compose file " + p.path + " changed: the latest version is " + latest + ", not " + p.expect_version, "r-c0f1");
+      composeVersions = [...composeVersions, composeVersion(latest + 1, p.text, "set", "zhu", p.note ?? "", 0)];
+      return { op_id: "op-compose-set", message: "recorded version " + (latest + 1) };
+    },
+    "service.ext.docker.backup.list": () => ({ archives: backups }),
+    "service.backup": (p) => {
+      const archive = p.name + "-20261215-224500.tar.gz";
+      backups = [{ archive, size: 48_400_000, created_at: Math.floor(Date.now() / 1000), container: p.name, image: "louislam/uptime-kuma:1.23.15", mounts: p.mounts ?? ["/app/data"] }, ...backups];
+      return { op_id: "op-backup", message: "archive /var/lib/airctl/backups/" + p.name + "/" + archive, detail: { path: "/var/lib/airctl/backups/" + p.name + "/" + archive, archive } };
+    },
+    "service.restore": (p) => ({ op_id: "op-restore", message: "restored " + p.archive }),
+    "service.ext.docker.image.check": (p) => {
+      const image = SERVICES.find((s) => s.name === p.name)?.native?.docker?.image ?? "";
+      const local = "sha256:" + FP("local" + image);
+      return { image, local: [image.split(":")[0] + "@" + local], remote: imageUpdate ? "sha256:" + FP("remote" + image) : local, update: imageUpdate };
+    },
+    ...Object.fromEntries(["network.connect", "network.disconnect"].map((n) => ["service.ext.docker." + n, (p) => ({ op_id: "op-" + n, message: n + " " + p.network })])),
     "runtime.start": (p) => ({ op_id: "op-rt", message: p.runtime + " started" }),
     "service.adopt": (p) => {
       const preview = "3b9f0c7e1a2d4f6b8c0e2a4d6f8b0c2e4a6d8f0b2c4e6a8d0f2b4c6e8a0d2f4b";

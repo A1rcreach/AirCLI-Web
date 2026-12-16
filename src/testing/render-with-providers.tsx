@@ -26,6 +26,8 @@ import { createTestOverviewSource } from "../modules/overview/testing";
 import type { GatewaySource } from "../modules/sites/source";
 import { createTestGatewaySource } from "../modules/sites/testing";
 import type { ServicesSource } from "../modules/services/source";
+import type { RuntimesSource } from "../modules/runtimes/source";
+import { createTestRuntimesSource } from "../modules/runtimes/testing";
 import type { ContractGuard } from "../control";
 import { createTestContractGuard } from "../control/testing";
 import type { EventStream } from "../control";
@@ -47,6 +49,7 @@ export interface TestSources {
   overviewSource?: OverviewSource;
   gatewaySource?: GatewaySource;
   servicesSource?: ServicesSource;
+  runtimesSource?: RuntimesSource;
   contractGuard?: ContractGuard;
   eventStream?: EventStream;
 }
@@ -81,6 +84,7 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         overview: sources.overviewSource ?? createTestOverviewSource(),
         gateway: sources.gatewaySource ?? createTestGatewaySource(),
         services: sources.servicesSource ?? createTestServicesSource(),
+        runtimes: sources.runtimesSource ?? createTestRuntimesSource(),
         contract: sources.contractGuard ?? createTestContractGuard(),
         events: sources.eventStream ?? createTestEventStream(),
       }}

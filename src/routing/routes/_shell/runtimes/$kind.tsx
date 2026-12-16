@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PlannedPage } from "../../../../modules/PlannedPage";
-import { runtimesModule } from "../../../../modules/runtimes/manifest";
+import { RuntimesPage } from "../../../../modules/runtimes/RuntimesPage";
 
 export const Route = createFileRoute("/_shell/runtimes/$kind")({
-  component: () => <PlannedPage module={runtimesModule} />,
+  component: function RuntimeRoute() {
+    const { kind } = Route.useParams();
+    return <RuntimesPage kind={kind} />;
+  },
 });

@@ -1,4 +1,4 @@
-import type { ExtKubeHPAResult, ExtKubeHistoryResult, ExtKubePodsResult, ExtKubeRelatedResult, ExtLogsExportResult, ExtTopResult } from "../../contract/contract";
+import type { ExtComposeShowResult, ExtKubeHPAResult, ExtKubeHistoryResult, ExtKubePodsResult, ExtKubeRelatedResult, ExtLogsExportResult, ExtTopResult } from "../../contract/contract";
 
 /** 表格单元格：布尔和时间由页面按语言写（是 / 否、本地时间），别的原样 */
 export type PanelCell = string | number | boolean | Date;
@@ -23,6 +23,11 @@ const when = (iso: string): Date | string => (Number.isFinite(Date.parse(iso)) &
  */
 export const PANEL_READERS: Readonly<Record<string, (result: never) => PanelData>> = {
   "service.ext.docker.top": (r: ExtTopResult): PanelData => ({ kind: "table", columns: r.titles ?? [], rows: r.processes ?? [] }),
+  "service.ext.docker.compose.show": (r: ExtComposeShowResult): PanelData => ({
+    kind: "table",
+    columns: ["service", "container", "status", "health", "image", "id"].map((key) => ({ key })),
+    rows: (r.members ?? []).map((m) => [m.service, m.container, m.status, m.health ?? "", m.image, m.id.slice(0, 12)]),
+  }),
   "service.ext.docker.logs.export": (r: ExtLogsExportResult): PanelData => ({ kind: "logs", text: r.text ?? "", cut: r.cut ?? false }),
   "service.ext.kube.pods": (r: ExtKubePodsResult): PanelData => ({
     kind: "table",

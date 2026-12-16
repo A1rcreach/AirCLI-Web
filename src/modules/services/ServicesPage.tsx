@@ -23,7 +23,9 @@ import { useServiceEvents } from "./use-service-events";
 import { FleetSummary } from "./FleetSummary";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
-import { LIST_POLL_MS, bootEnabled, filterServices, installedRuntimes, isDrifted, phaseColor, phaseCounts, refName, type ServiceSearch } from "./model";
+import { installedRuntimes } from "../runtimes/model";
+import { useRuntimesSource } from "../runtimes/runtimes-source-context";
+import { LIST_POLL_MS, bootEnabled, filterServices, isDrifted, phaseColor, phaseCounts, refName, type ServiceSearch } from "./model";
 import { PHASES, type Phase, type Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 
@@ -80,8 +82,8 @@ function ServiceListPane({ services, search, selected }: { services: LiveResourc
   const go = (next: ServiceSearch) => void navigate({ to: selected ? "/services/$name" : "/services", params: selected ? { name: selected } : undefined, search: { ...next }, replace: true });
   const all = dataOf(services) ?? [];
   const counts = phaseCounts(all);
-  const source = useServicesSource();
-  const probe = useResource((signal) => source.runtimes(signal), [source]);
+  const runtimeSource = useRuntimesSource();
+  const probe = useResource((signal) => runtimeSource.list(signal), [runtimeSource]);
   const runtimes = installedRuntimes(dataOf(probe) ?? {});
   const shown = filterServices(all, search);
   const togglePhase = (p: Phase) => {

@@ -1,4 +1,4 @@
-import { createContractGuard, createControlEventStream, createControlTransport, type ContractGuard, type EventStream } from "../control";
+import { createContractGuard, createControlEventStream, createControlSessionChannel, createControlTransport, type ContractGuard, type EventStream } from "../control";
 import { createAccessStore, createControlFactSource, type AccessStore } from "../access";
 import { createControlSettingSource, type SettingSource } from "../settings";
 import { createControlTemplateSource, type TemplateSource } from "../modules/identity/template";
@@ -12,6 +12,7 @@ import { createControlGatewaySource, type GatewaySource } from "../modules/sites
 import { createControlSessionSource, type SessionSource } from "../session";
 import { createControlNotificationSource, type NotificationSource } from "../modules/notifications/source";
 import { createControlServicesSource, type ServicesSource } from "../modules/services/source";
+import { createControlRuntimesSource, type RuntimesSource } from "../modules/runtimes/source";
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个控制服务传输层。 */
 export interface AppSources {
@@ -32,6 +33,7 @@ export interface AppSources {
   overview: OverviewSource;
   gateway: GatewaySource;
   services: ServicesSource;
+  runtimes: RuntimesSource;
 }
 
 export function createControlSources(): AppSources {
@@ -40,9 +42,10 @@ export function createControlSources(): AppSources {
   const transport = createControlTransport({ confirmTier: (op) => ref.access?.confirmTier(op) ?? "none" });
   const access = createAccessStore(createControlFactSource(transport));
   ref.access = access;
+  const whoami = () => transport.call("identity.whoami");
   return {
     contract: createContractGuard(transport),
-    events: createControlEventStream({ probe: () => transport.call("identity.whoami") }),
+    events: createControlEventStream({ probe: whoami }),
     access,
     settings: createControlSettingSource(transport),
     template: createControlTemplateSource(transport),
@@ -55,6 +58,7 @@ export function createControlSources(): AppSources {
     system: createControlSystemSource(transport),
     overview: createControlOverviewSource(transport),
     gateway: createControlGatewaySource(transport),
-    services: createControlServicesSource(transport),
+    services: createControlServicesSource(transport, createControlSessionChannel({ confirmTier: (op) => access.confirmTier(op), probe: whoami })),
+    runtimes: createControlRuntimesSource(transport),
   };
 }

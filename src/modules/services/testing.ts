@@ -1,9 +1,22 @@
-import type { Action, AdoptRequest, CreateRequest, AdoptResult, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, RuntimeStatus, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, Workload } from "./source";
+import type { Action, AdoptRequest, AdoptResult, ComposeNative, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, TerminalEnd, TerminalEvents, TerminalSession, Workload } from "./source";
 import { ControlError } from "../../control";
 import { refName } from "./model";
 import type { PanelData } from "./source";
 import { pickOptions, type ParamFrom } from "./ext";
 import type { OpName } from "../../control";
+import type { BackupArchive, ComposeSetParams, ComposeVersionResult, ExecParams, ServiceCreateParams, ServiceTemplate } from "../../contract/contract";
+
+/** 内置模板（与后端 control/domain/service/templates.go 同样的三份数据）：nginx 对外 8080，其余只绑 127.0.0.1；数据放服务目录下的 bind 挂载 */
+const tplSpec = (name: string, description: string, image: string, ports: ServiceTemplate["spec"]["monitor"]["ports"], docker: { ports: { container: number; host: number; proto: string; host_ip?: string }[]; mounts: { type: string; source: string; target: string; read_only?: boolean }[]; command?: string[] }): ServiceTemplate => ({
+  id: name,
+  description,
+  spec: { name: "", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "", id: "", restart: "unless-stopped", image, ...docker } }, monitor: { paths: [], ports, external_deps: [] }, desired: { state: "running", policy: "report" }, depends_on: [] },
+});
+export const TEMPLATES: readonly ServiceTemplate[] = [
+  tplSpec("nginx", "static web site: nginx serving the service's html directory on port 8080", "nginx:1.27", [], { ports: [{ container: 80, host: 8080, proto: "tcp" }], mounts: [{ type: "bind", source: "html", target: "/usr/share/nginx/html", read_only: true }] }),
+  tplSpec("redis", "redis 7 for local clients (127.0.0.1:6379), append-only data in the service's data directory", "redis:7", [], { ports: [{ container: 6379, host: 6379, proto: "tcp", host_ip: "127.0.0.1" }], mounts: [{ type: "bind", source: "data", target: "/data" }], command: ["redis-server", "--appendonly", "yes"] }),
+  tplSpec("registry", "private image registry (127.0.0.1:5000), images in the service's data directory", "registry:2", [], { ports: [{ container: 5000, host: 5000, proto: "tcp", host_ip: "127.0.0.1" }], mounts: [{ type: "bind", source: "data", target: "/var/lib/registry" }] }),
+];
 
 const yes: Support = { ok: true, reason: "" };
 const no = (reason: string): Support => ({ ok: false, reason });
@@ -34,10 +47,11 @@ export function systemdNative(p: Partial<SystemdNative> = {}): SystemdNative {
   };
 }
 
-export const unitRef = (unit: string): RuntimeRef => ({ kind: "systemd", unit, container: "", containerId: "", workload: null });
-export const containerRef = (container: string, containerId = container + "0123456789ab"): RuntimeRef => ({ kind: "docker", unit: "", container, containerId, workload: null });
+export const unitRef = (unit: string): RuntimeRef => ({ kind: "systemd", unit, container: "", containerId: "", project: "", workload: null });
+export const containerRef = (container: string, containerId = container + "0123456789ab"): RuntimeRef => ({ kind: "docker", unit: "", container, containerId, project: "", workload: null });
+export const composeRef = (project: string): RuntimeRef => ({ kind: "docker", unit: "", container: "", containerId: "", project, workload: null });
 export const workloadOf = (name: string, p: Partial<Workload> = {}): Workload => ({ namespace: "default", kind: "deployment", name, uid: "7c1d9e52-" + name, replicas: 3, ...p });
-export const workloadRef = (name: string, p: Partial<Workload> = {}): RuntimeRef => ({ kind: "kube", unit: "", container: "", containerId: "", workload: workloadOf(name, p) });
+export const workloadRef = (name: string, p: Partial<Workload> = {}): RuntimeRef => ({ kind: "kube", unit: "", container: "", containerId: "", project: "", workload: workloadOf(name, p) });
 
 /**
  * 容器能力表照后端 docker.Describe：启动、停止、重启看容器状态；没有 reload；
@@ -66,8 +80,13 @@ export function containerCapabilities(status: string, restart = "unless-stopped"
       remove,
       purge: remove,
       recreate: status !== "removing" && status !== "dead" ? yes : notStatus,
+      "network.connect": yes,
+      "network.disconnect": yes,
+      "image.check": yes,
+      "backup.list": yes,
+      exec: status === "running" ? yes : no("the container is not running"),
     },
-    panels: ["docker.top", "docker.logs"],
+    panels: ["docker.top", "docker.logs", "docker.terminal"],
   };
 }
 
@@ -83,6 +102,42 @@ export function containerService(p: Partial<Service> & { status?: string } = {})
   const { status = "running", ...rest } = p;
   const name = rest.name ?? "grafana";
   return service({ name, kind: "app", origin: "adopted", runtime: "docker", ref: containerRef(name), systemd: null, docker: dockerNative({ name, status }), capabilities: containerCapabilities(status, rest.docker?.restart), phase: status === "running" ? "running" : "stopped", ...rest });
+}
+
+/** compose 项目的成员（服务名、容器名、状态）：默认 web 与 db 都在跑 */
+export function composeNative(project = "shop", members: readonly { service: string; status: string }[] = [{ service: "db", status: "running" }, { service: "web", status: "running" }]): ComposeNative {
+  return {
+    project, workingDir: "/srv/" + project, configFiles: ["/srv/" + project + "/compose.yaml"],
+    members: members.map((m, i) => ({ service: m.service, name: project + "-" + m.service + "-1", id: (i + 1) + "a2b3c4d5e6f7", status: m.status, health: "", exitCode: m.status === "running" ? 0 : 137, image: m.service === "db" ? "postgres:16" : "nginx:1.27" })),
+  };
+}
+
+/** compose 项目的能力表照后端：组的 start / stop / restart 按成员状态，enable / disable / reload 恒灰；容器自身的扩展恒灰 */
+export const ACT_ON_ONE = "act on one container by adopting it";
+export function composeCapabilities(c: ComposeNative, podman = false): Capabilities {
+  const running = c.members.filter((m) => m.status === "running").length;
+  const files = podman ? no("podman: podman-compose projects are read-only") : yes;
+  return {
+    ops: {
+      start: running < c.members.length ? yes : no("every member is running"),
+      stop: running > 0 ? yes : no("no member is running"),
+      restart: c.members.length ? yes : no("the project has no members"),
+      reload: no("a compose project has no reload"),
+      enable: no("the restart policy belongs to the compose file"),
+      disable: no("the restart policy belongs to the compose file"),
+    },
+    read: { logs: yes, "logs.follow": yes, stats: running ? yes : no("no member is running") },
+    ext: { "compose.show": yes, "compose.files": yes, "compose.rebuild": files, pause: no(ACT_ON_ONE), kill: no(ACT_ON_ONE), exec: no(ACT_ON_ONE) },
+    panels: ["docker.compose"],
+  };
+}
+
+/** compose 项目服务（ref.project）：origin adopted 可写文件，registered 只读 */
+export function composeService(p: Partial<Service> & { project?: string; members?: readonly { service: string; status: string }[] } = {}): Service {
+  const { project = "shop", members, ...rest } = p;
+  const c = composeNative(project, members);
+  const running = c.members.filter((m) => m.status === "running").length;
+  return service({ name: rest.name ?? project, kind: "app", origin: "adopted", runtime: "docker", ref: composeRef(project), systemd: null, compose: c, capabilities: composeCapabilities(c), phase: running === c.members.length ? "running" : running ? "degraded" : "stopped", ports: [], ...rest });
 }
 
 export function kubeNative(p: Partial<KubeNative> = {}): KubeNative {
@@ -138,10 +193,6 @@ export function kubeService(p: Partial<Service> & { native?: Partial<KubeNative>
   });
 }
 
-export function runtimeStatus(state: string, p: Partial<RuntimeStatus> = {}): RuntimeStatus {
-  return { state, version: "", endpoint: "", reason: "", ...p };
-}
-
 /**
  * 记录本身排除的生命周期操作（后端 lifecycleRefusal）：只登记的服务 airctl 从不改它，未安装的 managed 服务还没有东西可管。
  * 后端把它折进 ServiceInfo.capabilities：所有生命周期操作不可用，原因就是这句；读操作照运行时的。
@@ -153,7 +204,7 @@ export function lifecycleRefusal(s: Pick<Service, "name" | "origin" | "installed
 }
 
 /** docker 扩展里的读（其余都是写）和换掉对象的写（后端 api.Extensions） */
-const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history"];
+const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history", "image.check", "backup.list", "compose.show", "compose.files"];
 const EXT_REPLACES = ["remove", "purge", "recreate"];
 
 /** 把记录的来源折进运行时的能力表，和后端 capabilities() 一样：生命周期与扩展写按来源排除，读保留；受管容器的换掉对象的扩展用 install/uninstall */
@@ -176,7 +227,7 @@ export function service(p: Partial<Service> = {}): Service {
   const name = p.name ?? "web";
   const s: Service = {
     name, kind: "app", origin: "managed", runtime: "systemd", ref: unitRef("airctl-" + name + ".service"), installed: true, revision: 3, changedAt: 1_766_000_000, runAs: name, privileged: false,
-    phase, reason: "", systemd: systemdNative(), docker: null, kube: null, capabilities: capabilitiesFor(phase), desired: { state: "running", enabled: true, policy: "auto" },
+    phase, reason: "", systemd: systemdNative(), docker: null, compose: null, kube: null, capabilities: capabilitiesFor(phase), desired: { state: "running", enabled: true, policy: "auto" },
     ports: [8080], dependsOn: [], target: "", note: "", ...p,
   };
   return { ...s, capabilities: s.capabilities && foldOrigin(s, s.capabilities) };
@@ -208,7 +259,7 @@ export function processInfo(p: Partial<ProcessInfo> = {}): ProcessInfo {
 /** 进程候选：没有运行时引用（kind 为空） */
 export function processCandidate(p: Partial<ProcessInfo> = {}, blocked = ""): Candidate {
   const process = processInfo(p);
-  return { source: "process", ref: { kind: "", unit: "", container: "", containerId: "", workload: null }, process, summary: process.exe + " (" + process.user + ", pid " + process.pid + ")", blocked, observed: "" };
+  return { source: "process", ref: { kind: "", unit: "", container: "", containerId: "", project: "", workload: null }, process, summary: process.exe + " (" + process.user + ", pid " + process.pid + ")", blocked, observed: "" };
 }
 
 /** 工作负载候选（source workload）：observed 是让它保持收敛的 GitOps 工具，有它就只能登记 */
@@ -247,9 +298,22 @@ const AFTER: Partial<Record<Action, Phase>> = { start: "running", stop: "stopped
  * 服务替身：内存里的服务；动作按能力表改相位，写操作记在 calls 里。
  * 日志是 log 里的行，游标是行号；stats 每次 CPU 累加 0.2 秒；收养的预览摘要由请求推出，正式请求核对它。
  */
-export function createTestServicesSource(init: { services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; runtimes?: Record<string, RuntimeStatus>; panels?: Record<string, PanelData> } = {}) {
+/** 替身的“摘要”：同样的正文同样的值（只用于比较机器上的文件与记录的版本是否相同） */
+export function composeSha(text: string): string {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return h.toString(16).padStart(8, "0").repeat(8);
+}
+
+/** 版本记录去掉正文（历史列表只列元数据） */
+function withoutText<T extends { text: string }>({ text, ...rest }: T): Omit<T, "text"> {
+  void text;
+  return rest;
+}
+
+export function createTestServicesSource(init: { composeVersions?: ComposeVersionResult[]; machineFiles?: Record<string, string>; archives?: BackupArchive[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
   let tick = 0;
-  const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container || (r.ref.workload ? refName(r.ref) : "")) + (r.env.length ? "-" + r.env.join("+") : "");
+  const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container || r.ref.project || (r.ref.workload ? refName(r.ref) : "")) + (r.env.length ? "-" + r.env.join("+") : "");
   const find = (name: string) => {
     const s = self.data.find((x) => x.name === name);
     if (!s) throw new Error("no service " + name);
@@ -257,16 +321,22 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
   };
   const answer = (r: AdoptRequest, preview: string, opId: string): AdoptResult => {
     const proc = r.process ? (self.candidatesNow.find((c) => c.process?.pid === r.process?.pid)?.process ?? null) : null;
-    const what = proc ? "process " + proc.pid : r.ref.kind === "kube" ? "workload " + refName(r.ref) : r.ref.kind === "docker" ? "container " + r.ref.container : "unit " + r.ref.unit;
+    const what = proc ? "process " + proc.pid : r.ref.kind === "kube" ? "workload " + refName(r.ref) : r.ref.project ? "compose project " + r.ref.project : r.ref.kind === "docker" ? "container " + r.ref.container : "unit " + r.ref.unit;
     return {
       message: opId ? what + " adopted by " + r.name : what + " would be adopted by " + r.name + "; adopt again with this preview to record it",
       preview, opId,
-      spec: { description: r.name, desired: { state: "running", enabled: r.ref.kind === "docker" || r.ref.kind === "kube" ? null : true, policy: "observe" }, dependsOn: [], unit: r.ref.unit, container: r.ref.container, containerId: r.ref.containerId, restart: r.ref.kind === "docker" ? "unless-stopped" : "", workload: r.ref.workload },
+      spec: { description: r.name, desired: { state: "running", enabled: r.ref.kind === "docker" || r.ref.kind === "kube" ? null : true, policy: "observe" }, dependsOn: [], unit: r.ref.unit, container: r.ref.container, containerId: r.ref.containerId, project: r.ref.project, restart: r.ref.kind === "docker" ? "unless-stopped" : "", workload: r.ref.workload },
       exec: proc ? { argv: [proc.exe, ...proc.argv.slice(1)], workingDir: proc.cwd.replace(/^.*\/services\/[^/]+\/[^/]+\/?/, ""), user: proc.user, group: proc.group, envNames: [...r.env].sort() } : null,
       process: proc,
       steps: proc ? ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] : ["service.register"],
       notes: proc ? ["the service is down from the stop of process " + proc.pid + " and its " + proc.tree.length + " descendants (SIGTERM, SIGKILL after 10s) until airctl-" + r.name + ".service runs", "it wrote its output to " + proc.stdout + "; airctl-" + r.name + ".service writes it to the journal (service logs)", "if the handover fails, the daemon starts the process again as it was, in a transient unit"] : [],
     };
+  };
+  const latest = (path: string) => self.versions.filter((v) => v.path === path).sort((a, b) => b.version - a.version)[0];
+  const record = (path: string, text: string, source: string, note: string): ComposeVersionResult => {
+    const v = { version: Math.max(0, ...self.versions.map((x) => x.version)) + 1, path, sha256: composeSha(text), size: text.length, source, author: source === "import" ? "airctl" : "admin", note, created_at: 1_766_000_000 + self.versions.length * 600, text };
+    self.versions = [...self.versions, v];
+    return v;
   };
   const self = {
     data: [...(init.services ?? [service()])],
@@ -349,18 +419,128 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
       if (preview !== digest(r)) throw new Error("changed since the preview");
       return answer(r, preview, "op-1");
     },
-    async create(r: CreateRequest) {
-      self.calls.push("create " + r.name + " (" + r.kind + ") " + JSON.stringify(r.argv) + (r.ports.length ? " ports " + r.ports.join(",") : "") + (r.description ? " " + r.description : ""));
+    async create(r: ServiceCreateParams) {
+      const dk = r.runtime.docker;
+      const what = dk ? "image " + dk.image + (dk.ports?.length ? " ports " + dk.ports.map((p) => (p.host_ip ? p.host_ip + ":" : "") + p.host + "->" + p.container).join(",") : "") + (dk.mounts?.length ? " mounts " + dk.mounts.map((m) => m.source + ":" + m.target).join(",") : "") : JSON.stringify(r.runtime.systemd?.exec?.argv ?? []) + (r.monitor.ports.length ? " ports " + r.monitor.ports.join(",") : "");
+      self.calls.push("create " + r.name + " (" + r.kind + ") " + what + (r.description ? " " + r.description : ""));
       if (self.data.some((s) => s.name === r.name)) throw new Error("service " + r.name + " already exists; use service update to change its contract");
-      self.data = [...self.data, service({ name: r.name, kind: r.kind, installed: false, phase: "absent", reason: "", systemd: null, capabilities: null, ports: [...r.ports], changedAt: Math.floor(Date.now() / 1000) })];
+      self.data = [...self.data, service({ name: r.name, kind: r.kind, runtime: r.runtime.kind, installed: false, phase: "absent", reason: "", systemd: null, capabilities: null, ports: [...r.monitor.ports], changedAt: Math.floor(Date.now() / 1000) })];
     },
-    runtimesNow: { ...(init.runtimes ?? { systemd: runtimeStatus("ready", { endpoint: "system bus" }) }) } as Record<string, RuntimeStatus>,
-    async runtimes() {
-      return self.runtimesNow;
+    async templates() {
+      return TEMPLATES;
     },
-    async startRuntime(kind: string) {
-      self.calls.push("runtime.start " + kind);
-      self.runtimesNow = { ...self.runtimesNow, [kind]: runtimeStatus("ready") };
+    versions: [...(init.composeVersions ?? [])] as ComposeVersionResult[],
+    async composeHistory(name: string) {
+      find(name);
+      return self.versions.map(withoutText).sort((a, b) => b.version - a.version);
+    },
+    async composeShow(name: string, version: number) {
+      find(name);
+      const v = self.versions.find((x) => x.version === version);
+      if (!v) throw new ControlError(404, "service " + name + " has no compose version " + version, "AIR-NOT-FOUND", "req-compose-show", null);
+      return v;
+    },
+    async composeFiles(name: string) {
+      const c = find(name).compose;
+      if (!c) throw new Error("not a compose project");
+      return { project: c.project, working_dir: c.workingDir, files: c.configFiles.map((path) => ({ path, text: self.machineFiles[path] ?? "", sha256: composeSha(self.machineFiles[path] ?? "") })), missing: [] };
+    },
+    machineFiles: { ...(init.machineFiles ?? {}) } as Record<string, string>,
+    async composeImport(name: string, note: string) {
+      self.calls.push("compose.import " + name + (note ? " " + note : ""));
+      const c = find(name).compose;
+      const recorded = (c?.configFiles ?? []).flatMap((path) => {
+        const text = self.machineFiles[path];
+        const last = latest(path);
+        if (text === undefined || last?.text === text) return [];
+        return [record(path, text, "import", note)];
+      });
+      return { recorded: recorded.map(withoutText), unchanged: (c?.configFiles ?? []).filter((p) => !recorded.some((r) => r.path === p)), missing: [] };
+    },
+    async composeSet(p: ComposeSetParams) {
+      self.calls.push("compose.set " + p.name + " " + p.path + " expect " + p.expect_version);
+      const s = find(p.name);
+      if (s.origin === "registered") throw new ControlError(409, "compose project " + s.name + " is external (registered) and read-only; adopt it to change its files", "AIR-CONFLICT", "req-compose-set", null);
+      const last = latest(p.path);
+      if ((last?.version ?? 0) !== p.expect_version) throw new ControlError(409, "compose file " + p.path + " changed: the latest version is " + (last?.version ?? 0) + ", not " + p.expect_version, "AIR-CONFLICT", "req-compose-set", null);
+      if (last?.text === p.text) throw new ControlError(409, "compose file " + p.path + " already has this text", "AIR-CONFLICT", "req-compose-set", null);
+      record(p.path, p.text, "set", p.note ?? "");
+      self.machineFiles[p.path] = p.text;
+    },
+    archives: [...(init.archives ?? [])] as BackupArchive[],
+    async backups(name: string) {
+      find(name);
+      return self.archives;
+    },
+    async backup(name: string, mounts: readonly string[]) {
+      self.calls.push("backup " + name + (mounts.length ? " " + mounts.join(",") : ""));
+      const s = find(name);
+      const archive = name + "-20261215-221500.tar.gz";
+      self.archives = [{ archive, size: 48_213_504, created_at: 1_766_000_000, container: s.docker?.name ?? name, image: s.docker?.image ?? "", mounts: mounts.length ? [...mounts] : (s.docker?.mounts ?? []).map((m) => m.destination) }, ...self.archives];
+      return archive;
+    },
+    async restore(name: string, archive: string, mounts: readonly string[]) {
+      self.calls.push("restore " + name + " " + archive + (mounts.length ? " " + mounts.join(",") : ""));
+      const s = find(name);
+      const a = self.archives.find((x) => x.archive === archive);
+      if (!a) throw new ControlError(404, "archive " + archive + " not found", "AIR-NOT-FOUND", "req-restore", null);
+      if (s.docker && a.image !== s.docker.image) throw new ControlError(409, "archive " + archive + " was taken from image " + a.image + ", the container runs " + s.docker.image + "; recreate it with the archive's image first", "AIR-CONFLICT", "req-restore", null);
+    },
+    imageUpdate: init.imageUpdate ?? false,
+    async imageCheck(name: string) {
+      self.calls.push("image.check " + name);
+      const image = find(name).docker?.image ?? "";
+      const local = "sha256:" + "1a".repeat(32);
+      return { image, local: [image.split(":")[0] + "@" + local], remote: self.imageUpdate ? "sha256:" + "2b".repeat(32) : local, update: self.imageUpdate };
+    },
+    /** 终端替身：像容器里的 /bin/sh——回显输入，回车后执行（exit 结束会话，其余命令回一行“not found”）；输入与调整大小记在 calls */
+    terminal(params: ExecParams, events: TerminalEvents): TerminalSession {
+      self.calls.push("terminal " + params.name + " " + params.cmd.join(" ") + " " + params.rows + "x" + params.cols);
+      const s = find(params.name);
+      const enc = new TextEncoder();
+      const out = (text: string) => setTimeout(() => !done && events.onOutput(enc.encode(text)), 0);
+      let line = "";
+      let done = false;
+      const end = (e: TerminalEnd) => setTimeout(() => {
+        if (done) return;
+        done = true;
+        events.onEnd(e);
+      }, 0);
+      if (s.capabilities?.ext.exec?.ok === false) end({ kind: "error", error: new ControlError(400, "container " + s.name + " is not running", "AIR-UNSUPPORTED", "req-exec", null) });
+      else {
+        setTimeout(() => events.onStart(s.docker?.id ?? "c0ffee"), 0);
+        out("\x1b[1;32m/ #\x1b[0m ");
+      }
+      return {
+        write(text) {
+          self.calls.push("input " + JSON.stringify(text));
+          for (const ch of text) {
+            if (ch === "\r") {
+              const cmd = line.trim();
+              line = "";
+              if (cmd === "exit") {
+                out("\r\n");
+                end({ kind: "result", result: { container: s.docker?.id ?? "", ended: "exited", exit: 0 } });
+                return;
+              }
+              out("\r\n" + (cmd ? "sh: " + cmd + ": not found\r\n" : "") + "\x1b[1;32m/ #\x1b[0m ");
+            } else if (ch === "\x7f") {
+              if (line) out("\b \b");
+              line = line.slice(0, -1);
+            } else {
+              line += ch;
+              out(ch);
+            }
+          }
+        },
+        resize(rows, cols) {
+          self.calls.push("resize " + rows + "x" + cols);
+        },
+        close() {
+          self.calls.push("close");
+          end({ kind: "closed", code: 1000, reason: null });
+        },
+      };
     },
     async unit(name: string) {
       return { unit: find(name).ref.unit, text: init.unitText ?? "[Service]\nUser=" + name + "\n" };

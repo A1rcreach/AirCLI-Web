@@ -1,0 +1,333 @@
+import { useState, type ReactNode } from "react";
+import { clsx } from "clsx";
+import { Boxes, Database, ExternalLink, HardDrive, Layers, Network, Play, RefreshCw, Sparkles } from "lucide-react";
+import { useI18n } from "../../i18n/i18n-context";
+import type { MessageKey } from "../../i18n/locale";
+import { AdminOnly, describeCause, useAvailability } from "../../access";
+import { PageScaffold } from "../../layout/PageScaffold";
+import { Badge } from "../../components/base/Badge";
+import { Button } from "../../components/base/Button";
+import { Dialog, DialogContent } from "../../components/base/Dialog";
+import { Skeleton } from "../../components/base/Skeleton";
+import { useToast } from "../../components/base/toast-context";
+import { ActionButton } from "../../components/composite/ActionButton";
+import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { InlineError } from "../../components/composite/InlineError";
+import { ResourceView } from "../../components/composite/ResourceView";
+import { TabLinks } from "../../components/composite/TabLinks";
+import { useRunAction } from "../../components/composite/run-action";
+import { dataOf, useResource } from "../../primitive/async";
+import { RuntimeChip } from "../services/labels";
+import { useBytes } from "../services/use-labels";
+import type { ExtAction } from "../services/ext";
+import { ExtFields } from "../services/ExtForm";
+import { useExtForm } from "../services/ext-form";
+import { EngineConfig } from "./EngineConfig";
+import { INSTALL_DOCS, RUNTIME_KINDS, RUNTIME_STATES, reclaimRatio, runtimeExtGroups, runtimeTone, unsupportedReason } from "./model";
+import { useRuntimesSource } from "./runtimes-source-context";
+import type { DiskUsage, RuntimeStatus } from "./source";
+
+const GROUP_ICON: Record<string, ReactNode> = {
+  image: <Layers aria-hidden className="size-4" />,
+  network: <Network aria-hidden className="size-4" />,
+  volume: <Database aria-hidden className="size-4" />,
+};
+
+/**
+ * /runtimes/$kind：一个运行时的状态与引导，以及它的运行时作用域扩展（按契约声明渲染，决定 51）。
+ * 状态四态：就绪、停着（管理员可启动）、连不上（写原因）、未安装（给官方文档，不提供安装）。
+ * Docker 就绪时：磁盘占用、引擎配置（管理员）、镜像 / 网络 / 卷的写操作；背后是 Podman 时，引擎不提供的扩展置灰并写原因。
+ */
+export function RuntimesPage({ kind }: { kind: string }) {
+  const { t } = useI18n();
+  const source = useRuntimesSource();
+  const probe = useResource((signal) => source.list(signal), [source]);
+  const status = dataOf(probe);
+  const title = t("module.runtimes");
+  return (
+    <PageScaffold
+      title={title}
+      description={t("module.runtimes.desc")}
+      eyebrow={t("nav.group.system")}
+      regionLabel={title}
+      actions={
+        <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={probe.reload}>
+          {t("runtimes.probe")}
+        </Button>
+      }
+    >
+      <div className="mb-6">
+        <TabLinks
+          label={t("runtimes.tabs")}
+          tabs={RUNTIME_KINDS.map((k) => ({ key: k, label: t(("runtimes.kind." + k) as MessageKey), to: "/runtimes/$kind" as const, params: { kind: k }, current: k === kind }))}
+        />
+      </div>
+      {probe.status === "loading" ? (
+        <Skeleton className="h-48 w-full" />
+      ) : !status ? (
+        <ErrorCallout error={probe.status === "error" ? probe.error : null} onRetry={probe.reload} />
+      ) : (
+        <RuntimeBody kind={kind} status={status[kind]} onChanged={probe.reload} />
+      )}
+    </PageScaffold>
+  );
+}
+
+function RuntimeBody({ kind, status, onChanged }: { kind: string; status: RuntimeStatus | undefined; onChanged: () => void }) {
+  const { t } = useI18n();
+  const groups = runtimeExtGroups(kind);
+  const ready = status?.state === "ready";
+  return (
+    <div className="flex flex-col gap-6">
+      <RuntimeHero kind={kind} status={status} onChanged={onChanged} />
+      {ready && status.flavor === "podman" ? <FlavorNotice status={status} /> : null}
+      {ready && kind === "docker" ? <DiskSection /> : null}
+      {ready && kind === "docker" ? (
+        <AdminOnly op="runtime.ext.docker.engine.show">
+          <EngineConfig status={status} />
+        </AdminOnly>
+      ) : null}
+      {ready && groups.length ? (
+        <section aria-label={t("runtimes.ext")} className="flex flex-col gap-3">
+          <h2 className="type-overline">{t("runtimes.ext")}</h2>
+          <div className="grid grid-cols-1 gap-4 compact:grid-cols-3">
+            {groups.map((g) => (
+              <ExtGroupCard key={g.group} group={g.group} actions={g.actions} status={status} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {ready && !groups.length && kind !== "docker" ? <p className="text-sm text-fg-tertiary">{t("runtimes.ext.none")}</p> : null}
+    </div>
+  );
+}
+
+/** 运行时的大卡片：状态光环、版本、端点、背后的引擎；停着的给启动（按住确认），未安装的给官方文档 */
+function RuntimeHero({ kind, status, onChanged }: { kind: string; status: RuntimeStatus | undefined; onChanged: () => void }) {
+  const { t } = useI18n();
+  const source = useRuntimesSource();
+  const run = useRunAction();
+  const state = status?.state ?? "not_installed";
+  const tone = runtimeTone(state);
+  const color = tone === "success" ? "var(--color-state-success)" : tone === "warning" ? "var(--color-state-warning)" : tone === "danger" ? "var(--color-state-danger)" : "var(--color-fg-tertiary)";
+  const stateLabel = (RUNTIME_STATES as readonly string[]).includes(state) ? t(("runtimes.state." + state) as MessageKey) : state;
+  const flavor = status?.flavor && status.flavor !== kind ? status.flavor : "";
+  return (
+    <section aria-label={t("runtimes.status", { runtime: kind })} className="relative overflow-hidden rounded-xl border border-line-subtle bg-surface p-6">
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(70% 160% at 0% 0%, color-mix(in srgb, ${color} 18%, transparent), transparent 65%), radial-gradient(50% 120% at 100% 100%, var(--material-glow-secondary), transparent 70%)` }} />
+      <div className="relative flex flex-wrap items-center gap-6">
+        <div aria-hidden className="relative grid size-20 shrink-0 place-items-center">
+          <span className={clsx("absolute inset-0 rounded-full border", state === "ready" && "animate-node-pulse")} style={{ borderColor: `color-mix(in srgb, ${color} 45%, transparent)` }} />
+          <span className="absolute inset-2 rounded-full" style={{ background: `radial-gradient(circle, color-mix(in srgb, ${color} 30%, transparent), transparent 70%)` }} />
+          <Boxes className="relative size-8" style={{ color }} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <RuntimeChip runtime={kind} />
+            <Badge tone={tone} dot>{stateLabel}</Badge>
+            {flavor ? (
+              <Badge tone="info">
+                <Sparkles aria-hidden className="size-3" />
+                {t("runtimes.flavor", { flavor: t(("runtimes.flavor." + flavor) as MessageKey) })}
+              </Badge>
+            ) : null}
+          </div>
+          <h2 className="type-headline text-fg">{t(("runtimes.kind." + kind) as MessageKey)}</h2>
+          <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+            <div className="flex flex-col">
+              <dt className="type-overline">{t("runtimes.version")}</dt>
+              <dd className="font-mono text-sm text-fg">{status?.version || "—"}</dd>
+            </div>
+            <div className="flex min-w-0 flex-col">
+              <dt className="type-overline">{t("runtimes.endpoint")}</dt>
+              <dd className="truncate font-mono text-sm text-fg">{status?.endpoint || "—"}</dd>
+            </div>
+          </dl>
+          {status?.reason && state !== "ready" ? <p className="mt-3 text-sm text-state-warning">{status.reason}</p> : null}
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          {state === "stopped" ? (
+            <ActionButton op="runtime.start" subject={kind} icon={<Play aria-hidden className="size-3.5" />} onRun={() => void run(() => source.start(kind), t("runtimes.started", { runtime: kind })).then((ok) => ok && onChanged())}>
+              {t("runtimes.start", { runtime: kind })}
+            </ActionButton>
+          ) : null}
+          {state === "not_installed" && INSTALL_DOCS[kind] ? (
+            <a href={INSTALL_DOCS[kind]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-accent-fg hover:underline">
+              {t("runtimes.install")}
+              <ExternalLink aria-hidden className="size-3.5" />
+            </a>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** 背后是 Podman：说明它经 Docker API 兼容层接入，并列出它不提供的运行时扩展与原因 */
+function FlavorNotice({ status }: { status: RuntimeStatus }) {
+  const { t, tOr } = useI18n();
+  const missing = Object.entries(status.unsupported).sort(([a], [b]) => a.localeCompare(b));
+  return (
+    <section aria-label={t("runtimes.podman")} className="rounded-lg border border-state-info/40 bg-state-info-soft px-4 py-3">
+      <p className="text-sm font-medium text-state-info">{t("runtimes.podman")}</p>
+      <p className="mt-1 text-sm text-fg-secondary">{t("runtimes.podman.desc")}</p>
+      {missing.length ? (
+        <ul className="mt-2 flex flex-col gap-1">
+          {missing.map(([name, why]) => (
+            <li key={name} className="flex flex-wrap items-baseline gap-2 text-xs">
+              <span className="font-medium text-fg">{tOr("runtimes.ext.docker." + name, name)}</span>
+              <span className="font-mono text-fg-tertiary">{why}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+/** 磁盘占用（面板 docker.disk，读 df）：四类各一块，大小、在用数、可回收比例条 */
+function DiskSection() {
+  const { t } = useI18n();
+  const source = useRuntimesSource();
+  const disk = useResource((signal) => source.disk(signal), [source]);
+  return (
+    <section aria-label={t("panel.docker.disk")} className="flex flex-col gap-3">
+      <header className="flex items-center justify-between gap-3">
+        <h2 className="type-overline flex items-center gap-2">
+          <HardDrive aria-hidden className="size-3.5" />
+          {t("panel.docker.disk")}
+        </h2>
+        <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={disk.reload}>
+          {t("common.refresh")}
+        </Button>
+      </header>
+      <ResourceView resource={disk} skeleton={<Skeleton className="h-28 w-full" />}>
+        {(d) => <DiskTiles disk={d} />}
+      </ResourceView>
+    </section>
+  );
+}
+
+function DiskTiles({ disk }: { disk: DiskUsage }) {
+  const { t } = useI18n();
+  const bytes = useBytes();
+  const rows = [
+    ["images", disk.images],
+    ["containers", disk.containers],
+    ["volumes", disk.volumes],
+    ["build_cache", disk.build_cache],
+  ] as const;
+  return (
+    <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
+      {rows.map(([key, u]) => {
+        const ratio = reclaimRatio(u);
+        return (
+          <div key={key} className="material-glass relative overflow-hidden rounded-lg p-4">
+            <p className="type-overline">{t(("panel.docker.disk." + key) as MessageKey)}</p>
+            <p className="type-metric mt-1 text-fg">{bytes(u.size)}</p>
+            <p className="mt-0.5 text-xs text-fg-tertiary">{t("runtimes.disk.count", { n: u.count, active: u.active })}</p>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-inset" role="meter" aria-label={t("runtimes.disk.reclaimable")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
+              <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-accent),var(--color-state-warning))]" style={{ width: ratio * 100 + "%" }} />
+            </div>
+            <p className="mt-1.5 text-2xs text-fg-tertiary">{t("runtimes.disk.reclaim", { size: bytes(u.reclaimable) })}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 一组运行时扩展写（镜像、网络、卷）：契约声明的动作，按 unsupported 与权限决定能不能点；高危的只对管理员出现 */
+function ExtGroupCard({ group, actions, status }: { group: string; actions: readonly ExtAction[]; status: RuntimeStatus }) {
+  const { t, tOr } = useI18n();
+  return (
+    <section aria-label={tOr("runtimes.group." + group, group)} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+      <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
+        <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent-fg">{GROUP_ICON[group] ?? <Boxes aria-hidden className="size-4" />}</span>
+        {tOr("runtimes.group." + group, group)}
+      </h3>
+      <p className="text-xs text-fg-tertiary">{tOr("runtimes.group." + group + ".desc", "")}</p>
+      <div className="mt-auto flex flex-wrap gap-1.5">
+        {actions.map((a) => {
+          const button = <RuntimeExtAction key={a.key} action={a} blocked={unsupportedReason(status, a.name)} />;
+          return a.danger === "high" ? (
+            <AdminOnly key={a.key} op={a.op}>
+              {button}
+            </AdminOnly>
+          ) : (
+            button
+          );
+        })}
+      </div>
+      {actions.some((a) => a.undo === "final") ? <p className="text-2xs text-fg-tertiary">{t("runtimes.ext.final")}</p> : null}
+    </section>
+  );
+}
+
+/**
+ * 一个运行时扩展写：没有参数的按确认档位点一下就做（image.prune）；有参数的先在对话框里按契约填，确认按钮就是 ActionButton。
+ * 输入确认（ui.confirm_method = type）时要输入的是对象名（第一个必填参数的值，例如卷名）。
+ */
+function RuntimeExtAction({ action, blocked }: { action: ExtAction; blocked?: string }) {
+  const i18n = useI18n();
+  const { t, tOr } = i18n;
+  const source = useRuntimesSource();
+  const run = useRunAction();
+  const toast = useToast();
+  const a = useAvailability(action.op);
+  const form = useExtForm(action.params);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const label = tOr("runtimes.ext." + action.key, action.name);
+  const subjectParam = action.params.find((p) => p.required)?.name;
+  const subject = subjectParam ? String(form.args[subjectParam] ?? "") : undefined;
+  const question = tOr("runtimes.ext.confirm." + action.key, label + "？", { name: subject ?? "" });
+  const done = tOr("runtimes.ext.done." + action.key, label, { name: subject ?? "" });
+  const variant = action.danger === "high" ? ("danger" as const) : ("secondary" as const);
+  if (!action.params.length) {
+    return (
+      <ActionButton op={action.op} variant={variant} blocked={blocked} question={question} onRun={() => void run(() => source.ext(action.op, {}), done)}>
+        {label}
+      </ActionButton>
+    );
+  }
+  const reason = blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
+  const submit = async () => {
+    setError(null);
+    try {
+      await source.ext(action.op, form.args);
+    } catch (err) {
+      setError(err);
+      return;
+    }
+    toast({ title: done, tone: "success" });
+    setOpen(false);
+  };
+  return (
+    <>
+      <Button variant={variant} unavailableReason={reason} onClick={() => (form.reset(), setError(null), setOpen(true))}>
+        {label}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          title={label}
+          description={tOr("runtimes.ext.desc." + action.key, "")}
+          width="sm"
+          footer={
+            <>
+              <Button onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
+              <ActionButton op={action.op} subject={subject} variant={variant} blocked={blocked ?? (form.problem ? t("services.ext.param.fix") : undefined)} question={question} onRun={() => void submit()}>
+                {label}
+              </ActionButton>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <ExtFields params={action.params} form={form} labelBase={"runtimes.ext.param." + action.key} />
+            {error ? <InlineError error={error} /> : null}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

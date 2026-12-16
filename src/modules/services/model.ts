@@ -1,6 +1,7 @@
 import type { BadgeTone } from "../../components/base/Badge";
 import type { Locale } from "../../i18n/locale";
-import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type RuntimeStatus, type Sample, type Service, type Support, type Workload } from "./source";
+import type { ServiceCreateParams, ServiceTemplate } from "../../contract/contract";
+import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type Sample, type Service, type Support, type Workload } from "./source";
 
 /** 列表自动重读的间隔（毫秒）：相位变化在这个节奏里看到 */
 export const LIST_POLL_MS = 5_000;
@@ -85,16 +86,6 @@ export function isDrifted(s: Service): boolean {
   return false;
 }
 
-const RUNTIME_ORDER = ["systemd", "docker", "kube"];
-
-/** 运行时类别：按 runtime.list 的探测结果，没装的（not_installed）整类不出现；systemd 在前 */
-export function installedRuntimes(status: Readonly<Record<string, RuntimeStatus>>): string[] {
-  const rank = (k: string) => (RUNTIME_ORDER.includes(k) ? RUNTIME_ORDER.indexOf(k) : RUNTIME_ORDER.length);
-  return Object.keys(status)
-    .filter((k) => status[k]?.state !== "not_installed")
-    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-}
-
 /** Docker 的 started_at（RFC 3339）换成 Unix 秒；没启动过的容器是零时间，返回 null */
 export function dockerStarted(at: string): number | null {
   const ms = Date.parse(at);
@@ -106,9 +97,9 @@ export function dockerPort(p: { containerPort: number; proto: string; hostIp: st
   return (p.hostPort ? (p.hostIp ? p.hostIp + ":" : "") + p.hostPort + "→" : "") + p.containerPort + "/" + p.proto;
 }
 
-/** 运行时对象的名字：systemd 是 unit 名，docker 是容器名，kube 是 namespace/kind/name */
+/** 运行时对象的名字：systemd 是 unit 名，docker 是容器名（compose 项目是项目名），kube 是 namespace/kind/name */
 export function refName(ref: RuntimeRef): string {
-  return ref.unit || ref.container || (ref.workload ? [ref.workload.namespace, ref.workload.kind, ref.workload.name].join("/") : "");
+  return ref.unit || ref.container || ref.project || (ref.workload ? [ref.workload.namespace, ref.workload.kind, ref.workload.name].join("/") : "");
 }
 
 /** 候选的对象名：unit 名、容器名、namespace/kind/name；进程是它的 PID（进程候选没有运行时引用） */
@@ -201,9 +192,9 @@ function sanitizeName(raw: string): string {
   return name && !serviceNameProblem(name) ? name : "";
 }
 
-/** 收养容器时建议的服务名：同名的 docker 服务已在就是它（容器重建后换绑），否则把容器名改成合法的服务名 */
-export function suggestedName(container: string, services: readonly Service[]): string {
-  return services.find((s) => s.runtime === "docker" && s.ref.container === container)?.name ?? sanitizeName(container);
+/** 收养容器或 compose 项目时建议的服务名：管着同名容器（或同名项目）的 docker 服务已在就是它（重建后换绑），否则把对象名改成合法的服务名 */
+export function suggestedName(ref: RuntimeRef, services: readonly Service[]): string {
+  return services.find((s) => s.runtime === "docker" && s.ref.container === ref.container && s.ref.project === ref.project)?.name ?? sanitizeName(refName(ref));
 }
 
 /** 收养工作负载时建议的服务名：同一个工作负载的 kube 服务已在就是它（工作负载重建后换绑），否则把工作负载名改成合法的服务名 */
@@ -218,10 +209,6 @@ export function suggestedProcessName(p: ProcessInfo): string {
 }
 
 /** 运行时探测状态的语气 */
-export function runtimeTone(state: string): BadgeTone {
-  return state === "ready" ? "success" : state === "stopped" ? "warning" : state === "unreachable" ? "danger" : "neutral";
-}
-
 /**
  * 开机启动：docker 是重启策略（不是 no 就是开）；systemd 的 unit_file_state 为 enabled* 时是开，disabled 是关；
  * static、masked、generated 等没有开关可言，返回 null（两个按钮都按能力描述符走）。
@@ -328,8 +315,112 @@ export function parseAdoptSearch(raw: Record<string, unknown>): AdoptSearch {
 /** 收养 unit 的目标：已创建、还没安装的 managed 服务（后端要求，名字和类型取自它）；容器不需要先创建 */
 export const adoptTargets = (services: readonly Service[]) => services.filter((s) => s.origin === "managed" && !s.installed);
 
-/** 运行时专属面板（/services/$name/x/$panel）：现在只有 systemd 的 unit */
-export const RUNTIME_PANELS: Record<string, readonly string[]> = { systemd: ["systemd.unit"] };
+/** 按模板新建时改的部分：名字、每个端口的主机端口（文本）、每个挂载的来源（相对服务目录） */
+export interface TemplateEdit {
+  name: string;
+  ports: readonly string[];
+  mounts: readonly string[];
+}
+
+/** 主机端口：1…65535 的整数 */
+export const validPort = (v: string): boolean => /^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 65535;
+
+/**
+ * 模板契约换上名字、主机端口与挂载来源；有一项不合格（端口不是 1…65535、挂载来源为空）时为 null。
+ * 其余（镜像、命令、容器端口、挂载点、重启策略、期望状态、监控）照模板。
+ */
+export function templateSpec(t: ServiceTemplate, edit: TemplateEdit): ServiceCreateParams | null {
+  const dk = t.spec.runtime.docker;
+  if (!dk) return { ...t.spec, name: edit.name };
+  const ports = dk.ports ?? [];
+  const mounts = dk.mounts ?? [];
+  if (ports.some((_, i) => !validPort(edit.ports[i] ?? "")) || mounts.some((_, i) => !(edit.mounts[i] ?? "").trim())) return null;
+  const hostPorts = ports.map((_, i) => Number(edit.ports[i]));
+  return {
+    ...t.spec,
+    name: edit.name,
+    runtime: { ...t.spec.runtime, docker: { ...dk, ports: ports.map((p, i) => ({ ...p, host: hostPorts[i] ?? p.host })), mounts: mounts.map((m, i) => ({ ...m, source: (edit.mounts[i] ?? m.source).trim() })) } },
+  };
+}
+
+/** 两段文本逐行对比的一行：same 两边都有，del 只在旧的里，add 只在新的里 */
+export interface DiffLine {
+  kind: "same" | "del" | "add";
+  text: string;
+}
+
+/**
+ * 逐行对比（compose 文件的版本对比）：先去掉相同的头尾，中间按最长公共子序列对齐；
+ * 中间太大（行数乘积超过 400 万）时整段记为删除加新增，不在浏览器里做平方级的计算。
+ */
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const a = before.split("\n");
+  const b = after.split("\n");
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const midA = a.slice(head, a.length - tail);
+  const midB = b.slice(head, b.length - tail);
+  const same = (text: string): DiffLine => ({ kind: "same", text });
+  const out: DiffLine[] = a.slice(0, head).map(same);
+  if (midA.length * midB.length > 4_000_000) {
+    out.push(...midA.map((text): DiffLine => ({ kind: "del", text })), ...midB.map((text): DiffLine => ({ kind: "add", text })));
+  } else {
+    const n = midA.length;
+    const m = midB.length;
+    // lcs[i*(m+1)+j]：midA[i..] 与 midB[j..] 的最长公共行数
+    const w = m + 1;
+    const lcs = new Uint32Array((n + 1) * w);
+    const at = (i: number, j: number) => lcs[i * w + j] ?? 0;
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) lcs[i * w + j] = midA[i] === midB[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+    let i = 0;
+    let j = 0;
+    while (i < n || j < m) {
+      const x = midA[i] ?? "";
+      const y = midB[j] ?? "";
+      if (i < n && j < m && x === y) {
+        out.push(same(x));
+        i++;
+        j++;
+      } else if (j < m && (i === n || at(i, j + 1) >= at(i + 1, j))) {
+        out.push({ kind: "add", text: y });
+        j++;
+      } else {
+        out.push({ kind: "del", text: x });
+        i++;
+      }
+    }
+  }
+  out.push(...a.slice(a.length - tail).map(same));
+  return out;
+}
+
+/** compose 合并日志一行的成员前缀（"<容器> | 原文"）；没有前缀的行返回 null */
+export function splitMember(text: string): { member: string; rest: string } | null {
+  const m = /^([A-Za-z0-9][A-Za-z0-9_.-]*) \| /.exec(text);
+  return m && m[1] ? { member: m[1], rest: text.slice(m[0].length) } : null;
+}
+
+/** 成员的色相：按成员在项目里的顺序均匀分布在色环上（不认识的成员按名字散列），同一成员总是同一颜色 */
+export function memberHue(member: string, members: readonly string[]): number {
+  const i = members.indexOf(member);
+  if (i >= 0) return Math.round((i * 360) / Math.max(1, members.length) + 200) % 360;
+  let h = 0;
+  for (const ch of member) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+/** 前端自己的详情页签（/services/$name/x/$panel，读的不是扩展面板）：systemd 的 unit；compose 项目的文件；单个容器的备份 */
+export const FRONT_PANELS = ["systemd.unit", "compose.files", "docker.backup"] as const;
+export type FrontPanel = (typeof FRONT_PANELS)[number];
+
+/** 这个服务有哪些前端页签：按运行时和引用（compose 项目没有备份，后端只备份单个容器） */
+export function frontPanels(s: Pick<Service, "runtime" | "ref">): FrontPanel[] {
+  if (s.runtime === "systemd") return ["systemd.unit"];
+  if (s.runtime === "docker") return s.ref.project ? ["compose.files"] : ["docker.backup"];
+  return [];
+}
 
 /** 相位环的弧段：每段长度按数量，段间留 gap */
 export function ringArcs(counts: ReadonlyMap<Phase, number>, total: number, circumference: number, gap: number): { phase: Phase; len: number; at: number }[] {

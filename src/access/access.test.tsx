@@ -111,8 +111,8 @@ describe("架构", () => {
     const bad = runtime.filter((f) => !relative(src, f).startsWith("access/")).filter((f) => /from\s+["'][^"']*access\/(?!index)[^"']+["']/.test(readFileSync(f, "utf8")));
     expect(bad.map((f) => relative(src, f))).toEqual([]);
   });
-  it("只有传输层直接请求 /api/（op 与会话入口）", () => {
-    const bad = runtime.filter((f) => !relative(src, f).startsWith("control/")).filter((f) => /["'`]\/api\//.test(readFileSync(f, "utf8")));
+  it("只有传输层直接请求 /api/（op、会话入口与会话通道）；契约只声明路径常量，也只有传输层用它", () => {
+    const bad = runtime.filter((f) => !relative(src, f).startsWith("control/") && !relative(src, f).startsWith("contract/")).filter((f) => /["'`]\/api\/|SessionChannelPath/.test(readFileSync(f, "utf8")));
     expect(bad.map((f) => relative(src, f))).toEqual([]);
   });
 });

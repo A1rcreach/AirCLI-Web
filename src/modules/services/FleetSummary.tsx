@@ -12,7 +12,9 @@ import { useAvailability } from "../../access";
 import { AppLink } from "../../routing";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
-import { installedRuntimes, phaseColor, phaseCounts, ringArcs, runtimeTone, type ServiceSearch } from "./model";
+import { phaseColor, phaseCounts, ringArcs, type ServiceSearch } from "./model";
+import { installedRuntimes, runtimeTone } from "../runtimes/model";
+import { useRuntimesSource } from "../runtimes/runtimes-source-context";
 import { PHASES, type Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 
@@ -163,9 +165,9 @@ function AdoptCardBody() {
  */
 function RuntimeSection({ services }: { services: readonly Service[] }) {
   const { t } = useI18n();
-  const source = useServicesSource();
+  const runtimes = useRuntimesSource();
   const run = useRunAction();
-  const probe = useResource((signal) => source.runtimes(signal), [source]);
+  const probe = useResource((signal) => runtimes.list(signal), [runtimes]);
   const status = dataOf(probe);
   if (!status) return probe.status === "loading" ? <Skeleton className="h-28 w-full" /> : null;
   const kinds = installedRuntimes(status);
@@ -184,8 +186,11 @@ function RuntimeSection({ services }: { services: readonly Service[] }) {
           return (
             <li key={k} className="flex min-w-0 flex-col gap-2 rounded-md border border-line-subtle bg-inset/60 px-3 py-2.5">
               <span className="flex items-center gap-2">
-                <RuntimeChip runtime={k} />
-                <Badge tone={runtimeTone(st.state)} dot>{["ready", "stopped", "unreachable"].includes(st.state) ? t(("services.runtime.state." + st.state) as MessageKey) : st.state}</Badge>
+                <AppLink to="/runtimes/$kind" params={{ kind: k }} className="rounded-sm hover:opacity-80" aria-label={t("services.runtimes.open", { runtime: k })}>
+                  <RuntimeChip runtime={k} />
+                </AppLink>
+                {st.flavor && st.flavor !== k ? <Badge tone="info">{st.flavor}</Badge> : null}
+                <Badge tone={runtimeTone(st.state)} dot>{["ready", "stopped", "unreachable"].includes(st.state) ? t(("runtimes.state." + st.state) as MessageKey) : st.state}</Badge>
                 {st.version ? <span className="font-mono text-2xs text-fg-tertiary">v{st.version}</span> : null}
                 <span className="ml-auto text-xs text-fg-tertiary">{t("services.runtimes.count", { n })}</span>
               </span>
@@ -193,8 +198,8 @@ function RuntimeSection({ services }: { services: readonly Service[] }) {
               {st.reason && st.state !== "ready" ? <span className="text-xs text-state-warning">{st.reason}</span> : null}
               {st.state === "stopped" ? (
                 <span>
-                  <ActionButton op="runtime.start" subject={k} icon={<Play aria-hidden className="size-3.5" />} onRun={() => void run(() => source.startRuntime(k), t("services.runtime.started", { runtime: k })).then((ok) => ok && probe.reload())}>
-                    {t("services.runtime.start", { runtime: k })}
+                  <ActionButton op="runtime.start" subject={k} icon={<Play aria-hidden className="size-3.5" />} onRun={() => void run(() => runtimes.start(k), t("runtimes.started", { runtime: k })).then((ok) => ok && probe.reload())}>
+                    {t("runtimes.start", { runtime: k })}
                   </ActionButton>
                 </span>
               ) : null}
