@@ -14,8 +14,21 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     assetsInlineLimit: 0,
-    // React + Radix + 路由的基础包约 520 kB（gzip 约 165 kB），业务模块实现时按路由拆分
-    chunkSizeWarningLimit: 600,
+    // 路由按文件懒加载（路由插件 autoCodeSplitting）；第三方库按“更新频率相近”分组成稳定的块，应用改了它们的缓存不失效，
+    // 入口块只剩应用自己的公共部分。警告阈值用 Vite 默认的 500 kB：任何一块超过它都该继续拆。
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "vendor-react", test: /node_modules\/(?:react|react-dom|scheduler)\// },
+            { name: "vendor-router", test: /node_modules\/@tanstack\// },
+            { name: "vendor-radix", test: /node_modules\/(?:@radix-ui|radix-ui|@floating-ui|aria-hidden|react-remove-scroll|react-remove-scroll-bar|react-style-singleton|use-callback-ref|use-sidecar|get-nonce|tslib)\// },
+            { name: "vendor-icons", test: /node_modules\/lucide-react\// },
+            { name: "vendor", test: /node_modules\// },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: "jsdom",

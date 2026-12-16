@@ -206,9 +206,9 @@
   80% { opacity: 1; }
   100% { stroke-dashoffset: 0; opacity: 0; }
 }
+/* 光标闪烁：方块在“反色”和“原样”之间切，下划线与竖条只切边框颜色，光标下的字符任何时候都看得见 */
 @keyframes term-cursor {
-  0%, 60% { opacity: 1; }
-  60.01%, 100% { opacity: 0; }
+  60.01%, 100% { background-color: transparent; color: inherit; border-color: transparent; }
 }
 
 @keyframes rise-in {

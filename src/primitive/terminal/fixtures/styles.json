@@ -1,0 +1,36 @@
+{
+ "name": "styles",
+ "cols": 80,
+ "rows": 24,
+ "data": "\u001b[1mbold\u001b[0m \u001b[3mitalic\u001b[0m \u001b[4munder\u001b[0m \u001b[9mstrike\u001b[0m \u001b[7minv\u001b[0m\r\n\u001b[31mred\u001b[42m on green\u001b[0m \u001b[38;5;208morange256\u001b[0m \u001b[48;5;27m\u001b[38;5;231mwhite on blue\u001b[0m\r\n\u001b[38;2;255;120;40mtruecolor\u001b[0m \u001b[48;2;20;60;120m bg \u001b[49m \u001b[38:2::10:200:90mcolon-form\u001b[0m\r\n中文宽字符 ab 日本語 combining: é end\r\n\u001b[2;5H\u001b[1;33mOVERWRITE\u001b[0m\r\n",
+ "screen": [
+  "bold italic under strike inv",
+  "red OVERWRITEorange256 white on blue",
+  "truecolor  bg  colon-form",
+  "中文宽字符 ab 日本語 combining: é end",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "cursor": [
+  0,
+  2
+ ]
+}

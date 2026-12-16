@@ -213,6 +213,8 @@ export const zhCN = {
   "settings.sessions.desc": "你在网页和远程命令行上的登录。结束一个会话后，它的令牌从下一个请求起被拒绝。",
   "common.search": "搜索",
   "common.close": "关闭",
+  "terminal.expand": "全屏",
+  "terminal.collapse": "退出全屏",
   "common.none": "无",
   "common.copy": "复制",
   "common.copied": "已复制",

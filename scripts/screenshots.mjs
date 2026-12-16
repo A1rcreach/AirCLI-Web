@@ -27,6 +27,8 @@ async function open(base, path, theme, { admin = false, gateway = "running", pod
   await page.waitForSelector("[data-app-shell]");
   await page.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);
   await page.evaluate(() => document.fonts.ready);
+  // 终端光标不闪，截图每次一样
+  await page.addStyleTag({ content: ".animate-term-cursor { animation: none !important }" });
   await page.waitForTimeout(800);
   return { context, page };
 }
@@ -504,6 +506,23 @@ async function hold(page, locator) {
     }
     await context.close();
   }
+}
+for (const [theme, cmd, expect] of [["dark", "vim", "AirCreach 示例"], ["glass", "htop", "PID"], ["light", "top", "Tasks:"]]) {
+  // 全屏程序：点“全屏”放大终端，输入命令后回放真实录下的 vim / htop / top 输出（备用屏、滚动区域、光标定位、256 色）
+  const { context, page } = await open(prodBase, "/services/uptime-kuma/x/docker.terminal", theme, { admin: true });
+  const term = page.getByRole("figure", { name: "终端" });
+  await term.waitFor();
+  await hold(page, page.getByRole("button", { name: /^连接/ }));
+  await term.getByText(/^已连接容器/).waitFor();
+  await page.getByRole("button", { name: "全屏" }).click();
+  await page.waitForTimeout(500);
+  await page.keyboard.type(cmd);
+  await page.keyboard.press("Enter");
+  await term.getByText(expect).first().waitFor();
+  await page.waitForTimeout(500);
+  results.push({ label: "terminal-app-" + cmd, ok: (await term.getByText(expect).count()) > 0 });
+  await page.screenshot({ path: outDir + "/services-terminal-" + cmd + "-" + theme + ".png" });
+  await context.close();
 }
 {
   // 契约：打开时就对不上（整页说明，不发 op）；用着用着被 409 拒（应用不可操作，上面盖说明）；每个请求都带契约头

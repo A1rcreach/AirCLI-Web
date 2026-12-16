@@ -1,5 +1,4 @@
 import type { BadgeTone } from "../../components/base/Badge";
-import type { Locale } from "../../i18n/locale";
 import type { ServiceCreateParams, ServiceTemplate } from "../../contract/contract";
 import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type Sample, type Service, type Support, type Workload } from "./source";
 
@@ -117,20 +116,6 @@ export const commandLine = (p: ProcessInfo): string => [p.exe, ...p.argv.slice(1
 
 /** 收养计划里认得的步骤意图（后端 service.adopt 回答的 steps）：写进 services.adopt.intent.<意图> 的文案；别的意图原样显示 */
 export const ADOPT_INTENTS = ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] as const;
-
-/** 进程已运行的时间：最大的两个单位（“3 天 4 小时”“5 分 12 秒”） */
-export function formatAge(locale: Locale, seconds: number): string {
-  const units: [Intl.NumberFormatOptions["unit"], number][] = [["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
-  const parts: string[] = [];
-  let rest = Math.max(0, Math.floor(seconds));
-  for (const [unit, size] of units) {
-    const n = Math.floor(rest / size);
-    rest -= n * size;
-    if (n > 0 && parts.length < 2) parts.push(new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" }).format(n));
-    else if (parts.length) break;
-  }
-  return parts.join(" ") || new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short" }).format(0);
-}
 
 /**
  * 新建服务表单里的启动命令：空白分隔，单引号或双引号里的空白不分隔（引号本身不进参数），反斜杠转义下一个字符。

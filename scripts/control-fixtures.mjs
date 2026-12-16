@@ -472,6 +472,14 @@ export function contractMismatchFixture(theirs) {
  * 第一条必须是带 critical 确认令牌和契约指纹的 service.ext.docker.exec 请求（否则按后端回 AIR-INVALID / AIR-CONTRACT 并以 1000 关闭）；
  * 之后像容器里的 /bin/sh：回显输入、回车执行几条命令（ls、ps、uname -a、df -h，其余 not found），exit 结束（ended exited）。
  */
+/** 全屏程序：输入命令名就回放用 tmux 录下的真实输出（src/primitive/terminal/fixtures，单元测试用的同一批） */
+const TERMINAL_APPS = Object.fromEntries(
+  ["vim:vim-edit", "htop:htop", "top:top", "less:less-page"].map((p) => {
+    const [cmd, file] = p.split(":");
+    return [cmd, JSON.parse(readFileSync(new URL("../src/primitive/terminal/fixtures/" + file + ".json", import.meta.url), "utf8")).data];
+  }),
+);
+
 export function createTerminalSocketFixture() {
   return (ws) => {
     const enc = (s) => Buffer.from(s, "utf8").toString("base64");
@@ -508,6 +516,10 @@ export function createTerminalSocketFixture() {
             out("\r\nexit\r\n");
             frame({ container: "8e1f4c2a9b03d7a1", ended: "exited", exit: 0, bytes_in: 64, bytes_out: 2048 }, false);
             return ws.close({ code: 1000 });
+          }
+          if (TERMINAL_APPS[cmd]) {
+            out("\r\n" + TERMINAL_APPS[cmd]);
+            return;
           }
           out("\r\n" + (cmd ? OUTPUT[cmd] ?? "sh: " + cmd + ": not found\r\n" : ""));
           prompt();

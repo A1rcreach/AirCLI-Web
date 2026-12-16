@@ -1,0 +1,40 @@
+{
+ "name": "less-page",
+ "cols": 90,
+ "rows": 28,
+ "data": "\u001b[?1049h\u001b[22;0;0t\u001b[28;1H\u001b[?1h\u001b=\rline 1\r\nline 2\r\nline 3\r\nline 4\r\nline 5\r\nline 6\r\nline 7\r\nline 8\r\nline 9\r\nline 10\r\nline 11\r\nline 12\r\nline 13\r\nline 14\r\nline 15\r\nline 16\r\nline 17\r\nline 18\r\nline 19\r\nline 20\r\nline 21\r\nline 22\r\nline 23\r\nline 24\r\nline 25\r\nline 26\r\nline 27\r\n\u001b[7m/tmp/lines.txt\u001b[27m\u001b[K\r\u001b[Kline 28\r\nline 29\r\nline 30\r\nline 31\r\nline 32\r\nline 33\r\nline 34\r\nline 35\r\nline 36\r\nline 37\r\nline 38\r\nline 39\r\nline 40\r\nline 41\r\nline 42\r\nline 43\r\nline 44\r\nline 45\r\nline 46\r\nline 47\r\nline 48\r\nline 49\r\nline 50\r\nline 51\r\nline 52\r\nline 53\r\nline 54\r\n:\u001b[K\r\u001b[Kline 55\r\nline 56\r\nline 57\r\nline 58\r\nline 59\r\nline 60\r\nline 61\r\nline 62\r\nline 63\r\nline 64\r\nline 65\r\nline 66\r\nline 67\r\nline 68\r\nline 69\r\nline 70\r\nline 71\r\nline 72\r\nline 73\r\nline 74\r\nline 75\r\nline 76\r\nline 77\r\nline 78\r\nline 79\r\nline 80\r\nline 81\r\n:\u001b[K\r\u001b[K\u001b[H\u001bMline 54\r\n\u001b[H\u001bMline 53\r\n\u001b[H\u001bMline 52\r\n\u001b[H\u001bMline 51\r\n\u001b[H\u001bMline 50\r\n\u001b[H\u001bMline 49\r\n\u001b[H\u001bMline 48\r\n\u001b[H\u001bMline 47\r\n\u001b[H\u001bMline 46\r\n\u001b[H\u001bMline 45\r\n\u001b[H\u001bMline 44\r\n\u001b[H\u001bMline 43\r\n\u001b[H\u001bMline 42\r\n\u001b[H\u001bMline 41\r\n\u001b[H\u001bMline 40\r\n\u001b[H\u001bMline 39\r\n\u001b[H\u001bMline 38\r\n\u001b[H\u001bMline 37\r\n\u001b[H\u001bMline 36\r\n\u001b[H\u001bMline 35\r\n\u001b[H\u001bMline 34\r\n\u001b[H\u001bMline 33\r\n\u001b[H\u001bMline 32\r\n\u001b[H\u001bMline 31\r\n\u001b[H\u001bMline 30\r\n\u001b[H\u001bMline 29\r\n\u001b[H\u001bMline 28\r\n\u001b[28;1H\r\u001b[K:\u001b[K\r\u001b[K/\u001b[K4\b4\u001b[K2\b2\r\u001b[K\u001b[1;1H\u001b[Kline 28\r\n\u001b[2;1H\u001b[Kline 29\r\n\u001b[3;1H\u001b[Kline 30\r\n\u001b[4;1H\u001b[Kline 31\r\n\u001b[5;1H\u001b[Kline 32\r\n\u001b[6;1H\u001b[Kline 33\r\n\u001b[7;1H\u001b[Kline 34\r\n\u001b[8;1H\u001b[Kline 35\r\n\u001b[9;1H\u001b[Kline 36\r\n\u001b[10;1H\u001b[Kline 37\r\n\u001b[11;1H\u001b[Kline 38\r\n\u001b[12;1H\u001b[Kline 39\r\n\u001b[13;1H\u001b[Kline 40\r\n\u001b[14;1H\u001b[Kline 41\r\n\u001b[15;1H\u001b[Kline 42\r\n\u001b[16;1H\u001b[Kline 43\r\n\u001b[17;1H\u001b[Kline 44\r\n\u001b[18;1H\u001b[Kline 45\r\n\u001b[19;1H\u001b[Kline 46\r\n\u001b[20;1H\u001b[Kline 47\r\n\u001b[21;1H\u001b[Kline 48\r\n\u001b[22;1H\u001b[Kline 49\r\n\u001b[23;1H\u001b[Kline 50\r\n\u001b[24;1H\u001b[Kline 51\r\n\u001b[25;1H\u001b[Kline 52\r\n\u001b[26;1H\u001b[Kline 53\r\n\u001b[27;1H\u001b[Kline 54\r\n\u001b[28;1H\u001b[1;1H\u001b[Kline 28\r\n\u001b[2;1H\u001b[Kline 29\r\n\u001b[3;1H\u001b[Kline 30\r\n\u001b[4;1H\u001b[Kline 31\r\n\u001b[5;1H\u001b[Kline 32\r\n\u001b[6;1H\u001b[Kline 33\r\n\u001b[7;1H\u001b[Kline 34\r\n\u001b[8;1H\u001b[Kline 35\r\n\u001b[9;1H\u001b[Kline 36\r\n\u001b[10;1H\u001b[Kline 37\r\n\u001b[11;1H\u001b[Kline 38\r\n\u001b[12;1H\u001b[Kline 39\r\n\u001b[13;1H\u001b[Kline 40\r\n\u001b[14;1H\u001b[Kline 41\r\n\u001b[15;1H\u001b[Kline \u001b[7m42\u001b[27m\r\n\u001b[16;1H\u001b[Kline 43\r\n\u001b[17;1H\u001b[Kline 44\r\n\u001b[18;1H\u001b[Kline 45\r\n\u001b[19;1H\u001b[Kline 46\r\n\u001b[20;1H\u001b[Kline 47\r\n\u001b[21;1H\u001b[Kline 48\r\n\u001b[22;1H\u001b[Kline 49\r\n\u001b[23;1H\u001b[Kline 50\r\n\u001b[24;1H\u001b[Kline 51\r\n\u001b[25;1H\u001b[Kline 52\r\n\u001b[26;1H\u001b[Kline 53\r\n\u001b[27;1H\u001b[Kline 54\r\n\u001b[28;1Hline 55\r\nline 56\r\nline 57\r\nline 58\r\nline 59\r\nline 60\r\nline 61\r\nline 62\r\nline 63\r\nline 64\r\nline 65\r\nline 66\r\nline 67\r\nline 68\r\n:\u001b[K",
+ "screen": [
+  "line 42",
+  "line 43",
+  "line 44",
+  "line 45",
+  "line 46",
+  "line 47",
+  "line 48",
+  "line 49",
+  "line 50",
+  "line 51",
+  "line 52",
+  "line 53",
+  "line 54",
+  "line 55",
+  "line 56",
+  "line 57",
+  "line 58",
+  "line 59",
+  "line 60",
+  "line 61",
+  "line 62",
+  "line 63",
+  "line 64",
+  "line 65",
+  "line 66",
+  "line 67",
+  "line 68",
+  ":"
+ ],
+ "cursor": [
+  1,
+  27
+ ]
+}

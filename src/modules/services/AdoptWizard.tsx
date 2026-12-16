@@ -1,6 +1,7 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Eye, Link2, Lock, PackagePlus } from "lucide-react";
+import { formatDuration } from "../../i18n/format";
 import { useI18n } from "../../i18n/i18n-context";
 import type { Locale, MessageKey } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
@@ -22,7 +23,7 @@ import { useNavigation } from "../../routing";
 import { NewServiceButton } from "./CreateService";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import type { AdoptRequest, AdoptResult, Candidate, ProcessInfo, Service } from "./source";
-import { ADOPT_STEPS, ADOPT_INTENTS, adoptTargets, candidateMatches, candidateObject, commandLine, formatAge, refName, serviceNameProblem, suggestedName, suggestedProcessName, suggestedWorkloadName, type AdoptSearch, type AdoptStep } from "./model";
+import { ADOPT_STEPS, ADOPT_INTENTS, adoptTargets, candidateMatches, candidateObject, commandLine, refName, serviceNameProblem, suggestedName, suggestedProcessName, suggestedWorkloadName, type AdoptSearch, type AdoptStep } from "./model";
 import { useServicesSource } from "./services-source-context";
 
 /**
@@ -317,7 +318,7 @@ function ProcessRow({ p, locale }: { p: ProcessInfo; locale: Locale }) {
         <span className="truncate font-mono text-sm text-fg">{commandLine(p)}</span>
       </span>
       <span className="block truncate font-mono text-2xs text-fg-tertiary">
-        {[p.user || "uid " + p.uid, t("services.adopt.age", { age: formatAge(locale, p.ageSec) }), p.tree.length ? t("services.adopt.descendants", { n: p.tree.length }) : "", p.ports.length ? t("services.adopt.listens", { ports: p.ports.join(", ") }) : ""].filter(Boolean).join(" · ")}
+        {[p.user || "uid " + p.uid, t("services.adopt.age", { age: formatDuration(locale, p.ageSec) }), p.tree.length ? t("services.adopt.descendants", { n: p.tree.length }) : "", p.ports.length ? t("services.adopt.listens", { ports: p.ports.join(", ") }) : ""].filter(Boolean).join(" · ")}
       </span>
       <span className="block truncate font-mono text-2xs text-fg-tertiary">{p.cwd}</span>
       <span className="block truncate font-mono text-2xs text-fg-tertiary">{p.cgroup}</span>
@@ -491,7 +492,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
               [t("services.adopt.p.stops"), t("services.adopt.p.stopsValue", { pid: proc.pid, n: proc.tree.length }), { mono: true }],
               [t("services.adopt.p.ports"), proc.ports.join(", ") || null, { mono: true }],
               [t("services.adopt.p.cgroup"), proc.cgroup, { mono: true }],
-              [t("services.adopt.p.age"), formatAge(locale, proc.ageSec)],
+              [t("services.adopt.p.age"), formatDuration(locale, proc.ageSec)],
               [t("services.spec.kind"), request.kind],
               [t("services.adopt.p.desired"), desired],
               [t("services.adopt.p.digest"), <HashText key="h" value={result.preview} size={16} />],

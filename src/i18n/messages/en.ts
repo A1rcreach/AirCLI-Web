@@ -215,6 +215,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "settings.sessions.desc": "Your sign-ins on the web and the remote CLI. Once a session ends, its token is refused from the next request on.",
   "common.search": "Search",
   "common.close": "Close",
+  "terminal.expand": "Full screen",
+  "terminal.collapse": "Exit full screen",
   "common.none": "None",
   "common.copy": "Copy",
   "common.copied": "Copied",

@@ -36,14 +36,22 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
   const [shell, setShell] = useState<string>(SHELLS[0]);
   const [user, setUser] = useState("");
   const [state, setState] = useState<TermState>({ kind: "idle" });
-  const [screen, setScreen] = useState<TermScreen>(() => writeScreen(createScreen(DEFAULT_COLS, DEFAULT_ROWS), "\x1b[2m" + t("services.terminal.idleHint", { cmd: SHELLS[0] }) + "\x1b[0m"));
+  const [screen, setScreenState] = useState<TermScreen>(() => writeScreen(createScreen(DEFAULT_COLS, DEFAULT_ROWS), "\x1b[2m" + t("services.terminal.idleHint", { cmd: SHELLS[0] }) + "\x1b[0m"));
+  const screenRef = useRef(screen);
   const session = useRef<TerminalSession | null>(null);
   const size = useRef({ cols: DEFAULT_COLS, rows: DEFAULT_ROWS });
   const title = t(panel.title as MessageKey);
 
   useEffect(() => () => session.current?.close(), []);
 
-  const note = (text: string, color: number) => setScreen((sc) => writeScreen(sc, (sc.cursor.col ? "\r\n" : "") + "\x1b[" + color + "m" + text + "\x1b[0m\r\n"));
+  /** 改屏幕；程序的查询（设备属性、光标位置……）产生的回答原样发回给它 */
+  const update = useCallback((change: (sc: TermScreen) => TermScreen) => {
+    const next = change(screenRef.current);
+    screenRef.current = next;
+    setScreenState(next);
+    if (next.reply) session.current?.write(next.reply);
+  }, []);
+  const note = (text: string, color: number) => update((sc) => writeScreen(sc, (sc.cursor.col ? "\r\n" : "") + "\x1b[" + color + "m" + text + "\x1b[0m\r\n"));
   const endText = (end: TerminalEnd) =>
     end.kind === "result"
       ? t(("services.terminal.ended." + (end.result.ended ?? "client")) as MessageKey, { exit: end.result.exit ?? 0 })
@@ -59,7 +67,7 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
     session.current?.close();
     const decoder = new TextDecoder();
     const { cols, rows } = size.current;
-    setScreen(createScreen(cols, rows));
+    update(() => createScreen(cols, rows));
     setState({ kind: "connecting" });
     session.current = source.terminal(
       { name: s.name, cmd: [shell], user, tty: true, rows, cols },
@@ -70,7 +78,7 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
         },
         onOutput: (bytes) => {
           const text = decoder.decode(bytes, { stream: true });
-          setScreen((sc) => writeScreen(sc, text));
+          update((sc) => writeScreen(sc, text));
         },
         onEnd: (end) => {
           session.current = null;
@@ -85,9 +93,9 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
   const onResize = useCallback((cols: number, rows: number) => {
     if (cols === size.current.cols && rows === size.current.rows) return;
     size.current = { cols, rows };
-    setScreen((sc) => resizeScreen(sc, cols, rows));
+    update((sc) => resizeScreen(sc, cols, rows));
     session.current?.resize(rows, cols);
-  }, []);
+  }, [update]);
 
   const live = state.kind === "live";
   const busy = state.kind === "connecting" || live;

@@ -11,8 +11,8 @@ describe("后端文字的参数按类型显示", () => {
 
   it("duration 参数（整数秒）按语言显示成时长", () => {
     const text = { key: "notify.gateway.process_failed.body", args: { error: "exit status 1", retry: "90" } };
-    expect(renderBackendText("zh-CN", text)).toBe("exit status 1。90 秒后再次尝试。");
-    expect(renderBackendText("en", text)).toBe("exit status 1. The next attempt is in 90 seconds.");
+    expect(renderBackendText("zh-CN", text)).toBe("exit status 1。1 分钟 30 秒后再次尝试。");
+    expect(renderBackendText("en", text)).toBe("exit status 1. The next attempt is in 1m 30s.");
   });
 
   it("值不合类型时原样显示，缺的参数保留占位符", () => {

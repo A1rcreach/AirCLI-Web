@@ -78,17 +78,20 @@ export function formatBytes(locale: Locale, bytes: number, unit: "iec" | "si"): 
   return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(v) + " " + names[i];
 }
 
-/** 时长（秒）→ 能整除的最大单位；配置里的 TTL、宽限期、锁定时长和后端文案的 duration 参数都用它。
- * 中文用「N 天 / N 小时 / N 分钟 / N 秒」（数字与单位之间有空格），不用 Intl 的 long（会给出「90秒钟」，和文案「…后」拼在一起就成了「90秒钟后」）。
- * 英文仍走 Intl long（“90 seconds”“10 minutes”）。
+/** 时长（秒）：最大的两个非零单位。全站只有这一个时长格式化函数：配置里的 TTL、宽限期、锁定时长，
+ * 后端文案的 duration 参数，进程已运行的时间都用它。
+ * 中文「N 天 / N 小时 / N 分钟 / N 秒」（数字与单位之间有空格，不用 Intl 的「90秒钟」）：90 → 「1 分钟 30 秒」，43200 → 「12 小时」，93784 → 「1 天 2 小时」。
+ * 英文用简洁写法：「1m 30s」「12h」「1d 2h」。负数和小数按 0 与向下取整处理。
  */
 export function formatDuration(locale: Locale, seconds: number): string {
-  if (locale === "zh-CN") {
-    const units: [string, number][] = [["天", 86400], ["小时", 3600], ["分钟", 60], ["秒", 1]];
-    for (const [unit, size] of units) if (seconds >= size && seconds % size === 0) return seconds / size + " " + unit;
-    return seconds + " 秒";
+  const zh = locale === "zh-CN";
+  const units: [string, string, number][] = [["天", "d", 86400], ["小时", "h", 3600], ["分钟", "m", 60], ["秒", "s", 1]];
+  let rest = Math.max(0, Math.floor(seconds));
+  const parts: string[] = [];
+  for (const [zhUnit, enUnit, size] of units) {
+    const n = Math.floor(rest / size);
+    rest -= n * size;
+    if (n > 0 && parts.length < 2) parts.push(zh ? n + " " + zhUnit : n + enUnit);
   }
-  const units: [Intl.NumberFormatOptions["unit"], number][] = [["day", 86400], ["hour", 3600], ["minute", 60]];
-  for (const [unit, size] of units) if (seconds >= size && seconds % size === 0) return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(seconds / size);
-  return new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "long" }).format(seconds);
+  return parts.join(" ") || (zh ? "0 秒" : "0s");
 }

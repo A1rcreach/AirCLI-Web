@@ -9,7 +9,7 @@ import { ControlError } from "../../control";
 import { createTestEventStream } from "../../events/testing";
 import { renderBackendText } from "../../i18n/backend-text";
 import { checkParam, extActions, initialParams, paramSourceOp, pickOptions, type ExtParam } from "./ext";
-import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, refName, suggestedWorkloadName, commandLine, formatAge, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
+import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, refName, suggestedWorkloadName, commandLine, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
 import type { Service } from "./source";
 import { installedRuntimes } from "../runtimes/model";
 import { createTestRuntimesSource, runtimeStatus } from "../runtimes/testing";
@@ -91,9 +91,6 @@ describe("服务模型", () => {
     expect(candidateMatches(processCandidate({ pid: 77 }), "process", "77")).toBe(true);
     expect(commandLine(processInfo())).toBe("/usr/bin/node server.js --port 3000");
     expect(suggestedProcessName(processInfo({ exe: "/opt/My App/bin/Worker_1" }))).toBe("worker-1");
-    expect(formatAge("zh-CN", 93_784)).toBe("1天 2小时");
-    expect(formatAge("en", 312)).toBe("5 min 12 sec");
-    expect(formatAge("en", 0)).toBe("0 sec");
     expect(parseAdoptSearch({ source: "process", ref: 4242, env: ["PORT", "PORT", "NODE_ENV"], step: "service" })).toEqual({ source: "process", ref: "4242", env: ["PORT", "NODE_ENV"], step: "service" });
     expect(lifecycleRefusal({ name: "x", origin: "registered", installed: true })).toContain("registered");
     expect(lifecycleRefusal({ name: "x", origin: "adopted", installed: false })).toBe("");
@@ -591,7 +588,7 @@ describe("服务页", () => {
     expect(ok.getAttribute("aria-disabled")).toBeNull();
     expect(ok.textContent).toContain("/usr/bin/node server.js --port 3000");
     expect(ok.textContent).toContain("deploy");
-    expect(ok.textContent).toContain("1天 2小时");
+    expect(ok.textContent).toContain("1 天 2 小时");
     expect(ok.textContent).toContain("2 个子进程");
     expect(ok.textContent).toContain("3000");
     expect(ok.textContent).toContain("/user.slice/user-1001.slice/session-12.scope");

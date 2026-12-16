@@ -32,11 +32,18 @@ describe("时间格式", () => {
     expect(text).toMatch(/^2026-12-1[56]T\d{2}:\d{2}:05[+-]\d{2}:\d{2}$/);
     expect(new Date(text).getTime()).toBe(TS * 1000);
   });
-  it("时长取能整除的最大单位", () => {
+  it("时长取最大的两个非零单位：中文「N 天 / 小时 / 分钟 / 秒」，英文简写", () => {
     expect(formatDuration("zh-CN", 43200)).toBe("12 小时");
-    expect(formatDuration("zh-CN", 90)).toBe("90 秒");
-    expect(formatDuration("en", 90)).toBe("90 seconds");
-    expect(formatDuration("en", 600)).toBe("10 minutes");
+    expect(formatDuration("zh-CN", 90)).toBe("1 分钟 30 秒");
+    expect(formatDuration("zh-CN", 45)).toBe("45 秒");
+    expect(formatDuration("zh-CN", 93_784)).toBe("1 天 2 小时");
+    expect(formatDuration("zh-CN", 86_460)).toBe("1 天 1 分钟");
+    expect(formatDuration("zh-CN", 0)).toBe("0 秒");
+    expect(formatDuration("en", 90)).toBe("1m 30s");
+    expect(formatDuration("en", 600)).toBe("10m");
+    expect(formatDuration("en", 93_784)).toBe("1d 2h");
+    expect(formatDuration("en", 312.9)).toBe("5m 12s");
+    expect(formatDuration("en", -5)).toBe("0s");
   });
 
   it("字节量按 ui.byte_unit：iec 1024 进位，si 1000 进位", () => {
