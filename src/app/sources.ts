@@ -13,6 +13,7 @@ import { createControlSessionSource, type SessionSource } from "../session";
 import { createControlNotificationSource, type NotificationSource } from "../modules/notifications/source";
 import { createControlServicesSource, type ServicesSource } from "../modules/services/source";
 import { createControlRuntimesSource, type RuntimesSource } from "../modules/runtimes/source";
+import { createControlNodesSource, type NodesSource } from "../modules/nodes/source";
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个控制服务传输层。 */
 export interface AppSources {
@@ -34,6 +35,7 @@ export interface AppSources {
   gateway: GatewaySource;
   services: ServicesSource;
   runtimes: RuntimesSource;
+  nodes: NodesSource;
 }
 
 export function createControlSources(): AppSources {
@@ -60,5 +62,6 @@ export function createControlSources(): AppSources {
     gateway: createControlGatewaySource(transport),
     services: createControlServicesSource(transport, createControlSessionChannel({ confirmTier: (op) => access.confirmTier(op), probe: whoami })),
     runtimes: createControlRuntimesSource(transport),
+    nodes: createControlNodesSource(transport),
   };
 }

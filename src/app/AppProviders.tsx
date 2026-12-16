@@ -16,6 +16,7 @@ import { OverviewSourceContext } from "../modules/overview/overview-source-conte
 import { GatewaySourceContext } from "../modules/sites/gateway-source-context";
 import { ServicesSourceContext } from "../modules/services/services-source-context";
 import { RuntimesSourceContext } from "../modules/runtimes/runtimes-source-context";
+import { NodesSourceContext } from "../modules/nodes/nodes-source-context";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { ShortcutProvider } from "../primitive/keyboard";
@@ -41,7 +42,9 @@ function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) 
               <OverviewSourceContext.Provider value={s.overview}>
                 <GatewaySourceContext.Provider value={s.gateway}>
                   <ServicesSourceContext.Provider value={s.services}>
-                    <RuntimesSourceContext.Provider value={s.runtimes}>{children}</RuntimesSourceContext.Provider>
+                    <RuntimesSourceContext.Provider value={s.runtimes}>
+                    <NodesSourceContext.Provider value={s.nodes}>{children}</NodesSourceContext.Provider>
+                  </RuntimesSourceContext.Provider>
                   </ServicesSourceContext.Provider>
                 </GatewaySourceContext.Provider>
               </OverviewSourceContext.Provider>

@@ -24,6 +24,10 @@ import { Route as ShellIdentityIndexRouteImport } from "./routes/_shell/identity
 import { Route as ShellIdentityAccountsRouteImport } from "./routes/_shell/identity/accounts"
 import { Route as ShellIdentityCredentialsRouteImport } from "./routes/_shell/identity/credentials"
 import { Route as ShellIdentityRolesRouteImport } from "./routes/_shell/identity/roles"
+import { Route as ShellNodesIndexRouteImport } from "./routes/_shell/nodes/index"
+import { Route as ShellNodesIdRouteImport } from "./routes/_shell/nodes/$id"
+import { Route as ShellNodesEnrollRouteImport } from "./routes/_shell/nodes/enroll"
+import { Route as ShellNodesTokensRouteImport } from "./routes/_shell/nodes/tokens"
 import { Route as ShellRuntimesIndexRouteImport } from "./routes/_shell/runtimes/index"
 import { Route as ShellRuntimesKindRouteImport } from "./routes/_shell/runtimes/$kind"
 import { Route as ShellServicesNameRouteImport } from "./routes/_shell/services/$name"
@@ -36,6 +40,10 @@ import { Route as ShellSitesNameRouteImport } from "./routes/_shell/sites/$name"
 import { Route as ShellAuditLayerSeqRouteImport } from "./routes/_shell/audit/$layer/$seq"
 import { Route as ShellIdentityAccountsAccountRouteImport } from "./routes/_shell/identity/accounts/$account"
 import { Route as ShellIdentityRolesRoleRouteImport } from "./routes/_shell/identity/roles/$role"
+import { Route as ShellNodesRestoreIndexRouteImport } from "./routes/_shell/nodes/restore/index"
+import { Route as ShellNodesRestoreIdRouteImport } from "./routes/_shell/nodes/restore/$id"
+import { Route as ShellNodesSyncIndexRouteImport } from "./routes/_shell/nodes/sync/index"
+import { Route as ShellNodesSyncIdRouteImport } from "./routes/_shell/nodes/sync/$id"
 import { Route as ShellServicesNameIndexRouteImport } from "./routes/_shell/services/$name/index"
 import { Route as ShellServicesNameLogsRouteImport } from "./routes/_shell/services/$name/logs"
 import { Route as ShellServicesNameMetricsRouteImport } from "./routes/_shell/services/$name/metrics"
@@ -117,6 +125,26 @@ const ShellIdentityRolesRoute = ShellIdentityRolesRouteImport.update({
   path: "/identity/roles",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellNodesIndexRoute = ShellNodesIndexRouteImport.update({
+  id: "/nodes/",
+  path: "/nodes/",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellNodesIdRoute = ShellNodesIdRouteImport.update({
+  id: "/nodes/$id",
+  path: "/nodes/$id",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellNodesEnrollRoute = ShellNodesEnrollRouteImport.update({
+  id: "/nodes/enroll",
+  path: "/nodes/enroll",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellNodesTokensRoute = ShellNodesTokensRouteImport.update({
+  id: "/nodes/tokens",
+  path: "/nodes/tokens",
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellRuntimesIndexRoute = ShellRuntimesIndexRouteImport.update({
   id: "/runtimes/",
   path: "/runtimes/",
@@ -178,6 +206,26 @@ const ShellIdentityRolesRoleRoute = ShellIdentityRolesRoleRouteImport.update({
   path: "/$role",
   getParentRoute: () => ShellIdentityRolesRoute,
 } as any)
+const ShellNodesRestoreIndexRoute = ShellNodesRestoreIndexRouteImport.update({
+  id: "/nodes/restore/",
+  path: "/nodes/restore/",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellNodesRestoreIdRoute = ShellNodesRestoreIdRouteImport.update({
+  id: "/nodes/restore/$id",
+  path: "/nodes/restore/$id",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellNodesSyncIndexRoute = ShellNodesSyncIndexRouteImport.update({
+  id: "/nodes/sync/",
+  path: "/nodes/sync/",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellNodesSyncIdRoute = ShellNodesSyncIdRouteImport.update({
+  id: "/nodes/sync/$id",
+  path: "/nodes/sync/$id",
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellServicesNameIndexRoute = ShellServicesNameIndexRouteImport.update({
   id: "/",
   path: "/",
@@ -220,6 +268,9 @@ export interface FileRoutesByFullPath {
   "/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
   "/identity/credentials": typeof ShellIdentityCredentialsRouteWithChildren
   "/identity/roles": typeof ShellIdentityRolesRouteWithChildren
+  "/nodes/$id": typeof ShellNodesIdRoute
+  "/nodes/enroll": typeof ShellNodesEnrollRoute
+  "/nodes/tokens": typeof ShellNodesTokensRoute
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/services/$name": typeof ShellServicesNameRouteWithChildren
   "/services/adopt": typeof ShellServicesAdoptRoute
@@ -228,13 +279,18 @@ export interface FileRoutesByFullPath {
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/sites/$name": typeof ShellSitesNameRoute
   "/identity/": typeof ShellIdentityIndexRoute
+  "/nodes/": typeof ShellNodesIndexRoute
   "/runtimes/": typeof ShellRuntimesIndexRoute
   "/settings/": typeof ShellSettingsIndexRoute
   "/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
   "/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
+  "/nodes/restore/$id": typeof ShellNodesRestoreIdRoute
+  "/nodes/sync/$id": typeof ShellNodesSyncIdRoute
   "/services/$name/logs": typeof ShellServicesNameLogsRoute
   "/services/$name/metrics": typeof ShellServicesNameMetricsRoute
+  "/nodes/restore/": typeof ShellNodesRestoreIndexRoute
+  "/nodes/sync/": typeof ShellNodesSyncIndexRoute
   "/services/$name/": typeof ShellServicesNameIndexRoute
   "/identity/credentials/$kind/$id": typeof ShellIdentityCredentialsKindIdRoute
   "/services/$name/x/$panel": typeof ShellServicesNameXPanelRoute
@@ -253,6 +309,9 @@ export interface FileRoutesByTo {
   "/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
   "/identity/credentials": typeof ShellIdentityCredentialsRouteWithChildren
   "/identity/roles": typeof ShellIdentityRolesRouteWithChildren
+  "/nodes/$id": typeof ShellNodesIdRoute
+  "/nodes/enroll": typeof ShellNodesEnrollRoute
+  "/nodes/tokens": typeof ShellNodesTokensRoute
   "/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/services/adopt": typeof ShellServicesAdoptRoute
   "/services/discovery": typeof ShellServicesDiscoveryRoute
@@ -260,13 +319,18 @@ export interface FileRoutesByTo {
   "/settings/$category": typeof ShellSettingsCategoryRoute
   "/sites/$name": typeof ShellSitesNameRoute
   "/identity": typeof ShellIdentityIndexRoute
+  "/nodes": typeof ShellNodesIndexRoute
   "/runtimes": typeof ShellRuntimesIndexRoute
   "/settings": typeof ShellSettingsIndexRoute
   "/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
   "/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
+  "/nodes/restore/$id": typeof ShellNodesRestoreIdRoute
+  "/nodes/sync/$id": typeof ShellNodesSyncIdRoute
   "/services/$name/logs": typeof ShellServicesNameLogsRoute
   "/services/$name/metrics": typeof ShellServicesNameMetricsRoute
+  "/nodes/restore": typeof ShellNodesRestoreIndexRoute
+  "/nodes/sync": typeof ShellNodesSyncIndexRoute
   "/services/$name": typeof ShellServicesNameIndexRoute
   "/identity/credentials/$kind/$id": typeof ShellIdentityCredentialsKindIdRoute
   "/services/$name/x/$panel": typeof ShellServicesNameXPanelRoute
@@ -287,6 +351,9 @@ export interface FileRoutesById {
   "/_shell/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
   "/_shell/identity/credentials": typeof ShellIdentityCredentialsRouteWithChildren
   "/_shell/identity/roles": typeof ShellIdentityRolesRouteWithChildren
+  "/_shell/nodes/$id": typeof ShellNodesIdRoute
+  "/_shell/nodes/enroll": typeof ShellNodesEnrollRoute
+  "/_shell/nodes/tokens": typeof ShellNodesTokensRoute
   "/_shell/runtimes/$kind": typeof ShellRuntimesKindRoute
   "/_shell/services/$name": typeof ShellServicesNameRouteWithChildren
   "/_shell/services/adopt": typeof ShellServicesAdoptRoute
@@ -295,13 +362,18 @@ export interface FileRoutesById {
   "/_shell/settings/$category": typeof ShellSettingsCategoryRoute
   "/_shell/sites/$name": typeof ShellSitesNameRoute
   "/_shell/identity/": typeof ShellIdentityIndexRoute
+  "/_shell/nodes/": typeof ShellNodesIndexRoute
   "/_shell/runtimes/": typeof ShellRuntimesIndexRoute
   "/_shell/settings/": typeof ShellSettingsIndexRoute
   "/_shell/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/_shell/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
   "/_shell/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
+  "/_shell/nodes/restore/$id": typeof ShellNodesRestoreIdRoute
+  "/_shell/nodes/sync/$id": typeof ShellNodesSyncIdRoute
   "/_shell/services/$name/logs": typeof ShellServicesNameLogsRoute
   "/_shell/services/$name/metrics": typeof ShellServicesNameMetricsRoute
+  "/_shell/nodes/restore/": typeof ShellNodesRestoreIndexRoute
+  "/_shell/nodes/sync/": typeof ShellNodesSyncIndexRoute
   "/_shell/services/$name/": typeof ShellServicesNameIndexRoute
   "/_shell/identity/credentials/$kind/$id": typeof ShellIdentityCredentialsKindIdRoute
   "/_shell/services/$name/x/$panel": typeof ShellServicesNameXPanelRoute
@@ -322,6 +394,9 @@ export interface FileRouteTypes {
     | "/identity/accounts"
     | "/identity/credentials"
     | "/identity/roles"
+    | "/nodes/$id"
+    | "/nodes/enroll"
+    | "/nodes/tokens"
     | "/runtimes/$kind"
     | "/services/$name"
     | "/services/adopt"
@@ -330,13 +405,18 @@ export interface FileRouteTypes {
     | "/settings/$category"
     | "/sites/$name"
     | "/identity/"
+    | "/nodes/"
     | "/runtimes/"
     | "/settings/"
     | "/audit/$layer/$seq"
     | "/identity/accounts/$account"
     | "/identity/roles/$role"
+    | "/nodes/restore/$id"
+    | "/nodes/sync/$id"
     | "/services/$name/logs"
     | "/services/$name/metrics"
+    | "/nodes/restore/"
+    | "/nodes/sync/"
     | "/services/$name/"
     | "/identity/credentials/$kind/$id"
     | "/services/$name/x/$panel"
@@ -355,6 +435,9 @@ export interface FileRouteTypes {
     | "/identity/accounts"
     | "/identity/credentials"
     | "/identity/roles"
+    | "/nodes/$id"
+    | "/nodes/enroll"
+    | "/nodes/tokens"
     | "/runtimes/$kind"
     | "/services/adopt"
     | "/services/discovery"
@@ -362,13 +445,18 @@ export interface FileRouteTypes {
     | "/settings/$category"
     | "/sites/$name"
     | "/identity"
+    | "/nodes"
     | "/runtimes"
     | "/settings"
     | "/audit/$layer/$seq"
     | "/identity/accounts/$account"
     | "/identity/roles/$role"
+    | "/nodes/restore/$id"
+    | "/nodes/sync/$id"
     | "/services/$name/logs"
     | "/services/$name/metrics"
+    | "/nodes/restore"
+    | "/nodes/sync"
     | "/services/$name"
     | "/identity/credentials/$kind/$id"
     | "/services/$name/x/$panel"
@@ -388,6 +476,9 @@ export interface FileRouteTypes {
     | "/_shell/identity/accounts"
     | "/_shell/identity/credentials"
     | "/_shell/identity/roles"
+    | "/_shell/nodes/$id"
+    | "/_shell/nodes/enroll"
+    | "/_shell/nodes/tokens"
     | "/_shell/runtimes/$kind"
     | "/_shell/services/$name"
     | "/_shell/services/adopt"
@@ -396,13 +487,18 @@ export interface FileRouteTypes {
     | "/_shell/settings/$category"
     | "/_shell/sites/$name"
     | "/_shell/identity/"
+    | "/_shell/nodes/"
     | "/_shell/runtimes/"
     | "/_shell/settings/"
     | "/_shell/audit/$layer/$seq"
     | "/_shell/identity/accounts/$account"
     | "/_shell/identity/roles/$role"
+    | "/_shell/nodes/restore/$id"
+    | "/_shell/nodes/sync/$id"
     | "/_shell/services/$name/logs"
     | "/_shell/services/$name/metrics"
+    | "/_shell/nodes/restore/"
+    | "/_shell/nodes/sync/"
     | "/_shell/services/$name/"
     | "/_shell/identity/credentials/$kind/$id"
     | "/_shell/services/$name/x/$panel"
@@ -521,6 +617,34 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellIdentityRolesRouteImport
       parentRoute: typeof ShellRoute
     }
+    "/_shell/nodes/": {
+      id: "/_shell/nodes/"
+      path: "/nodes"
+      fullPath: "/nodes/"
+      preLoaderRoute: typeof ShellNodesIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/nodes/$id": {
+      id: "/_shell/nodes/$id"
+      path: "/nodes/$id"
+      fullPath: "/nodes/$id"
+      preLoaderRoute: typeof ShellNodesIdRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/nodes/enroll": {
+      id: "/_shell/nodes/enroll"
+      path: "/nodes/enroll"
+      fullPath: "/nodes/enroll"
+      preLoaderRoute: typeof ShellNodesEnrollRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/nodes/tokens": {
+      id: "/_shell/nodes/tokens"
+      path: "/nodes/tokens"
+      fullPath: "/nodes/tokens"
+      preLoaderRoute: typeof ShellNodesTokensRouteImport
+      parentRoute: typeof ShellRoute
+    }
     "/_shell/runtimes/": {
       id: "/_shell/runtimes/"
       path: "/runtimes"
@@ -604,6 +728,34 @@ declare module "@tanstack/react-router" {
       fullPath: "/identity/roles/$role"
       preLoaderRoute: typeof ShellIdentityRolesRoleRouteImport
       parentRoute: typeof ShellIdentityRolesRoute
+    }
+    "/_shell/nodes/restore/": {
+      id: "/_shell/nodes/restore/"
+      path: "/nodes/restore"
+      fullPath: "/nodes/restore/"
+      preLoaderRoute: typeof ShellNodesRestoreIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/nodes/restore/$id": {
+      id: "/_shell/nodes/restore/$id"
+      path: "/nodes/restore/$id"
+      fullPath: "/nodes/restore/$id"
+      preLoaderRoute: typeof ShellNodesRestoreIdRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/nodes/sync/": {
+      id: "/_shell/nodes/sync/"
+      path: "/nodes/sync"
+      fullPath: "/nodes/sync/"
+      preLoaderRoute: typeof ShellNodesSyncIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/nodes/sync/$id": {
+      id: "/_shell/nodes/sync/$id"
+      path: "/nodes/sync/$id"
+      fullPath: "/nodes/sync/$id"
+      preLoaderRoute: typeof ShellNodesSyncIdRouteImport
+      parentRoute: typeof ShellRoute
     }
     "/_shell/services/$name/": {
       id: "/_shell/services/$name/"
@@ -762,11 +914,19 @@ interface ShellRouteChildren {
   ShellIdentityAccountsRoute: typeof ShellIdentityAccountsRouteWithChildren
   ShellIdentityCredentialsRoute: typeof ShellIdentityCredentialsRouteWithChildren
   ShellIdentityRolesRoute: typeof ShellIdentityRolesRouteWithChildren
+  ShellNodesIdRoute: typeof ShellNodesIdRoute
+  ShellNodesEnrollRoute: typeof ShellNodesEnrollRoute
+  ShellNodesTokensRoute: typeof ShellNodesTokensRoute
   ShellRuntimesKindRoute: typeof ShellRuntimesKindRoute
   ShellSettingsCategoryRoute: typeof ShellSettingsCategoryRoute
   ShellIdentityIndexRoute: typeof ShellIdentityIndexRoute
+  ShellNodesIndexRoute: typeof ShellNodesIndexRoute
   ShellRuntimesIndexRoute: typeof ShellRuntimesIndexRoute
   ShellSettingsIndexRoute: typeof ShellSettingsIndexRoute
+  ShellNodesRestoreIdRoute: typeof ShellNodesRestoreIdRoute
+  ShellNodesSyncIdRoute: typeof ShellNodesSyncIdRoute
+  ShellNodesRestoreIndexRoute: typeof ShellNodesRestoreIndexRoute
+  ShellNodesSyncIndexRoute: typeof ShellNodesSyncIndexRoute
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
@@ -780,11 +940,19 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellIdentityAccountsRoute: ShellIdentityAccountsRouteWithChildren,
   ShellIdentityCredentialsRoute: ShellIdentityCredentialsRouteWithChildren,
   ShellIdentityRolesRoute: ShellIdentityRolesRouteWithChildren,
+  ShellNodesIdRoute: ShellNodesIdRoute,
+  ShellNodesEnrollRoute: ShellNodesEnrollRoute,
+  ShellNodesTokensRoute: ShellNodesTokensRoute,
   ShellRuntimesKindRoute: ShellRuntimesKindRoute,
   ShellSettingsCategoryRoute: ShellSettingsCategoryRoute,
   ShellIdentityIndexRoute: ShellIdentityIndexRoute,
+  ShellNodesIndexRoute: ShellNodesIndexRoute,
   ShellRuntimesIndexRoute: ShellRuntimesIndexRoute,
   ShellSettingsIndexRoute: ShellSettingsIndexRoute,
+  ShellNodesRestoreIdRoute: ShellNodesRestoreIdRoute,
+  ShellNodesSyncIdRoute: ShellNodesSyncIdRoute,
+  ShellNodesRestoreIndexRoute: ShellNodesRestoreIndexRoute,
+  ShellNodesSyncIndexRoute: ShellNodesSyncIndexRoute,
 }
 
 const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)

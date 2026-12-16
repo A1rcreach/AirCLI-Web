@@ -198,6 +198,19 @@
 - 插件类别（后端目录里的 `plugin.*` 项；网页没有插件页，这些项只在设置里出现）：个人项 plugin.risk_detail、plugin.notify_events；系统项 plugin.allow_forms、plugin.allow_popups、plugin.allow_external_origins、plugin.allow_inspector、plugin.rules。四个全局开关是 Public，在“个人 → 插件”底部只读显示。
 - 不可读模块的显示方式是固定设计，不在这里出现。
 
+
+### 节点（`/nodes`）
+
+多机名录与 Hub 控制面（`node.*`）。侧栏在「运行」组，与服务并列。
+
+- 分区（TabLinks）：名录 · 令牌 · 同步 · 恢复 · 加入 Hub。
+- `/nodes`：Hub 状态条（启停、CA 指纹、心跳/离线）+ 节点表；`offline` / `inventory_stale` 标明快照可能过期。
+- `/nodes/$id`：详情、库存、Desired 提交/查看、改名/标签、离开/吊销。对离线节点提交 Desired 按后端错误展示。
+- `/nodes/tokens`：令牌列表（无密钥）；创建结果对话框**只展示一次**明文，不写 localStorage。
+- `/nodes/sync`、`/nodes/sync/$id`：同步任务；成功仅当各目标 `applied`（不把 Hub 记账当成功）。
+- `/nodes/restore`、`/nodes/restore/$id`：异地恢复（remaps 必填）；目标 staged 后，本机即目标则 `service.restore` 确认（成功后服务保持停止），否则展示在目标确认的说明。
+- `/nodes/enroll`：本机加入 Hub（`ca_fingerprint` 必填）。
+
 ### 系统信息
 - `/system`（只读）：主机代理（受管根目录、socket、单元目录、控制服务单元与委托账号）、控制服务（网页只读模式、会话时长、通道、OIDC 签发者、远程命令行入口；没有 web 段时写明未启用）、内部通道证书代次（`channels`：通道名与当前代次）。
 - 数据来自 `system.config.show`（admin-only，读，不含密钥材料；内部通道证书本身在证书页的“内部通道 CA 与通道证书”）。运行时能改的设置（登录失败锁定、锁定时长、OIDC 密钥轮换宽限、调和兜底间隔、证书到期提醒天数）是 `setting.*` 的 system 项，不在这页列出，页尾只给到设置面板的链接；本页没有写入口。后端没有版本号字段，所以不显示版本。

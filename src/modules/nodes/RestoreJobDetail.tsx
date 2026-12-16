@@ -1,0 +1,169 @@
+import { ArrowLeft, RefreshCw } from "lucide-react";
+import { useI18n } from "../../i18n/i18n-context";
+import { Button } from "../../components/base/Button";
+import { Card, CardBody, CardHeader } from "../../components/base/Card";
+import { Badge } from "../../components/base/Badge";
+import { ActionButton } from "../../components/composite/ActionButton";
+import { Fields } from "../../components/composite/Fields";
+import { ResourceView } from "../../components/composite/ResourceView";
+import { useRunAction } from "../../components/composite/run-action";
+import { useResource, usePoll } from "../../primitive/async";
+import { AppLink } from "../../routing";
+import { PageScaffold } from "../../layout/PageScaffold";
+import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
+import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
+import { useNodesSource } from "./nodes-source-context";
+import { useServicesSource } from "../services/services-source-context";
+
+/** /nodes/restore/$id：恢复任务详情；本机即目标且已 staged 时可确认 service.restore（成功后保持停止）。 */
+export function RestoreJobDetail({ id }: { id: string }) {
+  const { t, format } = useI18n();
+  const source = useNodesSource();
+  const services = useServicesSource();
+  const run = useRunAction();
+  const job = useResource((signal) => source.showRestore(id, signal), [source, id]);
+  const hub = useResource((signal) => source.hubStatus(signal), [source]);
+  usePoll(job.reload, 3000);
+
+  return (
+    <PageScaffold
+      title={t("nodes.restore.detailTitle")}
+      description={t("nodes.restore.detailDesc")}
+      eyebrow={t("module.nodes")}
+      regionLabel={t("nodes.restore.detailTitle")}
+      actions={
+        <div className="flex items-center gap-2">
+          <AppLink to="/nodes/restore" className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
+            <ArrowLeft aria-hidden className="size-3.5" />
+            {t("nodes.back")}
+          </AppLink>
+          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={job.reload}>
+            {t("common.refresh")}
+          </Button>
+        </div>
+      }
+    >
+      <ResourceView resource={job}>
+        {(j) => {
+          const ok = jobReallySucceeded(j.phase, j.targetResults);
+          const ready = restoreReadyToConfirm(j.phase, j.targetResults);
+          return (
+            <div className="flex flex-col gap-5">
+              <Card as="section">
+                <CardHeader
+                  title={
+                    <span className="flex flex-wrap items-center gap-3">
+                      <span className="font-mono text-sm">{j.id}</span>
+                      <JobPhaseBadge phase={j.phase} />
+                      {ok ? <span className="text-xs text-state-success">{t("nodes.job.appliedOk")}</span> : j.phase === "succeeded" ? <span className="text-xs text-state-warning">{t("nodes.job.notFullyApplied")}</span> : null}
+                    </span>
+                  }
+                  actions={
+                    j.phase === "succeeded" || j.phase === "failed" || j.phase === "cancelled" ? null : (
+                      <ActionButton
+                        op="node.restore.cancel"
+                        resource={j.id}
+                        variant="danger"
+                        question={t("nodes.job.cancelQuestion")}
+                        onRun={() => void run(() => source.cancelRestore(j.id).then(job.reload), t("nodes.job.cancelled"))}
+                      >
+                        {t("nodes.job.cancel")}
+                      </ActionButton>
+                    )
+                  }
+                />
+                <CardBody>
+                  <Fields
+                    items={[
+                      [t("nodes.restore.source"), j.sourceNodeId, { mono: true }],
+                      [t("nodes.restore.target"), j.targetNodeId, { mono: true }],
+                      [t("nodes.restore.service"), j.serviceName, { mono: true }],
+                      [t("nodes.restore.archive"), j.archive, { mono: true }],
+                      [t("nodes.restore.sha"), j.contentSha256, { mono: true }],
+                      [t("nodes.job.created"), j.createdAt ? format.dateTime(j.createdAt) + " · " + j.createdBy : "—"],
+                      [t("nodes.job.updated"), j.updatedAt ? format.dateTime(j.updatedAt) : "—"],
+                      ...(j.error ? [[t("nodes.job.error"), <span key="e" className="text-state-danger">{j.error}</span>] as const] : []),
+                    ]}
+                  />
+                  {j.remaps.length ? (
+                    <div className="mt-4">
+                      <p className="type-label mb-2 text-fg">{t("nodes.restore.remaps")}</p>
+                      <ul className="flex flex-col gap-2">
+                        {j.remaps.map((r, i) => (
+                          <li key={i} className="rounded-md border border-line-subtle bg-inset px-3 py-2 font-mono text-2xs text-fg-secondary">
+                            uid={r.run_as_user} gid={r.run_as_group} · {r.path_from || "—"} → {r.path_to || "—"} · :{r.port_from}→:{r.port_to}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {j.phase === "succeeded" && !ok ? <p className="mt-3 text-sm text-state-warning">{t("nodes.job.hubOnlyWarn")}</p> : null}
+                </CardBody>
+              </Card>
+
+              <Card as="section">
+                <CardHeader title={t("nodes.job.targets")} />
+                <CardBody>
+                  {j.targetResults.length === 0 ? (
+                    <p className="text-sm text-fg-tertiary">{t("nodes.job.noTargets")}</p>
+                  ) : (
+                    <ul className="flex flex-col gap-2">
+                      {j.targetResults.map((tr) => (
+                        <li key={tr.nodeId} className="flex flex-wrap items-center gap-3 rounded-md border border-line-subtle bg-inset px-3 py-2">
+                          <span className="font-mono text-xs">{tr.nodeId}</span>
+                          <TargetPhaseBadge phase={tr.phase} />
+                          {tr.error ? <span className="text-xs text-state-danger">{tr.error}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardBody>
+              </Card>
+
+              {ready ? (
+                <Card as="section" className="border-accent/30">
+                  <CardHeader title={t("nodes.restore.confirmTitle")} />
+                  <CardBody className="flex flex-col gap-3">
+                    <p className="text-sm text-fg-secondary">{t("nodes.restore.confirmDesc")}</p>
+                    <p className="text-xs text-state-warning">{t("nodes.restore.confirmStopped")}</p>
+                    <ResourceView resource={hub}>
+                      {(h) => {
+                        const localIsTarget = Boolean(h.nodeId) && h.nodeId === j.targetNodeId;
+                        if (localIsTarget) {
+                          return (
+                            <ActionButton
+                              op="service.restore"
+                              resource={j.serviceName}
+                              variant="primary"
+                              subject={j.serviceName}
+                              question={t("nodes.restore.confirmQuestion", { name: j.serviceName, archive: j.archive })}
+                              onRun={() =>
+                                void run(async () => {
+                                  await services.restore(j.serviceName, j.archive, []);
+                                  job.reload();
+                                }, t("nodes.restore.confirmed"))
+                              }
+                            >
+                              {t("nodes.restore.confirm")}
+                            </ActionButton>
+                          );
+                        }
+                        return (
+                          <div className="rounded-md border border-line-subtle bg-inset p-3 text-sm text-fg-secondary">
+                            <div className="mb-2"><Badge tone="info">{t("nodes.restore.onTarget")}</Badge></div>
+                            <p className="mt-2">{t("nodes.restore.onTargetHint", { node: j.targetNodeId, name: j.serviceName, archive: j.archive })}</p>
+                            <pre className="mt-2 overflow-auto font-mono text-2xs">airctl service restore {j.serviceName} --archive {j.archive}</pre>
+                          </div>
+                        );
+                      }}
+                    </ResourceView>
+                  </CardBody>
+                </Card>
+              ) : null}
+            </div>
+          );
+        }}
+      </ResourceView>
+    </PageScaffold>
+  );
+}

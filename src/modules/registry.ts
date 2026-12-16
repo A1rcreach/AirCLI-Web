@@ -2,6 +2,7 @@ import { isPathActive } from "../routing";
 import type { ModuleManifest, NavGroup } from "./module-manifest";
 import { overviewModule } from "./overview/manifest";
 import { servicesModule } from "./services/manifest";
+import { nodesModule } from "./nodes/manifest";
 import { sitesModule } from "./sites/manifest";
 import { runtimesModule } from "./runtimes/manifest";
 import { settingsModule } from "./settings/manifest";
@@ -25,6 +26,7 @@ import { showcaseModule } from "./showcase/manifest";
 export const MODULES: readonly ModuleManifest[] = [
   overviewModule,
   servicesModule,
+  nodesModule,
   sitesModule,
   certificatesModule,
   identityModule,
