@@ -14,6 +14,7 @@ import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
+import { InventoryList } from "./InventoryList";
 import { NodeStatusBadge, staleHint } from "./labels";
 import { asNodeStatus } from "./model";
 import { useNodesSource } from "./nodes-source-context";
@@ -26,7 +27,7 @@ import {
   type DesiredStepDraft,
 } from "./desired-steps";
 
-/** /nodes/$id：节点详情、Desired、改名/标签/离开/吊销。 */
+/** /nodes/$id：节点详情、签名期望、改名/标签/离开/吊销。 */
 export function NodeDetail({ id }: { id: string }) {
   const { t, format } = useI18n();
   const source = useNodesSource();
@@ -163,9 +164,7 @@ export function NodeDetail({ id }: { id: string }) {
                   <p className="text-xs text-fg-tertiary">
                     {n.inventoryAsOf ? t("nodes.inventory.asOf", { when: format.dateTime(n.inventoryAsOf) }) : t("nodes.inventory.none")}
                   </p>
-                  {d.inventoryJson ? (
-                    <pre className="max-h-64 overflow-auto rounded-md border border-line-subtle bg-inset p-3 font-mono text-2xs text-fg-secondary">{d.inventoryJson}</pre>
-                  ) : null}
+                  {d.inventoryJson ? <InventoryList json={d.inventoryJson} /> : n.inventoryAsOf ? <InventoryUnreadable /> : null}
                 </CardBody>
               </Card>
 
@@ -426,4 +425,10 @@ function localizeIssue(t: (key: import("../../i18n/locale").MessageKey, vars?: R
       }
       return message;
   }
+}
+
+/** 有快照时间却没有快照内容：同样明确提示无法解析，不留空白 */
+function InventoryUnreadable() {
+  const { t } = useI18n();
+  return <p role="alert" className="text-sm text-state-danger">{t("nodes.inventory.unparsable")}</p>;
 }

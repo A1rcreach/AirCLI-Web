@@ -43,6 +43,8 @@ export function createTestNodesSource(init?: {
   tokens?: JoinToken[];
   syncs?: SyncJob[];
   restores?: RestoreJob[];
+  /** 按节点 id 给出 node.show 的 inventory_json */
+  inventory?: (id: string) => string;
 }): NodesSource & { calls: string[]; lastCreatedToken: CreatedToken | null } {
   let hub = { ...(init?.hub ?? SAMPLE_HUB) };
   let nodes = [...(init?.nodes ?? [sampleNode({ id: "n1", name: "edge-a" }), sampleNode({ id: "n2", name: "edge-b", status: "offline", inventoryStale: true })])];
@@ -68,7 +70,7 @@ export function createTestNodesSource(init?: {
     show: async (id: string): Promise<NodeDetail> => {
       const node = nodes.find((n) => n.id === id);
       if (!node) throw new Error("not found");
-      return { node, inventoryJson: JSON.stringify({ services: ["web"] }) };
+      return { node, inventoryJson: init?.inventory !== undefined ? init.inventory(id) : JSON.stringify({ services: [{ name: "web", kind: "server", runtime: "docker", origin: "managed", installed: true, phase: "running", ports: [8080] }] }) };
     },
     rename: async (id: string, name: string) => {
       self.calls.push("rename " + id);

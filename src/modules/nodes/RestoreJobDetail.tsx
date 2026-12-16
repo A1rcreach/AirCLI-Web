@@ -15,7 +15,7 @@ import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
 import { useNodesSource } from "./nodes-source-context";
 import { useServicesSource } from "../services/services-source-context";
 
-/** /nodes/restore/$id：恢复任务详情；本机即目标且已 staged 时可确认 service.restore（成功后保持停止）。 */
+/** /nodes/restore/$id：恢复任务详情；本机即目标（Hub 已启用且 Hub 状态的本机节点编号等于目标节点编号）且目标已暂存时可在本机确认恢复（成功后保持停止）。 */
 export function RestoreJobDetail({ id }: { id: string }) {
   const { t, format } = useI18n();
   const source = useNodesSource();
@@ -111,7 +111,7 @@ export function RestoreJobDetail({ id }: { id: string }) {
                       <ul className="flex flex-col gap-2">
                         {j.remaps.map((r, i) => (
                           <li key={i} className="rounded-md border border-line-subtle bg-inset px-3 py-2 font-mono text-2xs text-fg-secondary">
-                            uid={r.run_as_user} gid={r.run_as_group} · {r.path_from || "—"} → {r.path_to || "—"} · :{r.port_from}→:{r.port_to}
+                            {t("nodes.restore.runAsUser")} {r.run_as_user || "—"} · {t("nodes.restore.runAsGroup")} {r.run_as_group || "—"} · {r.path_from || "—"} → {r.path_to || "—"} · :{r.port_from}→:{r.port_to}
                           </li>
                         ))}
                       </ul>
@@ -167,7 +167,7 @@ export function RestoreJobDetail({ id }: { id: string }) {
                     {stagedWithError ? <p className="text-sm text-state-warning">{t("nodes.restore.retryHint")}</p> : null}
                     <ResourceView resource={hub}>
                       {(h) => {
-                        const localIsTarget = Boolean(h.nodeId) && h.nodeId === j.targetNodeId;
+                        const localIsTarget = h.mode === "on" && Boolean(h.nodeId) && h.nodeId === j.targetNodeId;
                         if (localIsTarget) {
                           return (
                             <ActionButton

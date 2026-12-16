@@ -883,7 +883,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "node.hub.enable": (p) => ({ mode: "on", node_id: "hub-1", hub_endpoint: p.listen || ":7443", heartbeat_sec: p.heartbeat_sec || 30, offline_sec: p.offline_sec || 90, ca_fingerprint: CONTRACT_FINGERPRINT }),
     "node.hub.disable": () => ({ mode: "off", node_id: "", hub_endpoint: "", heartbeat_sec: 30, offline_sec: 90, ca_fingerprint: "" }),
     "node.list": () => ({ nodes: NODE_FIXTURE_NODES() }),
-    "node.show": (p) => ({ node: NODE_FIXTURE_NODES().find((n) => n.id === p.id) || NODE_FIXTURE_NODES()[0], inventory_json: JSON.stringify({ services: ["web", "api"], runtime: "docker", reported_at: Math.floor(Date.now() / 1000) }, null, 2) }),
+    "node.show": (p) => ({ node: NODE_FIXTURE_NODES().find((n) => n.id === p.id) || NODE_FIXTURE_NODES()[0], inventory_json: p.id === "n-join" ? "" : JSON.stringify({ services: [{ name: "web", kind: "server", runtime: "docker", origin: "managed", installed: true, phase: "running", ports: [8080, 8443] }, { name: "api", kind: "server", runtime: "docker", origin: "adopted", installed: true, phase: "stopped", ports: [9000] }, { name: "worker", kind: "server", runtime: "systemd", origin: "managed", installed: true, phase: "running" }, { name: "cron-report", kind: "oneshot", runtime: "systemd", origin: "registered", installed: false }] }) }),
     "node.rename": () => ({}),
     "node.labels.set": () => ({}),
     "node.leave": () => ({}),
