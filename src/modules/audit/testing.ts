@@ -5,12 +5,12 @@ let seq = 0;
 /** 测试用记录：只填要关心的字段 */
 export function decision(p: Partial<DecisionRecord>): DecisionRecord {
   seq += 1;
-  return { seq, ts: 1_700_000_000 + seq, phase: "intent", requestId: "r" + seq, account: "zhu", via: "web", op: "service.list", target: "", requestSha: "", decision: "allow", rule: "role/member@3", reasonCode: "role", detail: "", roles: [], authzRevision: 1, outcome: "", code: "", execSeq: 0, prevHash: "", hash: "h" + seq, ...p };
+  return { seq, ts: 1_700_000_000 + seq, phase: "intent", requestId: "r" + seq, account: "zhu", via: "web", op: "service.list", target: "", requestSha: "", body: "", decision: "allow", rule: "role/member@3", reasonCode: "role", detail: "", roles: [], authzRevision: 1, outcome: "", code: "", execSeq: 0, prevHash: "", hash: "h" + seq, ...p };
 }
 
 export function execRecord(p: Partial<ExecRecord>): ExecRecord {
   seq += 1;
-  return { seq, ts: 1_700_000_000 + seq, uid: 0, pid: 1, account: "zhu", delegate: "", via: "cli", op: "plan.apply", target: "", requestSha: "", decision: "allow", rule: "", reasonCode: "", detail: "", outcome: "ok", code: "", opId: "op" + seq, requestId: "r" + seq, phase: "result", prevHash: "", hash: "e" + seq, ...p };
+  return { seq, ts: 1_700_000_000 + seq, uid: 0, pid: 1, account: "zhu", delegate: "", via: "cli", op: "plan.apply", target: "", requestSha: "", body: "", decision: "allow", rule: "", reasonCode: "", detail: "", outcome: "ok", code: "", opId: "op" + seq, requestId: "r" + seq, phase: "result", prevHash: "", hash: "e" + seq, ...p };
 }
 
 /** 服务端的查询语义：新的在前；account 精确，op 以“.”结尾按前缀否则精确，outcome 匹配 decision 或 outcome，target 精确，via 是入口（web 也含 web:<插件>），request_id 精确，since <= ts < until；游标是上一页最后一条的序号 */

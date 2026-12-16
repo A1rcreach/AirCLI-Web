@@ -242,6 +242,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "audit.filter.request": "Request ID",
   "audit.col.target": "Target",
   "audit.detail.delegate": "Acting account",
+  "audit.detail.projection": "Saved request",
+  "audit.detail.sensitiveOmitted": "Sensitive fields are not written to the audit record and cannot be viewed here.",
   "sensitive.partiallyHidden": "Partially hidden",
   "sensitive.masked": "Sensitive value hidden",
   "sensitive.reveal": "View temporarily",

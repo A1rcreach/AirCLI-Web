@@ -181,6 +181,19 @@ describe("审计页", () => {
     expect(within(table).getByText("网页")).toBeTruthy();
   });
 
+  it("敏感请求详情展示投影正文，不提供查看入口", async () => {
+    const body = JSON.stringify({ op: "identity.login", params: { account: "alice" } });
+    const record = decision({ op: "identity.login", requestId: "login-1", account: "", body });
+    const auditSource = createTestAuditSource({ authz: [record] });
+    await renderRoute("/audit/authz/" + record.seq + "?range=all", { auditSource });
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText("敏感字段不会写入审计，因此不能从此处查看。")).toBeTruthy();
+    expect(within(panel).getByText(body)).toBeTruthy();
+    expect(within(panel).getByText("alice", { exact: false })).toBeTruthy();
+    expect(within(panel).queryByText("hunter2")).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "临时查看" })).toBeNull();
+  });
+
   it("点一行进详情面板：配对的两段、执行审计链接、按现在的规则重新判定", async () => {
     const records = sample();
     const auditSource = createTestAuditSource({ authz: records });

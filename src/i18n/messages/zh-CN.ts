@@ -240,6 +240,8 @@ export const zhCN = {
   "audit.filter.request": "请求 ID",
   "audit.col.target": "对象",
   "audit.detail.delegate": "代办账号",
+  "audit.detail.projection": "已保存的请求",
+  "audit.detail.sensitiveOmitted": "敏感字段不会写入审计，因此不能从此处查看。",
   "sensitive.partiallyHidden": "部分隐藏",
   "sensitive.masked": "敏感值已隐藏",
   "sensitive.reveal": "临时查看",

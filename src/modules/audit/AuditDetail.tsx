@@ -18,6 +18,7 @@ import { ResultBadge } from "./labels";
 import { auditKey, chainLinks, execResult, pairRequests, requestResult } from "./model";
 import type { AuditSearch } from "./search";
 import type { DecisionRecord, ExecRecord } from "./source";
+import { ops } from "../../contract/contract";
 
 /**
  * /audit/$layer/$seq：审计条目详情，放进详情面板。数据来自列表页读到的记录；这一条还没读到时接着往后翻页，
@@ -83,6 +84,8 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
           <EntryLabel via={record.via} />
         </div>
       </header>
+
+      {ops[record.op as keyof typeof ops]?.sensitive ? <SavedProjection body={intent?.body || record.body} /> : null}
 
       <Phases intent={intent} result={result} current={record.seq} search={search} />
 
@@ -165,6 +168,7 @@ function ExecDetail({ record, records }: { record: ExecRecord; records: readonly
           <EntryLabel via={record.via} />
         </div>
       </header>
+      {ops[record.op as keyof typeof ops]?.sensitive ? <SavedProjection body={record.body || records.find((r) => r.requestId === record.requestId && r.phase === "intent" && r.body)?.body || ""} /> : null}
       <Fields
         items={[
           [t("audit.col.target"), record.target, { mono: true }],
@@ -184,6 +188,17 @@ function ExecDetail({ record, records }: { record: ExecRecord; records: readonly
       />
       <Chain record={record} records={records} />
     </>
+  );
+}
+
+function SavedProjection({ body }: { body: string }) {
+  const { t } = useI18n();
+  return (
+    <section className="flex flex-col gap-2">
+      <p className="type-overline">{t("audit.detail.projection")}</p>
+      <p className="text-sm text-fg-secondary">{t("audit.detail.sensitiveOmitted")}</p>
+      {body ? <p className="whitespace-pre-wrap break-all font-mono text-xs text-fg">{body}</p> : null}
+    </section>
   );
 }
 

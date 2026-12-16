@@ -13,6 +13,8 @@ export interface DecisionRecord {
   /** 请求针对的对象：kind:name；无名对象只有 kind；没有对象为空串 */
   target: string;
   requestSha: string;
+  /** 敏感意图的投影正文；没有可查看内容时为空串 */
+  body: string;
   decision: string;
   /** 规则编号：builtin/<名>、role/<角色>@<版本>、internal/<主体> */
   rule: string;
@@ -44,6 +46,8 @@ export interface ExecRecord {
   op: string;
   target: string;
   requestSha: string;
+  /** 敏感意图的投影，或日志操作保存的正文；没有时为空串 */
+  body: string;
   decision: string;
   rule: string;
   reasonCode: string;
@@ -96,8 +100,8 @@ export interface AuditSource {
   verify(layer: "authz" | "exec", signal?: AbortSignal): Promise<ChainCheck>;
 }
 
-interface WireDecision { seq: number; ts: number; phase: string; request_id: string; account: string; via: string; op: string; target: string; request_sha256: string; decision: string; rule: string; reason_code: string; detail: string; roles: string[] | null; authz_revision: number; outcome: string; code: string; exec_seq: number; prev_hash: string; hash: string }
-interface WireExec { seq: number; ts: number; uid: number; pid: number; account: string; delegate: string; via: string; op: string; target: string; request_sha256: string; decision: string; rule: string; reason_code: string; detail: string; outcome: string; code: string; op_id: string; request_id: string; phase: string; prev_hash: string; hash: string }
+interface WireDecision { seq: number; ts: number; phase: string; request_id: string; account: string; via: string; op: string; target: string; request_sha256: string; body?: string; decision: string; rule: string; reason_code: string; detail: string; roles: string[] | null; authz_revision: number; outcome: string; code: string; exec_seq: number; prev_hash: string; hash: string }
+interface WireExec { seq: number; ts: number; uid: number; pid: number; account: string; delegate: string; via: string; op: string; target: string; request_sha256: string; body?: string; decision: string; rule: string; reason_code: string; detail: string; outcome: string; code: string; op_id: string; request_id: string; phase: string; prev_hash: string; hash: string }
 interface WireList<R> { records: R[] | null; next_cursor?: string }
 interface WireVerify { records: number; ok: boolean; bad_seq?: number; head: string; message: string }
 
@@ -120,7 +124,7 @@ export function createControlAuditSource(transport: ControlTransport): AuditSour
       const { result } = await transport.call<WireList<WireDecision>>("audit.authz.list", wireQuery(query, cursor), { signal });
       return {
         items: (result.records ?? []).map((r) => ({
-          seq: r.seq, ts: r.ts, phase: r.phase === "result" ? "result" : "intent", requestId: r.request_id, account: r.account, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256,
+          seq: r.seq, ts: r.ts, phase: r.phase === "result" ? "result" : "intent", requestId: r.request_id, account: r.account, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256, body: r.body ?? "",
           decision: r.decision, rule: r.rule, reasonCode: r.reason_code, detail: r.detail, roles: r.roles ?? [], authzRevision: r.authz_revision, outcome: r.outcome, code: r.code,
           execSeq: r.exec_seq, prevHash: r.prev_hash, hash: r.hash,
         })),
@@ -131,7 +135,7 @@ export function createControlAuditSource(transport: ControlTransport): AuditSour
       const { result } = await transport.call<WireList<WireExec>>("audit.exec.list", wireQuery(query, cursor), { signal });
       return {
         items: (result.records ?? []).map((r) => ({
-          seq: r.seq, ts: r.ts, uid: r.uid, pid: r.pid, account: r.account, delegate: r.delegate, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256, decision: r.decision, rule: r.rule, reasonCode: r.reason_code, detail: r.detail,
+          seq: r.seq, ts: r.ts, uid: r.uid, pid: r.pid, account: r.account, delegate: r.delegate, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256, body: r.body ?? "", decision: r.decision, rule: r.rule, reasonCode: r.reason_code, detail: r.detail,
           outcome: r.outcome, code: r.code, opId: r.op_id, requestId: r.request_id, phase: r.phase, prevHash: r.prev_hash, hash: r.hash,
         })),
         next: result.next_cursor ?? null,
