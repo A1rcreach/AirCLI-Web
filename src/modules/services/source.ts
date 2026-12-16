@@ -174,9 +174,10 @@ export interface ServiceDetail {
   info: Service;
   description: string;
   monitor: { paths: readonly string[]; ports: readonly number[]; externalDeps: readonly string[] };
-  /** 普通服务（不需要例外审批） */
+  /** 普通服务（不需要例外授权） */
   plain: boolean;
-  approvals: readonly string[];
+  /** 已授予的例外（运行身份、沙箱放宽等） */
+  grants: readonly string[];
   artifactDigest: string;
   /** 已安装的产物落后于契约 */
   stale: boolean;
@@ -339,7 +340,7 @@ interface WireDesired { state: string; enabled?: boolean; policy: string }
 interface WireInfo { name: string; kind: string; origin: string; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; kube?: WireKube }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
 interface WireProcess { process: { pid: number; start: number }; cgroup: string; user: string; group: string; uid: number; gid: number; exe: string; argv: string[] | null; cwd: string; age_sec: number; tree: number[] | null; ports: number[] | null; stdout: string; stderr: string; env_names: string[] | null }
 interface WireSpec { name: string; kind: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; restart: string }; kube?: WireKubeSpec }; monitor: { paths: string[] | null; ports: number[] | null; external_deps: string[] | null }; desired: WireDesired; depends_on: string[] | null }
-interface WireShow { info: WireInfo; spec: WireSpec; plain: boolean; approvals: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
+interface WireShow { info: WireInfo; spec: WireSpec; plain: boolean; grants: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
 interface WireSample { cpu_ns: number; cpu_rate: number; mem_bytes: number; mem_limit: number; pids: number; io_read: number; io_write: number; net_rx: number; net_tx: number; at: number }
 interface WireAdopt { op_id?: string; message: string; preview: string; spec: WireSpec; process?: WireProcess; notes?: string[] | null; steps: string[] | null }
 
@@ -420,7 +421,7 @@ export function createControlServicesSource(transport: ControlTransport): Servic
       return {
         info: toService(r.info), description: r.spec.description,
         monitor: { paths: r.spec.monitor.paths ?? [], ports: r.spec.monitor.ports ?? [], externalDeps: r.spec.monitor.external_deps ?? [] },
-        plain: r.plain, approvals: r.approvals ?? [], artifactDigest: r.artifact_digest ?? "", stale: r.stale,
+        plain: r.plain, grants: r.grants ?? [], artifactDigest: r.artifact_digest ?? "", stale: r.stale,
         expected: { installedDigest: r.expected.installed_digest ?? "", execStart: r.expected.exec_start ?? [], uid: r.expected.uid, gid: r.expected.gid },
       };
     },

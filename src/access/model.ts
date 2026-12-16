@@ -38,9 +38,9 @@ export interface Need {
   resource?: string;
 }
 
-/** 要说明的判定：缺省主体是当前账号；管理员可以问别的账号（审计详情用） */
+/** 要说明的判定：缺省是当前账号；管理员可以问别的账号（审计详情用） */
 export interface ExplainNeed extends Need {
-  subject?: string;
+  account?: string;
 }
 
 export interface Explanation {

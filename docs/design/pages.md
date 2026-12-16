@@ -19,7 +19,6 @@
 | 观测 | 通知 | /notifications | `notify.list` | `notify.list/count/read/unread/read_all` |
 | 观测 | 监控 | /monitoring | `monitor.items` | `monitor.items/findings/scan/check` |
 | 系统 | 运行时 | /runtimes（→ /runtimes/systemd）、/runtimes/$kind | 概况里已有运行时卡片（`runtime.list` + `runtime.start`），独立页还没做 | 运行时状态（四态）与引导、`runtime.start` |
-| 系统 | 插件 | /plugins（详情 ?plugin=&tab=） | `plugin.list` | `plugin.list/show/install/discard/disable/enable/remove`、`plugin.permission.grant/deny/revoke` |
 | 系统 | 设置（个人与系统配置项） | /settings/$category | —（所有账号可进；系统类别按授权禁用） | `setting.catalog/show/set/reset`、`setting.system.show/set`、`setting.lock.set/clear` |
 | 系统 | 系统信息 | /system | `system.config.show` | 同左 |
 | 开发 | 设计样张（只在开发模式） | /showcase | — | — |
@@ -61,12 +60,9 @@
     /settings/$category                 类别来自 setting.catalog（?scope=system 区分同名的系统类别）
     /settings/sessions                  我的登录会话（“个人”组里的非配置项页面，所有账号都能进）
   /system                               系统信息（只读，system.config.show）：主机代理与控制服务的配置文件设置、内部通道证书代次
-  /plugins                              插件清单与状态（?plugin=<id>&tab=permissions|versions|history）
-    /plugins/$id/$                      插件页（沙箱 iframe；$ 为插件内部路径）
   /showcase                             设计样张（只在开发模式挂载，不进生产包）
 ```
 
-插件路由 `/plugins/$id/$` 由宿主渲染沙箱 iframe（`$` 是插件内部路径；插件未启用或被停用时显示原因说明，不渲染 iframe）。插件管理在 `/plugins`：列表显示状态、版本、待授予徽标和受限原因（管理员全局禁止、封禁规则、完整性失败）；选中一行在右侧分栏（宽度不足进详情面板）显示详情，用搜索参数 `?plugin=<id>&tab=permissions|versions|history`，不新增路由。详情分“权限”（每项的决定、决定人和时间、是否生效及原因，可授予、拒绝、撤销）、“版本”（当前、待授予、上一版本，回滚）、“历史”（按插件过滤的审计）三个标签，头部放停用 / 启用、撤销全部权限、卸载。安装和升级对话框分“新增（需要你决定）”“将收回”“不变（已折叠）”三组，逐项显示宿主生成的风险说明和单独标出的开发者说明，没有默认勾选；高风险项始终完整展开，不受个人偏好 plugin.risk_detail 影响；首次出现的签名者在同一对话框里标出。
 
 | app-shell 区域 | 对应的路由形态 | 例子 |
 | --- | --- | --- |
@@ -95,7 +91,7 @@
 
 ### 总览
 - 一屏看全局，每张卡只读自己模块的真实数据源，没有读权限的卡写明原因（不隐藏），有权限才去读数据：
-  -主机代理（`system.health`，所有登录账号）：操作数、已回滚、未完成，执行审计哈希链状态；链接到执行审计。
+  - 主机代理（`system.health`，所有登录账号）：操作数、已回滚、未完成，执行审计哈希链状态；链接到执行审计。
   - 证书（`cert.list`）：30 天内 / 7 天内或已过期的张数、最近到期的一张；链接到 `/certificates?expiring=30`。
   - 监控（`monitor.findings`，admin）：未解决的警告与提示、最新一条警告的对象。
   - 通知：收件箱的未读数与最新一条（与顶栏铃铛同一份状态）。
@@ -117,7 +113,7 @@
 - Unit 标签（systemd，`/services/$name/x/systemd.unit`）：AirCreach 写在 unit 上的 drop-in 原文（`service.unit`，只有管理员能读，没有权限时写原因）。
 - 收养向导（`/services/adopt`，对话框，头和底部按钮固定、中间滚动）：选对象（`service.candidates` 的 unit、容器、工作负载、进程分四组；工作负载一行显示命名空间/种类/名字和后端的摘要，`observed` 非空（被 Argo CD 之类的 GitOps 管着）的写“观测到：<工具>（只能登记）”，仍可选，选了之后后端拒绝收养，原因（AIR-SAFETY-CHECK）原样显示在命名一步；blocked 的灰掉并写后端给的原因；进程一行显示 PID、命令、用户、已运行时间、子进程数、监听端口、工作目录和 cgroup）→ unit：选接手的服务（只能选已创建、未安装的 AirCreach 服务，名字和类型取自它；没有时给“新建服务”入口）；容器：不用先创建，填服务名（默认取容器名改成合法服务名，即时校验格式、保留名和重名，以服务端为准）、选类型（契约的 `serviceKinds`，默认 container）；同名容器已有 docker 服务时就是换绑，名字取它、类型锁定；工作负载：同样不用先创建，填服务名（默认取工作负载名改成合法服务名）、选类型（默认 container），同一个工作负载（命名空间、种类、名字都一样，UID 变了也算，是删了重建）已有 kube 服务时就是换绑，名字取它、类型锁定；UID 与副本数由后端从集群读；进程：同样不用先创建，填服务名（默认取程序文件名）、选类型（默认 server）、按名字勾选要带进服务契约的环境变量（只显示名字，值前端拿不到、也不显示；后端预览里的契约环境变量本来就是脱敏的，前端只取名字；名字像密钥的由后端拒绝），名字是已创建、未安装的 managed 服务时交给它（类型锁定、不带环境变量，契约必须和进程完全一致） → 预览（`service.adopt` dry run，显示后端消息、契约与预览摘要；工作负载另显示命名空间、种类、名字、UID 与记录的副本数；进程另显示命令、运行目录、运行身份、带进契约的环境变量名、要停掉的进程与子进程、监听端口、cgroup；所有来源都列后端回答里的计划步骤 `steps`（意图名，按后端的顺序：登记服务，进程再加写 drop-in、启用、停掉进程、启动；认得的意图写成人话，不认得的原样显示），进程再列后端的说明：停机窗口、输出去向、失败时回滚并把进程按原样拉起、需要先批准等）→ 用户点“确认收养”并按住确认（`service.adopt` 的确认档是长按，B-1 起；设置里确认方式为输入时输入操作名），才带着预览摘要发正式请求。没有自动收养；预览之后对象有变化时后端拒绝，要重新预览；刷新页面后预览不保留，要重新预览。
 - 运行时类别：来自 `runtime.list`（role-read，每次现探测，四态 not_installed / stopped / unreachable / ready）。not_installed 的运行时整类不出现：没有运行时卡片、没有运行时过滤项；只剩一种运行时时不显示运行时过滤。已经登记的服务不因运行时没装而藏起来，它的相位和原因照常显示。
-- 只登记的服务与未安装的 managed 服务：后端把来源折进 `capabilities`，生命周期按钮全部不可点，原因就是后端那句（“service X is registered; airctl never changes it” / “service X is not installed”），读操作（日志、资源）照运行时的；前端没有按来源的特殊处理。
+- 只登记的服务与未安装的 managed 服务：后端把来源折进 `capabilities`，生命周期按钮全部不可点，原因就是后端那句（“service X is registered; AirCreach never changes it” / “service X is not installed”），读操作（日志、资源）照运行时的；前端没有按来源的特殊处理。
 - Docker（S2、S3）：动作能不能点只看能力描述符：启动、停止、重启随容器状态（原因是后端那句“not while the container is …”），没有重载，开机启动与取消就是重启策略（S5 起：开机启动设 unless-stopped，取消设 no，已经是那样的那个不可点；头部“开机启动”看策略是不是 no），都不可点并写后端原因；日志和资源按 `capabilities.read`（停着的容器没有资源采样）。概览多一块“容器”：镜像与镜像 ID、端口映射、网络、挂载（类型、来源 → 目标、rw/ro）、标签。开机启动对照行只在 systemd 或期望里写了开机启动时显示。
 - Kubernetes（S6）：运行时类别按 `runtime.list` 探测显示（`not_installed` 时整类隐藏，已登记的 kube 服务照样在列表里）；一个服务是一个工作负载（Deployment、StatefulSet、DaemonSet）。列表副标题是“命名空间/种类/名字 · 就绪/期望”，头部事实有工作负载、副本（就绪/期望）、镜像、管理者与 HPA；概览的“工作负载”块显示副本、就绪、已更新、可用、代次（已观测/期望）、选择器、镜像、HPA、标签和 Pod 列表，GitOps 工具管着时写“手动改的会被改回去”，Helm 装的写“之后的 helm upgrade 会盖掉 AirCreach 的改动”；期望与实际多一行副本数（DaemonSet 没有）。动作能不能点同样只看能力描述符：启动在副本数为 0 时、停止与重启在有副本时；有 HPA 的和 DaemonSet 不能启动、停止或缩放（原因是后端那句），没有重载与开机启动。资源：kube 只有 `cpu_rate`（纳核），systemd 与 Docker 只有 `cpu_ns`，趋势取有效的那个，-1 当没有数据（kube 的进程数、IO、网络也是 -1，不画）。
 - 扩展动作（S5、S6，头部操作按钮下一行“容器操作”或“工作负载操作”，按运行时分组）：契约的 `extensions` 声明运行时专有操作（运行时、名字、读写、危险级别、撤销方式、是否换掉对象），`capabilities.ext` 按名字给每个现在能不能做（和原因）。页面列出本运行时、服务作用域、写的扩展里 `capabilities.ext` 有的：Docker 是暂停、恢复、发信号终止、清空日志、重建、删除容器、彻底删除，Kubernetes 是调整副本数（`scale`，必填整数，契约 `min` 1、`max` 1000，缩到 0 请用“停止”；初始值取服务现在的副本数）和回滚修订（`rollout.undo`，只限 Deployment，必填整数；契约 `from` 指向扩展读 `history` 的 `revisions[].revision`，对话框打开时读一次，读到就是下拉，读不到退回数字框；权限快照给的档位是长按）；可撤销的在前，不可撤销的隔开放后面，管理员专属的（`purge`）红色。能不能点同生命周期按钮：`capabilities.ext[名字]`（不能时写后端原因，登记的服务一律不可）加权限快照，确认档位来自快照里 `service.ext.docker.<名字>` 的档位（普通写点击确认，purge 管理员按住）；不另做约束层。有参数的先在对话框里填，对话框里的确认按钮就是那个按钮。表单完全由契约 `extensions[].params` 生成（B-1 起，前端不再认扩展名）：`string` / `secret_ref` 是等宽文本框（secret_ref 只填引用名，不是密钥本身）、`bool` 是开关、`int` 是数字框（`min` / `max`；带 `from` 的从那个扩展读的列表里选）、`enum` 是下拉（`values`）；`default` 作初始值，没有默认时取服务原生字段里同名的现值（如 `replicas`）；必填的空着不能提交（编辑过才提示“必填”），非必填的留空或等于默认值就不带，必填的总是带；整数要在 `min` 到 `max` 之间，enum 要在 `values` 里。动作名、确认问题、完成提示在文案表里有就用，没有就用后端的名字。没有参数的扩展点一下就做。做错了（后端拒绝）显示在对话框里。做完重读服务。
@@ -142,10 +138,10 @@
 - 导入（`cert.import`）不在网页做：要上传私钥 PEM，与“私钥不经过网页”冲突，走 CLI。
 - 内部通道 CA 与通道证书（`?view=channel`，`cert.channel.list`，admin-only；非管理员的分区写明原因，不去读）：
   - 内部通道 CA 卡：主机代理自己的 CA，后端没有单独的 op；CA 证书是每张内部通道证书 PEM（`certificate` 字段：证书在前、CA 在后）里的第二张，页面显示它的 SHA-256 指纹（浏览器里算）并可复制 PEM。
-  - 控制服务的内部通道证书表（`LinkCert`：`link`、`generation`、`serial` 小写十六进制、`not_after`、`revoked_at`、`fingerprint`、`certificate`；后端按签发先后给，页面新的在前）：代次、序列号、到期、指纹、状态（当前 = 最新一张没吊销的；已换代；已吊销并写吊销时间；已过期）。web.link 不是 tcp 时没有内部通道证书，表格写明。
-  - 吊销（`cert.channel.revoke` `{link:"ctl", serial, reason}` → `{op_id, revoked, current}`，admin-only，确认档由后端声明，现为按住）：对话框显示序列号、指纹、到期，理由必填（1–200 字符、无控制字符，前端即时提示，最终以服务端为准）。吊销与换发是同一个计划步骤：主机代理立刻签发下一代，控制服务下次连接用新证书，仍用旧证书的连接在下一帧被断开；序列号已不是当前那张返回 AIR-CONFLICT；成功后所有管理员收到通知（topic `cert.link_revoked`），表格重读出现新一代。
+  - 控制服务的内部通道证书表（`ChannelCert`：`channel`、`generation`、`serial` 小写十六进制、`not_after`、`revoked_at`、`fingerprint`、`certificate`；后端按签发先后给，页面新的在前）：代次、序列号、到期、指纹、状态（当前 = 最新一张没吊销的；已换代；已吊销并写吊销时间；已过期）。web.channel 不是 tcp 时没有内部通道证书，表格写明。
+  - 吊销（`cert.channel.revoke` `{channel:"ctl", serial, reason}` → `{op_id, revoked, current}`，admin-only，确认档由后端声明，现为按住）：对话框显示序列号、指纹、到期，理由必填（1–200 字符、无控制字符，前端即时提示，最终以服务端为准）。吊销与换发是同一个计划步骤：主机代理立刻签发下一代，控制服务下次连接用新证书，仍用旧证书的连接在下一帧被断开；序列号已不是当前那张返回 AIR-CONFLICT；成功后所有管理员收到通知（topic `cert.link_revoked`），表格重读出现新一代。
   - 远程命令行入口的服务端证书（link `remote`）不吊销（客户端不查服务端证书吊销，它只活 24 小时），`cert.channel.list` 也不返回它。
-  - 远程命令行客户端证书（link `remote/<名字>`，同一个 CA 签发）属于身份，放在 `/identity/credentials?kind=remote`：`cert.remote_cli.list` 返回同样的 `LinkCert`，名字取 link 去掉 `remote/`，一个名字可有多代（行键用序列号，详情取当前那张）；`cert.remote_cli.revoke` `{name, reason}` 同样要理由、按住确认。
+  - 远程命令行客户端证书（link `remote/<名字>`，同一个 CA 签发）属于身份，放在 `/identity/credentials?kind=remote`：`cert.remote_cli.list` 返回同样的 `ChannelCert`，名字取 `channel` 去掉 `remote/`，一个名字可有多代（行键用序列号，详情取当前那张）；`cert.remote_cli.revoke` `{name, reason}` 同样要理由、按住确认。
 
 ### 身份和角色
 - 四个分区各是独立地址（`/identity` 重定向到账号）：账号、角色、凭据与集成，共用一个页框和分区导航；详情都进详情面板。全部 admin-only。
@@ -160,14 +156,14 @@
 ### 审计
 - 两层，用分段导航切换（`?layer=exec`）：授权审计（`audit.authz.list`，控制服务的决定链，意图与结果按 request_id 配成一行）与执行审计（`audit.exec.list`，主机代理实际执行的记录）。
 - 日志表：时间、账号、入口（网页 / 插件 / 命令行 / 远程命令行 / OIDC / 系统）、操作、对象（`kind:name`，无名对象只有 kind，没有对象写破折号）、结果（成功 / 拒绝 / 失败 / 预演 / 无结果）、请求 ID；被拒绝的行标红。两层都有这些列（执行层从 B-1 起也带入口和对象）。显示哪些列、什么顺序由用户设置 `audit.columns` 决定。
-- 过滤和翻页都在服务端（A-1，d01e929）：地址里的账号（`account`，按后端参数名 `subject` 传）、操作（`op`，以 `.` 结尾按前缀）、结果（`outcome`，决定或结果都匹配）、时间范围（`since` / `until`）原样交给 `audit.authz.list` / `audit.exec.list`，每页 `limit` 条（100 / 200 / 500，后端上限 500）；返回 `{records, next_cursor?}`，新的在前，“加载更多”带上 `next_cursor` 读下一页，游标只对同一组条件有效，所以换条件从第一页重读（`usePagedResource`）。时间范围默认取设置 `audit.default_range`（1h / 24h / 7d / 30d），也可选“全部”或自定日期。授权层一页按“记录”计，一次请求的意图与结果两条记录可能被分在相邻两页，先读到的页里它只有一段（没有结果的显示“无结果”）。B-1（9584c31）起另有对象（`target`，精确）、入口（`via`，`web` 也匹配 `web:<插件>`，下拉给 网页 / 命令行 / 远程命令行 / OIDC / 系统，地址里别的取值原样保留）、请求 ID（`request_id`，一次请求的两条记录）三个过滤，游标绑定全部过滤条件；没有关键词搜索。
+- 过滤和翻页都在服务端（A-1，d01e929）：地址里的账号（`account`）、操作（`op`，以 `.` 结尾按前缀）、结果（`outcome`，决定或结果都匹配）、时间范围（`since` / `until`）原样交给 `audit.authz.list` / `audit.exec.list`，每页 `limit` 条（100 / 200 / 500，后端上限 500）；返回 `{records, next_cursor?}`，新的在前，“加载更多”带上 `next_cursor` 读下一页，游标只对同一组条件有效，所以换条件从第一页重读（`usePagedResource`）。时间范围默认取设置 `audit.default_range`（1h / 24h / 7d / 30d），也可选“全部”或自定日期。授权层一页按“记录”计，一次请求的意图与结果两条记录可能被分在相邻两页，先读到的页里它只有一段（没有结果的显示“无结果”）。B-1（9584c31）起另有对象（`target`，精确）、入口（`via`，`web` 也匹配 `web:<插件>`，下拉给 网页 / 命令行 / 远程命令行 / OIDC / 系统，地址里别的取值原样保留）、请求 ID（`request_id`，一次请求的两条记录）三个过滤，游标绑定全部过滤条件；没有关键词搜索。
 - 哈希链：页头显示服务端整链校验（`audit.authz.verify` / `audit.exec.verify`：条数、是否完整、断点序号、链头），可以重新校验。
 - 详情（`/audit/$layer/$seq`，进详情面板）：请求的两段（意图 → 结果，可互相跳转）、裁决、规则（可读名：内置 / 角色 member 第 3 版 / 内部，原始编号 `role/member@3` 在悬停提示）、理由（按 `reason_code` 取契约文本）与细节（`detail`，后端英文原文）、持有的角色版本、授权修订号、结果与错误码、对应的执行审计条目、对象、请求摘要（执行层另有入口和代办账号 `delegate`）；哈希链上一条 → 本条 → 下一条（只检查已读到的相邻记录；没读到的写“上一条没有读到”）；地址里的条目不在已读页里时，详情接着翻页直到读到或翻完；“按现在的规则重新判定”调 `access.explain`（主体是该账号；审计记录不含资源名）。
 - 所有页面的“查看审计”入口都跳到这里并带上过滤条件：账号用 `account=`，站点和证书按对象精确过滤（`target=site:<名>`、`target=cert:<名>`），角色用 `op=access.role.`。
 
 ### 通知
-- 收件箱（`notify.list/count/read/unread/read_all`）：标题、严重程度（info / warning / error）、主题、对象、次数、最近时间；未读数显示在顶栏。标题与正文是后端文案键 `{key, args}`，按契约 messages 渲染成当前语言；主题按类别显示（权限、证书、控制服务、网关、操作日志、监视、机密、服务），原始 topic 在悬停提示。
-- 默认角色升级提醒：后端启动时发现 member 的预置模板变了，就给管理员发一条去重通知（topic `access.template_changed`，对象 `member`，按角色与模板摘要去重，正文写重置会加入和去掉的操作）并写事件 `access.template_changed`；管理员忽略或采纳后后端结束这条通知，它不再出现在列表和未读数里（通知的 `resolved_at` 不随 `notify.list` 下发，网页靠重读列表看到它消失）。它和身份和角色页的横幅读同一个后端状态，在任一处确认或忽略后两处同时消失，前端不另存已读标记。
+- 收件箱（`notify.list/count/read/unread/read_all`）：标题、严重程度（info / warning / error）、主题、对象、次数、最近时间；未读数显示在顶栏。标题与正文是后端文案键 `{key, args}`，按契约 messages 渲染成当前语言；参数带类型（契约 `messages[].params[].kind`）：`time`（UTC 的 RFC3339）按用户的时区与时间格式显示，`duration`（整数秒）按语言显示成时长，`text` 原样代入；主题按类别显示（权限、证书、控制服务、网关、操作日志、监视、机密、服务），原始 topic 在悬停提示。
+- 默认角色升级提醒：后端启动时发现 member 的预置模板变了，就给管理员发一条去重通知（topic `access.template_changed`，对象 `member`，去重键 `access.template.member:<摘要>`，正文写重置会加入和去掉的操作）并写事件 `access.template_changed`；管理员忽略或采纳后后端结束这条通知，它不再出现在列表和未读数里（通知的 `resolved_at` 不随 `notify.list` 下发，网页靠重读列表看到它消失）。它和身份和角色页的横幅读同一个后端状态，在任一处确认或忽略后两处同时消失，前端不另存已读标记。
 - 后端只有站内收件箱（邮件只是通道槽，启用即拒绝启动；不做告警与外发），所以没有渠道、订阅规则和测试发送。
 
 ### 监控
@@ -183,7 +179,7 @@
 - 路由 `/settings/$category`，结构、取值顺序、缓存同步、锁定呈现与完整键名表见 platform.md 第 6 节（定稿来源：服务抽象计划 §5.6.2）。面板只读“目录 + 提示”，不认识具体模块。
 - 左侧类别分“个人”（外观、语言与时间、确认与交互、通知、列表与日志、布局、插件）与“系统”（登录与令牌、调和与证书、插件）两组；非管理员的“系统”类别禁用、不可点击，悬停显示所需权限。
 - 每项一行：标题、说明、控件、默认值、来源（管理员锁定 / 用户值 / 默认值）、“恢复默认”；account 项立即保存（自助操作，不弹确认），system 项与策略按住确认。
-- 插件类别（后端目录现在没有，等插件模块声明，没有就不显示）：个人项 plugin.risk_detail、plugin.notify_events；系统项 plugin.allow_forms、plugin.allow_popups、plugin.allow_external_origins、plugin.allow_inspector、plugin.rules。四个全局开关是 Public，在“个人 → 插件”底部只读显示。
+- 插件类别（后端目录里的 `plugin.*` 项；网页没有插件页，这些项只在设置里出现）：个人项 plugin.risk_detail、plugin.notify_events；系统项 plugin.allow_forms、plugin.allow_popups、plugin.allow_external_origins、plugin.allow_inspector、plugin.rules。四个全局开关是 Public，在“个人 → 插件”底部只读显示。
 - 不可读模块的显示方式是固定设计，不在这里出现。
 
 ### 系统信息
@@ -191,4 +187,4 @@
 - 数据来自 `system.config.show`（admin-only，读，不含密钥材料；内部通道证书本身在证书页的“内部通道 CA 与通道证书”）。运行时能改的设置（登录失败锁定、锁定时长、OIDC 密钥轮换宽限、调和兜底间隔、证书到期提醒天数）是 `setting.*` 的 system 项，不在这页列出，页尾只给到设置面板的链接；本页没有写入口。后端没有版本号字段，所以不显示版本。
 
 ### 插件
-- `/plugins`：列表、右侧详情（`?plugin=<id>&tab=permissions|versions|history`）、安装与升级差异对话框，见上文 1.1 节与 platform.md 第 3 节。
+- 网页不做插件管理和插件页：后端没有实现 `plugin.*` op，也不在当前计划里（决定 48）。审计里来自插件的入口（`web:plugin:<id>`）照常显示为“插件”；插件相关的系统设置项照后端目录显示在设置页。

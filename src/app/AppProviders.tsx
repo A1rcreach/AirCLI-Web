@@ -5,7 +5,6 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { AccessProvider } from "../access";
 import { TemplateNoticeProvider } from "../modules/identity/TemplateNotice";
 import { InboxProvider } from "../modules/notifications/InboxProvider";
-import { PluginSourceContext } from "../modules/plugins/plugin-source-context";
 import { SessionContext } from "../session";
 import { EventStreamContext } from "../events";
 import { AuditSourceContext } from "../modules/audit/audit-source-context";
@@ -33,23 +32,21 @@ function TooltipFromSettings({ children }: { children: ReactNode }) {
 /** 业务模块的数据源（只读注入，没有状态） */
 function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) {
   return (
-    <PluginSourceContext.Provider value={s.plugins}>
-      <AuditSourceContext.Provider value={s.audit}>
-        <CertSourceContext.Provider value={s.certs}>
-          <IdentitySourceContext.Provider value={s.identity}>
-            <MonitorSourceContext.Provider value={s.monitor}>
-              <SystemSourceContext.Provider value={s.system}>
-                <OverviewSourceContext.Provider value={s.overview}>
-                  <GatewaySourceContext.Provider value={s.gateway}>
-                    <ServicesSourceContext.Provider value={s.services}>{children}</ServicesSourceContext.Provider>
-                  </GatewaySourceContext.Provider>
-                </OverviewSourceContext.Provider>
-              </SystemSourceContext.Provider>
-            </MonitorSourceContext.Provider>
-          </IdentitySourceContext.Provider>
-        </CertSourceContext.Provider>
-      </AuditSourceContext.Provider>
-    </PluginSourceContext.Provider>
+    <AuditSourceContext.Provider value={s.audit}>
+      <CertSourceContext.Provider value={s.certs}>
+        <IdentitySourceContext.Provider value={s.identity}>
+          <MonitorSourceContext.Provider value={s.monitor}>
+            <SystemSourceContext.Provider value={s.system}>
+              <OverviewSourceContext.Provider value={s.overview}>
+                <GatewaySourceContext.Provider value={s.gateway}>
+                  <ServicesSourceContext.Provider value={s.services}>{children}</ServicesSourceContext.Provider>
+                </GatewaySourceContext.Provider>
+              </OverviewSourceContext.Provider>
+            </SystemSourceContext.Provider>
+          </MonitorSourceContext.Provider>
+        </IdentitySourceContext.Provider>
+      </CertSourceContext.Provider>
+    </AuditSourceContext.Provider>
   );
 }
 

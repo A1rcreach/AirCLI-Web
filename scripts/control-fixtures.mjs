@@ -97,7 +97,7 @@ const AUDIT = (() => {
   return { authz, exec };
 })();
 
-// 服务端的审计查询：新的在前；subject 精确，op 以“.”结尾按前缀否则精确，outcome 匹配 decision 或 outcome，target 精确，via 是入口（web 也含 web:<插件>），request_id 精确，since <= ts < until；游标是上一页最后一条的序号
+// 服务端的审计查询：新的在前；account 精确，op 以“.”结尾按前缀否则精确，outcome 匹配 decision 或 outcome，target 精确，via 是入口（web 也含 web:<插件>），request_id 精确，since <= ts < until；游标是上一页最后一条的序号
 function auditPage(all, p) {
   const before = p.cursor ? Number(p.cursor) : Infinity;
   const hits = [...all]
@@ -106,7 +106,7 @@ function auditPage(all, p) {
       (r) =>
         r.seq < before &&
         (!p.kind || r.phase === p.kind) &&
-        (!p.subject || r.account === p.subject) &&
+        (!p.account || r.account === p.account) &&
         (!p.op || (p.op.endsWith(".") ? r.op.startsWith(p.op) : r.op === p.op)) &&
         (!p.outcome || r.decision === p.outcome || r.outcome === p.outcome) &&
         (!p.target || r.target === p.target) &&
@@ -122,12 +122,12 @@ function auditPage(all, p) {
 
 // 证书夹具：到期时间相对“现在”，各档都有
 const FP = (s) => Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(s.charCodeAt(i % s.length) * 11 + i * 3) % 16]).join("");
-const LINK_CA_PEM = "-----BEGIN CERTIFICATE-----\nMIIBkTCCATegAwIBAgIBATAKBggqhkjOPQQDAjAaMRgwFgYDVQQDEw9haXJjdGwgbGlu\nayBDQTAeFw0yNjEyMDEwMDAwMDBaFw0zNjEyMDEwMDAwMDBa\n-----END CERTIFICATE-----";
-const LINK_CERTS = (() => {
+const CHANNEL_CA_PEM = "-----BEGIN CERTIFICATE-----\nMIIBkTCCATegAwIBAgIBATAKBggqhkjOPQQDAjAaMRgwFgYDVQQDEw9haXJjdGwgbGlu\nayBDQTAeFw0yNjEyMDEwMDAwMDBaFw0zNjEyMDEwMDAwMDBa\n-----END CERTIFICATE-----";
+const CHANNEL_CERTS = (() => {
   const now = Math.floor(Date.now() / 1000);
   const day = 86400;
-  const leaf = (n) => "-----BEGIN CERTIFICATE-----\nMIIBfzCCASWgAwIBAgIIc3RsaW5r" + "QUJDREVGR0hJSktMTU5PUFFSU1RVVldY".slice(0, 8 + n) + "\n-----END CERTIFICATE-----\n" + LINK_CA_PEM;
-  const mk = (generation, serial, issued, revoked) => ({ link: "ctl", generation, serial, not_after: now + (issued + 90) * day, ...(revoked ? { revoked_at: now + revoked * day } : {}), fingerprint: FP("ctl" + serial), certificate: leaf(generation) });
+  const leaf = (n) => "-----BEGIN CERTIFICATE-----\nMIIBfzCCASWgAwIBAgIIc3RsaW5r" + "QUJDREVGR0hJSktMTU5PUFFSU1RVVldY".slice(0, 8 + n) + "\n-----END CERTIFICATE-----\n" + CHANNEL_CA_PEM;
+  const mk = (generation, serial, issued, revoked) => ({ channel: "ctl", generation, serial, not_after: now + (issued + 90) * day, ...(revoked ? { revoked_at: now + revoked * day } : {}), fingerprint: FP("ctl" + serial), certificate: leaf(generation) });
   return [mk(1, "51c0e2a9f7d34b18", -200, -110), mk(2, "7e94b0c3a1d25f66", -110, -40), mk(3, "a3f81d06c2e9b745", -40, 0)];
 })();
 
@@ -210,9 +210,9 @@ const IDENTITY = (() => {
       { id: "rs-2026-08-01", alg: "RS256", current: true, created_at: now - 136 * day },
     ],
     remote: [
-      { link: "remote/zhu-laptop", fingerprint: FP("zhu-laptop"), generation: 3, serial: "4f1a9c02be77d310", not_after: now + 80 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxzCCAW2gAwIBAgIIT xqcAr533EDAKBggqhkjOPQQDAjAa\n-----END CERTIFICATE-----" },
-      { link: "remote/li-desktop", fingerprint: FP("li-desktop"), generation: 1, serial: "9be0c11d55a2e004", not_after: now + 12 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxjCCAWygAwIBAgIIm+DBHVWi4AQwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
-      { link: "remote/old-ci", fingerprint: FP("old-ci"), generation: 2, serial: "02c4e6a8f0b1d3e5", not_after: now + 40 * day, revoked_at: now - 5 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxTCCAWugAwIBAgIIAsTmqPCx0+UwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
+      { channel: "remote/zhu-laptop", fingerprint: FP("zhu-laptop"), generation: 3, serial: "4f1a9c02be77d310", not_after: now + 80 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxzCCAW2gAwIBAgIIT xqcAr533EDAKBggqhkjOPQQDAjAa\n-----END CERTIFICATE-----" },
+      { channel: "remote/li-desktop", fingerprint: FP("li-desktop"), generation: 1, serial: "9be0c11d55a2e004", not_after: now + 12 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxjCCAWygAwIBAgIIm+DBHVWi4AQwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
+      { channel: "remote/old-ci", fingerprint: FP("old-ci"), generation: 2, serial: "02c4e6a8f0b1d3e5", not_after: now + 40 * day, revoked_at: now - 5 * day, certificate: "-----BEGIN CERTIFICATE-----\nMIIBxTCCAWugAwIBAgIIAsTmqPCx0+UwCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----" },
     ],
   };
 })();
@@ -295,12 +295,12 @@ SERVICES[8].native = undefined;
 const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history"];
 const EXT_REPLACES = ["remove", "purge", "recreate"];
 const foldOrigin = (s) => {
-  const why = s.origin === "registered" ? "service " + s.name + " is registered; airctl never changes it" : s.origin === "managed" && !s.installed ? "service " + s.name + " is not installed" : "";
+  const why = s.origin === "registered" ? "service " + s.name + " is registered; AirCreach never changes it" : s.origin === "managed" && !s.installed ? "service " + s.name + " is not installed" : "";
   if (why && s.capabilities) {
     const ext = Object.fromEntries(Object.entries(s.capabilities.ext).map(([n, sup]) => [n, EXT_READS.includes(n) && s.installed ? sup : { ok: false, reason: why }]));
     s.capabilities = { ops: Object.fromEntries(Object.keys(s.capabilities.ops).map((op) => [op, { ok: false, reason: why }])), read: s.capabilities.read, ext, panels: s.capabilities.panels };
   } else if (s.origin === "managed" && s.runtime === "docker" && s.capabilities) {
-    s.capabilities.ext = Object.fromEntries(Object.entries(s.capabilities.ext).map(([n, sup]) => [n, EXT_REPLACES.includes(n) ? { ok: false, reason: "service " + s.name + " is managed by airctl: service uninstall removes its container, service install creates it" } : sup]));
+    s.capabilities.ext = Object.fromEntries(Object.entries(s.capabilities.ext).map(([n, sup]) => [n, EXT_REPLACES.includes(n) ? { ok: false, reason: "service " + s.name + " is managed by AirCreach: service uninstall removes its container, service install creates it" } : sup]));
   }
 };
 SERVICES[8].capabilities = { ext: {}, panels: [], ops: Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => [a, { ok: false, reason: "the unit does not exist" }])), read: { logs: { ok: false, reason: "the unit does not exist" }, "logs.follow": { ok: false, reason: "the unit does not exist" }, stats: { ok: false, reason: "the unit does not exist" } } };
@@ -419,7 +419,7 @@ export function contractMismatchFixture(theirs) {
 }
 
 export function createControlFixtures({ theme = "dark", admin = false, gateway = "running" } = {}) {
-  let linkCerts = LINK_CERTS.map((c) => ({ ...c }));
+  let channelCerts = CHANNEL_CERTS.map((c) => ({ ...c }));
   const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
   const values = { "ui.theme": theme };
   let revision = 1;
@@ -433,7 +433,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
   const handlers = {
     "access.capabilities": () => ({
       authz_revision: 42,
-      subject: { account: "zhu", roles: ["member", "ops"] },
+      caller: { account: "zhu", roles: ["member", "ops"] },
       web_read_only: false,
       ops: {
         "system.status": allow(), "system.health": allow(), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
@@ -452,7 +452,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
           : { "identity.account.list": deny("admin-required"), "service.candidates": deny("admin-required"), "service.create": deny("admin-required", "write"), "service.adopt": deny("admin-required", "write"), "identity.session.revoke_all": deny("admin-required", "write"), "service.unit": deny("admin-required"), "runtime.start": deny("admin-required", "write") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "identity.session.list": allow(), "identity.session.revoke": allow("write", "standard"),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
-        "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "standard"), "monitor.check": allow(), "plugin.list": allow(), "system.config.show": allow(),
+        "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "standard"), "monitor.check": allow(), "system.config.show": allow(),
         "access.template.show": allow(), "access.template.dismiss": allow("write", "standard"),
         "setting.system.set": deny("admin-required", "write"),
       },
@@ -469,7 +469,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
         }),
       };
     },
-    "access.explain": (p) => ({ subject: p.subject || "zhu", op: p.op, resource: p.resource, decision: { allow: false, rule: "builtin/deny", reason_code: "admin-required", detail: p.op + " is admin-only", scope: "", roles: ["role/member@3", "role/ops@2"], authz_revision: 42 }, trace: [{ key: "trace.class", args: { class: "admin-only" } }, { key: "trace.roles", args: { roles: "role/member@3, role/ops@2" } }] }),
+    "access.explain": (p) => ({ account: p.account || "zhu", op: p.op, resource: p.resource, decision: { allow: false, rule: "builtin/deny", reason_code: "admin-required", detail: p.op + " is admin-only", scope: "", roles: ["role/member@3", "role/ops@2"], authz_revision: 42 }, trace: [{ key: "trace.class", args: { class: "admin-only" } }, { key: "trace.roles", args: { roles: "role/member@3, role/ops@2" } }] }),
     "audit.authz.list": (p) => auditPage(AUDIT.authz, p),
     "audit.exec.list": (p) => auditPage(AUDIT.exec, p),
     "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, message: "chain intact" }),
@@ -482,7 +482,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "service.status": (p) => SERVICES.find((s) => s.name === p.name),
     "service.show": (p) => {
       const info = SERVICES.find((s) => s.name === p.name);
-      return { info, spec: { name: info.name, kind: info.kind, description: { web: "公司官网与下单前端", api: "订单与客户 API", nginx: "入口反向代理（发行版 unit）", postgres: "主数据库", worker: "后台任务队列", redis: "会话与缓存", metrics: "主机指标采集", backup: "夜间备份任务", grafana: "监控看板", "uptime-kuma": "外部可用性探测（compose 项目 monitoring）", minio: "对象存储", storefront: "商城前端（Deployment）", "orders-api": "订单 API（Deployment，HPA 管副本）", ledger: "总账数据库（StatefulSet，Argo CD 管着）", "log-shipper": "节点日志采集（DaemonSet）" }[info.name] ?? "", runtime: { kind: info.runtime }, monitor: { paths: [], ports: info.ports ?? [], external_deps: [] }, desired: info.desired, depends_on: info.depends_on }, plain: true, approvals: info.privileged ? ["privileged"] : [], artifact_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", stale: info.name === "api", expected: { installed_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", exec_start: info.native?.systemd?.exec_start ?? [], uid: 1001, gid: 1001 } };
+      return { info, spec: { name: info.name, kind: info.kind, description: { web: "公司官网与下单前端", api: "订单与客户 API", nginx: "入口反向代理（发行版 unit）", postgres: "主数据库", worker: "后台任务队列", redis: "会话与缓存", metrics: "主机指标采集", backup: "夜间备份任务", grafana: "监控看板", "uptime-kuma": "外部可用性探测（compose 项目 monitoring）", minio: "对象存储", storefront: "商城前端（Deployment）", "orders-api": "订单 API（Deployment，HPA 管副本）", ledger: "总账数据库（StatefulSet，Argo CD 管着）", "log-shipper": "节点日志采集（DaemonSet）" }[info.name] ?? "", runtime: { kind: info.runtime }, monitor: { paths: [], ports: info.ports ?? [], external_deps: [] }, desired: info.desired, depends_on: info.depends_on }, plain: true, grants: info.privileged ? ["privileged"] : [], artifact_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", stale: info.name === "api", expected: { installed_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", exec_start: info.native?.systemd?.exec_start ?? [], uid: 1001, gid: 1001 } };
     },
     "service.logs": (p) => {
       const total = 600 + Math.floor((Date.now() / 1000) % 100000 / 3);
@@ -530,7 +530,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       if (p.source === "workload") {
         const c = CANDIDATES.find((x) => x.source === "workload" && x.ref.kube.name === p.ref.kube.name);
         const w = c.ref.kube;
-        if (c.observed) throw new Refusal(422, "AIR-SAFETY-CHECK", "workload " + w.namespace + "/" + w.kind + "/" + w.name + " is kept converged by " + c.observed + ": airctl can only register it, not adopt it (service register)", "r-8a41");
+        if (c.observed) throw new Refusal(422, "AIR-SAFETY-CHECK", "workload " + w.namespace + "/" + w.kind + "/" + w.name + " is managed by " + c.observed + ": register it (observed) instead of adopting it", "r-8a41");
         return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "workload " + w.namespace + "/" + w.kind + "/" + w.name + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "workload " + w.namespace + "/" + w.kind + "/" + w.name + " adopted by " + p.name + "; service start, stop and restart act on it, service delete releases it (the workload stays)", preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "kube", kube: w }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
       }
       if (p.source === "container") {
@@ -553,7 +553,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "system.health": () => ({ operations: 1284, failed: 3, unfinished: 0, audit_records: 1284, audit_chain: "ok" }),
     "system.config.show": () => ({
       agent: { root: "/srv/airctl", socket: "/run/airctl/api.sock", unit_dir: "/etc/systemd/system", control_unit: "airctl-ctl.service", control_user: "airctl-ctl" },
-      control: { configured: true, session_ttl_seconds: 43200, read_only: false, channel_mode: "unix", channel_listen: "/run/airctl/link.sock", oidc_issuer: "https://ctl.aircreach.dev", remote_cli_listen: "127.0.0.1:7443", remote_cli_session_ttl_seconds: 3600 },
+      control: { configured: true, session_ttl_seconds: 43200, read_only: false, channel_mode: "unix", channel_listen: "/run/airctl/api.sock", oidc_issuer: "https://ctl.aircreach.dev", remote_cli_listen: "127.0.0.1:7443", remote_cli_session_ttl_seconds: 3600 },
       channels: [{ channel: "ctl", current: 3 }],
     }),
     "identity.account.list": () => IDENTITY.accounts,
@@ -598,13 +598,13 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "gateway.site.set": (p) => (gatewaySites.splice(0, gatewaySites.length, p.site, ...gatewaySites.filter((s) => s.name !== p.site.name)), { op_id: "op-1", message: "stored" }),
     "gateway.site.delete": (p) => (gatewaySites.splice(0, gatewaySites.length, ...gatewaySites.filter((s) => s.name !== p.name)), { op_id: "op-2", message: "deleted" }),
     "gateway.apply": () => ({ op_id: "op-3", message: "applied" }),
-    "cert.channel.list": () => ({ certs: linkCerts }),
+    "cert.channel.list": () => ({ certs: channelCerts }),
     "cert.channel.revoke": (p) => {
       const now = Math.floor(Date.now() / 1000);
-      const cur = linkCerts.find((c) => c.serial === p.serial);
+      const cur = channelCerts.find((c) => c.serial === p.serial);
       const revoked = { ...cur, revoked_at: now };
       const next = { ...cur, generation: cur.generation + 1, serial: "c0" + cur.serial.slice(2), fingerprint: FP("next" + cur.serial), not_after: now + 90 * 86400 };
-      linkCerts = [...linkCerts.map((c) => (c.serial === p.serial ? revoked : c)), next];
+      channelCerts = [...channelCerts.map((c) => (c.serial === p.serial ? revoked : c)), next];
       return { op_id: "op-9", revoked, current: next };
     },
     "cert.list": () => ({ certs: CERTS.map((c) => ({ ...c, chain: undefined })) }),
@@ -621,7 +621,6 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "notify.list": () => ({ notifications: notes.map((n, i) => ({ ...n, last_at: 1765630000 - i * 5400, read: !unreadIds.has(n.id) })) }),
     "notify.read": (p) => ((unreadIds = new Set([...unreadIds].filter((id) => !p.ids.includes(id)))), { changed: 1 }),
     "notify.read_all": () => ((unreadIds = new Set()), { changed: 1 }),
-    "plugin.list": () => ({ plugins: [] }),
   };
   return async (route) => {
     const req = route.request();

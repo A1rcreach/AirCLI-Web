@@ -6,7 +6,7 @@
 
 - 技术栈：React 19 + TypeScript（严格模式）+ Vite + Radix + Tailwind v4。构建产物 `dist/` 嵌入 Go 二进制，由控制服务提供。
 - 网页与 CLI 地位相同，都是控制服务的客户端；权限跟账号走，不跟入口走。
-- 插件用沙箱 iframe，能力按开发者声明、安装者逐项授予的权限清单生效，包签名并绑定签名者，接口契约用指纹校验。
+- 插件（设计稿，后端没有实现，网页暂不做，决定 48）：沙箱 iframe，能力按开发者声明、安装者逐项授予的权限清单生效，包签名并绑定签名者，接口契约用指纹校验。
 - 品牌 AirCreach（字标小写 aircreach），航迹配色 `#3dd6e6` / `#0a7584` / `#ffc9a8`，字体全部内置：Sora / IBM Plex Sans / JetBrains Mono / Noto Sans SC / 得意黑（brand.md 第 5 节）。路由用 TanStack Router + 浏览器 history。
 - 布局用 app-shell：外框固定，区域独立滚动，body 不滚。
 - 确认分两档，只用于网页：高危按住确认，普通写点击加确认气泡。CLI 统一 Y/N。只读模式只对网页生效。

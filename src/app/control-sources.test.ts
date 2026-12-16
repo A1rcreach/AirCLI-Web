@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createControlTransport } from "../control";
 import { createControlSettingSource, SettingRejected } from "../settings";
-import { createControlPluginSource } from "../modules/plugins/control-source";
 import { createControlNotificationSource } from "../modules/notifications/source";
 import { createControlFactSource } from "../access";
 import { createControlSystemSource } from "../modules/system/source";
@@ -224,17 +223,6 @@ describe("设置的控制服务实现", () => {
   });
 });
 
-describe("插件的控制服务实现", () => {
-  it("decide 先拒后批，再按列表返回新状态", async () => {
-    const plugin = { manifest: { id: "p", version: "2", name: "P", signer: "s", permissions: {} }, state: "enabled", records: [{ item: "inspector", decision: "granted", decided_by: "zhu" }] };
-    const { transport, calls } = transportWith((op) => (op === "plugin.list" ? { result: { plugins: [plugin] } } : { result: {} }), { "plugin.permission.grant": "critical", "plugin.permission.deny": "standard" });
-    const next = await createControlPluginSource(transport).decide("p", "2", [{ item: "inspector", decision: "granted" }, { item: "sandbox.forms", decision: "denied" }]);
-    expect(calls.map((c) => c.op)).toEqual(["plugin.permission.deny", "plugin.permission.grant", "plugin.list"]);
-    expect(calls[1]?.confirm).toBe("critical:plugin.permission.grant");
-    expect(next.records[0]).toEqual({ item: "inspector", kinds: undefined, decision: "granted", decidedBy: "zhu", decidedAt: undefined });
-  });
-});
-
 describe("通知的控制服务实现（后端现有 notify.*）", () => {
   it("count / list / read", async () => {
     const { transport, calls } = transportWith((op) => (op === "notify.count" ? { result: { total: 2, unread: 1 } } : op === "notify.list" ? { result: { notifications: [{ id: 1, topic: "t", severity: "warning", subject: "s", title: { key: "notify.secret.rotated.title", args: { name: "db" } }, body: { key: "" }, count: 1, last_at: 5, read: false }] } } : { result: { changed: 1 } }));
@@ -248,9 +236,9 @@ describe("通知的控制服务实现（后端现有 notify.*）", () => {
 
 describe("权限说明的控制服务实现（后端现有 access.explain）", () => {
   it("按契约读 decision 与 trace，可以问别的账号", async () => {
-    const { transport, calls } = transportWith(() => ({ result: { subject: "li", op: "service.stop", resource: "", decision: { allow: false, rule: "", reason_code: "no-role", detail: "no role grants service.stop", scope: "", roles: ["member"], authz_revision: 9 }, trace: [{ key: "trace.class", args: { class: "service-op" } }] } }));
-    const e = await createControlFactSource(transport).explain({ op: "service.stop", subject: "li" });
-    expect(calls[0]).toMatchObject({ op: "access.explain", body: { subject: "li", op: "service.stop", resource: "" } });
+    const { transport, calls } = transportWith(() => ({ result: { account: "li", op: "service.stop", resource: "", decision: { allow: false, rule: "", reason_code: "no-role", detail: "no role grants service.stop", scope: "", roles: ["member"], authz_revision: 9 }, trace: [{ key: "trace.class", args: { class: "service-op" } }] } }));
+    const e = await createControlFactSource(transport).explain({ op: "service.stop", account: "li" });
+    expect(calls[0]).toMatchObject({ op: "access.explain", body: { account: "li", op: "service.stop", resource: "" } });
     expect(e).toEqual({ allow: false, rule: "", reasonCode: "no-role", detail: "no role grants service.stop", roles: ["member"], trace: [{ key: "trace.class", args: { class: "service-op" } }] });
   });
 });

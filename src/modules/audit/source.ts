@@ -102,7 +102,7 @@ interface WireList<R> { records: R[] | null; next_cursor?: string }
 interface WireVerify { records: number; ok: boolean; bad_seq?: number; head: string; message: string }
 
 const wireQuery = (q: AuditQuery, cursor: string | null) => ({
-  ...(q.account ? { subject: q.account } : {}),
+  ...(q.account ? { account: q.account } : {}),
   ...(q.op ? { op: q.op } : {}),
   ...(q.outcome ? { outcome: q.outcome } : {}),
   ...(q.target ? { target: q.target } : {}),

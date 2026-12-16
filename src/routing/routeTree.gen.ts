@@ -17,7 +17,6 @@ import { Route as ShellCertificatesRouteImport } from "./routes/_shell/certifica
 import { Route as ShellMonitoringRouteImport } from "./routes/_shell/monitoring"
 import { Route as ShellNotificationsRouteImport } from "./routes/_shell/notifications"
 import { Route as ShellOverviewRouteImport } from "./routes/_shell/overview"
-import { Route as ShellPluginsRouteImport } from "./routes/_shell/plugins"
 import { Route as ShellServicesRouteImport } from "./routes/_shell/services"
 import { Route as ShellSitesRouteImport } from "./routes/_shell/sites"
 import { Route as ShellSystemRouteImport } from "./routes/_shell/system"
@@ -37,7 +36,6 @@ import { Route as ShellSitesNameRouteImport } from "./routes/_shell/sites/$name"
 import { Route as ShellAuditLayerSeqRouteImport } from "./routes/_shell/audit/$layer/$seq"
 import { Route as ShellIdentityAccountsAccountRouteImport } from "./routes/_shell/identity/accounts/$account"
 import { Route as ShellIdentityRolesRoleRouteImport } from "./routes/_shell/identity/roles/$role"
-import { Route as ShellPluginsIdSplatRouteImport } from "./routes/_shell/plugins_.$id.$"
 import { Route as ShellServicesNameIndexRouteImport } from "./routes/_shell/services/$name/index"
 import { Route as ShellServicesNameLogsRouteImport } from "./routes/_shell/services/$name/logs"
 import { Route as ShellServicesNameMetricsRouteImport } from "./routes/_shell/services/$name/metrics"
@@ -81,11 +79,6 @@ const ShellNotificationsRoute = ShellNotificationsRouteImport.update({
 const ShellOverviewRoute = ShellOverviewRouteImport.update({
   id: "/overview",
   path: "/overview",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellPluginsRoute = ShellPluginsRouteImport.update({
-  id: "/plugins",
-  path: "/plugins",
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellServicesRoute = ShellServicesRouteImport.update({
@@ -185,11 +178,6 @@ const ShellIdentityRolesRoleRoute = ShellIdentityRolesRoleRouteImport.update({
   path: "/$role",
   getParentRoute: () => ShellIdentityRolesRoute,
 } as any)
-const ShellPluginsIdSplatRoute = ShellPluginsIdSplatRouteImport.update({
-  id: "/plugins_/$id/$",
-  path: "/plugins/$id/$",
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellServicesNameIndexRoute = ShellServicesNameIndexRouteImport.update({
   id: "/",
   path: "/",
@@ -226,7 +214,6 @@ export interface FileRoutesByFullPath {
   "/monitoring": typeof ShellMonitoringRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
-  "/plugins": typeof ShellPluginsRoute
   "/services": typeof ShellServicesRouteWithChildren
   "/sites": typeof ShellSitesRouteWithChildren
   "/system": typeof ShellSystemRoute
@@ -246,7 +233,6 @@ export interface FileRoutesByFullPath {
   "/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
   "/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
-  "/plugins/$id/$": typeof ShellPluginsIdSplatRoute
   "/services/$name/logs": typeof ShellServicesNameLogsRoute
   "/services/$name/metrics": typeof ShellServicesNameMetricsRoute
   "/services/$name/": typeof ShellServicesNameIndexRoute
@@ -261,7 +247,6 @@ export interface FileRoutesByTo {
   "/monitoring": typeof ShellMonitoringRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
-  "/plugins": typeof ShellPluginsRoute
   "/services": typeof ShellServicesRouteWithChildren
   "/sites": typeof ShellSitesRouteWithChildren
   "/system": typeof ShellSystemRoute
@@ -280,7 +265,6 @@ export interface FileRoutesByTo {
   "/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
   "/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
-  "/plugins/$id/$": typeof ShellPluginsIdSplatRoute
   "/services/$name/logs": typeof ShellServicesNameLogsRoute
   "/services/$name/metrics": typeof ShellServicesNameMetricsRoute
   "/services/$name": typeof ShellServicesNameIndexRoute
@@ -297,7 +281,6 @@ export interface FileRoutesById {
   "/_shell/monitoring": typeof ShellMonitoringRoute
   "/_shell/notifications": typeof ShellNotificationsRoute
   "/_shell/overview": typeof ShellOverviewRoute
-  "/_shell/plugins": typeof ShellPluginsRoute
   "/_shell/services": typeof ShellServicesRouteWithChildren
   "/_shell/sites": typeof ShellSitesRouteWithChildren
   "/_shell/system": typeof ShellSystemRoute
@@ -317,7 +300,6 @@ export interface FileRoutesById {
   "/_shell/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
   "/_shell/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
   "/_shell/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
-  "/_shell/plugins_/$id/$": typeof ShellPluginsIdSplatRoute
   "/_shell/services/$name/logs": typeof ShellServicesNameLogsRoute
   "/_shell/services/$name/metrics": typeof ShellServicesNameMetricsRoute
   "/_shell/services/$name/": typeof ShellServicesNameIndexRoute
@@ -334,7 +316,6 @@ export interface FileRouteTypes {
     | "/monitoring"
     | "/notifications"
     | "/overview"
-    | "/plugins"
     | "/services"
     | "/sites"
     | "/system"
@@ -354,7 +335,6 @@ export interface FileRouteTypes {
     | "/audit/$layer/$seq"
     | "/identity/accounts/$account"
     | "/identity/roles/$role"
-    | "/plugins/$id/$"
     | "/services/$name/logs"
     | "/services/$name/metrics"
     | "/services/$name/"
@@ -369,7 +349,6 @@ export interface FileRouteTypes {
     | "/monitoring"
     | "/notifications"
     | "/overview"
-    | "/plugins"
     | "/services"
     | "/sites"
     | "/system"
@@ -388,7 +367,6 @@ export interface FileRouteTypes {
     | "/audit/$layer/$seq"
     | "/identity/accounts/$account"
     | "/identity/roles/$role"
-    | "/plugins/$id/$"
     | "/services/$name/logs"
     | "/services/$name/metrics"
     | "/services/$name"
@@ -404,7 +382,6 @@ export interface FileRouteTypes {
     | "/_shell/monitoring"
     | "/_shell/notifications"
     | "/_shell/overview"
-    | "/_shell/plugins"
     | "/_shell/services"
     | "/_shell/sites"
     | "/_shell/system"
@@ -424,7 +401,6 @@ export interface FileRouteTypes {
     | "/_shell/audit/$layer/$seq"
     | "/_shell/identity/accounts/$account"
     | "/_shell/identity/roles/$role"
-    | "/_shell/plugins_/$id/$"
     | "/_shell/services/$name/logs"
     | "/_shell/services/$name/metrics"
     | "/_shell/services/$name/"
@@ -494,13 +470,6 @@ declare module "@tanstack/react-router" {
       path: "/overview"
       fullPath: "/overview"
       preLoaderRoute: typeof ShellOverviewRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/plugins": {
-      id: "/_shell/plugins"
-      path: "/plugins"
-      fullPath: "/plugins"
-      preLoaderRoute: typeof ShellPluginsRouteImport
       parentRoute: typeof ShellRoute
     }
     "/_shell/services": {
@@ -635,13 +604,6 @@ declare module "@tanstack/react-router" {
       fullPath: "/identity/roles/$role"
       preLoaderRoute: typeof ShellIdentityRolesRoleRouteImport
       parentRoute: typeof ShellIdentityRolesRoute
-    }
-    "/_shell/plugins_/$id/$": {
-      id: "/_shell/plugins_/$id/$"
-      path: "/plugins/$id/$"
-      fullPath: "/plugins/$id/$"
-      preLoaderRoute: typeof ShellPluginsIdSplatRouteImport
-      parentRoute: typeof ShellRoute
     }
     "/_shell/services/$name/": {
       id: "/_shell/services/$name/"
@@ -793,7 +755,6 @@ interface ShellRouteChildren {
   ShellMonitoringRoute: typeof ShellMonitoringRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
   ShellOverviewRoute: typeof ShellOverviewRoute
-  ShellPluginsRoute: typeof ShellPluginsRoute
   ShellServicesRoute: typeof ShellServicesRouteWithChildren
   ShellSitesRoute: typeof ShellSitesRouteWithChildren
   ShellSystemRoute: typeof ShellSystemRoute
@@ -805,7 +766,6 @@ interface ShellRouteChildren {
   ShellIdentityIndexRoute: typeof ShellIdentityIndexRoute
   ShellRuntimesIndexRoute: typeof ShellRuntimesIndexRoute
   ShellSettingsIndexRoute: typeof ShellSettingsIndexRoute
-  ShellPluginsIdSplatRoute: typeof ShellPluginsIdSplatRoute
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
@@ -814,7 +774,6 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellMonitoringRoute: ShellMonitoringRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,
   ShellOverviewRoute: ShellOverviewRoute,
-  ShellPluginsRoute: ShellPluginsRoute,
   ShellServicesRoute: ShellServicesRouteWithChildren,
   ShellSitesRoute: ShellSitesRouteWithChildren,
   ShellSystemRoute: ShellSystemRoute,
@@ -826,7 +785,6 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellIdentityIndexRoute: ShellIdentityIndexRoute,
   ShellRuntimesIndexRoute: ShellRuntimesIndexRoute,
   ShellSettingsIndexRoute: ShellSettingsIndexRoute,
-  ShellPluginsIdSplatRoute: ShellPluginsIdSplatRoute,
 }
 
 const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)

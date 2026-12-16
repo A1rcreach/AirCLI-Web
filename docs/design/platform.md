@@ -21,7 +21,7 @@
 
 ## 3. 插件 iframe 边界与权限
 
-后端插件模块还不存在，本节是插件模块实现时的设计（后端部分见服务抽象计划 §5.6.4“插件权限与安全”，调研见 aircli-notes/research-plugin-permissions.md）。前端宿主侧（差异对话框、sandbox 与 CSP 生成、停用原因页）在第一阶段先做，数据经可注入的数据源接入，后端就绪后换成控制服务实现。插件能力采用开发者声明、安装者逐项授予的权限清单模型：是否接受风险由用户决定，不做一刀切的封禁；但没声明、没授予的能力一律没有。
+后端没有实现插件模块（`plugin.*` op），也不在当前计划里；本节是将来做插件时的设计（后端部分见服务抽象计划 §5.6.4“插件权限与安全”，调研见 aircli-notes/research-plugin-permissions.md），网页现在没有插件页和插件管理（决定 48）。插件能力采用开发者声明、安装者逐项授予的权限清单模型：是否接受风险由用户决定，不做一刀切的封禁；但没声明、没授予的能力一律没有。
 
 - 基线（任何插件都一样）：插件页面在主区内的 `<iframe sandbox="allow-scripts">` 中运行，永远不给 allow-same-origin 和 allow-top-navigation；插件拿不到主应用的 Cookie、存储和 DOM，也不能改顶层地址。插件资源由控制服务同源提供（`/plugin-assets/<id>/`）。插件包只含清单、静态文件和签名，安装不执行任何代码。
 - 可声明的权限（写在插件清单文件里）：
@@ -51,13 +51,11 @@
 - 主题与语言：宿主把当前 token 值（解析后的 CSS 变量）与 locale 通过 postMessage 推给插件，插件可以选择使用；宿主的 CSS 不注入 iframe。
 - 外框不变：插件不能改侧栏、顶栏、状态栏。
 
-实现位置（宿主侧）：`src/modules/plugins/`——model.ts（清单、权限项、权限记录、插件状态与停用原因）、permissions.ts（清单校验、差异、有效权限、sandbox 与 CSP 生成，纯函数）、source.ts（数据源接口 PluginSource）、control-source.ts（唯一实现：plugin.list、plugin.permission.grant / deny）、plugin-source-context.ts（由应用装配点注入）、testing.ts（测试替身）、global-allow.ts（读四个全局开关）、PluginPermissionDialog.tsx（安装与升级共用的差异对话框）、PluginFrame.tsx（按有效权限渲染 iframe，停用时只显示原因）、PluginsPage.tsx 与 search.ts（`/plugins?plugin=&tab=`）、PluginsRoutePage.tsx（两个插件路由的装配点）。iframe 的 csp 属性与控制服务在 `/plugin-assets/` 响应头里下发的 CSP 是同一份，前者是第二道约束。撤销、停用、卸载、回滚按钮和插件内 postMessage 协议（存储、导航、主题推送）等后端就绪后再做。
-
 ## 4. 构建与嵌入
 
 - `vite build` 输出 `dist/`，`base: "/"`；Go 侧 `embed` 后由控制服务静态托管。
 - 路由用浏览器 history（不用 hash）。控制服务网页只挂在站点根路径（网关站点路由 `/=console`），不存在任意前缀；URL 干净，深链可以直接写进 CLI 输出、通知正文和审计详情；`#` 留给页面内锚点；OIDC 登录回跳用普通路径。
--控制服务的回退规则：GET / HEAD、路径不在 `/api/`、`/assets/`、`/plugin-assets/` 之下、且 Accept 含 `text/html` 时，返回嵌入的 index.html（`Cache-Control: no-store`）；`/assets/*` 文件名带内容哈希，`Cache-Control: public, max-age=31536000, immutable`；其余未知路径一律 404。
+- 控制服务的回退规则：GET / HEAD、路径不在 `/api/`、`/assets/`、`/plugin-assets/` 之下、且 Accept 含 `text/html` 时，返回嵌入的 index.html（`Cache-Control: no-store`）；`/assets/*` 文件名带内容哈希，`Cache-Control: public, max-age=31536000, immutable`；其余未知路径一律 404。
 - 字体、图标、样式全部打包，没有任何外部请求，也不依赖系统字体。字体在二进制里合计约 10.5 MB，浏览器按 unicode-range 只下载用到的分片（见 brand.md 第 5 节）。
 - 拆包：路由插件的 autoCodeSplitting 打开，每个模块一个块，设计样张单独一块；主包体积由构建检查把关（现在约 485 KB，gzip 约 156 KB）。
 

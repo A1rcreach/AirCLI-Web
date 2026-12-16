@@ -5,11 +5,9 @@ import { createTestAppElement, createTestRouterElement } from "../routing/testin
 import type { SettingSource } from "../settings";
 import { createAccessStore, type FactSource } from "../access";
 import type { TemplateSource } from "../modules/identity/template";
-import type { PluginSource } from "../modules/plugins/source";
 import type { NotificationSource } from "../modules/notifications/source";
 import { createTestFactSource, verdict } from "../access/testing";
 import { createTestSettingSource } from "../settings/testing";
-import { createTestPluginSource } from "../modules/plugins/testing";
 import { createTestNotificationSource } from "../modules/notifications/testing";
 import type { SessionSource } from "../session";
 import { createTestSessionSource } from "../session/testing";
@@ -39,7 +37,6 @@ export interface TestSources {
   settingSource?: SettingSource;
   accessSource?: FactSource;
   templateSource?: TemplateSource;
-  pluginSource?: PluginSource;
   notificationSource?: NotificationSource;
   sessionSource?: SessionSource;
   auditSource?: AuditSource;
@@ -74,7 +71,6 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         access: createAccessStore(sources.accessSource ?? allowModules()),
         settings: sources.settingSource ?? createTestSettingSource(),
         template: sources.templateSource ?? NO_TEMPLATE_UPDATE,
-        plugins: sources.pluginSource ?? createTestPluginSource(),
         notifications: sources.notificationSource ?? createTestNotificationSource(),
         session: sources.sessionSource ?? createTestSessionSource(),
         audit: sources.auditSource ?? createTestAuditSource(),

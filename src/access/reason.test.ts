@@ -13,7 +13,7 @@ const i18n = {
 
 describe("原因文案", () => {
   it("拒绝原因的文本来自契约 messages 的 reason.<码>，中英文各自渲染", () => {
-    const codes: ReasonCode[] = ["internal-only", "admin-required", "out-of-scope", "service-info-unavailable", "policy-unavailable", "account-deleted", "no-role"];
+    const codes: ReasonCode[] = ["internal-only", "admin-required", "out-of-scope", "service-info-unavailable", "authz-unavailable", "account-deleted", "no-role"];
     for (const code of codes) {
       const zh = describeCause({ kind: "policy", code }, i18n);
       const en = renderBackendText("en", { key: "reason." + code });

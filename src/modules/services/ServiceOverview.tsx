@@ -89,7 +89,7 @@ export function ServiceOverview() {
               [t("services.spec.revision"), "#" + s.revision, { mono: true }],
               [t("services.changedAt"), s.changedAt > 0 ? <Time key="ch" ts={s.changedAt} now={now} seconds /> : null, { mono: true }],
               [t("services.spec.note"), s.note],
-              [t("services.spec.approvals"), detail.approvals.length ? <Chips key="ap" items={detail.approvals} /> : null],
+              [t("services.spec.grants"), detail.grants.length ? <Chips key="ap" items={detail.grants} /> : null],
               [t("services.spec.artifact"), detail.artifactDigest ? <HashText key="h" value={detail.artifactDigest} /> : null],
               [t("services.spec.installed"), s.installed ? (detail.stale ? <Badge key="st" tone="warning">{t("services.stale")}</Badge> : t("common.yes")) : t("common.no")],
             ]}

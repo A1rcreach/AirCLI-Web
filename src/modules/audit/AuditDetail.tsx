@@ -108,7 +108,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
       <section className="flex flex-col gap-2">
         {explain ? (
           <>
-            <ExplainCard need={{ op: record.op as OpName, ...(record.account ? { subject: record.account } : {}) }} />
+            <ExplainCard need={{ op: record.op as OpName, ...(record.account ? { account: record.account } : {}) }} />
             <p className="text-xs text-fg-tertiary">{t("audit.detail.explainNote")}</p>
           </>
         ) : (

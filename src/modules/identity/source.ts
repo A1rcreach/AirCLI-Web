@@ -1,4 +1,5 @@
 import type { ControlTransport, OpName } from "../../control";
+import type { ChannelCert, ChannelCertsResult } from "../../contract/contract";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
 export interface Account {
@@ -131,8 +132,6 @@ interface WireRole { name: string; builtin: boolean; note: string; version: numb
 interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; template_digest: string; created_by: string; created_at: number }
 interface WireClient { id: string; sign_alg: string; public: boolean; redirect_uris?: string[] | null; account?: string; note?: string; created_by: string; created_at: number }
 interface WireKey { id: string; alg: string; current: boolean; created_at: number; retire_at?: number }
-/** cert.remote_cli.list 的记录就是内部通道 CA 的 LinkCert，link 为 remote/<名字> */
-interface WireRemote { link: string; generation: number; serial: string; not_after: number; revoked_at?: number; fingerprint: string; certificate: string }
 
 const REMOTE_PREFIX = "remote/";
 
@@ -142,7 +141,8 @@ const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note:
 const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });
 const toClient = (c: WireClient): OidcClient => ({ id: c.id, signAlg: c.sign_alg, public: c.public, redirectUris: c.redirect_uris ?? [], account: c.account ?? "", note: c.note ?? "", createdBy: c.created_by, createdAt: c.created_at });
 const toKey = (k: WireKey): OidcKey => ({ id: k.id, alg: k.alg, current: k.current, createdAt: k.created_at, retireAt: k.retire_at ?? 0 });
-const toRemote = (c: WireRemote): RemoteCert => ({ name: c.link.startsWith(REMOTE_PREFIX) ? c.link.slice(REMOTE_PREFIX.length) : c.link, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
+/** cert.remote_cli.list 的记录是内部通道 CA 签发的 ChannelCert，channel 为 remote/<名字> */
+const toRemote = (c: ChannelCert): RemoteCert => ({ name: c.channel.startsWith(REMOTE_PREFIX) ? c.channel.slice(REMOTE_PREFIX.length) : c.channel, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
 export function createControlIdentitySource(transport: ControlTransport): IdentitySource {
   const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
@@ -168,7 +168,7 @@ export function createControlIdentitySource(transport: ControlTransport): Identi
     deleteClient: (id) => write("identity.oidc.client.delete", { name: id }),
     keys: async (signal) => ((await read<WireKey[] | null>("identity.oidc.key.list", {}, signal)) ?? []).map(toKey),
     rotateKey: (alg) => write("identity.oidc.key.rotate", { alg }),
-    remoteCerts: async (signal) => ((await read<{ certs: WireRemote[] | null }>("cert.remote_cli.list", {}, signal)).certs ?? []).map(toRemote),
+    remoteCerts: async (signal) => ((await read<ChannelCertsResult>("cert.remote_cli.list", {}, signal)).certs ?? []).map(toRemote),
     revokeRemote: (name, reason) => write("cert.remote_cli.revoke", { name, reason }),
   };
 }

@@ -147,7 +147,7 @@ export function runtimeStatus(state: string, p: Partial<RuntimeStatus> = {}): Ru
  * 后端把它折进 ServiceInfo.capabilities：所有生命周期操作不可用，原因就是这句；读操作照运行时的。
  */
 export function lifecycleRefusal(s: Pick<Service, "name" | "origin" | "installed">): string {
-  if (s.origin === "registered") return "service " + s.name + " is registered; airctl never changes it";
+  if (s.origin === "registered") return "service " + s.name + " is registered; AirCreach never changes it";
   if (s.origin === "managed" && !s.installed) return "service " + s.name + " is not installed";
   return "";
 }
@@ -159,7 +159,7 @@ const EXT_REPLACES = ["remove", "purge", "recreate"];
 /** 把记录的来源折进运行时的能力表，和后端 capabilities() 一样：生命周期与扩展写按来源排除，读保留；受管容器的换掉对象的扩展用 install/uninstall */
 export function foldOrigin(s: Pick<Service, "name" | "origin" | "installed" | "runtime">, caps: Capabilities): Capabilities {
   const why = lifecycleRefusal(s);
-  const managed = "service " + s.name + " is managed by airctl: service uninstall removes its container, service install creates it";
+  const managed = "service " + s.name + " is managed by AirCreach: service uninstall removes its container, service install creates it";
   const ext = Object.fromEntries(
     Object.entries(caps.ext).map(([name, sup]) => {
       const read = EXT_READS.includes(name);
@@ -184,7 +184,7 @@ export function service(p: Partial<Service> = {}): Service {
 
 export function serviceDetail(info: Service, p: Partial<ServiceDetail> = {}): ServiceDetail {
   return {
-    info, description: info.name + " service", monitor: { paths: [], ports: [...info.ports], externalDeps: [] }, plain: true, approvals: [], artifactDigest: "9f".repeat(32), stale: false,
+    info, description: info.name + " service", monitor: { paths: [], ports: [...info.ports], externalDeps: [] }, plain: true, grants: [], artifactDigest: "9f".repeat(32), stale: false,
     expected: { installedDigest: "9f".repeat(32), execStart: info.systemd?.execStart ?? [], uid: 1001, gid: 1001 }, ...p,
   };
 }
@@ -340,7 +340,7 @@ export function createTestServicesSource(init: { services?: Service[]; details?:
     },
     async previewAdopt(r: AdoptRequest) {
       const observed = self.candidatesNow.find((c) => c.source === "workload" && refName(c.ref) === refName(r.ref))?.observed;
-      if (r.source === "workload" && observed) throw new ControlError(422, "workload " + refName(r.ref) + " is kept converged by " + observed + ": it can only be registered, not adopted", "AIR-SAFETY-CHECK", "req-adopt-1", null);
+      if (r.source === "workload" && observed) throw new ControlError(422, "workload " + refName(r.ref) + " is managed by " + observed + ": register it (observed) instead of adopting it", "AIR-SAFETY-CHECK", "req-adopt-1", null);
       self.calls.push("preview " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + (r.source === "unit" ? "" : " (" + r.kind + ")") + (r.env.length ? " env " + r.env.join(",") : ""));
       return answer(r, digest(r), "");
     },

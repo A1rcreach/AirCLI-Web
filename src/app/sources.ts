@@ -2,8 +2,6 @@ import { createContractGuard, createControlEventStream, createControlTransport, 
 import { createAccessStore, createControlFactSource, type AccessStore } from "../access";
 import { createControlSettingSource, type SettingSource } from "../settings";
 import { createControlTemplateSource, type TemplateSource } from "../modules/identity/template";
-import { createControlPluginSource } from "../modules/plugins/control-source";
-import type { PluginSource } from "../modules/plugins/source";
 import { createControlAuditSource, type AuditSource } from "../modules/audit/source";
 import { createControlCertSource, type CertSource } from "../modules/certificates/source";
 import { createControlIdentitySource, type IdentitySource } from "../modules/identity/source";
@@ -24,7 +22,6 @@ export interface AppSources {
   access: AccessStore;
   settings: SettingSource;
   template: TemplateSource;
-  plugins: PluginSource;
   notifications: NotificationSource;
   session: SessionSource;
   audit: AuditSource;
@@ -49,7 +46,6 @@ export function createControlSources(): AppSources {
     access,
     settings: createControlSettingSource(transport),
     template: createControlTemplateSource(transport),
-    plugins: createControlPluginSource(transport),
     notifications: createControlNotificationSource(transport),
     session: createControlSessionSource(transport),
     audit: createControlAuditSource(transport),

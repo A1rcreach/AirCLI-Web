@@ -334,7 +334,7 @@ for (const theme of ["dark", "light", "glass"]) {
       await page.getByRole("button", { name: "下一步" }).click();
       await page.getByRole("textbox", { name: "服务名" }).waitFor();
       await page.getByRole("button", { name: "预览" }).click();
-      await page.getByText(/kept converged by argocd/).waitFor();
+      await page.getByText(/managed by argocd: register it/).waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: outDir + "/services-adopt-workload-gitops-light.png" });
     }

@@ -38,7 +38,9 @@ describe("通知入口与收件箱共用一份状态", () => {
   it("不认识的主题大类显示主题原文", async () => {
     const n = notification(8, { topic: "replay", title: { key: "notify.cert.expiring.title", args: { name: "api", not_after: "2026-12-20T00:00:00Z" } } });
     await renderWithProviders(<NotificationsPage />, { accessSource: createTestFactSource({ ops }), notificationSource: createTestNotificationSource([n]) });
-    expect(await screen.findByText("证书 api 将于 2026-12-20T00:00:00Z 过期")).toBeInTheDocument();
+    // 到期时间按用户的时间偏好显示（不是后端的 RFC3339 原文）
+    expect(await screen.findByText(renderBackendText("zh-CN", n.title))).toBeInTheDocument();
+    expect(screen.queryByText(/2026-12-20T00:00:00Z/)).toBeNull();
     expect(screen.getByText("replay")).toBeInTheDocument();
   });
 

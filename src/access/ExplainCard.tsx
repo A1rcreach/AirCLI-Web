@@ -12,15 +12,15 @@ export function ExplainCard({ need, className }: { need: ExplainNeed; className?
   const { t } = i18n;
   const store = useAccessStore();
   const [result, setResult] = useState<Explanation | "failed" | null>(null);
-  const { op, resource, subject } = need;
+  const { op, resource, account } = need;
   useEffect(() => {
     let alive = true;
-    store.explain({ op, ...(resource === undefined ? {} : { resource }), ...(subject === undefined ? {} : { subject }) }).then(
+    store.explain({ op, ...(resource === undefined ? {} : { resource }), ...(account === undefined ? {} : { account }) }).then(
       (e) => alive && setResult(e),
       () => alive && setResult("failed"),
     );
     return () => void (alive = false);
-  }, [store, op, resource, subject]);
+  }, [store, op, resource, account]);
   return (
     <section aria-label={t("access.explain.title")} aria-busy={result === null} className={clsx("rounded-md border border-line-subtle bg-inset p-3 text-sm", className)}>
       <p className="type-overline mb-2">{t("access.explain.title")}</p>
@@ -60,10 +60,10 @@ export function ExplainCard({ need, className }: { need: ExplainNeed; className?
               </dd>
             </>
           ) : null}
-          {subject ? (
+          {account ? (
             <>
-              <dt className="text-fg-tertiary">{t("access.explain.subject")}</dt>
-              <dd className="font-mono text-xs text-fg-secondary">{subject}</dd>
+              <dt className="text-fg-tertiary">{t("access.explain.account")}</dt>
+              <dd className="font-mono text-xs text-fg-secondary">{account}</dd>
             </>
           ) : null}
           <dt className="text-fg-tertiary">op</dt>

@@ -1,4 +1,8 @@
 import type { ControlTransport } from "../../control";
+import type { CertChannelRevokeParams, CertChannelRevokeResult, ChannelCertsResult, ChannelCert as WireChannelCert } from "../../contract/contract";
+
+/** 控制服务连主机代理的内部通道名（cert.channel.revoke 的 channel） */
+const CONTROL_CHANNEL = "ctl";
 
 /** 站点证书的公开记录（cert.list / cert.show；私钥只在主机代理） */
 export interface SiteCert {
@@ -31,9 +35,7 @@ export interface ChannelCert {
   certificate: string;
 }
 
-export interface WireChannelCert { link: string; generation: number; serial: string; not_after: number; revoked_at?: number; fingerprint: string; certificate: string }
-
-export const toChannelCert = (c: WireChannelCert): ChannelCert => ({ channel: c.link, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
+export const toChannelCert = (c: WireChannelCert): ChannelCert => ({ channel: c.channel, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
 export interface CertSource {
   list(signal?: AbortSignal): Promise<readonly SiteCert[]>;
@@ -69,11 +71,11 @@ export function createControlCertSource(transport: ControlTransport): CertSource
       await transport.call("cert.delete", { name });
     },
     async listChannelCerts(signal) {
-      const { result } = await transport.call<{ certs: WireChannelCert[] | null }>("cert.channel.list", {}, { signal });
+      const { result } = await transport.call<ChannelCertsResult>("cert.channel.list", {}, { signal });
       return (result.certs ?? []).map(toChannelCert);
     },
     async revokeChannelCert(serial, reason) {
-      const { result } = await transport.call<{ op_id: string; revoked: WireChannelCert; current: WireChannelCert }>("cert.channel.revoke", { link: "ctl", serial, reason });
+      const { result } = await transport.call<CertChannelRevokeResult>("cert.channel.revoke", { channel: CONTROL_CHANNEL, serial, reason } satisfies CertChannelRevokeParams);
       return { revoked: toChannelCert(result.revoked), current: toChannelCert(result.current) };
     },
   };

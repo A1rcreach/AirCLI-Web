@@ -450,7 +450,7 @@ describe("服务页", () => {
     expect(ext.length).toBeGreaterThan(0);
     for (const b of [...buttons, ...ext]) {
       expect(b.getAttribute("aria-disabled")).toBe("true");
-      expect(document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent).toContain("service minio is registered; airctl never changes it");
+      expect(document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent).toContain("service minio is registered; AirCreach never changes it");
     }
     expect(screen.getByRole("link", { name: "进程" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "日志" })).toBeTruthy();
@@ -813,7 +813,7 @@ describe("Kubernetes 工作负载", () => {
     expect(((await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement).value).toBe("gitops-app");
     expect(within(dialog).getByText(/只能登记、不能收养/)).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
-    expect(await within(dialog).findByText(/kept converged by argocd: it can only be registered/)).toBeTruthy();
+    expect(await within(dialog).findByText(/managed by argocd: register it \(observed\) instead of adopting it/)).toBeTruthy();
     const refusal = within(dialog).getByRole("alert");
     expect(refusal.textContent).toContain("没有通过安全检查");
     expect(refusal.textContent).toContain("请求 ID req-adopt-1");

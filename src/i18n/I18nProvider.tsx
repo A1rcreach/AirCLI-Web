@@ -18,16 +18,16 @@ export function I18nProvider({ children, forced }: { children: ReactNode; forced
     document.documentElement.lang = locale;
   }, [locale]);
 
-  const value = useMemo(
-    () => ({
+  const value = useMemo(() => {
+    const format = createFormatter(locale, { zone, style, relative } satisfies TimePrefs);
+    return {
       locale,
-      format: createFormatter(locale, { zone, style, relative } satisfies TimePrefs),
+      format,
       setLocale: (next: Locale) => void setSetting("ui.locale", next).catch(() => undefined),
       t: (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(locale, key, vars),
       tOr: (key: string, fallback: string, vars?: Record<string, string | number>) => (hasMessage(locale, key) ? translate(locale, key, vars) : fallback),
-      text: (text: BackendText) => renderBackendText(locale, text),
-    }),
-    [locale, zone, style, relative, setSetting],
-  );
+      text: (text: BackendText) => renderBackendText(locale, text, format),
+    };
+  }, [locale, zone, style, relative, setSetting]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

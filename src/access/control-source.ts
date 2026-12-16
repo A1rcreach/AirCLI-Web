@@ -1,5 +1,5 @@
 import type { ConfirmTier, ControlTransport } from "../control";
-import type { BackendText } from "../i18n/backend-text";
+import type { AccessExplainResult, CapabilitiesResult } from "../contract/contract";
 import { isReasonCode, type Explanation, type ExplainNeed, type FactSource, type Need, type Snapshot, type Verdict } from "./model";
 
 interface WireVerdict { allow: boolean; reason_code?: string; effect: "read" | "write" | "self_service"; confirm: ConfirmTier }
@@ -10,11 +10,11 @@ const toVerdict = (w: WireVerdict): Verdict => ({ allow: w.allow, reasonCode: !w
 export function createControlFactSource(transport: ControlTransport): FactSource {
   return {
     async snapshot(): Promise<Snapshot> {
-      const { result } = await transport.call<{ authz_revision: number; subject: { account: string; roles: string[] }; web_read_only: boolean; ops: Record<string, WireVerdict> }>("access.capabilities");
+      const { result } = await transport.call<Omit<CapabilitiesResult, "ops"> & { ops: Record<string, WireVerdict> }>("access.capabilities");
       return {
         revision: result.authz_revision,
-        account: result.subject.account,
-        roles: result.subject.roles,
+        account: result.caller.account,
+        roles: result.caller.roles,
         webReadOnly: result.web_read_only,
         ops: new Map(Object.entries(result.ops).map(([op, v]) => [op, toVerdict(v)])),
       };
@@ -24,8 +24,7 @@ export function createControlFactSource(transport: ControlTransport): FactSource
       return { revision: result.authz_revision, verdicts: result.results.map(toVerdict) };
     },
     async explain(need: ExplainNeed): Promise<Explanation> {
-      // 契约：AccessExplainResult {subject, op, resource, decision: AccessDecision, trace: Text[]}
-      const { result } = await transport.call<{ decision: { allow: boolean; rule: string; reason_code: string; detail: string; roles?: string[] | null }; trace?: BackendText[] | null }>("access.explain", { subject: need.subject ?? "", op: need.op, resource: need.resource ?? "" });
+      const { result } = await transport.call<AccessExplainResult>("access.explain", { account: need.account ?? "", op: need.op, resource: need.resource ?? "" });
       const d = result.decision;
       return { allow: d.allow, rule: d.rule, reasonCode: d.reason_code, detail: d.detail, roles: d.roles ?? [], trace: result.trace ?? [] };
     },

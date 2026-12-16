@@ -76,7 +76,7 @@ describe("控制服务的传输与事实来源", () => {
     const calls: [string, RequestInit][] = [];
     const fetchImpl = (async (url: string, init: RequestInit) => {
       calls.push([url, init]);
-      return new Response(JSON.stringify({ result: { authz_revision: 7, subject: { account: "zhu", roles: ["member"] }, web_read_only: true, ops: { "service.list": { allow: true, effect: "read", confirm: "none" } } }, authz_revision: 7 }), { status: 200 });
+      return new Response(JSON.stringify({ result: { authz_revision: 7, caller: { account: "zhu", roles: ["member"] }, web_read_only: true, ops: { "service.list": { allow: true, effect: "read", confirm: "none" } } }, authz_revision: 7 }), { status: 200 });
     }) as unknown as typeof fetch;
     const transport = createControlTransport({ fetchImpl, confirmTier: (op) => (op === "service.restart" ? "critical" : "none") });
     const seen: (number | null)[] = [];

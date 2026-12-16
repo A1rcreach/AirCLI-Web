@@ -4,7 +4,6 @@ import { overviewModule } from "./overview/manifest";
 import { servicesModule } from "./services/manifest";
 import { sitesModule } from "./sites/manifest";
 import { runtimesModule } from "./runtimes/manifest";
-import { pluginsModule } from "./plugins/manifest";
 import { settingsModule } from "./settings/manifest";
 import { interfaceSettingHints } from "./settings/settings";
 import { pluginSettingHints } from "./plugins/settings";
@@ -33,7 +32,6 @@ export const MODULES: readonly ModuleManifest[] = [
   notificationsModule,
   monitoringModule,
   runtimesModule,
-  pluginsModule,
   settingsModule,
   systemModule,
   // 设计样张只在开发模式出现；生产构建里这一支与样张清单一起被摇掉
