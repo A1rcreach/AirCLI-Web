@@ -68,6 +68,37 @@ describe("服务的控制服务实现", () => {
       },
     });
   });
+  it("service.update 带回完整 spec 与 revision，只附带 monitor；冲突时抛 AIR-CONFLICT", async () => {
+    const spec = { name: "api", kind: "agents", description: "demo", runtime: { kind: "systemd", systemd: { run: { user: "app", group: "app" }, exec: { argv: ["./run.sh"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "airctl-api.service", restart: "on-failure", restart_sec: 5, hardening: "", read_write_paths: [] }, credentials: [] } }, listen_ports: [8080], desired: { state: "running", policy: "auto" }, depends_on: [] };
+    const monitor = { enabled: true, paths: ["html"], external_deps: [], history: { enabled: true, interval: "30s", raw_retention: "7d" } };
+    const show = {
+      info: { name: "api", kind: "agents", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-api.service" } }, installed: true, revision: 3, changed_at: 1_000, run_as: "app", privileged: false, phase: "running", ports: [8080], depends_on: [] },
+      spec,
+      monitor: { enabled: false, paths: [], external_deps: [], history: { enabled: false } },
+      plain: true, grants: [], stale: false,
+      expected: { uid: 1000, gid: 1000 },
+    };
+    const { transport, calls } = transportWith((op, body) => {
+      if (op === "service.show") return { result: show };
+      if (op === "service.update") {
+        if (body.revision !== 3) return { status: 409, error: { code: "AIR-CONFLICT", message: "service api is at revision 3, not " + body.revision, request_id: "r-u" } };
+        return { result: { op_id: "u1", message: "updated" } };
+      }
+      return { result: {} };
+    }, { "service.update": "standard" });
+    const source = createControlServicesSource(transport, NO_CHANNEL);
+    const detail = await source.show("api");
+    expect(detail.spec).toEqual(spec);
+    expect(detail.info.revision).toBe(3);
+    await source.update({ spec: detail.spec, monitor, revision: detail.info.revision });
+    expect(calls.find((c) => c.op === "service.update")).toMatchObject({
+      op: "service.update",
+      confirm: "standard:service.update",
+      body: { spec, monitor, revision: 3 },
+    });
+    await expect(source.update({ spec: detail.spec, monitor, revision: 2 })).rejects.toMatchObject({ code: "AIR-CONFLICT", status: 409 });
+  });
+
   it("扩展：写是 service.ext.<运行时>.<名字>，只带服务名和填了的参数，带确认头；面板按声明读它的扩展读，表格与日志各整理成自己的形状", async () => {
     const { transport, calls } = transportWith((op) => (op === "service.ext.docker.top" ? { result: { titles: ["PID", "CMD"], processes: [["1", "/run.sh"]] } } : op === "service.ext.docker.logs.export" ? { result: { text: "a\nb", cut: true } } : { result: { op_id: "o", message: "ok" } }), { "service.ext.docker.kill": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);

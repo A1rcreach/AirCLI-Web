@@ -1,6 +1,6 @@
 import type { ControlTransport, OpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
-import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
+import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
 import { panelOf, pickOptions, type ExtArgs, type ParamFrom } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
 
@@ -188,6 +188,8 @@ export interface Service {
 export interface ServiceDetail {
   info: Service;
   description: string;
+  /** service.show 的完整契约；service.update 必须原样带回，只改 monitor */
+  spec: ServiceSpec;
   monitor: {
     enabled: boolean | null;
     paths: readonly string[];
@@ -363,6 +365,8 @@ export interface ServicesSource {
   adopt(req: AdoptRequest, preview: string): Promise<AdoptResult>;
   /** 新建一个托管服务的契约（service.create）：网页表单（systemdSpec）与内置模板（换上名字的模板契约）都走这一个 */
   create(spec: ServiceCreateParams): Promise<void>;
+  /** 更新契约（service.update）：必须带当前完整 spec 与 revision；只改 monitor 时其余字段原样回传 */
+  update(params: ServiceUpdateParams): Promise<void>;
   /** 内置模板（service.template.list）：受管容器的完整契约，填名字后交给 create */
   templates(signal?: AbortSignal): Promise<readonly ServiceTemplate[]>;
   /** compose 项目文件的版本历史（service.compose.history，新到旧） */
@@ -477,6 +481,41 @@ export const systemdSpec = (r: CreateRequest): ServiceCreateParams => ({
 /** 一条 session.input 的原始字节上限（契约：≤32 KiB） */
 const INPUT_CHUNK = 32 * 1024;
 
+const toSpec = (s: WireSpec): ServiceSpec => ({
+  name: s.name,
+  kind: s.kind,
+  description: s.description,
+  runtime: s.runtime as ServiceSpec["runtime"],
+  listen_ports: s.listen_ports ?? [],
+  desired: { state: s.desired.state, policy: s.desired.policy, ...(s.desired.enabled !== undefined ? { enabled: s.desired.enabled } : {}) },
+  depends_on: s.depends_on ?? [],
+});
+const toMonitor = (m: WireMonitor): ServiceDetail["monitor"] => ({
+  enabled: m.enabled ?? null,
+  paths: m.paths ?? [],
+  externalDeps: m.external_deps ?? [],
+  history: {
+    enabled: m.history.enabled,
+    interval: m.history.interval ?? "",
+    rawRetention: m.history.raw_retention ?? "",
+    aggregate: m.history.aggregate ?? "",
+    aggRetention: m.history.agg_retention ?? "",
+  },
+});
+/** 概况编辑用的监视配置 → 契约线格式 */
+export const toWireMonitor = (m: ServiceDetail["monitor"]): ServiceMonitorConfig => ({
+  ...(m.enabled !== null ? { enabled: m.enabled } : {}),
+  paths: [...m.paths],
+  external_deps: [...m.externalDeps],
+  history: {
+    enabled: m.history.enabled,
+    ...(m.history.interval ? { interval: m.history.interval } : {}),
+    ...(m.history.rawRetention ? { raw_retention: m.history.rawRetention } : {}),
+    ...(m.history.aggregate ? { aggregate: m.history.aggregate } : {}),
+    ...(m.history.aggRetention ? { agg_retention: m.history.aggRetention } : {}),
+  },
+});
+
 export function createControlServicesSource(transport: ControlTransport, channel: SessionChannel): ServicesSource {
   const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
   const adopt = async (req: AdoptRequest, dryRun: boolean, preview: string) =>
@@ -487,18 +526,8 @@ export function createControlServicesSource(transport: ControlTransport, channel
       const r = await read<WireShow>("service.show", { name }, signal);
       return {
         info: toService(r.info), description: r.spec.description,
-        monitor: {
-          enabled: r.monitor.enabled ?? null,
-          paths: r.monitor.paths ?? [],
-          externalDeps: r.monitor.external_deps ?? [],
-          history: {
-            enabled: r.monitor.history.enabled,
-            interval: r.monitor.history.interval ?? "",
-            rawRetention: r.monitor.history.raw_retention ?? "",
-            aggregate: r.monitor.history.aggregate ?? "",
-            aggRetention: r.monitor.history.agg_retention ?? "",
-          },
-        },
+        spec: toSpec(r.spec),
+        monitor: toMonitor(r.monitor),
         plain: r.plain, grants: r.grants ?? [], artifactDigest: r.artifact_digest ?? "", stale: r.stale,
         expected: { installedDigest: r.expected.installed_digest ?? "", execStart: r.expected.exec_start ?? [], uid: r.expected.uid, gid: r.expected.gid },
       };
@@ -509,6 +538,7 @@ export function createControlServicesSource(transport: ControlTransport, channel
     },
     stats: async (name, signal) => toSample(await read<WireSample>("service.stats", { name }, signal)),
     create: async (spec) => void (await transport.call("service.create", spec)),
+    update: async (params) => void (await transport.call("service.update", params)),
     templates: async (signal) => (await read<ServiceTemplateListResult>("service.template.list", {}, signal)).templates ?? [],
     composeHistory: async (name, signal) => (await read<{ versions: ComposeVersionInfo[] | null }>("service.compose.history", { name }, signal)).versions ?? [],
     composeShow: (name, version, signal) => read<ComposeVersionResult>("service.compose.show", { name, version }, signal),

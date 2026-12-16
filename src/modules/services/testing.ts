@@ -4,7 +4,7 @@ import { refName } from "./model";
 import type { PanelData } from "./source";
 import { pickOptions, type ParamFrom } from "./ext";
 import type { OpName } from "../../control";
-import type { BackupArchive, ComposeSetParams, ComposeVersionResult, ExecParams, ServiceCreateParams, ServiceTemplate } from "../../contract/contract";
+import type { BackupArchive, ComposeSetParams, ComposeVersionResult, ExecParams, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceTemplate } from "../../contract/contract";
 
 /** 内置模板（与后端 control/domain/service/templates.go 同样的三份数据）：nginx 对外 8080，其余只绑 127.0.0.1；数据放服务目录下的 bind 挂载 */
 const tplSpec = (name: string, description: string, image: string, listenPorts: number[], docker: { ports: { container: number; host: number; proto: string; host_ip?: string }[]; mounts: { type: string; source: string; target: string; read_only?: boolean }[]; command?: string[] }): ServiceTemplate => ({
@@ -233,9 +233,21 @@ export function service(p: Partial<Service> = {}): Service {
   return { ...s, capabilities: s.capabilities && foldOrigin(s, s.capabilities) };
 }
 
+/** 测试用的最小契约：只够 service.update 带回 */
+export function serviceSpec(name: string, p: Partial<ServiceSpec> = {}): ServiceSpec {
+  return {
+    name,
+    kind: p.kind ?? "app",
+    description: p.description ?? name + " service",
+    runtime: p.runtime ?? { kind: "systemd", systemd: { run: { user: "app", group: "app" }, exec: { argv: ["/bin/true"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "airctl-" + name + ".service", restart: "on-failure", restart_sec: 5, hardening: "", read_write_paths: [] }, credentials: [] } },
+    listen_ports: p.listen_ports ?? [],
+    desired: p.desired ?? { state: "running", policy: "auto" },
+    depends_on: p.depends_on ?? [],
+  };
+}
 export function serviceDetail(info: Service, p: Partial<ServiceDetail> = {}): ServiceDetail {
   return {
-    info, description: info.name + " service", monitor: { enabled: null, paths: [], externalDeps: [], history: { enabled: false, interval: "", rawRetention: "", aggregate: "", aggRetention: "" } }, plain: true, grants: [], artifactDigest: "9f".repeat(32), stale: false,
+    info, description: info.name + " service", spec: serviceSpec(info.name, { kind: info.kind, listen_ports: [...info.ports] }), monitor: { enabled: null, paths: [], externalDeps: [], history: { enabled: false, interval: "", rawRetention: "", aggregate: "", aggRetention: "" } }, plain: true, grants: [], artifactDigest: "9f".repeat(32), stale: false,
     expected: { installedDigest: "9f".repeat(32), execStart: info.systemd?.execStart ?? [], uid: 1001, gid: 1001 }, ...p,
   };
 }
@@ -344,6 +356,7 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
     candidatesNow: [...(init.candidates ?? [])],
     calls: [] as string[],
     logQueries: [] as string[],
+    lastUpdate: null as ServiceUpdateParams | null,
     async list() {
       return self.data;
     },
@@ -425,6 +438,16 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
       self.calls.push("create " + r.name + " (" + r.kind + ") " + what + (r.description ? " " + r.description : ""));
       if (self.data.some((s) => s.name === r.name)) throw new Error("service " + r.name + " already exists; use service update to change its contract");
       self.data = [...self.data, service({ name: r.name, kind: r.kind, runtime: r.runtime.kind, installed: false, phase: "absent", reason: "", systemd: null, capabilities: null, ports: [...r.listen_ports], changedAt: Math.floor(Date.now() / 1000) })];
+    },
+    async update(p: ServiceUpdateParams) {
+      const s = find(p.spec.name);
+      self.calls.push("update " + p.spec.name + " rev " + p.revision + (p.monitor ? " monitor" : ""));
+      if (p.revision !== 0 && p.revision !== s.revision) {
+        throw new ControlError(409, "service " + p.spec.name + " is at revision " + s.revision + ", not " + p.revision, "AIR-CONFLICT", "req-update-1", null);
+      }
+      // 替身只推进 revision，并记住最近一次完整参数供断言
+      self.lastUpdate = p;
+      self.data = self.data.map((x) => (x.name === s.name ? { ...x, revision: x.revision + 1, changedAt: Math.floor(Date.now() / 1000) } : x));
     },
     async templates() {
       return TEMPLATES;

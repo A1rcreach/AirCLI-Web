@@ -15,6 +15,7 @@ import { useBytes, useOriginLabel } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, bootEnabled, cpuPercent, dockerPort, dockerStarted } from "./model";
 import type { DockerNative, KubeNative } from "./source";
 import { useServiceDetail } from "./service-detail-context";
+import { MonitorConfigPanel } from "./MonitorConfigPanel";
 
 const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
 
@@ -95,16 +96,7 @@ export function ServiceOverview() {
             ]}
           />
         </Panel>
-        <Panel title={t("services.overview.monitor")}>
-          <Fields
-            items={[
-              [t("services.overview.monitorEnabled"), detail.monitor.enabled === null ? "—" : detail.monitor.enabled ? t("common.yes") : t("common.no")],
-              [t("services.overview.monitorPaths"), detail.monitor.paths.length ? <Chips key="mp" items={[...detail.monitor.paths]} /> : null, { mono: true }],
-              [t("services.overview.externalDeps"), detail.monitor.externalDeps.length ? <Chips key="ed" items={[...detail.monitor.externalDeps]} /> : null, { mono: true }],
-              [t("services.overview.history"), detail.monitor.history.enabled ? t("services.overview.historyOn") : t("services.overview.historyOff")],
-            ]}
-          />
-        </Panel>
+        <MonitorConfigPanel />
         {sd ? (
           <Panel title={t("services.overview.unit")} className="wide:col-span-2">
             <Fields
