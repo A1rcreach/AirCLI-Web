@@ -1641,5 +1641,7 @@ export const zhCN = {
   "nodes.enroll.done": "已加入 Hub",
   "nodes.enroll.incomplete": "请填写地址、CA 指纹、令牌与名称",
   "nodes.enroll.already": "本机已登记",
-  "nodes.enroll.alreadyHint": "若要改挂其他 Hub，需先在本机离开当前 Hub，再重新登记。",
+  "nodes.enroll.alreadyHint": "若要改挂其他 Hub，需先在本机退出当前登记，再重新登记。",
+  "nodes.enroll.hubOn": "本机正在作为 Hub 运行",
+  "nodes.enroll.hubOnHint": "要加入别的 Hub，需先在名录页关闭本机 Hub。一台机器不能同时既当 Hub，又登记到别的 Hub。",
 } as const;

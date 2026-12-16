@@ -1644,5 +1644,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "nodes.enroll.done": "Joined hub",
   "nodes.enroll.incomplete": "Fill endpoint, CA fingerprint, token, and name",
   "nodes.enroll.already": "Already enrolled",
-  "nodes.enroll.alreadyHint": "To switch hubs, leave the current hub on this machine first, then enroll again.",
+  "nodes.enroll.alreadyHint": "To switch hubs, remove this machine from the current hub directory first, then enroll again.",
+  "nodes.enroll.hubOn": "This machine is running as a hub",
+  "nodes.enroll.hubOnHint": "To join another hub, disable the local hub on the directory page first. A machine cannot be a hub and enrolled elsewhere at the same time.",
 } as const;

@@ -9,6 +9,17 @@ import { useRunAction } from "../../components/composite/run-action";
 import { useResource } from "../../primitive/async";
 import { NodesScaffold } from "./NodesScaffold";
 import { useNodesSource } from "./nodes-source-context";
+import type { HubStatus } from "./source";
+
+/** 本机登记到别的 Hub（Hub 未启用，但有节点编号与 Hub 地址）。启用 Hub 后本机也会有 node_id，不能据此当成已登记。 */
+export function isEnrolledElsewhere(s: HubStatus): boolean {
+  return s.mode !== "on" && Boolean(s.nodeId) && Boolean(s.hubEndpoint);
+}
+
+/** 本机正在作为 Hub 运行。 */
+export function isLocalHub(s: HubStatus): boolean {
+  return s.mode === "on";
+}
 
 /** /nodes/enroll：本机加入 Hub（ca_fingerprint 必填）。 */
 export function EnrollPage() {
@@ -42,44 +53,67 @@ export function EnrollPage() {
   return (
     <NodesScaffold section="enroll">
       <ResourceView resource={hub}>
-        {(s) => (
-          <div className="flex flex-col gap-5">
-            {s.nodeId && s.hubEndpoint ? (
-              <Card as="section">
-                <CardHeader title={t("nodes.enroll.already")} />
-                <CardBody>
-                  <Fields
-                    items={[
-                      [t("nodes.hub.nodeId"), s.nodeId, { mono: true }],
-                      [t("nodes.hub.endpoint"), s.hubEndpoint, { mono: true }],
-                      [t("nodes.hub.caFingerprint"), s.caFingerprint || "—", { mono: true }],
-                    ]}
-                  />
-                  <p className="mt-3 text-sm text-fg-secondary">{t("nodes.enroll.alreadyHint")}</p>
-                </CardBody>
-              </Card>
-            ) : null}
-            <Card as="section">
-              <CardHeader title={t("nodes.enroll.title")} />
-              <CardBody className="flex flex-col gap-3">
-                <p className="text-sm text-fg-secondary">{t("nodes.enroll.desc")}</p>
-                <TextField label={t("nodes.enroll.hubEndpoint")} mono value={endpoint} onChange={(e) => setEndpoint(e.target.value)} description={t("nodes.enroll.hubEndpointHint")} />
-                <TextField label={t("nodes.enroll.caFingerprint")} mono value={caFp} onChange={(e) => setCaFp(e.target.value)} description={t("nodes.enroll.caFingerprintHint")} />
-                <TextField label={t("nodes.enroll.token")} mono value={token} onChange={(e) => setToken(e.target.value)} description={t("nodes.enroll.tokenHint")} />
-                <TextField label={t("nodes.enroll.name")} value={name} onChange={(e) => setName(e.target.value)} />
-                <TextField label={t("nodes.edit.labels")} value={labels} onChange={(e) => setLabels(e.target.value)} description={t("nodes.edit.labelsHint")} />
-                <ActionButton
-                  op="node.enroll"
-                  variant="primary"
-                  blocked={!endpoint.trim() || !caFp.trim() || !token.trim() || !name.trim() ? t("nodes.enroll.incomplete") : undefined}
-                  onRun={() => void run(enroll, t("nodes.enroll.done"))}
-                >
-                  {t("nodes.enroll.submit")}
-                </ActionButton>
-              </CardBody>
-            </Card>
-          </div>
-        )}
+        {(s) => {
+          const hubOn = isLocalHub(s);
+          const enrolled = isEnrolledElsewhere(s);
+          return (
+            <div className="flex flex-col gap-5">
+              {hubOn ? (
+                <Card as="section">
+                  <CardHeader title={t("nodes.enroll.hubOn")} />
+                  <CardBody>
+                    <Fields
+                      items={[
+                        [t("nodes.hub.nodeId"), s.nodeId || "—", { mono: true }],
+                        [t("nodes.hub.endpoint"), s.hubEndpoint || "—", { mono: true }],
+                        [t("nodes.hub.caFingerprint"), s.caFingerprint || "—", { mono: true }],
+                      ]}
+                    />
+                    <p className="mt-3 text-sm text-fg-secondary">{t("nodes.enroll.hubOnHint")}</p>
+                  </CardBody>
+                </Card>
+              ) : null}
+
+              {enrolled ? (
+                <Card as="section">
+                  <CardHeader title={t("nodes.enroll.already")} />
+                  <CardBody>
+                    <Fields
+                      items={[
+                        [t("nodes.hub.nodeId"), s.nodeId, { mono: true }],
+                        [t("nodes.hub.endpoint"), s.hubEndpoint, { mono: true }],
+                        [t("nodes.hub.caFingerprint"), s.caFingerprint || "—", { mono: true }],
+                      ]}
+                    />
+                    <p className="mt-3 text-sm text-fg-secondary">{t("nodes.enroll.alreadyHint")}</p>
+                  </CardBody>
+                </Card>
+              ) : null}
+
+              {!hubOn && !enrolled ? (
+                <Card as="section">
+                  <CardHeader title={t("nodes.enroll.title")} />
+                  <CardBody className="flex flex-col gap-3">
+                    <p className="text-sm text-fg-secondary">{t("nodes.enroll.desc")}</p>
+                    <TextField label={t("nodes.enroll.hubEndpoint")} mono value={endpoint} onChange={(e) => setEndpoint(e.target.value)} description={t("nodes.enroll.hubEndpointHint")} />
+                    <TextField label={t("nodes.enroll.caFingerprint")} mono value={caFp} onChange={(e) => setCaFp(e.target.value)} description={t("nodes.enroll.caFingerprintHint")} />
+                    <TextField label={t("nodes.enroll.token")} mono value={token} onChange={(e) => setToken(e.target.value)} description={t("nodes.enroll.tokenHint")} />
+                    <TextField label={t("nodes.enroll.name")} value={name} onChange={(e) => setName(e.target.value)} />
+                    <TextField label={t("nodes.edit.labels")} value={labels} onChange={(e) => setLabels(e.target.value)} description={t("nodes.edit.labelsHint")} />
+                    <ActionButton
+                      op="node.enroll"
+                      variant="primary"
+                      blocked={!endpoint.trim() || !caFp.trim() || !token.trim() || !name.trim() ? t("nodes.enroll.incomplete") : undefined}
+                      onRun={() => void run(enroll, t("nodes.enroll.done"))}
+                    >
+                      {t("nodes.enroll.submit")}
+                    </ActionButton>
+                  </CardBody>
+                </Card>
+              ) : null}
+            </div>
+          );
+        }}
       </ResourceView>
     </NodesScaffold>
   );

@@ -62,7 +62,7 @@ try {
   await shot("/nodes/sync", "nodes-sync.png", "sync-1");
   await shot("/nodes/restore", "nodes-restore.png", "rst-1");
   await shot("/nodes/restore/rst-1", "nodes-restore-detail-staged.png", "等待目标确认");
-  await shot("/nodes/enroll", "nodes-enroll.png", "加入 Hub");
+  await shot("/nodes/enroll", "nodes-enroll.png", "本机正在作为 Hub 运行");
 } finally {
   await browser.close();
   await server.close();

@@ -313,3 +313,37 @@ describe("节点库存快照", () => {
     expect(screen.queryByText(/无法解析/)).toBeNull();
   });
 });
+
+describe("加入 Hub 页状态", () => {
+  it("本机是 Hub 时说明需先关闭 Hub，不显示登记表单，也不显示本机已登记", async () => {
+    const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB });
+    await renderRoute("/nodes/enroll", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("本机正在作为 Hub 运行")).toBeTruthy();
+    expect(screen.getByText(/需先在名录页关闭本机 Hub/)).toBeTruthy();
+    expect(screen.queryByText("本机已登记")).toBeNull();
+    expect(screen.queryByRole("button", { name: "登记" })).toBeNull();
+  });
+
+  it("本机已登记到别的 Hub 时显示本机已登记，不显示登记表单", async () => {
+    const nodesSource = createTestNodesSource({
+      hub: { mode: "off", nodeId: "spoke-9", hubEndpoint: "192.0.2.1:7443", heartbeatSec: 30, offlineSec: 90, caFingerprint: "ab".repeat(32) },
+    });
+    await renderRoute("/nodes/enroll", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("本机已登记")).toBeTruthy();
+    expect(screen.getByText("spoke-9")).toBeTruthy();
+    expect(screen.getByText(/退出当前登记/)).toBeTruthy();
+    expect(screen.queryByText("本机正在作为 Hub 运行")).toBeNull();
+    expect(screen.queryByRole("button", { name: "登记" })).toBeNull();
+  });
+
+  it("既不是 Hub 也未登记时显示登记表单", async () => {
+    const nodesSource = createTestNodesSource({
+      hub: { mode: "off", nodeId: "", hubEndpoint: "", heartbeatSec: 30, offlineSec: 90, caFingerprint: "" },
+    });
+    await renderRoute("/nodes/enroll", { nodesSource, accessSource: access() });
+    expect(await screen.findByRole("button", { name: /登记/ })).toBeTruthy();
+    expect(screen.getByText("用 Hub 的地址、平台 CA 指纹与加入令牌把本机登记为节点。")).toBeTruthy();
+    expect(screen.queryByText("本机已登记")).toBeNull();
+    expect(screen.queryByText("本机正在作为 Hub 运行")).toBeNull();
+  });
+});
