@@ -500,6 +500,38 @@ const LOG_TEXT = [
 ];
 const logLine = (i) => ({ at: (Math.floor(Date.now() / 1000) - (600 - i) * 2) * 1e6 + (i * 7919) % 1e6, text: LOG_TEXT[(i * 5) % LOG_TEXT.length] });
 
+
+const NODE_FIXTURE_NODES = () => {
+  const now = Math.floor(Date.now() / 1000);
+  return [
+    { id: "hub-1", name: "tokyo-hub", labels: { role: "hub", region: "tyo" }, status: "online", cert_fp: "aa".repeat(32), joined_at: 1700000000, last_seen: now - 12, applied_generation: 4, pending_generation: 4, inventory_as_of: now - 12, inventory_stale: false, capabilities: ["docker", "restore"] },
+    { id: "n-edge-a", name: "edge-osaka", labels: { role: "edge", region: "osa" }, status: "online", cert_fp: "bb".repeat(32), joined_at: 1710000000, last_seen: now - 40, applied_generation: 3, pending_generation: 4, inventory_as_of: now - 40, inventory_stale: false, capabilities: ["docker"] },
+    { id: "n-edge-b", name: "edge-fukuoka", labels: { role: "edge" }, status: "offline", cert_fp: "cc".repeat(32), joined_at: 1720000000, last_seen: now - 4000, applied_generation: 2, pending_generation: 2, inventory_as_of: now - 4000, inventory_stale: true, capabilities: ["docker"] },
+    { id: "n-join", name: "joining-host", labels: {}, status: "joining", cert_fp: "", joined_at: now - 60, last_seen: 0, applied_generation: 0, pending_generation: 0, inventory_as_of: 0, inventory_stale: false, capabilities: [] },
+  ];
+};
+const NODE_FIXTURE_TOKENS = () => {
+  const now = Math.floor(Date.now() / 1000);
+  return [
+    { id: "tok-1", kind: "reusable", label: "现场登记", expires_at: now + 86400 * 3, uses_left: 5, created_by: "zhu", created_at: now - 3600, revoked_at: 0 },
+    { id: "tok-2", kind: "once", label: "一次性", expires_at: now + 3600, uses_left: 1, created_by: "zhu", created_at: now - 600, revoked_at: 0 },
+  ];
+};
+const NODE_FIXTURE_SYNCS = () => {
+  const now = Math.floor(Date.now() / 1000);
+  return [
+    { id: "sync-1", source_node_id: "hub-1", targets: ["n-edge-a"], objects: [{ kind: "service", name: "web" }], conflict: "reject", phase: "succeeded", error: "", created_by: "zhu", created_at: now - 7200, updated_at: now - 7000, payload_sha256: "aa".repeat(32), target_results: [{ node_id: "n-edge-a", phase: "applied", error: "", updated_at: now - 7000 }] },
+    { id: "sync-2", source_node_id: "hub-1", targets: ["n-edge-b"], objects: [{ kind: "service", name: "api" }], conflict: "source_wins", phase: "committing", error: "", created_by: "zhu", created_at: now - 600, updated_at: now - 60, payload_sha256: "bb".repeat(32), target_results: [{ node_id: "n-edge-b", phase: "staged", error: "", updated_at: now - 60 }] },
+  ];
+};
+const NODE_FIXTURE_RESTORES = () => {
+  const now = Math.floor(Date.now() / 1000);
+  return [
+    { id: "rst-1", source_node_id: "hub-1", target_node_id: "hub-1", service_name: "web", archive: "web-2026-03-01.tgz", content_sha256: "deadbeef", remaps: [{ run_as_user: "1000", run_as_group: "1000", path_from: "/srv/web", path_to: "/data/web", port_from: 80, port_to: 8080 }], phase: "committing", error: "", created_by: "zhu", created_at: now - 900, updated_at: now - 100, target_results: [{ node_id: "hub-1", phase: "staged", error: "", updated_at: now - 100 }] },
+    { id: "rst-2", source_node_id: "n-edge-a", target_node_id: "n-edge-b", service_name: "api", archive: "api-1.tgz", content_sha256: "cafebabe", remaps: [{ run_as_user: "app", run_as_group: "app", path_from: "", path_to: "", port_from: 0, port_to: 0 }], phase: "cancelled", error: "", created_by: "zhu", created_at: now - 86400, updated_at: now - 80000, target_results: [{ node_id: "n-edge-b", phase: "staged", error: "confirm refused", updated_at: now - 80000 }] },
+  ];
+};
+
 /** 构建所用契约的指纹（src/contract/contract.ts） */
 export const CONTRACT_FINGERPRINT = /export const fingerprint = "([0-9a-f]{64})";/.exec(readFileSync(new URL("../src/contract/contract.ts", import.meta.url), "utf8"))[1];
 
@@ -611,7 +643,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       caller: { account: "zhu", roles: ["member", "ops"] },
       web_read_only: false,
       ops: {
-        "system.status": allow(), "system.health": allow(), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
+        "system.status": allow(), "system.health": allow(), "node.list": allow(), "node.show": allow(), "node.hub.status": allow(), "node.hub.enable": allow("write", "standard"), "node.hub.disable": allow("write", "critical"), "node.token.list": allow(), "node.token.create": allow("write", "standard"), "node.token.revoke": allow("write", "critical"), "node.enroll": allow("write", "standard"), "node.rename": allow("write", "standard"), "node.labels.set": allow("write", "standard"), "node.leave": allow("write", "critical"), "node.revoke": allow("write", "critical"), "node.desired.get": allow(), "node.desired.submit": allow("write", "standard"), "node.sync.list": allow(), "node.sync.show": allow(), "node.sync.create": allow("write", "standard"), "node.sync.cancel": allow("write", "standard"), "node.restore.list": allow(), "node.restore.show": allow(), "node.restore.create": allow("write", "standard"), "node.restore.cancel": allow("write", "standard"), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
         "service.ext.docker.top": allow(), "service.ext.docker.logs.export": allow(), ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "recreate"].map((n) => ["service.ext.docker." + n, allow("write", "standard")])), "service.ext.docker.purge": admin ? allow("write", "critical") : deny("admin-required", "write"),
         ...Object.fromEntries(["pods", "related", "hpa", "history"].map((n) => ["service.ext.kube." + n, allow()])), "service.ext.kube.scale": allow("write", "standard"), "service.ext.kube.rollout.undo": admin ? allow("write", "critical") : deny("admin-required", "write"),
         "service.ext.docker.network.connect": allow("write", "standard"), "service.ext.docker.network.disconnect": allow("write", "standard"), "service.ext.docker.compose.show": allow(), "service.ext.docker.compose.files": allow(), "service.ext.docker.compose.rebuild": allow("write", "standard"),
@@ -847,6 +879,29 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       channelCerts = [...channelCerts.map((c) => (c.serial === p.serial ? revoked : c)), next];
       return { op_id: "op-9", revoked, current: next };
     },
+    "node.hub.status": () => ({ mode: "on", node_id: "hub-1", hub_endpoint: "192.168.1.10:7443", heartbeat_sec: 30, offline_sec: 90, ca_fingerprint: CONTRACT_FINGERPRINT }),
+    "node.hub.enable": (p) => ({ mode: "on", node_id: "hub-1", hub_endpoint: p.listen || ":7443", heartbeat_sec: p.heartbeat_sec || 30, offline_sec: p.offline_sec || 90, ca_fingerprint: CONTRACT_FINGERPRINT }),
+    "node.hub.disable": () => ({ mode: "off", node_id: "", hub_endpoint: "", heartbeat_sec: 30, offline_sec: 90, ca_fingerprint: "" }),
+    "node.list": () => ({ nodes: NODE_FIXTURE_NODES() }),
+    "node.show": (p) => ({ node: NODE_FIXTURE_NODES().find((n) => n.id === p.id) || NODE_FIXTURE_NODES()[0], inventory_json: JSON.stringify({ services: ["web", "api"], runtime: "docker", reported_at: Math.floor(Date.now() / 1000) }, null, 2) }),
+    "node.rename": () => ({}),
+    "node.labels.set": () => ({}),
+    "node.leave": () => ({}),
+    "node.revoke": () => ({}),
+    "node.enroll": (p) => ({ node_id: "n-new", hub_endpoint: p.hub_endpoint, heartbeat_sec: 30, offline_sec: 90 }),
+    "node.token.list": () => ({ tokens: NODE_FIXTURE_TOKENS() }),
+    "node.token.create": (p) => ({ id: "tok-new", token: "JOIN-SECRET-ONCE-EXAMPLE", kind: p.kind || "once", label: p.label || "", expires_at: Math.floor(Date.now() / 1000) + (p.expires_in || 3600), uses_left: p.kind === "reusable" ? (p.uses || 10) : 1 }),
+    "node.token.revoke": () => ({}),
+    "node.desired.get": (p) => ({ present: p.node_id === "n-edge-a", envelope: p.node_id === "n-edge-a" ? { node_id: p.node_id, generation: 4, issued_at: Math.floor(Date.now() / 1000) - 120, expires_at: Math.floor(Date.now() / 1000) + 600, intents_json: JSON.stringify([{ intent: "service.stop", target: "web" }]), signature: "sig" } : { node_id: "", generation: 0, issued_at: 0, expires_at: 0, intents_json: "", signature: "" } }),
+    "node.desired.submit": (p) => ({ envelope: { node_id: p.node_id, generation: 5, issued_at: Math.floor(Date.now() / 1000), expires_at: Math.floor(Date.now() / 1000) + (p.ttl_sec || 300), intents_json: p.intents_json, signature: "sig" } }),
+    "node.sync.list": () => ({ jobs: NODE_FIXTURE_SYNCS() }),
+    "node.sync.show": (p) => NODE_FIXTURE_SYNCS().find((j) => j.id === p.id) || NODE_FIXTURE_SYNCS()[0],
+    "node.sync.create": () => ({ job: NODE_FIXTURE_SYNCS()[0] }),
+    "node.sync.cancel": () => ({}),
+    "node.restore.list": () => ({ jobs: NODE_FIXTURE_RESTORES() }),
+    "node.restore.show": (p) => NODE_FIXTURE_RESTORES().find((j) => j.id === p.id) || NODE_FIXTURE_RESTORES()[0],
+    "node.restore.create": () => ({ job: NODE_FIXTURE_RESTORES()[0] }),
+    "node.restore.cancel": () => ({}),
     "cert.list": () => ({ certs: CERTS.map((c) => ({ ...c, chain: undefined })) }),
     "cert.show": (p) => CERTS.find((c) => c.name === p.name),
     "access.template.show": () => ({ digest: "8c21de9f0a6b13ce77aa", version: 4, current_version: 4, added: ["service.logs"], dropped: ["service.restart"], state: "pending" }),

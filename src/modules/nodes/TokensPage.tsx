@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Plus, RefreshCw, Copy } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
+import { Card, CardBody } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
@@ -95,17 +96,31 @@ export function TokensPage() {
         </div>
       }
     >
-      <p className="mb-4 text-sm text-fg-secondary">{t("nodes.token.listHint")}</p>
       <ResourceView resource={tokens}>
-        {(list) => (
-          <DataTable
-            label={t("nodes.tab.tokens")}
-            columns={columns}
-            rows={list.filter((x) => !x.revokedAt)}
-            rowKey={(x) => x.id}
-            empty={t("nodes.token.empty")}
-          />
-        )}
+        {(list) => {
+          const active = list.filter((x) => !x.revokedAt);
+          return (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="type-title text-fg">{t("nodes.tab.tokens")}</h2>
+                <p className="mt-1 text-sm text-fg-secondary">{t("nodes.token.listHint")}</p>
+              </div>
+              <span className="text-xs text-fg-tertiary">{t("nodes.token.count", { n: active.length })}</span>
+            </div>
+            {active.length === 0 ? (
+              <Card className="border-dashed">
+                <CardBody className="flex flex-col items-start gap-2 py-8">
+                  <p className="text-sm font-medium text-fg">{t("nodes.token.empty")}</p>
+                  <p className="max-w-lg text-sm text-fg-secondary">{t("nodes.token.emptyHint")}</p>
+                </CardBody>
+              </Card>
+            ) : (
+              <DataTable label={t("nodes.tab.tokens")} columns={columns} rows={active} rowKey={(x) => x.id} empty={t("nodes.token.empty")} />
+            )}
+          </div>
+          );
+        }}
       </ResourceView>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

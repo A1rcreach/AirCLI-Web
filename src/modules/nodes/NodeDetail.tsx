@@ -142,7 +142,15 @@ export function NodeDetail({ id }: { id: string }) {
                       [t("nodes.col.joined"), n.joinedAt ? format.dateTime(n.joinedAt) : "—"],
                       [t("nodes.col.lastSeen"), n.lastSeen ? format.dateTime(n.lastSeen) + " · " + format.relative(n.lastSeen, now) : "—"],
                       [t("nodes.col.generation"), String(n.appliedGeneration) + (n.pendingGeneration > n.appliedGeneration ? " → " + n.pendingGeneration : "")],
-                      [t("nodes.col.capabilities"), n.capabilities.length ? n.capabilities.join(", ") : "—", { mono: true }],
+                      [t("nodes.col.capabilities"), n.capabilities.length ? (
+                        <span key="caps" className="flex flex-wrap gap-1.5">
+                          {n.capabilities.map((c) => (
+                            <Badge key={c} tone="neutral">{c}</Badge>
+                          ))}
+                        </span>
+                      ) : (
+                        "—"
+                      )],
                     ]}
                   />
                 </CardBody>
@@ -360,7 +368,7 @@ export function NodeDetail({ id }: { id: string }) {
                 </CardBody>
               </Card>
 
-              <Card as="section">
+              <Card as="section" className="border-dashed border-state-danger/30">
                 <CardHeader title={t("nodes.danger.title")} />
                 <CardBody className="flex flex-wrap gap-3">
                   <ActionButton

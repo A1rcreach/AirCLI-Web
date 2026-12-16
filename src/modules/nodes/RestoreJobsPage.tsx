@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
+import { Badge } from "../../components/base/Badge";
+import { Card, CardBody } from "../../components/base/Card";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
@@ -57,9 +59,9 @@ export function RestoreJobsPage() {
           <span className="flex flex-wrap items-center gap-2">
             <JobPhaseBadge phase={j.phase} />
             {j.phase === "cancelled" ? null : ok ? (
-              <span className="text-2xs text-state-success">{t("nodes.restore.statusApplied")}</span>
+              <Badge tone="success">{t("nodes.restore.statusApplied")}</Badge>
             ) : awaiting ? (
-              <span className="text-2xs text-accent-fg">{t("nodes.restore.statusAwaiting")}</span>
+              <Badge tone="info">{t("nodes.restore.statusAwaiting")}</Badge>
             ) : j.phase === "succeeded" ? (
               <span className="text-2xs text-state-warning">{t("nodes.job.notFullyApplied")}</span>
             ) : null}
@@ -133,17 +135,34 @@ export function RestoreJobsPage() {
         </div>
       }
     >
-      <p className="mb-4 text-sm text-fg-secondary">{t("nodes.restore.listHint")}</p>
       <ResourceView resource={jobs}>
         {(list) => (
-          <DataTable
-            label={t("nodes.tab.restore")}
-            columns={columns}
-            rows={list}
-            rowKey={(j) => j.id}
-            onSelect={(j) => void navigate({ to: "/nodes/restore/$id", params: { id: j.id } })}
-            empty={t("nodes.restore.empty")}
-          />
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="type-title text-fg">{t("nodes.tab.restore")}</h2>
+                <p className="mt-1 text-sm text-fg-secondary">{t("nodes.restore.listHint")}</p>
+              </div>
+              <span className="text-xs text-fg-tertiary">{t("nodes.restore.count", { n: list.length })}</span>
+            </div>
+            {list.length === 0 ? (
+              <Card className="border-dashed">
+                <CardBody className="flex flex-col items-start gap-2 py-8">
+                  <p className="text-sm font-medium text-fg">{t("nodes.restore.empty")}</p>
+                  <p className="max-w-lg text-sm text-fg-secondary">{t("nodes.restore.emptyHint")}</p>
+                </CardBody>
+              </Card>
+            ) : (
+              <DataTable
+                label={t("nodes.tab.restore")}
+                columns={columns}
+                rows={list}
+                rowKey={(j) => j.id}
+                onSelect={(j) => void navigate({ to: "/nodes/restore/$id", params: { id: j.id } })}
+                empty={t("nodes.restore.empty")}
+              />
+            )}
+          </div>
         )}
       </ResourceView>
 

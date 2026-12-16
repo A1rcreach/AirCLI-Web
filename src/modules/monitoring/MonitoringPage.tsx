@@ -349,7 +349,7 @@ function AdvancedDiscoveryRoots() {
                   />
                 </label>
                 <div className="mt-3 flex justify-end">
-                  <ActionButton op="service.discovery.config.set" variant="secondary" question={t("monitor.roots.question")} onRun={() => void save()} unavailableReason={draft === null ? t("monitor.roots.unchanged") : undefined}>
+                  <ActionButton op="service.discovery.config.set" variant="secondary" question={t("monitor.roots.question")} onRun={() => void save()} blocked={draft === null ? t("monitor.roots.unchanged") : undefined}>
                     {t("monitor.roots.save")}
                   </ActionButton>
                 </div>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
+import { Card, CardBody } from "../../components/base/Card";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
@@ -56,7 +57,8 @@ export function SyncJobsPage() {
       ),
     },
     { key: "src", header: t("nodes.sync.source"), cell: (j) => <span className="font-mono text-xs">{j.sourceNodeId}</span> },
-    { key: "tg", header: t("nodes.sync.targets"), cell: (j) => j.targets.length },
+    { key: "tg", header: t("nodes.sync.targets"), cell: (j) => <span className="font-mono text-2xs text-fg-secondary">{j.targets.join(", ") || "—"}</span> },
+    { key: "obj", header: t("nodes.sync.objects"), cell: (j) => <span className="font-mono text-2xs text-fg-secondary">{j.objects.map((o) => o.kind + ":" + o.name).join(", ") || "—"}</span> },
     { key: "upd", header: t("nodes.job.updated"), cell: (j) => (j.updatedAt ? (format.prefs.relative ? format.relative(j.updatedAt, now) : format.dateTime(j.updatedAt)) : "—") },
   ];
 
@@ -94,17 +96,34 @@ export function SyncJobsPage() {
         </div>
       }
     >
-      <p className="mb-4 text-sm text-fg-secondary">{t("nodes.sync.listHint")}</p>
       <ResourceView resource={jobs}>
         {(list) => (
-          <DataTable
-            label={t("nodes.tab.sync")}
-            columns={columns}
-            rows={list}
-            rowKey={(j) => j.id}
-            onSelect={(j) => void navigate({ to: "/nodes/sync/$id", params: { id: j.id } })}
-            empty={t("nodes.sync.empty")}
-          />
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="type-title text-fg">{t("nodes.tab.sync")}</h2>
+                <p className="mt-1 text-sm text-fg-secondary">{t("nodes.sync.listHint")}</p>
+              </div>
+              <span className="text-xs text-fg-tertiary">{t("nodes.sync.count", { n: list.length })}</span>
+            </div>
+            {list.length === 0 ? (
+              <Card className="border-dashed">
+                <CardBody className="flex flex-col items-start gap-2 py-8">
+                  <p className="text-sm font-medium text-fg">{t("nodes.sync.empty")}</p>
+                  <p className="max-w-lg text-sm text-fg-secondary">{t("nodes.sync.emptyHint")}</p>
+                </CardBody>
+              </Card>
+            ) : (
+              <DataTable
+                label={t("nodes.tab.sync")}
+                columns={columns}
+                rows={list}
+                rowKey={(j) => j.id}
+                onSelect={(j) => void navigate({ to: "/nodes/sync/$id", params: { id: j.id } })}
+                empty={t("nodes.sync.empty")}
+              />
+            )}
+          </div>
         )}
       </ResourceView>
 

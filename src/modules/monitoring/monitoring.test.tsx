@@ -71,3 +71,17 @@ describe("发现页", () => {
     expect(screen.getByText("有警告")).toBeTruthy();
   });
 });
+
+describe("额外发现目录", () => {
+  it("内容未改动时保存不可点，并说明没有改动", async () => {
+    const user = userEvent.setup();
+    const src = sample();
+    await renderRoute("/services/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await user.click(await screen.findByRole("button", { name: /额外发现目录/ }));
+    expect(await screen.findByText("目录（一行一个）")).toBeTruthy();
+    const save = await screen.findByRole("button", { name: /^保存/ });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent || "").toContain("没有改动");
+  });
+});
+
