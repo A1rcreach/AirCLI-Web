@@ -72,3 +72,26 @@ export function parseAuditKey(key: string | null): { layer: "authz" | "exec"; se
   const m = key ? /^(authz|exec):(\d+)$/.exec(key) : null;
   return m ? { layer: m[1] as "authz" | "exec", seq: Number(m[2]) } : null;
 }
+
+/** 两层审计记录共有的请求归属：同一请求的意图与结果用同一个 request_id */
+type RequestPhase = { requestId: string; phase: string; body: string };
+
+/**
+ * 已保存的请求投影：只取同一请求的意图记录的 body。后端把敏感意图的投影写在意图记录上；
+ * 结果记录的 body 可能是执行结果（journaled 的 plan.apply 在结果上写返回的计划状态），不是请求，不能当成“已保存的请求”显示。
+ * 意图记录不在已读到的记录里（翻页边界、结果过滤）时没有可显示的请求，返回空串。
+ */
+export function savedRequestBody<T extends RequestPhase>(record: T, records: readonly T[]): string {
+  if (record.phase === "intent") return record.body;
+  if (!record.requestId) return "";
+  return records.find((r) => r.phase === "intent" && r.requestId === record.requestId)?.body ?? "";
+}
+
+/** 投影正文给人看的样子：是 JSON 就按两格缩进展开，不是就原样显示 */
+export function formatProjection(body: string): string {
+  try {
+    return JSON.stringify(JSON.parse(body), null, 2);
+  } catch {
+    return body;
+  }
+}

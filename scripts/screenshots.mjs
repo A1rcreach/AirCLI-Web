@@ -124,6 +124,30 @@ for (const theme of ["dark", "light", "glass"]) {
   }
   await context.close();
 }
+{
+  // 敏感请求的详情：授权审计的登录意图显示保存的投影；执行审计的 plan.apply 结果显示同一请求意图的投影，而不是结果上的计划状态
+  const { context, page } = await open(prodBase, "/audit?range=all", "dark");
+  await page.getByRole("table").waitFor();
+  await page.getByText("identity.login").first().click();
+  const panel = page.getByRole("region", { name: "详情" });
+  await panel.getByText("已保存的请求").waitFor();
+  await page.waitForTimeout(400);
+  results.push({ label: "audit-projection-login", ok: (await panel.getByText('"account": "alice"', { exact: false }).count()) > 0 });
+  await page.screenshot({ path: outDir + "/audit-projection-login-dark.png" });
+  await context.close();
+}
+{
+  const { context, page } = await open(prodBase, "/audit?layer=exec&range=all", "light");
+  const table = page.getByRole("table", { name: "执行审计" });
+  await table.waitFor();
+  await table.getByText("plan.apply").first().click();
+  const panel = page.getByRole("region", { name: "详情" });
+  await panel.getByText("已保存的请求").waitFor();
+  await page.waitForTimeout(400);
+  results.push({ label: "audit-projection-plan-result-shows-intent", ok: (await panel.getByText("cert-import-7f3a", { exact: false }).count()) > 0 && (await panel.getByText('"state":"applied"', { exact: false }).count()) === 0 });
+  await page.screenshot({ path: outDir + "/audit-projection-plan-light.png" });
+  await context.close();
+}
 for (const theme of ["dark", "light", "glass"]) {
   const { context, page } = await open(prodBase, "/certificates", theme);
   await page.getByRole("table").waitFor();

@@ -15,7 +15,7 @@ import { useAuditData } from "./audit-data";
 import { EntryLabel } from "../../components/composite/EntryLabel";
 import type { PagedResource } from "../../primitive/async";
 import { ResultBadge } from "./labels";
-import { auditKey, chainLinks, execResult, pairRequests, requestResult } from "./model";
+import { auditKey, chainLinks, execResult, pairRequests, requestResult, savedRequestBody, formatProjection } from "./model";
 import type { AuditSearch } from "./search";
 import type { DecisionRecord, ExecRecord } from "./source";
 import { ops } from "../../contract/contract";
@@ -85,7 +85,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
         </div>
       </header>
 
-      {ops[record.op as keyof typeof ops]?.sensitive ? <SavedProjection body={intent?.body || record.body} /> : null}
+      {ops[record.op as keyof typeof ops]?.sensitive ? <SavedProjection body={savedRequestBody(record, records)} /> : null}
 
       <Phases intent={intent} result={result} current={record.seq} search={search} />
 
@@ -168,7 +168,7 @@ function ExecDetail({ record, records }: { record: ExecRecord; records: readonly
           <EntryLabel via={record.via} />
         </div>
       </header>
-      {ops[record.op as keyof typeof ops]?.sensitive ? <SavedProjection body={record.body || records.find((r) => r.requestId === record.requestId && r.phase === "intent" && r.body)?.body || ""} /> : null}
+      {ops[record.op as keyof typeof ops]?.sensitive ? <SavedProjection body={savedRequestBody(record, records)} /> : null}
       <Fields
         items={[
           [t("audit.col.target"), record.target, { mono: true }],
@@ -197,7 +197,7 @@ function SavedProjection({ body }: { body: string }) {
     <section className="flex flex-col gap-2">
       <p className="type-overline">{t("audit.detail.projection")}</p>
       <p className="text-sm text-fg-secondary">{t("audit.detail.sensitiveOmitted")}</p>
-      {body ? <p className="whitespace-pre-wrap break-all font-mono text-xs text-fg">{body}</p> : null}
+      {body ? <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-line-subtle bg-inset px-3 py-2 font-mono text-xs leading-relaxed text-fg">{formatProjection(body)}</pre> : null}
     </section>
   );
 }

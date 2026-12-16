@@ -81,6 +81,7 @@ describe("审计查询", () => {
   });
 });
 
+const pretty = (json: string) => JSON.stringify(JSON.parse(json), null, 2);
 describe("审计页", () => {
   it("过滤条件交给服务端：列出请求，哈希链状态来自服务端校验", async () => {
     const auditSource = createTestAuditSource({ authz: sample(), chain: { records: 4, ok: false, badSeq: 4, head: "h4", message: "chain broken at seq 4" } });
@@ -188,10 +189,42 @@ describe("审计页", () => {
     await renderRoute("/audit/authz/" + record.seq + "?range=all", { auditSource });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText("敏感字段不会写入审计，因此不能从此处查看。")).toBeTruthy();
-    expect(within(panel).getByText(body)).toBeTruthy();
+    expect(within(panel).getByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(body))).toBeTruthy();
     expect(within(panel).getByText("alice", { exact: false })).toBeTruthy();
     expect(within(panel).queryByText("hunter2")).toBeNull();
     expect(within(panel).queryByRole("button", { name: "临时查看" })).toBeNull();
+  });
+
+  it("执行审计的结果记录：已保存的请求取同一请求意图记录的投影，不取结果上的执行结果", async () => {
+    const projection = JSON.stringify({ op: "plan.apply", params: { key: "k-1", kind: "service" } });
+    const status = JSON.stringify({ state: "applied", plan_id: "p-1" });
+    const intent = execRecord({ op: "plan.apply", requestId: "plan-1", phase: "intent", body: projection });
+    const result = execRecord({ op: "plan.apply", requestId: "plan-1", phase: "result", body: status });
+    const auditSource = createTestAuditSource({ exec: [intent, result] });
+    await renderRoute("/audit/exec/" + result.seq + "?layer=exec&range=all", { auditSource });
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(projection))).toBeTruthy();
+    expect(within(panel).queryByText(status)).toBeNull();
+  });
+
+  it("执行审计的结果记录：意图不在已读记录里时不把结果的 body 当成请求显示", async () => {
+    const status = JSON.stringify({ state: "applied", plan_id: "p-2" });
+    const result = execRecord({ op: "plan.apply", requestId: "plan-2", phase: "result", body: status });
+    const auditSource = createTestAuditSource({ exec: [result] });
+    await renderRoute("/audit/exec/" + result.seq + "?layer=exec&range=all", { auditSource });
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText("敏感字段不会写入审计，因此不能从此处查看。")).toBeTruthy();
+    expect(within(panel).queryByText(status)).toBeNull();
+  });
+
+  it("授权审计的结果记录：已保存的请求取配对意图的投影", async () => {
+    const projection = JSON.stringify({ op: "identity.login", params: { account: "alice" } });
+    const intent = decision({ op: "identity.login", requestId: "login-2", body: projection });
+    const result = decision({ op: "identity.login", requestId: "login-2", phase: "result", outcome: "ok", body: "" });
+    const auditSource = createTestAuditSource({ authz: [intent, result] });
+    await renderRoute("/audit/authz/" + result.seq + "?range=all", { auditSource });
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(projection))).toBeTruthy();
   });
 
   it("点一行进详情面板：配对的两段、执行审计链接、按现在的规则重新判定", async () => {

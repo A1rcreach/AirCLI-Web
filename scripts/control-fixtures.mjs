@@ -94,6 +94,35 @@ const AUDIT = (() => {
     }
     push({ phase: "result", outcome: ok ? outcome : "error", code: ok ? "" : outcome, exec_seq: execSeq });
   }
+  // 敏感请求：意图记录保存脱敏投影（body），授权层的结果记录 body 为空；plan.apply 落到主机代理，
+  // 执行审计的意图保存同一份投影，结果保存返回的计划状态（不是请求）
+  {
+    const ts = AUDIT_START + 36 * 1370;
+    const projection = JSON.stringify({ op: "plan.apply", params: { key: "cert-import-7f3a", kind: "cert", ops: [{ op: "cert.import", target: "cert:api" }] } });
+    const rid = "req-plan-7f3a";
+    const authzPush = (r) => {
+      seq += 1;
+      const hash = hex(seq);
+      authz.push({ seq, ts, request_id: rid, account: "control-service", via: "system", op: "plan.apply", target: "system", request_sha256: hex(seq + 500), body: "", rule: "internal/control-service", reason_code: "control-service", detail: "", roles: [], authz_revision: 42, outcome: "", code: "", exec_seq: 0, decision: "", ...r, prev_hash: prev, hash });
+      prev = hash;
+    };
+    eseq += 1;
+    const execPush = (r) => {
+      const hash = hex(eseq + 2000);
+      exec.push({ seq: eseq, ts: ts + 1, uid: 0, pid: 2100 + eseq, account: "control-service", delegate: "", via: "system", op: "plan.apply", target: "system", request_sha256: hex(eseq + 900), body: "", decision: "allow", rule: "internal/control-service", reason_code: "control-service", detail: "", outcome: "", code: "", op_id: "op-" + (9000 + eseq), request_id: rid, prev_hash: exec.length ? exec.at(-1).hash : "", hash, ...r });
+    };
+    execPush({ phase: "intent", body: projection });
+    eseq += 1;
+    execPush({ phase: "result", outcome: "ok", body: JSON.stringify({ plan_id: "plan-7f3a", state: "applied" }) });
+    authzPush({ phase: "intent", decision: "allow", body: projection });
+    authzPush({ phase: "result", outcome: "ok", exec_seq: eseq });
+
+    const loginRid = "req-login-alice";
+    seq += 1;
+    const hash = hex(seq);
+    authz.push({ seq, ts: ts + 5, phase: "intent", request_id: loginRid, account: "alice", via: "web", op: "identity.login", target: "", request_sha256: hex(seq + 500), body: JSON.stringify({ op: "identity.login", params: { account: "alice" } }), decision: "allow", rule: "builtin/anonymous", reason_code: "", detail: "", roles: [], authz_revision: 42, outcome: "", code: "", exec_seq: 0, prev_hash: prev, hash });
+  }
+  for (const r of [...authz, ...exec]) r.body ??= "";
   return { authz, exec };
 })();
 

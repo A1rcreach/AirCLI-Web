@@ -1,4 +1,5 @@
 import type { ControlTransport } from "../../control";
+import type { AuditAuthzListResult, AuditExecListResult, AuditRecord, AuditVerifyResult, DecisionRecord as WireDecision } from "../../contract/contract";
 import type { Page } from "../../primitive/async";
 
 /** 授权审计的一条记录（控制服务的决定链）：intent 是谁在哪个入口要做什么、裁决和依据；result 是随后的结果。 */
@@ -100,10 +101,17 @@ export interface AuditSource {
   verify(layer: "authz" | "exec", signal?: AbortSignal): Promise<ChainCheck>;
 }
 
-interface WireDecision { seq: number; ts: number; phase: string; request_id: string; account: string; via: string; op: string; target: string; request_sha256: string; body?: string; decision: string; rule: string; reason_code: string; detail: string; roles: string[] | null; authz_revision: number; outcome: string; code: string; exec_seq: number; prev_hash: string; hash: string }
-interface WireExec { seq: number; ts: number; uid: number; pid: number; account: string; delegate: string; via: string; op: string; target: string; request_sha256: string; body?: string; decision: string; rule: string; reason_code: string; detail: string; outcome: string; code: string; op_id: string; request_id: string; phase: string; prev_hash: string; hash: string }
-interface WireList<R> { records: R[] | null; next_cursor?: string }
-interface WireVerify { records: number; ok: boolean; bad_seq?: number; head: string; message: string }
+/** 线上的记录就是契约的 DecisionRecord（授权审计）与 AuditRecord（执行审计），这里只把字段名换成模块里的叫法 */
+const toDecision = (r: WireDecision): DecisionRecord => ({
+  seq: r.seq, ts: r.ts, phase: r.phase === "result" ? "result" : "intent", requestId: r.request_id, account: r.account, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256, body: r.body,
+  decision: r.decision, rule: r.rule, reasonCode: r.reason_code, detail: r.detail, roles: r.roles ?? [], authzRevision: r.authz_revision, outcome: r.outcome, code: r.code,
+  execSeq: r.exec_seq, prevHash: r.prev_hash, hash: r.hash,
+});
+
+const toExec = (r: AuditRecord): ExecRecord => ({
+  seq: r.seq, ts: r.ts, uid: r.uid, pid: r.pid, account: r.account, delegate: r.delegate, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256, body: r.body, decision: r.decision, rule: r.rule, reasonCode: r.reason_code, detail: r.detail,
+  outcome: r.outcome, code: r.code, opId: r.op_id, requestId: r.request_id, phase: r.phase, prevHash: r.prev_hash, hash: r.hash,
+});
 
 const wireQuery = (q: AuditQuery, cursor: string | null) => ({
   ...(q.account ? { account: q.account } : {}),
@@ -121,28 +129,15 @@ const wireQuery = (q: AuditQuery, cursor: string | null) => ({
 export function createControlAuditSource(transport: ControlTransport): AuditSource {
   return {
     async authz(query, cursor, signal) {
-      const { result } = await transport.call<WireList<WireDecision>>("audit.authz.list", wireQuery(query, cursor), { signal });
-      return {
-        items: (result.records ?? []).map((r) => ({
-          seq: r.seq, ts: r.ts, phase: r.phase === "result" ? "result" : "intent", requestId: r.request_id, account: r.account, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256, body: r.body ?? "",
-          decision: r.decision, rule: r.rule, reasonCode: r.reason_code, detail: r.detail, roles: r.roles ?? [], authzRevision: r.authz_revision, outcome: r.outcome, code: r.code,
-          execSeq: r.exec_seq, prevHash: r.prev_hash, hash: r.hash,
-        })),
-        next: result.next_cursor ?? null,
-      };
+      const { result } = await transport.call<AuditAuthzListResult>("audit.authz.list", wireQuery(query, cursor), { signal });
+      return { items: (result.records ?? []).map(toDecision), next: result.next_cursor || null };
     },
     async exec(query, cursor, signal) {
-      const { result } = await transport.call<WireList<WireExec>>("audit.exec.list", wireQuery(query, cursor), { signal });
-      return {
-        items: (result.records ?? []).map((r) => ({
-          seq: r.seq, ts: r.ts, uid: r.uid, pid: r.pid, account: r.account, delegate: r.delegate, via: r.via, op: r.op, target: r.target, requestSha: r.request_sha256, body: r.body ?? "", decision: r.decision, rule: r.rule, reasonCode: r.reason_code, detail: r.detail,
-          outcome: r.outcome, code: r.code, opId: r.op_id, requestId: r.request_id, phase: r.phase, prevHash: r.prev_hash, hash: r.hash,
-        })),
-        next: result.next_cursor ?? null,
-      };
+      const { result } = await transport.call<AuditExecListResult>("audit.exec.list", wireQuery(query, cursor), { signal });
+      return { items: (result.records ?? []).map(toExec), next: result.next_cursor || null };
     },
     async verify(layer, signal) {
-      const { result } = await transport.call<WireVerify>(layer === "authz" ? "audit.authz.verify" : "audit.exec.verify", {}, { signal });
+      const { result } = await transport.call<AuditVerifyResult>(layer === "authz" ? "audit.authz.verify" : "audit.exec.verify", {}, { signal });
       return { records: result.records, ok: result.ok, badSeq: result.bad_seq ?? 0, head: result.head, message: result.message };
     },
   };
