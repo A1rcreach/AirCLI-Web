@@ -6,7 +6,7 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { filterFindings, modeText, parseMonitorSearch } from "./model";
 import { createTestMonitorSource, finding, monitorItem } from "./testing";
 
-const OPS = { "monitor.items": verdict(true), "monitor.findings": verdict(true), "monitor.scan": verdict(true, "write"), "monitor.check": verdict(true) };
+const OPS = { "service.discovery.items": verdict(true), "service.monitor.findings": verdict(true), "service.monitor.scan": verdict(true, "write"), "service.monitor.check": verdict(true), "service.monitor.observe": verdict(true), "service.discovery.config.get": verdict(true), "service.discovery.config.set": verdict(true, "write") };
 
 function sample() {
   return createTestMonitorSource({
@@ -16,12 +16,12 @@ function sample() {
       finding({ id: 3, kind: "owner_mismatch", subject: "/srv/api/data", severity: "warning", resolvedAt: 1_765_600_000 }),
     ],
     items: { service: [monitorItem({})], external: [monitorItem({ path: "/srv/stray", service: "", category: "external", mode: 0o777 })] },
-    lastScan: { mode: "full", startedAt: 1_765_000_000, finishedAt: 1_765_000_010, complete: false, entries: 340, findings: 3, error: "" },
+    lastScan: { mode: "full", startedAt: 1_765_000_000, finishedAt: 1_765_000_010, complete: false, entries: 340, findings: 3, error: "", maxDepth: 0, maxEntries: 0, budgetMs: 0 },
     check: { service: "web", status: "warning", checks: [{ name: "port 8080", status: "warning", detail: "not listening" }] },
   });
 }
 
-describe("监控模型", () => {
+describe("发现模型", () => {
   it("地址参数与排序：未解决、警告、最近在前", () => {
     expect(parseMonitorSearch({ view: "items", state: "x", severity: "warning", category: "system", q: " a " })).toEqual({ view: "items", severity: "warning", category: "system", q: "a" });
     const rows = filterFindings([finding({ id: 1, severity: "info" }), finding({ id: 2, resolvedAt: 5 }), finding({ id: 3 })], {});
@@ -33,10 +33,10 @@ describe("监控模型", () => {
   });
 });
 
-describe("监控页", () => {
+describe("发现页", () => {
   it("默认只看未解决的发现；统计与扫描信息", async () => {
     const src = sample();
-    await renderRoute("/monitoring", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/services/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "发现" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).getByText("所有人可写")).toBeTruthy();
@@ -46,7 +46,7 @@ describe("监控页", () => {
 
   it("含已解决；按严重程度过滤", async () => {
     const src = sample();
-    await renderRoute("/monitoring?state=all&severity=warning", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/services/discovery?state=all&severity=warning", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "发现" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).getByText("/srv/api/data")).toBeTruthy();
@@ -54,7 +54,7 @@ describe("监控页", () => {
   });
 
   it("受管条目：分类切换", async () => {
-    await renderRoute("/monitoring?view=items&category=external", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/services/discovery?view=items&category=external", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "受管条目" });
     expect(within(table).getByText("/srv/stray")).toBeTruthy();
     expect(within(table).getByText("0777 drwxrwxrwx")).toBeTruthy();
@@ -62,7 +62,7 @@ describe("监控页", () => {
 
   it("立即扫描与检查服务", async () => {
     const src = sample();
-    await renderRoute("/monitoring", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/services/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     await userEvent.click(await screen.findByRole("button", { name: "立即扫描" }));
     await waitFor(() => expect(src.calls).toContain("scan"));
     await userEvent.type(screen.getByLabelText("服务名"), "web");

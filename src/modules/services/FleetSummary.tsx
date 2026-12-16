@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowRight, Boxes, Play, TriangleAlert } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, Boxes, Play, ScanSearch, TriangleAlert } from "lucide-react";
 import { Badge } from "../../components/base/Badge";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
@@ -66,7 +66,8 @@ export function FleetSummary({ services, search }: { services: LiveResource<read
                   )}
                 </section>
                 <RuntimeSection services={all} />
-                <AdoptCard />
+                <DiscoveryCard />
+            <AdoptCard />
               </div>
             </div>
           )}
@@ -126,6 +127,27 @@ function PhaseRing({ services }: { services: readonly Service[] }) {
         </ul>
       </div>
     </section>
+  );
+}
+
+/** 发现与行为：有权限才显示入口卡 */
+function DiscoveryCard() {
+  const a = useAvailability("service.discovery.items");
+  if (a.state !== "available") return null;
+  const { t } = useI18n();
+  return (
+    <AppLink to="/services/discovery" className="group relative overflow-hidden rounded-lg border border-line-subtle bg-surface p-4 transition-[border-color,transform] duration-normal hover:-translate-y-px hover:border-accent">
+      <span className="flex items-center gap-3">
+        <span className="grid size-9 place-items-center rounded-md bg-inset text-accent-fg shadow-[0_0_18px_var(--color-accent-glow)]">
+          <ScanSearch aria-hidden className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-fg">{t("services.discovery.card")}</span>
+          <span className="block text-xs text-fg-secondary">{t("services.discovery.cardHint")}</span>
+        </span>
+        <ArrowRight aria-hidden className="size-4 text-accent-fg transition-transform duration-fast group-hover:translate-x-0.5" />
+      </span>
+    </AppLink>
   );
 }
 

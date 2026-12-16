@@ -4,20 +4,24 @@ import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Sparkline } from "../../components/composite/Sparkline";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { ResourceView } from "../../components/composite/ResourceView";
+import { useResource } from "../../primitive/async";
 import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";
 import { useServiceDetail } from "./service-detail-context";
+import { useMonitorSource } from "../monitoring/monitor-source-context";
 
 const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
 
 /**
- * 资源标签页：每 2 秒一次 service.stats，最近 5 分钟的趋势只在内存里。
- * CPU 按相邻两次累计时间之差算（一个核 = 100%）；运行时不记的计数（-1）写“不记录”；不支持采样时写后端给的原因。
+ * 资源标签页：默认只展示实时 service.stats（内存里最近 5 分钟）。
+ * 服务开启 history 后，再拉 service.monitor.history 画历史曲线；未开启时不请求历史。
+ * CPU 按相邻两次累计时间之差算（一个核 = 100%）；运行时不记的计数（-1）写“不记录”。
  */
 export function MetricsView() {
   const { t, locale } = useI18n();
-  const { stats } = useServiceDetail();
+  const { detail, stats } = useServiceDetail();
   const bytes = useBytes();
   const samples = stats.samples;
   const last = samples[samples.length - 1];
@@ -87,8 +91,48 @@ export function MetricsView() {
             notKept={!kept((s) => s.netRx) && !kept((s) => s.netTx)}
           />
         </div>
+        <HistorySection name={detail.info.name} enabled={detail.monitor.history.enabled} />
       </div>
     </ScrollRegion>
+  );
+}
+
+function HistorySection({ name, enabled }: { name: string; enabled: boolean }) {
+  const { t, locale } = useI18n();
+  const bytes = useBytes();
+  const source = useMonitorSource();
+  const history = useResource((signal) => (enabled ? source.history(name, { limit: 240 }, signal) : Promise.resolve([])), [source, name, enabled]);
+  const nf = (d: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: d });
+  if (!enabled) {
+    return (
+      <section aria-label={t("services.metrics.history")} className="rounded-lg border border-dashed border-line-subtle px-4 py-3 text-sm text-fg-tertiary">
+        {t("services.metrics.historyOff")}
+      </section>
+    );
+  }
+  return (
+    <section aria-label={t("services.metrics.history")} className="flex flex-col gap-3">
+      <header className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium text-fg">{t("services.metrics.history")}</h3>
+        <span className="text-xs text-fg-tertiary">{t("services.metrics.historyHint")}</span>
+      </header>
+      <ResourceView resource={history}>
+        {(points) =>
+          points.length === 0 ? (
+            <p className="text-sm text-fg-tertiary">{t("services.metrics.historyEmpty")}</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
+              <MetricCard icon={<Cpu aria-hidden className="size-4" />} title={t("services.metric.cpu")} value={nf(1).format(points[points.length - 1]?.cpu ?? 0) + "%"} hint={t("services.metrics.history")}>
+                <Sparkline label={t("services.metric.cpu")} values={points.map((p) => p.cpu)} capacity={Math.max(points.length, 24)} className="h-24 w-full" />
+              </MetricCard>
+              <MetricCard icon={<MemoryStick aria-hidden className="size-4" />} title={t("services.metric.mem")} value={bytes(points[points.length - 1]?.memory ?? 0)} hint={t("services.metrics.history")}>
+                <Sparkline label={t("services.metric.mem")} values={points.map((p) => p.memory)} capacity={Math.max(points.length, 24)} className="h-24 w-full" />
+              </MetricCard>
+            </div>
+          )
+        }
+      </ResourceView>
+    </section>
   );
 }
 

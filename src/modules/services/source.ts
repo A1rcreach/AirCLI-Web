@@ -188,7 +188,12 @@ export interface Service {
 export interface ServiceDetail {
   info: Service;
   description: string;
-  monitor: { paths: readonly string[]; ports: readonly number[]; externalDeps: readonly string[] };
+  monitor: {
+    enabled: boolean | null;
+    paths: readonly string[];
+    externalDeps: readonly string[];
+    history: { enabled: boolean; interval: string; rawRetention: string; aggregate: string; aggRetention: string };
+  };
   /** 普通服务（不需要例外授权） */
   plain: boolean;
   /** 已授予的例外（运行身份、沙箱放宽等） */
@@ -315,7 +320,7 @@ export interface CreateRequest {
   description: string;
   /** 启动命令的 argv：argv[0] 是绝对路径或相对服务目录 */
   argv: readonly string[];
-  /** 监控关注的监听端口 */
+  /** 运行契约中的监听端口（listen_ports） */
   ports: readonly number[];
 }
 
@@ -391,8 +396,9 @@ interface WireSystemd { load_state: string; load_error?: string; active_state: s
 interface WireDesired { state: string; enabled?: boolean; policy: string }
 interface WireInfo { name: string; kind: string; origin: string; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; compose?: WireCompose; kube?: WireKube }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
 interface WireProcess { process: { pid: number; start: number }; cgroup: string; user: string; group: string; uid: number; gid: number; exe: string; argv: string[] | null; cwd: string; age_sec: number; tree: number[] | null; ports: number[] | null; stdout: string; stderr: string; env_names: string[] | null }
-interface WireSpec { name: string; kind: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; project?: string; restart: string }; kube?: WireKubeSpec }; monitor: { paths: string[] | null; ports: number[] | null; external_deps: string[] | null }; desired: WireDesired; depends_on: string[] | null }
-interface WireShow { info: WireInfo; spec: WireSpec; plain: boolean; grants: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
+interface WireSpec { name: string; kind: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; project?: string; restart: string }; kube?: WireKubeSpec }; listen_ports: number[] | null; desired: WireDesired; depends_on: string[] | null }
+interface WireMonitor { enabled?: boolean; paths: string[] | null; external_deps: string[] | null; history: { enabled: boolean; interval?: string; raw_retention?: string; aggregate?: string; agg_retention?: string } }
+interface WireShow { info: WireInfo; spec: WireSpec; monitor: WireMonitor; plain: boolean; grants: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
 interface WireSample { cpu_ns: number; cpu_rate: number; mem_bytes: number; mem_limit: number; pids: number; io_read: number; io_write: number; net_rx: number; net_tx: number; at: number }
 interface WireAdopt { op_id?: string; message: string; preview: string; spec: WireSpec; process?: WireProcess; notes?: string[] | null; steps: string[] | null }
 
@@ -462,7 +468,8 @@ export const systemdSpec = (r: CreateRequest): ServiceCreateParams => ({
   kind: r.kind,
   description: r.description,
   runtime: { kind: "systemd", systemd: { run: { user: "", group: "" }, exec: { argv: [...r.argv], working_dir: "", env: {}, env_paths: {} }, unit: { name: "", restart: "", restart_sec: 0, hardening: "", read_write_paths: [] }, credentials: [] } },
-  monitor: { paths: [], ports: [...r.ports], external_deps: [] },
+  listen_ports: [...r.ports],
+  monitor: { paths: [], external_deps: [], history: { enabled: false } },
   desired: { state: "", policy: "" },
   depends_on: [],
 });
@@ -480,7 +487,18 @@ export function createControlServicesSource(transport: ControlTransport, channel
       const r = await read<WireShow>("service.show", { name }, signal);
       return {
         info: toService(r.info), description: r.spec.description,
-        monitor: { paths: r.spec.monitor.paths ?? [], ports: r.spec.monitor.ports ?? [], externalDeps: r.spec.monitor.external_deps ?? [] },
+        monitor: {
+          enabled: r.monitor.enabled ?? null,
+          paths: r.monitor.paths ?? [],
+          externalDeps: r.monitor.external_deps ?? [],
+          history: {
+            enabled: r.monitor.history.enabled,
+            interval: r.monitor.history.interval ?? "",
+            rawRetention: r.monitor.history.raw_retention ?? "",
+            aggregate: r.monitor.history.aggregate ?? "",
+            aggRetention: r.monitor.history.agg_retention ?? "",
+          },
+        },
         plain: r.plain, grants: r.grants ?? [], artifactDigest: r.artifact_digest ?? "", stale: r.stale,
         expected: { installedDigest: r.expected.installed_digest ?? "", execStart: r.expected.exec_start ?? [], uid: r.expected.uid, gid: r.expected.gid },
       };

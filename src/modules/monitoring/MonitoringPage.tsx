@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
+import { ChevronDown, Eye, RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -18,14 +18,16 @@ import { Time } from "../../components/composite/Time";
 import { useNavigation } from "../../routing";
 import { useMonitorSource } from "./monitor-source-context";
 import { FINDING_KINDS, ITEM_CATEGORIES, filterFindings, filterItems, modeText, type MonitorSearch } from "./model";
-import type { CheckResult, Finding, ItemCategory, MonitorItem, ScanInfo } from "./source";
+import type { CheckResult, Finding, ItemCategory, MonitorItem, ObserveResult, ScanInfo } from "./source";
 
 const ALL = "all";
 const CHECK_TONE: Record<string, BadgeTone> = { pass: "success", warning: "warning", fail: "danger" };
+const DISCOVERY_PATH = "/services/discovery" as const;
 
 /**
- * /monitoring：受管根目录的监视。发现（monitor.findings，默认只看未解决）与受管条目（monitor.items）两个视图，
- * 立即扫描（monitor.scan）、检查单个服务（monitor.check）。过滤都在客户端做，地址里记着。
+ * /services/discovery：服务域下的主机级发现与行为检查。
+ * 行为发现（service.monitor.findings）与受管条目（service.discovery.items）两个视图；
+ * 立即扫描、路径观察、检查单个服务；额外发现目录收在高级区，默认不展开。
  */
 export function MonitoringPage({ search }: { search: MonitorSearch }) {
   const { t } = useI18n();
@@ -35,7 +37,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
   const items = useResource((signal) => source.items(signal), [source]);
   const findings = useResource((signal) => source.findings(openOnly, signal), [source, openOnly]);
   const run = useRunAction();
-  const setSearch = (patch: Partial<MonitorSearch>) => void navigate({ to: "/monitoring", search: { ...search, ...patch }, replace: true });
+  const setSearch = (patch: Partial<MonitorSearch>) => void navigate({ to: DISCOVERY_PATH, search: { ...search, ...patch }, replace: true });
   const refresh = () => {
     items.reload();
     findings.reload();
@@ -43,20 +45,21 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
   const scan = async () => {
     if (await run(() => source.scan(), t("monitor.scanDone"))) refresh();
   };
-  const title = t("module.monitoring");
+  const title = t("module.discovery");
   const view = search.view ?? "findings";
   return (
     <PageScaffold
       title={title}
-      description={t("module.monitoring.desc")}
-      eyebrow={t("nav.group.observe")}
+      description={t("module.discovery.desc")}
+      eyebrow={t("nav.group.operate")}
       regionLabel={title}
+      hero
       actions={
         <>
           <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
             {t("common.refresh")}
           </Button>
-          <ActionButton op="monitor.scan" variant="primary" icon={<ScanSearch aria-hidden className="size-3.5" />} question={t("monitor.scanQuestion")} onRun={() => void scan()}>
+          <ActionButton op="service.monitor.scan" variant="primary" icon={<ScanSearch aria-hidden className="size-3.5" />} question={t("monitor.scanQuestion")} onRun={() => void scan()}>
             {t("monitor.scan")}
           </ActionButton>
         </>
@@ -67,8 +70,8 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
         <TabLinks
           label={title}
           tabs={[
-            { key: "findings", label: t("monitor.view.findings"), to: "/monitoring", search: { ...search, view: undefined, category: undefined }, current: view === "findings" },
-            { key: "items", label: t("monitor.view.items"), to: "/monitoring", search: { ...search, view: "items", state: undefined, severity: undefined, kind: undefined }, current: view === "items" },
+            { key: "findings", label: t("monitor.view.findings"), to: DISCOVERY_PATH, search: { ...search, view: undefined, category: undefined }, current: view === "findings" },
+            { key: "items", label: t("monitor.view.items"), to: DISCOVERY_PATH, search: { ...search, view: "items", state: undefined, severity: undefined, kind: undefined }, current: view === "items" },
           ]}
         />
       </div>
@@ -98,7 +101,9 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
           )}
         </ResourceView>
       )}
+      <PathObserve />
       <ServiceCheck />
+      <AdvancedDiscoveryRoots />
     </PageScaffold>
   );
 }
@@ -118,7 +123,7 @@ function Summary({ items, findings, openOnly }: { items: { items: Record<ItemCat
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
         {tiles.map((s) => (
-          <div key={s.key} className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
+          <div key={s.key} className="material-glass rounded-lg px-4 py-3">
             <p className="text-xs text-fg-tertiary">{s.label}</p>
             <p className={"type-metric mt-1 " + s.tone}>{s.value}</p>
           </div>
@@ -180,6 +185,66 @@ function ItemsTable({ rows }: { rows: readonly MonitorItem[] }) {
   return <DataTable label={t("monitor.view.items")} columns={columns} rows={rows} rowKey={(i) => i.path} empty={t("monitor.items.empty")} />;
 }
 
+/** 对指定路径做一次观察：复用扫描引擎，不单独建模会话。 */
+function PathObserve() {
+  const { t } = useI18n();
+  const source = useMonitorSource();
+  const [path, setPath] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ObserveResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await source.observe(path));
+    } catch (err) {
+      setResult(null);
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-label={t("monitor.observe.title")} className="mt-8 rounded-lg border border-line-subtle bg-surface p-4">
+      <p className="type-label text-fg">{t("monitor.observe.title")}</p>
+      <p className="mt-1 text-xs text-fg-tertiary">{t("monitor.observe.desc")}</p>
+      <form
+        className="mt-3 flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (path) void run();
+        }}
+      >
+        <div className="min-w-0 flex-1">
+          <TextField label={t("monitor.observe.path")} mono value={path} onChange={(e) => setPath(e.target.value.trim())} placeholder="/aircreach/…" />
+        </div>
+        <Button type="submit" icon={<Eye aria-hidden className="size-3.5" />} loading={busy} unavailableReason={path ? undefined : t("monitor.observe.needPath")}>
+          {t("monitor.observe.run")}
+        </Button>
+      </form>
+      {error ? <p role="alert" className="mt-3 text-sm text-state-danger">{error}</p> : null}
+      {result ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <p className="flex items-center gap-2 text-sm">
+            <span className="break-all font-mono text-fg">{result.path}</span>
+            <Badge tone={CHECK_TONE[result.status] ?? "neutral"} dot>{result.status}</Badge>
+          </p>
+          <ul className="flex flex-col gap-1">
+            {result.checks.map((c, i) => (
+              <li key={i} className="flex items-baseline gap-2 text-xs">
+                <Badge tone={CHECK_TONE[c.status] ?? "neutral"}>{c.status}</Badge>
+                <span className="font-mono text-fg-secondary">{c.name}</span>
+                <span className="text-fg-tertiary">{c.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 /** 检查一个服务：声明的路径与端口、单元状态、稳定窗口（默认 10 秒）。只读，结果不落库。 */
 function ServiceCheck() {
   const { t } = useI18n();
@@ -234,6 +299,63 @@ function ServiceCheck() {
               </li>
             ))}
           </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** 额外发现目录：管理员高级选项，默认折叠；产品主路径仍是安装根下已启用的业务分类目录。 */
+function AdvancedDiscoveryRoots() {
+  const { t } = useI18n();
+  const source = useMonitorSource();
+  const run = useRunAction();
+  const config = useResource((signal) => source.discoveryConfig(signal), [source]);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const current = config.status === "ready" ? config.data.directories.join("\n") : "";
+  const value = draft ?? current;
+  const save = async () => {
+    const directories = value
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (await run(() => source.setDiscoveryConfig(directories), t("monitor.roots.saved"))) {
+      setDraft(null);
+      config.reload();
+    }
+  };
+  return (
+    <section aria-label={t("monitor.roots.title")} className="mt-8 overflow-hidden rounded-lg border border-dashed border-line-subtle bg-inset/40">
+      <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-fg-secondary hover:bg-hover" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <ChevronDown aria-hidden className={"size-4 transition-transform " + (open ? "rotate-0" : "-rotate-90")} />
+        <span className="font-medium text-fg">{t("monitor.roots.title")}</span>
+        <span className="text-xs text-fg-tertiary">{t("monitor.roots.badge")}</span>
+      </button>
+      {open ? (
+        <div className="border-t border-line-subtle px-4 py-4">
+          <p className="mb-3 text-xs text-fg-tertiary">{t("monitor.roots.desc")}</p>
+          <ResourceView resource={config}>
+            {() => (
+              <>
+                <label className="flex flex-col gap-1.5">
+                  <span className="type-label text-fg-secondary">{t("monitor.roots.directories")}</span>
+                  <textarea
+                    className="min-h-28 rounded-md border border-line-subtle bg-surface px-3 py-2 font-mono text-xs text-fg outline-none focus:border-accent"
+                    value={value}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder={"/opt/extra 或 /srv/shared（一行一个）"}
+                    spellCheck={false}
+                  />
+                </label>
+                <div className="mt-3 flex justify-end">
+                  <ActionButton op="service.discovery.config.set" variant="secondary" question={t("monitor.roots.question")} onRun={() => void save()} unavailableReason={draft === null ? t("monitor.roots.unchanged") : undefined}>
+                    {t("monitor.roots.save")}
+                  </ActionButton>
+                </div>
+              </>
+            )}
+          </ResourceView>
         </div>
       ) : null}
     </section>

@@ -10,14 +10,14 @@
 
 | 分组 | 页面 | 路由 | 读权限（决定导航项是否可读的 op） | 页面用到的 op |
 | --- | --- | --- | --- | --- |
-| 运行 | 总览 | /overview | `system.health` | `system.health`、`cert.list`、`monitor.findings`、`audit.authz.list`、`notify.count`、`gateway.status`、`service.list` |
-| 运行 | 服务 | /services（含收养向导 /services/adopt） | `service.list` | `service.list/show/logs/stats/candidates/unit`、`service.start/stop/restart/reload/enable/disable`、`service.adopt`、`service.ext.docker.*`、`service.ext.kube.*` |
+| 运行 | 总览 | /overview | `system.health` | `system.health`、`cert.list`、`service.monitor.findings`、`audit.authz.list`、`notify.count`、`gateway.status`、`service.list` |
+| 运行 | 服务 | /services（含收养向导 /services/adopt、发现 /services/discovery） | `service.list` | `service.list/show/logs/stats/candidates/unit`、`service.start/stop/restart/reload/enable/disable`、`service.adopt`、`service.discovery.*`、`service.monitor.*`、`service.ext.docker.*`、`service.ext.kube.*` |
 | 接入 | 网关和站点 | /sites | `gateway.status` | `gateway.status`、`gateway.site.list/set/delete`、`gateway.apply`（网关是控制服务子进程，没有安装、重启、卸载 op） |
 | 接入 | 证书 | /certificates | `cert.list` | `cert.list/show/import/delete/acme`、`cert.channel.list/revoke`（远程命令行客户端证书 `cert.remote_cli.*` 在身份 › 凭据与集成） |
 | 安全 | 身份和角色 | /identity | `identity.account.list` | `identity.account.*`、`access.show`、`access.role.*`、`access.explain`、`identity.oidc.client.*`、`identity.oidc.key.*` |
 | 安全 | 审计 | /audit | `audit.authz.list` | `audit.authz.list/verify`、`audit.exec.list/verify` |
 | 观测 | 通知 | /notifications | `notify.list` | `notify.list/count/read/unread/read_all` |
-| 观测 | 监控 | /monitoring | `monitor.items` | `monitor.items/findings/scan/check` |
+| 运行 | 发现 | /services/discovery | `service.discovery.items` | `service.discovery.items`、`service.discovery.config.get/set`、`service.monitor.findings/scan/check/observe/history` |
 | 系统 | 运行时 | /runtimes（→ /runtimes/systemd）、/runtimes/$kind | 运行时状态卡、磁盘占用、引擎配置（预演 / 应用）、镜像 / 网络 / 卷的运行时扩展（S7） | 运行时状态（四态）与引导、`runtime.start`、`runtime.ext.docker.*` |
 | 系统 | 设置（个人与系统配置项） | /settings/$category | —（所有账号可进；系统类别按授权禁用） | `setting.catalog/show/set/reset`、`setting.system.show/set`、`setting.lock.set/clear` |
 | 系统 | 系统信息 | /system | `system.config.show` | 同左 |
@@ -34,9 +34,10 @@
   /overview
   /services                             服务统一列表：systemd / Docker / K8s 一张表（?q &phase[] &runtime[] &group &sort &dir）
     /services/adopt                     收养向导（?source=unit|container|process &ref（进程是 PID） &target &kind &env[] &step=object|service|preview）
+    /services/discovery                 发现与行为（?view=items &state=all &severity &kind &category &q）
     /services/$name                     详情布局：固定头部（相位、运行时标签、来源、通用操作）；默认标签是概览
       /services/$name/logs              （?since=<unix>：深链的起点）
-      /services/$name/metrics           资源
+      /services/$name/metrics           资源（默认实时；服务开启 history 后展示历史曲线）
       /services/$name/x/$panel          运行时特有标签（systemd.unit 是前端自己的页；声明的面板有 docker.top、docker.logs、kube.pods、kube.related、kube.hpa、kube.history）
   /runtimes                             → /runtimes/systemd；运行时四态与引导（不是配置项，不进 /settings）
     /runtimes/$kind                     systemd | docker | kube
@@ -55,7 +56,7 @@
     /sites/$name
   /notifications                        （?unread &severity）
     /notifications/$id
-  /monitoring                           （?severity &service）
+
   /settings                             → 第一个可见类别（一般是 /settings/appearance）
     /settings/$category                 类别来自 setting.catalog（?scope=system 区分同名的系统类别）
     /settings/sessions                  我的登录会话（“个人”组里的非配置项页面，所有账号都能进）
@@ -93,7 +94,7 @@
 - 一屏看全局，每张卡只读自己模块的真实数据源，没有读权限的卡写明原因（不隐藏），有权限才去读数据：
   - 主机代理（`system.health`，所有登录账号）：操作数、已回滚、未完成，执行审计哈希链状态；链接到执行审计。
   - 证书（`cert.list`）：30 天内 / 7 天内或已过期的张数、最近到期的一张；链接到 `/certificates?expiring=30`。
-  - 监控（`monitor.findings`，admin）：未解决的警告与提示、最新一条警告的对象。
+  - 发现（`service.monitor.findings`，admin）：未解决的警告与提示、最新一条警告的对象。
   - 通知：收件箱的未读数与最新一条（与顶栏铃铛同一份状态）。
   - 最近的请求（`audit.authz.list` 读最近 100 条记录，按请求配对，显示 8 个；详情链接带 `range=all`）：时间、账号、操作、结果，点进审计详情。
 - 网关：进程相位、代次、沙箱与站点数（`gateway.status`，每 10 秒重读）；退避中写下次重试，沙箱不可用写原因，控制服务没配置网关时写明；点进 /sites。
@@ -180,13 +181,14 @@
 - 默认角色升级提醒：后端启动时发现 member 的预置模板变了，就给管理员发一条去重通知（topic `access.template_changed`，对象 `member`，去重键 `access.template.member:<摘要>`，正文写重置会加入和去掉的操作）并写事件 `access.template_changed`；管理员忽略或采纳后后端结束这条通知，它不再出现在列表和未读数里（通知的 `resolved_at` 不随 `notify.list` 下发，网页靠重读列表看到它消失）。它和身份和角色页的横幅读同一个后端状态，在任一处确认或忽略后两处同时消失，前端不另存已读标记。
 - 后端只有站内收件箱（邮件只是通道槽，启用即拒绝启动；不做告警与外发），所以没有渠道、订阅规则和测试发送。
 
-### 监控
-- `/monitoring`（`?view=items &state=all &severity &kind &category &q`）：四格统计（未解决的警告 / 提示、服务条目 / 外部条目）与上次全量扫描信息（时间、条目数、发现数、是否完整）。
-- 发现视图（`monitor.findings`）：默认只看未解决（`?state=all` 才带已解决，后端按 open 参数过滤）；按严重程度、类别（后端 FindingKind：外部条目、外部依赖、符号链接越界、所有人可写、属主不符、声明的路径不存在、外部单元）和关键字过滤；未解决、警告、最近看到的排前面；服务声明过的情况标“服务已声明”。
-- 受管条目视图（`monitor.items`）：服务条目 / 外部条目 / 系统三类，路径、运行时、服务、属主 uid:gid、权限（八进制 + 符号）。
-- 立即扫描（`monitor.scan`，确认档按后端）后重读两边；检查单个服务（`monitor.check`，只读，结果不保存）：声明的路径、端口、单元状态和稳定窗口。
-- 后端时间是毫秒，数据源里统一换成秒。没有单条详情子路由：一条发现的信息一行就放得下。
-- 不做 CPU / 内存等指标和告警：指标在后端规划里，告警不做。
+### 发现
+- `/services/discovery`（`?view=items &state=all &severity &kind &category &q`）：服务域下的主机级发现与行为检查。四格统计（未解决的警告 / 提示、服务条目 / 外部条目）与上次全量扫描信息。
+- 行为发现视图（`service.monitor.findings`）：默认只看未解决（`?state=all` 才带已解决）；按严重程度、类别与关键字过滤。
+- 受管条目视图（`service.discovery.items`）：服务条目 / 外部条目 / 系统三类。
+- 立即扫描（`service.monitor.scan`）、路径观察（`service.monitor.observe`）、检查单个服务（`service.monitor.check`，带 `window_seconds`）。
+- 额外发现目录（`service.discovery.config.get/set`）收在高级区，默认折叠；产品主路径仍是安装根下已启用的业务分类目录。
+- 资源指标在服务详情的「资源」标签：默认实时 `service.stats`；服务开启 `monitor.history` 后才请求 `service.monitor.history` 画历史曲线。
+- 全局开关在设置目录：`monitor.enabled`、`monitor.resolve_after_complete_scans`、`monitor.resolved_retain_days`、`monitor.repeat_after_hours`。
 
 ### 设置
 - “我的登录会话”（`/settings/sessions`）：所有账号都能进，只列、只结束自己的会话（`identity.session.list` 不带 `account`）。它不是配置项，由设置模块经 `SettingsPanel` 的 `pages` 交给面板，面板只负责把它放进“个人”组的导航和页框，仍然不认识业务模块。

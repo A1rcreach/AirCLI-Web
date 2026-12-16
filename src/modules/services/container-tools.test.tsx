@@ -143,7 +143,7 @@ describe("模板新建", () => {
     const spec = templateSpec(redis, { name: "cache", ports: ["6380"], mounts: ["redis-data"] });
     expect(spec?.name).toBe("cache");
     expect(spec?.runtime.docker).toMatchObject({ image: "redis:7", command: ["redis-server", "--appendonly", "yes"], ports: [{ container: 6379, host: 6380, host_ip: "127.0.0.1" }], mounts: [{ source: "redis-data", target: "/data" }] });
-    expect(spec?.monitor).toEqual(redis.spec.monitor);
+    expect(spec?.monitor).toEqual({ paths: [], external_deps: [], history: { enabled: false } });
     expect(templateSpec(redis, { name: "cache", ports: ["0"], mounts: ["data"] })).toBeNull();
     expect(templateSpec(redis, { name: "cache", ports: ["6379"], mounts: [" "] })).toBeNull();
     expect([validPort("1"), validPort("65535"), validPort("65536"), validPort("8o")]).toEqual([true, true, false, false]);

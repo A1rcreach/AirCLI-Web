@@ -4,11 +4,11 @@ import { BrandMark } from "../brand/BrandMark";
 import { useI18n } from "../i18n/i18n-context";
 import { describeCause, useAvailability } from "../access";
 import type { ModuleManifest } from "../modules/module-manifest";
-import { MODULES, NAV_GROUPS } from "../modules/registry";
+import { findModuleByPath, MODULES, NAV_GROUPS } from "../modules/registry";
 import { Tooltip } from "../components/base/Tooltip";
 import { useShell } from "./shell-context";
 import { ScrollRegion } from "./ScrollRegion";
-import { AppLink } from "../routing";
+import { AppLink, useCurrentRoute } from "../routing";
 
 /** 侧栏导航：品牌、分组导航（独立滚动）、收起按钮。收起时只留图标，名称进提示。 */
 export function Sidebar() {
@@ -85,26 +85,26 @@ function NavItem({ module: m, compact }: { module: ModuleManifest; compact: bool
       </li>
     );
   }
+  const { pathname } = useCurrentRoute();
+  const isActive = findModuleByPath(pathname)?.id === m.id;
   const link = (
     <AppLink
       to={m.path}
+      exact
       aria-label={compact ? label : undefined}
-      className={({ isActive }) => clsx(ITEM, compact ? "justify-center" : "px-2", isActive ? "bg-(--sidebar-item-bg-active) text-fg" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg")}
+      aria-current={isActive ? "page" : undefined}
+      className={clsx(ITEM, compact ? "justify-center" : "px-2", isActive ? "bg-(--sidebar-item-bg-active) text-fg" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg")}
     >
-      {({ isActive }) => (
-        <>
-          <span
-            aria-hidden
-            className={clsx(
-              "absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_10px_var(--color-accent-glow)] transition-[opacity,transform] duration-normal ease-spring",
-              isActive ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0",
-              compact && "-left-2",
-            )}
-          />
-          <Icon aria-hidden className={clsx("size-4 shrink-0", isActive ? "text-accent-fg" : "text-fg-tertiary group-hover:text-fg-secondary")} strokeWidth={1.75} />
-          {compact ? null : <span className="truncate">{label}</span>}
-        </>
-      )}
+      <span
+        aria-hidden
+        className={clsx(
+          "absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_10px_var(--color-accent-glow)] transition-[opacity,transform] duration-normal ease-spring",
+          isActive ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0",
+          compact && "-left-2",
+        )}
+      />
+      <Icon aria-hidden className={clsx("size-4 shrink-0", isActive ? "text-accent-fg" : "text-fg-tertiary group-hover:text-fg-secondary")} strokeWidth={1.75} />
+      {compact ? null : <span className="truncate">{label}</span>}
     </AppLink>
   );
   return <li>{compact ? <Tooltip side="right" content={label}>{link}</Tooltip> : link}</li>;

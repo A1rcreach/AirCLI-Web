@@ -45,7 +45,13 @@ export function modulesInGroup(group: NavGroup): readonly ModuleManifest[] {
 }
 
 export function findModuleByPath(pathname: string): ModuleManifest | undefined {
-  return MODULES.find((m) => isPathActive(pathname, m.path, false));
+  // 最长路径优先：/services/discovery 归发现，而不是被 /services 前缀抢走
+  let best: ModuleManifest | undefined;
+  for (const m of MODULES) {
+    if (!isPathActive(pathname, m.path, false)) continue;
+    if (!best || m.path.length > best.path.length) best = m;
+  }
+  return best;
 }
 
 /** 各模块的配置展示提示，由应用装配点交给配置注册表；面板本身不 import 任何模块。 */

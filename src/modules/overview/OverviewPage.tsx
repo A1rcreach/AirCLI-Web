@@ -42,7 +42,7 @@ export function OverviewPage() {
         <Gated op="cert.list" title={t("module.certificates")} icon={<ShieldCheck aria-hidden className="size-4" />} to="/certificates" search={{ expiring: 30 }}>
           <CertTile />
         </Gated>
-        <Gated op="monitor.findings" title={t("module.monitoring")} icon={<Activity aria-hidden className="size-4" />} to="/monitoring">
+        <Gated op="service.monitor.findings" title={t("module.discovery")} icon={<Activity aria-hidden className="size-4" />} to="/services/discovery">
           <MonitorTile />
         </Gated>
         <Tile title={t("module.notifications")} icon={<Bell aria-hidden className="size-4" />} link={{ to: "/notifications" }}>

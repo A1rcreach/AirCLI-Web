@@ -15,7 +15,7 @@ import { SearchInput } from "../../components/composite/SearchInput";
 import { dataOf, useResource, usePoll, type LiveResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
-import { AppLink, useNavigation } from "../../routing";
+import { AppLink, useIsActive, useNavigation } from "../../routing";
 import { useSetSetting, useSettingValue } from "../../settings";
 import { EventStatusHint } from "../../events";
 import { NewServiceButton } from "./CreateService";
@@ -46,12 +46,15 @@ export function ServicesPage({ search, selected, detail }: { search: ServiceSear
   const width = useSettingValue<number>("service.list_width", WIDTH.fallback);
   const setSetting = useSetSetting();
   const single = useViewportWidth() < BREAKPOINTS.inspector;
-  const end = selected ? detail : (
+  /** 发现页是主机级全幅工作台，不跟列表并排；收养/新建仍是叠在概况上的对话框。 */
+  const discovery = useIsActive("/services/discovery");
+  const end = selected || discovery ? detail : (
     <>
       <FleetSummary services={services} search={search} />
       {detail}
     </>
   );
+  const only = discovery ? "end" : single ? (selected ? "end" : "start") : undefined;
   return (
     <ListDetailContext.Provider value={{ reload: services.reload, setSelected: () => undefined }}>
       <SplitView
@@ -61,11 +64,11 @@ export function ServicesPage({ search, selected, detail }: { search: ServiceSear
         max={WIDTH.max}
         step={WIDTH.step}
         onResize={(w) => void setSetting("service.list_width", w)}
-        only={single ? (selected ? "end" : "start") : undefined}
+        only={only}
         start={
           <>
             <ServiceListPane services={services} search={search} selected={selected} />
-            {single && !selected ? detail : null}
+            {single && !selected && !discovery ? detail : null}
           </>
         }
         end={end}

@@ -7,6 +7,7 @@ import { createControlSystemSource } from "../modules/system/source";
 import { createControlTemplateSource } from "../modules/identity/template";
 import { createControlRuntimesSource } from "../modules/runtimes/source";
 import { createControlServicesSource, systemdSpec } from "../modules/services/source";
+import { createControlMonitorSource } from "../modules/monitoring/source";
 
 type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { message: string } };
 
@@ -63,7 +64,7 @@ describe("服务的控制服务实现", () => {
       body: {
         name: "api", kind: "agents", description: "demo",
         runtime: { kind: "systemd", systemd: { run: { user: "", group: "" }, exec: { argv: ["./run.sh", "--x"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "", restart: "", restart_sec: 0, hardening: "", read_write_paths: [] }, credentials: [] } },
-        monitor: { paths: [], ports: [8080], external_deps: [] }, desired: { state: "", policy: "" }, depends_on: [],
+        listen_ports: [8080], monitor: { paths: [], external_deps: [], history: { enabled: false } }, desired: { state: "", policy: "" }, depends_on: [],
       },
     });
   });
@@ -92,7 +93,7 @@ describe("服务的控制服务实现", () => {
   });
   it("工作负载：收养请求的引用写成 kube 形式，回答里带回工作负载身份；被拒的原因原样抛出", async () => {
     const workload = { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 };
-    const spec = { name: "api", kind: "container", description: "", runtime: { kind: "kube", kube: workload }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
+    const spec = { name: "api", kind: "container", description: "", runtime: { kind: "kube", kube: workload }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith((_op, body) => (body.name === "gitops" ? { status: 422, error: { code: "AIR-SAFETY-CHECK", message: "workload prod/deployment/api is kept converged by argocd", request_id: "r-1" } } : { result: { message: "m", preview: "p3", spec, steps: ["service.register"] } }), { "service.adopt": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);
     const req = { source: "workload", ref: { kind: "kube", unit: "", container: "", containerId: "", project: "", workload }, process: null, env: [], name: "api", kind: "container" };
@@ -138,7 +139,7 @@ describe("服务的控制服务实现", () => {
     expect(calls[2]?.confirm).toBe("standard:service.restart");
   });
   it("收养：预览是 dry run 不带摘要，正式请求带回预览摘要", async () => {
-    const spec = { name: "grafana", kind: "app", description: "看板", runtime: { kind: "systemd", systemd: { unit: { name: "grafana-server.service" } } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
+    const spec = { name: "grafana", kind: "app", description: "看板", runtime: { kind: "systemd", systemd: { unit: { name: "grafana-server.service" } } }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith((_op, body) => ({ result: { ...(body.dry_run ? {} : { op_id: "op-9" }), message: "m", preview: "p1", spec, steps: ["service.register"] } }), { "service.adopt": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);
     const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "", project: "", workload: null }, process: null, env: [], name: "grafana", kind: "app" };
@@ -151,7 +152,7 @@ describe("服务的控制服务实现", () => {
     ]);
   });
   it("收养容器：引用写成 docker 形式，契约里的容器名、完整 ID 和重启策略原样带回", async () => {
-    const spec = { name: "watchtower", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "watchtower", id: "5a0b7c3d2e19ffff", restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: null };
+    const spec = { name: "watchtower", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "watchtower", id: "5a0b7c3d2e19ffff", restart: "unless-stopped" } }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith(() => ({ result: { message: "m", preview: "p2", spec } }), { "service.adopt": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);
     const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19", project: "", workload: null }, process: null, env: [], name: "watchtower", kind: "container" });
@@ -160,7 +161,7 @@ describe("服务的控制服务实现", () => {
   });
   it("收养进程：请求带 pid 与启动时刻、只带环境变量名；回答里的环境变量是脱敏的，前端只留名字；计划步骤和 cgroup 照后端", async () => {
     const wireProcess = { process: { pid: 4242, start: 91338201 }, cgroup: "/user.slice/user-1001.slice/session-3.scope", user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js"], cwd: "/srv/airctl/services/server/api", age_sec: 93784, tree: [4243], ports: [3000], stdout: "/var/log/api.log", stderr: "/var/log/api.log", env_names: ["NODE_ENV", "TOKEN"] };
-    const spec = { name: "api", kind: "server", description: "", runtime: { kind: "systemd", systemd: { run: { user: "deploy", group: "deploy" }, exec: { argv: ["/usr/bin/node", "server.js"], working_dir: "", env: { NODE_ENV: "<redacted>" }, env_paths: {} }, unit: { name: "airctl-api.service" } } }, monitor: { paths: [], ports: [3000], external_deps: [] }, desired: { state: "running", enabled: true, policy: "auto" }, depends_on: null };
+    const spec = { name: "api", kind: "server", description: "", runtime: { kind: "systemd", systemd: { run: { user: "deploy", group: "deploy" }, exec: { argv: ["/usr/bin/node", "server.js"], working_dir: "", env: { NODE_ENV: "<redacted>" }, env_paths: {} }, unit: { name: "airctl-api.service" } } }, listen_ports: [3000], desired: { state: "running", enabled: true, policy: "auto" }, depends_on: null };
     const { transport, calls } = transportWith((op) => ({ result: op === "service.candidates" ? { candidates: [{ source: "process", ref: { kind: "" }, process: wireProcess, summary: "/usr/bin/node (deploy, pid 4242)", blocked: "managed by pm2" }] } : { message: "m", preview: "p3", spec, process: wireProcess, notes: ["the service is down …"], steps: ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] } }), { "service.adopt": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);
     const cand = (await source.candidates())[0];
@@ -302,5 +303,44 @@ describe("权限说明的控制服务实现（后端现有 access.explain）", (
     const e = await createControlFactSource(transport).explain({ op: "service.stop", account: "li" });
     expect(calls[0]).toMatchObject({ op: "access.explain", body: { account: "li", op: "service.stop", resource: "" } });
     expect(e).toEqual({ allow: false, rule: "", reasonCode: "no-role", detail: "no role grants service.stop", roles: ["member"], trace: [{ key: "trace.class", args: { class: "service-op" } }] });
+  });
+});
+
+describe("发现与行为监控的控制服务实现", () => {
+  it("走 service.discovery / service.monitor 操作名，时间戳换成秒，检查带 window_seconds", async () => {
+    const { transport, calls } = transportWith((op) => {
+      if (op === "service.discovery.items") return { result: { service: [{ path: "/srv/web", kind: "systemd", name: "web", category: "service", service: "web", uid: 1, gid: 1, mode: 0o755, is_dir: true, first_seen: 2000, last_seen: 4000 }], external: [], system: [], last_scan: { mode: "full", started_at: 1000, finished_at: 1500, complete: true, entries: 1, findings: 0 } } };
+      if (op === "service.monitor.findings") return { result: { findings: [{ id: 9, kind: "world_writable", subject: "/x", detail: "d", severity: "warning", declared: false, first_seen: 2000, last_seen: 4000, resolved_at: 0 }] } };
+      if (op === "service.monitor.scan") return { result: { mode: "full", started_at: 5000, finished_at: 6000, complete: true, entries: 2, findings: 1 } };
+      if (op === "service.monitor.check") return { result: { service: "web", status: "pass", checks: [{ name: "unit", status: "pass", detail: "ok" }] } };
+      if (op === "service.monitor.observe") return { result: { path: "/srv", status: "pass", checks: [] } };
+      if (op === "service.monitor.history") return { result: { name: "web", points: [{ at: 8000, cpu: 1.5, memory: 1024 }] } };
+      if (op === "service.discovery.config.get") return { result: { directories: ["/opt/extra"] } };
+      if (op === "service.discovery.config.set") return { result: { directories: ["/opt/extra", "/srv/shared"] } };
+      return { result: {} };
+    }, { "service.monitor.scan": "standard", "service.discovery.config.set": "standard" });
+    const source = createControlMonitorSource(transport);
+    const items = await source.items();
+    expect(items.items.service[0]).toMatchObject({ path: "/srv/web", firstSeen: 2, lastSeen: 4 });
+    expect(items.lastScan).toMatchObject({ startedAt: 1, finishedAt: 1, complete: true });
+    expect((await source.findings(true))[0]).toMatchObject({ id: 9, firstSeen: 2, resolvedAt: 0 });
+    expect(await source.scan()).toMatchObject({ mode: "full", startedAt: 5, findings: 1 });
+    expect(await source.check("web")).toEqual({ service: "web", status: "pass", checks: [{ name: "unit", status: "pass", detail: "ok" }] });
+    expect(await source.observe("/srv")).toEqual({ path: "/srv", status: "pass", checks: [] });
+    expect(await source.history("web")).toEqual([{ at: 8, cpu: 1.5, memory: 1024 }]);
+    expect(await source.discoveryConfig()).toEqual({ directories: ["/opt/extra"] });
+    expect(await source.setDiscoveryConfig(["/opt/extra", "/srv/shared"])).toEqual({ directories: ["/opt/extra", "/srv/shared"] });
+    expect(calls.map((c) => c.op)).toEqual([
+      "service.discovery.items",
+      "service.monitor.findings",
+      "service.monitor.scan",
+      "service.monitor.check",
+      "service.monitor.observe",
+      "service.monitor.history",
+      "service.discovery.config.get",
+      "service.discovery.config.set",
+    ]);
+    expect(calls.find((c) => c.op === "service.monitor.check")?.body).toEqual({ name: "web", window_seconds: 10 });
+    expect(calls.find((c) => c.op === "service.monitor.scan")?.confirm).toBe("standard:service.monitor.scan");
   });
 });
