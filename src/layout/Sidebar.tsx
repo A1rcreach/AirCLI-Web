@@ -69,10 +69,12 @@ const ITEM = "group relative flex h-8 items-center gap-2.5 rounded-md text-sm tr
 function NavItem({ module: m, compact }: { module: ModuleManifest; compact: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
+  const { pathname } = useCurrentRoute();
   const label = t(m.titleKey);
   const a = useAvailability(m.requires ?? "identity.whoami");
   const denial = m.requires !== null && a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
   const Icon = m.icon;
+  const isActive = findModuleByPath(pathname)?.id === m.id;
   if (denial) {
     return (
       <li>
@@ -85,8 +87,6 @@ function NavItem({ module: m, compact }: { module: ModuleManifest; compact: bool
       </li>
     );
   }
-  const { pathname } = useCurrentRoute();
-  const isActive = findModuleByPath(pathname)?.id === m.id;
   const link = (
     <AppLink
       to={m.path}
