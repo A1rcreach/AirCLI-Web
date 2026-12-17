@@ -1,5 +1,5 @@
 import { DropdownMenu } from "radix-ui";
-import { Search, PanelRight, Menu, Moon, Sun, Sparkles, Languages, Check } from "lucide-react";
+import { Search, PanelRight, Menu, Moon, Sun, Sparkles, Languages, Check, MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n/i18n-context";
 import { useTheme } from "../theme/theme-context";
@@ -25,7 +25,7 @@ function IconButton({ label, onClick, pressed, children }: { label: string; onCl
         aria-label={label}
         aria-pressed={pressed}
         onClick={onClick}
-        className="inline-flex size-8 items-center justify-center rounded-sm text-fg-tertiary transition-colors duration-fast hover:bg-hover hover:text-fg aria-pressed:bg-pressed aria-pressed:text-fg"
+        className="inline-flex size-10 items-center justify-center rounded-md text-fg-tertiary transition-colors duration-fast hover:bg-hover hover:text-fg aria-pressed:bg-pressed aria-pressed:text-fg narrow:size-8 narrow:rounded-sm"
       >
         {children}
       </button>
@@ -33,8 +33,8 @@ function IconButton({ label, onClick, pressed, children }: { label: string; onCl
   );
 }
 
-/** 顶栏：面包屑、命令面板入口、详情面板开关、主题与语言。高度固定，带玻璃材质。 */
-/** notifications：通知入口（由应用装配点传入，外框不认识业务模块） */
+/** 顶栏：面包屑、命令面板入口、详情面板开关、主题与语言。
+ * 手机上只保留汉堡、当前页、搜索、通知、账号；语言 / 主题 / 检查器进「更多」菜单，避免一排小图标挤成一团。 */
 export function Topbar({ notifications, account }: { notifications?: ReactNode; account?: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
@@ -42,7 +42,7 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
   const current = findModuleByPath(useCurrentRoute().pathname);
 
   return (
-    <header className="flex h-full items-center gap-3 border-b border-line-subtle px-3 narrow:border-b-0 narrow:pl-1">
+    <header className="flex h-full items-center gap-2 border-b border-line-subtle px-2 narrow:gap-3 narrow:border-b-0 narrow:px-3 narrow:pl-1">
       {narrow ? (
         <IconButton label={t("shell.openNav")} onClick={() => setNavOpen(true)}>
           <Menu aria-hidden className="size-4" />
@@ -57,7 +57,7 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
           </>
         ) : null}
       </nav>
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-0.5 narrow:gap-1">
         <button
           type="button"
           onClick={() => setCommandOpen(true)}
@@ -74,45 +74,112 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
           </IconButton>
         </span>
         {notifications}
-        <DropdownMenu.Root>
-          <Tooltip content={t("shell.language")} side="bottom">
-            <DropdownMenu.Trigger aria-label={t("shell.language")} className="inline-flex h-8 items-center gap-1 rounded-sm px-2 text-xs text-fg-tertiary hover:bg-hover hover:text-fg">
-              <Languages aria-hidden className="size-4" />
-              <span className="font-mono">{locale === "zh-CN" ? "中" : "EN"}</span>
-            </DropdownMenu.Trigger>
-          </Tooltip>
-          <Menu2>
-            {LOCALES.map((l) => (
-              <MenuItem key={l} selected={l === locale} onSelect={() => setLocale(l)}>
-                {l === "zh-CN" ? "简体中文" : "English"}
-              </MenuItem>
-            ))}
-          </Menu2>
-        </DropdownMenu.Root>
-        <DropdownMenu.Root>
-          <Tooltip content={t("shell.theme")} side="bottom">
-            <DropdownMenu.Trigger aria-label={t("shell.theme")} className="inline-flex size-8 items-center justify-center rounded-sm text-fg-tertiary hover:bg-hover hover:text-fg">
-              {themeIcons[theme]}
-            </DropdownMenu.Trigger>
-          </Tooltip>
-          <Menu2>
-            {THEMES.map((name) => (
-              <MenuItem key={name} selected={name === theme} onSelect={() => setTheme(name)} icon={themeIcons[name]}>
-                {t(`shell.theme.${name}`)}
-              </MenuItem>
-            ))}
-          </Menu2>
-        </DropdownMenu.Root>
-        <IconButton label={`${t("shell.toggleInspector")} · Ctrl .`} pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>
-          <PanelRight aria-hidden className="size-4" />
-        </IconButton>
+        {/* 宽屏：语言、主题、检查器各自一枚；窄屏收进「更多」 */}
+        <span className="hidden items-center gap-1 narrow:flex">
+          <LanguageMenu locale={locale} setLocale={setLocale} label={t("shell.language")} />
+          <ThemeMenu theme={theme} setTheme={setTheme} label={t("shell.theme")} t={t} />
+          <IconButton label={`${t("shell.toggleInspector")} · Ctrl .`} pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>
+            <PanelRight aria-hidden className="size-4" />
+          </IconButton>
+        </span>
+        <span className="narrow:hidden">
+          <MoreMenu
+            locale={locale}
+            setLocale={setLocale}
+            theme={theme}
+            setTheme={setTheme}
+            inspectorOpen={inspectorOpen}
+            setInspectorOpen={setInspectorOpen}
+            t={t}
+          />
+        </span>
         {account}
       </div>
     </header>
   );
 }
 
-function Menu2({ children }: { children: ReactNode }) {
+function LanguageMenu({ locale, setLocale, label }: { locale: string; setLocale: (l: (typeof LOCALES)[number]) => void; label: string }) {
+  return (
+    <DropdownMenu.Root>
+      <Tooltip content={label} side="bottom">
+        <DropdownMenu.Trigger aria-label={label} className="inline-flex h-8 items-center gap-1 rounded-sm px-2 text-xs text-fg-tertiary hover:bg-hover hover:text-fg">
+          <Languages aria-hidden className="size-4" />
+          <span className="font-mono">{locale === "zh-CN" ? "中" : "EN"}</span>
+        </DropdownMenu.Trigger>
+      </Tooltip>
+      <MenuContent>
+        {LOCALES.map((l) => (
+          <MenuItem key={l} selected={l === locale} onSelect={() => setLocale(l)}>
+            {l === "zh-CN" ? "简体中文" : "English"}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </DropdownMenu.Root>
+  );
+}
+
+function ThemeMenu({ theme, setTheme, label, t }: { theme: ThemeName; setTheme: (t: ThemeName) => void; label: string; t: (k: Parameters<ReturnType<typeof useI18n>["t"]>[0]) => string }) {
+  return (
+    <DropdownMenu.Root>
+      <Tooltip content={label} side="bottom">
+        <DropdownMenu.Trigger aria-label={label} className="inline-flex size-8 items-center justify-center rounded-sm text-fg-tertiary hover:bg-hover hover:text-fg">
+          {themeIcons[theme]}
+        </DropdownMenu.Trigger>
+      </Tooltip>
+      <MenuContent>
+        {THEMES.map((name) => (
+          <MenuItem key={name} selected={name === theme} onSelect={() => setTheme(name)} icon={themeIcons[name]}>
+            {t(`shell.theme.${name}` as Parameters<typeof t>[0])}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </DropdownMenu.Root>
+  );
+}
+
+function MoreMenu({
+  locale,
+  setLocale,
+  theme,
+  setTheme,
+  inspectorOpen,
+  setInspectorOpen,
+  t,
+}: {
+  locale: (typeof LOCALES)[number];
+  setLocale: (l: (typeof LOCALES)[number]) => void;
+  theme: ThemeName;
+  setTheme: (t: ThemeName) => void;
+  inspectorOpen: boolean;
+  setInspectorOpen: (v: boolean) => void;
+  t: ReturnType<typeof useI18n>["t"];
+}) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger aria-label={t("shell.more")} className="inline-flex size-10 items-center justify-center rounded-md text-fg-tertiary hover:bg-hover hover:text-fg">
+        <MoreHorizontal aria-hidden className="size-4" />
+      </DropdownMenu.Trigger>
+      <MenuContent>
+        <MenuItem selected={false} onSelect={() => setInspectorOpen(!inspectorOpen)} icon={<PanelRight aria-hidden className="size-4" />}>
+          {t("shell.toggleInspector")}
+        </MenuItem>
+        {LOCALES.map((l) => (
+          <MenuItem key={l} selected={l === locale} onSelect={() => setLocale(l)} icon={<Languages aria-hidden className="size-4" />}>
+            {l === "zh-CN" ? "简体中文" : "English"}
+          </MenuItem>
+        ))}
+        {THEMES.map((name) => (
+          <MenuItem key={name} selected={name === theme} onSelect={() => setTheme(name)} icon={themeIcons[name]}>
+            {t(`shell.theme.${name}` as Parameters<typeof t>[0])}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </DropdownMenu.Root>
+  );
+}
+
+function MenuContent({ children }: { children: ReactNode }) {
   return (
     <DropdownMenu.Portal>
       <DropdownMenu.Content align="end" sideOffset={6} className="z-(--z-popover) min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-(--overlay-border) bg-(--overlay-bg) p-1 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur) animate-pop-in">
@@ -124,7 +191,7 @@ function Menu2({ children }: { children: ReactNode }) {
 
 function MenuItem({ children, selected, onSelect, icon }: { children: ReactNode; selected: boolean; onSelect: () => void; icon?: ReactNode }) {
   return (
-    <DropdownMenu.Item onSelect={onSelect} className="flex h-9 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm text-fg outline-none transition-colors duration-instant data-[highlighted]:bg-hover narrow:h-8">
+    <DropdownMenu.Item onSelect={onSelect} className="flex h-10 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm text-fg outline-none transition-colors duration-instant data-[highlighted]:bg-hover narrow:h-8">
       <span className="text-fg-tertiary">{icon}</span>
       <span className="flex-1">{children}</span>
       {selected ? <Check aria-hidden className="size-3.5 text-accent-fg" /> : null}

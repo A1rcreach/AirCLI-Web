@@ -45,6 +45,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
     {
       key: "name",
       header: t("identity.col.account"),
+      priority: "primary",
       cell: (a) => (
         <span className="flex flex-col">
           <span className="font-medium text-fg">{a.name}</span>
@@ -52,12 +53,12 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
         </span>
       ),
     },
-    { key: "roles", header: t("identity.col.roles"), cell: (a) => <RoleChips roles={a.roles} /> },
-    { key: "host", header: t("identity.col.host"), cell: (a) => (a.host ? <span className="font-mono text-xs text-fg-secondary">{a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "")}</span> : <span className="text-fg-tertiary">—</span>) },
-    { key: "totp", header: t("identity.col.totp"), cell: (a) => (a.totp ? <Badge tone="success">{t("identity.totp.on")}</Badge> : <span className="text-xs text-fg-tertiary">{t("identity.totp.off")}</span>) },
-    { key: "disabled", header: t("identity.col.state"), cell: (a) => <AccountStateBadge state={accountState(a, now)} /> },
-    { key: "locked_until", header: t("identity.col.lockedUntil"), cell: (a) => (a.lockedUntil > now ? <Time ts={a.lockedUntil} now={now} className="whitespace-nowrap font-mono text-xs text-fg-secondary" /> : <span className="text-fg-tertiary">—</span>) },
-    { key: "created_at", header: t("identity.col.created"), cell: (a) => <Time ts={a.createdAt} now={now} className="whitespace-nowrap font-mono text-xs text-fg-tertiary" /> },
+    { key: "roles", header: t("identity.col.roles"), priority: "secondary", cell: (a) => <RoleChips roles={a.roles} /> },
+    { key: "host", header: t("identity.col.host"), priority: "omit", cell: (a) => (a.host ? <span className="font-mono text-xs text-fg-secondary">{a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "")}</span> : <span className="text-fg-tertiary">—</span>) },
+    { key: "totp", header: t("identity.col.totp"), priority: "meta", cell: (a) => (a.totp ? <Badge tone="success">{t("identity.totp.on")}</Badge> : <span className="text-xs text-fg-tertiary">{t("identity.totp.off")}</span>) },
+    { key: "disabled", header: t("identity.col.state"), priority: "meta", cell: (a) => <AccountStateBadge state={accountState(a, now)} /> },
+    { key: "locked_until", header: t("identity.col.lockedUntil"), priority: "omit", cell: (a) => (a.lockedUntil > now ? <Time ts={a.lockedUntil} now={now} className="whitespace-nowrap font-mono text-xs text-fg-secondary" /> : <span className="text-fg-tertiary">—</span>) },
+    { key: "created_at", header: t("identity.col.created"), priority: "omit", cell: (a) => <Time ts={a.createdAt} now={now} className="whitespace-nowrap font-mono text-xs text-fg-tertiary" /> },
   ]);
 
   return (

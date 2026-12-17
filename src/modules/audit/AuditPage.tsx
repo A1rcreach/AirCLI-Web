@@ -190,13 +190,13 @@ function AuthzBody({ search, selected }: BodyProps) {
   const records = useAuthzData();
   const requests = useMemo(() => (records.status === "ready" ? pairRequests(records.data) : []), [records]);
   const all: Column<AuditRequest>[] = [
-    { key: "time", header: t("audit.col.time"), cell: (r) => <Time ts={r.head.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
-    { key: "account", header: t("audit.col.account"), cell: (r) => <span className="font-medium text-fg">{r.head.account || "—"}</span> },
-    { key: "entry", header: t("audit.col.entry"), cell: (r) => <EntryLabel via={r.head.via} /> },
-    { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.head.op}</span> },
-    { key: "target", header: t("audit.col.target"), cell: (r) => <TargetText value={r.head.target} /> },
-    { key: "result", header: t("audit.col.result"), cell: (r) => <ResultBadge result={requestResult(r)} /> },
-    { key: "request_id", header: t("audit.col.request"), cell: (r) => <HashText value={r.head.requestId} size={10} />, className: "w-32" },
+    { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={r.head.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
+    { key: "account", header: t("audit.col.account"), priority: "primary", cell: (r) => <span className="font-medium text-fg">{r.head.account || "—"}</span> },
+    { key: "entry", header: t("audit.col.entry"), priority: "omit", cell: (r) => <EntryLabel via={r.head.via} /> },
+    { key: "op", header: t("audit.col.op"), priority: "secondary", cell: (r) => <span className="font-mono text-xs text-fg">{r.head.op}</span> },
+    { key: "target", header: t("audit.col.target"), priority: "omit", cell: (r) => <TargetText value={r.head.target} /> },
+    { key: "result", header: t("audit.col.result"), priority: "meta", cell: (r) => <ResultBadge result={requestResult(r)} /> },
+    { key: "request_id", header: t("audit.col.request"), priority: "omit", cell: (r) => <HashText value={r.head.requestId} size={10} />, className: "w-32" },
   ];
   return (
     <>
@@ -230,13 +230,13 @@ function ExecBody({ search, selected }: BodyProps) {
   const records = useExecData();
   const seq: Column<ExecRecord> = { key: "seq", header: t("audit.col.seq"), cell: (r) => <span className="font-mono text-xs text-fg-tertiary">#{r.seq}</span>, className: "w-16" };
   const all: Column<ExecRecord>[] = [
-    { key: "time", header: t("audit.col.time"), cell: (r) => <Time ts={r.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
-    { key: "account", header: t("audit.col.account"), cell: (r) => <span className="font-medium text-fg">{r.account || "—"}</span> },
-    { key: "entry", header: t("audit.col.entry"), cell: (r) => <EntryLabel via={r.via} /> },
-    { key: "op", header: t("audit.col.op"), cell: (r) => <span className="font-mono text-xs text-fg">{r.op}</span> },
-    { key: "target", header: t("audit.col.target"), cell: (r) => <TargetText value={r.target} /> },
-    { key: "result", header: t("audit.col.result"), cell: (r) => <ResultBadge result={execResult(r)} /> },
-    { key: "request_id", header: t("audit.col.request"), cell: (r) => <HashText value={r.requestId} size={10} />, className: "w-32" },
+    { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={r.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
+    { key: "account", header: t("audit.col.account"), priority: "primary", cell: (r) => <span className="font-medium text-fg">{r.account || "—"}</span> },
+    { key: "entry", header: t("audit.col.entry"), priority: "omit", cell: (r) => <EntryLabel via={r.via} /> },
+    { key: "op", header: t("audit.col.op"), priority: "secondary", cell: (r) => <span className="font-mono text-xs text-fg">{r.op}</span> },
+    { key: "target", header: t("audit.col.target"), priority: "omit", cell: (r) => <TargetText value={r.target} /> },
+    { key: "result", header: t("audit.col.result"), priority: "meta", cell: (r) => <ResultBadge result={execResult(r)} /> },
+    { key: "request_id", header: t("audit.col.request"), priority: "omit", cell: (r) => <HashText value={r.requestId} size={10} />, className: "w-32" },
   ];
   return (
     <>

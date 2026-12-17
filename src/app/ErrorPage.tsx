@@ -7,16 +7,18 @@ import { ErrorCallout } from "../components/composite/ErrorCallout";
 export function ErrorPage({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { t } = useI18n();
   return (
-    <PageScaffold title={t("page.error.title")} regionLabel={t("page.error.title")}>
-      <ErrorCallout
-        error={error}
-        onRetry={onRetry}
-        extra={
-          <AppLink to="/overview" className="text-sm text-accent-fg underline-offset-4 hover:underline">
-            {t("page.notFound.back")}
-          </AppLink>
-        }
-      />
+    <PageScaffold title={t("page.error.title")} description={t("page.error.body")} regionLabel={t("page.error.title")}>
+      <div className="mx-auto max-w-xl">
+        <ErrorCallout
+          error={error}
+          onRetry={onRetry}
+          extra={
+            <AppLink to="/overview" className="text-sm text-accent-fg underline-offset-4 hover:underline">
+              {t("page.notFound.back")}
+            </AppLink>
+          }
+        />
+      </div>
     </PageScaffold>
   );
 }

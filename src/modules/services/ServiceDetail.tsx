@@ -123,7 +123,7 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
     [t("services.fact.boot"), boot === null ? s.systemd?.unitFileState || "—" : boot ? t("services.boot.on") : t("services.boot.off")],
       ];
   return (
-    <header className="relative shrink-0 overflow-hidden border-b border-line-subtle px-6 pb-4 pt-5">
+    <header className="relative shrink-0 overflow-hidden border-b border-line-subtle px-4 pb-4 pt-4 narrow:px-6 narrow:pt-5">
       <div aria-hidden className="pointer-events-none absolute inset-0 transition-[background] duration-slow" style={{ background: `radial-gradient(60% 140% at 0% 0%, color-mix(in srgb, ${color} 16%, transparent), transparent 70%), radial-gradient(40% 120% at 100% 0%, var(--material-glow-secondary), transparent 70%)` }} />
       <div className="relative">
         <BackLink search={search} />

@@ -5,6 +5,7 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { TextField } from "../../components/base/TextField";
+import { Disclosure } from "../../components/base/Disclosure";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
 import { useRunAction } from "../../components/composite/run-action";
@@ -97,11 +98,15 @@ export function HubPanel({ status, onChanged }: { status: HubStatus; onChanged: 
             ]}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-3 compact:grid-cols-3">
+          <div className="flex flex-col gap-4">
             <TextField label={t("nodes.hub.listen")} mono value={listen} onChange={(e) => setListen(e.target.value)} description={t("nodes.hub.listenHint")} />
-            <TextField label={t("nodes.hub.heartbeat")} type="number" value={heartbeat} onChange={(e) => setHeartbeat(e.target.value)} />
-            <TextField label={t("nodes.hub.offlineAfter")} type="number" value={offline} onChange={(e) => setOffline(e.target.value)} />
-            <div className="compact:col-span-3">
+            <Disclosure summary={t("nodes.hub.advanced")} hint={t("nodes.hub.seconds", { n: heartbeat }) + " · " + t("nodes.hub.offlineAfter")}>
+              <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
+                <TextField label={t("nodes.hub.heartbeat")} type="number" value={heartbeat} onChange={(e) => setHeartbeat(e.target.value)} />
+                <TextField label={t("nodes.hub.offlineAfter")} type="number" value={offline} onChange={(e) => setOffline(e.target.value)} />
+              </div>
+            </Disclosure>
+            <div>
               <ActionButton op="node.hub.enable" variant="primary" onRun={() => void enable()}>
                 {t("nodes.hub.enable")}
               </ActionButton>

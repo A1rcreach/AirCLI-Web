@@ -93,12 +93,12 @@ function ClientsTable({ rows, selected, onOpen }: { rows: readonly OidcClient[];
   const { t } = useI18n();
   const now = useNow();
   const columns: Column<OidcClient>[] = [
-    { key: "id", header: t("identity.client.id"), cell: (c) => <span className="flex flex-col"><span className="font-mono text-sm font-medium text-fg">{c.id}</span>{c.note ? <span className="text-xs text-fg-tertiary">{c.note}</span> : null}</span> },
-    { key: "type", header: t("identity.client.type"), cell: (c) => <Badge tone={c.public ? "info" : "neutral"}>{t(c.public ? "identity.client.public" : "identity.client.confidential")}</Badge> },
-    { key: "alg", header: t("identity.client.alg"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.signAlg}</span> },
-    { key: "account", header: t("identity.client.account"), cell: (c) => (c.account ? <span className="font-mono text-xs">{c.account}</span> : <span className="text-fg-tertiary">—</span>) },
-    { key: "redirects", header: t("identity.client.redirects"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.redirectUris[0] ?? "—"}{c.redirectUris.length > 1 ? " +" + (c.redirectUris.length - 1) : ""}</span> },
-    { key: "created", header: t("identity.col.created"), cell: (c) => date(c.createdAt, now) },
+    { key: "id", header: t("identity.client.id"), priority: "primary", cell: (c) => <span className="flex flex-col"><span className="font-mono text-sm font-medium text-fg">{c.id}</span>{c.note ? <span className="text-xs text-fg-tertiary">{c.note}</span> : null}</span> },
+    { key: "type", header: t("identity.client.type"), priority: "meta", cell: (c) => <Badge tone={c.public ? "info" : "neutral"}>{t(c.public ? "identity.client.public" : "identity.client.confidential")}</Badge> },
+    { key: "alg", header: t("identity.client.alg"), priority: "omit", className: "whitespace-nowrap", cell: (c) => <span className="whitespace-nowrap font-mono text-xs text-fg-secondary">{c.signAlg}</span> },
+    { key: "account", header: t("identity.client.account"), priority: "secondary", cell: (c) => (c.account ? <span className="font-mono text-xs">{c.account}</span> : <span className="text-fg-tertiary">—</span>) },
+    { key: "redirects", header: t("identity.client.redirects"), priority: "secondary", cell: (c) => <span className="truncate font-mono text-xs text-fg-secondary">{c.redirectUris[0] ?? "—"}{c.redirectUris.length > 1 ? " +" + (c.redirectUris.length - 1) : ""}</span> },
+    { key: "created", header: t("identity.col.created"), priority: "omit", cell: (c) => date(c.createdAt, now) },
   ];
   return <DataTable label={t("identity.credentials.client")} columns={columns} rows={rows} rowKey={(c) => c.id} selectedKey={selected} onSelect={(c) => onOpen(c.id)} empty={t("identity.client.empty")} />;
 }

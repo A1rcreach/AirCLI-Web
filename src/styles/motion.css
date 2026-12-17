@@ -8,6 +8,7 @@
   --animate-disclosure-in: disclosure-in var(--motion-duration-normal) var(--motion-ease-out) both;
   --animate-step-in: step-in var(--motion-duration-slow) var(--motion-ease-spring) both;
   --animate-breathe: breathe 2.8s var(--motion-ease-in-out) infinite;
+  --animate-sheet-up: sheet-up var(--motion-duration-slow) var(--motion-ease-spring) both;
 }
 
 /* 视图切换：新页面从下方 6px 淡入并去掉一层轻微模糊 */
@@ -30,6 +31,11 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
 }
+/* 底部抽屉：从下方带弹性升起 */
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
 
 /* 交错入场：直接子元素依次上浮淡入，步长 --motion-stagger-step，前 8 个之后不再加延迟 */
 @utility stagger {
@@ -43,4 +49,10 @@
   & > :nth-child(6) { animation-delay: calc(var(--motion-stagger-step) * 5); }
   & > :nth-child(7) { animation-delay: calc(var(--motion-stagger-step) * 6); }
   & > :nth-child(n + 8) { animation-delay: calc(var(--motion-stagger-step) * 7); }
+}
+
+/* 手机导航抽屉：自左侧滑入 */
+@keyframes nav-drawer-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
 }

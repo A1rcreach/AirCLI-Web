@@ -55,11 +55,12 @@ function ChannelCertsBody() {
         const current = currentChannelCert(all);
         const rows = [...all].reverse();
         const columns: Column<ChannelCert>[] = [
-          { key: "gen", header: t("cert.channel.col.generation"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{"#" + c.generation}</span>, className: "w-20" },
-          { key: "serial", header: t("cert.channel.col.serial"), cell: (c) => <HashText value={c.serial} size={20} /> },
+          { key: "gen", header: t("cert.channel.col.generation"), priority: "primary", cell: (c) => <span className="font-mono text-sm font-medium text-fg">{"#" + c.generation}</span>, className: "w-20" },
+          { key: "serial", header: t("cert.channel.col.serial"), priority: "secondary", cell: (c) => <HashText value={c.serial} size={20} /> },
           {
             key: "until",
             header: t("cert.col.notAfter"),
+            priority: "secondary",
             cell: (c) => (
               <span className="flex flex-col">
                 <span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span>
@@ -67,10 +68,11 @@ function ChannelCertsBody() {
               </span>
             ),
           },
-          { key: "fp", header: t("cert.fingerprint"), cell: (c) => <HashText value={c.fingerprint} size={16} /> },
+          { key: "fp", header: t("cert.fingerprint"), priority: "omit", cell: (c) => <HashText value={c.fingerprint} size={16} /> },
           {
             key: "state",
             header: t("cert.col.status"),
+            priority: "meta",
             cell: (c) => {
               const s = STATE[channelCertState(c, current, now)];
               return (

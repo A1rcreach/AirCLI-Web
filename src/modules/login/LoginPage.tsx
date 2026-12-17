@@ -118,7 +118,7 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
           <span aria-hidden className="absolute top-1/2 -left-[3px] z-10 hidden size-1.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_2px_var(--brand-contrail)] animate-node-pulse compact:block" />
           {/* 登录框背后的一团品牌光晕，让焦点卡从背景里浮出来 */}
           <div aria-hidden className="pointer-events-none absolute -inset-10 -z-0 rounded-[48px] bg-[radial-gradient(60%_50%_at_50%_40%,var(--material-glow-color),transparent_70%)] blur-2xl" />
-          <div className="material-glass relative overflow-hidden rounded-2xl p-8 shadow-overlay narrow:p-9">
+          <div className="material-glass relative overflow-hidden rounded-2xl p-6 shadow-overlay narrow:p-9">
             <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--brand-contrail),transparent)] opacity-60" />
             <div className="mb-7 flex items-center justify-between">
               <BrandMark variant="wordmark" size={22} label="AirCreach" />

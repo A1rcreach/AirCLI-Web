@@ -40,36 +40,41 @@ export function NodeDetail({ id }: { id: string }) {
   };
 
   return (
-    <PageScaffold
-      title={t("nodes.detail.title")}
-      description={t("nodes.detail.desc")}
-      eyebrow={t("module.nodes")}
-      regionLabel={t("nodes.detail.title")}
-      actions={
-        <div className="flex items-center gap-2">
-          <AppLink to="/nodes" className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
-            <ArrowLeft aria-hidden className="size-3.5" />
-            {t("nodes.back")}
-          </AppLink>
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
-            {t("common.refresh")}
-          </Button>
-        </div>
-      }
-    >
-      <ResourceView resource={detail}>
-        {(d) => {
-          const n = d.node;
-          const offline = asNodeStatus(n.status) === "offline";
-          return (
+    <ResourceView resource={detail} skeleton={
+      <PageScaffold title={t("nodes.detail.title")} description={t("nodes.detail.desc")} eyebrow={t("module.nodes")} regionLabel={t("nodes.detail.title")}>
+        <div className="h-40 animate-pulse rounded-(--card-radius) bg-hover" />
+      </PageScaffold>
+    }>
+      {(d) => {
+        const n = d.node;
+        const offline = asNodeStatus(n.status) === "offline";
+        const title = n.name || n.id;
+        return (
+          <PageScaffold
+            title={title}
+            description={t("nodes.detail.desc")}
+            eyebrow={t("module.nodes")}
+            regionLabel={title}
+            meta={<NodeStatusBadge status={n.status} />}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <AppLink to="/nodes" className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm text-fg-secondary hover:bg-hover hover:text-fg narrow:h-8">
+                  <ArrowLeft aria-hidden className="size-3.5" />
+                  {t("nodes.back")}
+                </AppLink>
+                <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
+                  {t("common.refresh")}
+                </Button>
+              </div>
+            }
+          >
             <div className="grid grid-cols-1 gap-6 inspector:grid-cols-[minmax(0,1fr)_340px]">
               <div className="stagger flex min-w-0 flex-col gap-6">
                 <Card as="section">
                   <CardHeader
                     title={
                       <span className="flex flex-wrap items-center gap-3">
-                        <span className="font-medium">{n.name || n.id}</span>
-                        <NodeStatusBadge status={n.status} />
+                        <span className="font-medium font-mono text-sm text-fg-secondary">{n.id}</span>
                         {staleHint(n.status, n.inventoryStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
                       </span>
                     }
@@ -186,10 +191,10 @@ export function NodeDetail({ id }: { id: string }) {
               <NodeEditDialog node={n} open={editing} onOpenChange={setEditing} onSaved={detail.reload} />
               <DesiredDialog id={id} open={desiredOpen} onOpenChange={setDesiredOpen} offline={offline} onSubmitted={desired.reload} />
             </div>
-          );
-        }}
-      </ResourceView>
-    </PageScaffold>
+          </PageScaffold>
+        );
+      }}
+    </ResourceView>
   );
 }
 

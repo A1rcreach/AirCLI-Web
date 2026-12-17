@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { TextField } from "../../components/base/TextField";
+import { Disclosure } from "../../components/base/Disclosure";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
@@ -99,7 +100,9 @@ export function EnrollPage() {
                     <TextField label={t("nodes.enroll.caFingerprint")} mono value={caFp} onChange={(e) => setCaFp(e.target.value)} description={t("nodes.enroll.caFingerprintHint")} />
                     <TextField label={t("nodes.enroll.token")} mono value={token} onChange={(e) => setToken(e.target.value)} description={t("nodes.enroll.tokenHint")} />
                     <TextField label={t("nodes.enroll.name")} value={name} onChange={(e) => setName(e.target.value)} />
-                    <TextField label={t("nodes.edit.labels")} value={labels} onChange={(e) => setLabels(e.target.value)} description={t("nodes.edit.labelsHint")} />
+                    <Disclosure summary={t("nodes.edit.labels")} hint={labels ? t("common.filter.active", { n: labels.split(/[\n,]/).filter((l) => l.includes("=")).length || 1 }) : t("nodes.edit.labelsHint")} defaultOpen={Boolean(labels)}>
+                      <TextField label={t("nodes.edit.labels")} value={labels} onChange={(e) => setLabels(e.target.value)} description={t("nodes.edit.labelsHint")} />
+                    </Disclosure>
                     <ActionButton
                       op="node.enroll"
                       variant="primary"

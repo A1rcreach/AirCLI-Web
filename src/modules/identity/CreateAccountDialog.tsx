@@ -3,6 +3,7 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { Switch } from "../../components/base/Switch";
 import { Button } from "../../components/base/Button";
+import { Disclosure } from "../../components/base/Disclosure";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
@@ -10,7 +11,7 @@ import { useResource } from "../../primitive/async";
 import { useI18n } from "../../i18n/i18n-context";
 import { useIdentitySource } from "./identity-source-context";
 
-/** 新建账号：名字、角色（多选，取并集）、可选绑定的本机账号与备注。密码由本人或管理员之后用 CLI 设置（不经过网页）。 */
+/** 新建账号：主表单只收名字与角色；本机绑定与备注是可选项，默认收起。密码由本人或管理员之后用 CLI 设置（不经过网页）。 */
 export function CreateAccountDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
   const source = useIdentitySource();
@@ -29,6 +30,7 @@ export function CreateAccountDialog({ open, onOpenChange, onDone }: { open: bool
       setNote("");
     }
   };
+  const optionalCount = [host, note].filter(Boolean).length;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -70,8 +72,16 @@ export function CreateAccountDialog({ open, onOpenChange, onDone }: { open: bool
             </ResourceView>
             <p className="text-xs text-fg-tertiary">{t("identity.create.rolesHint")}</p>
           </fieldset>
-          <TextField label={t("identity.create.host")} mono value={host} onChange={(e) => setHost(e.target.value.trim())} description={t("identity.create.hostHint")} />
-          <TextField label={t("identity.create.note")} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Disclosure
+            summary={t("identity.create.optional")}
+            hint={optionalCount ? t("common.filter.active", { n: optionalCount }) : t("identity.create.optionalHint")}
+            defaultOpen={optionalCount > 0}
+          >
+            <div className="flex flex-col gap-3">
+              <TextField label={t("identity.create.host")} mono value={host} onChange={(e) => setHost(e.target.value.trim())} description={t("identity.create.hostHint")} />
+              <TextField label={t("identity.create.note")} value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+          </Disclosure>
         </div>
       </DialogContent>
     </Dialog>

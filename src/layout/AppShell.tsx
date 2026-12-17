@@ -98,7 +98,7 @@ export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skip
         <D.Root open={navOpen} onOpenChange={setNavOpen}>
           <D.Portal>
             <D.Overlay className="fixed inset-0 z-(--z-drawer) bg-scrim animate-overlay-in" />
-            <D.Content aria-label={skipLabel} className="fixed inset-y-0 left-0 z-(--z-drawer) w-[min(var(--layout-sidebar-width),85vw)] shadow-overlay outline-none" onClick={() => setNavOpen(false)}>
+            <D.Content aria-label={skipLabel} className="fixed inset-y-0 left-0 z-(--z-drawer) w-[min(var(--layout-sidebar-width),min(85vw,320px))] bg-(--sidebar-bg) shadow-overlay outline-none animate-sheet-up [animation-name:nav-drawer-in] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]" onClick={() => setNavOpen(false)}>
               <D.Title className="sr-only">Navigation</D.Title>
               {sidebar}
             </D.Content>

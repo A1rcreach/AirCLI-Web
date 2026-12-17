@@ -48,17 +48,19 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
 
   const columnIds = useSettingValue<readonly string[]>("cert.columns", CERT_COLUMNS);
   const columns: Column<SiteCert>[] = pickColumns(columnIds, [
-    { key: "name", header: t("cert.col.name"), cell: (c) => <span className="font-mono text-sm font-medium text-fg">{c.name}</span> },
-    { key: "kind", header: t("cert.col.kind"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{certKindLabel(c.kind, t("cert.kind.unknown"))}</span> },
-    { key: "domains", header: t("cert.col.domains"), cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.domains.slice(0, 3).join(", ") + (c.domains.length > 3 ? " +" + (c.domains.length - 3) : "")}</span> },
-    { key: "source", header: t("cert.col.source"), cell: (c) => <span className="text-fg-secondary">{t(c.source === "acme" ? "cert.source.acme" : "cert.source.import")}</span> },
-    { key: "issuer", header: t("cert.col.issuer"), cell: (c) => <span className="text-fg-secondary">{c.issuer}</span> },
+    { key: "name", header: t("cert.col.name"), priority: "primary", cell: (c) => <span className="font-mono text-sm font-medium text-fg">{c.name}</span> },
+    { key: "kind", header: t("cert.col.kind"), priority: "omit", className: "whitespace-nowrap", cell: (c) => <span className="whitespace-nowrap font-mono text-xs text-fg-secondary">{certKindLabel(c.kind, t("cert.kind.unknown"))}</span> },
+    { key: "domains", header: t("cert.col.domains"), priority: "secondary", cell: (c) => <span className="font-mono text-xs text-fg-secondary">{c.domains.slice(0, 3).join(", ") + (c.domains.length > 3 ? " +" + (c.domains.length - 3) : "")}</span> },
+    { key: "source", header: t("cert.col.source"), priority: "omit", className: "whitespace-nowrap", cell: (c) => <span className="whitespace-nowrap text-fg-secondary">{t(c.source === "acme" ? "cert.source.acme" : "cert.source.import")}</span> },
+    { key: "issuer", header: t("cert.col.issuer"), priority: "omit", cell: (c) => <span className="text-fg-secondary">{c.issuer}</span> },
     {
       key: "not_after",
       header: t("cert.col.notAfter"),
+      priority: "meta",
+      className: "whitespace-nowrap",
       cell: (c) => (
         <span className="flex items-center gap-3">
-          <span className="flex flex-col">
+          <span className="hidden flex-col narrow:flex">
             <span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span>
             <span className="text-xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span>
           </span>

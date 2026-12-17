@@ -2,28 +2,73 @@ import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { daysUntil } from "../../i18n/format";
 import { AppLink } from "../../routing";
+import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
+import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { expiryTier } from "./model";
+import { ExpiryBadge } from "./labels";
 import type { SiteCert } from "./source";
 
 const SPAN = 90;
 
 /**
- * 到期时间线：未来 90 天一条轴，7 / 14 / 30 天三档底色；每张证书一个节点，超过 90 天的收在右端，过期的收在左端。
- * 节点是链接（进详情），名字直接标在节点旁，读屏按列表读。
+ * 到期时间线：宽屏是未来 90 天的水平轴；窄屏改成按到期远近排列的列表（手指可点进详情），
+ * 避免轴上名字互相重叠、坐标挤成一团。
  */
 export function ExpiryTimeline({ certs, now }: { certs: readonly SiteCert[]; now: number }) {
+  const narrow = useViewportWidth() < BREAKPOINTS.narrow;
+  return narrow ? <TimelineList certs={certs} now={now} /> : <TimelineAxis certs={certs} now={now} />;
+}
+
+function TimelineList({ certs, now }: { certs: readonly SiteCert[]; now: number }) {
+  const { t } = useI18n();
+  const sorted = [...certs].sort((a, b) => a.notAfter - b.notAfter);
+  return (
+    <Card as="section" aria-label={t("cert.timeline")}>
+      <CardHeader title={t("cert.timeline")} description={t("cert.timelineSpan", { n: SPAN })} />
+      <CardBody className="flex flex-col gap-1 !p-0">
+        <ol className="divide-y divide-line-subtle">
+          {sorted.map((c) => {
+            const tier = expiryTier(c.notAfter, now);
+            const d = daysUntil(c.notAfter, now);
+            return (
+              <li key={c.name}>
+                <AppLink
+                  to="/certificates/$name"
+                  params={{ name: c.name }}
+                  className="flex min-h-12 items-center gap-3 px-4 py-3 transition-colors duration-fast hover:bg-hover active:bg-pressed"
+                >
+                  <span
+                    aria-hidden
+                    className={clsx(
+                      "size-2.5 shrink-0 rounded-full",
+                      tier === "expired" || tier === "d7" ? "bg-state-danger" : tier === "d14" ? "bg-state-warning" : tier === "d30" ? "bg-state-info" : "bg-[var(--brand-contrail)]",
+                    )}
+                  />
+                  <span className="min-w-0 flex-1 font-mono text-sm font-medium text-fg">{c.name}</span>
+                  <span className="shrink-0 font-mono text-xs text-fg-tertiary">{d < 0 ? t("cert.today") : d + "d"}</span>
+                  <ExpiryBadge notAfter={c.notAfter} now={now} />
+                </AppLink>
+              </li>
+            );
+          })}
+        </ol>
+      </CardBody>
+    </Card>
+  );
+}
+
+function TimelineAxis({ certs, now }: { certs: readonly SiteCert[]; now: number }) {
   const { t } = useI18n();
   const pos = (c: SiteCert) => Math.min(Math.max(daysUntil(c.notAfter, now), -1), SPAN + 1);
   const pct = (d: number) => ((d + 1) / (SPAN + 2)) * 100;
   const sorted = [...certs].sort((a, b) => a.notAfter - b.notAfter);
   return (
-    <section aria-label={t("cert.timeline")} className="rounded-lg border border-line-subtle bg-surface px-5 pb-4 pt-3">
+    <section aria-label={t("cert.timeline")} className="overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) px-5 pb-4 pt-3 shadow-(--card-shadow)">
       <div className="mb-8 flex items-center justify-between">
         <p className="type-overline">{t("cert.timeline")}</p>
         <p className="font-mono text-xs text-fg-tertiary">{t("cert.timelineSpan", { n: SPAN })}</p>
       </div>
       <div className="relative h-14">
-        {/* 分档底色 */}
         <div aria-hidden className="absolute inset-x-0 top-5 h-1.5 overflow-hidden rounded-full bg-pressed">
           <div className="absolute inset-y-0 left-0 bg-state-danger/70" style={{ width: pct(7) + "%" }} />
           <div className="absolute inset-y-0 bg-state-warning/60" style={{ left: pct(7) + "%", width: pct(14) - pct(7) + "%" }} />

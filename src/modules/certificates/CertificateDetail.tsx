@@ -9,6 +9,8 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Button } from "../../components/base/Button";
+import { Disclosure } from "../../components/base/Disclosure";
+import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
@@ -37,9 +39,9 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
     <InspectorContent title={name} onClose={close}>
       <ResourceView resource={cert}>
         {(c) => (
-          <>
+          <div className="flex flex-col gap-5">
             <header className="flex flex-col gap-2">
-              <p className="font-mono text-base text-fg">{c.name}</p>
+              <p className="font-mono text-base font-medium text-fg">{c.name}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <ExpiryBadge notAfter={c.notAfter} now={now} />
                 <span className="text-xs text-fg-tertiary">{t(c.source === "acme" ? "cert.source.acme" : "cert.source.import")}</span>
@@ -57,30 +59,34 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
               ]}
             />
             {c.chain ? (
-              <section className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <p className="type-overline">{t("cert.pem")}</p>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Copy aria-hidden className="size-3.5" />}
-                    onClick={() => void navigator.clipboard?.writeText(c.chain ?? "").then(() => setCopied(true))}
-                  >
-                    {copied ? t("common.copied") : t("common.copy")}
-                  </Button>
+              <Disclosure summary={t("cert.pem")} framed>
+                <div className="flex flex-col gap-2 px-4 pb-4">
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<Copy aria-hidden className="size-3.5" />}
+                      onClick={() => void navigator.clipboard?.writeText(c.chain ?? "").then(() => setCopied(true))}
+                    >
+                      {copied ? t("common.copied") : t("common.copy")}
+                    </Button>
+                  </div>
+                  <pre className="max-h-56 overflow-auto rounded-md bg-inset p-3 font-mono text-2xs leading-4 text-fg-secondary">{c.chain}</pre>
                 </div>
-                <pre className="max-h-56 overflow-auto rounded-md bg-inset p-3 font-mono text-2xs leading-4 text-fg-secondary">{c.chain}</pre>
-              </section>
+              </Disclosure>
             ) : null}
             <AppLink to="/audit" search={{ target: "cert:" + c.name }} className="text-sm text-accent-fg hover:underline">
               {t("cert.auditLink")}
             </AppLink>
-            <div className="border-t border-line-subtle pt-4">
-              <ActionButton op="cert.delete" subject={name} variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("cert.deleteQuestion", { name })} onRun={() => void remove()}>
-                {t("cert.delete")}
-              </ActionButton>
-            </div>
-          </>
+            <Card as="section" className="border-state-danger/25 bg-(image:--danger-zone-bg)">
+              <CardHeader title={<span className="text-state-danger">{t("cert.delete")}</span>} description={t("cert.deleteQuestion", { name })} />
+              <CardBody>
+                <ActionButton op="cert.delete" subject={name} variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("cert.deleteQuestion", { name })} onRun={() => void remove()}>
+                  {t("cert.delete")}
+                </ActionButton>
+              </CardBody>
+            </Card>
+          </div>
         )}
       </ResourceView>
     </InspectorContent>

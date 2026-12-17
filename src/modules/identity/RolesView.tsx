@@ -28,6 +28,7 @@ export function RolesView({ detail }: { detail: ReactNode }) {
     {
       key: "name",
       header: t("identity.col.role"),
+      priority: "primary",
       cell: (r) => (
         <span className="flex items-center gap-1.5 font-mono text-sm font-medium text-fg">
           {r.version === 0 ? <Lock aria-label={t("identity.role.locked")} className="size-3.5 text-fg-tertiary" /> : null}
@@ -35,10 +36,10 @@ export function RolesView({ detail }: { detail: ReactNode }) {
         </span>
       ),
     },
-    { key: "kind", header: t("identity.col.kind"), cell: (r) => <Badge tone={r.builtin ? "accent" : "neutral"}>{t(r.builtin ? "identity.role.builtin" : "identity.role.custom")}</Badge> },
-    { key: "version", header: t("identity.col.version"), cell: (r) => <span className="font-mono text-xs text-fg-secondary">{r.version ? "v" + r.version : "—"}</span> },
-    { key: "note", header: t("identity.create.note"), cell: (r) => <span className="text-fg-secondary">{r.note}</span> },
-    { key: "created", header: t("identity.col.created"), cell: (r) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{r.createdBy ? r.createdBy + " · " : ""}<Time ts={r.createdAt} now={now} /></span> },
+    { key: "kind", header: t("identity.col.kind"), priority: "meta", cell: (r) => <Badge tone={r.builtin ? "accent" : "neutral"}>{t(r.builtin ? "identity.role.builtin" : "identity.role.custom")}</Badge> },
+    { key: "version", header: t("identity.col.version"), priority: "meta", cell: (r) => <span className="font-mono text-xs text-fg-secondary">{r.version ? "v" + r.version : "—"}</span> },
+    { key: "note", header: t("identity.create.note"), priority: "secondary", cell: (r) => <span className="text-fg-secondary">{r.note || "—"}</span> },
+    { key: "created", header: t("identity.col.created"), priority: "omit", cell: (r) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{r.createdBy ? r.createdBy + " · " : ""}<Time ts={r.createdAt} now={now} /></span> },
   ];
   return (
     <ListDetailContext.Provider value={{ reload: roles.reload, setSelected }}>

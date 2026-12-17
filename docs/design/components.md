@@ -68,3 +68,10 @@ src/
   - 基础：`Disclosure`（原生 details/summary，framed 为独立卡片，否则为表单内的“高级”行）、`OtpField`（六格验证码，一个真实输入框）、`Select variant="filter"`（“标签 · 值”胶囊）。
   - 复合：`FilterBar`（搜索 + 内联筛选 + “更多筛选”）、`StatBand` / `BandSurface`（一条连续的指标带，取代一排独立小卡）、`SectionHeader`、`EmptyState`（图标方块 + 等高线，`size="sm"` 用于卡片内；不再用虚线框）。
 
+## 5. 窄屏形态
+
+- **Dialog**：默认（`<640px`）从底部升起成抽屉，带把手条与 `safe-area-inset-bottom`；`narrow:` 及以上仍是居中浮层。
+- **DataTable**：窄屏改为卡片列表（`priority`: primary / secondary / meta / omit）；宽屏仍是表头带 + 行。
+- **CommandPalette**：窄屏贴顶全宽圆角抽屉；宽屏居中。
+- **顶栏**：窄屏只留汉堡、当前页、搜索、通知、更多、账号；语言 / 主题 / 检查器收进「更多」。
+- **到期时间线**：窄屏竖列表，宽屏水平轴。

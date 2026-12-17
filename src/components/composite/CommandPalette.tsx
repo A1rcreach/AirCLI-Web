@@ -49,7 +49,7 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
     <D.Root open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-(--z-overlay) bg-scrim animate-overlay-in" />
-        <D.Content className="fixed left-1/2 top-[14vh] z-(--z-overlay) flex max-h-[min(480px,70dvh)] w-[min(600px,calc(100vw-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line material-glass shadow-overlay outline-none animate-pop-in">
+        <D.Content className="fixed inset-x-0 top-0 z-(--z-overlay) flex max-h-[min(92dvh,640px)] w-full flex-col overflow-hidden rounded-b-2xl border border-line border-t-0 material-glass shadow-overlay outline-none animate-sheet-up pt-[env(safe-area-inset-top)] narrow:inset-x-auto narrow:left-1/2 narrow:top-[14vh] narrow:max-h-[min(480px,70dvh)] narrow:w-[min(600px,calc(100vw-32px))] narrow:-translate-x-1/2 narrow:rounded-xl narrow:border narrow:pt-0 narrow:animate-pop-in">
           <D.Title className="sr-only">{title}</D.Title>
           <D.Description className="sr-only">{placeholder}</D.Description>
           <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line-subtle px-4">

@@ -1,5 +1,7 @@
+import { ShieldOff } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
 import { PageScaffold } from "../layout/PageScaffold";
+import { EmptyState } from "../components/composite/EmptyState";
 import { ExplainCard } from "./ExplainCard";
 import type { Cause, OpName } from "./model";
 import { describeCause } from "./reason";
@@ -10,11 +12,16 @@ export function NoAccessPage({ title, op, cause }: { title: string; op: OpName; 
   const { t } = i18n;
   return (
     <PageScaffold title={title} regionLabel={title}>
-      <div role="status" className="max-w-xl rounded-lg border border-line-subtle bg-surface p-5">
-        <p className="text-base font-medium text-fg">{t("access.noAccess.title")}</p>
-        <p className="mt-2 text-sm text-fg-secondary">{describeCause(cause, i18n)}</p>
-        {cause.kind === "policy" ? <ExplainCard need={{ op }} className="mt-4" /> : null}
-      </div>
+      <EmptyState
+        icon={<ShieldOff className="size-5" />}
+        title={t("access.noAccess.title")}
+        description={describeCause(cause, i18n)}
+      />
+      {cause.kind === "policy" ? (
+        <div className="mx-auto mt-4 max-w-xl">
+          <ExplainCard need={{ op }} />
+        </div>
+      ) : null}
     </PageScaffold>
   );
 }
