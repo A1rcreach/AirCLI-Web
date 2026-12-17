@@ -215,7 +215,7 @@ describe("服务的控制服务实现", () => {
   });
   it("compose 文件、备份恢复、镜像检查、模板：op 与请求体照契约，写带确认头（全部挂载点时不带 mounts）", async () => {
     const { transport, calls } = transportWith(
-      (op) => ({ result: op === "service.backup" ? { op_id: "o", message: "archive /var/lib/airctl/backups/g/g-1.tar.gz", detail: { path: "/var/lib/airctl/backups/g/g-1.tar.gz", archive: "g-1.tar.gz" } } : op === "service.template.list" ? { templates: [{ id: "redis", description: "d", spec: { name: "" } }] } : op === "service.compose.history" ? { versions: [] } : op === "service.ext.docker.backup.list" ? { archives: [] } : op === "service.ext.docker.image.check" ? { image: "redis:7", local: ["redis@sha256:1"], remote: "sha256:2", update: true } : {} }),
+      (op) => ({ result: op === "service.backup" ? { op_id: "o", message: "archive /aircreach/.airctl/backups/services/g/g-1.tar.gz", detail: { path: "/aircreach/.airctl/backups/services/g/g-1.tar.gz", archive: "g-1.tar.gz" } } : op === "service.template.list" ? { templates: [{ id: "redis", description: "d", spec: { name: "" } }] } : op === "service.compose.history" ? { versions: [] } : op === "service.ext.docker.backup.list" ? { archives: [] } : op === "service.ext.docker.image.check" ? { image: "redis:7", local: ["redis@sha256:1"], remote: "sha256:2", update: true } : {} }),
       { "service.compose.set": "critical", "service.compose.import": "standard", "service.backup": "standard", "service.restore": "critical" },
     );
     const source = createControlServicesSource(transport, NO_CHANNEL);

@@ -787,7 +787,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "service.backup": (p) => {
       const archive = p.name + "-20261215-224500.tar.gz";
       backups = [{ archive, size: 48_400_000, created_at: Math.floor(Date.now() / 1000), container: p.name, image: "louislam/uptime-kuma:1.23.15", mounts: p.mounts ?? ["/app/data"] }, ...backups];
-      return { op_id: "op-backup", message: "archive /var/lib/airctl/backups/" + p.name + "/" + archive, detail: { path: "/var/lib/airctl/backups/" + p.name + "/" + archive, archive } };
+      return { op_id: "op-backup", message: "archive /aircreach/.airctl/backups/services/" + p.name + "/" + archive, detail: { path: "/aircreach/.airctl/backups/services/" + p.name + "/" + archive, archive } };
     },
     "service.restore": (p) => ({ op_id: "op-restore", message: "restored " + p.archive }),
     "service.ext.docker.image.check": (p) => {
