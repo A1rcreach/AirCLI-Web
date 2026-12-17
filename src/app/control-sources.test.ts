@@ -43,7 +43,7 @@ describe("预置模板提示的控制服务实现", () => {
 
 describe("服务的控制服务实现", () => {
   const info = {
-    name: "web", kind: "app", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-web.service" } }, installed: true, revision: 3, changed_at: 1_766_000_000, run_as: "web", privileged: false, phase: "running",
+    name: "web", home: "services", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-web.service" } }, installed: true, revision: 3, changed_at: 1_766_000_000, run_as: "web", privileged: false, phase: "running",
     native: { systemd: { load_state: "loaded", active_state: "active", sub_state: "running", unit_file_state: "enabled", main_pid: 42, can_reload: false } },
     capabilities: { ops: { start: { ok: false, reason: "the service is running" }, stop: { ok: true } }, read: { logs: { ok: true }, stats: { ok: false, reason: "no counters" } }, ext: { pause: { ok: true }, kill: { ok: false, reason: "not while the container is exited" } }, panels: ["docker.top"] },
     desired: { state: "running", enabled: true, policy: "auto" }, ports: null, depends_on: null,
@@ -55,24 +55,24 @@ describe("服务的控制服务实现", () => {
     expect(web?.capabilities).toEqual({ ops: { start: { ok: false, reason: "the service is running" }, stop: { ok: true, reason: "" } }, read: { logs: { ok: true, reason: "" }, stats: { ok: false, reason: "no counters" } }, ext: { pause: { ok: true, reason: "" }, kill: { ok: false, reason: "not while the container is exited" } }, panels: ["docker.top"] });
     expect(lost).toMatchObject({ phase: "unknown", reason: "host agent unreachable", capabilities: null, systemd: null });
   });
-  it("新建服务：service.create 的契约只填名字、类型、说明、启动命令和端口，其余留空交给后端补默认值，带确认头", async () => {
+  it("新建服务：service.create 的契约只填名字、服务目录位置（根与分组）、说明、启动命令和端口，其余留空交给后端补默认值，带确认头", async () => {
     const { transport, calls } = transportWith(() => ({ result: { op_id: "op-1", message: "created" } }), { "service.create": "standard" });
-    await createControlServicesSource(transport, NO_CHANNEL).create(systemdSpec({ name: "api", kind: "agents", description: "demo", argv: ["./run.sh", "--x"], ports: [8080] }));
+    await createControlServicesSource(transport, NO_CHANNEL).create(systemdSpec({ name: "api", home: "apps", group: "edge", description: "demo", argv: ["./run.sh", "--x"], ports: [8080] }));
     expect(calls[0]).toMatchObject({
       op: "service.create",
       confirm: "standard:service.create",
       body: {
-        name: "api", kind: "agents", description: "demo",
+        name: "api", home: "apps", group: "edge", description: "demo",
         runtime: { kind: "systemd", systemd: { run: { user: "", group: "" }, exec: { argv: ["./run.sh", "--x"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "", restart: "", restart_sec: 0, hardening: "", read_write_paths: [] }, credentials: [] } },
         listen_ports: [8080], monitor: { paths: [], external_deps: [], history: { enabled: false } }, desired: { state: "", policy: "" }, depends_on: [],
       },
     });
   });
   it("service.update 带回完整 spec 与 revision，只附带 monitor；冲突时抛 AIR-CONFLICT", async () => {
-    const spec = { name: "api", kind: "agents", description: "demo", runtime: { kind: "systemd", systemd: { run: { user: "app", group: "app" }, exec: { argv: ["./run.sh"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "airctl-api.service", restart: "on-failure", restart_sec: 5, hardening: "", read_write_paths: [] }, credentials: [] } }, listen_ports: [8080], desired: { state: "running", policy: "auto" }, depends_on: [] };
+    const spec = { name: "api", home: "services", description: "demo", runtime: { kind: "systemd", systemd: { run: { user: "app", group: "app" }, exec: { argv: ["./run.sh"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "airctl-api.service", restart: "on-failure", restart_sec: 5, hardening: "", read_write_paths: [] }, credentials: [] } }, listen_ports: [8080], desired: { state: "running", policy: "auto" }, depends_on: [] };
     const monitor = { enabled: true, paths: ["html"], external_deps: [], history: { enabled: true, interval: "30s", raw_retention: "7d" } };
     const show = {
-      info: { name: "api", kind: "agents", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-api.service" } }, installed: true, revision: 3, changed_at: 1_000, run_as: "app", privileged: false, phase: "running", ports: [8080], depends_on: [] },
+      info: { name: "api", home: "services", origin: "managed", runtime: "systemd", ref: { kind: "systemd", systemd: { unit: "airctl-api.service" } }, installed: true, revision: 3, changed_at: 1_000, run_as: "app", privileged: false, phase: "running", ports: [8080], depends_on: [] },
       spec,
       monitor: { enabled: false, paths: [], external_deps: [], history: { enabled: false } },
       plain: true, grants: [], stale: false,
@@ -113,23 +113,35 @@ describe("服务的控制服务实现", () => {
     const kube = { uid: "u-1", namespace: "prod", kind: "deployment", name: "api", replicas: 3, ready: 2, updated: 3, available: 2, generation: 7, observed_generation: 6, images: ["r/api:1"], selector: "app=api", pods: [{ name: "api-1", phase: "Running", node: "n1", ip: "10.0.0.5", ready: true, restarts: 2, waiting: "CrashLoopBackOff", started_at: "2026-12-15T08:00:00Z" }, { name: "api-2", phase: "Pending", node: "", ip: "", ready: false, restarts: 0, started_at: "0001-01-01T00:00:00Z" }], hpa: "api-hpa", managed_by: "argocd", helm: true, labels: { app: "api" } };
     const wire = { ...info, name: "api", runtime: "kube", ref: { kind: "kube", kube: { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 } }, native: { kube }, capabilities: undefined };
     const cand = { source: "workload", ref: wire.ref, summary: "deployment · 3 replicas", observed: "argocd" };
-    const { transport } = transportWith((op) => (op === "service.list" ? { result: { services: [wire] } } : { result: { candidates: [cand, { ...cand, observed: undefined }] } }));
+    const { transport } = transportWith((op) => (op === "service.list" ? { result: { services: [wire] } } : { result: { candidates: [cand, { ...cand, observed: undefined }], runtimes: [{ kind: "kube", listed: true }, { kind: "docker", listed: false, error: "cannot connect to the Docker daemon" }] } }));
     const source = createControlServicesSource(transport, NO_CHANNEL);
     const [api] = await source.list();
     expect(api?.ref).toEqual({ kind: "kube", unit: "", container: "", containerId: "", project: "", workload: { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 } });
     expect(api?.kube).toMatchObject({ replicas: 3, ready: 2, observedGeneration: 6, images: ["r/api:1"], hpa: "api-hpa", managedBy: "argocd", helm: true, labels: { app: "api" } });
     expect(api?.kube?.pods[0]).toEqual({ name: "api-1", phase: "Running", node: "n1", ip: "10.0.0.5", ready: true, restarts: 2, waiting: "CrashLoopBackOff", startedAt: "2026-12-15T08:00:00Z" });
     expect(api?.kube?.pods[1]?.waiting).toBe("");
-    expect((await source.candidates()).map((c) => [c.source, c.observed])).toEqual([["workload", "argocd"], ["workload", ""]]);
+    const list = await source.candidates();
+    expect(list.candidates.map((c) => [c.source, c.observed, c.service, c.docker])).toEqual([["workload", "argocd", "", null], ["workload", "", "", null]]);
+    expect(list.runtimes).toEqual([{ kind: "kube", listed: true, error: "" }, { kind: "docker", listed: false, error: "cannot connect to the Docker daemon" }]);
+  });
+  it("候选：已认领它的服务与 Docker 细节（项目、镜像、状态、成员）照契约映射；没列出的运行时带原因", async () => {
+    const wire = { source: "compose", ref: { kind: "docker", docker: { name: "", id: "", project: "shop" } }, summary: "compose project shop", service: "shop", docker: { project: "shop", status: "running", members: [{ name: "shop-web-1" }, { name: "shop-db-1" }] } };
+    const { transport } = transportWith(() => ({ result: { candidates: [wire, { source: "container", ref: { kind: "docker", docker: { name: "redis", id: "r1" } }, summary: "running (redis:7)", docker: { image: "redis:7", status: "running" } }], runtimes: null } }));
+    const list = await createControlServicesSource(transport, NO_CHANNEL).candidates();
+    expect(list.candidates.map((c) => [c.source, c.service, c.docker])).toEqual([
+      ["compose", "shop", { project: "shop", image: "", status: "running", members: ["shop-web-1", "shop-db-1"] }],
+      ["container", "", { project: "", image: "redis:7", status: "running", members: [] }],
+    ]);
+    expect(list.runtimes).toEqual([]);
   });
   it("工作负载：收养请求的引用写成 kube 形式，回答里带回工作负载身份；被拒的原因原样抛出", async () => {
     const workload = { namespace: "prod", kind: "deployment", name: "api", uid: "u-1", replicas: 3 };
-    const spec = { name: "api", kind: "container", description: "", runtime: { kind: "kube", kube: workload }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
+    const spec = { name: "api", description: "", runtime: { kind: "kube", kube: workload }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith((_op, body) => (body.name === "gitops" ? { status: 422, error: { code: "AIR-SAFETY-CHECK", message: "workload prod/deployment/api is kept converged by argocd", request_id: "r-1" } } : { result: { message: "m", preview: "p3", spec, steps: ["service.register"] } }), { "service.adopt": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);
-    const req = { source: "workload", ref: { kind: "kube", unit: "", container: "", containerId: "", project: "", workload }, process: null, env: [], name: "api", kind: "container" };
+    const req = { source: "workload", ref: { kind: "kube", unit: "", container: "", containerId: "", project: "", workload }, process: null, env: [], name: "api", home: "", group: "" };
     expect((await source.previewAdopt(req)).spec.workload).toEqual(workload);
-    expect(calls[0]?.body).toEqual({ source: "workload", ref: { kind: "kube", kube: workload }, name: "api", kind: "container", dry_run: true, preview: "" });
+    expect(calls[0]?.body).toEqual({ source: "workload", ref: { kind: "kube", kube: workload }, name: "api", dry_run: true, preview: "" });
     await expect(source.previewAdopt({ ...req, name: "gitops" })).rejects.toMatchObject({ code: "AIR-SAFETY-CHECK", status: 422, requestId: "r-1", message: expect.stringContaining("kept converged by argocd") });
   });
   it("工作负载：缩放的 replicas 是数字、回滚的 revision 是数字；修订历史、Pod 与关联对象、HPA 面板各整理成自己的形状；资源样本的 cpu_rate 单独映射", async () => {
@@ -170,41 +182,41 @@ describe("服务的控制服务实现", () => {
     expect(calls[2]?.confirm).toBe("standard:service.restart");
   });
   it("收养：预览是 dry run 不带摘要，正式请求带回预览摘要", async () => {
-    const spec = { name: "grafana", kind: "app", description: "看板", runtime: { kind: "systemd", systemd: { unit: { name: "grafana-server.service" } } }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
+    const spec = { name: "grafana", home: "services", description: "看板", runtime: { kind: "systemd", systemd: { unit: { name: "grafana-server.service" } } }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith((_op, body) => ({ result: { ...(body.dry_run ? {} : { op_id: "op-9" }), message: "m", preview: "p1", spec, steps: ["service.register"] } }), { "service.adopt": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);
-    const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "", project: "", workload: null }, process: null, env: [], name: "grafana", kind: "app" };
+    const req = { source: "unit", ref: { kind: "systemd", unit: "grafana-server.service", container: "", containerId: "", project: "", workload: null }, process: null, env: [], name: "grafana", home: "", group: "" };
     const preview = await source.previewAdopt(req);
-    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service", container: "", containerId: "", project: "", restart: "", workload: null }, exec: null, process: null, notes: [], steps: ["service.register"] });
+    expect(preview).toEqual({ message: "m", preview: "p1", opId: "", spec: { home: "services", group: "", description: "看板", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "grafana-server.service", container: "", containerId: "", project: "", restart: "", workload: null }, exec: null, process: null, notes: [], steps: ["service.register"] });
     expect((await source.adopt(req, preview.preview)).opId).toBe("op-9");
     expect(calls.map((c) => c.body)).toEqual([
-      { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", kind: "app", dry_run: true, preview: "" },
-      { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", kind: "app", dry_run: false, preview: "p1" },
+      { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", dry_run: true, preview: "" },
+      { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, name: "grafana", dry_run: false, preview: "p1" },
     ]);
   });
   it("收养容器：引用写成 docker 形式，契约里的容器名、完整 ID 和重启策略原样带回", async () => {
-    const spec = { name: "watchtower", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "watchtower", id: "5a0b7c3d2e19ffff", restart: "unless-stopped" } }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
+    const spec = { name: "watchtower", description: "", runtime: { kind: "docker", docker: { container: "watchtower", id: "5a0b7c3d2e19ffff", restart: "unless-stopped" } }, listen_ports: [], desired: { state: "running", policy: "observe" }, depends_on: null };
     const { transport, calls } = transportWith(() => ({ result: { message: "m", preview: "p2", spec } }), { "service.adopt": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);
-    const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19", project: "", workload: null }, process: null, env: [], name: "watchtower", kind: "container" });
-    expect(preview.spec).toEqual({ description: "", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "", container: "watchtower", containerId: "5a0b7c3d2e19ffff", project: "", restart: "unless-stopped", workload: null });
-    expect(calls[0]?.body).toEqual({ source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, name: "watchtower", kind: "container", dry_run: true, preview: "" });
+    const preview = await source.previewAdopt({ source: "container", ref: { kind: "docker", unit: "", container: "watchtower", containerId: "5a0b7c3d2e19", project: "", workload: null }, process: null, env: [], name: "watchtower", home: "", group: "" });
+    expect(preview.spec).toEqual({ home: "", group: "", description: "", desired: { state: "running", enabled: null, policy: "observe" }, dependsOn: [], unit: "", container: "watchtower", containerId: "5a0b7c3d2e19ffff", project: "", restart: "unless-stopped", workload: null });
+    expect(calls[0]?.body).toEqual({ source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, name: "watchtower", dry_run: true, preview: "" });
   });
   it("收养进程：请求带 pid 与启动时刻、只带环境变量名；回答里的环境变量是脱敏的，前端只留名字；计划步骤和 cgroup 照后端", async () => {
-    const wireProcess = { process: { pid: 4242, start: 91338201 }, cgroup: "/user.slice/user-1001.slice/session-3.scope", user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js"], cwd: "/srv/airctl/services/server/api", age_sec: 93784, tree: [4243], ports: [3000], stdout: "/var/log/api.log", stderr: "/var/log/api.log", env_names: ["NODE_ENV", "TOKEN"] };
-    const spec = { name: "api", kind: "server", description: "", runtime: { kind: "systemd", systemd: { run: { user: "deploy", group: "deploy" }, exec: { argv: ["/usr/bin/node", "server.js"], working_dir: "", env: { NODE_ENV: "<redacted>" }, env_paths: {} }, unit: { name: "airctl-api.service" } } }, listen_ports: [3000], desired: { state: "running", enabled: true, policy: "auto" }, depends_on: null };
+    const wireProcess = { process: { pid: 4242, start: 91338201 }, cgroup: "/user.slice/user-1001.slice/session-3.scope", user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js"], cwd: "/aircreach/apps/edge/api", age_sec: 93784, tree: [4243], ports: [3000], stdout: "/var/log/api.log", stderr: "/var/log/api.log", env_names: ["NODE_ENV", "TOKEN"] };
+    const spec = { name: "api", home: "apps", group: "edge", description: "", runtime: { kind: "systemd", systemd: { run: { user: "deploy", group: "deploy" }, exec: { argv: ["/usr/bin/node", "server.js"], working_dir: "", env: { NODE_ENV: "<redacted>" }, env_paths: {} }, unit: { name: "airctl-api.service" } } }, listen_ports: [3000], desired: { state: "running", enabled: true, policy: "auto" }, depends_on: null };
     const { transport, calls } = transportWith((op) => ({ result: op === "service.candidates" ? { candidates: [{ source: "process", ref: { kind: "" }, process: wireProcess, summary: "/usr/bin/node (deploy, pid 4242)", blocked: "managed by pm2" }] } : { message: "m", preview: "p3", spec, process: wireProcess, notes: ["the service is down …"], steps: ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] } }), { "service.adopt": "standard" });
     const source = createControlServicesSource(transport, NO_CHANNEL);
-    const cand = (await source.candidates())[0];
+    const cand = (await source.candidates()).candidates[0];
     if (!cand) throw new Error("no candidate");
     expect(cand).toMatchObject({ source: "process", blocked: "managed by pm2", process: { pid: 4242, start: 91338201, user: "deploy", cgroup: "/user.slice/user-1001.slice/session-3.scope", envNames: ["NODE_ENV", "TOKEN"], ports: [3000], tree: [4243] } });
-    const preview = await source.previewAdopt({ source: "process", ref: cand.ref, process: { pid: 4242, start: 91338201 }, env: ["NODE_ENV"], name: "api", kind: "server" });
+    const preview = await source.previewAdopt({ source: "process", ref: cand.ref, process: { pid: 4242, start: 91338201 }, env: ["NODE_ENV"], name: "api", home: "apps", group: "edge" });
     expect(preview.exec).toEqual({ argv: ["/usr/bin/node", "server.js"], workingDir: "", user: "deploy", group: "deploy", envNames: ["NODE_ENV"] });
     expect(preview.notes).toEqual(["the service is down …"]);
     expect(preview.process?.pid).toBe(4242);
     expect(preview.steps).toEqual(["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"]);
     expect(JSON.stringify(preview)).not.toContain("redacted");
-    expect(calls.at(-1)?.body).toEqual({ source: "process", ref: { kind: "" }, process: { pid: 4242, start: 91338201 }, env: ["NODE_ENV"], name: "api", kind: "server", dry_run: true, preview: "" });
+    expect(calls.at(-1)?.body).toEqual({ source: "process", ref: { kind: "" }, process: { pid: 4242, start: 91338201 }, env: ["NODE_ENV"], name: "api", home: "apps", group: "edge", dry_run: true, preview: "" });
   });
   it("运行时探测读 runtime.list；启动运行时是 runtime.start，带确认头", async () => {
     const { transport, calls } = transportWith((op) => (op === "runtime.list" ? { result: { runtimes: { systemd: { state: "ready", endpoint: "system bus" }, docker: { state: "not_installed", reason: "no socket" } } } } : { result: { op_id: "o", message: "docker started" } }), { "runtime.start": "standard" });
@@ -273,7 +285,7 @@ describe("服务的控制服务实现", () => {
   });
   it("容器服务：ref.docker 与 native.docker 映射成容器名、镜像、端口、挂载", async () => {
     const info = {
-      name: "grafana", kind: "app", origin: "registered", runtime: "docker", ref: { kind: "docker", docker: { name: "grafana", id: "3f2a" } }, installed: true, revision: 1, run_as: "", privileged: false, phase: "running", reason: "",
+      name: "grafana", home: "", origin: "registered", runtime: "docker", ref: { kind: "docker", docker: { name: "grafana", id: "3f2a" } }, installed: true, revision: 1, run_as: "", privileged: false, phase: "running", reason: "",
       native: { docker: { id: "3f2a", name: "grafana", status: "running", exit_code: 0, oom_killed: false, restart_count: 2, restart: "always", image: "grafana/grafana:11", image_id: "sha256:ab", started_at: "2026-12-15T08:00:00Z", ports: [{ container_port: 3000, proto: "tcp", host_ip: "", host_port: 3001 }], mounts: null, networks: ["bridge"], labels: null } },
       capabilities: { ops: { start: { ok: false, reason: "observed" } }, read: {} }, ports: [], depends_on: null, target: "", note: "",
     };
@@ -338,40 +350,83 @@ describe("权限说明的控制服务实现（后端现有 access.explain）", (
 });
 
 describe("发现与行为监控的控制服务实现", () => {
+  const root = { name: "services", path: "/aircreach/services", pattern: "{service}", mode: "managed", monitor_default: true, ignore: [".*", "*.md"], builtin: true };
+  const watch = { name: "legacy", path: "/opt/legacy", pattern: "{group}/{service}", mode: "watch", monitor_default: false, ignore: null, builtin: false };
   it("走 service.discovery / service.monitor 操作名，时间戳换成秒，检查带 window_seconds", async () => {
     const { transport, calls } = transportWith((op) => {
-      if (op === "service.discovery.items") return { result: { service: [{ path: "/srv/web", kind: "systemd", name: "web", category: "service", service: "web", uid: 1, gid: 1, mode: 0o755, is_dir: true, first_seen: 2000, last_seen: 4000 }], external: [], system: [], last_scan: { mode: "full", started_at: 1000, finished_at: 1500, complete: true, entries: 1, findings: 0 } } };
-      if (op === "service.monitor.findings") return { result: { findings: [{ id: 9, kind: "world_writable", subject: "/x", detail: "d", severity: "warning", declared: false, first_seen: 2000, last_seen: 4000, resolved_at: 0 }] } };
+      if (op === "service.discovery.items")
+        return {
+          result: {
+            roots: [root, watch],
+            items: [
+              { path: "/aircreach/services/web", root: "services", name: "web", category: "service", rule: "R2", services: ["web"], uid: 1, gid: 1, mode: 0o755, is_dir: true, first_seen: 2000, last_seen: 4000 },
+              { path: "/opt/legacy/team/app", root: "legacy", group: "team", name: "app", category: "unregistered", rule: "R5", severity: "info", uid: 0, gid: 0, mode: 0o700, is_dir: true, first_seen: 1000, last_seen: 4000 },
+            ],
+            objects: [{ key: "compose/shop", kind: "compose", name: "shop", project: "shop", anchors: ["/aircreach/services/shop"], rule: "R6", service: "shop" }],
+            last_scan: { mode: "full", started_at: 1000, finished_at: 1500, complete: true, entries: 1, findings: 0 },
+          },
+        };
+      if (op === "service.monitor.findings") return { result: { findings: [{ id: 9, kind: "unregistered", subject: "/x", detail: "d", severity: "warning", declared: false, first_seen: 2000, last_seen: 4000, resolved_at: 0 }] } };
       if (op === "service.monitor.scan") return { result: { mode: "full", started_at: 5000, finished_at: 6000, complete: true, entries: 2, findings: 1 } };
       if (op === "service.monitor.check") return { result: { service: "web", status: "pass", checks: [{ name: "unit", status: "pass", detail: "ok" }] } };
       if (op === "service.monitor.observe") return { result: { path: "/srv", status: "pass", checks: [] } };
       if (op === "service.monitor.history") return { result: { name: "web", points: [{ at: 8000, cpu: 1.5, memory: 1024 }] } };
-      if (op === "service.discovery.config.get") return { result: { directories: ["/opt/extra"] } };
-      if (op === "service.discovery.config.set") return { result: { directories: ["/opt/extra", "/srv/shared"] } };
       return { result: {} };
-    }, { "service.monitor.scan": "standard", "service.discovery.config.set": "standard" });
+    }, { "service.monitor.scan": "standard" });
     const source = createControlMonitorSource(transport);
     const items = await source.items();
-    expect(items.items.service[0]).toMatchObject({ path: "/srv/web", firstSeen: 2, lastSeen: 4 });
+    expect(items.roots.map((r) => [r.name, r.mode, r.monitorDefault, r.builtin, r.ignore])).toEqual([["services", "managed", true, true, [".*", "*.md"]], ["legacy", "watch", false, false, []]]);
+    expect(items.items[0]).toMatchObject({ path: "/aircreach/services/web", root: "services", group: "", category: "service", rule: "R2", services: ["web"], object: "", severity: "", firstSeen: 2, lastSeen: 4 });
+    expect(items.items[1]).toMatchObject({ root: "legacy", group: "team", category: "unregistered", rule: "R5", services: [], severity: "info" });
+    expect(items.objects).toEqual([{ key: "compose/shop", kind: "compose", name: "shop", project: "shop", anchors: ["/aircreach/services/shop"], rule: "R6", service: "shop", reason: "" }]);
     expect(items.lastScan).toMatchObject({ startedAt: 1, finishedAt: 1, complete: true });
-    expect((await source.findings(true))[0]).toMatchObject({ id: 9, firstSeen: 2, resolvedAt: 0 });
+    expect((await source.findings(true))[0]).toMatchObject({ id: 9, kind: "unregistered", firstSeen: 2, resolvedAt: 0 });
     expect(await source.scan()).toMatchObject({ mode: "full", startedAt: 5, findings: 1 });
     expect(await source.check("web")).toEqual({ service: "web", status: "pass", checks: [{ name: "unit", status: "pass", detail: "ok" }] });
     expect(await source.observe("/srv")).toEqual({ path: "/srv", status: "pass", checks: [] });
     expect(await source.history("web")).toEqual([{ at: 8, cpu: 1.5, memory: 1024 }]);
-    expect(await source.discoveryConfig()).toEqual({ directories: ["/opt/extra"] });
-    expect(await source.setDiscoveryConfig(["/opt/extra", "/srv/shared"])).toEqual({ directories: ["/opt/extra", "/srv/shared"] });
-    expect(calls.map((c) => c.op)).toEqual([
-      "service.discovery.items",
-      "service.monitor.findings",
-      "service.monitor.scan",
-      "service.monitor.check",
-      "service.monitor.observe",
-      "service.monitor.history",
-      "service.discovery.config.get",
-      "service.discovery.config.set",
-    ]);
+    expect(calls.map((c) => c.op)).toEqual(["service.discovery.items", "service.monitor.findings", "service.monitor.scan", "service.monitor.check", "service.monitor.observe", "service.monitor.history"]);
+    expect(calls.find((c) => c.op === "service.discovery.items")?.body).toEqual({ category: "", root: "" });
     expect(calls.find((c) => c.op === "service.monitor.check")?.body).toEqual({ name: "web", window_seconds: 10 });
     expect(calls.find((c) => c.op === "service.monitor.scan")?.confirm).toBe("standard:service.monitor.scan");
+  });
+  it("服务根配置读写照契约（monitor_default、ignore 原样往返）；自动发现的 pending / ignore / run 照契约映射", async () => {
+    const { transport, calls } = transportWith((op, body) => {
+      if (op === "service.discovery.config.get") return { result: { roots: [root, watch] } };
+      if (op === "service.discovery.config.set") return { result: { roots: body.roots } };
+      if (op === "service.discovery.pending")
+        return {
+          result: {
+            mode: "suggest", ready: true, last_run: 1_766_000_000,
+            items: [
+              { key: "compose/shop", kind: "compose", name: "shop", service: "shop", outcome: "pending", rule: "pending", reason: "mode is suggest", status: "running", members: ["shop-web-1"], stable_at: 1_765_999_000 },
+              { key: "container/redis", kind: "container", name: "redis", service: "redis", outcome: "registered", status: "gone", image: "redis:7", missing_since: 1_765_990_000 },
+            ],
+          },
+        };
+      if (op === "service.discovery.ignore") return { result: { ignored: body.unignore ? [] : ["compose/shop"] } };
+      if (op === "service.discovery.run") return { result: { mode: "auto", ready: true, registered: ["shop"], refreshed: null, removed: ["redis"], pending: 0, skipped: 1, errors: ["container x: inspect failed"] } };
+      return { result: {} };
+    }, { "service.discovery.config.set": "critical", "service.discovery.ignore": "standard", "service.discovery.run": "standard" });
+    const source = createControlMonitorSource(transport);
+    const roots = await source.roots();
+    expect(roots[1]).toEqual({ name: "legacy", path: "/opt/legacy", pattern: "{group}/{service}", mode: "watch", monitorDefault: false, ignore: [], builtin: false });
+    await source.setRoots(roots);
+    expect(calls[1]).toMatchObject({ op: "service.discovery.config.set", confirm: "critical:service.discovery.config.set" });
+    expect(calls[1]?.body).toEqual({ roots: [{ name: "services", path: "/aircreach/services", pattern: "{service}", mode: "managed", monitor_default: true, ignore: [".*", "*.md"], builtin: true }, { name: "legacy", path: "/opt/legacy", pattern: "{group}/{service}", mode: "watch", monitor_default: false, ignore: [], builtin: false }] });
+    const pending = await source.pending();
+    expect(pending).toMatchObject({ mode: "suggest", ready: true, lastRun: 1_766_000_000 });
+    expect(pending.items).toEqual([
+      { key: "compose/shop", kind: "compose", name: "shop", service: "shop", outcome: "pending", rule: "pending", reason: "mode is suggest", status: "running", image: "", members: ["shop-web-1"], anchors: [], stableAt: 1_765_999_000, missingSince: 0 },
+      { key: "container/redis", kind: "container", name: "redis", service: "redis", outcome: "registered", rule: "", reason: "", status: "gone", image: "redis:7", members: [], anchors: [], stableAt: 0, missingSince: 1_765_990_000 },
+    ]);
+    expect(await source.ignore("compose/shop", false)).toEqual(["compose/shop"]);
+    expect(await source.ignore("compose/shop", true)).toEqual([]);
+    expect(await source.runDiscovery()).toEqual({ mode: "auto", ready: true, registered: ["shop"], refreshed: [], removed: ["redis"], pending: 0, skipped: 1, errors: ["container x: inspect failed"] });
+    expect(calls.slice(3).map((c) => [c.op, c.body, c.confirm])).toEqual([
+      ["service.discovery.ignore", { key: "compose/shop" }, "standard:service.discovery.ignore"],
+      ["service.discovery.ignore", { key: "compose/shop", unignore: true }, "standard:service.discovery.ignore"],
+      ["service.discovery.run", {}, "standard:service.discovery.run"],
+    ]);
   });
 });

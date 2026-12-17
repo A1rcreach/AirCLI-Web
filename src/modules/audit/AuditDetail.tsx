@@ -16,7 +16,7 @@ import { AppLink, useNavigation } from "../../routing";
 import { useAuditData } from "./audit-data";
 import { EntryLabel } from "../../components/composite/EntryLabel";
 import type { PagedResource } from "../../primitive/async";
-import { ResultBadge } from "./labels";
+import { AccountLabel, ResultBadge } from "./labels";
 import { auditKey, chainLinks, execResult, pairRequests, requestResult, savedRequestBody, formatProjection } from "./model";
 import type { AuditSearch } from "./search";
 import type { DecisionRecord, ExecRecord } from "./source";
@@ -79,7 +79,7 @@ function Summary({ op, result, ts, account, via, target }: { op: string; result:
         <SummaryCell label={t("audit.col.time")}>
           <span className="font-mono text-xs">{format.dateTime(ts, { seconds: true })}</span>
         </SummaryCell>
-        <SummaryCell label={t("audit.col.account")}>{account || "—"}</SummaryCell>
+        <SummaryCell label={t("audit.col.account")}><AccountLabel account={account} /></SummaryCell>
         <SummaryCell label={t("audit.col.entry")}>{via}</SummaryCell>
         <SummaryCell label={t("audit.col.target")}>
           <span className="block truncate font-mono text-xs" title={target}>{target || "—"}</span>

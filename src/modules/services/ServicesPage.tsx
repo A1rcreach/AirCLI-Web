@@ -25,7 +25,7 @@ import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
 import { installedRuntimes } from "../runtimes/model";
 import { useRuntimesSource } from "../runtimes/runtimes-source-context";
-import { LIST_POLL_MS, bootEnabled, filterServices, isDrifted, phaseColor, phaseCounts, refName, type ServiceSearch } from "./model";
+import { LIST_POLL_MS, bootEnabled, filterServices, isAutoObserved, openCandidates, isDrifted, phaseColor, phaseCounts, refName, type ServiceSearch } from "./model";
 import { PHASES, type Phase, type Service } from "./source";
 import { useServicesSource } from "./services-source-context";
 
@@ -208,6 +208,7 @@ function ServiceRow({ service: s, search, current }: { service: Service; search:
         <span className="flex items-center gap-2">
           <span className="truncate font-mono text-sm font-medium text-fg">{s.name}</span>
           {drift ? <span className="shrink-0 rounded-full bg-state-warning-soft px-1.5 text-2xs text-state-warning">{t("services.drift")}</span> : null}
+          {isAutoObserved(s) ? <span className="shrink-0 rounded-full bg-state-info-soft px-1.5 text-2xs text-state-info" title={t("services.auto.hint")}>{t("services.auto")}</span> : null}
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-fg-tertiary">
           <span className="shrink-0">{phaseLabel(s.phase)}</span>
@@ -274,6 +275,6 @@ function AdoptEntry() {
 function CandidateCount() {
   const source = useServicesSource();
   const candidates = useResource((signal) => source.candidates(signal), [source]);
-  const n = (dataOf(candidates) ?? []).filter((c) => !c.blocked).length;
+  const n = openCandidates(dataOf(candidates)?.candidates ?? []).length;
   return n ? <span className="ml-0.5 rounded-full bg-accent px-1.5 font-mono text-2xs leading-4 text-fg-on-accent">{n}</span> : null;
 }

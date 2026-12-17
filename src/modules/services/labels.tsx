@@ -1,5 +1,7 @@
 import { clsx } from "clsx";
 import { Cog, Container, Ship, type LucideIcon } from "lucide-react";
+import { Badge } from "../../components/base/Badge";
+import { useI18n } from "../../i18n/i18n-context";
 import { isLive, phaseColor } from "./model";
 import type { Phase } from "./source";
 import { usePhaseLabel } from "./use-labels";
@@ -13,6 +15,12 @@ export function PhaseOrb({ phase, size = "md" }: { phase: Phase; size?: "sm" | "
       <span className="relative size-full rounded-full" style={{ background: color, boxShadow: `0 0 0 3px color-mix(in srgb, ${color} 18%, transparent), 0 0 10px color-mix(in srgb, ${color} 60%, transparent)` }} />
     </span>
   );
+}
+
+/** 自动发现登记的服务：未接管时是“自动发现 · 仅观察”，接管后是“已接管” */
+export function AutoBadge({ pinned }: { pinned: boolean }) {
+  const { t } = useI18n();
+  return pinned ? <Badge tone="accent">{t("services.pinned")}</Badge> : <Badge tone="info">{t("services.auto") + " · " + t("services.auto.observed")}</Badge>;
 }
 
 /** 相位文字（带圆点）：颜色只是辅助，文字总在 */

@@ -36,7 +36,7 @@ export function parseServiceSearch(raw: Record<string, unknown>): ServiceSearch 
 export function filterServices(services: readonly Service[], search: ServiceSearch): Service[] {
   const q = search.q?.toLowerCase();
   return services
-    .filter((s) => !q || [s.name, s.kind, refName(s.ref), s.runtime, s.note, s.docker?.image ?? "", ...(s.kube?.images ?? [])].some((x) => x.toLowerCase().includes(q)))
+    .filter((s) => !q || [s.name, s.home, s.group, refName(s.ref), s.runtime, s.note, s.docker?.image ?? "", ...(s.kube?.images ?? [])].some((x) => x.toLowerCase().includes(q)))
     .filter((s) => !search.phase?.length || search.phase.includes(s.phase))
     .filter((s) => !search.runtime?.length || search.runtime.includes(s.runtime))
     .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase] || a.name.localeCompare(b.name));
@@ -104,6 +104,30 @@ export function refName(ref: RuntimeRef): string {
 /** 候选的对象名：unit 名、容器名、namespace/kind/name；进程是它的 PID（进程候选没有运行时引用） */
 export function candidateObject(c: Candidate): string {
   return c.process ? String(c.process.pid) : refName(c.ref);
+}
+
+/** 自动发现登记、还没被管理员接管的服务：仅观测（行为监控关闭），对象消失过了宽限期就被回收；用它的名字收养就是接管 */
+export const isAutoObserved = (s: Pick<Service, "auto" | "pinned">): boolean => s.auto && !s.pinned;
+
+/** 自动发现登记的 Docker 服务在收养向导里的对象（compose 项目或容器）；接管就是用它的名字重新收养 */
+export function takeOverSearch(s: Pick<Service, "name" | "ref">): { source: string; ref: string; target: string; step: AdoptStep } {
+  const compose = s.ref.project !== "" && s.ref.container === "";
+  return { source: compose ? "compose" : "container", ref: compose ? s.ref.project : s.ref.container, target: s.name, step: "service" };
+}
+
+/** 服务目录的位置：根 / 分组（没有服务目录的服务为空） */
+export const placementText = (s: Pick<Service, "home" | "group">): string => [s.home, s.group].filter(Boolean).join(" / ");
+
+/** 可以收养的候选：没被挡住、也还没有服务认领 */
+export const openCandidates = (all: readonly Candidate[]): Candidate[] => all.filter((c) => !c.blocked && !c.service);
+
+/**
+ * 候选不能选的原因（空串是能选）：后端挡住的写后端的原因；已被服务认领的 unit 不能再收养（它已经属于那个服务），
+ * 已被认领的容器、compose 项目与工作负载能选，但只能用认领它的服务名（接管或换绑，见收养向导）
+ */
+export function candidateBlock(c: Candidate, claimedUnit: (service: string) => string): string {
+  if (c.blocked) return c.blocked;
+  return c.service && c.source === "unit" ? claimedUnit(c.service) : "";
 }
 
 /** 候选在地址里的写法：来源 + 对象名 */
@@ -271,12 +295,13 @@ export type LogRange = (typeof LOG_RANGES)[number][0];
 export type AdoptStep = "object" | "service" | "preview";
 export const ADOPT_STEPS: readonly AdoptStep[] = ["object", "service", "preview"];
 
-/** /services/adopt 的搜索参数：候选来源（unit / container / process）与对象名（进程是 PID）、目标服务名、类型（容器和进程要选）、环境变量名（进程）、步骤（刷新、后退都回到同一步） */
+/** /services/adopt 的搜索参数：候选来源（unit / container / compose / workload / process）与对象名（进程是 PID）、目标服务名、服务根与分组（只有进程收养新建服务时选）、环境变量名（进程）、步骤（刷新、后退都回到同一步） */
 export interface AdoptSearch {
   source?: string;
   ref?: string;
   target?: string;
-  kind?: string;
+  home?: string;
+  group?: string;
   /** 进程收养要带进服务契约的环境变量名 */
   env?: string[];
   step?: AdoptStep;
@@ -289,7 +314,8 @@ export function parseAdoptSearch(raw: Record<string, unknown>): AdoptSearch {
   out.source = str(raw.source);
   out.ref = str(raw.ref);
   out.target = str(raw.target);
-  out.kind = str(raw.kind);
+  out.home = str(raw.home);
+  out.group = str(raw.group);
   const env = list(raw.env);
   if (env.length) out.env = [...new Set(env)];
   const step = str(raw.step);
@@ -297,12 +323,15 @@ export function parseAdoptSearch(raw: Record<string, unknown>): AdoptSearch {
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as AdoptSearch;
 }
 
-/** 收养 unit 的目标：已创建、还没安装的 managed 服务（后端要求，名字和类型取自它）；容器不需要先创建 */
+/** 收养 unit 的目标：已创建、还没安装的 managed 服务（后端要求，名字和服务目录取自它）；容器不需要先创建 */
 export const adoptTargets = (services: readonly Service[]) => services.filter((s) => s.origin === "managed" && !s.installed);
 
-/** 按模板新建时改的部分：名字、每个端口的主机端口（文本）、每个挂载的来源（相对服务目录） */
+/** 按模板新建时改的部分：名字、服务目录的位置、每个端口的主机端口（文本）、每个挂载的来源（相对服务目录） */
 export interface TemplateEdit {
   name: string;
+  /** 服务目录的位置：受管服务根与分组 */
+  home: string;
+  group: string;
   ports: readonly string[];
   mounts: readonly string[];
 }
@@ -318,7 +347,8 @@ const defaultMonitor = (): ServiceCreateParams["monitor"] => ({ paths: [], exter
 
 export function templateSpec(t: ServiceTemplate, edit: TemplateEdit): ServiceCreateParams | null {
   const dk = t.spec.runtime.docker;
-  if (!dk) return { ...t.spec, name: edit.name, monitor: defaultMonitor() };
+  const place = { home: edit.home, ...(edit.group ? { group: edit.group } : {}) };
+  if (!dk) return { ...t.spec, name: edit.name, ...place, monitor: defaultMonitor() };
   const ports = dk.ports ?? [];
   const mounts = dk.mounts ?? [];
   if (ports.some((_, i) => !validPort(edit.ports[i] ?? "")) || mounts.some((_, i) => !(edit.mounts[i] ?? "").trim())) return null;
@@ -326,6 +356,7 @@ export function templateSpec(t: ServiceTemplate, edit: TemplateEdit): ServiceCre
   return {
     ...t.spec,
     name: edit.name,
+    ...place,
     monitor: defaultMonitor(),
     runtime: { ...t.spec.runtime, docker: { ...dk, ports: ports.map((p, i) => ({ ...p, host: hostPorts[i] ?? p.host })), mounts: mounts.map((m, i) => ({ ...m, source: (edit.mounts[i] ?? m.source).trim() })) } },
   };

@@ -19,16 +19,21 @@ import { SearchInput } from "../../components/composite/SearchInput";
 import { useRunAction } from "../../components/composite/run-action";
 import { dataOf, useResource } from "../../primitive/async";
 import { describeCause, useAvailability } from "../../access";
-import { serviceKinds } from "../../contract/contract";
+import { BuiltinServiceRoot } from "../../contract/contract";
 import { useNavigation } from "../../routing";
 import { NewServiceButton } from "./CreateService";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import type { AdoptRequest, AdoptResult, Candidate, ProcessInfo, Service } from "./source";
-import { ADOPT_STEPS, ADOPT_INTENTS, adoptTargets, candidateMatches, candidateObject, commandLine, refName, serviceNameProblem, suggestedName, suggestedProcessName, suggestedWorkloadName, type AdoptSearch, type AdoptStep } from "./model";
+import { PlacementFields } from "./PlacementFields";
+import { useServiceRoots } from "../monitoring/use-service-roots";
+import { placementProblem } from "../monitoring/roots";
+import { ADOPT_STEPS, ADOPT_INTENTS, adoptTargets, candidateBlock, candidateMatches, isAutoObserved, placementText, candidateObject, commandLine, refName, serviceNameProblem, suggestedName, suggestedProcessName, suggestedWorkloadName, type AdoptSearch, type AdoptStep } from "./model";
 import { useServicesSource } from "./services-source-context";
 
 /**
- * 收养向导（对话框，头和底部按钮固定、中间滚动）：选对象（systemd unit、Docker 容器或进程）→ 选目标服务（unit）或命名服务（容器、进程）→ 预览 → 确认。
+ * 收养向导（对话框，头和底部按钮固定、中间滚动）：选对象（systemd unit、Docker 容器或 compose 项目、工作负载、进程）→ 选目标服务（unit）或命名服务（其余）→ 预览 → 确认。
+ * 已被服务认领的 Docker 对象与工作负载只能用认领它的服务名：自动发现登记的就是接管（转为收养并固定，发现不再刷新或回收它），其余是换绑。
+ * 进程收养新建服务时选服务目录的位置（受管服务根与分组）；容器、compose 项目与工作负载没有服务目录。
  * 预览是 service.adopt 的 dry run，不改任何东西；只有用户在预览之后点确认，才带着预览摘要发正式请求。
  * 不会自动收养：预览和确认是两次明确的点击，预览之后对象有变化时后端拒绝（要重新预览）。
  */
@@ -67,7 +72,9 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   const go = (patch: AdoptSearch, replace = false) => void navigate({ to: "/services/adopt", search: { ...search, ...patch }, replace });
 
   const all = dataOf(services) ?? [];
-  const candidate = (dataOf(candidates) ?? []).find((c) => candidateMatches(c, search.source, search.ref) && !c.blocked);
+  const roots = useServiceRoots();
+  const claimedUnit = (service: string) => t("services.adopt.claimedUnit", { name: service });
+  const candidate = (dataOf(candidates)?.candidates ?? []).find((c) => candidateMatches(c, search.source, search.ref) && !candidateBlock(c, claimedUnit));
   const sourceKind = candidate?.source;
   const container = sourceKind === "container";
   const compose = sourceKind === "compose";
@@ -81,8 +88,12 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   // unit：目标是已创建、未安装的服务（名字和类型取自它）。
   // 容器与进程：名字和类型由用户定。容器：同名的 docker 服务已在就是换绑；进程：名字是已创建、未安装的 managed 服务就交给它（契约必须一致）
   const unitTarget = sourceKind === "unit" ? adoptTargets(all).find((s) => s.name === search.target) : undefined;
-  const name = named ? (search.target ?? (!dataOf(services) ? "" : candidate && (container || compose) ? suggestedName(candidate.ref, all) : workload ? suggestedWorkloadName(workload, all) : proc ? suggestedProcessName(proc) : "")) : (unitTarget?.name ?? "");
-  const reusable = container
+  // 已被认领的对象只能用认领它的服务名（接管或换绑）：名字锁定
+  const claimer = candidate?.service ? all.find((s) => s.name === candidate.service) : undefined;
+  const name = claimer ? claimer.name : named ? (search.target ?? (!dataOf(services) ? "" : candidate && (container || compose) ? suggestedName(candidate.ref, all) : workload ? suggestedWorkloadName(workload, all) : proc ? suggestedProcessName(proc) : "")) : (unitTarget?.name ?? "");
+  const reusable = claimer
+    ? claimer
+    : container
     ? all.find((s) => s.runtime === "docker" && s.ref.container === object && s.name === name)
     : compose
     ? all.find((s) => s.runtime === "docker" && s.ref.project === object && s.name === name)
@@ -92,14 +103,19 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
       ? adoptTargets(all).find((s) => s.name === name)
       : undefined;
   const clash = named ? all.find((s) => s.name === name && s !== reusable) : undefined;
-  const kind = named ? (reusable?.kind ?? search.kind ?? (container || compose || workloadSource ? "container" : "server")) : (unitTarget?.kind ?? "");
+  // 只有进程收养新建服务时选服务目录的位置；交给已有服务时沿用它的
+  const placing = processSource && !reusable;
+  const home = placing ? (search.home ?? BuiltinServiceRoot) : "";
+  const group = placing ? (search.group ?? "") : "";
+  const placeProblem = placing ? (roots ? placementProblem(roots, home, group) : "root") : null;
   const env = processSource && proc && !reusable ? (search.env ?? []).filter((n) => proc.envNames.includes(n)) : [];
   const nameProblem = named ? (serviceNameProblem(name) ?? (clash ? "taken" : null)) : null;
   const request: AdoptRequest | null =
-    candidate && name && !nameProblem && (named || unitTarget) ? { source: candidate.source, ref: candidate.ref, process: proc ? { pid: proc.pid, start: proc.start } : null, env, name, kind } : null;
-  const key = request ? [request.source, object, proc?.start ?? "", request.name, request.kind, env.join(",")].join("|") : "";
+    candidate && name && !nameProblem && !placeProblem && (named || unitTarget) ? { source: candidate.source, ref: candidate.ref, process: proc ? { pid: proc.pid, start: proc.start } : null, env, name, home, group } : null;
+  const key = request ? [request.source, object, proc?.start ?? "", request.name, request.home, request.group, env.join(",")].join("|") : "";
   const current = preview && preview.key === key ? preview.result : null;
-  const missing = !candidate ? t("services.adopt.pickObject") : nameProblem ? t(("services.name." + nameProblem) as MessageKey) : !request ? t("services.adopt.pickService") : undefined;
+  const missing = !candidate ? t("services.adopt.pickObject") : nameProblem ? t(("services.name." + nameProblem) as MessageKey) : placeProblem ? t("services.placement.fix") : !request ? t("services.adopt.pickService") : undefined;
+  const takeover = claimer && isAutoObserved(claimer) ? <Note>{t("services.adopt.takeover", { name: claimer.name })}</Note> : null;
 
   const runPreview = async () => {
     if (!request) return;
@@ -165,26 +181,33 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
       <Stepper step={step} />
       <div className="mt-5">
         {step === "object" ? (
-          <ObjectStep candidates={dataOf(candidates)} error={candidates.status === "error" ? candidates.error : null} retry={candidates.reload} search={search} onPick={(c) => go({ source: c.source, ref: candidateObject(c), target: undefined, kind: undefined, env: undefined }, true)} />
+          <ObjectStep candidates={dataOf(candidates)?.candidates} error={candidates.status === "error" ? candidates.error : null} retry={candidates.reload} search={search} onPick={(c) => go({ source: c.source, ref: candidateObject(c), target: undefined, home: undefined, group: undefined, env: undefined }, true)} />
         ) : step === "service" && container ? (
-          <NamingStep intro={t("services.adopt.containerHint", { container: object })} loaded={Boolean(dataOf(services))} name={name} kind={kind} kindLocked={Boolean(reusable)} problem={nameProblem} onName={(v) => go({ target: v }, true)} onKind={(v) => go({ kind: v }, true)} error={previewError}>
-            {reusable ? <Note>{t("services.adopt.rebind", { name: reusable.name, container: object })}</Note> : null}
+          <NamingStep intro={t("services.adopt.containerHint", { container: object })} loaded={Boolean(dataOf(services))} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v }, true)} error={previewError}>
+            {takeover ?? (reusable ? <Note>{t("services.adopt.rebind", { name: reusable.name, container: object })}</Note> : null)}
             <p className="text-xs text-fg-tertiary">{t("services.adopt.containerNote")}</p>
           </NamingStep>
         ) : step === "service" && compose ? (
-          <NamingStep intro={t("services.adopt.composeHint", { project: object })} loaded={Boolean(dataOf(services))} name={name} kind={kind} kindLocked={Boolean(reusable)} problem={nameProblem} onName={(v) => go({ target: v }, true)} onKind={(v) => go({ kind: v }, true)} error={previewError}>
-            {reusable ? <Note>{t("services.adopt.rebindCompose", { name: reusable.name, project: object })}</Note> : null}
+          <NamingStep intro={t("services.adopt.composeHint", { project: object })} loaded={Boolean(dataOf(services))} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v }, true)} error={previewError}>
+            {takeover ?? (reusable ? <Note>{t("services.adopt.rebindCompose", { name: reusable.name, project: object })}</Note> : null)}
             <p className="text-xs text-fg-tertiary">{t("services.adopt.composeNote")}</p>
           </NamingStep>
         ) : step === "service" && workloadSource ? (
-          <NamingStep intro={t("services.adopt.workloadHint", { workload: object })} loaded={Boolean(dataOf(services))} name={name} kind={kind} kindLocked={Boolean(reusable)} problem={nameProblem} onName={(v) => go({ target: v }, true)} onKind={(v) => go({ kind: v }, true)} error={previewError}>
-            {reusable ? <Note>{t("services.adopt.rebindWorkload", { name: reusable.name, workload: object })}</Note> : null}
+          <NamingStep intro={t("services.adopt.workloadHint", { workload: object })} loaded={Boolean(dataOf(services))} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v }, true)} error={previewError}>
+            {takeover ?? (reusable ? <Note>{t("services.adopt.rebindWorkload", { name: reusable.name, workload: object })}</Note> : null)}
             {candidate?.observed ? <Note>{t("services.adopt.observedNote", { observed: candidate.observed })}</Note> : null}
             <p className="text-xs text-fg-tertiary">{t("services.adopt.workloadNote")}</p>
           </NamingStep>
         ) : step === "service" && processSource && proc ? (
-          <NamingStep intro={t("services.adopt.processHint", { pid: object })} loaded={Boolean(dataOf(services))} name={name} kind={kind} kindLocked={Boolean(reusable)} problem={nameProblem} onName={(v) => go({ target: v, env: undefined }, true)} onKind={(v) => go({ kind: v }, true)} error={previewError}>
-            {reusable ? <Note>{t("services.adopt.processExisting", { name: reusable.name })}</Note> : <EnvPicker names={proc.envNames} selected={env} onChange={(next) => go({ env: next.length ? next : undefined }, true)} />}
+          <NamingStep intro={t("services.adopt.processHint", { pid: object })} loaded={Boolean(dataOf(services))} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v, env: undefined }, true)} error={previewError}>
+            {reusable ? (
+              <Note>{t("services.adopt.processExisting", { name: reusable.name })}</Note>
+            ) : (
+              <>
+                <PlacementFields roots={roots} name={name} home={home} group={group} onChange={(p) => go({ home: p.home === BuiltinServiceRoot ? undefined : p.home, group: p.group || undefined }, true)} />
+                <EnvPicker names={proc.envNames} selected={env} onChange={(next) => go({ env: next.length ? next : undefined }, true)} />
+              </>
+            )}
             <p className="text-xs text-fg-tertiary">{t("services.adopt.processNote", { cwd: proc.cwd })}</p>
           </NamingStep>
         ) : step === "service" ? (
@@ -256,6 +279,7 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
   const i18n = useI18n();
   const { t, locale } = i18n;
   const [q, setQ] = useState("");
+  const claimedUnit = (service: string) => t("services.adopt.claimedUnit", { name: service });
   if (error && !candidates) return <ErrorCallout error={error} onRetry={retry} />;
   if (!candidates) return <Skeleton className="h-40 w-full" />;
   const shown = candidates.filter((c) => !q || (candidateObject(c) + " " + c.summary + " " + (c.process ? commandLine(c.process) + " " + c.process.user : "")).toLowerCase().includes(q.toLowerCase()));
@@ -275,7 +299,7 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
                 <span className="font-mono text-fg-tertiary">{list.length}</span>
               </h3>
               {list.map((c) => (
-                <Choice key={c.source + ":" + candidateObject(c)} selected={candidateMatches(c, search.source, search.ref)} disabled={Boolean(c.blocked)} onClick={() => onPick(c)}>
+                <Choice key={c.source + ":" + candidateObject(c)} selected={candidateMatches(c, search.source, search.ref)} disabled={Boolean(candidateBlock(c, claimedUnit))} onClick={() => onPick(c)}>
                   {c.process ? (
                     <ProcessRow p={c.process} locale={locale} />
                   ) : (
@@ -287,10 +311,15 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
                       <span className="block truncate font-mono text-2xs text-fg-tertiary">{c.summary}</span>
                     </span>
                   )}
-                  {c.blocked ? (
-                    <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-fg-tertiary" title={c.blocked}>
+                  {candidateBlock(c, claimedUnit) ? (
+                    <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-fg-tertiary" title={candidateBlock(c, claimedUnit)}>
                       <Lock aria-hidden className="mt-px size-3 shrink-0" />
-                      {c.blocked}
+                      {candidateBlock(c, claimedUnit)}
+                    </span>
+                  ) : c.service ? (
+                    <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-state-info" title={c.service}>
+                      <Link2 aria-hidden className="mt-px size-3 shrink-0" />
+                      {t("services.adopt.claimedBy", { name: c.service })}
                     </span>
                   ) : c.observed ? (
                     <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-state-warning" title={c.observed}>
@@ -343,7 +372,7 @@ function ServiceStep({ services, unit, selected, onPick, error }: { services?: r
             <Choice key={s.name} selected={selected === s.name} onClick={() => onPick(s)}>
               <PhaseOrb phase={s.phase} size="sm" />
               <span className="min-w-0 flex-1 truncate font-mono text-sm text-fg">{s.name}</span>
-              <span className="shrink-0 rounded-full bg-inset px-2 text-2xs text-fg-tertiary">{s.kind}</span>
+              {placementText(s) ? <span className="shrink-0 rounded-full bg-inset px-2 font-mono text-2xs text-fg-tertiary">{placementText(s)}</span> : null}
             </Choice>
           ))}
         </div>
@@ -363,10 +392,10 @@ function Note({ children }: { children: ReactNode }) {
 }
 
 /**
- * 第二步（容器、进程）：不需要先创建服务，名字和类型由用户定；名字的格式、保留名和是否被占用即时提示，最终以服务端为准。
- * 容器：名字默认取容器名，同名的 docker 服务已在时就是换绑到重建后的新容器。进程：名字默认取程序文件名，是已创建未安装的 managed 服务时交给它。
+ * 第二步（容器、compose 项目、工作负载、进程）：不需要先创建服务，名字由用户定；格式、保留名和是否被占用即时提示，最终以服务端为准。
+ * 已被服务认领的对象名字锁定为认领它的服务（接管或换绑）。容器：名字默认取容器名；进程：名字默认取程序文件名，是已创建未安装的 managed 服务时交给它。
  */
-function NamingStep({ intro, loaded, name, kind, kindLocked, problem, onName, onKind, error, children }: { intro: string; loaded: boolean; name: string; kind: string; kindLocked: boolean; problem: string | null; onName: (v: string) => void; onKind: (v: string) => void; error: unknown; children?: ReactNode }) {
+function NamingStep({ intro, loaded, name, nameLocked, problem, onName, error, children }: { intro: string; loaded: boolean; name: string; nameLocked: boolean; problem: string | null; onName: (v: string) => void; error: unknown; children?: ReactNode }) {
   const i18n = useI18n();
   const { t } = i18n;
   const id = useId();
@@ -374,37 +403,24 @@ function NamingStep({ intro, loaded, name, kind, kindLocked, problem, onName, on
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-secondary">{intro}</p>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={id + "-name"} className="text-xs font-medium text-fg-secondary">
-            {t("services.name")}
-          </label>
-          <input
-            id={id + "-name"}
-            value={name}
-            spellCheck={false}
-            autoComplete="off"
-            aria-invalid={problem ? true : undefined}
-            aria-describedby={id + "-name-hint"}
-            onChange={(e) => onName(e.target.value)}
-            className={clsx("h-9 rounded-sm border bg-inset px-3 font-mono text-sm text-fg outline-none transition-colors focus:border-accent", problem ? "border-state-danger" : "border-line")}
-          />
-          <p id={id + "-name-hint"} className={clsx("text-xs", problem ? "text-state-danger" : "text-fg-tertiary")}>
-            {problem ? t(("services.name." + problem) as MessageKey) : t("services.name.hint")}
-          </p>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={id + "-kind"} className="text-xs font-medium text-fg-secondary">
-            {t("services.spec.kind")}
-          </label>
-          <select id={id + "-kind"} value={kind} disabled={kindLocked} onChange={(e) => onKind(e.target.value)} className="h-9 rounded-sm border border-line bg-inset px-2 font-mono text-sm text-fg outline-none focus:border-accent disabled:opacity-60">
-            {serviceKinds.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={id + "-name"} className="text-xs font-medium text-fg-secondary">
+          {t("services.name")}
+        </label>
+        <input
+          id={id + "-name"}
+          value={name}
+          readOnly={nameLocked}
+          spellCheck={false}
+          autoComplete="off"
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={id + "-name-hint"}
+          onChange={(e) => onName(e.target.value)}
+          className={clsx("h-9 rounded-sm border bg-inset px-3 font-mono text-sm text-fg outline-none transition-colors focus:border-accent read-only:opacity-70", problem ? "border-state-danger" : "border-line")}
+        />
+        <p id={id + "-name-hint"} className={clsx("text-xs", problem ? "text-state-danger" : "text-fg-tertiary")}>
+          {problem ? t(("services.name." + problem) as MessageKey) : nameLocked ? t("services.adopt.nameLocked") : t("services.name.hint")}
+        </p>
       </div>
       {children}
       {error ? <InlineError error={error} /> : null}
@@ -485,7 +501,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
               [t("services.adopt.p.ports"), proc.ports.join(", ") || null, { mono: true }],
               [t("services.adopt.p.cgroup"), proc.cgroup, { mono: true }],
               [t("services.adopt.p.age"), formatDuration(locale, proc.ageSec)],
-              [t("services.spec.kind"), request.kind],
+              [t("services.spec.placement"), placementText(result.spec) || null, { mono: true }],
               [t("services.adopt.p.desired"), desired],
               [t("services.adopt.p.digest"), <HashText key="h" value={result.preview} size={16} />],
             ]}
@@ -525,7 +541,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
                   [t("services.fact.restartPolicy"), result.spec.restart, { mono: true }],
                 ] as const)
               : ([[t("services.adopt.p.unit"), result.spec.unit || refName(request.ref), { mono: true }]] as const)),
-            [t("services.spec.kind"), request.kind],
+            [t("services.spec.placement"), placementText(result.spec) || null, { mono: true }],
             [t("services.adopt.p.desired"), desired],
             [t("services.spec.dependsOn"), result.spec.dependsOn.join(", ") || null, { mono: true }],
             [t("services.spec.description"), result.spec.description],

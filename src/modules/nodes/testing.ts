@@ -70,7 +70,7 @@ export function createTestNodesSource(init?: {
     show: async (id: string): Promise<NodeDetail> => {
       const node = nodes.find((n) => n.id === id);
       if (!node) throw new Error("not found");
-      return { node, inventoryJson: init?.inventory !== undefined ? init.inventory(id) : JSON.stringify({ services: [{ name: "web", kind: "server", runtime: "docker", origin: "managed", installed: true, phase: "running", ports: [8080] }] }) };
+      return { node, inventoryJson: init?.inventory !== undefined ? init.inventory(id) : JSON.stringify({ services: [{ name: "web", home: "services", runtime: "docker", origin: "managed", installed: true, phase: "running", ports: [8080] }] }) };
     },
     rename: async (id: string, name: string) => {
       self.calls.push("rename " + id);

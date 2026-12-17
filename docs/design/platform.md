@@ -212,6 +212,11 @@ system 作用范围（全系统一个值，只有管理员能改，经 `setting.
 | identity.login.lock_seconds | int 60–86400 | 900 | security | 是 | 否 | identity |
 | reconcile.fallback_seconds | int 60–86400 | 600 | operations | 否 | 否 | reconcile |
 | cert.notice_days | int 1–90 | 21 | operations | 否 | 否 | cert |
+| discovery.docker.mode | enum auto / suggest / off | auto | operations | 否 | 否 | discovery |
+| discovery.docker.stable_seconds | int 0–3600 | 60 | operations | 否 | 否 | discovery |
+| discovery.docker.exclude_names | list，名字通配（字母数字与 `_ . * ? [ ] -`，最多 100 条） | 空 | operations | 否 | 否 | discovery |
+| discovery.docker.include_stopped | bool | true | operations | 否 | 否 | discovery |
+| discovery.docker.gc_grace_minutes | int 1–10080 | 60 | operations | 否 | 否 | discovery |
 | plugin.allow_forms | bool | true | plugins | 是 | 是 | plugin |
 | plugin.allow_popups | bool | true | plugins | 是 | 是 | plugin |
 | plugin.allow_external_origins | bool | true | plugins | 是 | 是 | plugin |

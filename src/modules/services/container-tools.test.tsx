@@ -140,12 +140,12 @@ describe("模板新建", () => {
   it("模板契约只换名字、主机端口与挂载来源；端口不合格是 null", () => {
     const redis = TEMPLATES.find((t) => t.id === "redis");
     if (!redis) throw new Error("no redis template");
-    const spec = templateSpec(redis, { name: "cache", ports: ["6380"], mounts: ["redis-data"] });
+    const spec = templateSpec(redis, { name: "cache", home: "services", group: "", ports: ["6380"], mounts: ["redis-data"] });
     expect(spec?.name).toBe("cache");
     expect(spec?.runtime.docker).toMatchObject({ image: "redis:7", command: ["redis-server", "--appendonly", "yes"], ports: [{ container: 6379, host: 6380, host_ip: "127.0.0.1" }], mounts: [{ source: "redis-data", target: "/data" }] });
     expect(spec?.monitor).toEqual({ paths: [], external_deps: [], history: { enabled: false } });
-    expect(templateSpec(redis, { name: "cache", ports: ["0"], mounts: ["data"] })).toBeNull();
-    expect(templateSpec(redis, { name: "cache", ports: ["6379"], mounts: [" "] })).toBeNull();
+    expect(templateSpec(redis, { name: "cache", home: "services", group: "", ports: ["0"], mounts: ["data"] })).toBeNull();
+    expect(templateSpec(redis, { name: "cache", home: "services", group: "", ports: ["6379"], mounts: [" "] })).toBeNull();
     expect([validPort("1"), validPort("65535"), validPort("65536"), validPort("8o")]).toEqual([true, true, false, false]);
   });
 
@@ -167,6 +167,6 @@ describe("模板新建", () => {
     await userEvent.type(port, "6380");
     await userEvent.click(submit());
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
-    await waitFor(() => expect(servicesSource.calls).toEqual(["create cache (container) image redis:7 ports 127.0.0.1:6380->6379 mounts data:/data"]));
+    await waitFor(() => expect(servicesSource.calls).toEqual(["create cache @services image redis:7 ports 127.0.0.1:6380->6379 mounts data:/data"]));
   });
 });

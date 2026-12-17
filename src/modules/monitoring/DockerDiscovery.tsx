@@ -1,0 +1,204 @@
+import { useState } from "react";
+import { clsx } from "clsx";
+import { ArrowDownToLine, Boxes, Container, EyeOff, Eye, Radar, Settings2 } from "lucide-react";
+import { useI18n } from "../../i18n/i18n-context";
+import type { MessageKey } from "../../i18n/locale";
+import { Badge, type BadgeTone } from "../../components/base/Badge";
+import { ActionButton } from "../../components/composite/ActionButton";
+import { DataTable, type Column } from "../../components/composite/DataTable";
+import { ResourceView } from "../../components/composite/ResourceView";
+import { useRunAction } from "../../components/composite/run-action";
+import { describeCause, useAvailability } from "../../access";
+import { useResource } from "../../primitive/async";
+import { useNow } from "../../primitive/time";
+import { AppLink } from "../../routing";
+import { useResolvedSetting, useSetSetting } from "../../settings";
+import { useMonitorSource } from "./monitor-source-context";
+import { adoptRefOf, sortPending } from "./model";
+import { DISCOVERY_MODES, type DiscoveryMode, type DiscoveryRun, type PendingObject } from "./source";
+import { useRuleLabel } from "./labels";
+
+const OUTCOME_TONE: Record<string, BadgeTone> = { pending: "info", skipped: "warning", registered: "success", ignored: "neutral" };
+const OUTCOMES = ["pending", "skipped", "registered", "ignored"];
+
+/**
+ * Docker 自动发现（发现页的 Docker 视图）：模式（设置 discovery.docker.mode，这里直接切换，其余参数在系统设置的运维分类）、立即执行一次，
+ * 以及发现看到的每个对象与处理结果。未被认领的对象可以一键收编（用发现的服务名交给收养向导，已自动登记的就是接管：转为收养并固定，发现不再刷新或回收），
+ * 也可以让发现忽略它（compose/<项目> 或 container/<名字>）。
+ */
+export function DockerDiscovery() {
+  const source = useMonitorSource();
+  const pending = useResource((signal) => source.pending(signal), [source]);
+  const [last, setLast] = useState<DiscoveryRun | null>(null);
+  return (
+    <div className="flex flex-col gap-4">
+      <ModeCard pendingMode={pending.status === "ready" ? pending.data.mode : ""} ready={pending.status === "ready" ? pending.data.ready : null} lastRun={pending.status === "ready" ? pending.data.lastRun : 0} last={last} onRan={(r) => {
+        setLast(r);
+        pending.reload();
+      }} />
+      <ResourceView resource={pending}>{(data) => <PendingTable rows={sortPending(data.items)} onChanged={pending.reload} />}</ResourceView>
+    </div>
+  );
+}
+
+const isMode = (v: unknown): v is DiscoveryMode => (DISCOVERY_MODES as readonly unknown[]).includes(v);
+
+function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: string; ready: boolean | null; lastRun: number; last: DiscoveryRun | null; onRan: (r: DiscoveryRun) => void }) {
+  const i18n = useI18n();
+  const { t, format } = i18n;
+  const now = useNow();
+  const source = useMonitorSource();
+  const run = useRunAction();
+  const setSetting = useSetSetting();
+  const resolved = useResolvedSetting("discovery.docker.mode");
+  const write = useAvailability("setting.system.set", "discovery.docker.mode");
+  const [draft, setDraft] = useState<DiscoveryMode | null>(null);
+  const mode = isMode(resolved?.value) ? resolved.value : isMode(pendingMode) ? pendingMode : null;
+  const shown = draft ?? mode;
+  const reason = write.state === "unavailable" ? describeCause(write.cause, i18n) : write.state === "pending" ? t("access.pending") : !resolved ? t("monitor.docker.modeUnknown") : undefined;
+  const apply = async () => {
+    if (!draft) return;
+    if (await run(() => setSetting("discovery.docker.mode", draft), t("monitor.docker.modeSaved", { mode: t(("monitor.docker.mode." + draft) as MessageKey) }))) setDraft(null);
+  };
+  const runNow = async () => {
+    const out: { result?: DiscoveryRun } = {};
+    if (await run(async () => void (out.result = await source.runDiscovery()), t("monitor.docker.runDone")) && out.result) onRan(out.result);
+  };
+  return (
+    <section aria-label={t("monitor.docker.title")} className="overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) p-4 shadow-(--card-shadow)">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 type-label text-fg">
+            <Radar aria-hidden className="size-4 text-accent-fg" />
+            {t("monitor.docker.title")}
+          </p>
+          <p className="mt-1 max-w-2xl text-xs text-fg-tertiary">{shown ? t(("monitor.docker.mode." + shown + ".desc") as MessageKey) : t("monitor.docker.desc")}</p>
+        </div>
+        <ActionButton op="service.discovery.run" icon={<Radar aria-hidden className="size-3.5" />} question={t("monitor.docker.runQuestion")} onRun={() => void runNow()}>
+          {t("monitor.docker.run")}
+        </ActionButton>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div role="radiogroup" aria-label={t("monitor.docker.mode")} aria-description={reason} className="inline-flex rounded-md border border-line-subtle bg-page p-0.5">
+          {DISCOVERY_MODES.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={shown === m} aria-disabled={reason ? true : undefined} title={reason} onClick={() => (reason ? undefined : setDraft(m === mode ? null : m))}
+              className={clsx("h-7 rounded-sm px-3 text-xs transition-colors duration-fast", shown === m ? "bg-raised text-fg shadow-raised" : "text-fg-tertiary hover:text-fg", reason && "cursor-not-allowed")}>
+              {t(("monitor.docker.mode." + m) as MessageKey)}
+            </button>
+          ))}
+        </div>
+        {draft ? (
+          <ActionButton op="setting.system.set" resource="discovery.docker.mode" subject={t(("monitor.docker.mode." + draft) as MessageKey)} variant="primary" question={t("monitor.docker.modeQuestion", { mode: t(("monitor.docker.mode." + draft) as MessageKey) })} onRun={() => void apply()}>
+            {t("monitor.docker.modeApply")}
+          </ActionButton>
+        ) : null}
+        <AppLink to="/settings/$category" params={{ category: "operations" }} search={{ scope: "system" }} className="inline-flex items-center gap-1.5 text-xs text-fg-secondary hover:text-fg">
+          <Settings2 aria-hidden className="size-3.5" />
+          {t("monitor.docker.settings")}
+        </AppLink>
+      </div>
+      <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
+        {ready === null ? null : ready ? <Badge tone="success" dot>{t("monitor.docker.ready")}</Badge> : <Badge tone="warning" dot>{t("monitor.docker.notReady")}</Badge>}
+        <span>{lastRun ? t("monitor.docker.lastRun", { when: format.relative(lastRun, now) }) : t("monitor.docker.neverRun")}</span>
+        {last ? (
+          <span className="font-mono">
+            {t("monitor.docker.runSummary", { registered: last.registered.length, refreshed: last.refreshed.length, removed: last.removed.length, pending: last.pending, skipped: last.skipped })}
+          </span>
+        ) : null}
+      </p>
+      {last?.errors.length ? (
+        <ul role="alert" className="mt-2 flex flex-col gap-0.5 text-xs text-state-danger">
+          {last.errors.map((e) => <li key={e}>{e}</li>)}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+function PendingTable({ rows, onChanged }: { rows: readonly PendingObject[]; onChanged: () => void }) {
+  const { t, format } = useI18n();
+  const now = useNow();
+  const rule = useRuleLabel();
+  const source = useMonitorSource();
+  const run = useRunAction();
+  const ignore = async (o: PendingObject) => {
+    const un = o.outcome === "ignored";
+    if (await run(() => source.ignore(o.key, un), t(un ? "monitor.docker.unignored" : "monitor.docker.ignored", { key: o.key }))) onChanged();
+  };
+  const columns: Column<PendingObject>[] = [
+    {
+      key: "object",
+      header: t("monitor.col.object"),
+      priority: "primary",
+      cell: (o) => (
+        <span className="flex min-w-0 items-start gap-2">
+          {o.kind === "project" ? <Boxes aria-hidden className="mt-0.5 size-3.5 shrink-0 text-state-info" /> : <Container aria-hidden className="mt-0.5 size-3.5 shrink-0 text-state-info" />}
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate font-mono text-xs text-fg">{o.key}</span>
+            <span className="truncate font-mono text-2xs text-fg-tertiary">{[o.image, o.members.length ? t("monitor.docker.members", { n: o.members.length }) : "", o.status].filter(Boolean).join(" · ")}</span>
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "outcome",
+      header: t("monitor.col.outcome"),
+      cell: (o) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          {o.status === "gone" ? <Badge tone="danger" dot>{t("monitor.docker.gone")}</Badge> : <Badge tone={OUTCOME_TONE[o.outcome] ?? "neutral"} dot>{OUTCOMES.includes(o.outcome) ? t(("monitor.docker.outcome." + o.outcome) as MessageKey) : o.outcome}</Badge>}
+          {o.rule ? <span className="font-mono text-2xs text-fg-tertiary" title={rule(o.rule)}>{o.rule}</span> : null}
+        </span>
+      ),
+    },
+    {
+      key: "service",
+      header: t("monitor.col.service"),
+      cell: (o) =>
+        o.outcome === "registered" ? (
+          <AppLink to="/services/$name" params={{ name: o.service }} className="font-mono text-xs text-fg hover:text-accent-fg">
+            {o.service}
+          </AppLink>
+        ) : (
+          <span className="font-mono text-xs text-fg-secondary">{o.service || "—"}</span>
+        ),
+    },
+    {
+      key: "reason",
+      header: t("monitor.col.reason"),
+      priority: "secondary",
+      cell: (o) => (
+        <span className="flex flex-col gap-0.5 text-xs">
+          {o.reason ? <span className="text-fg-secondary">{o.reason}</span> : null}
+          {o.missingSince ? <span className="text-state-danger">{t("monitor.docker.missingSince", { when: format.relative(o.missingSince, now) })}</span> : null}
+          {o.outcome === "pending" && o.stableAt > now ? <span className="text-fg-tertiary">{t("monitor.docker.stableAt", { when: format.relative(o.stableAt, now) })}</span> : null}
+          {!o.reason && !o.missingSince && !(o.outcome === "pending" && o.stableAt > now) ? <span className="text-fg-tertiary">—</span> : null}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">{t("monitor.col.actions")}</span>,
+      priority: "meta",
+      cell: (o) => {
+        const ref = adoptRefOf(o.key);
+        const adoptable = ref && o.outcome !== "ignored" && o.status !== "gone";
+        return (
+          <span className="flex flex-wrap items-center justify-end gap-1.5">
+            {adoptable ? (
+              <AppLink to="/services/adopt" search={{ source: ref.source, ref: ref.ref, ...(o.service ? { target: o.service } : {}), step: "service" }} className="inline-flex h-7 items-center gap-1 rounded-md border border-line px-2 text-xs text-fg hover:border-accent hover:text-accent-fg">
+                <ArrowDownToLine aria-hidden className="size-3.5" />
+                {t(o.outcome === "registered" ? "monitor.docker.takeOver" : "monitor.docker.adopt")}
+              </AppLink>
+            ) : null}
+            {o.status === "gone" ? null : (
+              <ActionButton op="service.discovery.ignore" icon={o.outcome === "ignored" ? <Eye aria-hidden className="size-3.5" /> : <EyeOff aria-hidden className="size-3.5" />} question={t(o.outcome === "ignored" ? "monitor.docker.unignoreQuestion" : "monitor.docker.ignoreQuestion", { key: o.key })} onRun={() => void ignore(o)}>
+                {t(o.outcome === "ignored" ? "monitor.docker.unignore" : "monitor.docker.ignore")}
+              </ActionButton>
+            )}
+          </span>
+        );
+      },
+    },
+  ];
+  return <DataTable label={t("monitor.docker.objects")} columns={columns} rows={rows} rowKey={(o) => o.key} rowTone={(o) => (o.outcome === "ignored" ? "muted" : o.status === "gone" ? "danger" : undefined)} empty={t("monitor.docker.empty")} />;
+}

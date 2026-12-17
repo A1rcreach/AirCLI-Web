@@ -38,6 +38,11 @@ const ROWS: readonly Row[] = [
   ["identity.login.lock_seconds", "system", "int", 900, { min: 60, max: 86400 }, "security", 30, "s", "锁定时长（秒）", "Lock duration (s)", "", ""],
   ["reconcile.fallback_seconds", "system", "int", 600, { min: 60, max: 86400 }, "operations", 10, "", "调和兜底间隔（秒）", "Reconcile fallback (s)", "", ""],
   ["cert.notice_days", "system", "int", 21, { min: 1, max: 90 }, "operations", 20, "", "证书到期提醒天数", "Certificate notice days", "", ""],
+  ["discovery.docker.mode", "system", "enum", "auto", { values: ["auto", "suggest", "off"] }, "operations", 50, "", "Docker 自动发现", "Docker discovery", "未被任何服务认领的 Docker 对象如何处理。", "What happens to a Docker object no service claims."],
+  ["discovery.docker.stable_seconds", "system", "int", 60, { min: 0, max: 3600, step: 1 }, "operations", 51, "", "发现稳定窗口", "Discovery stability window", "", ""],
+  ["discovery.docker.exclude_names", "system", "list", [], { pattern: "[A-Za-z0-9_.*?\\[\\]-]{1,128}", maxItems: 100 }, "operations", 52, "", "排除的名称", "Names discovery leaves alone", "", ""],
+  ["discovery.docker.include_stopped", "system", "bool", true, {}, "operations", 53, "", "登记已停止的对象", "Register stopped objects", "", ""],
+  ["discovery.docker.gc_grace_minutes", "system", "int", 60, { min: 1, max: 10080, step: 1 }, "operations", 54, "", "清理宽限期", "Removal grace", "", ""],
   ["plugin.allow_forms", "system", "bool", true, {}, "plugins", 10, "sp", "允许插件提交表单", "Allow plugin forms", "", ""],
   ["plugin.allow_popups", "system", "bool", true, {}, "plugins", 20, "sp", "允许插件打开新窗口", "Allow plugin popups", "", ""],
   ["plugin.allow_external_origins", "system", "bool", true, {}, "plugins", 30, "sp", "允许插件访问外部来源", "Allow external origins", "关闭后，插件只能访问本控制台，已批准的外部来源全部失效。", "When off, plugins reach only this console; approved external origins stop working."],
@@ -54,7 +59,7 @@ const CATEGORIES: Catalog["categories"] = {
   lists: { "zh-CN": "列表与日志", en: "Lists & logs" },
   plugins: { "zh-CN": "插件", en: "Plugins" },
   security: { "zh-CN": "登录与令牌", en: "Sign-in & tokens" },
-  operations: { "zh-CN": "调和与证书", en: "Reconcile & certificates" },
+  operations: { "zh-CN": "调和、证书提醒与发现", en: "Reconcile, certificate notices and discovery" },
 };
 
 export function testCatalog(): Catalog {

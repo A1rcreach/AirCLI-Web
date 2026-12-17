@@ -23,10 +23,11 @@ export interface NewAccount {
   note?: string;
 }
 
-/** 角色的服务范围；全空表示所有服务 */
+/** 角色的服务范围：服务名、服务根（服务目录所在的根）与运行时；全空表示所有服务 */
 export interface ServiceSelector {
   names: readonly string[];
-  kinds: readonly string[];
+  homes: readonly string[];
+  runtimes: readonly string[];
   plainOnly: boolean;
 }
 
@@ -126,7 +127,7 @@ export interface IdentitySource {
 }
 
 interface WireAccount { name: string; roles: string[] | null; host?: string; host_uid?: number; disabled: boolean; password: boolean; totp: boolean; locked_until?: number; note?: string; created_at: number }
-interface WireSelector { names: string[] | null; kinds: string[] | null; plain_only: boolean }
+interface WireSelector { names: string[] | null; homes: string[] | null; runtimes: string[] | null; plain_only: boolean }
 interface WireRule { ops: string[] | null; selector: WireSelector }
 interface WireRole { name: string; builtin: boolean; note: string; version: number; created_by: string; created_at: number }
 interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; template_digest: string; created_by: string; created_at: number }
@@ -136,7 +137,7 @@ interface WireKey { id: string; alg: string; current: boolean; created_at: numbe
 const REMOTE_PREFIX = ChannelRemote + "/";
 
 const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
-const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: r.selector.names ?? [], kinds: r.selector.kinds ?? [], plainOnly: r.selector.plain_only } });
+const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: r.selector.names ?? [], homes: r.selector.homes ?? [], runtimes: r.selector.runtimes ?? [], plainOnly: r.selector.plain_only } });
 const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note: r.note, version: r.version, createdBy: r.created_by, createdAt: r.created_at });
 const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });
 const toClient = (c: WireClient): OidcClient => ({ id: c.id, signAlg: c.sign_alg, public: c.public, redirectUris: c.redirect_uris ?? [], account: c.account ?? "", note: c.note ?? "", createdBy: c.created_by, createdAt: c.created_at });

@@ -8,6 +8,7 @@ import { runtimesModule } from "./runtimes/manifest";
 import { settingsModule } from "./settings/manifest";
 import { interfaceSettingHints } from "./settings/settings";
 import { pluginSettingHints } from "./plugins/settings";
+import { discoverySettingHints } from "./monitoring/settings";
 import { auditSettingHints } from "./audit/settings";
 import { certSettingHints } from "./certificates/settings";
 import { identitySettingHints } from "./identity/settings";
@@ -60,4 +61,4 @@ export function findModuleByPath(pathname: string): ModuleManifest | undefined {
 /** 两键跳转的目标是导航里的模块；冲突检查由编辑器对快捷键分发器里登记的全部绑定进行。 */
 const goToHint: SettingHint = { key: "ui.shortcuts_go_to", control: "key-sequences", sequences: { targets: MODULES.map((m) => ({ id: m.id, titleKey: m.titleKey })) } };
 
-export const SETTING_HINTS: readonly (readonly SettingHint[])[] = [interfaceSettingHints, auditSettingHints, certSettingHints, identitySettingHints, siteSettingHints, serviceSettingHints, pluginSettingHints, [goToHint]];
+export const SETTING_HINTS: readonly (readonly SettingHint[])[] = [interfaceSettingHints, auditSettingHints, certSettingHints, identitySettingHints, siteSettingHints, serviceSettingHints, discoverySettingHints, pluginSettingHints, [goToHint]];

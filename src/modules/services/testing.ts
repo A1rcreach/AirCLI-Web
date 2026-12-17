@@ -1,4 +1,4 @@
-import type { Action, AdoptRequest, AdoptResult, ComposeNative, Candidate, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, TerminalEnd, TerminalEvents, TerminalSession, Workload } from "./source";
+import type { Action, AdoptRequest, AdoptResult, ComposeNative, Candidate, CandidateRuntime, Capabilities, KubeNative, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, TerminalEnd, TerminalEvents, TerminalSession, Workload } from "./source";
 import { ControlError } from "../../control";
 import { refName } from "./model";
 import type { PanelData } from "./source";
@@ -10,7 +10,7 @@ import type { BackupArchive, ComposeSetParams, ComposeVersionResult, ExecParams,
 const tplSpec = (name: string, description: string, image: string, listenPorts: number[], docker: { ports: { container: number; host: number; proto: string; host_ip?: string }[]; mounts: { type: string; source: string; target: string; read_only?: boolean }[]; command?: string[] }): ServiceTemplate => ({
   id: name,
   description,
-  spec: { name: "", kind: "container", description: "", runtime: { kind: "docker", docker: { container: "", id: "", restart: "unless-stopped", image, ...docker } }, listen_ports: listenPorts, desired: { state: "running", policy: "report" }, depends_on: [] },
+  spec: { name: "", home: "services", description: "", runtime: { kind: "docker", docker: { container: "", id: "", restart: "unless-stopped", image, ...docker } }, listen_ports: listenPorts, desired: { state: "running", policy: "report" }, depends_on: [] },
 });
 export const TEMPLATES: readonly ServiceTemplate[] = [
   tplSpec("nginx", "static web site: nginx serving the service's html directory on port 8080", "nginx:1.27", [], { ports: [{ container: 80, host: 8080, proto: "tcp" }], mounts: [{ type: "bind", source: "html", target: "/usr/share/nginx/html", read_only: true }] }),
@@ -101,7 +101,7 @@ export function dockerNative(p: Partial<DockerNative> = {}): DockerNative {
 export function containerService(p: Partial<Service> & { status?: string } = {}): Service {
   const { status = "running", ...rest } = p;
   const name = rest.name ?? "grafana";
-  return service({ name, kind: "app", origin: "adopted", runtime: "docker", ref: containerRef(name), systemd: null, docker: dockerNative({ name, status }), capabilities: containerCapabilities(status, rest.docker?.restart), phase: status === "running" ? "running" : "stopped", ...rest });
+  return service({ name, home: "", origin: "adopted", runtime: "docker", ref: containerRef(name), systemd: null, docker: dockerNative({ name, status }), capabilities: containerCapabilities(status, rest.docker?.restart), phase: status === "running" ? "running" : "stopped", ...rest });
 }
 
 /** compose 项目的成员（服务名、容器名、状态）：默认 web 与 db 都在跑 */
@@ -137,7 +137,7 @@ export function composeService(p: Partial<Service> & { project?: string; members
   const { project = "shop", members, ...rest } = p;
   const c = composeNative(project, members);
   const running = c.members.filter((m) => m.status === "running").length;
-  return service({ name: rest.name ?? project, kind: "app", origin: "adopted", runtime: "docker", ref: composeRef(project), systemd: null, compose: c, capabilities: composeCapabilities(c), phase: running === c.members.length ? "running" : running ? "degraded" : "stopped", ports: [], ...rest });
+  return service({ name: rest.name ?? project, home: "", origin: "adopted", runtime: "docker", ref: composeRef(project), systemd: null, compose: c, capabilities: composeCapabilities(c), phase: running === c.members.length ? "running" : running ? "degraded" : "stopped", ports: [], ...rest });
 }
 
 export function kubeNative(p: Partial<KubeNative> = {}): KubeNative {
@@ -188,7 +188,7 @@ export function kubeService(p: Partial<Service> & { native?: Partial<KubeNative>
   const k = kubeNative({ name, ...native });
   const phase: Phase = k.replicas === 0 ? "stopped" : k.ready < k.replicas ? "degraded" : "running";
   return service({
-    name, kind: "app", origin: "adopted", runtime: "kube", ref: workloadRef(k.name, { namespace: k.namespace, kind: k.kind, uid: k.uid, replicas: Math.max(1, k.replicas) }), systemd: null, docker: null, kube: k,
+    name, home: "", origin: "adopted", runtime: "kube", ref: workloadRef(k.name, { namespace: k.namespace, kind: k.kind, uid: k.uid, replicas: Math.max(1, k.replicas) }), systemd: null, docker: null, kube: k,
     capabilities: kubeCapabilities(k), phase, desired: { state: "running", enabled: null, policy: "observe" }, ports: [], ...rest,
   });
 }
@@ -226,7 +226,7 @@ export function service(p: Partial<Service> = {}): Service {
   const phase = p.phase ?? "running";
   const name = p.name ?? "web";
   const s: Service = {
-    name, kind: "app", origin: "managed", runtime: "systemd", ref: unitRef("airctl-" + name + ".service"), installed: true, revision: 3, changedAt: 1_766_000_000, runAs: name, privileged: false,
+    name, home: "services", group: "", auto: false, pinned: false, origin: "managed", runtime: "systemd", ref: unitRef("airctl-" + name + ".service"), installed: true, revision: 3, changedAt: 1_766_000_000, runAs: name, privileged: false,
     phase, reason: "", systemd: systemdNative(), docker: null, compose: null, kube: null, capabilities: capabilitiesFor(phase), desired: { state: "running", enabled: true, policy: "auto" },
     ports: [8080], dependsOn: [], target: "", note: "", ...p,
   };
@@ -237,7 +237,8 @@ export function service(p: Partial<Service> = {}): Service {
 export function serviceSpec(name: string, p: Partial<ServiceSpec> = {}): ServiceSpec {
   return {
     name,
-    kind: p.kind ?? "app",
+    home: p.home ?? "services",
+    ...(p.group ? { group: p.group } : {}),
     description: p.description ?? name + " service",
     runtime: p.runtime ?? { kind: "systemd", systemd: { run: { user: "app", group: "app" }, exec: { argv: ["/bin/true"], working_dir: "", env: {}, env_paths: {} }, unit: { name: "airctl-" + name + ".service", restart: "on-failure", restart_sec: 5, hardening: "", read_write_paths: [] }, credentials: [] } },
     listen_ports: p.listen_ports ?? [],
@@ -247,7 +248,7 @@ export function serviceSpec(name: string, p: Partial<ServiceSpec> = {}): Service
 }
 export function serviceDetail(info: Service, p: Partial<ServiceDetail> = {}): ServiceDetail {
   return {
-    info, description: info.name + " service", spec: serviceSpec(info.name, { kind: info.kind, listen_ports: [...info.ports] }), monitor: { enabled: null, paths: [], externalDeps: [], history: { enabled: false, interval: "", rawRetention: "", aggregate: "", aggRetention: "" } }, plain: true, grants: [], artifactDigest: "9f".repeat(32), stale: false,
+    info, description: info.name + " service", spec: serviceSpec(info.name, { home: info.home, group: info.group, listen_ports: [...info.ports] }), monitor: { enabled: null, paths: [], externalDeps: [], history: { enabled: false, interval: "", rawRetention: "", aggregate: "", aggRetention: "" } }, plain: true, grants: [], artifactDigest: "9f".repeat(32), stale: false,
     expected: { installedDigest: "9f".repeat(32), execStart: info.systemd?.execStart ?? [], uid: 1001, gid: 1001 }, ...p,
   };
 }
@@ -257,13 +258,13 @@ export function sample(p: Partial<Sample> = {}): Sample {
 }
 
 export function candidate(p: Partial<Candidate> = {}): Candidate {
-  return { source: "unit", ref: unitRef("nginx.service"), process: null, summary: "active/running (enabled)", blocked: "", observed: "", ...p };
+  return { source: "unit", ref: unitRef("nginx.service"), process: null, summary: "active/running (enabled)", blocked: "", observed: "", service: "", docker: null, ...p };
 }
 
 /** 一个 nohup 起的 node 进程（会话 cgroup、年龄 1 天多、两个子进程、监听 3000） */
 export function processInfo(p: Partial<ProcessInfo> = {}): ProcessInfo {
   return {
-    pid: 4242, start: 91_338_201, user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js", "--port", "3000"], cwd: "/srv/airctl/services/server/api-worker",
+    pid: 4242, start: 91_338_201, user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js", "--port", "3000"], cwd: "/aircreach/services/api-worker",
     ageSec: 93_784, tree: [4243, 4250], ports: [3000], stdout: "/var/log/api-worker.log", stderr: "/var/log/api-worker.log", envNames: ["API_URL", "AWS_SECRET_ACCESS_KEY", "NODE_ENV", "PORT"], cgroup: "/user.slice/user-1001.slice/session-12.scope", ...p,
   };
 }
@@ -271,13 +272,13 @@ export function processInfo(p: Partial<ProcessInfo> = {}): ProcessInfo {
 /** 进程候选：没有运行时引用（kind 为空） */
 export function processCandidate(p: Partial<ProcessInfo> = {}, blocked = ""): Candidate {
   const process = processInfo(p);
-  return { source: "process", ref: { kind: "", unit: "", container: "", containerId: "", project: "", workload: null }, process, summary: process.exe + " (" + process.user + ", pid " + process.pid + ")", blocked, observed: "" };
+  return { source: "process", ref: { kind: "", unit: "", container: "", containerId: "", project: "", workload: null }, process, summary: process.exe + " (" + process.user + ", pid " + process.pid + ")", blocked, observed: "", service: "", docker: null };
 }
 
 /** 工作负载候选（source workload）：observed 是让它保持收敛的 GitOps 工具，有它就只能登记 */
 export function workloadCandidate(name: string, p: Partial<Workload> = {}, observed = ""): Candidate {
   const ref = workloadRef(name, p);
-  return { source: "workload", ref, process: null, summary: ref.workload?.kind + " · " + ref.workload?.replicas + " replicas", blocked: "", observed };
+  return { source: "workload", ref, process: null, summary: ref.workload?.kind + " · " + ref.workload?.replicas + " replicas", blocked: "", observed, service: "", docker: null };
 }
 
 /** 工作负载的默认修订历史（新的在前，第一个是当前的） */
@@ -323,7 +324,7 @@ function withoutText<T extends { text: string }>({ text, ...rest }: T): Omit<T, 
   return rest;
 }
 
-export function createTestServicesSource(init: { composeVersions?: ComposeVersionResult[]; machineFiles?: Record<string, string>; archives?: BackupArchive[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
+export function createTestServicesSource(init: { composeVersions?: ComposeVersionResult[]; machineFiles?: Record<string, string>; archives?: BackupArchive[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; runtimes?: CandidateRuntime[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
   let tick = 0;
   const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container || r.ref.project || (r.ref.workload ? refName(r.ref) : "")) + (r.env.length ? "-" + r.env.join("+") : "");
   const find = (name: string) => {
@@ -337,8 +338,8 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
     return {
       message: opId ? what + " adopted by " + r.name : what + " would be adopted by " + r.name + "; adopt again with this preview to record it",
       preview, opId,
-      spec: { description: r.name, desired: { state: "running", enabled: r.ref.kind === "docker" || r.ref.kind === "kube" ? null : true, policy: "observe" }, dependsOn: [], unit: r.ref.unit, container: r.ref.container, containerId: r.ref.containerId, project: r.ref.project, restart: r.ref.kind === "docker" ? "unless-stopped" : "", workload: r.ref.workload },
-      exec: proc ? { argv: [proc.exe, ...proc.argv.slice(1)], workingDir: proc.cwd.replace(/^.*\/services\/[^/]+\/[^/]+\/?/, ""), user: proc.user, group: proc.group, envNames: [...r.env].sort() } : null,
+      spec: { home: proc ? r.home || "services" : "", group: proc ? r.group ?? "" : "", description: r.name, desired: { state: "running", enabled: r.ref.kind === "docker" || r.ref.kind === "kube" ? null : true, policy: "observe" }, dependsOn: [], unit: r.ref.unit, container: r.ref.container, containerId: r.ref.containerId, project: r.ref.project, restart: r.ref.kind === "docker" ? "unless-stopped" : "", workload: r.ref.workload },
+      exec: proc ? { argv: [proc.exe, ...proc.argv.slice(1)], workingDir: proc.cwd.replace(/^.*\/services\/[^/]+\/?/, ""), user: proc.user, group: proc.group, envNames: [...r.env].sort() } : null,
       process: proc,
       steps: proc ? ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] : ["service.register"],
       notes: proc ? ["the service is down from the stop of process " + proc.pid + " and its " + proc.tree.length + " descendants (SIGTERM, SIGKILL after 10s) until airctl-" + r.name + ".service runs", "it wrote its output to " + proc.stdout + "; airctl-" + r.name + ".service writes it to the journal (service logs)", "if the handover fails, the daemon starts the process again as it was, in a transient unit"] : [],
@@ -419,12 +420,12 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
       return op === "service.ext.kube.history" ? pickOptions({ revisions: REVISIONS }, from) : [];
     },
     async candidates() {
-      return self.candidatesNow;
+      return { candidates: self.candidatesNow, runtimes: init.runtimes ?? [{ kind: "systemd", listed: true, error: "" }, { kind: "docker", listed: true, error: "" }] };
     },
     async previewAdopt(r: AdoptRequest) {
       const observed = self.candidatesNow.find((c) => c.source === "workload" && refName(c.ref) === refName(r.ref))?.observed;
       if (r.source === "workload" && observed) throw new ControlError(422, "workload " + refName(r.ref) + " is managed by " + observed + ": register it (observed) instead of adopting it", "AIR-SAFETY-CHECK", "req-adopt-1", null);
-      self.calls.push("preview " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + (r.source === "unit" ? "" : " (" + r.kind + ")") + (r.env.length ? " env " + r.env.join(",") : ""));
+      self.calls.push("preview " + (r.process ? "pid " + r.process.pid : refName(r.ref)) + " -> " + r.name + (r.home ? " @" + [r.home, r.group].filter(Boolean).join("/") : "") + (r.env.length ? " env " + r.env.join(",") : ""));
       return answer(r, digest(r), "");
     },
     async adopt(r: AdoptRequest, preview: string) {
@@ -435,9 +436,9 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
     async create(r: ServiceCreateParams) {
       const dk = r.runtime.docker;
       const what = dk ? "image " + dk.image + (dk.ports?.length ? " ports " + dk.ports.map((p) => (p.host_ip ? p.host_ip + ":" : "") + p.host + "->" + p.container).join(",") : "") + (dk.mounts?.length ? " mounts " + dk.mounts.map((m) => m.source + ":" + m.target).join(",") : "") : JSON.stringify(r.runtime.systemd?.exec?.argv ?? []) + (r.listen_ports.length ? " ports " + r.listen_ports.join(",") : "");
-      self.calls.push("create " + r.name + " (" + r.kind + ") " + what + (r.description ? " " + r.description : ""));
+      self.calls.push("create " + r.name + " @" + [r.home || "services", r.group].filter(Boolean).join("/") + " " + what + (r.description ? " " + r.description : ""));
       if (self.data.some((s) => s.name === r.name)) throw new Error("service " + r.name + " already exists; use service update to change its contract");
-      self.data = [...self.data, service({ name: r.name, kind: r.kind, runtime: r.runtime.kind, installed: false, phase: "absent", reason: "", systemd: null, capabilities: null, ports: [...r.listen_ports], changedAt: Math.floor(Date.now() / 1000) })];
+      self.data = [...self.data, service({ name: r.name, home: r.home || "services", group: r.group ?? "", runtime: r.runtime.kind, installed: false, phase: "absent", reason: "", systemd: null, capabilities: null, ports: [...r.listen_ports], changedAt: Math.floor(Date.now() / 1000) })];
     },
     async update(p: ServiceUpdateParams) {
       const s = find(p.spec.name);

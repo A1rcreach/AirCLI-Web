@@ -36,7 +36,7 @@ function identity() {
         roleVersion({ version: 2, rules: [...template, rule(["service.restart"], ["web"])], digest: "E2", source: "edit", templateDigest: "F1" }),
         roleVersion({ version: 3, rules: [status, rule(["service.restart"], ["web"])], digest: "E3", source: "edit", templateDigest: "F1" }),
       ],
-      deployer: [roleVersion({ role: "deployer", version: 1, rules: [rule(["service.*"], [], ["docker"])], digest: "D1" })],
+      deployer: [roleVersion({ role: "deployer", version: 1, rules: [rule(["service.*"], [], ["services"], ["docker"])], digest: "D1" })],
     },
     remote: [{ name: "laptop", generation: 2, serial: "0a1b2c", notAfter: Math.floor(Date.now() / 1000) + 86400 * 30, revokedAt: 0, fingerprint: "ef".repeat(32), certificate: "-----BEGIN CERTIFICATE-----" }],
   });

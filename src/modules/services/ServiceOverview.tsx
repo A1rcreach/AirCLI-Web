@@ -12,7 +12,7 @@ import { useNow } from "../../primitive/time";
 import { AppLink } from "../../routing";
 import { PhaseText } from "./labels";
 import { useBytes, useOriginLabel } from "./use-labels";
-import { STATS_POLL_MS, STATS_WINDOW_MS, bootEnabled, cpuPercent, dockerPort, dockerStarted } from "./model";
+import { STATS_POLL_MS, STATS_WINDOW_MS, bootEnabled, cpuPercent, dockerPort, dockerStarted, placementText } from "./model";
 import type { DockerNative, KubeNative } from "./source";
 import { useServiceDetail } from "./service-detail-context";
 import { MonitorConfigPanel } from "./MonitorConfigPanel";
@@ -81,7 +81,7 @@ export function ServiceOverview() {
           <Fields
             items={[
               [t("services.spec.description"), detail.description],
-              [t("services.spec.kind"), s.kind],
+              [t("services.spec.placement"), placementText(s) || null, { mono: true }],
               [t("services.spec.origin"), origin(s.origin)],
               [t("services.fact.runAs"), s.runAs, { mono: true }],
               [t("services.spec.ports"), s.ports.length ? s.ports.join(", ") : null, { mono: true }],

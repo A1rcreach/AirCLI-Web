@@ -12,6 +12,7 @@ import { useToast } from "../components/base/toast-context";
 import type { SettingDesc, SettingScope, SettingValue } from "./catalog";
 import { AccessFieldset, useFieldsetReason } from "../access";
 import { controlFor, type SettingFormat, type SettingHint } from "./hints";
+import { PatternListControl } from "./PatternListControl";
 import { SequenceListControl } from "./SequenceListControl";
 import { OrderedListControl } from "./OrderedListControl";
 import type { Resolved } from "./resolve";
@@ -126,6 +127,8 @@ function formatValue(value: SettingValue, desc: SettingDesc, format: SettingForm
     if (format === "milliseconds-as-seconds" || desc.key.endsWith("_ms")) return `${(value / 1000).toFixed(1)} s`;
     if (format === "percent" || desc.key === "ui.font_scale") return `${value}%`;
     if (format === "pixels") return `${value} px`;
+    if (format === "seconds") return `${value} s`;
+    if (format === "minutes") return `${value} min`;
     return String(value);
   }
   return desc.text[locale].values?.[value as string] ?? String(value);
@@ -263,6 +266,8 @@ function Control({ desc, hint, control, value, resolved, disabled, reason, label
     );
   } else if (control === "key-sequences") {
     body = <SequenceListControl value={Array.isArray(value) ? (value as string[]) : []} targets={hint?.sequences?.targets ?? []} disabled={disabled} labelId={labelId} onChange={(next) => onChange([...next])} />;
+  } else if (control === "patterns") {
+    body = <PatternListControl value={Array.isArray(value) ? (value as string[]) : []} pattern={desc.pattern} maxItems={desc.maxItems} disabled={disabled} labelId={labelId} onChange={(next) => onChange([...next])} />;
   } else if (control === "ordered-checklist") {
     body = <OrderedListControl value={Array.isArray(value) ? (value as string[]) : []} options={desc.values ?? []} label={label} disabled={disabled} labelId={labelId} onChange={onChange} />;
   } else if (control === "checklist") {

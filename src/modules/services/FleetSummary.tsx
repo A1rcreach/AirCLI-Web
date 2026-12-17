@@ -12,7 +12,7 @@ import { useAvailability } from "../../access";
 import { AppLink } from "../../routing";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
-import { phaseColor, phaseCounts, ringArcs, type ServiceSearch } from "./model";
+import { openCandidates, phaseColor, phaseCounts, ringArcs, type ServiceSearch } from "./model";
 import { installedRuntimes, runtimeTone } from "../runtimes/model";
 import { useRuntimesSource } from "../runtimes/runtimes-source-context";
 import { PHASES, type Service } from "./source";
@@ -161,8 +161,7 @@ function AdoptCardBody() {
   const { t } = useI18n();
   const source = useServicesSource();
   const candidates = useResource((signal) => source.candidates(signal), [source]);
-  const list = dataOf(candidates) ?? [];
-  const open = list.filter((c) => !c.blocked);
+  const open = openCandidates(dataOf(candidates)?.candidates ?? []);
   const count = (source: string) => open.filter((c) => c.source === source).length;
   return (
     <AppLink to="/services/adopt" className="group relative overflow-hidden rounded-lg border border-line-subtle bg-accent-soft p-4 transition-[border-color,transform] duration-normal hover:-translate-y-px hover:border-accent">

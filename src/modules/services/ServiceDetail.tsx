@@ -11,9 +11,9 @@ import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { dataOf, useResource, usePoll } from "../../primitive/async";
 import { AppLink, useCurrentRoute } from "../../routing";
-import { PhaseOrb, PhaseText, RuntimeChip } from "./labels";
+import { AutoBadge, PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 import { useOriginLabel } from "./use-labels";
-import { LIST_POLL_MS, bootEnabled, frontPanels, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";
+import { LIST_POLL_MS, isAutoObserved, placementText, takeOverSearch, bootEnabled, frontPanels, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";
 import { ExtActions } from "./ExtActions";
 import { ImageFact } from "./ImageCheck";
 import { useAdminVisible } from "../../access";
@@ -140,7 +140,8 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
               <div className="mb-2 scroll-strip items-center gap-1.5 narrow:flex-wrap narrow:pr-0 narrow:[mask-image:none]">
                 <RuntimeChip runtime={s.runtime} />
                 <Badge tone={s.origin === "managed" ? "accent" : "neutral"}>{origin(s.origin)}</Badge>
-                <Badge tone="neutral">{s.kind}</Badge>
+                {placementText(s) ? <Badge tone="neutral"><span className="font-mono">{placementText(s)}</span></Badge> : null}
+                {s.auto ? <AutoBadge pinned={s.pinned} /> : null}
                 {s.privileged ? (
                   <Badge tone="warning">
                     <ShieldAlert aria-hidden className="size-3" />
@@ -180,6 +181,7 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
               </p>
             )}
             {s.reason && s.capabilities ? <p className="mt-1 text-xs text-state-warning">{s.reason}</p> : null}
+            {isAutoObserved(s) && !condensed ? <TakeOver service={s} /> : null}
           </div>
           {narrow || short ? (
             /* 窄屏与矮视口：生命周期与容器操作并成一条可横向滑动的按钮带，不再折成参差的多行 */
@@ -216,6 +218,22 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
         )}
       </div>
     </header>
+  );
+}
+
+/** 自动发现登记的服务：只观察、会被回收；有收养权限时给接管入口（用它的名字重新收养，转为收养并固定） */
+function TakeOver({ service: s }: { service: Service }) {
+  const { t } = useI18n();
+  const can = useAdminVisible("service.adopt", s.name);
+  return (
+    <p className="mt-2 flex max-w-prose flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-tertiary">
+      <span>{t("services.auto.hint")}</span>
+      {can ? (
+        <AppLink to="/services/adopt" search={takeOverSearch(s)} className="font-medium text-accent-fg hover:underline">
+          {t("services.auto.takeOver")}
+        </AppLink>
+      ) : null}
+    </p>
   );
 }
 

@@ -66,7 +66,7 @@ const sorted = (xs: readonly string[]) => [...xs].sort();
 
 /** 规则的规范形式（与后端 Canonical 一样：列表排序），用于比较两个版本 */
 export function ruleKey(r: RoleRule): string {
-  return JSON.stringify([sorted(r.ops), sorted(r.selector.names), sorted(r.selector.kinds), r.selector.plainOnly]);
+  return JSON.stringify([sorted(r.ops), sorted(r.selector.names), sorted(r.selector.homes), sorted(r.selector.runtimes), r.selector.plainOnly]);
 }
 
 export interface RulesDiff {
@@ -112,5 +112,5 @@ export function templateState(current: RoleVersion, history: readonly RoleVersio
 }
 
 export function selectorIsAll(s: ServiceSelector): boolean {
-  return s.names.length === 0 && s.kinds.length === 0 && !s.plainOnly;
+  return s.names.length === 0 && s.homes.length === 0 && s.runtimes.length === 0 && !s.plainOnly;
 }

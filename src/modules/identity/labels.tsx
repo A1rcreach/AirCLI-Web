@@ -42,7 +42,8 @@ export function SelectorText({ selector }: { selector: ServiceSelector }) {
   if (selectorIsAll(selector)) return <span className="text-fg-secondary">{t("identity.selector.all")}</span>;
   const parts = [
     selector.names.length ? t("identity.selector.names", { list: selector.names.join(", ") }) : "",
-    selector.kinds.length ? t("identity.selector.kinds", { list: selector.kinds.join(", ") }) : "",
+    selector.homes.length ? t("identity.selector.homes", { list: selector.homes.join(", ") }) : "",
+    selector.runtimes.length ? t("identity.selector.runtimes", { list: selector.runtimes.join(", ") }) : "",
     selector.plainOnly ? t("identity.selector.plain") : "",
   ].filter(Boolean);
   return <span className="text-fg-secondary">{parts.join(" · ")}</span>;

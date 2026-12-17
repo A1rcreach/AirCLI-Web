@@ -2,6 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { PhaseOrb, RuntimeChip } from "../services/labels";
+import { placementText } from "../services/model";
 import { useOriginLabel, usePhaseLabel } from "../services/use-labels";
 import { inventoryPhase, parseInventory } from "./inventory";
 
@@ -41,10 +42,10 @@ export function InventoryList({ json }: { json: string }) {
                 </span>
                 <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-fg-tertiary">
                   <span className="shrink-0">{phaseLabel(phase)}</span>
-                  {s.kind ? (
+                  {placementText(s) ? (
                     <>
                       <span aria-hidden>·</span>
-                      <span className="truncate font-mono text-2xs">{s.kind}</span>
+                      <span className="truncate font-mono text-2xs">{placementText(s)}</span>
                     </>
                   ) : null}
                   {s.origin ? (

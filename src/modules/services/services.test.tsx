@@ -4,12 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestSettingSource } from "../../settings/testing";
-import { extensions, serviceKinds } from "../../contract/contract";
+import { extensions } from "../../contract/contract";
 import { ControlError } from "../../control";
 import { createTestEventStream } from "../../events/testing";
 import { renderBackendText } from "../../i18n/backend-text";
 import { checkParam, extActions, initialParams, paramSourceOp, pickOptions, type ExtParam } from "./ext";
-import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, refName, suggestedWorkloadName, commandLine, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts } from "./model";
+import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, refName, suggestedWorkloadName, commandLine, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts, isAutoObserved, openCandidates, placementText, takeOverSearch } from "./model";
 import type { Service } from "./source";
 import { installedRuntimes } from "../runtimes/model";
 import { createTestRuntimesSource, runtimeStatus } from "../runtimes/testing";
@@ -159,7 +159,7 @@ describe("新建服务", () => {
     expect(parsePorts("65536")).toBeNull();
     expect(parsePorts("80a")).toBeNull();
   });
-  it("表单：类型选项来自契约，名字即时校验，新建后进详情；服务端的拒绝贴在表单里并带请求 ID", async () => {
+  it("表单：服务目录默认放在内建根 services，名字即时校验，新建后进详情；服务端的拒绝贴在表单里并带请求 ID", async () => {
     const servicesSource = createTestServicesSource({ services: fleet() });
     await renderRoute("/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
@@ -177,17 +177,16 @@ describe("新建服务", () => {
     expect(within(dialog).getAllByText(/留给 AirCreach 自己/).length).toBeGreaterThan(0);
     await userEvent.clear(name);
     await userEvent.type(name, "api-worker");
-    await userEvent.click(within(dialog).getByRole("combobox", { name: "类型" }));
-    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([...serviceKinds]);
-    await userEvent.click(screen.getByRole("option", { name: "agents" }));
+    expect(within(dialog).getByRole("combobox", { name: "服务根" }).textContent).toContain("services");
+    expect(within(dialog).getByText(/services\/api-worker$/)).toBeTruthy();
     await userEvent.type(within(dialog).getByRole("textbox", { name: "启动命令" }), './run.sh --msg "hello world"');
     await userEvent.type(within(dialog).getByRole("textbox", { name: /监听端口/ }), "8080, 9090");
     await userEvent.type(within(dialog).getByRole("textbox", { name: /说明/ }), "演示服务");
     await userEvent.click(within(dialog).getByRole("button", { name: /^新建服务/ }));
     await userEvent.click(screen.getByRole("button", { name: "确认" }));
-    await waitFor(() => expect(servicesSource.calls).toEqual(['create api-worker (agents) ["./run.sh","--msg","hello world"] ports 8080,9090 演示服务']));
+    await waitFor(() => expect(servicesSource.calls).toEqual(['create api-worker @services ["./run.sh","--msg","hello world"] ports 8080,9090 演示服务']));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "新建服务" })).toBeNull());
-    expect(servicesSource.data.find((s) => s.name === "api-worker")).toMatchObject({ installed: false, origin: "managed", kind: "agents" });
+    expect(servicesSource.data.find((s) => s.name === "api-worker")).toMatchObject({ installed: false, origin: "managed", home: "services", group: "" });
   });
   it("后端拒绝（带错误码和请求 ID）时行内说明，不关对话框、不弹整页错误", async () => {
     const servicesSource = createTestServicesSource({ services: [] });
@@ -486,7 +485,7 @@ describe("服务页", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
     const name = await within(dialog).findByRole("textbox", { name: "服务名" });
     expect((name as HTMLInputElement).value).toBe("grafana-oss");
-    expect((within(dialog).getByRole("combobox", { name: "类型" }) as HTMLSelectElement).value).toBe("container");
+    expect(within(dialog).queryByRole("combobox", { name: "服务根" })).toBeNull();
     await userEvent.clear(name);
     await userEvent.type(name, "airctl-x");
     expect(within(dialog).getAllByText(/留给 AirCreach 自己/).length).toBeGreaterThan(0);
@@ -496,11 +495,10 @@ describe("服务页", () => {
     expect(within(dialog).getAllByText("这个名字已经有服务在用").length).toBeGreaterThan(0);
     await userEvent.clear(name);
     await userEvent.type(name, "grafana-oss");
-    await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "类型" }), "workspace");
     expect(servicesSource.calls).toEqual([]);
     await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
     expect(await within(dialog).findByText("unless-stopped")).toBeTruthy();
-    expect(servicesSource.calls).toEqual(["preview Grafana_OSS -> grafana-oss (workspace)"]);
+    expect(servicesSource.calls).toEqual(["preview Grafana_OSS -> grafana-oss"]);
     await userEvent.click(within(dialog).getByRole("button", { name: "确认收养" }));
     await confirmTyped("grafana-oss");
     await waitFor(() => expect(servicesSource.calls[1]).toBe("adopt Grafana_OSS -> grafana-oss p-grafana-oss-Grafana_OSS"));
@@ -606,8 +604,8 @@ describe("服务页", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
     const name = await within(dialog).findByRole("textbox", { name: "服务名" });
     expect((name as HTMLInputElement).value).toBe("node");
-    expect((within(dialog).getByRole("combobox", { name: "类型" }) as HTMLSelectElement).value).toBe("server");
-    expect(within(dialog).getByText(/\/srv\/airctl\/services\/server\/api-worker/)).toBeTruthy();
+    expect(within(dialog).getByRole("combobox", { name: "服务根" }).textContent).toContain("services");
+    expect(within(dialog).getByText(/\/aircreach\/services\/api-worker/)).toBeTruthy();
     expect(within(dialog).getByText("带进服务的环境变量（已选 0 / 共 4）")).toBeTruthy();
     await userEvent.clear(name);
     await userEvent.type(name, "api-worker");
@@ -617,7 +615,7 @@ describe("服务页", () => {
     expect(servicesSource.calls).toEqual([]);
     await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
     expect(await within(dialog).findByText("计划步骤")).toBeTruthy();
-    expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker (server) env NODE_ENV,PORT"]);
+    expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker @services env NODE_ENV,PORT"]);
     const plan = within(dialog).getByRole("region", { name: "计划步骤" });
     expect(within(plan).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "1登记服务 api-worker",
@@ -638,18 +636,16 @@ describe("服务页", () => {
     await waitFor(() => expect(servicesSource.calls[1]).toBe("adopt pid 4242 -> api-worker p-api-worker-4242-NODE_ENV+PORT"));
   });
 
-  it("收养进程：名字是已创建、未安装的 managed 服务时交给它，类型锁定、不带环境变量", async () => {
-    const draft = service({ name: "api-worker", kind: "agents", installed: false, phase: "unknown", capabilities: capabilitiesFor("stopped") });
+  it("收养进程：名字是已创建、未安装的 managed 服务时交给它，服务目录取自它、不带环境变量", async () => {
+    const draft = service({ name: "api-worker", home: "services", installed: false, phase: "unknown", capabilities: capabilitiesFor("stopped") });
     const servicesSource = createTestServicesSource({ services: [...fleet(), draft], candidates: [processCandidate()] });
     await renderRoute("/services/adopt?source=process&ref=4242&step=service&target=api-worker", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect(await within(dialog).findByText(/已创建、未安装的服务，进程会交给它/)).toBeTruthy();
-    const kind = within(dialog).getByRole("combobox", { name: "类型" }) as HTMLSelectElement;
-    expect(kind.value).toBe("agents");
-    expect(kind.disabled).toBe(true);
+    expect(within(dialog).queryByRole("combobox", { name: "服务根" })).toBeNull();
     expect(within(dialog).queryByRole("switch")).toBeNull();
     await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
-    await waitFor(() => expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker (agents)"]));
+    await waitFor(() => expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker"]));
   });
 
   it("收养进程：名字被别的服务占用时即时提示，不能预览", async () => {
@@ -659,17 +655,75 @@ describe("服务页", () => {
     expect(within(dialog).getByRole("button", { name: /^预览/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("收养容器：同名容器已有 docker 服务时是换绑，名字取它、类型锁定", async () => {
-    const servicesSource = createTestServicesSource({ services: [...fleet(), containerService({ name: "cache", kind: "server", origin: "adopted", ref: containerRef("redis", "old000000000") })], candidates: [candidate({ source: "container", ref: containerRef("redis"), summary: "running (redis:7)" })] });
+  it("收养容器：同名容器已有 docker 服务时是换绑，名字取它、不选服务目录", async () => {
+    const servicesSource = createTestServicesSource({ services: [...fleet(), containerService({ name: "cache", origin: "adopted", ref: containerRef("redis", "old000000000") })], candidates: [candidate({ source: "container", ref: containerRef("redis"), summary: "running (redis:7)" })] });
     await renderRoute("/services/adopt?source=container&ref=redis&step=service", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect(((await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement).value).toBe("cache");
-    const kind = within(dialog).getByRole("combobox", { name: "类型" }) as HTMLSelectElement;
-    expect(kind.value).toBe("server");
-    expect(kind.disabled).toBe(true);
+    expect(within(dialog).queryByRole("combobox", { name: "服务根" })).toBeNull();
     expect(within(dialog).getByText(/换绑到现在这个容器/)).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
-    await waitFor(() => expect(servicesSource.calls).toEqual(["preview redis -> cache (server)"]));
+    await waitFor(() => expect(servicesSource.calls).toEqual(["preview redis -> cache"]));
+  });
+});
+
+describe("自动发现登记的服务", () => {
+  it("模型：未接管才是仅观察；接管入口按 compose 项目或容器去收养向导；已归属的候选不算可收养", () => {
+    const shop = composeService({ project: "shop", auto: true, pinned: false });
+    expect(isAutoObserved(shop)).toBe(true);
+    expect(isAutoObserved({ auto: true, pinned: true })).toBe(false);
+    expect(takeOverSearch(shop)).toEqual({ source: "compose", ref: "shop", target: "shop", step: "service" });
+    expect(takeOverSearch(containerService({ name: "cache", ref: containerRef("redis") }))).toEqual({ source: "container", ref: "redis", target: "cache", step: "service" });
+    expect(placementText({ home: "apps", group: "team/x" })).toBe("apps / team/x");
+    expect(placementText({ home: "", group: "" })).toBe("");
+    expect(openCandidates([candidate({}), candidate({ service: "web" }), candidate({ blocked: "managed by pm2" })])).toHaveLength(1);
+  });
+
+  it("详情：自动发现 · 仅观察，给接管入口；已接管的只标已接管", async () => {
+    const servicesSource = createTestServicesSource({ services: [...fleet(), composeService({ project: "shop", auto: true, pinned: false }), containerService({ name: "cache", auto: true, pinned: true })] });
+    const { unmount } = await renderRoute("/services/shop", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    expect(await screen.findByText("自动发现 · 仅观察")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "接管" });
+    expect(link.getAttribute("href")).toContain("/services/adopt");
+    expect(link.getAttribute("href")).toContain("source=compose");
+    expect(link.getAttribute("href")).toContain("target=shop");
+    unmount();
+    await renderRoute("/services/cache", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    expect(await screen.findByText("已接管")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "接管" })).toBeNull();
+  });
+
+  it("列表：仅观察的服务带自动发现标记；服务目录位置在详情的契约里", async () => {
+    const servicesSource = createTestServicesSource({ services: [service({ name: "web", home: "apps", group: "edge" }), composeService({ project: "shop", auto: true, pinned: false })] });
+    const { unmount } = await renderRoute("/services", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    const row = (await screen.findAllByText("shop"))[0]?.closest("a");
+    if (!row) throw new Error("no row");
+    expect(within(row).getByText("自动发现")).toBeTruthy();
+    const web = screen.getAllByText("web")[0]?.closest("a");
+    expect(web && within(web).queryByText("自动发现")).toBeNull();
+    unmount();
+    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    expect((await screen.findAllByText("apps / edge")).length).toBeGreaterThan(0);
+  });
+
+  it("收养向导：已认领的 unit 不能选；已认领的容器只能用认领它的名字，自动登记的就是接管", async () => {
+    const cache = containerService({ name: "cache", auto: true, pinned: false, ref: containerRef("redis") });
+    const servicesSource = createTestServicesSource({
+      services: [...fleet(), cache],
+      candidates: [candidate({ ref: unitRef("airctl-web.service"), service: "web" }), candidate({ source: "container", ref: containerRef("redis"), summary: "running (redis:7)", service: "cache", docker: { project: "", image: "redis:7", status: "running", members: [] } })],
+    });
+    await renderRoute("/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    const dialog = await screen.findByRole("dialog", { name: "收养" });
+    expect(await within(dialog).findByText("已归属服务 web")).toBeTruthy();
+    expect(within(dialog).getByText("已归属 cache")).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("radio", { name: /redis/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
+    const name = (await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement;
+    expect(name.value).toBe("cache");
+    expect(name.readOnly).toBe(true);
+    expect(within(dialog).getByText(/用这个名字收养就是接管/)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
+    await waitFor(() => expect(servicesSource.calls).toEqual(["preview redis -> cache"]));
   });
 });
 
@@ -831,23 +885,22 @@ describe("Kubernetes 工作负载", () => {
     await renderRoute("/services/adopt?source=workload&ref=default%2Fdeployment%2FBilling_API&step=service", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect(((await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement).value).toBe("billing-api");
-    expect((within(dialog).getByRole("combobox", { name: "类型" }) as HTMLSelectElement).value).toBe("container");
+    expect(within(dialog).queryByRole("combobox", { name: "服务根" })).toBeNull();
     await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
     expect(await within(dialog).findByText("deployment · default/Billing_API")).toBeTruthy();
     expect(within(dialog).getByText("4")).toBeTruthy();
-    expect(servicesSource.calls).toEqual(["preview default/deployment/Billing_API -> billing-api (container)"]);
+    expect(servicesSource.calls).toEqual(["preview default/deployment/Billing_API -> billing-api"]);
     await userEvent.click(within(dialog).getByRole("button", { name: "确认收养" }));
     await confirmTyped("billing-api");
     await waitFor(() => expect(servicesSource.calls[1]).toBe("adopt default/deployment/Billing_API -> billing-api p-billing-api-default/deployment/Billing_API"));
   });
 
-  it("收养：同一个工作负载已有 kube 服务时是换绑，名字取它、类型锁定", async () => {
-    const existing = kubeService({ name: "front", kind: "server", native: { name: "web" } });
+  it("收养：同一个工作负载已有 kube 服务时是换绑，名字取它", async () => {
+    const existing = kubeService({ name: "front", native: { name: "web" } });
     const servicesSource = createTestServicesSource({ services: [...fleet(), existing], candidates: [workloadCandidate("web")] });
     await renderRoute("/services/adopt?source=workload&ref=default%2Fdeployment%2Fweb&step=service", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect(((await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement).value).toBe("front");
-    expect((within(dialog).getByRole("combobox", { name: "类型" }) as HTMLSelectElement).disabled).toBe(true);
     expect(within(dialog).getByText(/换绑到现在这个/)).toBeTruthy();
   });
 });

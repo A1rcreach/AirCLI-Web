@@ -4,8 +4,8 @@ export function account(p: Partial<Account>): Account {
   return { name: "zhu", roles: ["admin"], host: "", hostUid: null, disabled: false, password: true, totp: false, lockedUntil: 0, note: "", createdAt: 1_765_000_000, ...p };
 }
 
-export function rule(ops: string[], names: string[] = [], kinds: string[] = []): RoleRule {
-  return { ops, selector: { names, kinds, plainOnly: false } };
+export function rule(ops: string[], names: string[] = [], homes: string[] = [], runtimes: string[] = []): RoleRule {
+  return { ops, selector: { names, homes, runtimes, plainOnly: false } };
 }
 
 export function roleVersion(p: Partial<RoleVersion>): RoleVersion {

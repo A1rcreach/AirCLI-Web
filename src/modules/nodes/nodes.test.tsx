@@ -275,13 +275,13 @@ describe("本机即目标的判定", () => {
 });
 
 describe("节点库存快照", () => {
-  it("按服务清单结构化展示名称、相位、运行时与端口", async () => {
+  it("按服务清单结构化展示名称、相位、服务目录位置、运行时与端口", async () => {
     const nodesSource = createTestNodesSource({
       inventory: () =>
         JSON.stringify({
           services: [
-            { name: "web", kind: "server", runtime: "docker", origin: "managed", installed: true, phase: "running", ports: [8080] },
-            { name: "cron", kind: "oneshot", runtime: "systemd", origin: "registered", installed: false },
+            { name: "web", home: "apps", group: "edge", runtime: "docker", origin: "managed", installed: true, phase: "running", ports: [8080] },
+            { name: "cron", runtime: "systemd", origin: "registered", installed: false },
           ],
         }),
     });
@@ -289,6 +289,7 @@ describe("节点库存快照", () => {
     expect(await screen.findByText("web")).toBeTruthy();
     expect(screen.getByText("运行中")).toBeTruthy();
     expect(screen.getByText(":8080")).toBeTruthy();
+    expect(screen.getByText("apps / edge")).toBeTruthy();
     expect(screen.getByText("cron")).toBeTruthy();
     expect(screen.getByText("未安装")).toBeTruthy();
     expect(screen.getByText("2 个服务")).toBeTruthy();

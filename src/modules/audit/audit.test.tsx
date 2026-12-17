@@ -182,6 +182,19 @@ describe("审计页", () => {
     expect(within(table).getByText("网页")).toBeTruthy();
   });
 
+  it("系统主体写成友好的名字：Docker 自动发现登记的服务记在 system:discovery 名下", async () => {
+    const rec = execRecord({ op: "service.register", account: "system:discovery", target: "service:shop", via: "cli", reasonCode: "auto-discover" });
+    const other = execRecord({ seq: 2, op: "cert.renew", account: "system:nightly", target: "", via: "cli" });
+    const auditSource = createTestAuditSource({ exec: [rec, other] });
+    await renderRoute("/audit/exec/" + rec.seq + "?layer=exec&range=all", { auditSource });
+    const table = await screen.findByRole("table", { name: "执行审计" });
+    expect(within(table).getByText("Docker 自动发现")).toBeTruthy();
+    expect(within(table).getByText("系统任务")).toBeTruthy();
+    const panel = await screen.findByRole("region", { name: "详情" });
+    expect(await within(panel).findByText("Docker 自动发现")).toBeTruthy();
+    expect(within(panel).getByTitle("system:discovery")).toBeTruthy();
+  });
+
   it("敏感请求详情展示投影正文，不提供查看入口", async () => {
     const body = JSON.stringify({ op: "identity.login", params: { account: "alice" } });
     const record = decision({ op: "identity.login", requestId: "login-1", account: "", body });
