@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties,
 import { clsx } from "clsx";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
+import { ImmersiveFrame } from "./ImmersiveFrame";
 import { focusToInput, keyToInput, mouseToInput, pasteToInput, spansOf, wheelToArrows, type CursorShape, type MouseLike, type TermCell, type TermColor, type TermLine, type TermScreen, type TermStyle } from "../../primitive/terminal";
 
 /** 256 色：0–15 走调色板 token，16–231 是 6×6×6 色立方，232–255 是灰阶；#rrggbb 原样 */
@@ -178,9 +179,9 @@ export function TerminalView({ screen, title, status, label, onInput, onResize, 
   const showCursor = live && screen.modes.cursorVisible;
   return (
     <>
-      {expanded ? <div aria-hidden className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" onClick={() => setExpanded(false)} /> : null}
-      <figure aria-label={label} className={clsx("flex min-h-0 flex-col overflow-hidden rounded-xl border border-line-subtle bg-[var(--term-bg)] shadow-[var(--term-shadow)]", expanded ? "fixed inset-4 z-50" : "relative flex-1")}>
-        <figcaption className="flex shrink-0 items-center gap-3 border-b border-[var(--term-0)] bg-[linear-gradient(180deg,var(--term-0),var(--term-bg))] px-4 py-2.5">
+      <ImmersiveFrame on={expanded} onExit={() => setExpanded(false)} label={label}>
+      <figure aria-label={label} className={clsx("relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--term-bg)] shadow-[var(--term-shadow)]", expanded ? "rounded-none" : "rounded-xl border border-line-subtle")}>
+        <figcaption className="flex shrink-0 items-center gap-3 border-b border-[var(--term-0)] bg-[linear-gradient(180deg,var(--term-0),var(--term-bg))] px-3 py-2 narrow:px-4 narrow:py-2.5">
           <span aria-hidden className="flex gap-1.5">
             <span className="size-2.5 rounded-full bg-[var(--term-1)] opacity-80" />
             <span className="size-2.5 rounded-full bg-[var(--term-3)] opacity-80" />
@@ -197,7 +198,7 @@ export function TerminalView({ screen, title, status, label, onInput, onResize, 
               setExpanded((v) => !v);
               input.current?.focus();
             }}
-            className="grid size-6 shrink-0 place-items-center rounded-md text-[var(--term-7)] transition-colors hover:bg-[var(--term-0)] hover:text-[var(--term-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--term-6)]"
+            className="grid size-8 shrink-0 place-items-center rounded-md text-[var(--term-7)] narrow:size-6 transition-colors hover:bg-[var(--term-0)] hover:text-[var(--term-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--term-6)]"
           >
             {expanded ? <Minimize2 aria-hidden className="size-3.5" /> : <Maximize2 aria-hidden className="size-3.5" />}
           </button>
@@ -227,7 +228,7 @@ export function TerminalView({ screen, title, status, label, onInput, onResize, 
           onContextMenu={(e) => {
             if (live && latest.current.screen.modes.mouse !== 0 && !e.shiftKey) e.preventDefault();
           }}
-          className={clsx("relative min-h-0 flex-1 overscroll-contain px-4 py-3 font-mono text-[13px] text-[var(--term-fg)] selection:bg-[var(--term-6)] selection:text-[var(--term-bg)]", screen.alt ? "overflow-hidden" : "overflow-auto", live && "cursor-text")}
+          className={clsx("relative min-h-0 flex-1 overscroll-contain px-3 py-2.5 font-mono text-xs narrow:px-4 narrow:py-3 narrow:text-[13px] text-[var(--term-fg)] selection:bg-[var(--term-6)] selection:text-[var(--term-bg)]", screen.alt ? "overflow-hidden" : "overflow-auto", live && "cursor-text")}
           style={{ lineHeight: LINE_EM }}
         >
           <span ref={probe} aria-hidden className="invisible absolute left-0 top-0 whitespace-pre">
@@ -280,6 +281,7 @@ export function TerminalView({ screen, title, status, label, onInput, onResize, 
           />
         ) : null}
       </figure>
+      </ImmersiveFrame>
     </>
   );
 }

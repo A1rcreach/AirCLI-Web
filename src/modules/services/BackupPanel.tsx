@@ -39,7 +39,7 @@ export function BackupPanel() {
   const archives = useResource((signal) => (list.ok && read.state === "available" ? source.backups(s.name, signal) : Promise.resolve(null)), [source, s.name, list.ok, read.state]);
   return (
     <ScrollRegion label={t("services.tab.docker.backup")} restorationId="services.tab">
-      <div className="flex flex-col gap-5 p-6">
+      <div className="flex flex-col gap-4 p-4 narrow:gap-5 narrow:p-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-xl">
             <h3 className="flex items-center gap-2 text-md font-medium text-fg">

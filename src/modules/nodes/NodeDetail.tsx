@@ -6,6 +6,7 @@ import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
+import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
 import { useResource } from "../../primitive/async";
@@ -88,7 +89,7 @@ export function NodeDetail({ id }: { id: string }) {
                     <Fields
                       items={[
                         [t("nodes.col.id"), n.id, { mono: true }],
-                        [t("nodes.col.cert"), n.certFp || "—", { mono: true }],
+                        [t("nodes.col.cert"), <FingerprintText key="fp" value={n.certFp} />],
                         [t("nodes.col.joined"), n.joinedAt ? format.dateTime(n.joinedAt) : "—"],
                         [t("nodes.col.lastSeen"), n.lastSeen ? format.dateTime(n.lastSeen) + " · " + format.relative(n.lastSeen, now) : "—"],
                         [t("nodes.col.generation"), String(n.appliedGeneration) + (n.pendingGeneration > n.appliedGeneration ? " → " + n.pendingGeneration : "")],

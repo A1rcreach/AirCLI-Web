@@ -27,6 +27,8 @@ export function AppLink({ to, params, search, exact = false, className, children
       params={params as never}
       search={search as never}
       aria-current={isActive ? "page" : undefined}
+      // 当前项只由 isPathActive 决定：路由库自己的模糊匹配会给父路径链接也挂上 aria-current（标签栏里出现两个“当前”）
+      activeOptions={{ exact: true, includeSearch: false }}
       activeProps={{}}
       className={typeof className === "function" ? className({ isActive }) : className}
       {...aria}

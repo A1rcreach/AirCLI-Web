@@ -5,6 +5,7 @@ import { TextField } from "../../components/base/TextField";
 import { Disclosure } from "../../components/base/Disclosure";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
+import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
 import { useResource } from "../../primitive/async";
@@ -67,7 +68,7 @@ export function EnrollPage() {
                       items={[
                         [t("nodes.hub.nodeId"), s.nodeId || "—", { mono: true }],
                         [t("nodes.hub.endpoint"), s.hubEndpoint || "—", { mono: true }],
-                        [t("nodes.hub.caFingerprint"), s.caFingerprint || "—", { mono: true }],
+                        [t("nodes.hub.caFingerprint"), <FingerprintText key="fp" value={s.caFingerprint} />],
                       ]}
                     />
                     <p className="mt-3 text-sm text-fg-secondary">{t("nodes.enroll.hubOnHint")}</p>
@@ -83,7 +84,7 @@ export function EnrollPage() {
                       items={[
                         [t("nodes.hub.nodeId"), s.nodeId, { mono: true }],
                         [t("nodes.hub.endpoint"), s.hubEndpoint, { mono: true }],
-                        [t("nodes.hub.caFingerprint"), s.caFingerprint || "—", { mono: true }],
+                        [t("nodes.hub.caFingerprint"), <FingerprintText key="fp" value={s.caFingerprint} />],
                       ]}
                     />
                     <p className="mt-3 text-sm text-fg-secondary">{t("nodes.enroll.alreadyHint")}</p>

@@ -111,23 +111,25 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
       </Badge>
     );
   return (
-    <section aria-label={title} className="flex min-h-0 flex-1 flex-col gap-4">
-      <header className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+    <section aria-label={title} className="flex min-h-0 flex-1 flex-col gap-3 narrow:gap-4">
+      {/* 窄屏：说明收起，shell 与用户并排两列，连接按钮占满一行（拇指好按）；终端窗口吃掉余下的高度 */}
+      <header className="grid grid-cols-2 items-end gap-3 narrow:flex narrow:flex-wrap narrow:gap-4">
+        <div className="col-span-2 flex min-w-0 flex-1 items-start gap-3">
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-fg">
             <TerminalSquare className="size-4.5" />
           </span>
           <div className="min-w-0">
             <h3 className="text-sm font-medium text-fg">{title}</h3>
-            <p className="mt-0.5 max-w-[72ch] text-xs text-fg-tertiary">{t("services.terminal.desc", { name: s.name })}</p>
+            <p className="mt-0.5 hidden max-w-[72ch] text-xs text-fg-tertiary narrow:block">{t("services.terminal.desc", { name: s.name })}</p>
           </div>
         </div>
-        <div className="w-36">
+        <div className="min-w-0 narrow:w-36">
           <Select label={t("services.terminal.shell")} options={SHELLS.map((v) => ({ value: v, label: <span className="font-mono">{v}</span> }))} value={shell} onValueChange={setShell} disabled={busy} />
         </div>
-        <div className="w-40">
+        <div className="min-w-0 narrow:w-40">
           <TextField label={t("services.terminal.user")} optional mono autoComplete="off" spellCheck={false} placeholder={t("services.terminal.userHint")} value={user} onChange={(e) => setUser(e.target.value)} disabled={busy} />
         </div>
+        <div className="col-span-2 grid narrow:block">
         {busy ? (
           <Button icon={<Unplug aria-hidden className="size-3.5" />} onClick={() => session.current?.close()}>
             {t("services.terminal.disconnect")}
@@ -137,6 +139,7 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
             {state.kind === "ended" ? t("services.terminal.reconnect") : t("services.terminal.connect")}
           </ActionButton>
         )}
+        </div>
       </header>
       {state.kind === "ended" && state.end.kind === "error" ? <InlineError error={state.end.error} /> : null}
       <TerminalView screen={screen} title={t("services.terminal.windowTitle", { name: s.name, cmd: shell })} label={title} status={badge} onInput={live ? (data) => session.current?.write(data) : undefined} onResize={onResize} focusKey={live ? state.container : undefined} />

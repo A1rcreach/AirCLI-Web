@@ -140,18 +140,18 @@ describe("TerminalView", () => {
     });
   });
 
-  it("标题栏的“全屏”按钮放大终端、再点一次退出；放大时背景压暗，点背景也能退出", async () => {
+  it("标题栏的“全屏”按钮把终端铺满整个视口（挪到页面最上层、不重新挂载），再点一次或按 Esc 退出", async () => {
     await show(term("x"));
     const fig = screen.getByRole("figure");
-    expect(fig.className).not.toContain("fixed");
+    expect(fig.closest(".fixed")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "全屏" }));
-    expect(screen.getByRole("figure").className).toContain("fixed");
+    expect(screen.getByRole("figure")).toBe(fig);
+    expect(fig.closest(".fixed")).not.toBeNull();
     expect(screen.getByRole("button", { name: "退出全屏" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "退出全屏" }));
-    expect(screen.getByRole("figure").className).not.toContain("fixed");
+    expect(fig.closest(".fixed")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "全屏" }));
-    const backdrop = document.querySelector("div.fixed.inset-0") as HTMLElement;
-    await userEvent.click(backdrop);
-    expect(screen.getByRole("figure").className).not.toContain("fixed");
+    fireEvent.keyDown(fig, { key: "Escape" });
+    expect(screen.getByRole("figure").closest(".fixed")).toBeNull();
   });
 });

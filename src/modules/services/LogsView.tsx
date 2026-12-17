@@ -6,6 +6,7 @@ import type { MessageKey } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { SearchInput } from "../../components/composite/SearchInput";
+import { ImmersiveFrame, ImmersiveToggle } from "../../components/composite/ImmersiveFrame";
 import { useSetSetting, useSettingValue } from "../../settings";
 import { LOG_MAX_LINES, LOG_RANGES, logMatcher, readSupport, type LogRange } from "./model";
 import type { LogLine } from "./source";
@@ -44,6 +45,7 @@ export function LogsView({ since }: { since?: number }) {
   const range = span?.range ?? null;
   const [follow, setFollow] = useState(true);
   const [pattern, setPattern] = useState("");
+  const [immersive, setImmersive] = useState(false);
   const query = useMemo(() => (span ? { since: span.since } : { tail }), [span, tail]);
   const following = follow && canFollow.ok;
   const logs = useLogStream(source, s.name, query, following && canRead.ok);
@@ -81,9 +83,10 @@ export function LogsView({ since }: { since?: number }) {
     return <p className="p-6 text-sm text-fg-tertiary">{canRead.reason}</p>;
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div role="toolbar" aria-label={t("services.logs.toolbar")} className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-subtle px-6 py-2.5">
-        <div role="group" aria-label={t("services.logs.window")} className="inline-flex rounded-md border border-line-subtle bg-surface p-0.5">
+    <ImmersiveFrame on={immersive} onExit={() => setImmersive(false)} label={t("services.logs.region")}>
+      <div role="toolbar" aria-label={t("services.logs.toolbar")} className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-subtle px-4 py-2 narrow:px-6 narrow:py-2.5">
+        {/* 窄屏：范围是一条可滑动的分段（不再把“最后 500 行”折成竖排），搜索独占一行，开关与跟随收在第三行 */}
+        <div role="group" aria-label={t("services.logs.window")} className="w-full scroll-strip rounded-md border border-line-subtle bg-surface p-0.5 narrow:inline-flex narrow:w-auto narrow:pr-0.5 narrow:[mask-image:none]">
           {TAILS.map((n) => (
             <Seg key={n} on={!span && String(tail) === n} onClick={() => {
               setSpan(null);
@@ -92,17 +95,17 @@ export function LogsView({ since }: { since?: number }) {
               {t("services.logs.tail", { n })}
             </Seg>
           ))}
-          <span aria-hidden className="mx-0.5 my-1 w-px bg-line-subtle" />
+          <span aria-hidden className="mx-0.5 my-1 w-px self-stretch bg-line-subtle" />
           {LOG_RANGES.map(([r, secs]) => (
             <Seg key={r} on={range === r} onClick={() => setSpan({ range: r, since: Math.floor(Date.now() / 1000) - secs })}>
               {t(("services.logs.range." + r) as MessageKey)}
             </Seg>
           ))}
         </div>
-        <div className="w-60">
+        <div className="min-w-0 flex-1 narrow:w-60 narrow:flex-none">
           <SearchInput mono label={t("services.logs.search")} clearLabel={t("services.search.clear")} placeholder={t("services.logs.searchPlaceholder")} value={pattern} onChange={setPattern} />
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 narrow:ml-auto narrow:w-auto">
           <Toggle label={t("services.logs.timestamps")} checked={stamps} onChange={(v) => void setSetting("service.logs_timestamps", v)} />
           <Toggle label={t("services.logs.wrap")} checked={wrap} onChange={(v) => void setSetting("service.logs_wrap", v)} />
           <Button
@@ -115,11 +118,14 @@ export function LogsView({ since }: { since?: number }) {
           >
             {following ? t("services.logs.following") : t("services.logs.follow")}
           </Button>
-          <Button size="sm" variant="ghost" aria-label={t("common.refresh")} icon={<RotateCw aria-hidden className="size-3.5" />} onClick={logs.reload} />
+          <span className="ml-auto flex items-center narrow:ml-0">
+            <Button size="sm" variant="ghost" aria-label={t("common.refresh")} icon={<RotateCw aria-hidden className="size-3.5" />} onClick={logs.reload} />
+            <ImmersiveToggle on={immersive} onChange={setImmersive} enterLabel={t("services.logs.immersive")} exitLabel={t("services.logs.immersiveExit")} />
+          </span>
         </div>
       </div>
       {logs.cut ? (
-        <p role="status" className="flex shrink-0 items-center gap-2 border-b border-line-subtle bg-state-info-soft px-6 py-1.5 text-xs text-state-info">
+        <p role="status" className="flex shrink-0 items-center gap-2 border-b border-line-subtle bg-state-info-soft px-4 py-1.5 narrow:px-6 text-xs text-state-info">
           <Scissors aria-hidden className="size-3.5" />
           {t("services.logs.cut", { n: LOG_MAX_LINES })}
         </p>
@@ -141,9 +147,9 @@ export function LogsView({ since }: { since?: number }) {
             className={clsx("min-h-0 flex-1 overflow-auto overscroll-contain py-2 font-mono text-xs leading-5 [scrollbar-gutter:stable] focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)]")}
           >
             {logs.loading ? (
-              <p className="px-6 py-4 text-fg-tertiary">{t("common.loading")}</p>
+              <p className="px-4 py-4 text-fg-tertiary narrow:px-6">{t("common.loading")}</p>
             ) : shown.length === 0 ? (
-              <p className="px-6 py-4 text-fg-tertiary">{pattern ? t("services.logs.noMatch") : t("services.logs.empty")}</p>
+              <p className="px-4 py-4 text-fg-tertiary narrow:px-6">{pattern ? t("services.logs.noMatch") : t("services.logs.empty")}</p>
             ) : (
               shown.map((l, i) => {
                 const level = levelOf(l.text);
@@ -151,7 +157,7 @@ export function LogsView({ since }: { since?: number }) {
                   <div
                     key={l.at + ":" + i}
                     className={clsx(
-                      "flex gap-4 border-l-2 px-6 hover:bg-hover",
+                      "flex gap-3 border-l-2 px-3 hover:bg-hover narrow:gap-4 narrow:px-6",
                       level === "error" ? "border-state-danger bg-state-danger-soft/40 text-state-danger" : level === "warn" ? "border-state-warning text-state-warning" : "border-transparent text-fg-secondary",
                     )}
                   >
@@ -162,7 +168,7 @@ export function LogsView({ since }: { since?: number }) {
               })
             )}
             {following && pinned && !logs.loading ? (
-              <div className="flex items-center gap-2 px-6 pt-1 text-fg-tertiary" aria-hidden>
+              <div className="flex items-center gap-2 px-3 pt-1 text-fg-tertiary narrow:px-6" aria-hidden>
                 <span className="size-1.5 animate-node-pulse rounded-full bg-accent" />
                 <span className="text-2xs">{t("services.logs.live")}</span>
               </div>
@@ -180,13 +186,13 @@ export function LogsView({ since }: { since?: number }) {
           ) : null}
         </div>
       )}
-    </div>
+    </ImmersiveFrame>
   );
 }
 
 function Seg({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={clsx("rounded-sm px-2 py-0.5 text-xs transition-colors duration-fast", on ? "bg-selected font-medium text-fg shadow-[inset_0_0_0_1px_var(--color-border-default)]" : "text-fg-tertiary hover:bg-hover hover:text-fg")}>
+    <button type="button" aria-pressed={on} onClick={onClick} className={clsx("whitespace-nowrap rounded-sm px-2 py-1 text-xs transition-colors duration-fast narrow:py-0.5", on ? "bg-selected font-medium text-fg shadow-[inset_0_0_0_1px_var(--color-border-default)]" : "text-fg-tertiary hover:bg-hover hover:text-fg")}>
       {children}
     </button>
   );
@@ -200,7 +206,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
       aria-pressed={checked}
       onClick={() => onChange(!checked)}
       className={clsx(
-        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors duration-fast",
+        "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs transition-colors duration-fast",
         checked ? "border-accent/50 bg-accent-soft text-accent-fg" : "border-line-subtle text-fg-tertiary hover:border-line hover:text-fg-secondary",
       )}
     >

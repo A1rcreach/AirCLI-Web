@@ -49,7 +49,7 @@ export function ComposeFiles() {
   const [path, setPath] = useState<string>(files[0] ?? "");
   return (
     <ScrollRegion label={t("services.tab.compose.files")} restorationId="services.tab">
-      <div className="flex flex-col gap-4 p-6">
+      <div className="flex flex-col gap-3 p-4 narrow:gap-4 narrow:p-6">
         <FilesHeader files={files} path={path} onPick={setPath} onImported={history.reload} />
         {history.status === "loading" ? (
           <Skeleton className="h-72 w-full" />
@@ -110,7 +110,7 @@ function FileWorkspace({ path, versions, onSaved }: { path: string; versions: re
   const index = versions.findIndex((v) => v.version === shown);
   const previous = index >= 0 ? versions[index + 1] : undefined;
   return (
-    <div className="grid min-h-[28rem] grid-cols-1 gap-4 wide:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-3 narrow:min-h-[28rem] narrow:gap-4 wide:grid-cols-[17rem_minmax(0,1fr)]">
       <VersionList versions={versions} shown={shown} onPick={(v) => setPicked(v)} />
       {draft ? (
         <Editor path={path} draft={draft} latest={latest} onChange={setDraft} onDone={() => (setDraft(null), setPicked(null), onSaved())} onReload={onSaved} />
@@ -127,7 +127,7 @@ function VersionList({ versions, shown, onPick }: { versions: readonly ComposeVe
   const { t } = useI18n();
   const now = useNow();
   return (
-    <section aria-label={t("services.compose.history")} className="flex min-h-0 flex-col rounded-lg border border-line-subtle bg-surface">
+    <section aria-label={t("services.compose.history")} className="order-last flex min-h-0 flex-col rounded-lg border border-line-subtle bg-surface wide:order-none">
       <h3 className="type-overline flex items-center gap-2 border-b border-line-subtle px-4 py-2.5">
         <History aria-hidden className="size-3.5" />
         {t("services.compose.history")}
@@ -136,7 +136,7 @@ function VersionList({ versions, shown, onPick }: { versions: readonly ComposeVe
       {versions.length === 0 ? (
         <p className="p-4 text-xs text-fg-tertiary">{t("services.compose.noVersions")}</p>
       ) : (
-        <ol className="flex max-h-[32rem] flex-col overflow-y-auto overscroll-contain p-2">
+        <ol className="flex max-h-64 flex-col overflow-y-auto overscroll-contain p-2 narrow:max-h-[32rem]">
           {versions.map((v, i) => (
             <li key={v.version} className="relative pl-5">
               <span aria-hidden className={clsx("absolute left-[7px] top-0 w-px bg-line-subtle", i === versions.length - 1 ? "h-4" : "h-full")} />

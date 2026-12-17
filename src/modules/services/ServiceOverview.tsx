@@ -32,7 +32,7 @@ export function ServiceOverview() {
   const now = useNow();
   return (
     <ScrollRegion label={t("services.tab.overview")} restorationId="services.tab">
-      <div className="grid grid-cols-1 gap-4 p-6 wide:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 p-4 narrow:gap-4 narrow:p-6 wide:grid-cols-2">
         <Panel title={t("services.overview.desired")} className="wide:col-span-2">
           <DesiredVsActual />
         </Panel>
@@ -183,34 +183,38 @@ function DesiredVsActual() {
   ].filter((r) => r.key !== "boot" || s.systemd || s.desired?.enabled !== null);
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-[minmax(6rem,auto)_1fr_auto_1fr_auto] items-center gap-x-4 gap-y-2 text-sm">
-        <span />
-        <span className="type-overline">{t("services.desired.want")}</span>
-        <span />
-        <span className="type-overline">{t("services.desired.have")}</span>
-        <span />
+      {/* 每一项一行“期望 → 实际”的流向，状态胶囊不折行；窄屏把胶囊提到标签同一行，流向单独一行 */}
+      <ul className="flex flex-col gap-2">
         {rows.map((r) => (
-          <div key={r.key} className="contents">
-            <span className="text-fg-tertiary">{r.label}</span>
-            <span className="text-fg-secondary">{r.want}</span>
-            <ArrowRight aria-hidden className="size-3.5 text-fg-tertiary" />
-            <span className="text-fg">{r.have}</span>
-            <span className="justify-self-end">
+          <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md border border-line-subtle bg-inset/50 px-3 py-2.5 narrow:grid-cols-[7rem_minmax(0,1fr)_auto]">
+            <span className="text-sm text-fg-tertiary">{r.label}</span>
+            <span className="order-last col-span-2 flex min-w-0 items-center gap-3 text-sm narrow:order-none narrow:col-span-1">
+              <span className="flex min-w-0 flex-col">
+                <span className="type-overline">{t("services.desired.want")}</span>
+                <span className="truncate text-fg-secondary">{r.want}</span>
+              </span>
+              <ArrowRight aria-hidden className="size-3.5 shrink-0 text-fg-tertiary" />
+              <span className="flex min-w-0 flex-col">
+                <span className="type-overline">{t("services.desired.have")}</span>
+                <span className="truncate text-fg">{r.have}</span>
+              </span>
+            </span>
+            <span className="justify-self-end whitespace-nowrap">
               {r.ok === null ? null : r.ok ? (
-                <span className="inline-flex items-center gap-1 text-xs text-state-success">
-                  <Check aria-hidden className="size-3.5" />
+                <Badge tone="success">
+                  <Check aria-hidden className="size-3" />
                   {t("services.desired.match")}
-                </span>
+                </Badge>
               ) : (
-                <span className="inline-flex items-center gap-1 text-xs text-state-warning">
-                  <X aria-hidden className="size-3.5" />
+                <Badge tone="warning">
+                  <X aria-hidden className="size-3" />
                   {t("services.desired.mismatch")}
-                </span>
+                </Badge>
               )}
             </span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
       <p className="text-xs text-fg-tertiary">{t("services.desired.policy", { policy: s.desired.policy })}</p>
     </div>
   );
@@ -242,14 +246,14 @@ function LiveResources() {
       ) : (
         <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
           <div className="flex items-end gap-4">
-            <div className="w-32 shrink-0">
+            <div className="w-28 shrink-0 narrow:w-32">
               <p className="type-overline">CPU</p>
               <p className="type-metric whitespace-nowrap text-fg">{lastCpu === null || lastCpu === undefined ? "—" : pct.format(lastCpu) + "%"}</p>
             </div>
             <Sparkline label={t("services.metric.cpu")} values={cpu} capacity={CAPACITY} className="h-12 w-full" />
           </div>
           <div className="flex items-end gap-4">
-            <div className="w-32 shrink-0">
+            <div className="w-28 shrink-0 narrow:w-32">
               <p className="type-overline">{t("services.metric.mem")}</p>
               <p className="type-metric whitespace-nowrap text-fg">{last && last.sample.memBytes >= 0 ? bytes(last.sample.memBytes) : "—"}</p>
             </div>

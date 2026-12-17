@@ -24,9 +24,9 @@ interface BadgeProps {
 /** 徽标：状态必须同时有文字，颜色只是辅助（色弱用户也能分辨）。 */
 export function Badge({ tone = "neutral", dot, live, mono, children }: BadgeProps) {
   return (
-    <span className={clsx("inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium ring-1 ring-current/15 ring-inset", tones[tone], mono && "font-mono text-2xs")}>
+    <span className={clsx("inline-flex h-5 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium ring-1 ring-current/15 ring-inset", tones[tone], mono && "font-mono text-2xs")}>
       {dot ? <span aria-hidden className={clsx("size-1.5 rounded-full bg-current", live && "animate-node-pulse")} /> : null}
-      {children}
+      <span className="block min-w-0 truncate [&>svg]:mr-1 [&>svg]:inline [&>svg]:align-[-2px]">{children}</span>
     </span>
   );
 }

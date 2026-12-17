@@ -238,7 +238,11 @@ function HealthTile() {
             <Metric value={h.failed} tone={h.failed ? "text-state-warning" : undefined} label={t("overview.health.failed")} />
             <Metric value={h.unfinished} tone={h.unfinished ? "text-state-danger" : undefined} label={t("overview.health.unfinished")} />
           </div>
-          {h.auditChain === "ok" ? <Badge tone="success" dot>{t("overview.health.chainOk", { n: h.auditRecords })}</Badge> : <Badge tone="danger" dot>{t("overview.health.chainBroken", { detail: h.auditChain })}</Badge>}
+          {/* 链状态是一句完整的话：窄格里允许折成两行，而不是被胶囊截断 */}
+          <p className={clsx("flex items-start gap-1.5 text-xs leading-4", h.auditChain === "ok" ? "text-state-success" : "text-state-danger")}>
+            <span aria-hidden className={clsx("mt-1 size-1.5 shrink-0 rounded-full bg-current", h.auditChain === "ok" && "animate-node-pulse")} />
+            <span className="line-clamp-2">{h.auditChain === "ok" ? t("overview.health.chainOk", { n: h.auditRecords }) : t("overview.health.chainBroken", { detail: h.auditChain })}</span>
+          </p>
         </div>
       )}
     </Loaded>

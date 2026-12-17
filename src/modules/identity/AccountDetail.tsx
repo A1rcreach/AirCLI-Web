@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
-import { Trash2, UserCheck, UserX } from "lucide-react";
+import { ChevronRight, IdCard, MonitorSmartphone, ScrollText, Shield, Trash2, UserCheck, UserX } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
+import { DangerZone, DetailSection } from "../../components/composite/DetailSection";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
@@ -51,30 +52,37 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
           const pick = addable.includes(adding) ? adding : (addable[0] ?? "");
           return (
             <>
-              <header className="flex flex-col gap-2">
-                <p className="text-base font-medium text-fg">{a.name}</p>
-                <div className="flex flex-wrap gap-2">
-                  <AccountStateBadge state={accountState(a, now)} />
-                  {a.totp ? <Badge tone="success">{t("identity.totp.on")}</Badge> : null}
+              {/* 摘要：首字母头像 + 名字 + 状态胶囊 */}
+              <header className="flex items-center gap-3">
+                <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-base font-medium uppercase text-accent-fg ring-1 ring-accent/30">
+                  {a.name.slice(0, 1)}
+                </span>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p className="truncate text-base font-medium text-fg">{a.name}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <AccountStateBadge state={accountState(a, now)} />
+                    {a.totp ? <Badge tone="success">{t("identity.totp.on")}</Badge> : null}
+                  </div>
                 </div>
               </header>
-              <Fields
-                items={[
-                  [t("identity.col.host"), a.host ? a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "") : t("identity.hostNone"), { mono: Boolean(a.host) }],
-                  [t("identity.password"), a.password ? t("identity.password.set") : t("identity.password.unset")],
-                  [t("identity.col.totp"), a.totp ? t("identity.totp.on") : t("identity.totp.off")],
-                  ...(a.lockedUntil > now ? [[t("identity.lockedUntil"), format.dateTime(a.lockedUntil) + " · " + format.relative(a.lockedUntil, now)] as const] : []),
-                  [t("identity.col.created"), format.dateTime(a.createdAt), { mono: true }],
-                  ...(a.note ? [[t("identity.create.note"), a.note] as const] : []),
-                ]}
-              />
-              <section className="flex flex-col gap-2">
-                <p className="type-overline">{t("identity.col.roles")}</p>
-                <p className="text-xs text-fg-tertiary">{t("identity.rolesUnion")}</p>
+              <DetailSection title={t("identity.group.profile")} icon={<IdCard aria-hidden />}>
+                <Fields
+                  items={[
+                    [t("identity.col.host"), a.host ? a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "") : t("identity.hostNone"), { mono: Boolean(a.host) }],
+                    [t("identity.password"), a.password ? t("identity.password.set") : t("identity.password.unset")],
+                    [t("identity.col.totp"), a.totp ? t("identity.totp.on") : t("identity.totp.off")],
+                    ...(a.lockedUntil > now ? [[t("identity.lockedUntil"), format.dateTime(a.lockedUntil) + " · " + format.relative(a.lockedUntil, now)] as const] : []),
+                    [t("identity.col.created"), format.dateTime(a.createdAt), { mono: true }],
+                    ...(a.note ? [[t("identity.create.note"), a.note] as const] : []),
+                  ]}
+                />
+              </DetailSection>
+              <DetailSection title={t("identity.col.roles")} icon={<Shield aria-hidden />} aside={<span className="font-mono">{a.roles.length}</span>}>
+                <p className="mb-2.5 text-xs text-fg-tertiary">{t("identity.rolesUnion")}</p>
                 <ul className="flex flex-col gap-1.5">
                   {a.roles.map((r) => (
-                    <li key={r} className="flex items-center justify-between gap-2 rounded-md border border-line-subtle bg-inset px-3 py-1.5">
-                      <AppLink to="/identity/roles/$role" params={{ role: r }} className="font-mono text-sm text-fg hover:underline">
+                    <li key={r} className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-line-subtle bg-inset py-1 pl-3 pr-1">
+                      <AppLink to="/identity/roles/$role" params={{ role: r }} className="min-w-0 truncate font-mono text-sm text-fg hover:underline">
                         {r}
                       </AppLink>
                       <ActionButton op="identity.account.role.remove" subject={name} variant="ghost" question={t("identity.role.removeQuestion", { role: r, name })} onRun={() => void act(() => source.removeRole(name, r), t("identity.role.removed", { role: r, name }))}>
@@ -85,7 +93,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                   {a.roles.length === 0 ? <li className="text-sm text-fg-tertiary">{t("identity.noRoles")}</li> : null}
                 </ul>
                 {addable.length ? (
-                  <div className="flex items-end gap-2">
+                  <div className="mt-3 flex items-end gap-2 border-t border-line-subtle pt-3">
                     <div className="min-w-0 flex-1">
                       <Select label={t("identity.role.add")} value={pick} onValueChange={setAdding} options={addable.map((r) => ({ value: r, label: r }))} />
                     </div>
@@ -94,9 +102,8 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                     </ActionButton>
                   </div>
                 ) : null}
-              </section>
-              <section className="flex flex-col gap-2">
-                <p className="type-overline">{t("identity.session.title")}</p>
+              </DetailSection>
+              <DetailSection title={t("identity.session.title")} icon={<MonitorSmartphone aria-hidden />}>
                 {self ? (
                   <p className="text-sm text-fg-tertiary">
                     {t("identity.session.selfNote")}{" "}
@@ -107,11 +114,13 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                 ) : (
                   <SessionList account={name} label={t("identity.session.label", { name })} />
                 )}
-              </section>
-              <AppLink to="/audit" search={{ account: name }} className="text-sm text-accent-fg hover:underline">
-                {t("identity.auditLink")}
+              </DetailSection>
+              <AppLink to="/audit" search={{ account: name }} className="flex min-h-11 items-center gap-2 rounded-lg border border-line-subtle px-3.5 text-sm text-fg-secondary transition-colors duration-fast hover:border-line hover:text-fg">
+                <ScrollText aria-hidden className="size-4 text-accent-fg" />
+                <span className="flex-1">{t("identity.auditLink")}</span>
+                <ChevronRight aria-hidden className="size-4 text-fg-tertiary" />
               </AppLink>
-              <div className="flex flex-wrap gap-2 border-t border-line-subtle pt-4">
+              <DangerZone title={t("identity.danger.title")} description={t("identity.danger.accountHint")}>
                 {a.disabled ? (
                   <ActionButton op="identity.account.enable" subject={name} icon={<UserCheck aria-hidden className="size-3.5" />} question={t("identity.enableQuestion", { name })} onRun={() => void act(() => source.setDisabled(name, false), t("identity.enabled", { name }))}>
                     {t("identity.enable")}
@@ -124,7 +133,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                 <ActionButton op="identity.account.delete" subject={name} variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("identity.deleteQuestion", { name })} onRun={() => void act(() => source.deleteAccount(name), t("identity.deleted", { name }), close)}>
                   {t("identity.delete")}
                 </ActionButton>
-              </div>
+              </DangerZone>
             </>
           );
         }}

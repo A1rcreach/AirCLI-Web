@@ -30,13 +30,13 @@ export function ExtPanel({ panel }: { panel: string }) {
   const a = useAvailability(panelOf(panel)?.readOp ?? "service.show", s.name);
   if (p?.kind === "terminal")
     return (
-      <div className="flex h-full min-h-0 flex-col p-6">
+      <div className="flex h-full min-h-0 flex-col p-3 narrow:p-6">
         <TerminalPanel service={s} panel={p} />
       </div>
     );
   return (
     <ScrollRegion label={title} restorationId="services.tab">
-      <div className="p-6">
+      <div className="p-4 narrow:p-6">
         {!p ? (
           <p className="text-sm text-fg-tertiary">{t("services.panel.unknown", { panel })}</p>
         ) : !read.ok ? (

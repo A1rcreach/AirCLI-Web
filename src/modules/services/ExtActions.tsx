@@ -1,5 +1,6 @@
 import { Cable, Eraser, Hammer, Pause, Play, RefreshCcw, Scaling, Skull, Trash2, Undo2, Unplug, Zap } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { describeCause, useAvailability } from "../../access";
@@ -36,7 +37,7 @@ const ICONS: Record<string, ReactNode> = {
  * 确认档位来自权限快照里那个 op 的档位（普通写点击确认，high 的写管理员长按）。有参数的先在对话框里填，对话框的确认按钮就是那个 ActionButton。
  * 不可撤销的动作隔开放在后面。
  */
-export function ExtActions({ service: s, onDone }: { service: Service; onDone: () => void }) {
+export function ExtActions({ service: s, onDone, strip }: { service: Service; onDone: () => void; /** 窄屏按钮带：不折行，与生命周期按钮之间一道分组线 */ strip?: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
   const actions = extActions(s);
@@ -44,10 +45,10 @@ export function ExtActions({ service: s, onDone }: { service: Service; onDone: (
   const firstFinal = actions.findIndex((a) => a.undo === "final");
   const group = s.runtime === "docker" || s.runtime === "kube" ? t(("services.ext.group." + s.runtime) as MessageKey) : t("services.ext.group");
   return (
-    <div role="group" aria-label={group} className="flex flex-wrap items-center gap-1.5">
-      <span className="type-overline mr-1">{group}</span>
+    <div role="group" aria-label={group} className={clsx("flex items-center gap-1.5", strip ? "shrink-0 flex-nowrap border-l border-line-subtle pl-3" : "flex-wrap")}>
+      <span className="type-overline mr-1 whitespace-nowrap">{group}</span>
       {actions.map((a, i) => (
-        <span key={a.key} className={i === firstFinal && i > 0 ? "ml-2 border-l border-line-subtle pl-3.5" : undefined}>
+        <span key={a.key} className={clsx("shrink-0", i === firstFinal && i > 0 && (strip ? "ml-1 border-l border-line-subtle pl-2.5" : "ml-2 border-l border-line-subtle pl-3.5"))}>
           {a.params.length > 0 ? <ParamAction action={a} service={s} onDone={onDone} /> : <PlainAction action={a} service={s} onDone={onDone} />}
         </span>
       ))}

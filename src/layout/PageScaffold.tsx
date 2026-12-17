@@ -27,25 +27,25 @@ export function PageScaffold({ title, description, eyebrow, meta, actions, hero,
     <ScrollRegion label={regionLabel} id="main-scroll" restorationId="main">
       <header className={clsx("relative isolate overflow-hidden border-b border-line-subtle bg-(image:--page-head-bg)", hero && "glow-hero noise")}>
         {hero ? <div aria-hidden className="contour pointer-events-none absolute inset-0 -z-10 opacity-70 [mask-image:linear-gradient(90deg,transparent,black_70%)]" /> : null}
-        <div className={clsx(COLUMN, hero ? "pb-8 pt-9 narrow:pt-11" : "pb-6 pt-7")}>
+        <div className={clsx(COLUMN, hero ? "pb-8 pt-9 narrow:pt-11" : "pb-6 pt-7", "short:pb-4 short:pt-4 narrow:short:pt-5")}>
           {eyebrow ? (
-            <p className="type-overline mb-3 flex items-center gap-2">
+            <p className="type-overline mb-3 flex items-center gap-2 short:mb-1.5">
               <span aria-hidden className="h-px w-5 bg-(image:--brand-trail)" />
               {eyebrow}
             </p>
           ) : null}
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 short:gap-y-2">
             <div className="min-w-0 max-w-3xl">
-              <h1 className={clsx(hero ? "type-display" : "type-headline", "text-fg")}>{title}</h1>
-              {description ? <p className="mt-2 text-md text-fg-secondary">{description}</p> : null}
+              <h1 className={clsx(hero ? "type-display short:type-headline" : "type-headline short:type-title", "text-fg")}>{title}</h1>
+              {description ? <p className="mt-2 text-md text-fg-secondary short:mt-1 short:truncate short:text-sm">{description}</p> : null}
             </div>
             {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
           </div>
-          {meta ? <div className="mt-4 flex flex-wrap items-center gap-2">{meta}</div> : null}
-          {hero ? <div aria-hidden className="trail-line mt-6 w-56" /> : null}
+          {meta ? <div className="mt-4 flex flex-wrap items-center gap-2 short:mt-2.5">{meta}</div> : null}
+          {hero ? <div aria-hidden className="trail-line mt-6 w-56 short:hidden" /> : null}
         </div>
       </header>
-      <div className={clsx(COLUMN, "pb-16 pt-6 narrow:pt-7")}>{children}</div>
+      <div className={clsx(COLUMN, "pb-16 pt-6 narrow:pt-7 short:pt-4")}>{children}</div>
     </ScrollRegion>
   );
 }

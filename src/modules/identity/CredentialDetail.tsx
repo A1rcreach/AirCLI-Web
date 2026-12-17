@@ -1,9 +1,12 @@
 import { useCallback, useState } from "react";
-import { Ban, Trash2 } from "lucide-react";
+import { Ban, FileText, KeyRound, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
+import { FingerprintText } from "../../components/composite/FingerprintText";
+import { DangerZone, DetailSection } from "../../components/composite/DetailSection";
+import { Disclosure } from "../../components/base/Disclosure";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
@@ -67,6 +70,7 @@ function ClientBody({ c, onDone }: { c: OidcClient; onDone: (ok: boolean) => voi
         <span className="font-mono text-base text-fg">{c.id}</span>
         <Badge tone={c.public ? "info" : "neutral"}>{t(c.public ? "identity.client.public" : "identity.client.confidential")}</Badge>
       </header>
+      <DetailSection title={t("identity.group.client")} icon={<KeyRound aria-hidden />}>
       <Fields
         items={[
           [t("identity.client.alg"), c.signAlg, { mono: true }],
@@ -76,12 +80,13 @@ function ClientBody({ c, onDone }: { c: OidcClient; onDone: (ok: boolean) => voi
           ...(c.note ? [[t("identity.create.note"), c.note] as const] : []),
         ]}
       />
-      <p className="text-xs text-fg-tertiary">{t(c.public ? "identity.client.publicHint" : "identity.client.secretHint")}</p>
-      <div className="border-t border-line-subtle pt-4">
+      <p className="mt-3 text-xs text-fg-tertiary">{t(c.public ? "identity.client.publicHint" : "identity.client.secretHint")}</p>
+      </DetailSection>
+      <DangerZone title={t("identity.danger.title")} description={t("identity.client.dangerHint")}>
         <ActionButton op="identity.oidc.client.delete" subject={c.id} variant="danger" icon={<Trash2 aria-hidden className="size-3.5" />} question={t("identity.client.deleteQuestion", { id: c.id })} onRun={() => void run(() => source.deleteClient(c.id), t("identity.client.deleted", { id: c.id })).then(onDone)}>
           {t("identity.client.delete")}
         </ActionButton>
-      </div>
+      </DangerZone>
     </>
   );
 }
@@ -95,14 +100,16 @@ function KeyBody({ k }: { k: OidcKey }) {
         <span className="font-mono text-sm text-fg">{k.alg}</span>
         {k.current ? <Badge tone="success" dot>{t("identity.key.current")}</Badge> : <Badge tone="warning">{t("identity.key.retiring", { when: format.relative(k.retireAt, now) })}</Badge>}
       </header>
-      <Fields
-        items={[
-          [t("identity.key.id"), k.id, { mono: true }],
-          [t("identity.col.created"), format.dateTime(k.createdAt), { mono: true }],
-          ...(k.current ? [] : [[t("identity.key.retireAt"), format.dateTime(k.retireAt), { mono: true }] as const]),
-        ]}
-      />
-      <p className="text-xs text-fg-tertiary">{t("identity.key.hint")}</p>
+      <DetailSection title={t("identity.group.key")} icon={<KeyRound aria-hidden />}>
+        <Fields
+          items={[
+            [t("identity.key.id"), k.id, { mono: true }],
+            [t("identity.col.created"), format.dateTime(k.createdAt), { mono: true }],
+            ...(k.current ? [] : [[t("identity.key.retireAt"), format.dateTime(k.retireAt), { mono: true }] as const]),
+          ]}
+        />
+        <p className="mt-3 text-xs text-fg-tertiary">{t("identity.key.hint")}</p>
+      </DetailSection>
     </>
   );
 }
@@ -126,21 +133,22 @@ function RemoteBody({ c, onDone }: { c: RemoteCert; onDone: (ok: boolean) => voi
         <span className="font-mono text-base text-fg">{c.name}</span>
         <RemoteState cert={c} now={now} />
       </header>
-      <Fields
-        items={[
-          [t("identity.remote.generation"), String(c.generation), { mono: true }],
-          [t("identity.remote.serial"), c.serial, { mono: true }],
-          [t("cert.fingerprint"), c.fingerprint.replace(/(..)(?=.)/g, "$1:"), { mono: true }],
-          [t("cert.col.notAfter"), format.dateTime(c.notAfter) + " · " + format.relative(c.notAfter, now), { mono: true }],
-          ...(c.revokedAt ? [[t("identity.remote.revokedAt"), format.dateTime(c.revokedAt), { mono: true }] as const] : []),
-        ]}
-      />
-      <section className="flex flex-col gap-2">
-        <p className="type-overline">{t("cert.pem")}</p>
-        <pre className="max-h-48 overflow-auto rounded-md bg-inset p-3 font-mono text-2xs leading-4 text-fg-secondary">{c.certificate}</pre>
-      </section>
+      <DetailSection title={t("identity.group.remote")} icon={<KeyRound aria-hidden />}>
+        <Fields
+          items={[
+            [t("identity.remote.generation"), String(c.generation), { mono: true }],
+            [t("identity.remote.serial"), c.serial, { mono: true }],
+            [t("cert.fingerprint"), <FingerprintText key="fp" value={c.fingerprint} />],
+            [t("cert.col.notAfter"), format.dateTime(c.notAfter) + " · " + format.relative(c.notAfter, now), { mono: true }],
+            ...(c.revokedAt ? [[t("identity.remote.revokedAt"), format.dateTime(c.revokedAt), { mono: true }] as const] : []),
+          ]}
+        />
+      </DetailSection>
+      <Disclosure framed summary={t("cert.pem")} icon={<FileText aria-hidden className="size-4" />} label={t("cert.pem")}>
+        <pre className="max-h-56 overflow-auto rounded-md bg-inset p-3 font-mono text-2xs leading-4 text-fg-secondary">{c.certificate}</pre>
+      </Disclosure>
       {c.revokedAt ? null : (
-        <div className="flex flex-col gap-3 border-t border-line-subtle pt-4">
+        <DangerZone title={t("identity.danger.title")} description={t("identity.remote.dangerHint")}>
           <TextField label={t("cert.revoke.reason")} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} description={t("cert.revoke.reasonHint")} />
           <div>
             {issue ? (
@@ -153,7 +161,7 @@ function RemoteBody({ c, onDone }: { c: RemoteCert; onDone: (ok: boolean) => voi
               </ActionButton>
             )}
           </div>
-        </div>
+        </DangerZone>
       )}
     </>
   );

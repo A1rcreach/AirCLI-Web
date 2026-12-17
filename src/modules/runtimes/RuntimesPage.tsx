@@ -22,6 +22,7 @@ import { useBytes } from "../services/use-labels";
 import type { ExtAction } from "../services/ext";
 import { ExtFields } from "../services/ExtForm";
 import { useExtForm } from "../services/ext-form";
+import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { EngineConfig } from "./EngineConfig";
 import { INSTALL_DOCS, RUNTIME_KINDS, RUNTIME_STATES, reclaimRatio, runtimeExtGroups, runtimeTone, unsupportedReason } from "./model";
 import { Inventory } from "./Inventory";
@@ -57,7 +58,7 @@ export function RuntimesPage({ kind }: { kind: string }) {
         </Button>
       }
     >
-      <div className="mb-6">
+      <div className="mb-5 narrow:mb-6">
         <TabLinks
           label={t("runtimes.tabs")}
           tabs={RUNTIME_KINDS.map((k) => ({ key: k, label: t(("runtimes.kind." + k) as MessageKey), to: "/runtimes/$kind" as const, params: { kind: k }, current: k === kind }))}
@@ -80,7 +81,7 @@ function RuntimeBody({ kind, status, onChanged }: { kind: string; status: Runtim
   const groups = runtimeExtGroups(kind);
   const ready = status?.state === "ready";
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 narrow:gap-6">
       <RuntimeHero kind={kind} status={status} onChanged={onChanged} />
       {ready && status.flavor === "podman" ? <FlavorNotice status={status} /> : null}
       {ready && kind === "docker" ? <DiskSection rev={rev} /> : null}
@@ -97,7 +98,7 @@ function RuntimeBody({ kind, status, onChanged }: { kind: string; status: Runtim
       {ready && groups.length ? (
         <section aria-label={t("runtimes.ext")} className="flex flex-col gap-3">
           <h2 className="type-overline">{t("runtimes.ext")}</h2>
-          <div className="grid grid-cols-1 gap-4 compact:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 narrow:gap-4 compact:grid-cols-3">
             {groups.map((g) => (
               <ExtGroupCard key={g.group} group={g.group} actions={g.actions} status={status} />
             ))}
@@ -120,13 +121,13 @@ function RuntimeHero({ kind, status, onChanged }: { kind: string; status: Runtim
   const stateLabel = (RUNTIME_STATES as readonly string[]).includes(state) ? t(("runtimes.state." + state) as MessageKey) : state;
   const flavor = status?.flavor && status.flavor !== kind ? status.flavor : "";
   return (
-    <section aria-label={t("runtimes.status", { runtime: kind })} className="relative overflow-hidden rounded-xl border border-line-subtle bg-surface p-6">
+    <section aria-label={t("runtimes.status", { runtime: kind })} className="relative overflow-hidden rounded-xl border border-line-subtle bg-surface p-4 narrow:p-6">
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(70% 160% at 0% 0%, color-mix(in srgb, ${color} 18%, transparent), transparent 65%), radial-gradient(50% 120% at 100% 100%, var(--material-glow-secondary), transparent 70%)` }} />
-      <div className="relative flex flex-wrap items-center gap-6">
-        <div aria-hidden className="relative grid size-20 shrink-0 place-items-center">
+      <div className="relative flex flex-wrap items-center gap-4 narrow:gap-6">
+        <div aria-hidden className="relative grid size-14 shrink-0 place-items-center narrow:size-20">
           <span className={clsx("absolute inset-0 rounded-full border", state === "ready" && "animate-node-pulse")} style={{ borderColor: `color-mix(in srgb, ${color} 45%, transparent)` }} />
           <span className="absolute inset-2 rounded-full" style={{ background: `radial-gradient(circle, color-mix(in srgb, ${color} 30%, transparent), transparent 70%)` }} />
-          <Boxes className="relative size-8" style={{ color }} />
+          <Boxes className="relative size-6 narrow:size-8" style={{ color }} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -139,8 +140,8 @@ function RuntimeHero({ kind, status, onChanged }: { kind: string; status: Runtim
               </Badge>
             ) : null}
           </div>
-          <h2 className="type-headline text-fg">{t(("runtimes.kind." + kind) as MessageKey)}</h2>
-          <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+          <h2 className="type-title text-fg narrow:type-headline">{t(("runtimes.kind." + kind) as MessageKey)}</h2>
+          <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 narrow:flex narrow:flex-wrap narrow:gap-x-8">
             <div className="flex flex-col">
               <dt className="type-overline">{t("runtimes.version")}</dt>
               <dd className="font-mono text-sm text-fg">{status?.version || "—"}</dd>
@@ -152,7 +153,7 @@ function RuntimeHero({ kind, status, onChanged }: { kind: string; status: Runtim
           </dl>
           {status?.reason && state !== "ready" ? <p className="mt-3 text-sm text-state-warning">{status.reason}</p> : null}
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex w-full flex-col items-stretch gap-2 empty:hidden narrow:w-auto narrow:items-end">
           {state === "stopped" ? (
             <ActionButton op="runtime.start" subject={kind} icon={<Play aria-hidden className="size-3.5" />} onRun={() => void run(() => source.start(kind), t("runtimes.started", { runtime: kind })).then((ok) => ok && onChanged())}>
               {t("runtimes.start", { runtime: kind })}
@@ -195,6 +196,7 @@ function FlavorNotice({ status }: { status: RuntimeStatus }) {
 /** 磁盘占用（面板 docker.disk，读 df）：四类各一块，大小、在用数、可回收比例条 */
 function DiskSection({ rev }: { rev: number }) {
   const { t } = useI18n();
+  const narrow = useViewportWidth() < BREAKPOINTS.narrow;
   const source = useRuntimesSource();
   const disk = useResource((signal) => source.disk(signal), [source, rev]);
   return (
@@ -209,7 +211,7 @@ function DiskSection({ rev }: { rev: number }) {
         </Button>
       </header>
       <ResourceView resource={disk} skeleton={<Skeleton className="h-28 w-full" />}>
-        {(d) => <DiskTiles disk={d} />}
+        {(d) => (narrow ? <DiskStack disk={d} /> : <DiskTiles disk={d} />)}
       </ResourceView>
     </section>
   );
@@ -240,6 +242,60 @@ function DiskTiles({ disk }: { disk: DiskUsage }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** 四类占用各自的色（只作数据标记）：镜像、容器、卷、构建缓存 */
+const DISK_HUE = {
+  images: "var(--color-accent-solid)",
+  containers: "var(--color-decor-warm)",
+  volumes: "var(--color-info)",
+  build_cache: "var(--color-warning)",
+} as const;
+
+/**
+ * 手机上的磁盘占用：一个总数 + 一条按类别分段的堆叠条，下面每类一行（色点、名字、个数，右侧大小与可回收）。
+ * 不再是四块挤在两列里、数字被折成两行的大方块。
+ */
+function DiskStack({ disk }: { disk: DiskUsage }) {
+  const { t } = useI18n();
+  const bytes = useBytes();
+  const rows = [
+    ["images", disk.images],
+    ["containers", disk.containers],
+    ["volumes", disk.volumes],
+    ["build_cache", disk.build_cache],
+  ] as const;
+  const total = rows.reduce((n, [, u]) => n + u.size, 0);
+  const reclaim = rows.reduce((n, [, u]) => n + u.reclaimable, 0);
+  return (
+    <div className="material-glass flex flex-col gap-3 rounded-lg p-4">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="type-overline">{t("runtimes.disk.total")}</p>
+          <p className="type-metric whitespace-nowrap text-fg">{bytes(total)}</p>
+        </div>
+        <p className="shrink-0 pb-1 text-xs text-fg-tertiary">{t("runtimes.disk.reclaim", { size: bytes(reclaim) })}</p>
+      </div>
+      <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-inset">
+        {rows.map(([key, u]) => (total > 0 && u.size > 0 ? <span key={key} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: (u.size / total) * 100 + "%", background: DISK_HUE[key] }} /> : null))}
+      </div>
+      <ul className="-mx-1 flex flex-col divide-y divide-line-subtle">
+        {rows.map(([key, u]) => (
+          <li key={key} className="flex items-center gap-3 px-1 py-2.5">
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: DISK_HUE[key] }} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm text-fg">{t(("panel.docker.disk." + key) as MessageKey)}</span>
+              <span className="truncate text-2xs text-fg-tertiary">{t("runtimes.disk.count", { n: u.count, active: u.active })}</span>
+            </span>
+            <span className="flex shrink-0 flex-col items-end">
+              <span className="font-mono text-sm tabular-nums text-fg">{bytes(u.size)}</span>
+              <span className="text-2xs text-fg-tertiary">{t("runtimes.disk.reclaim", { size: bytes(u.reclaimable) })}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

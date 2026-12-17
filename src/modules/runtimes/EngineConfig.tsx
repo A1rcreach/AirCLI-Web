@@ -16,6 +16,8 @@ import { useExtForm } from "../services/ext-form";
 import { unsupportedReason } from "./model";
 import { useRuntimesSource } from "./runtimes-source-context";
 import type { EnginePreview, EngineShow, RuntimeStatus } from "./source";
+import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
+import { Disclosure } from "../../components/base/Disclosure";
 
 const SET = extensionOf("docker", "engine.set");
 const PARAMS: readonly ExtParam[] = SET?.params ?? [];
@@ -28,10 +30,11 @@ const PARAMS: readonly ExtParam[] = SET?.params ?? [];
  */
 export function EngineConfig({ status }: { status: RuntimeStatus }) {
   const { t } = useI18n();
+  const narrow = useViewportWidth() < BREAKPOINTS.narrow;
   const off = unsupportedReason(status, "engine.show");
   return (
     <section aria-label={t("panel.docker.engine")} className="relative overflow-hidden rounded-xl border border-line-subtle bg-surface">
-      <header className="flex flex-wrap items-center gap-3 border-b border-line-subtle px-5 py-4">
+      <header className="flex flex-wrap items-center gap-3 border-b border-line-subtle px-4 py-3.5 narrow:px-5 narrow:py-4">
         <span className="grid size-8 place-items-center rounded-md bg-accent-soft text-accent-fg">
           <FileCog aria-hidden className="size-4" />
         </span>
@@ -40,7 +43,20 @@ export function EngineConfig({ status }: { status: RuntimeStatus }) {
           <p className="text-xs text-fg-tertiary">{t("runtimes.engine.desc")}</p>
         </div>
       </header>
-      {off ? <p className="px-5 py-6 text-sm text-fg-tertiary">{off}</p> : <EngineLoader status={status} />}
+      {off ? (
+        <p className="px-4 py-5 text-sm text-fg-tertiary narrow:px-5 narrow:py-6">{off}</p>
+      ) : narrow ? (
+        /* 手机：引擎配置是低频的管理员操作，长表单默认收起，摘要行一点即开 */
+        <div className="px-4 py-3">
+          <Disclosure summary={t("runtimes.engine.expand")}>
+            <div className="-mx-4 -mb-3 border-t border-line-subtle">
+              <EngineLoader status={status} />
+            </div>
+          </Disclosure>
+        </div>
+      ) : (
+        <EngineLoader status={status} />
+      )}
     </section>
   );
 }
@@ -97,9 +113,9 @@ function EngineForm({ engine, status, onApplied }: { engine: EngineShow; status:
   const applyBlocked = blockedSet ?? (!current ? t("runtimes.engine.previewFirst") : current.changes.length === 0 ? t("runtimes.engine.noChange") : undefined);
   return (
     <div className="grid grid-cols-1 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-      <div className="flex flex-col gap-5 p-5">
+      <div className="flex flex-col gap-5 p-4 narrow:p-5">
         <div className="flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
-          <span className="font-mono text-fg-secondary">{engine.path}</span>
+          <span className="break-all font-mono text-fg-secondary">{engine.path}</span>
           {engine.exists ? null : <Badge tone="info">{t("runtimes.engine.newFile")}</Badge>}
         </div>
         <div className="grid grid-cols-1 gap-x-5 gap-y-4 compact:grid-cols-2">
@@ -125,7 +141,7 @@ function EngineForm({ engine, status, onApplied }: { engine: EngineShow; status:
         </div>
         {error ? <InlineError error={error} /> : null}
       </div>
-      <aside aria-label={t("runtimes.engine.changes")} className="flex flex-col gap-3 border-t border-line-subtle bg-inset/50 p-5 wide:border-l wide:border-t-0">
+      <aside aria-label={t("runtimes.engine.changes")} className="flex flex-col gap-3 border-t border-line-subtle bg-inset/50 p-4 narrow:p-5 wide:border-l wide:border-t-0">
         <h3 className="type-overline">{t("runtimes.engine.changes")}</h3>
         {!current ? (
           <p className="text-sm text-fg-tertiary">{preview ? t("runtimes.engine.stale") : t("runtimes.engine.idle")}</p>
@@ -154,7 +170,7 @@ function EngineForm({ engine, status, onApplied }: { engine: EngineShow; status:
             {current.restart ? <Badge tone="warning" dot>{t("runtimes.engine.restart")}</Badge> : null}
           </>
         )}
-        <div className="mt-auto pt-2">
+        <div className="mt-auto grid pt-2 narrow:block">
           <ActionButton op="runtime.ext.docker.engine.set" subject="daemon.json" variant="danger" blocked={applyBlocked} onRun={() => void apply()}>
             {t("runtimes.engine.apply")}
           </ActionButton>

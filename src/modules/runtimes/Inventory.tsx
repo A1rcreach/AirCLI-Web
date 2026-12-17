@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Database, Network, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Database, Layers, Network, RefreshCw, Trash2 } from "lucide-react";
+import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -11,22 +12,27 @@ import { Fields, type Field } from "../../components/composite/Fields";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
-import type { DockerNetwork, DockerVolume } from "../../contract/contract";
+import type { DockerImage, DockerNetwork, DockerVolume } from "../../contract/contract";
+import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
+import { useBytes } from "../services/use-labels";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { unsupportedReason } from "./model";
 import { useRuntimesSource } from "./runtimes-source-context";
 import type { RuntimeStatus } from "./source";
 
+type InventoryKind = "image" | "network" | "volume";
+
 /**
- * 网络与卷的清单（runtime.docker.inventory，管理员才读得到）：每一项带驱动、创建时间、标签和正在使用它的容器名。
- * 删除只能从清单里选（对话框里的名字来自清单项，不手输）：被容器用着的不让删、对话框里点名列出容器，引擎自带的网络不让删；
- * 删卷是 critical（按住确认，连数据一起删），删网络是普通确认。删完重新读清单。
+ * 镜像、网络与卷的清单。宽屏：镜像一整行，网络与卷并排两列；
+ * 手机：顶部一条带计数的分段切换，一次只看一类（不再把三张长列表首尾相接地叠下去）。
  */
 export function Inventory({ status, rev, onChanged }: { status: RuntimeStatus; rev: number; onChanged: () => void }) {
   const { t } = useI18n();
   const source = useRuntimesSource();
   const inventory = useResource((signal) => source.inventory(signal), [source, rev]);
+  const narrow = useViewportWidth() < BREAKPOINTS.narrow;
+  const [tab, setTab] = useState<InventoryKind>("image");
   return (
     <section aria-label={t("runtimes.inventory")} className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">
@@ -39,24 +45,125 @@ export function Inventory({ status, rev, onChanged }: { status: RuntimeStatus; r
         </Button>
       </header>
       <ResourceView resource={inventory} skeleton={<Skeleton className="h-40 w-full" />}>
-        {(inv) => (
-          <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
-            <InventoryList kind="network" icon={<Network aria-hidden className="size-4" />} count={inv.networks.length}>
-              {inv.networks.map((n) => (
-                <NetworkRow key={n.id} network={n} status={status} onRemoved={onChanged} />
-              ))}
-            </InventoryList>
-            <InventoryList kind="volume" icon={<Database aria-hidden className="size-4" />} count={inv.volumes.length}>
-              {inv.volumes.map((v) => (
-                <VolumeRow key={v.name} volume={v} status={status} onRemoved={onChanged} />
-              ))}
-            </InventoryList>
-          </div>
-        )}
+        {(inv) => {
+          const lists: Record<InventoryKind, ReactNode> = {
+            image: <ImageList images={inv.images} />,
+            network: (
+              <InventoryList kind="network" icon={<Network aria-hidden className="size-4" />} count={inv.networks.length}>
+                {inv.networks.map((n) => (
+                  <NetworkRow key={n.id} network={n} status={status} onRemoved={onChanged} />
+                ))}
+              </InventoryList>
+            ),
+            volume: (
+              <InventoryList kind="volume" icon={<Database aria-hidden className="size-4" />} count={inv.volumes.length}>
+                {inv.volumes.map((v) => (
+                  <VolumeRow key={v.name} volume={v} status={status} onRemoved={onChanged} />
+                ))}
+              </InventoryList>
+            ),
+          };
+          if (!narrow) {
+            return (
+              <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
+                <div className="compact:col-span-2">{lists.image}</div>
+                {lists.network}
+                {lists.volume}
+              </div>
+            );
+          }
+          const counts: Record<InventoryKind, number> = { image: inv.images.length, network: inv.networks.length, volume: inv.volumes.length };
+          return (
+            <div className="flex flex-col gap-3">
+              <div role="tablist" aria-label={t("runtimes.inventory")} className="grid grid-cols-3 gap-0.5 rounded-lg border border-line-subtle bg-inset p-1">
+                {(["image", "network", "volume"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === k}
+                    onClick={() => setTab(k)}
+                    className={clsx("flex min-h-9 items-center justify-center gap-1.5 rounded-md text-sm transition-[background-color,color,box-shadow] duration-normal", tab === k ? "bg-(--card-bg) font-medium text-fg shadow-(--card-shadow)" : "text-fg-tertiary")}
+                  >
+                    {t(TAB_LABEL[k])}
+                    <span className="font-mono text-2xs tabular-nums text-fg-tertiary">{counts[k]}</span>
+                  </button>
+                ))}
+              </div>
+              <div role="tabpanel" key={tab} className="animate-rise-in">
+                {lists[tab]}
+              </div>
+            </div>
+          );
+        }}
       </ResourceView>
     </section>
   );
 }
+
+const TAB_LABEL = { image: "runtimes.inventory.tab.image", network: "runtimes.inventory.tab.network", volume: "runtimes.inventory.tab.volume" } as const;
+
+/** 镜像清单（只读）：按大小从大到小；先列前 6 个，其余一键展开。名字取第一个标签，没有标签写“未打标签”并给短 ID */
+function ImageList({ images }: { images: readonly DockerImage[] }) {
+  const { t } = useI18n();
+  const bytes = useBytes();
+  const now = useNow();
+  const [all, setAll] = useState(false);
+  const sorted = [...images].sort((a, b) => b.size - a.size);
+  const shown = all ? sorted : sorted.slice(0, IMAGE_PREVIEW);
+  const title = t("runtimes.inventory.images");
+  return (
+    <section aria-label={title} className="material-glass flex min-h-0 flex-col gap-2 rounded-lg p-4">
+      <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
+        <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent-fg">
+          <Layers aria-hidden className="size-4" />
+        </span>
+        {title}
+        <span className="ml-auto text-xs font-normal tabular-nums text-fg-tertiary">{images.length}</span>
+      </h3>
+      {images.length === 0 ? (
+        <p className="py-3 text-sm text-fg-tertiary">{t("runtimes.inventory.noImages")}</p>
+      ) : (
+        <>
+          <ul className="grid grid-cols-1 divide-y divide-line-subtle compact:grid-cols-2 compact:gap-x-6 compact:divide-y-0">
+            {shown.map((img) => {
+              const [first, ...rest] = img.tags;
+              return (
+                <li key={img.id} className="flex items-center gap-3 py-2.5 compact:border-b compact:border-line-subtle">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className={clsx("truncate font-mono text-sm", first ? "text-fg" : "text-fg-tertiary")} title={img.tags.join("\n") || img.id}>
+                        {first ?? t("runtimes.inventory.untagged")}
+                      </span>
+                      {rest.length ? <Badge mono>+{rest.length}</Badge> : null}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-2xs text-fg-tertiary">
+                      <span className="font-mono">{img.id.replace(/^sha256:/, "").slice(0, 12)}</span>
+                      {img.created ? (
+                        <>
+                          <span aria-hidden>·</span>
+                          <Time ts={img.created} now={now} />
+                        </>
+                      ) : null}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono text-sm tabular-nums text-fg-secondary">{bytes(img.size)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          {sorted.length > IMAGE_PREVIEW ? (
+            <Button size="sm" variant="ghost" icon={<ChevronDown aria-hidden className={clsx("size-3.5 transition-transform duration-normal", all && "rotate-180")} />} onClick={() => setAll((v) => !v)} className="self-start">
+              {all ? t("runtimes.inventory.showLess") : t("runtimes.inventory.showAll", { n: sorted.length })}
+            </Button>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+const IMAGE_PREVIEW = 6;
 
 function InventoryList({ kind, icon, count, children }: { kind: "network" | "volume"; icon: ReactNode; count: number; children: ReactNode }) {
   const { t } = useI18n();
@@ -205,7 +312,7 @@ function RemoveRow({ kind, name, users, blocked, details, row, onRemoved }: { ki
       action={
         <>
           <Button size="sm" variant="ghost" icon={<Trash2 aria-hidden className="size-3.5" />} aria-label={label + " " + name} unavailableReason={blocked} onClick={() => (setError(null), setOpen(true))}>
-            {t("common.delete")}
+            <span className="hidden narrow:inline">{t("common.delete")}</span>
           </Button>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent

@@ -51,16 +51,16 @@ export function MetricsView() {
   const memShare = mem && mem.memLimit > 0 && mem.memBytes >= 0 ? mem.memBytes / mem.memLimit : null;
   return (
     <ScrollRegion label={t("services.tab.metrics")} restorationId="services.tab">
-      <div className="flex flex-col gap-4 p-6">
-        <div className="flex items-center justify-between gap-3 text-xs text-fg-tertiary">
-          <span className="inline-flex items-center gap-2">
-            <span className="size-1.5 animate-node-pulse rounded-full bg-accent" aria-hidden />
+      <div className="flex flex-col gap-3 p-4 narrow:gap-4 narrow:p-6">
+        <div className="flex items-start justify-between gap-3 text-xs text-fg-tertiary">
+          <span className="inline-flex min-w-0 items-start gap-2">
+            <span className="mt-1.5 size-1.5 shrink-0 animate-node-pulse rounded-full bg-accent" aria-hidden />
             {t("services.metrics.live", { s: STATS_POLL_MS / 1000, m: STATS_WINDOW_MS / 60_000 })}
           </span>
-          <span>{t("services.metrics.samples", { n: samples.length })}</span>
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-inset px-2 py-0.5 font-mono text-2xs">{t("services.metrics.samples", { n: samples.length })}</span>
         </div>
         {stats.error ? <ErrorCallout error={stats.error} /> : null}
-        <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 narrow:gap-4 compact:grid-cols-2">
           <MetricCard icon={<Cpu aria-hidden className="size-4" />} title={t("services.metric.cpu")} value={lastCpu === null ? "—" : nf(1).format(lastCpu) + "%"} hint={t("services.metric.cpuHint")}>
             <Sparkline label={t("services.metric.cpu")} values={cpu} capacity={CAPACITY} className="h-24 w-full" />
           </MetricCard>
@@ -122,7 +122,7 @@ function HistorySection({ name, enabled }: { name: string; enabled: boolean }) {
           points.length === 0 ? (
             <p className="text-sm text-fg-tertiary">{t("services.metrics.historyEmpty")}</p>
           ) : (
-            <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 narrow:gap-4 compact:grid-cols-2">
               <MetricCard icon={<Cpu aria-hidden className="size-4" />} title={t("services.metric.cpu")} value={nf(1).format(points[points.length - 1]?.cpu ?? 0) + "%"} hint={t("services.metrics.history")}>
                 <Sparkline label={t("services.metric.cpu")} values={points.map((p) => p.cpu)} capacity={Math.max(points.length, 24)} className="h-24 w-full" />
               </MetricCard>
@@ -195,7 +195,7 @@ function Gauge({ share, label }: { share: number; label: string }) {
   const color = v > 0.85 ? "var(--color-warning)" : "var(--color-decor-warm)";
   return (
     <div className="relative size-14 shrink-0" role="img" aria-label={label + " " + Math.round(v * 100) + "%"}>
-      <svg viewBox="0 0 44 44" className="size-full -rotate-90" aria-hidden>
+      <svg viewBox="0 0 44 44" className="size-full -rotate-90 overflow-visible" aria-hidden>
         <circle cx="22" cy="22" r={R} fill="none" stroke="var(--color-border-subtle)" strokeWidth="4" />
         <circle cx="22" cy="22" r={R} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${v * C} ${C}`} style={{ filter: `drop-shadow(0 0 4px ${color})` }} />
       </svg>

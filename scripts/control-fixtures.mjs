@@ -62,7 +62,7 @@ const AUDIT = (() => {
   const hex = (n) => Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(n * 7 + i * 13 + ((n * i) % 11)) % 16]).join("");
   const plan = [
     ["zhu", "web", "service.restart", "allow", "ok", "service:web"], ["li", "remote-cli", "identity.account.delete", "deny", "", "account:old-intern"], ["zhu", "web", "cert.acme", "allow", "ok", "system"],
-    ["ops-bot", "oidc", "service.list", "allow", "ok", ""], ["wang", "web:plugin:grafana", "monitor.items", "allow", "ok", "system"], ["zhu", "cli", "access.role.edit", "allow", "dry-run", "system"],
+    ["ops-bot", "oidc", "service.list", "allow", "ok", ""], ["wang", "web:plugin:grafana", "service.discovery.items", "allow", "ok", "system"], ["zhu", "cli", "access.role.edit", "allow", "dry-run", "system"],
     ["zhu", "cli", "access.role.edit", "allow", "ok", "system"], ["li", "web", "service.stop", "deny", "", "service:api"], ["", "", "cert.renew", "allow", "ok", "system"], ["wang", "web", "gateway.site.set", "allow", "AIR-CONFLICT", "system"],
   ];
   const AUDIT_START = Math.floor(Date.now() / 1000) - 36 * 1370 - 600; // 最后一条在十分钟前，默认范围（24 小时）内能看到
@@ -209,7 +209,7 @@ const IDENTITY = (() => {
       v("deployer", 1, [r(["service.*"], [], ["docker"])], "edit", "d1d1d1d1d1d1d1d1d1d1", "", "zhu", 40),
       v("deployer", 2, [r(["service.*"], [], ["docker", "systemd"], true), r(["audit.exec.list"])], "edit", "d2d2d2d2d2d2d2d2d2d2", "", "zhu", 9),
     ],
-    viewer: [v("viewer", 1, [r(["service.status", "service.logs"]), r(["monitor.findings"])], "edit", "e1e1e1e1e1e1e1e1e1e1", "", "zhu", 30)],
+    viewer: [v("viewer", 1, [r(["service.status", "service.logs"]), r(["service.monitor.findings"])], "edit", "e1e1e1e1e1e1e1e1e1e1", "", "zhu", 30)],
   };
   return {
     accounts: [
@@ -247,6 +247,7 @@ const IDENTITY = (() => {
 })();
 
 // 监控夹具：后端时间是毫秒
+let discoveryDirs = [];
 const MONITOR = (() => {
   const now = Date.now();
   const min = 60_000;
@@ -665,7 +666,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
           : { "identity.account.list": deny("admin-required"), "service.candidates": deny("admin-required"), "service.create": deny("admin-required", "write"), "service.adopt": deny("admin-required", "write"), "identity.session.revoke_all": deny("admin-required", "write"), "service.unit": deny("admin-required"), "runtime.start": deny("admin-required", "write") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
         "identity.session.list": allow(), "identity.session.revoke": allow("write", "standard"),
         "notify.list": allow(), "notify.read": allow("write"), "notify.read_all": allow("write"),
-        "monitor.items": allow(), "monitor.findings": allow(), "monitor.scan": allow("write", "standard"), "monitor.check": allow(), "system.config.show": allow(),
+        "service.discovery.items": allow(), "service.discovery.config.get": allow(), "service.discovery.config.set": allow("write", "standard"), "service.monitor.findings": allow(), "service.monitor.scan": allow("write", "standard"), "service.monitor.check": allow(), "service.monitor.observe": allow(), "service.monitor.history": allow(), "system.config.show": allow(),
         "access.template.show": allow(), "access.template.dismiss": allow("write", "standard"),
         "setting.system.set": deny("admin-required", "write"),
       },
@@ -687,10 +688,14 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "audit.exec.list": (p) => auditPage(AUDIT.exec, p),
     "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, message: "chain intact" }),
     "audit.exec.verify": () => ({ records: AUDIT.exec.length, ok: true, head: AUDIT.exec.at(-1).hash, message: "chain intact" }),
-    "monitor.items": () => ({ ...MONITOR.items, last_scan: MONITOR.last_scan }),
-    "monitor.findings": (p) => ({ findings: MONITOR.findings.filter((f) => !p.open || !f.resolved_at) }),
-    "monitor.scan": () => MONITOR.last_scan,
-    "monitor.check": (p) => ({ service: p.name, status: "warning", checks: [{ name: "unit", status: "pass", detail: "active (running) for 10s" }, { name: "port 3000", status: "pass", detail: "listening" }, { name: "path uploads", status: "warning", detail: "mode 0777" }] }),
+    "service.discovery.items": () => ({ ...MONITOR.items, last_scan: MONITOR.last_scan }),
+    "service.discovery.config.get": () => ({ directories: discoveryDirs }),
+    "service.discovery.config.set": (p) => { discoveryDirs = [...(p.directories ?? [])]; return { directories: discoveryDirs }; },
+    "service.monitor.findings": (p) => ({ findings: MONITOR.findings.filter((f) => !p.open || !f.resolved_at) }),
+    "service.monitor.scan": () => MONITOR.last_scan,
+    "service.monitor.observe": (p) => ({ path: p.path, status: "pass", checks: [{ name: "owner", status: "pass", detail: "uid 1001" }, { name: "mode", status: "pass", detail: "0755" }] }),
+    "service.monitor.history": (p) => ({ name: p.name, points: Array.from({ length: 48 }, (_, i) => ({ at: Date.now() - (47 - i) * 60_000, cpu: 8 + 6 * Math.sin(i / 5) + (i % 7), memory: 180_000_000 + 30_000_000 * Math.sin(i / 9) })) }),
+    "service.monitor.check": (p) => ({ service: p.name, status: "warning", checks: [{ name: "unit", status: "pass", detail: "active (running) for 10s" }, { name: "port 3000", status: "pass", detail: "listening" }, { name: "path uploads", status: "warning", detail: "mode 0777" }] }),
     "service.list": () => ({ services: SERVICES }),
     "service.status": (p) => SERVICES.find((s) => s.name === p.name),
     "service.show": (p) => {

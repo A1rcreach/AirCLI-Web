@@ -74,15 +74,15 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
           </IconButton>
         </span>
         {notifications}
-        {/* 宽屏：语言、主题、检查器各自一枚；窄屏收进「更多」 */}
-        <span className="hidden items-center gap-1 narrow:flex">
+        {/* 宽屏（≥960）：语言、主题、检查器各自一枚；手机竖屏与横屏一律收进「更多」，所有页面同一套规则 */}
+        <span className="hidden items-center gap-1 compact:flex">
           <LanguageMenu locale={locale} setLocale={setLocale} label={t("shell.language")} />
           <ThemeMenu theme={theme} setTheme={setTheme} label={t("shell.theme")} t={t} />
           <IconButton label={`${t("shell.toggleInspector")} · Ctrl .`} pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>
             <PanelRight aria-hidden className="size-4" />
           </IconButton>
         </span>
-        <span className="narrow:hidden">
+        <span className="compact:hidden">
           <MoreMenu
             locale={locale}
             setLocale={setLocale}

@@ -17,7 +17,7 @@ export function FilterBar({ search, children, more, label }: FilterBarProps) {
   return (
     <div role="search" aria-label={label} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        {search ? <div className="min-w-0 w-full flex-1 narrow:min-w-56">{search}</div> : null}
+        {search ? <div className="min-w-0 grow basis-full narrow:basis-0 narrow:min-w-56">{search}</div> : null}
         {children}
       </div>
       {more ? (

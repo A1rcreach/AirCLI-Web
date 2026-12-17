@@ -17,7 +17,7 @@ export function UnitPanel() {
   const a = useAvailability("service.unit");
   return (
     <ScrollRegion label={t("services.tab.systemd.unit")} restorationId="services.tab">
-      <div className="p-6">
+      <div className="p-4 narrow:p-6">
         {a.state === "unavailable" ? (
           <p className="text-sm text-fg-tertiary">{describeCause(a.cause, i18n)}</p>
         ) : a.state === "pending" ? null : (
@@ -37,14 +37,14 @@ function UnitText({ name }: { name: string }) {
     <ResourceView resource={unit}>
       {(u) => (
         <section aria-label={t("services.unit.dropIn")} className="flex flex-col gap-3">
-          <header className="flex items-baseline justify-between gap-3">
+          <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="text-sm font-medium text-fg-secondary">{t("services.unit.dropIn")}</h3>
             <span className="font-mono text-xs text-fg-tertiary">{u.unit}</span>
           </header>
           {u.text ? (
-            <pre className="overflow-x-auto rounded-lg border border-line-subtle bg-inset p-4 font-mono text-xs leading-5">
+            <pre className="overflow-x-auto rounded-lg border border-line-subtle bg-inset px-3 py-3 font-mono text-xs leading-5 narrow:p-4">
               {u.text.split("\n").map((line, i) => (
-                <div key={i} className="flex gap-4">
+                <div key={i} className="flex gap-3 narrow:gap-4">
                   <span className="w-6 shrink-0 select-none text-right text-fg-disabled">{i + 1}</span>
                   <IniLine line={line} />
                 </div>

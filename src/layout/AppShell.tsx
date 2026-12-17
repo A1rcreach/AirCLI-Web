@@ -81,14 +81,18 @@ export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skip
             {children}
           </div>
         </main>
+        {showInspector && narrow ? <div aria-hidden className="fixed inset-0 z-(--z-drawer) bg-scrim animate-overlay-in" onClick={() => (inspectorMeta ? inspectorMeta.onClose() : setInspectorOpen(false))} /> : null}
         <aside
           aria-hidden={!showInspector}
           className={clsx(
             "min-h-0 overflow-hidden [grid-area:inspector]",
             showInspector && inspectorDocked && "mb-1 mr-2 rounded-(--stage-radius) border border-(--stage-border) bg-(--stage-bg) shadow-(--stage-shadow)",
-            showInspector && !inspectorDocked && "fixed rounded-l-(--stage-radius) border-l border-(--stage-border) bottom-(--layout-statusbar-height) right-0 top-(--layout-header-height) z-(--z-drawer) w-[min(var(--layout-inspector-width),100vw)] shadow-overlay",
+            showInspector && !inspectorDocked && !narrow && "fixed rounded-l-(--stage-radius) border-l border-(--stage-border) bottom-(--layout-statusbar-height) right-0 top-(--layout-header-height) z-(--z-drawer) w-[min(var(--layout-inspector-width),100vw)] shadow-overlay",
+            // 手机：详情是从底部升起的整幅抽屉（顶部留出一指宽看到底下的页面），带抓手，单手可达
+            showInspector && narrow && "fixed inset-x-0 bottom-0 top-[max(2.75rem,calc(env(safe-area-inset-top)+1.5rem))] z-(--z-drawer) flex flex-col rounded-t-2xl border-t border-(--stage-border) bg-(--panel-bg) pb-[env(safe-area-inset-bottom)] shadow-overlay animate-sheet-up",
           )}
         >
+          {showInspector && narrow ? <div aria-hidden className="mx-auto mb-0.5 mt-2 h-1 w-9 shrink-0 rounded-full bg-line" /> : null}
           {showInspector ? inspector : null}
         </aside>
         <div className="min-w-0 [grid-area:status]">{statusBar}</div>

@@ -1,8 +1,9 @@
 import { useContext, type ReactNode } from "react";
+import { clsx } from "clsx";
 import { ArrowLeft, ShieldAlert, Unplug } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
-import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
+import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../layout/viewport";
 import { Badge } from "../../components/base/Badge";
 import { Skeleton } from "../../components/base/Skeleton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
@@ -71,12 +72,12 @@ export function ServiceDetail({ name, search, children }: { name: string; search
   );
 }
 
-function BackLink({ search }: { search: ServiceSearch }) {
+function BackLink({ search, tight }: { search: ServiceSearch; tight?: boolean }) {
   const { t } = useI18n();
   const single = useViewportWidth() < BREAKPOINTS.inspector;
   if (!single) return null;
   return (
-    <AppLink to="/services" search={{ ...search }} className="mb-3 inline-flex items-center gap-1.5 rounded-sm text-xs text-fg-tertiary hover:text-fg">
+    <AppLink to="/services" search={{ ...search }} className={clsx("inline-flex items-center gap-1.5 rounded-sm text-xs text-fg-tertiary hover:text-fg", tight ? "mb-1.5" : "mb-3")}>
       <ArrowLeft aria-hidden className="size-3.5" />
       {t("services.back")}
     </AppLink>
@@ -92,6 +93,12 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
   const kb = s.kube;
   const cp = s.compose;
   const started = dk ? dockerStarted(dk.startedAt) : null;
+  const narrow = useViewportWidth() < BREAKPOINTS.narrow;
+  const short = useShortViewport();
+  const { pathname } = useCurrentRoute();
+  // 窄屏进入日志、资源、终端等子页时页头收成一行（名字 + 相位 + 操作带），把高度让给内容；横屏等矮视口一律收起
+  const base = "/services/" + encodeURIComponent(s.name);
+  const condensed = short || (narrow && pathname !== base && pathname !== base + "/");
   const facts: [string, ReactNode][] = cp
     ? [
         [t("services.fact.project"), cp.project],
@@ -123,56 +130,69 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
     [t("services.fact.boot"), boot === null ? s.systemd?.unitFileState || "—" : boot ? t("services.boot.on") : t("services.boot.off")],
       ];
   return (
-    <header className="relative shrink-0 overflow-hidden border-b border-line-subtle px-4 pb-4 pt-4 narrow:px-6 narrow:pt-5">
+    <header className={clsx("relative shrink-0 overflow-hidden border-b border-line-subtle px-4 narrow:px-6", condensed ? "pb-3 pt-2.5" : "pb-3.5 pt-3 narrow:pb-4 narrow:pt-5")}>
       <div aria-hidden className="pointer-events-none absolute inset-0 transition-[background] duration-slow" style={{ background: `radial-gradient(60% 140% at 0% 0%, color-mix(in srgb, ${color} 16%, transparent), transparent 70%), radial-gradient(40% 120% at 100% 0%, var(--material-glow-secondary), transparent 70%)` }} />
       <div className="relative">
-        <BackLink search={search} />
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-          <div className="min-w-0">
-            <div className="mb-2 flex flex-wrap items-center gap-1.5">
-              <RuntimeChip runtime={s.runtime} />
-              <Badge tone={s.origin === "managed" ? "accent" : "neutral"}>{origin(s.origin)}</Badge>
-              <Badge tone="neutral">{s.kind}</Badge>
-              {s.privileged ? (
-                <Badge tone="warning">
-                  <ShieldAlert aria-hidden className="size-3" />
-                  {t("services.privileged")}
-                </Badge>
-              ) : null}
-              {!s.installed ? <Badge tone="info">{t("services.notInstalled")}</Badge> : null}
-            </div>
-            <h2 className="type-headline flex items-center gap-3 font-mono text-fg">
-              <PhaseOrb phase={s.phase} size="lg" />
+        {short ? null : <BackLink search={search} tight={condensed} />}
+        <div className={clsx("flex flex-wrap items-start justify-between gap-x-6", condensed ? "gap-y-2.5" : "gap-y-3 narrow:gap-y-4")}>
+          <div className="min-w-0 max-w-full">
+            {condensed ? null : (
+              <div className="mb-2 scroll-strip items-center gap-1.5 narrow:flex-wrap narrow:pr-0 narrow:[mask-image:none]">
+                <RuntimeChip runtime={s.runtime} />
+                <Badge tone={s.origin === "managed" ? "accent" : "neutral"}>{origin(s.origin)}</Badge>
+                <Badge tone="neutral">{s.kind}</Badge>
+                {s.privileged ? (
+                  <Badge tone="warning">
+                    <ShieldAlert aria-hidden className="size-3" />
+                    {t("services.privileged")}
+                  </Badge>
+                ) : null}
+                {!s.installed ? <Badge tone="info">{t("services.notInstalled")}</Badge> : null}
+              </div>
+            )}
+            <h2 className={clsx("flex items-center gap-3 font-mono text-fg", condensed ? "type-title" : "type-headline")}>
+              <PhaseOrb phase={s.phase} size={condensed ? "md" : "lg"} />
               <span className="truncate">{s.name}</span>
+              {condensed ? <PhaseText phase={s.phase} className="ml-auto shrink-0 font-sans text-xs font-medium" /> : null}
             </h2>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-secondary">
-              <PhaseText phase={s.phase} className="font-medium" />
-              {s.systemd ? (
-                <>
-                  <span aria-hidden className="text-fg-tertiary">·</span>
-                  <span className="font-mono text-xs text-fg-tertiary">{s.systemd.activeState + "/" + s.systemd.subState}</span>
-                </>
-              ) : null}
-              {s.docker ? (
-                <>
-                  <span aria-hidden className="text-fg-tertiary">·</span>
-                  <span className="font-mono text-xs text-fg-tertiary">{s.docker.status + (s.docker.health ? " / " + s.docker.health : "")}</span>
-                </>
-              ) : null}
-              {refName(s.ref) ? (
-                <>
-                  <span aria-hidden className="text-fg-tertiary">·</span>
-                  <span className="font-mono text-xs text-fg-tertiary">{refName(s.ref)}</span>
-                  {s.ref.containerId ? <span className="font-mono text-2xs text-fg-tertiary/70">{s.ref.containerId.slice(0, 12)}</span> : null}
-                </>
-              ) : null}
-            </p>
+            {condensed ? null : (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-secondary">
+                <PhaseText phase={s.phase} className="font-medium" />
+                {s.systemd ? (
+                  <>
+                    <span aria-hidden className="text-fg-tertiary">·</span>
+                    <span className="font-mono text-xs text-fg-tertiary">{s.systemd.activeState + "/" + s.systemd.subState}</span>
+                  </>
+                ) : null}
+                {s.docker ? (
+                  <>
+                    <span aria-hidden className="text-fg-tertiary">·</span>
+                    <span className="font-mono text-xs text-fg-tertiary">{s.docker.status + (s.docker.health ? " / " + s.docker.health : "")}</span>
+                  </>
+                ) : null}
+                {refName(s.ref) ? (
+                  <>
+                    <span aria-hidden className="text-fg-tertiary">·</span>
+                    <span className="font-mono text-xs text-fg-tertiary">{refName(s.ref)}</span>
+                    {s.ref.containerId ? <span className="font-mono text-2xs text-fg-tertiary/70">{s.ref.containerId.slice(0, 12)}</span> : null}
+                  </>
+                ) : null}
+              </p>
+            )}
             {s.reason && s.capabilities ? <p className="mt-1 text-xs text-state-warning">{s.reason}</p> : null}
           </div>
-          <div className="flex flex-col gap-2 sm:items-end">
-            <ServiceActions service={s} onDone={onDone} />
-            <ExtActions service={s} onDone={onDone} />
-          </div>
+          {narrow || short ? (
+            /* 窄屏与矮视口：生命周期与容器操作并成一条可横向滑动的按钮带，不再折成参差的多行 */
+            <div className="-mx-4 w-[calc(100%+2rem)] scroll-strip items-center gap-3 px-4 narrow:-mx-6 narrow:w-[calc(100%+3rem)] narrow:px-6">
+              <ServiceActions service={s} onDone={onDone} strip />
+              <ExtActions service={s} onDone={onDone} strip />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 sm:items-end">
+              <ServiceActions service={s} onDone={onDone} />
+              <ExtActions service={s} onDone={onDone} />
+            </div>
+          )}
         </div>
         {!s.capabilities ? (
           <div role="status" className="mt-4 flex items-start gap-2 rounded-md border border-state-warning/40 bg-state-warning-soft px-3 py-2 text-sm text-state-warning">
@@ -183,14 +203,17 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
             </span>
           </div>
         ) : null}
-        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2">
-          {facts.map(([k, v]) => (
-            <div key={k} className="flex flex-col">
-              <dt className="type-overline">{k}</dt>
-              <dd className="font-mono text-sm text-fg">{v}</dd>
-            </div>
-          ))}
-        </dl>
+        {condensed ? null : (
+          /* 关键事实：宽屏是一排键值；窄屏是一条可横向滑动的事实胶囊 */
+          <dl className="-mx-4 mt-3 scroll-strip gap-2 px-4 narrow:mx-0 narrow:mt-4 narrow:flex-wrap narrow:gap-x-8 narrow:gap-y-2 narrow:px-0 narrow:[mask-image:none]">
+            {facts.map(([k, v]) => (
+              <div key={k} className="flex max-w-[16rem] flex-col rounded-md border border-line-subtle bg-inset/60 px-3 py-1.5 narrow:max-w-none narrow:border-0 narrow:bg-transparent narrow:p-0">
+                <dt className="type-overline whitespace-nowrap">{k}</dt>
+                <dd className="truncate font-mono text-sm text-fg narrow:whitespace-normal">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
     </header>
   );
@@ -222,7 +245,7 @@ function DetailTabs({ service: s, search }: { service: Service; search: ServiceS
     })),
   ];
   return (
-    <div className="shrink-0 border-b border-line-subtle px-6 py-2">
+    <div className="shrink-0 border-b border-line-subtle px-4 py-2 narrow:px-6">
       <TabLinks label={t("services.tabs")} tabs={tabs} />
     </div>
   );

@@ -8,3 +8,7 @@
 
 /* 主题切换走 data-theme 属性，而不是系统偏好；dark: 变体跟随它 */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="glass"], [data-theme="glass"] *));
+
+/* 矮视口（手机横屏等，高度不足 560px）：页头与外壳收紧，让首屏留给内容 */
+@custom-variant short (@media (max-height: 560px));
+

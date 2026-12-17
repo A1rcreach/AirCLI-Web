@@ -1,11 +1,13 @@
 import { useCallback } from "react";
-import { History, RotateCcw } from "lucide-react";
+import { ChevronRight, Fingerprint, History, ListChecks, RotateCcw, ScrollText } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
-import { HashText } from "../../components/composite/HashText";
+import { FingerprintText } from "../../components/composite/FingerprintText";
+import { DangerZone, DetailSection } from "../../components/composite/DetailSection";
+import { Disclosure } from "../../components/base/Disclosure";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
@@ -80,6 +82,7 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
     ...[...history].reverse().filter((v) => v.version !== viewed.version).map((v) => ({ value: String(v.version), label: "v" + v.version + (v.version === current.version ? " · " + t("identity.version.current") : "") })),
   ];
   const diffValue = !against ? NONE : search.diff === "template" ? TEMPLATE : String(against.version);
+  const rewrite = viewed.version !== current.version || Boolean(template && (!template.matches || template.templateChanged));
   return (
     <>
       <header className="flex flex-col gap-2">
@@ -98,16 +101,19 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
         </div>
         <p className="text-xs text-fg-tertiary">{t("identity.version.by", { by: current.createdBy, at: format.dateTime(current.createdAt) })}</p>
       </header>
-      <Fields
-        items={[
-          [t("identity.digest"), <HashText key="d" value={current.digest} size={16} />],
-          ...(current.templateDigest ? [[t("identity.templateDigest"), <HashText key="f" value={current.templateDigest} size={16} />] as const] : []),
-          ...(template ? [[t("identity.template.baseline"), "v" + template.baseline.version + " · " + format.dateTime(template.baseline.createdAt)] as const] : []),
-        ]}
-      />
+      <DetailSection title={t("identity.group.integrity")} icon={<Fingerprint aria-hidden />}>
+        <Fields
+          items={[
+            [t("identity.digest"), <FingerprintText key="d" value={current.digest} />],
+            ...(current.templateDigest ? [[t("identity.templateDigest"), <FingerprintText key="f" value={current.templateDigest} />] as const] : []),
+            ...(template ? [[t("identity.template.baseline"), "v" + template.baseline.version + " · " + format.dateTime(template.baseline.createdAt)] as const] : []),
+          ]}
+        />
+      </DetailSection>
       {template?.templateChanged ? <p className="rounded-md bg-state-warning-soft px-3 py-2 text-xs text-state-warning">{t("identity.template.newTemplateHint")}</p> : null}
 
-      <section className="flex flex-col gap-3">
+      <DetailSection title={t("identity.rules")} icon={<ListChecks aria-hidden />} aside={<span className="font-mono">{t("identity.rulesCount", { n: viewed.rules.length })}</span>}>
+        <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-2">
           <Select label={t("identity.version.view")} value={String(viewed.version)} onValueChange={(v) => setSearch({ version: Number(v) === current.version ? undefined : Number(v) })} options={[...history].reverse().map((v) => ({ value: String(v.version), label: "v" + v.version + (v.version === current.version ? " · " + t("identity.version.current") : "") }))} />
           <Select label={t("identity.diff.against")} value={diffValue} onValueChange={(v) => setSearch({ diff: v === NONE ? undefined : v === TEMPLATE ? "template" : Number(v) })} options={diffOptions} />
@@ -135,9 +141,11 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
             {viewed.rules.length === 0 ? <li className="text-sm text-fg-tertiary">{t("identity.rules.empty")}</li> : null}
           </ul>
         )}
-      </section>
+        </div>
+      </DetailSection>
 
-      <div className="flex flex-wrap gap-2 border-t border-line-subtle pt-4">
+      {rewrite ? (
+      <DangerZone title={t("identity.role.changeTitle")} description={t("identity.role.changeHint")}>
         {viewed.version !== current.version ? (
           <ActionButton op="access.role.rollback" subject={current.role} icon={<History aria-hidden className="size-3.5" />} question={t("identity.rollbackQuestion", { role: current.role, v: viewed.version })} onRun={() => void run(() => source.rollback(current.role, viewed.version, current.version), t("identity.rolledBack", { role: current.role, v: viewed.version })).then((ok) => ok && onChanged())}>
             {t("identity.rollback", { v: viewed.version })}
@@ -148,11 +156,11 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
             {t("identity.reset")}
           </ActionButton>
         ) : null}
-      </div>
+      </DangerZone>
+      ) : null}
 
-      <section className="flex flex-col gap-2">
-        <p className="type-overline">{t("identity.history")}</p>
-        <ol className="flex flex-col">
+      <Disclosure framed summary={t("identity.history")} icon={<History aria-hidden className="size-4" />} hint={t("identity.historyCount", { n: history.length })} label={t("identity.history")}>
+        <ol className="-mx-2 -my-1 flex flex-col">
           {[...history].reverse().map((v) => (
             <li key={v.version}>
               <AppLink
@@ -160,7 +168,7 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
                 params={{ role: current.role }}
                 search={v.version === current.version ? {} : { version: v.version }}
                 aria-current={v.version === viewed.version ? "true" : undefined}
-                className={clsx("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-hover", v.version === viewed.version && "bg-selected")}
+                className={clsx("flex min-h-10 items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-hover", v.version === viewed.version && "bg-selected")}
               >
                 <span className="w-9 font-mono text-xs text-fg">v{v.version}</span>
                 <VersionSourceBadge source={v.source} />
@@ -170,9 +178,11 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
             </li>
           ))}
         </ol>
-      </section>
-      <AppLink to="/audit" search={{ op: "access.role." }} className="text-sm text-accent-fg hover:underline">
-        {t("identity.role.auditLink")}
+      </Disclosure>
+      <AppLink to="/audit" search={{ op: "access.role." }} className="flex min-h-11 items-center gap-2 rounded-lg border border-line-subtle px-3.5 text-sm text-fg-secondary transition-colors duration-fast hover:border-line hover:text-fg">
+        <ScrollText aria-hidden className="size-4 text-accent-fg" />
+        <span className="flex-1">{t("identity.role.auditLink")}</span>
+        <ChevronRight aria-hidden className="size-4 text-fg-tertiary" />
       </AppLink>
     </>
   );

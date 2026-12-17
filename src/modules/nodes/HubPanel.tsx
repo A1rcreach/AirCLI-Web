@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Copy, Radio, ShieldOff, ShieldCheck } from "lucide-react";
+import { Radio, ShieldOff, ShieldCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
-import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { TextField } from "../../components/base/TextField";
 import { Disclosure } from "../../components/base/Disclosure";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
+import { FingerprintText } from "../../components/composite/FingerprintText";
 import { useRunAction } from "../../components/composite/run-action";
 import type { HubStatus } from "./source";
 import { useNodesSource } from "./nodes-source-context";
@@ -21,7 +21,6 @@ export function HubPanel({ status, onChanged }: { status: HubStatus; onChanged: 
   const [listen, setListen] = useState(status.hubEndpoint || ":7443");
   const [heartbeat, setHeartbeat] = useState(String(status.heartbeatSec || 30));
   const [offline, setOffline] = useState(String(status.offlineSec || 90));
-  const [copied, setCopied] = useState(false);
 
   const enable = async () => {
     if (
@@ -77,21 +76,7 @@ export function HubPanel({ status, onChanged }: { status: HubStatus; onChanged: 
               [t("nodes.hub.endpoint"), status.hubEndpoint || "—", { mono: true }],
               [
                 t("nodes.hub.caFingerprint"),
-                status.caFingerprint ? (
-                  <span key="fp" className="inline-flex items-center gap-2 font-mono text-xs">
-                    <span className="break-all">{status.caFingerprint}</span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon={<Copy aria-hidden className="size-3.5" />}
-                      onClick={() => void navigator.clipboard?.writeText(status.caFingerprint).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}
-                    >
-                      {copied ? t("common.copied") : t("common.copy")}
-                    </Button>
-                  </span>
-                ) : (
-                  "—"
-                ),
+                <FingerprintText key="fp" value={status.caFingerprint} />,
               ],
               [t("nodes.hub.heartbeat"), t("nodes.hub.seconds", { n: status.heartbeatSec })],
               [t("nodes.hub.offlineAfter"), t("nodes.hub.seconds", { n: status.offlineSec })],
