@@ -1,8 +1,8 @@
+import { EmptyState } from "../../components/composite/EmptyState";
 import { useState } from "react";
-import { Plus, RefreshCw, Copy } from "lucide-react";
+import { Plus, RefreshCw, Copy, KeyRound } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
-import { Card, CardBody } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
@@ -109,12 +109,7 @@ export function TokensPage() {
               <span className="text-xs text-fg-tertiary">{t("nodes.token.count", { n: active.length })}</span>
             </div>
             {active.length === 0 ? (
-              <Card className="border-dashed">
-                <CardBody className="flex flex-col items-start gap-2 py-8">
-                  <p className="text-sm font-medium text-fg">{t("nodes.token.empty")}</p>
-                  <p className="max-w-lg text-sm text-fg-secondary">{t("nodes.token.emptyHint")}</p>
-                </CardBody>
-              </Card>
+              <EmptyState icon={<KeyRound className="size-5" />} title={t("nodes.token.empty")} description={t("nodes.token.emptyHint")} />
             ) : (
               <DataTable label={t("nodes.tab.tokens")} columns={columns} rows={active} rowKey={(x) => x.id} empty={t("nodes.token.empty")} />
             )}

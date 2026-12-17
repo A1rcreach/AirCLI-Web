@@ -6,6 +6,7 @@
 @theme inline {
   --color-*: initial;
   --color-page: var(--color-bg-page);
+  --color-stage: var(--color-bg-stage);
   --color-surface: var(--color-bg-surface);
   --color-raised: var(--color-bg-raised);
   --color-overlay: var(--color-bg-overlay);
@@ -87,8 +88,8 @@
   --animate-*: initial;
   --animate-shimmer: shimmer 1.6s var(--motion-ease-in-out) infinite;
   --animate-overlay-in: overlay-in var(--motion-duration-normal) var(--motion-ease-out);
-  --animate-content-in: content-in var(--motion-duration-normal) var(--motion-ease-out);
-  --animate-pop-in: pop-in var(--motion-duration-fast) var(--motion-ease-out);
+  --animate-content-in: content-in var(--motion-duration-slow) var(--motion-ease-spring);
+  --animate-pop-in: pop-in var(--motion-duration-normal) var(--motion-ease-spring);
   --animate-toast-in: toast-in var(--motion-duration-slow) var(--motion-ease-spring);
   --animate-node-pulse: node-pulse 2.4s var(--motion-ease-out) infinite;
   --animate-trail-draw: trail-draw var(--motion-duration-trail) var(--motion-ease-out) both;
@@ -122,6 +123,13 @@
 @utility type-title {
   font-family: var(--font-display);
   font-size: var(--font-size-lg);
+  line-height: var(--line-height-snug);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+}
+@utility type-section {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
   line-height: var(--line-height-snug);
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-tight);

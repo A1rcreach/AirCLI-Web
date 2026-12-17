@@ -1,6 +1,8 @@
 import { useI18n } from "../../i18n/i18n-context";
 
+import { Waypoints } from "lucide-react";
 import { Badge } from "../../components/base/Badge";
+import { EmptyState } from "../../components/composite/EmptyState";
 import { Fields } from "../../components/composite/Fields";
 import { Metric } from "../../components/composite/Metric";
 import { ABI_BLOCKS_BIND, sandboxAbi } from "./model";
@@ -13,9 +15,7 @@ export function GatewayStatusCard({ status, now }: { status: GatewayStatus | nul
   const label = t("sites.status");
   if (!status) {
     return (
-      <section aria-label={label} className="rounded-lg border border-dashed border-line-strong p-4">
-        <p className="text-sm text-fg-secondary">{t("sites.notConfigured")}</p>
-      </section>
+      <EmptyState size="sm" label={label} icon={<Waypoints className="size-5" />} title={t("sites.notConfigured")} />
     );
   }
   const abi = sandboxAbi(status.sandbox);

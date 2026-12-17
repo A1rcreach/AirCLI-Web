@@ -42,7 +42,7 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
   const current = findModuleByPath(useCurrentRoute().pathname);
 
   return (
-    <header className="flex h-full items-center gap-3 border-b border-line-subtle bg-[color-mix(in_oklab,var(--color-bg-page)_70%,transparent)] px-3 backdrop-blur-[var(--blur-md)]">
+    <header className="flex h-full items-center gap-3 border-b border-line-subtle px-3 narrow:border-b-0 narrow:pl-1">
       {narrow ? (
         <IconButton label={t("shell.openNav")} onClick={() => setNavOpen(true)}>
           <Menu aria-hidden className="size-4" />
@@ -61,7 +61,7 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
         <button
           type="button"
           onClick={() => setCommandOpen(true)}
-          className="group mr-1 hidden h-8 w-64 items-center gap-2 rounded-md border border-line-subtle bg-surface px-2.5 text-sm text-fg-tertiary shadow-highlight transition-[border-color,color] duration-fast hover:border-line hover:text-fg-secondary compact:flex"
+          className="group mr-1 hidden h-8 w-64 items-center gap-2 rounded-lg border border-line-subtle bg-(--stage-bg) px-2.5 text-sm text-fg-tertiary shadow-highlight transition-[border-color,color] duration-fast hover:border-line hover:text-fg-secondary compact:flex"
         >
           <Search aria-hidden className="size-3.5" />
           <span className="flex-1 text-left">{t("shell.search")}</span>
@@ -115,7 +115,7 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
 function Menu2({ children }: { children: ReactNode }) {
   return (
     <DropdownMenu.Portal>
-      <DropdownMenu.Content align="end" sideOffset={6} className="z-(--z-popover) min-w-40 rounded-md border border-line bg-overlay p-1 shadow-overlay animate-pop-in">
+      <DropdownMenu.Content align="end" sideOffset={6} className="z-(--z-popover) min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-(--overlay-border) bg-(--overlay-bg) p-1 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur) animate-pop-in">
         {children}
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
@@ -124,7 +124,7 @@ function Menu2({ children }: { children: ReactNode }) {
 
 function MenuItem({ children, selected, onSelect, icon }: { children: ReactNode; selected: boolean; onSelect: () => void; icon?: ReactNode }) {
   return (
-    <DropdownMenu.Item onSelect={onSelect} className="flex h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 text-sm text-fg outline-none data-[highlighted]:bg-hover">
+    <DropdownMenu.Item onSelect={onSelect} className="flex h-9 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm text-fg outline-none transition-colors duration-instant data-[highlighted]:bg-hover narrow:h-8">
       <span className="text-fg-tertiary">{icon}</span>
       <span className="flex-1">{children}</span>
       {selected ? <Check aria-hidden className="size-3.5 text-accent-fg" /> : null}

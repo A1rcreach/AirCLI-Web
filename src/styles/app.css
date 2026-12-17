@@ -4,6 +4,7 @@
 @import "./theme.css";
 @import "./base.css";
 @import "./materials.css";
+@import "./motion.css";
 
 /* 主题切换走 data-theme 属性，而不是系统偏好；dark: 变体跟随它 */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="glass"], [data-theme="glass"] *));

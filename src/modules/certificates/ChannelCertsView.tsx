@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Ban, Copy, KeyRound, RefreshCw } from "lucide-react";
+import { Ban, Copy, KeyRound, Lock, RefreshCw } from "lucide-react";
+import { EmptyState } from "../../components/composite/EmptyState";
 import { useI18n } from "../../i18n/i18n-context";
 
 import type { MessageKey } from "../../i18n/locale";
@@ -35,7 +36,7 @@ export function ChannelCertsView() {
   const { t } = i18n;
   const a = useAvailability("cert.channel.list");
   if (a.state === "pending") return <Skeleton className="h-24 w-full" />;
-  if (a.state === "unavailable") return <p className="rounded-lg border border-dashed border-line-strong p-4 text-sm text-fg-tertiary">{t("cert.channel.unavailable", { reason: describeCause(a.cause, i18n) })}</p>;
+  if (a.state === "unavailable") return <EmptyState size="sm" icon={<Lock className="size-5" />} title={t("cert.channel.unavailable", { reason: describeCause(a.cause, i18n) })} />;
   return <ChannelCertsBody />;
 }
 

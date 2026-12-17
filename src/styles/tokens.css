@@ -89,6 +89,7 @@
   --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --motion-ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
   --motion-ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --motion-stagger-step: 45ms; /* 交错入场的步长（motion.css 的 stagger） */
   /* 按住确认的时长是功能性的（防误触），不随减少动效变成 0 */
   --confirm-hold-duration: 1200ms;
 
@@ -201,10 +202,11 @@
   color-scheme: dark;
 
   /* 原始值 */
-  --raw-black-0: #08090b;
-  --raw-black-1: #101114;
-  --raw-black-2: #16171b;
-  --raw-black-3: #1c1d22;
+  --raw-black-0: #07080a;
+  --raw-black-05: #0c0d10;
+  --raw-black-1: #121317;
+  --raw-black-2: #18191e;
+  --raw-black-3: #1e2025;
   --raw-gray-50: #f1f2f4;
   --raw-gray-300: #a3a7b0;
   --raw-gray-500: #868b95;
@@ -217,8 +219,9 @@
   --raw-red-400: #ff6b6e;
   --raw-blue-400: #7ab0ff;
 
-  /* 语义：背景层级 */
+  /* 语义：背景层级。四层：画布（page，外框与侧栏）→ 舞台（stage，主区）→ 卡片（surface）→ 抬升 / 浮层（raised / overlay） */
   --color-bg-page: var(--raw-black-0);
+  --color-bg-stage: var(--raw-black-05);
   --color-bg-surface: var(--raw-black-1);
   --color-bg-raised: var(--raw-black-2);
   --color-bg-overlay: var(--raw-black-3);
@@ -235,7 +238,7 @@
   --color-text-on-accent: var(--brand-ink);
 
   /* 语义：边框与分割线 */
-  --color-border-subtle: rgb(255 255 255 / 0.06);
+  --color-border-subtle: rgb(255 255 255 / 0.065);
   --color-border-default: rgb(255 255 255 / 0.10);
   --color-border-strong: rgb(255 255 255 / 0.16);
   --color-border-highlight: rgb(255 255 255 / 0.08);
@@ -288,6 +291,10 @@
   --button-secondary-bg: var(--color-bg-raised);
   --button-secondary-bg-hover: var(--color-bg-overlay);
   --button-secondary-border: var(--color-border-default);
+  /* 实心按钮的顶部受光与外发光：按钮像一块微凸的玻璃，而不是平涂色块 */
+  --button-primary-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0) 55%);
+  --button-primary-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 18px -8px var(--color-accent-glow);
+  --button-secondary-shadow: inset 0 1px 0 0 var(--color-border-highlight), 0 1px 2px rgb(0 0 0 / 0.3);
   --button-radius: var(--radius-sm);
   --button-height: 32px;
   --input-bg: var(--color-bg-surface);
@@ -300,9 +307,21 @@
   --surface-blur: 0px;
   --card-sheen: none;
   --card-bg: var(--color-bg-surface);
-  --card-border: var(--color-border-subtle);
+  --card-border: rgb(255 255 255 / 0.075);
   --card-radius: var(--radius-lg);
-  --card-shadow: var(--shadow-inset-highlight);
+  /* 深色：顶边 1px 微高光 + 压暗的外投影，卡片从舞台上浮起来 */
+  --card-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.045), 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -18px rgb(0 0 0 / 0.75);
+  --card-head-bg: linear-gradient(180deg, rgb(255 255 255 / 0.022), transparent);
+  /* 舞台：主区是画布上的一块圆角面板，和侧栏、顶栏分开 */
+  --stage-bg: var(--color-bg-stage);
+  --stage-border: rgb(255 255 255 / 0.07);
+  --stage-radius: var(--radius-xl);
+  --stage-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.035), 0 0 0 1px rgb(0 0 0 / 0.4), 0 24px 60px -30px rgb(0 0 0 / 0.8);
+  /* 页头色带：标题区比内容区稍亮，是页面的视觉锚点 */
+  --page-head-bg: linear-gradient(180deg, rgb(255 255 255 / 0.028) 0%, rgb(255 255 255 / 0.008) 100%);
+  --table-head-bg: rgb(255 255 255 / 0.025);
+  /* 危险区：卡片底部一抹极淡的危险色，提醒但不喧宾夺主 */
+  --danger-zone-bg: linear-gradient(180deg, transparent 40%, var(--color-danger-tint) 220%);
   --panel-bg: var(--color-bg-surface);
   --panel-divider: var(--color-border-subtle);
   --overlay-bg: var(--color-bg-overlay);
@@ -311,7 +330,8 @@
   --overlay-shadow: var(--shadow-lg), var(--shadow-inset-highlight);
   --sidebar-bg: var(--color-bg-page);
   --sidebar-item-bg-hover: var(--color-bg-hover);
-  --sidebar-item-bg-active: var(--color-bg-active);
+  --sidebar-item-bg-active: rgb(255 255 255 / 0.065);
+  --sidebar-item-shadow-active: inset 0 1px 0 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.04);
   --tooltip-bg: var(--color-bg-overlay);
   --badge-radius: var(--radius-full);
 }
@@ -322,7 +342,8 @@
   --brand-gradient-text: linear-gradient(100deg in oklab, var(--brand-contrail-deep) 0%, #0b8792 48%, #b4602f 100%);
   color-scheme: light;
 
-  --color-bg-page: #fafafb;
+  --color-bg-page: #f1f2f4;
+  --color-bg-stage: #fafafb;
   --color-bg-surface: #ffffff;
   --color-bg-raised: #ffffff;
   --color-bg-overlay: #ffffff;
@@ -333,7 +354,7 @@
 
   --color-text-primary: #16171a;
   --color-text-secondary: #555a63;
-  --color-text-tertiary: #6e737c;
+  --color-text-tertiary: #646973;
   --color-text-disabled: #a8acb3;
   --color-text-on-accent: #ffffff;
 
@@ -374,9 +395,20 @@
   --material-noise-opacity: 0;
 
   --button-secondary-bg: #ffffff;
-  --button-secondary-bg-hover: #f3f3f5;
-  --card-shadow: var(--shadow-sm);
-  --sidebar-bg: #f4f4f6;
+  --button-secondary-bg-hover: #f6f6f8;
+  --button-primary-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(10 117 132 / 0.3), 0 6px 16px -8px rgb(10 117 132 / 0.5);
+  --button-secondary-shadow: 0 1px 2px rgb(16 17 20 / 0.06);
+  --card-border: rgb(0 0 0 / 0.075);
+  /* 浅色：层级靠柔和投影，不靠底色 */
+  --card-shadow: 0 1px 2px rgb(16 17 20 / 0.04), 0 4px 14px -6px rgb(16 17 20 / 0.07);
+  --card-head-bg: linear-gradient(180deg, rgb(16 17 20 / 0.018), transparent);
+  --stage-border: rgb(0 0 0 / 0.07);
+  --stage-shadow: 0 1px 2px rgb(16 17 20 / 0.04), 0 16px 40px -24px rgb(16 17 20 / 0.14);
+  --page-head-bg: linear-gradient(180deg, #ffffff 0%, rgb(255 255 255 / 0) 100%);
+  --table-head-bg: #f7f7f9;
+  --sidebar-bg: var(--color-bg-page);
+  --sidebar-item-bg-active: #ffffff;
+  --sidebar-item-shadow-active: 0 1px 2px rgb(16 17 20 / 0.06), 0 0 0 1px rgb(0 0 0 / 0.05);
 }
 
 /* ---------- 毛玻璃 / 渐变 / 噪点（高端主题） ---------- */
@@ -385,6 +417,7 @@
 
   /* 玻璃：深海青底 + 品牌色极光，所有面板半透明并模糊背后的光；文字对比度：页面底上主 / 次 / 三级文字为 18.4 / 12.8 / 9.1:1，最亮的卡片面（约 #12343a）上为 12.7 / 8.8 / 6.3:1，均高于 WCAG AA 的 4.5:1 */
   --color-bg-page: #031015;
+  --color-bg-stage: rgb(2 14 18 / 0.42);
   --color-bg-surface: rgb(168 240 232 / 0.055);
   --color-bg-raised: rgb(168 240 232 / 0.085);
   --color-bg-overlay: rgb(8 30 36 / 0.78);
@@ -442,7 +475,14 @@
   --card-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.085) 0%, rgb(255 255 255 / 0.02) 38%, rgb(61 214 230 / 0.025) 100%);
   --card-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.20), inset 0 0 0 1px rgb(168 240 232 / 0.04), 0 10px 30px -12px rgb(0 0 0 / 0.55);
   --panel-bg: rgb(10 40 46 / 0.30);
-  --sidebar-bg: rgb(3 20 25 / 0.46);
+  --sidebar-bg: transparent;
+  --stage-border: rgb(168 240 232 / 0.11);
+  --stage-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 24px 60px -30px rgb(0 0 0 / 0.7);
+  --page-head-bg: linear-gradient(180deg, rgb(168 240 232 / 0.05) 0%, transparent 100%);
+  --table-head-bg: rgb(168 240 232 / 0.04);
+  --card-head-bg: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent);
+  --sidebar-item-bg-active: rgb(168 240 232 / 0.10);
+  --sidebar-item-shadow-active: inset 0 1px 0 0 rgb(255 255 255 / 0.10), 0 0 0 1px rgb(168 240 232 / 0.10);
 }
 
 /* ---------- 减少动效 ---------- */
@@ -473,6 +513,7 @@
     --card-bg: #0b1a1e;
     --sidebar-bg: #06161a;
     --material-glass-bg: rgb(10 24 28 / 0.94);
+    --color-bg-stage: #081114;
     --color-bg-surface: #0b1316;
     --color-bg-raised: #10191d;
     --color-bg-overlay: #142226;
@@ -497,6 +538,7 @@
     --card-bg: #0b1a1e;
     --sidebar-bg: #06161a;
     --material-glass-bg: rgb(10 24 28 / 0.98);
+    --color-bg-stage: #081114;
     --color-bg-surface: #0b1316;
     --color-bg-raised: #10191d;
     --color-bg-overlay: #142226;

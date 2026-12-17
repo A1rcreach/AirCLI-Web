@@ -42,13 +42,14 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
   const offline = state.status === "offline";
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <nav aria-label={t("module.settings")} className="flex w-56 shrink-0 flex-col border-r border-line-subtle bg-(--sidebar-bg) [--scroll-fade:var(--sidebar-bg)]">
-        <ScrollRegion className="p-3" restorationId="settings.categories">
+    <div className="flex min-h-0 flex-1 flex-col compact:flex-row">
+      {/* 窄屏：类别导航收成顶部一条可横滑的分段栏；宽屏：左侧分组列表 */}
+      <nav aria-label={t("module.settings")} className="flex shrink-0 flex-col border-b border-line-subtle compact:w-56 compact:border-b-0 compact:border-r">
+        <ScrollRegion axis="both" className="flex gap-5 px-4 py-2.5 compact:block compact:p-3" restorationId="settings.categories">
           {groups.map(([s, cats]) => (
-            <div key={s} className="mb-5">
-              <p className="type-overline mb-1.5 px-2">{t(s === "account" ? "settings.group.personal" : "settings.group.system")}</p>
-              <ul className="flex flex-col gap-0.5">
+            <div key={s} className="flex shrink-0 items-center gap-2 compact:mb-5 compact:block">
+              <p className="type-overline shrink-0 compact:mb-1.5 compact:px-2">{t(s === "account" ? "settings.group.personal" : "settings.group.system")}</p>
+              <ul className="flex gap-1 compact:flex-col compact:gap-0.5">
                 {cats.map((c) => (
                   <CategoryLink key={c} id={c} scope={s} active={c === category && s === scope} label={catalog.categories[c]?.[locale] ?? c} />
                 ))}
@@ -59,7 +60,7 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
         </ScrollRegion>
       </nav>
       <ScrollRegion label={title} id="main-scroll" restorationId="settings.items">
-        <div className="mx-auto w-full max-w-3xl px-8 pb-16 pt-8">
+        <div className="mx-auto w-full max-w-3xl px-5 pb-16 pt-6 animate-content-in narrow:px-8 narrow:pt-8">
           <p className="type-overline mb-2">{t(scope === "account" ? "settings.group.personal" : "settings.group.system")}</p>
           <h1 className="type-headline mb-6 text-fg">{title}</h1>
           {page ? page.content : null}
@@ -74,7 +75,7 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
           {publicItems.length > 0 ? (
             <section className="mt-8">
               <p className="type-label mb-2 text-fg-secondary">{t("settings.publicNote")}</p>
-              <div className="flex flex-col divide-y divide-line-subtle rounded-lg border border-dashed border-line-subtle">
+              <div className="flex flex-col divide-y divide-line-subtle overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--table-head-bg)">
                 {publicItems.map((d) => (
                   <SettingRow key={d.key} desc={d} offline={offline} readOnly />
                 ))}
@@ -96,7 +97,10 @@ function CategoryLink({ id, scope, active, label }: { id: string; scope: Setting
         search={scope === "system" ? { scope: "system" } : undefined}
         exact
         aria-current={active ? "page" : undefined}
-        className={clsx("relative flex h-8 items-center rounded-md px-2 text-sm transition-colors duration-fast", active ? "bg-(--sidebar-item-bg-active) text-fg" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg")}
+        className={clsx(
+          "relative flex h-9 items-center whitespace-nowrap rounded-md px-3 text-sm transition-[background-color,color,box-shadow] duration-fast narrow:h-8 compact:px-2",
+          active ? "bg-(--sidebar-item-bg-active) text-fg shadow-(--sidebar-item-shadow-active) compact:before:absolute compact:before:inset-y-2 compact:before:-left-3 compact:before:w-0.5 compact:before:rounded-full compact:before:bg-accent" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg",
+        )}
       >
         <span aria-hidden className={clsx("absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent transition-opacity", active ? "opacity-100" : "opacity-0")} />
         {label}

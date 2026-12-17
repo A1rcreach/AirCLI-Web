@@ -19,16 +19,38 @@ describe("登录页", () => {
     expect(session.calls).toEqual([{ account: "zhu", password: "s3cret" }]);
   });
 
-  it("带验证码；没有回跳地址时去概览", async () => {
+  it("默认只有账号和密码，看不到验证码框", async () => {
+    await renderWithProviders(<LoginPage onSignedIn={vi.fn()} />);
+    expect(screen.getByLabelText("账号")).toBeTruthy();
+    expect(screen.queryByLabelText("验证码")).toBeNull();
+  });
+
+  it("两步验证：第二步自动聚焦分段验证码，满 6 位自动提交；没有回跳地址时去概览", async () => {
     const session = createTestSessionSource();
     const onSignedIn = vi.fn();
     await renderWithProviders(<LoginPage onSignedIn={onSignedIn} />, { sessionSource: session });
     await userEvent.type(screen.getByLabelText("账号"), "zhu");
     await userEvent.type(screen.getByLabelText("密码"), "pw");
-    await userEvent.type(screen.getByLabelText(/验证码/), "123 456");
-    await userEvent.click(screen.getByRole("button", { name: "登录" }));
+    await userEvent.click(screen.getByRole("button", { name: "使用两步验证码登录" }));
+    const code = screen.getByLabelText("验证码");
+    expect(document.activeElement).toBe(code);
+    expect(screen.queryByLabelText("密码")).toBeNull();
+    await userEvent.type(code, "123 456");
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledWith("/overview"));
-    expect(session.calls[0]).toEqual({ account: "zhu", password: "pw", totp: "123456" });
+    expect(session.calls).toEqual([{ account: "zhu", password: "pw", totp: "123456" }]);
+  });
+
+  it("两步验证：缺密码时不进入第二步；第二步可以返回", async () => {
+    await renderWithProviders(<LoginPage onSignedIn={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText("账号"), "zhu");
+    await userEvent.click(screen.getByRole("button", { name: "使用两步验证码登录" }));
+    expect(screen.getByText("请填写密码。")).toBeTruthy();
+    expect(screen.queryByLabelText("验证码")).toBeNull();
+    await userEvent.type(screen.getByLabelText("密码"), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "使用两步验证码登录" }));
+    await userEvent.click(screen.getByRole("button", { name: "返回修改账号或密码" }));
+    expect((screen.getByLabelText("账号") as HTMLInputElement).value).toBe("zhu");
+    expect(screen.queryByLabelText("验证码")).toBeNull();
   });
 
   it("缺账号或密码时不请求，标出缺的那一项", async () => {

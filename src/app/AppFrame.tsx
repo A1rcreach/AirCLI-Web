@@ -105,7 +105,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const module = findModuleByPath(pathname);
   useSignedOutRedirect();
   return (
-    <AppShell sidebar={<Sidebar />} topbar={<Topbar notifications={<NotificationBell />} account={<AccountMenu />} />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /><LayoutDefaults /></>} skipLabel={t("shell.skipToContent")}>
+    <AppShell sidebar={<Sidebar />} topbar={<Topbar notifications={<NotificationBell />} account={<AccountMenu />} />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /><LayoutDefaults /></>} skipLabel={t("shell.skipToContent")} viewKey={module?.id}>
       {module ? (
         <ModuleGate requires={module.requires} title={t(module.titleKey)}>
           {children}

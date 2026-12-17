@@ -1,6 +1,7 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Eye, Link2, Lock, PackagePlus } from "lucide-react";
+import { EmptyState } from "../../components/composite/EmptyState";
 import { formatDuration } from "../../i18n/format";
 import { useI18n } from "../../i18n/i18n-context";
 import type { Locale, MessageKey } from "../../i18n/locale";
@@ -335,16 +336,7 @@ function ServiceStep({ services, unit, selected, onPick, error }: { services?: r
     <div className="flex flex-col gap-3">
       <p className="text-sm text-fg-secondary">{t("services.adopt.serviceHint", { unit })}</p>
       {targets.length === 0 ? (
-        <div className="flex flex-col gap-2 rounded-md border border-dashed border-line-strong p-4">
-          <p className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
-            <PackagePlus aria-hidden className="size-4 text-accent-fg" />
-            {t("services.adopt.noTargets")}
-          </p>
-          <p className="text-xs text-fg-tertiary">{t("services.adopt.noTargetsHint")}</p>
-          <div>
-            <NewServiceButton />
-          </div>
-        </div>
+        <EmptyState size="sm" icon={<PackagePlus className="size-5" />} title={t("services.adopt.noTargets")} description={t("services.adopt.noTargetsHint")} actions={<NewServiceButton />} />
       ) : (
         <div role="radiogroup" aria-label={t("services.adopt.step.service")} className="flex flex-col gap-1.5">
           {targets.map((s) => (

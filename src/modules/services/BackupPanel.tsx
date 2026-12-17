@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, HardDriveDownload, Info, RefreshCw } from "lucide-react";
+import { EmptyState } from "../../components/composite/EmptyState";
 import { useI18n } from "../../i18n/i18n-context";
 import { AdminOnly, describeCause, useAvailability } from "../../access";
 import { ScrollRegion } from "../../layout/ScrollRegion";
@@ -60,7 +61,7 @@ export function BackupPanel() {
           <p className="text-sm text-fg-tertiary">{describeCause(read.cause, i18n)}</p>
         ) : (
           <ResourceView resource={archives} skeleton={<Skeleton className="h-48 w-full" />}>
-            {(rows) => (rows && rows.length ? <ArchiveList service={s} archives={rows} /> : <p className="rounded-lg border border-dashed border-line-subtle px-4 py-10 text-center text-sm text-fg-tertiary">{t("services.backup.empty")}</p>)}
+            {(rows) => (rows && rows.length ? <ArchiveList service={s} archives={rows} /> : <EmptyState size="sm" icon={<Archive className="size-5" />} title={t("services.backup.empty")} />)}
           </ResourceView>
         )}
       </div>

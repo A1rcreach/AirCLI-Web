@@ -50,6 +50,7 @@ describe("服务概况：监视配置编辑", () => {
       settingSource: createTestSettingSource(),
     });
     const panel = await screen.findByRole("region", { name: "行为监视" });
+    await userEvent.click(within(panel).getByRole("button", { name: "编辑监视配置" }));
     const switches = within(panel).getAllByRole("switch");
     const enabledSwitch = switches[0];
     const historySwitch = switches[1];
@@ -93,6 +94,7 @@ describe("服务概况：监视配置编辑", () => {
       settingSource: createTestSettingSource(),
     });
     const panel = await screen.findByRole("region", { name: "行为监视" });
+    await userEvent.click(within(panel).getByRole("button", { name: "编辑监视配置" }));
     // 表单已按 revision 2 载入；此时模拟别人把服务推到 5
     servicesSource.data = servicesSource.data.map((s) => (s.name === "web" ? { ...s, revision: 5 } : s));
     await userEvent.type(within(panel).getByPlaceholderText(/一行一个外部依赖/), "/opt/x");
@@ -111,6 +113,7 @@ describe("服务概况：监视配置编辑", () => {
       }),
     });
     const panel = await screen.findByRole("region", { name: "行为监视" });
+    await userEvent.click(within(panel).getByRole("button", { name: "编辑监视配置" }));
     expect(within(panel).getByRole("note").textContent).toMatch(/管理员/);
     expect(within(panel).getByRole("button", { name: /保存监视配置/ })).toHaveAttribute("aria-disabled", "true");
   });

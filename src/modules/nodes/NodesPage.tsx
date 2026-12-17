@@ -1,7 +1,9 @@
-import { RefreshCw } from "lucide-react";
+import { EmptyState } from "../../components/composite/EmptyState";
+import { buttonClassName } from "../../components/base/button-styles";
+import { StatBand } from "../../components/composite/StatBand";
+import { RefreshCw, Network } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
-import { Card, CardBody } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
@@ -108,30 +110,23 @@ export function NodesPage() {
             ];
             return (
             <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
-                {stats.map((s) => (
-                  <div key={s.key} className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
-                    <p className="text-xs text-fg-tertiary">{s.label}</p>
-                    <p className={"type-metric mt-1 " + s.tone}>{s.value}</p>
-                  </div>
-                ))}
-              </div>
+              <StatBand label={t("nodes.fleet.title")} stats={stats} />
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="type-title text-fg">{t("nodes.fleet.title")}</h2>
                 <span className="text-xs text-fg-tertiary">{t("nodes.fleet.count", { n: list.length })}</span>
               </div>
               {list.length === 0 ? (
-                <Card className="border-dashed">
-                  <CardBody className="flex flex-col items-start gap-3 py-8">
-                    <p className="text-sm font-medium text-fg">{t("nodes.fleet.empty")}</p>
-                    <p className="max-w-lg text-sm text-fg-secondary">{t("nodes.fleet.emptyHint")}</p>
-                    <div className="flex flex-wrap gap-2">
-                      <AppLink to="/nodes/tokens" className="text-sm text-accent-fg hover:underline">{t("nodes.tab.tokens")}</AppLink>
-                      <span className="text-fg-tertiary">·</span>
-                      <AppLink to="/nodes/enroll" className="text-sm text-accent-fg hover:underline">{t("nodes.tab.enroll")}</AppLink>
-                    </div>
-                  </CardBody>
-                </Card>
+                <EmptyState
+                  icon={<Network className="size-5" />}
+                  title={t("nodes.fleet.empty")}
+                  description={t("nodes.fleet.emptyHint")}
+                  actions={
+                    <>
+                      <AppLink to="/nodes/tokens" className={buttonClassName("secondary", "md")}>{t("nodes.tab.tokens")}</AppLink>
+                      <AppLink to="/nodes/enroll" className={buttonClassName("primary", "md")}>{t("nodes.tab.enroll")}</AppLink>
+                    </>
+                  }
+                />
               ) : (
                 <DataTable
                   label={t("nodes.fleet.title")}

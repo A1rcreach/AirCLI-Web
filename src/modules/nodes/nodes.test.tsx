@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
@@ -226,7 +226,9 @@ describe("Desired 步骤表单", () => {
     const nodesSource = createTestNodesSource();
     await renderRoute("/nodes/n1", { nodesSource, accessSource: access() });
     expect(await screen.findByText("签名期望")).toBeTruthy();
-    expect(screen.getByText("意图步骤")).toBeTruthy();
+    expect(screen.queryByText("意图步骤")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "编辑期望" }));
+    expect(await screen.findByText("意图步骤")).toBeTruthy();
     expect(screen.getByText("步骤 1")).toBeTruthy();
     expect(screen.queryByDisplayValue('{"example":true}')).toBeNull();
     expect(screen.getByRole("button", { name: "添加步骤" })).toBeTruthy();

@@ -13,7 +13,7 @@ export function StatusBar() {
   const { t } = useI18n();
   const { snapshot, online } = useAccessState();
   return (
-    <footer aria-label="status" className="flex h-full items-center gap-4 overflow-hidden border-t border-line-subtle bg-page px-3 font-mono text-2xs text-fg-tertiary">
+    <footer aria-label="status" className="flex h-full items-center gap-4 overflow-hidden border-t border-line-subtle px-3 font-mono text-2xs text-fg-tertiary narrow:border-t-0">
       <span className="flex items-center gap-1.5">
         <Node ok={online} />
         {t("status.control")} · {online ? t("status.connected") : "—"}

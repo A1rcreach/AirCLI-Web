@@ -1,9 +1,10 @@
+import { SectionHeader } from "../../components/composite/SectionHeader";
+import { SearchInput } from "../../components/composite/SearchInput";
 import { useState, type ReactNode } from "react";
 import { Plus, RefreshCw, Rocket } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
-import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ListDetailContext } from "../../components/composite/list-detail";
@@ -100,15 +101,11 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
           <ResourceView resource={status}>{(s) => <GatewayStatusCard status={s} now={now} />}</ResourceView>
           <UpgradeNote />
           <section aria-label={t("sites.sites")} className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-medium text-fg-secondary">{t("sites.sites")}</h2>
-                <p className="text-xs text-fg-tertiary">{t("sites.applyHint")}</p>
-              </div>
-              <div className="w-64">
-                <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setQuery(e.target.value)} placeholder={t("sites.filter.placeholder")} />
-              </div>
-            </div>
+            <SectionHeader
+              title={t("sites.sites")}
+              description={t("sites.applyHint")}
+              actions={<SearchInput className="w-full narrow:w-72" label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={setQuery} placeholder={t("sites.filter.placeholder")} />}
+            />
             <ResourceView resource={sites}>
               {(all) => (
                 <DataTable

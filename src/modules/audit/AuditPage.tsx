@@ -1,3 +1,4 @@
+import { FilterBar } from "../../components/composite/FilterBar";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
@@ -64,6 +65,8 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
   };
 
   const title = t("module.audit");
+  /** 收在“更多筛选”里的条件有几项在生效：有就默认展开，让用户看得见 */
+  const advancedCount = [search.account, search.op, search.target, search.request, search.from, search.to].filter(Boolean).length;
   const body = { search, selected: parseAuditKey(selectedKey) };
   const Data = layer === "authz" ? AuthzData : ExecData;
   return (
@@ -92,44 +95,58 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
         </div>
         <p className="mb-4 text-sm text-fg-tertiary">{t(layer === "exec" ? "audit.layer.exec.desc" : "audit.layer.authz.desc")}</p>
 
-        <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 inspector:grid-cols-5 [&>*]:min-w-0">
-          <CommitTextField label={t("audit.filter.account")} value={search.account ?? ""} onCommit={(v) => setSearch({ account: v || undefined })} placeholder="zhu" />
-          <Select
+        <div className="mb-4">
+          <FilterBar
+            label={t("common.filter.label")}
+            more={{
+              label: t("common.filter.more"),
+              hint: advancedCount ? t("common.filter.active", { n: advancedCount }) : t("audit.filter.moreHint"),
+              open: advancedCount > 0,
+              content: (
+                <>
+                  <CommitTextField label={t("audit.filter.account")} value={search.account ?? ""} onCommit={(v) => setSearch({ account: v || undefined })} placeholder="zhu" />
+                  <CommitTextField label={t("audit.filter.op")} mono value={search.op ?? ""} onCommit={(v) => setSearch({ op: v || undefined })} placeholder="service." description={t("audit.filter.opHint")} />
+                  <CommitTextField label={t("audit.filter.target")} mono value={search.target ?? ""} onCommit={(v) => setSearch({ target: v || undefined })} placeholder="service:web" description={t("audit.filter.targetHint")} />
+                  <CommitTextField label={t("audit.filter.request")} mono value={search.request ?? ""} onCommit={(v) => setSearch({ request: v || undefined })} />
+                  <TextField label={t("audit.filter.from")} type="date" value={search.from ?? ""} onChange={(e) => setSearch({ from: e.target.value || undefined })} />
+                  <TextField label={t("audit.filter.to")} type="date" value={search.to ?? ""} onChange={(e) => setSearch({ to: e.target.value || undefined })} />
+                </>
+              ),
+            }}
+          >
+            <Select
+            variant="filter"
             label={t("audit.filter.result")}
             value={search.result ?? ALL}
             onValueChange={(v) => setSearch({ result: v === ALL ? undefined : (v as AuditResultFilter) })}
             options={[{ value: ALL, label: t("audit.filter.all") }, ...AUDIT_RESULTS.filter((r) => layer === "authz" || r !== "dry-run").map((r) => ({ value: r, label: t(("audit.result." + r) as "audit.result.ok") }))]}
-          />
-          <CommitTextField label={t("audit.filter.op")} mono value={search.op ?? ""} onCommit={(v) => setSearch({ op: v || undefined })} placeholder="service." description={t("audit.filter.opHint")} />
-          <CommitTextField label={t("audit.filter.target")} mono value={search.target ?? ""} onCommit={(v) => setSearch({ target: v || undefined })} placeholder="service:web" description={t("audit.filter.targetHint")} />
-          <Select
-            label={t("audit.filter.entry")}
-            description={t("audit.filter.entryHint")}
-            value={search.entry ?? ALL}
-            onValueChange={(v) => setSearch({ entry: v === ALL ? undefined : v })}
-            options={[
-              { value: ALL, label: t("audit.filter.all") },
-              ...[...AUDIT_ENTRIES, ...(search.entry && !(AUDIT_ENTRIES as readonly string[]).includes(search.entry) ? [search.entry] : [])].map((e) => ({ value: e, label: <EntryLabel via={e} /> })),
-            ]}
-          />
-          <CommitTextField label={t("audit.filter.request")} mono value={search.request ?? ""} onCommit={(v) => setSearch({ request: v || undefined })} />
-          <Select
+            />
+            <Select
+            variant="filter"
             label={t("audit.filter.range")}
             value={search.range ?? defaultRange}
             disabled={Boolean(search.from || search.to)}
             onValueChange={(v) => setSearch({ range: v as AuditRange })}
             options={AUDIT_RANGES.map((r) => ({ value: r, label: t(("audit.range." + r) as "audit.range.24h") }))}
-          />
-          <Select label={t("audit.filter.limit")} value={String(search.limit ?? 100)} onValueChange={(v) => setSearch({ limit: Number(v) as AuditSearch["limit"] })} options={AUDIT_LIMITS.map((n) => ({ value: String(n), label: t("audit.filter.limitValue", { n }) }))} />
-          <TextField label={t("audit.filter.from")} type="date" value={search.from ?? ""} onChange={(e) => setSearch({ from: e.target.value || undefined })} />
-          <TextField label={t("audit.filter.to")} type="date" value={search.to ?? ""} onChange={(e) => setSearch({ to: e.target.value || undefined })} />
-        </div>
-        <div className="mb-3 flex min-h-7 flex-wrap items-center gap-3">
-          {hasFilter(search) ? (
-            <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/audit", search: { layer: search.layer, limit: search.limit }, replace: true })}>
-              {t("audit.filter.clear")}
-            </Button>
-          ) : null}
+            />
+            <Select
+            variant="filter"
+            label={t("audit.filter.entry")}
+            value={search.entry ?? ALL}
+            onValueChange={(v) => setSearch({ entry: v === ALL ? undefined : v })}
+            options={[
+            { value: ALL, label: t("audit.filter.all") },
+            ...[...AUDIT_ENTRIES, ...(search.entry && !(AUDIT_ENTRIES as readonly string[]).includes(search.entry) ? [search.entry] : [])].map((e) => ({ value: e, label: <EntryLabel via={e} /> })),
+            ]}
+            />
+            <Select
+            variant="filter" label={t("audit.filter.limit")} value={String(search.limit ?? 100)} onValueChange={(v) => setSearch({ limit: Number(v) as AuditSearch["limit"] })} options={AUDIT_LIMITS.map((n) => ({ value: String(n), label: t("audit.filter.limitValue", { n }) }))} />
+            {hasFilter(search) ? (
+              <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/audit", search: { layer: search.layer, limit: search.limit }, replace: true })}>
+                {t("audit.filter.clear")}
+              </Button>
+            ) : null}
+          </FilterBar>
         </div>
 
         {layer === "authz" ? <AuthzBody {...body} /> : <ExecBody {...body} />}

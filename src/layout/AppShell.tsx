@@ -13,6 +13,8 @@ interface AppShellProps {
   /** 窄屏时的抽屉式导航与命令面板等浮层，挂在外框之外 */
   overlays?: ReactNode;
   skipLabel: string;
+  /** 当前视图的标识（模块 id）：变化时主区内容做一次视图切换入场 */
+  viewKey?: string;
   children: ReactNode;
 }
 
@@ -26,7 +28,7 @@ interface AppShellProps {
  *   │ status bar                            │
  *   └───────────────────────────────────────┘
  */
-export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skipLabel, children }: AppShellProps) {
+export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skipLabel, viewKey, children }: AppShellProps) {
   const width = useViewportWidth();
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [sidebarPreference, setSidebarCollapsed] = useState(false);
@@ -69,14 +71,22 @@ export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skip
       >
         <div className={clsx("min-h-0 overflow-hidden [grid-area:sidebar]", narrow && "invisible")}>{narrow ? null : sidebar}</div>
         <div className="min-w-0 [grid-area:topbar]">{topbar}</div>
-        <main id="main" tabIndex={-1} className="flex min-h-0 min-w-0 flex-col outline-none [grid-area:main]">
-          {children}
+        {/* 舞台：主区是画布上一块独立的圆角面板（窄屏铺满），与侧栏、顶栏、状态栏分出层次 */}
+        <main
+          id="main"
+          tabIndex={-1}
+          className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-(--stage-bg) outline-none backdrop-blur-(--surface-blur) [--scroll-fade:var(--stage-bg)] [grid-area:main] narrow:mb-1 narrow:mr-2 narrow:rounded-(--stage-radius) narrow:border narrow:border-(--stage-border) narrow:shadow-(--stage-shadow)"
+        >
+          <div key={viewKey} className="flex min-h-0 min-w-0 flex-1 flex-col animate-view-in">
+            {children}
+          </div>
         </main>
         <aside
           aria-hidden={!showInspector}
           className={clsx(
-            "min-h-0 overflow-hidden border-l border-line-subtle [grid-area:inspector]",
-            showInspector && !inspectorDocked && "fixed bottom-(--layout-statusbar-height) right-0 top-(--layout-header-height) z-(--z-drawer) w-[min(var(--layout-inspector-width),100vw)] shadow-overlay",
+            "min-h-0 overflow-hidden [grid-area:inspector]",
+            showInspector && inspectorDocked && "mb-1 mr-2 rounded-(--stage-radius) border border-(--stage-border) bg-(--stage-bg) shadow-(--stage-shadow)",
+            showInspector && !inspectorDocked && "fixed rounded-l-(--stage-radius) border-l border-(--stage-border) bottom-(--layout-statusbar-height) right-0 top-(--layout-header-height) z-(--z-drawer) w-[min(var(--layout-inspector-width),100vw)] shadow-overlay",
           )}
         >
           {showInspector ? inspector : null}

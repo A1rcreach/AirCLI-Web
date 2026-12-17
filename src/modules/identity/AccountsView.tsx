@@ -1,10 +1,11 @@
+import { FilterBar } from "../../components/composite/FilterBar";
+import { SearchInput } from "../../components/composite/SearchInput";
 import { useState, type ReactNode } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
-import { TextField } from "../../components/base/TextField";
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
@@ -79,12 +80,9 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
             const roles = [...new Set(all.flatMap((a) => a.roles))].sort();
             return (
               <div className="flex flex-col gap-3">
-                <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
-                  <div className="col-span-2 compact:col-span-3">
-                    <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("identity.filter.qPlaceholder")} />
-                  </div>
-                  <Select label={t("identity.col.roles")} value={search.role ?? ALL} onValueChange={(v) => setSearch({ role: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...roles.map((r) => ({ value: r, label: r }))]} />
-                </div>
+                <FilterBar label={t("common.filter.label")} search={<SearchInput label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={(q) => setSearch({ q: q || undefined })} placeholder={t("identity.filter.qPlaceholder")} />}>
+                  <Select variant="filter" label={t("identity.col.roles")} value={search.role ?? ALL} onValueChange={(v) => setSearch({ role: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...roles.map((r) => ({ value: r, label: r }))]} />
+                </FilterBar>
                 <DataTable
                   label={t("identity.accounts")}
                   columns={columns}

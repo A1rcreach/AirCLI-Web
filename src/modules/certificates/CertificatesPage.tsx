@@ -1,3 +1,6 @@
+import { FilterBar } from "../../components/composite/FilterBar";
+import { SearchInput } from "../../components/composite/SearchInput";
+import { StatBand } from "../../components/composite/StatBand";
 import { useState, type ReactNode } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
@@ -5,7 +8,6 @@ import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
-import { TextField } from "../../components/base/TextField";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
@@ -111,22 +113,12 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
               ];
               return (
                 <div className="flex flex-col gap-4">
-                  <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
-                    {stats.map((s) => (
-                      <div key={s.key} className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
-                        <p className="text-xs text-fg-tertiary">{s.label}</p>
-                        <p className={"type-metric mt-1 " + s.tone}>{s.value}</p>
-                      </div>
-                    ))}
-                  </div>
+                  <StatBand label={t("module.certificates")} stats={stats} />
                   {all.length ? <ExpiryTimeline certs={all} now={now} /> : null}
-                  <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
-                    <div className="col-span-2">
-                      <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("cert.filter.qPlaceholder")} />
-                    </div>
-                    <Select label={t("cert.col.source")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : (v as CertSearch["kind"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "acme", label: t("cert.source.acme") }, { value: "import", label: t("cert.source.import") }]} />
-                    <Select label={t("cert.filter.expiring")} value={search.expiring ? String(search.expiring) : ALL} onValueChange={(v) => setSearch({ expiring: v === ALL ? undefined : (Number(v) as CertSearch["expiring"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, ...EXPIRING.map((d) => ({ value: String(d), label: t("cert.filter.within", { n: d }) }))]} />
-                  </div>
+                  <FilterBar label={t("common.filter.label")} search={<SearchInput label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={(q) => setSearch({ q: q || undefined })} placeholder={t("cert.filter.qPlaceholder")} />}>
+                    <Select variant="filter" label={t("cert.col.source")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : (v as CertSearch["kind"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "acme", label: t("cert.source.acme") }, { value: "import", label: t("cert.source.import") }]} />
+                    <Select variant="filter" label={t("cert.filter.expiring")} value={search.expiring ? String(search.expiring) : ALL} onValueChange={(v) => setSearch({ expiring: v === ALL ? undefined : (Number(v) as CertSearch["expiring"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, ...EXPIRING.map((d) => ({ value: String(d), label: t("cert.filter.within", { n: d }) }))]} />
+                  </FilterBar>
                   <DataTable
                     label={t("cert.table")}
                     columns={columns}

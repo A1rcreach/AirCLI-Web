@@ -22,15 +22,15 @@ interface DataTableProps<R> {
   rowTone?: (row: R) => "danger" | "muted" | undefined;
 }
 
-/** 数据表：表头吸顶、行可点选（键盘 Tab 到行后回车），空表给一句说明。列表页统一用它。 */
+/** 数据表：浮起的卡片面、表头吸顶带色、行悬停高亮、可点选行有左侧光条（键盘 Tab 到行后回车），空表给一句说明。列表页统一用它。 */
 export function DataTable<R>({ label, columns, rows, rowKey, onSelect, selectedKey, empty, rowTone }: DataTableProps<R>) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line-subtle bg-surface">
+    <div className="overflow-x-auto rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) shadow-(--card-shadow)">
       <table aria-label={label} className="w-full border-collapse text-sm">
-        <thead className="sticky top-0 z-10 bg-surface">
-          <tr className="border-b border-line-subtle text-left">
+        <thead className="sticky top-0 z-10 bg-(--card-bg)">
+          <tr className="border-b border-line-subtle bg-(--table-head-bg) text-left">
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={clsx("whitespace-nowrap px-3 py-(--row-py) text-xs font-medium text-fg-tertiary", c.className)}>
+              <th key={c.key} scope="col" className={clsx("whitespace-nowrap px-4 py-2 text-2xs font-semibold uppercase tracking-caps text-fg-tertiary", c.className)}>
                 {c.header}
               </th>
             ))}
@@ -39,7 +39,7 @@ export function DataTable<R>({ label, columns, rows, rowKey, onSelect, selectedK
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-10 text-center text-sm text-fg-tertiary">
+              <td colSpan={columns.length} className="px-4 py-12 text-center text-sm text-fg-tertiary">
                 {empty}
               </td>
             </tr>
@@ -56,15 +56,15 @@ export function DataTable<R>({ label, columns, rows, rowKey, onSelect, selectedK
                 onClick={onSelect ? () => onSelect(row) : undefined}
                 onKeyDown={onSelect ? (e) => e.key === "Enter" && onSelect(row) : undefined}
                 className={clsx(
-                  "border-b border-line-subtle last:border-b-0",
-                  onSelect && "cursor-pointer outline-none hover:bg-hover focus-visible:bg-hover focus-visible:shadow-[inset_2px_0_0_var(--color-focus)]",
+                  "border-b border-line-subtle transition-colors duration-fast last:border-b-0 hover:bg-hover",
+                  onSelect && "cursor-pointer outline-none focus-visible:bg-hover focus-visible:shadow-[inset_2px_0_0_var(--color-focus)]",
                   selected && "bg-selected shadow-[inset_2px_0_0_var(--color-accent)]",
                   tone === "danger" && "bg-state-danger-soft/40",
                   tone === "muted" && "text-fg-tertiary",
                 )}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={clsx("px-3 py-(--row-py) align-middle", c.className)}>
+                  <td key={c.key} className={clsx("px-4 py-[calc(var(--row-py)+2px)] align-middle", c.className)}>
                     {c.cell(row)}
                   </td>
                 ))}

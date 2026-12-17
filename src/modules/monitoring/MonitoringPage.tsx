@@ -1,5 +1,8 @@
+import { FilterBar } from "../../components/composite/FilterBar";
+import { SearchInput } from "../../components/composite/SearchInput";
+import { StatBand } from "../../components/composite/StatBand";
 import { useState } from "react";
-import { ChevronDown, Eye, RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
+import { ChevronRight, Eye, RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -77,11 +80,12 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
       </div>
       {view === "findings" ? (
         <>
-          <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 [&>*]:min-w-0">
-            <Select label={t("monitor.filter.state")} value={search.state ?? "open"} onValueChange={(v) => setSearch({ state: v === "all" ? "all" : undefined })} options={[{ value: "open", label: t("monitor.state.open") }, { value: "all", label: t("monitor.state.all") }]} />
-            <Select label={t("monitor.filter.severity")} value={search.severity ?? ALL} onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : (v as MonitorSearch["severity"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "warning", label: t("monitor.severity.warning") }, { value: "info", label: t("monitor.severity.info") }]} />
-            <Select label={t("monitor.filter.kind")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...FINDING_KINDS.map((k) => ({ value: k, label: t(("monitor.kind." + k) as "monitor.kind.external") }))]} />
-            <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("monitor.filter.qPlaceholder")} />
+          <div className="mb-3">
+          <FilterBar label={t("common.filter.label")} search={<SearchInput label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={(q) => setSearch({ q: q || undefined })} placeholder={t("monitor.filter.qPlaceholder")} />}>
+            <Select variant="filter" label={t("monitor.filter.state")} value={search.state ?? "open"} onValueChange={(v) => setSearch({ state: v === "all" ? "all" : undefined })} options={[{ value: "open", label: t("monitor.state.open") }, { value: "all", label: t("monitor.state.all") }]} />
+            <Select variant="filter" label={t("monitor.filter.severity")} value={search.severity ?? ALL} onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : (v as MonitorSearch["severity"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "warning", label: t("monitor.severity.warning") }, { value: "info", label: t("monitor.severity.info") }]} />
+            <Select variant="filter" label={t("monitor.filter.kind")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...FINDING_KINDS.map((k) => ({ value: k, label: t(("monitor.kind." + k) as "monitor.kind.external") }))]} />
+          </FilterBar>
           </div>
           <ResourceView resource={findings}>{(all) => <FindingsTable rows={filterFindings(all, search)} total={all.length} />}</ResourceView>
         </>
@@ -89,11 +93,10 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
         <ResourceView resource={items}>
           {(data) => (
             <>
-              <div className="mb-3 grid grid-cols-2 gap-3 compact:grid-cols-4 [&>*]:min-w-0">
-                <Select label={t("monitor.filter.category")} value={search.category ?? "service"} onValueChange={(v) => setSearch({ category: v === "service" ? undefined : (v as MonitorSearch["category"]) })} options={ITEM_CATEGORIES.map((c) => ({ value: c, label: t(("monitor.category." + c) as "monitor.category.service") + " · " + data.items[c].length }))} />
-                <div className="col-span-1 compact:col-span-3">
-                  <TextField label={t("common.search")} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} placeholder={t("monitor.filter.itemsPlaceholder")} />
-                </div>
+              <div className="mb-3">
+              <FilterBar label={t("common.filter.label")} search={<SearchInput label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={(q) => setSearch({ q: q || undefined })} placeholder={t("monitor.filter.itemsPlaceholder")} />}>
+                <Select variant="filter" label={t("monitor.filter.category")} value={search.category ?? "service"} onValueChange={(v) => setSearch({ category: v === "service" ? undefined : (v as MonitorSearch["category"]) })} options={ITEM_CATEGORIES.map((c) => ({ value: c, label: t(("monitor.category." + c) as "monitor.category.service") + " · " + data.items[c].length }))} />
+              </FilterBar>
               </div>
               <p className="mb-3 text-sm text-fg-tertiary">{t(("monitor.category." + (search.category ?? "service") + ".desc") as "monitor.category.service.desc")}</p>
               <ItemsTable rows={filterItems(data.items[(search.category ?? "service") as ItemCategory], search)} />
@@ -121,14 +124,7 @@ function Summary({ items, findings, openOnly }: { items: { items: Record<ItemCat
   ];
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 compact:grid-cols-4">
-        {tiles.map((s) => (
-          <div key={s.key} className="material-glass rounded-lg px-4 py-3">
-            <p className="text-xs text-fg-tertiary">{s.label}</p>
-            <p className={"type-metric mt-1 " + s.tone}>{s.value}</p>
-          </div>
-        ))}
-      </div>
+      <StatBand label={t("module.discovery")} stats={tiles} />
       <p className="flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
         {scan ? (
           <>
@@ -326,14 +322,14 @@ function AdvancedDiscoveryRoots() {
     }
   };
   return (
-    <section aria-label={t("monitor.roots.title")} className="mt-8 overflow-hidden rounded-lg border border-dashed border-line-subtle bg-inset/40">
-      <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-fg-secondary hover:bg-hover" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <ChevronDown aria-hidden className={"size-4 transition-transform " + (open ? "rotate-0" : "-rotate-90")} />
+    <section aria-label={t("monitor.roots.title")} className="mt-8 overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) shadow-(--card-shadow)">
+      <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-fg-secondary outline-none transition-colors duration-fast hover:bg-hover focus-visible:bg-hover" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <ChevronRight aria-hidden className={"size-4 text-fg-tertiary transition-transform duration-normal ease-spring " + (open ? "rotate-90" : "")} />
         <span className="font-medium text-fg">{t("monitor.roots.title")}</span>
-        <span className="text-xs text-fg-tertiary">{t("monitor.roots.badge")}</span>
+        <Badge tone="neutral">{t("monitor.roots.badge")}</Badge>
       </button>
       {open ? (
-        <div className="border-t border-line-subtle px-4 py-4">
+        <div className="border-t border-line-subtle px-4 py-4 animate-disclosure-in">
           <p className="mb-3 text-xs text-fg-tertiary">{t("monitor.roots.desc")}</p>
           <ResourceView resource={config}>
             {() => (
@@ -341,10 +337,10 @@ function AdvancedDiscoveryRoots() {
                 <label className="flex flex-col gap-1.5">
                   <span className="type-label text-fg-secondary">{t("monitor.roots.directories")}</span>
                   <textarea
-                    className="min-h-28 rounded-md border border-line-subtle bg-surface px-3 py-2 font-mono text-xs text-fg outline-none focus:border-accent"
+                    className="min-h-28 rounded-md border border-(--input-border) bg-(--input-bg) px-3 py-2 font-mono text-sm text-fg outline-none transition-[border-color,box-shadow] duration-fast focus:border-accent focus:shadow-(--focus-ring) narrow:text-xs"
                     value={value}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder={"/opt/extra 或 /srv/shared（一行一个）"}
+                    placeholder={t("monitor.roots.placeholder")}
                     spellCheck={false}
                   />
                 </label>

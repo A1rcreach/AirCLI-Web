@@ -58,3 +58,13 @@ src/
 - **不可用 ≠ 禁用**：权限或模式导致的不可用用 `unavailableReason`（aria-disabled + 原因），只有表单本身状态才用 `disabled`。
 - **TypeScript 严格模式**：strict、noUncheckedIndexedAccess、noImplicitOverride、verbatimModuleSyntax。
 - **测试**：Vitest + Testing Library，按用户可感知的行为写（角色、名称、描述），不测实现细节。
+
+## 4. 表面层次、动效与渐进式披露
+
+- **四层表面**：画布（`--color-bg-page`，侧栏与顶栏直接落在画布上）→ 舞台（`--stage-*`，主区与停靠检查器的圆角面板）→ 卡片（`--card-*`，内高光 + 投影，头部带 `--card-head-bg`）→ 浮层（Dialog、菜单、Toast，`--overlay-*` + 背景模糊）。组件只读组件级变量，主题只改语义层。
+- **页头**：PageScaffold 是页面的锚点——眉题（带航迹短线）、标题、说明、右侧操作、可选 `meta`；hero 变体加光晕、颗粒与等高线。
+- **动效**（`styles/motion.css`，全部尊重 prefers-reduced-motion）：路由切换 `animate-view-in`（AppShell 以模块 id 为 key）、列表与栅格 `stagger`（步长 `--motion-stagger-step`）、展开 `animate-disclosure-in`、分步 `animate-step-in`、状态灯 `animate-breathe`；侧栏只有一个滑动的选中指示器（useLayoutEffect 直接写样式，不触发重渲染）；对话框与气泡用弹簧曲线。
+- **渐进式披露**：主视图只放浏览和高频决策；新建、编辑、导入、轮换、危险与确认流程进 Dialog / 分步对话框；条件、高级、可选字段默认收起。高频轻量的筛选与开关可以内联。
+  - 基础：`Disclosure`（原生 details/summary，framed 为独立卡片，否则为表单内的“高级”行）、`OtpField`（六格验证码，一个真实输入框）、`Select variant="filter"`（“标签 · 值”胶囊）。
+  - 复合：`FilterBar`（搜索 + 内联筛选 + “更多筛选”）、`StatBand` / `BandSurface`（一条连续的指标带，取代一排独立小卡）、`SectionHeader`、`EmptyState`（图标方块 + 等高线，`size="sm"` 用于卡片内；不再用虚线框）。
+

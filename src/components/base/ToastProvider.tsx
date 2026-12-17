@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               onOpenChange={(open) => {
                 if (!open) remove(toast.id);
               }}
-              className="flex w-80 items-start gap-3 rounded-lg border border-line bg-overlay p-3 pr-2 shadow-overlay animate-toast-in data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[state=closed]:opacity-0 data-[state=closed]:transition-opacity data-[state=closed]:duration-fast"
+              className="flex w-[min(22rem,calc(100vw-24px))] items-start gap-3 rounded-xl border border-(--overlay-border) bg-(--overlay-bg) p-3.5 pr-2 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur) animate-toast-in data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[state=closed]:opacity-0 data-[state=closed]:transition-opacity data-[state=closed]:duration-fast"
             >
               <span className="mt-0.5">{icons[tone]}</span>
               <div className="min-w-0 flex-1">

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Activity, Cpu, HardDrive, Layers, MemoryStick, Network } from "lucide-react";
+import { Activity, Cpu, HardDrive, History, Layers, MemoryStick, Network } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Sparkline } from "../../components/composite/Sparkline";
@@ -105,7 +105,8 @@ function HistorySection({ name, enabled }: { name: string; enabled: boolean }) {
   const nf = (d: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: d });
   if (!enabled) {
     return (
-      <section aria-label={t("services.metrics.history")} className="rounded-lg border border-dashed border-line-subtle px-4 py-3 text-sm text-fg-tertiary">
+      <section aria-label={t("services.metrics.history")} className="flex items-center gap-3 rounded-(--card-radius) border border-(--card-border) bg-(--table-head-bg) px-4 py-3 text-sm text-fg-secondary">
+        <History aria-hidden className="size-4 shrink-0 text-fg-tertiary" />
         {t("services.metrics.historyOff")}
       </section>
     );

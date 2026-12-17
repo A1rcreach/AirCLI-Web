@@ -1,9 +1,9 @@
+import { EmptyState } from "../../components/composite/EmptyState";
 import { useState } from "react";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2, History } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
-import { Card, CardBody } from "../../components/base/Card";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
@@ -146,12 +146,7 @@ export function RestoreJobsPage() {
               <span className="text-xs text-fg-tertiary">{t("nodes.restore.count", { n: list.length })}</span>
             </div>
             {list.length === 0 ? (
-              <Card className="border-dashed">
-                <CardBody className="flex flex-col items-start gap-2 py-8">
-                  <p className="text-sm font-medium text-fg">{t("nodes.restore.empty")}</p>
-                  <p className="max-w-lg text-sm text-fg-secondary">{t("nodes.restore.emptyHint")}</p>
-                </CardBody>
-              </Card>
+              <EmptyState icon={<History className="size-5" />} title={t("nodes.restore.empty")} description={t("nodes.restore.emptyHint")} />
             ) : (
               <DataTable
                 label={t("nodes.tab.restore")}

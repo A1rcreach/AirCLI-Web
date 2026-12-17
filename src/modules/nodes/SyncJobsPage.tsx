@@ -1,8 +1,8 @@
+import { EmptyState } from "../../components/composite/EmptyState";
 import { useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus, RefreshCw, RefreshCcw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
-import { Card, CardBody } from "../../components/base/Card";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
@@ -107,12 +107,7 @@ export function SyncJobsPage() {
               <span className="text-xs text-fg-tertiary">{t("nodes.sync.count", { n: list.length })}</span>
             </div>
             {list.length === 0 ? (
-              <Card className="border-dashed">
-                <CardBody className="flex flex-col items-start gap-2 py-8">
-                  <p className="text-sm font-medium text-fg">{t("nodes.sync.empty")}</p>
-                  <p className="max-w-lg text-sm text-fg-secondary">{t("nodes.sync.emptyHint")}</p>
-                </CardBody>
-              </Card>
+              <EmptyState icon={<RefreshCcw className="size-5" />} title={t("nodes.sync.empty")} description={t("nodes.sync.emptyHint")} />
             ) : (
               <DataTable
                 label={t("nodes.tab.sync")}
