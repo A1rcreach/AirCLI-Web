@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Save } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { AccessFieldset, useFieldsetReason } from "../../access";
@@ -58,12 +58,14 @@ export function MonitorConfigPanel() {
   const [depsText, setDepsText] = useState(() => linesOf(detail.monitor.externalDeps));
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
+  // 外部 revision / monitor 变化时重置草稿（等同原 effect 依赖，避免 effect 内同步 setState）
+  const [synced, setSynced] = useState(() => ({ revision: detail.info.revision, monitor: detail.monitor }));
+  if (detail.info.revision !== synced.revision || detail.monitor !== synced.monitor) {
+    setSynced({ revision: detail.info.revision, monitor: detail.monitor });
     setDraft(draftOf(detail.monitor));
     setPathsText(linesOf(detail.monitor.paths));
     setDepsText(linesOf(detail.monitor.externalDeps));
-  }, [detail.info.revision, detail.monitor]);
+  }
 
   const parsed: MonitorDraft = {
     ...draft,

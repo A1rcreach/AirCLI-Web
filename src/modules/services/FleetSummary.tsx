@@ -132,9 +132,9 @@ function PhaseRing({ services }: { services: readonly Service[] }) {
 
 /** 发现与行为：有权限才显示入口卡 */
 function DiscoveryCard() {
+  const { t } = useI18n();
   const a = useAvailability("service.discovery.items");
   if (a.state !== "available") return null;
-  const { t } = useI18n();
   return (
     <AppLink to="/services/discovery" className="group relative overflow-hidden rounded-lg border border-line-subtle bg-surface p-4 transition-[border-color,transform] duration-normal hover:-translate-y-px hover:border-accent">
       <span className="flex items-center gap-3">

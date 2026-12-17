@@ -36,6 +36,3 @@ export function TargetPhaseBadge({ phase }: { phase: string }) {
   );
 }
 
-export function staleHint(status: string, inventoryStale: boolean): boolean {
-  return inventoryStale || asNodeStatus(status) === "offline";
-}

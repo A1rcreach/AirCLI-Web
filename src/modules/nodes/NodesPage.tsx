@@ -10,8 +10,8 @@ import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { NodesScaffold } from "./NodesScaffold";
 import { HubPanel } from "./HubPanel";
-import { NodeStatusBadge, staleHint } from "./labels";
-import { asNodeStatus } from "./model";
+import { NodeStatusBadge } from "./labels";
+import { asNodeStatus, staleHint } from "./model";
 import { useNodesSource } from "./nodes-source-context";
 import type { NodeRecord } from "./source";
 

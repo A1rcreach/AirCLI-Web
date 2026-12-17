@@ -67,3 +67,8 @@ export function restoreReadyToConfirm(phase: string, targets: readonly { phase: 
   if (phase === "succeeded" || phase === "failed" || phase === "cancelled") return false;
   return targets.some((t) => t.phase === "staged");
 }
+
+/** 库存快照应提示可能过期：显式 stale，或节点已离线。 */
+export function staleHint(status: string, inventoryStale: boolean): boolean {
+  return inventoryStale || asNodeStatus(status) === "offline";
+}

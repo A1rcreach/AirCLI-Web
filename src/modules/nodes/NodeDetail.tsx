@@ -15,8 +15,8 @@ import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { InventoryList } from "./InventoryList";
-import { NodeStatusBadge, staleHint } from "./labels";
-import { asNodeStatus } from "./model";
+import { NodeStatusBadge } from "./labels";
+import { asNodeStatus, staleHint } from "./model";
 import { useNodesSource } from "./nodes-source-context";
 import {
   DESIRED_INTENTS,
@@ -87,8 +87,8 @@ export function NodeDetail({ id }: { id: string }) {
     const draft = resolveStepsForSubmit();
     const issues = validateDesiredSteps(draft);
     setStepIssues(issues);
-    if (issues.length) {
-      const first = issues[0]!;
+    const first = issues[0];
+    if (first) {
       const where = first.index > 0 ? t("nodes.desired.stepN", { n: first.index }) : t("nodes.desired.steps");
       throw new Error(where + "：" + localizeIssue(t, first.message));
     }
@@ -299,7 +299,7 @@ export function NodeDetail({ id }: { id: string }) {
                                 value={s.intent}
                                 onValueChange={(v) => patchStep(i, { intent: v })}
                                 options={intentOptions}
-                                error={localIssues.find((x) => x.message.startsWith("intent") || x.message.startsWith("unknown")) ? localizeIssue(t, localIssues[0]!.message) : undefined}
+                                error={(() => { const hit = localIssues.find((x) => x.message.startsWith("intent") || x.message.startsWith("unknown")); const first = localIssues[0]; return hit && first ? localizeIssue(t, first.message) : undefined; })()}
                               />
                               <TextField
                                 label={t("nodes.desired.target")}
@@ -349,9 +349,9 @@ export function NodeDetail({ id }: { id: string }) {
                           {t("nodes.desired.addStep")}
                         </Button>
                       </div>
-                      {stepIssues.some((x) => x.index === 0) ? (
-                        <p className="text-sm text-state-danger">{localizeIssue(t, stepIssues.find((x) => x.index === 0)!.message)}</p>
-                      ) : null}
+                      {(() => { const issue = stepIssues.find((x) => x.index === 0); return issue ? (
+                        <p className="text-sm text-state-danger">{localizeIssue(t, issue.message)}</p>
+                      ) : null; })()}
                     </fieldset>
                   )}
 

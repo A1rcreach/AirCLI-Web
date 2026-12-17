@@ -12,12 +12,12 @@ import { useNodesSource } from "./nodes-source-context";
 import type { HubStatus } from "./source";
 
 /** 本机登记到别的 Hub（Hub 未启用，但有节点编号与 Hub 地址）。启用 Hub 后本机也会有 node_id，不能据此当成已登记。 */
-export function isEnrolledElsewhere(s: HubStatus): boolean {
+function isEnrolledElsewhere(s: HubStatus): boolean {
   return s.mode !== "on" && Boolean(s.nodeId) && Boolean(s.hubEndpoint);
 }
 
 /** 本机正在作为 Hub 运行。 */
-export function isLocalHub(s: HubStatus): boolean {
+function isLocalHub(s: HubStatus): boolean {
   return s.mode === "on";
 }
 

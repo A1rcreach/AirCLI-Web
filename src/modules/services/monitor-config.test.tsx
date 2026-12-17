@@ -51,8 +51,11 @@ describe("服务概况：监视配置编辑", () => {
     });
     const panel = await screen.findByRole("region", { name: "行为监视" });
     const switches = within(panel).getAllByRole("switch");
-    await userEvent.click(switches[0]!);
-    await userEvent.click(switches[1]!);
+    const enabledSwitch = switches[0];
+    const historySwitch = switches[1];
+    if (!enabledSwitch || !historySwitch) throw new Error("expected monitor and history switches");
+    await userEvent.click(enabledSwitch);
+    await userEvent.click(historySwitch);
     await userEvent.type(within(panel).getByLabelText("采样间隔"), "30s");
     await userEvent.type(within(panel).getByLabelText("原始数据保留"), "7d");
     const paths = within(panel).getByPlaceholderText(/一行一个路径/);

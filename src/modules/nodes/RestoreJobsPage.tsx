@@ -92,8 +92,8 @@ export function RestoreJobsPage() {
   const create = async () => {
     const issues = validateRemaps(remaps);
     setRemapIssues(issues);
-    if (issues.length) {
-      const first = issues[0]!;
+    const first = issues[0];
+    if (first) {
       const where = first.index > 0 ? t("nodes.restore.remapN", { n: first.index }) : t("nodes.restore.remaps");
       throw new Error(where + "：" + localizeRemapIssue(t, first.message));
     }
@@ -235,7 +235,7 @@ export function RestoreJobsPage() {
                         mono
                         value={r.path_to}
                         onChange={(e) => patchRemap(i, { path_to: e.target.value })}
-                        error={local.some((x) => x.message.includes("path")) ? localizeRemapIssue(t, local.find((x) => x.message.includes("path"))!.message) : undefined}
+                        error={(() => { const issue = local.find((x) => x.message.includes("path")); return issue ? localizeRemapIssue(t, issue.message) : undefined; })()}
                       />
                       <TextField label={t("nodes.restore.portFrom")} type="number" value={r.port_from} onChange={(e) => patchRemap(i, { port_from: e.target.value })} />
                       <TextField
@@ -243,7 +243,7 @@ export function RestoreJobsPage() {
                         type="number"
                         value={r.port_to}
                         onChange={(e) => patchRemap(i, { port_to: e.target.value })}
-                        error={local.some((x) => x.message.includes("port")) ? localizeRemapIssue(t, local.find((x) => x.message.includes("port"))!.message) : undefined}
+                        error={(() => { const issue = local.find((x) => x.message.includes("port")); return issue ? localizeRemapIssue(t, issue.message) : undefined; })()}
                       />
                     </div>
                   </div>
@@ -254,9 +254,9 @@ export function RestoreJobsPage() {
                   {t("nodes.restore.addRemap")}
                 </Button>
               </div>
-              {remapIssues.some((x) => x.index === 0) ? (
-                <p className="text-sm text-state-danger">{localizeRemapIssue(t, remapIssues.find((x) => x.index === 0)!.message)}</p>
-              ) : null}
+              {(() => { const issue = remapIssues.find((x) => x.index === 0); return issue ? (
+                <p className="text-sm text-state-danger">{localizeRemapIssue(t, issue.message)}</p>
+              ) : null; })()}
             </fieldset>
           </div>
         </DialogContent>
