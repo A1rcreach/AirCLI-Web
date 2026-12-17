@@ -1,8 +1,9 @@
 import type { ControlTransport, OpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
-import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
+import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, MonitorAlertRule, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
 import { panelOf, pickOptions, type ExtArgs, type ParamFrom } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
+import { toRule, wireRule, type AlertRule, type CollectConfig } from "../monitoring/series";
 
 export type { PanelData } from "./panels";
 
@@ -199,7 +200,10 @@ export interface ServiceDetail {
     enabled: boolean | null;
     paths: readonly string[];
     externalDeps: readonly string[];
-    history: { enabled: boolean; interval: string; rawRetention: string; aggregate: string; aggRetention: string };
+    /** 指标采集（采集配置层：是否、多久一次、哪些指标、保留多久；0 / 空 = 系统默认） */
+    collect: CollectConfig;
+    /** 阈值告警规则（告警评估读查询层的同一份序列） */
+    alerts: readonly AlertRule[];
   };
   /** 普通服务（不需要例外授权） */
   plain: boolean;
@@ -425,7 +429,7 @@ interface WireDesired { state: string; enabled?: boolean; policy: string }
 interface WireInfo { name: string; home?: string; group?: string; origin: string; auto?: boolean; pinned?: boolean; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; compose?: WireCompose; kube?: WireKube }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
 interface WireProcess { process: { pid: number; start: number }; cgroup: string; user: string; group: string; uid: number; gid: number; exe: string; argv: string[] | null; cwd: string; age_sec: number; tree: number[] | null; ports: number[] | null; stdout: string; stderr: string; env_names: string[] | null }
 interface WireSpec { name: string; home?: string; group?: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; project?: string; restart: string }; kube?: WireKubeSpec }; listen_ports: number[] | null; desired: WireDesired; depends_on: string[] | null }
-interface WireMonitor { enabled?: boolean; paths: string[] | null; external_deps: string[] | null; history: { enabled: boolean; interval?: string; raw_retention?: string; aggregate?: string; agg_retention?: string } }
+interface WireMonitor { enabled?: boolean; paths: string[] | null; external_deps: string[] | null; collect: { enabled: boolean; interval_seconds?: number; metrics: string[] | null; retention_days?: number }; alerts: MonitorAlertRule[] | null }
 interface WireShow { info: WireInfo; spec: WireSpec; monitor: WireMonitor; plain: boolean; grants: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
 interface WireSample { cpu_ns: number; cpu_rate: number; mem_bytes: number; mem_limit: number; pids: number; io_read: number; io_write: number; net_rx: number; net_tx: number; at: number }
 interface WireAdopt { op_id?: string; message: string; preview: string; spec: WireSpec; process?: WireProcess; notes?: string[] | null; steps: string[] | null }
@@ -505,7 +509,7 @@ export const systemdSpec = (r: CreateRequest): ServiceCreateParams => ({
   description: r.description,
   runtime: { kind: "systemd", systemd: { run: { user: "", group: "" }, exec: { argv: [...r.argv], working_dir: "", env: {}, env_paths: {} }, unit: { name: "", restart: "", restart_sec: 0, hardening: "", read_write_paths: [] }, credentials: [] } },
   listen_ports: [...r.ports],
-  monitor: { paths: [], external_deps: [], history: { enabled: false } },
+  monitor: { paths: [], external_deps: [], collect: { enabled: false, metrics: [] }, alerts: [] },
   desired: { state: "", policy: "" },
   depends_on: [],
 });
@@ -526,26 +530,21 @@ const toMonitor = (m: WireMonitor): ServiceDetail["monitor"] => ({
   enabled: m.enabled ?? null,
   paths: m.paths ?? [],
   externalDeps: m.external_deps ?? [],
-  history: {
-    enabled: m.history.enabled,
-    interval: m.history.interval ?? "",
-    rawRetention: m.history.raw_retention ?? "",
-    aggregate: m.history.aggregate ?? "",
-    aggRetention: m.history.agg_retention ?? "",
-  },
+  collect: { enabled: m.collect.enabled, intervalSeconds: m.collect.interval_seconds ?? 0, metrics: m.collect.metrics ?? [], retentionDays: m.collect.retention_days ?? 0 },
+  alerts: (m.alerts ?? []).map(toRule),
 });
 /** 概况编辑用的监视配置 → 契约线格式 */
 export const toWireMonitor = (m: ServiceDetail["monitor"]): ServiceMonitorConfig => ({
   ...(m.enabled !== null ? { enabled: m.enabled } : {}),
   paths: [...m.paths],
   external_deps: [...m.externalDeps],
-  history: {
-    enabled: m.history.enabled,
-    ...(m.history.interval ? { interval: m.history.interval } : {}),
-    ...(m.history.rawRetention ? { raw_retention: m.history.rawRetention } : {}),
-    ...(m.history.aggregate ? { aggregate: m.history.aggregate } : {}),
-    ...(m.history.aggRetention ? { agg_retention: m.history.aggRetention } : {}),
+  collect: {
+    enabled: m.collect.enabled,
+    ...(m.collect.intervalSeconds ? { interval_seconds: m.collect.intervalSeconds } : {}),
+    metrics: [...m.collect.metrics],
+    ...(m.collect.retentionDays ? { retention_days: m.collect.retentionDays } : {}),
   },
+  alerts: m.alerts.map(wireRule),
 });
 
 export function createControlServicesSource(transport: ControlTransport, channel: SessionChannel): ServicesSource {

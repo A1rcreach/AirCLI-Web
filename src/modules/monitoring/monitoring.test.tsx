@@ -4,9 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestSettingSource } from "../../settings/testing";
-import { adoptRefOf, categoryCounts, filterFindings, filterItems, modeText, parseMonitorSearch, sortPending } from "./model";
-import { groupProblem, placementProblem, rootOfDraft, rootProblem, serviceDir, draftOf } from "./roots";
-import { TEST_ROOT, createTestMonitorSource, discoveryObject, finding, monitorItem, pendingObject, serviceRoot } from "./testing";
+import { adoptRefOf, categoryCounts, filterFindings, filterItems, modeText, parseMonitorSearch, scanScopeOf, scopeProblem, sortAlerts, sortPending } from "./model";
+import { defaultHome, defaultOnly, groupProblem, managedRoots, placementProblem, rootOfDraft, rootProblem, serviceDir, draftOf, withDefault } from "./roots";
+import { alertsProblem, collectProblem, effectiveCollect, emptyCollect, mergeSeries, ruleText, seriesQueries, valueKind, wireRule, toRule } from "./series";
+import { managedScope } from "./source";
+import { TEST_ROOT, createTestMonitorSource, discoveryObject, finding, monitorCatalog, monitorItem, pendingObject, serviceRoot } from "./testing";
 
 const OPS = {
   "service.discovery.items": verdict(true),
@@ -21,6 +23,8 @@ const OPS = {
   "service.discovery.run": verdict(true, "write", "standard"),
   "setting.system.set": verdict(true, "write", "standard"),
   "service.adopt": verdict(true, "write", "standard"),
+  "service.monitor.alerts": verdict(true),
+  "service.monitor.catalog": verdict(true),
 };
 
 const legacy = serviceRoot({ name: "legacy", path: "/opt/legacy", pattern: "{group}/{service}", mode: "watch", monitorDefault: false, ignore: [] });
@@ -94,7 +98,7 @@ describe("发现模型", () => {
     expect(rootProblem({ ...draftOf(legacy), name: "Legacy" }, [serviceRoot()], base)).toBe("name");
     expect(rootProblem({ ...draftOf(legacy), path: TEST_ROOT + "/.airctl/x" }, [serviceRoot()], base)).toBe("airctl");
     expect(rootProblem(draftOf(legacy), [serviceRoot()], base)).toBeNull();
-    expect(rootOfDraft({ ...draftOf(legacy), mode: "managed", name: "apps" }, base, false).path).toBe(TEST_ROOT + "/apps");
+    expect(rootOfDraft({ ...draftOf(legacy), mode: "managed", name: "apps" }, base).path).toBe(TEST_ROOT + "/apps");
   });
   it("权限位", () => {
     expect(modeText(0o755, true)).toBe("0755 drwxr-xr-x");
@@ -148,6 +152,7 @@ describe("发现页", () => {
     await userEvent.click(await screen.findByRole("button", { name: "立即扫描" }));
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
     await waitFor(() => expect(src.calls).toContain("scan"));
+    expect(src.scans).toEqual([managedScope()]);
     await userEvent.type(screen.getByLabelText("服务名"), "web");
     await userEvent.click(screen.getByRole("button", { name: "检查" }));
     expect(await screen.findByText("not listening")).toBeTruthy();
@@ -226,5 +231,125 @@ describe("服务根", () => {
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
     await waitFor(() => expect(src.saved).toHaveLength(1));
     expect(src.saved[0]?.map((r) => [r.name, r.mode, r.path])).toEqual([["services", "managed", TEST_ROOT + "/services"], ["legacy", "watch", "/opt/legacy"], ["extra", "managed", TEST_ROOT + "/extra"]]);
+  });
+});
+
+describe("默认服务根", () => {
+  it("默认根由后端标记决定（不认固定根名）：受管根里默认根在最前；改默认只动 default 标记；观察根不能设为默认", () => {
+    const apps = serviceRoot({ name: "apps", default: true, builtin: false });
+    const roots = [serviceRoot({ default: false }), legacy, apps];
+    expect(defaultHome(roots)).toBe("apps");
+    expect(defaultHome(null)).toBe("");
+    expect(managedRoots(roots).map((r) => r.name)).toEqual(["apps", "services"]);
+    expect(withDefault(roots, "services").map((r) => [r.name, r.default])).toEqual([["services", true], ["legacy", false], ["apps", false]]);
+    expect(withDefault(roots, "legacy")).toEqual(roots);
+    expect(rootProblem({ ...draftOf(apps), mode: "watch", path: "/srv/apps" }, [serviceRoot()], TEST_ROOT, true)).toBe("defaultWatch");
+    expect(rootOfDraft(draftOf(apps), TEST_ROOT, { builtin: false, default: true })).toMatchObject({ name: "apps", default: true, builtin: false, path: TEST_ROOT + "/apps" });
+  });
+  it("看不到根列表的人：默认根占位不写 home，预览用“默认根”", () => {
+    expect(placementProblem([defaultOnly], defaultHome([defaultOnly]), "")).toBeNull();
+    expect(serviceDir(defaultOnly, "", "", "web", "<默认根>")).toBe("<默认根>/web");
+  });
+});
+
+describe("指标采集与告警模型", () => {
+  const catalog = monitorCatalog();
+  it("采集配置的生效值：空用系统默认，间隔不快于下限、不慢于上限", () => {
+    expect(effectiveCollect({ ...emptyCollect(), enabled: true }, catalog)).toEqual({ enabled: true, intervalSeconds: 60, metrics: ["cpu", "memory", "restarts", "up"], retentionDays: 7 });
+    expect(effectiveCollect({ enabled: true, intervalSeconds: 3, metrics: ["pids"], retentionDays: 400 }, catalog)).toMatchObject({ intervalSeconds: 10, metrics: ["pids"], retentionDays: 90 });
+  });
+  it("采集配置与告警规则的即时校验", () => {
+    expect(collectProblem({ ...emptyCollect(), intervalSeconds: 4000 }, catalog)).toBe("interval");
+    expect(collectProblem({ ...emptyCollect(), retentionDays: Number.NaN }, catalog)).toBe("retention");
+    expect(collectProblem({ ...emptyCollect(), metrics: ["cpu", "cpu"] }, catalog)).toBe("metric");
+    expect(collectProblem({ ...emptyCollect(), metrics: ["gpu"] }, catalog)).toBe("metric");
+    expect(collectProblem({ ...emptyCollect(), metrics: ["gpu"] }, null)).toBeNull();
+    const ok = { metric: "cpu", op: ">", threshold: 0.9, forSeconds: 300 };
+    expect(alertsProblem([ok], catalog)).toBeNull();
+    expect(alertsProblem([ok, { ...ok, op: ">=" }], catalog)).toEqual({ index: 1, problem: "op" });
+    expect(alertsProblem([{ ...ok, threshold: Number.NaN }], catalog)).toEqual({ index: 0, problem: "threshold" });
+    expect(alertsProblem([{ ...ok, forSeconds: 90000 }], catalog)).toEqual({ index: 0, problem: "for" });
+    expect(alertsProblem([{ ...ok, metric: "gpu" }], catalog)).toEqual({ index: 0, problem: "metric" });
+    expect(alertsProblem(Array.from({ length: 17 }, () => ok), catalog)).toEqual({ index: 16, problem: "count" });
+  });
+  it("规则文字与线格式：持续 0 秒不写 for，与后端 Alert.String 一致", () => {
+    expect(ruleText({ metric: "cpu", op: ">", threshold: 0.9, forSeconds: 300 })).toBe("cpu > 0.9 for 300s");
+    expect(ruleText({ metric: "up", op: "<", threshold: 1, forSeconds: 0 })).toBe("up < 1");
+    expect(wireRule({ metric: "up", op: "<", threshold: 1, forSeconds: 0 })).toEqual({ metric: "up", op: "<", threshold: 1 });
+    expect(toRule({ metric: "cpu", op: ">", threshold: 2 })).toEqual({ metric: "cpu", op: ">", threshold: 2, forSeconds: 0 });
+  });
+  it("一个时间范围拆成 gauge（avg）与 counter（rate）两条查询，回答按目录顺序合并", () => {
+    const qs = seriesQueries(["restarts", "memory", "cpu", "net_rx"], catalog.metrics, "6h");
+    expect(qs).toEqual([
+      { metrics: ["cpu", "memory"], lastSeconds: 21600, stepSeconds: 180, agg: "avg" },
+      { metrics: ["net_rx", "restarts"], lastSeconds: 21600, stepSeconds: 180, agg: "rate" },
+    ]);
+    expect(seriesQueries(["up"], catalog.metrics, "1h")).toHaveLength(1);
+    const merged = mergeSeries([{ since: 0, until: 1, series: [{ metric: "restarts", unit: "count", points: [] }] }, { since: 0, until: 1, series: [{ metric: "cpu", unit: "cores", points: [] }] }], catalog.metrics);
+    expect(merged.map((x) => x.metric)).toEqual(["cpu", "restarts"]);
+    expect([valueKind("cores", false), valueKind("bytes", true), valueKind("count", true), valueKind("bool", false)]).toEqual(["percent", "bytesRate", "countRate", "bool"]);
+  });
+  it("扫描范围：受管根默认、全部是完整扫描、自定义只带选了的；路径必须干净", () => {
+    const custom = { roots: ["legacy"], runtimes: ["docker"], path: "" };
+    expect(scanScopeOf("managed", custom)).toEqual(managedScope());
+    expect(scanScopeOf("all", custom)).toMatchObject({ all: true, roots: [] });
+    expect(scanScopeOf("custom", custom)).toEqual({ all: false, roots: ["legacy"], runtimes: ["docker"], path: "" });
+    expect(scopeProblem("custom", { ...managedScope(), path: "srv" })).toBe("path");
+    expect(scopeProblem("custom", { ...managedScope(), path: "/srv/../etc" })).toBe("path");
+    expect(scopeProblem("custom", { ...managedScope(), path: "/srv/apps" })).toBeNull();
+    expect(parseMonitorSearch({ view: "alerts" })).toEqual({ view: "alerts" });
+    const a = { service: "web", rule: { metric: "cpu", op: ">", threshold: 1, forSeconds: 0 }, measure: 2, since: 20 };
+    expect(sortAlerts([a, { ...a, service: "api", since: 10 }]).map((x) => x.service)).toEqual(["api", "web"]);
+  });
+});
+
+describe("按范围扫描、告警视图与默认根", () => {
+  it("自定义范围：选根与运行时后扫描；全部是完整扫描", async () => {
+    const src = sample();
+    await renderRoute("/services/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    const panel = await screen.findByRole("region", { name: "按范围扫描" });
+    await userEvent.click(within(panel).getByRole("radio", { name: "自定义" }));
+    await userEvent.click(within(panel).getByRole("checkbox", { name: /legacy/ }));
+    await userEvent.click(within(panel).getByRole("checkbox", { name: "docker" }));
+    await userEvent.click(within(panel).getByRole("button", { name: /开始扫描/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "确认" }));
+    await waitFor(() => expect(src.scans).toEqual([{ all: false, roots: ["legacy"], runtimes: ["docker"], path: "" }]));
+    await userEvent.click(within(panel).getByRole("radio", { name: "全部" }));
+    await userEvent.click(within(panel).getByRole("button", { name: /开始扫描/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "确认" }));
+    await waitFor(() => expect(src.scans[1]).toMatchObject({ all: true }));
+  });
+  it("告警视图列出正在触发的规则，服务链到它的资源页", async () => {
+    const src = createTestMonitorSource({ alerts: [{ service: "web", rule: { metric: "cpu", op: ">", threshold: 0.9, forSeconds: 300 }, measure: 1.25, since: 1_765_000_000 }] });
+    await renderRoute("/services/discovery?view=alerts", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    const table = await screen.findByRole("table", { name: "告警" });
+    expect(within(table).getByText("cpu > 0.9 for 300s")).toBeTruthy();
+    expect(within(table).getByRole("link", { name: /web/ }).getAttribute("href")).toBe("/services/web/metrics");
+  });
+  it("Docker 发现写出对象所在的服务根与来源；不在任何根里的照样列出", async () => {
+    const src = createTestMonitorSource({ pending: { items: [pendingObject({ roots: ["services"] }), pendingObject({ key: "container/x", name: "x", service: "x" })] } });
+    await renderRoute("/services/discovery?view=docker", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    const table = await screen.findByRole("table", { name: /对象/ });
+    expect(within(table).getAllByText("services").length).toBeGreaterThan(0);
+    expect(within(table).getByText("不在任何服务根里")).toBeTruthy();
+    expect(within(table).getAllByText(/docker · grafana/).length).toBe(2);
+  });
+  it("把新的受管根设为默认：默认根不能移除，保存时只有它是默认", async () => {
+    const src = sample();
+    await renderRoute("/services/discovery?view=roots", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    const builtin = await screen.findByRole("article", { name: /services/ });
+    expect(within(builtin).getByText("默认")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /新增服务根/ }));
+    const cards = screen.getAllByRole("article");
+    const fresh = cards[cards.length - 1];
+    if (!fresh) throw new Error("no new root");
+    await userEvent.type(within(fresh).getByRole("textbox", { name: "名字" }), "apps");
+    await userEvent.click(within(fresh).getByRole("button", { name: /设为默认/ }));
+    expect(within(fresh).getAllByRole("button", { name: /^移除/ })[0]?.getAttribute("aria-disabled")).toBe("true");
+    expect(within(builtin).queryByText("默认")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^保存/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "确认" }));
+    await waitFor(() => expect(src.saved).toHaveLength(1));
+    expect(src.saved[0]?.map((r) => [r.name, r.default, r.builtin])).toEqual([["services", false, true], ["legacy", false, false], ["apps", true, false]]);
   });
 });

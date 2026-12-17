@@ -14,11 +14,11 @@ import { InlineError } from "../../components/composite/InlineError";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { dataOf, useResource } from "../../primitive/async";
 import { useNavigation } from "../../routing";
-import { BuiltinServiceRoot, type ServiceTemplate } from "../../contract/contract";
+import type { ServiceTemplate } from "../../contract/contract";
 import { serviceNameProblem, templateSpec, validPort, type TemplateEdit } from "./model";
 import { PlacementFields } from "./PlacementFields";
 import { useServiceRoots } from "../monitoring/use-service-roots";
-import { placementProblem } from "../monitoring/roots";
+import { defaultHome, placementProblem } from "../monitoring/roots";
 import { useServicesSource } from "./services-source-context";
 
 const ICON: Record<string, typeof Package> = { nginx: Globe, redis: Database, registry: PackageCheck };
@@ -78,12 +78,14 @@ export function TemplateCreate({ modes, onClose }: { modes: ReactNode; onClose: 
   const dk = template?.spec.runtime.docker;
   const nameProblem = edit?.name ? (serviceNameProblem(edit.name) ?? (dataOf(services)?.some((s) => s.name === edit.name) ? "taken" : null)) : null;
   const roots = useServiceRoots();
-  const placeProblem = edit && roots ? placementProblem(roots, edit.home, edit.group) : "root";
-  const spec = template && edit ? templateSpec(template, edit) : null;
+  // 模板不指定 home 时跟着后端的默认根
+  const home = edit ? edit.home || defaultHome(roots) : "";
+  const placeProblem = edit && roots ? placementProblem(roots, home, edit.group) : "root";
+  const spec = template && edit ? templateSpec(template, { ...edit, home }) : null;
   const missing = !template || !edit ? t("services.template.pickFirst") : !edit.name ? t("services.create.needName") : nameProblem ? t(("services.name." + nameProblem) as MessageKey) : placeProblem ? t("services.placement.fix") : !spec ? t("services.template.fix") : undefined;
   const pick = (tpl: ServiceTemplate) => {
     setTemplate(tpl);
-    setEdit({ name: tpl.id, home: tpl.spec.home || BuiltinServiceRoot, group: tpl.spec.group ?? "", ports: (tpl.spec.runtime.docker?.ports ?? []).map((p) => String(p.host)), mounts: (tpl.spec.runtime.docker?.mounts ?? []).map((m) => m.source) });
+    setEdit({ name: tpl.id, home: tpl.spec.home ?? "", group: tpl.spec.group ?? "", ports: (tpl.spec.runtime.docker?.ports ?? []).map((p) => String(p.host)), mounts: (tpl.spec.runtime.docker?.mounts ?? []).map((m) => m.source) });
     setError(null);
   };
   const create = async () => {
@@ -121,7 +123,7 @@ export function TemplateCreate({ modes, onClose }: { modes: ReactNode; onClose: 
         {template && edit ? (
           <div className="flex flex-col gap-4">
             <TextField label={t("services.name")} mono spellCheck={false} autoComplete="off" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} description={t("services.name.hint")} error={nameProblem ? t(("services.name." + nameProblem) as MessageKey) : undefined} />
-            <PlacementFields roots={roots} name={edit.name} home={edit.home} group={edit.group} onChange={(p) => setEdit({ ...edit, ...p })} />
+            <PlacementFields roots={roots} name={edit.name} home={home} group={edit.group} onChange={(p) => setEdit({ ...edit, ...p })} />
             {dk?.ports?.length ? (
               <fieldset className="flex flex-col gap-2">
                 <legend className="type-label mb-1 text-fg-secondary">{t("services.template.ports")}</legend>

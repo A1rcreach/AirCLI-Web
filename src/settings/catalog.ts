@@ -11,7 +11,8 @@ export const SETTING_KEYS = [
   "plugin.risk_detail", "plugin.notify_events",
   "identity.oidc.rotation_grace_seconds", "identity.login.max_failures", "identity.login.lock_seconds",
   "reconcile.fallback_seconds", "cert.notice_days",
-  "discovery.docker.mode", "discovery.docker.stable_seconds", "discovery.docker.exclude_names", "discovery.docker.include_stopped", "discovery.docker.gc_grace_minutes",
+  "discovery.docker.mode", "discovery.docker.stable_seconds", "discovery.docker.exclude_names", "discovery.docker.include_stopped", "discovery.docker.gc_grace_minutes", "discovery.docker.cadence_seconds",
+  "monitor.collect.default_interval_seconds", "monitor.collect.min_interval_seconds", "monitor.collect.retention_days",
   "plugin.allow_forms", "plugin.allow_popups", "plugin.allow_external_origins", "plugin.allow_inspector", "plugin.rules",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];

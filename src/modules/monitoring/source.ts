@@ -1,6 +1,7 @@
 import type { ControlTransport } from "../../control";
-import type { DiscoveryObject as WireObject, DiscoveryPendingItem as WirePending, DiscoveryPendingResult, DiscoveryRunResult, MonitorItem as WireItem, MonitorItemsResult, MonitorScanInfo as WireScan, ServiceRoot as WireRoot } from "../../contract/contract";
+import type { DiscoveryObject as WireObject, DiscoveryPendingItem as WirePending, DiscoveryPendingResult, DiscoveryRunResult, MonitorAlertsResult, MonitorCatalogResult, MonitorItem as WireItem, MonitorItemsResult, MonitorQueryParams, MonitorQueryResult, MonitorScanInfo as WireScan, MonitorScanParams, ServiceRoot as WireRoot } from "../../contract/contract";
 import { toRoot, wireRoot, type ServiceRoot } from "./roots";
+import { toRule, type FiringAlert, type MonitorCatalog, type SeriesAnswer, type SeriesQuery } from "./series";
 
 /**
  * 服务根下的一个条目及其归属（service.discovery.items，后端 domain/discovery 的判定）。后端时间是毫秒，这里统一换成 Unix 秒。
@@ -92,11 +93,18 @@ export interface ObserveResult {
   checks: readonly { name: string; status: string; detail: string }[];
 }
 
-export interface HistoryPoint {
-  at: number;
-  cpu: number;
-  memory: number;
+/**
+ * 一次扫描的范围（service.monitor.scan）：什么都不选 = 受管根（默认）；all = 全部根与运行时（full，唯一能让“不见了”关闭发现的扫描）；
+ * roots 指定根（任何模式），runtimes 只列这些运行时的对象（空 = 全部），path 只扫一条绝对路径所在的线。除 all 外都是 scoped。
+ */
+export interface ScanScope {
+  all: boolean;
+  roots: readonly string[];
+  runtimes: readonly string[];
+  path: string;
 }
+
+export const managedScope = (): ScanScope => ({ all: false, roots: [], runtimes: [], path: "" });
 
 /** Docker 自动发现的模式（设置 discovery.docker.mode）：auto 稳定后自动登记，suggest 只列出，off 什么都不自动做 */
 export const DISCOVERY_MODES = ["auto", "suggest", "off"] as const;
@@ -120,6 +128,10 @@ export interface PendingObject {
   image: string;
   members: readonly string[];
   anchors: readonly string[];
+  /** 列出它的自动登记源（docker）；对象已不见的登记为空 */
+  source: string;
+  /** 它的锚点所在的服务根：只用来定位，发现本身不受服务根限制 */
+  roots: readonly string[];
   /** 稳定窗口过后才会登记：那一刻；0 是现在就可以 */
   stableAt: number;
   missingSince: number;
@@ -147,14 +159,18 @@ export interface DiscoveryRun {
 export interface MonitorSource {
   items(signal?: AbortSignal): Promise<MonitorItems>;
   findings(openOnly: boolean, signal?: AbortSignal): Promise<readonly Finding[]>;
-  /** 立即全量扫描（service.monitor.scan，点击确认） */
-  scan(): Promise<ScanInfo>;
+  /** 立即扫描（service.monitor.scan，点击确认）：范围见 ScanScope，默认受管根 */
+  scan(scope: ScanScope): Promise<ScanInfo>;
   /** 检查一个服务的路径、端口与单元（service.monitor.check，只读） */
   check(service: string, windowSeconds?: number): Promise<CheckResult>;
   /** 对指定路径做一次观察（service.monitor.observe） */
   observe(path: string): Promise<ObserveResult>;
-  /** 资源历史点（service.monitor.history） */
-  history(name: string, opts?: { since?: number; until?: number; limit?: number }, signal?: AbortSignal): Promise<readonly HistoryPoint[]>;
+  /** 采集目录（service.monitor.catalog，管理员）：指标、折叠方式、比较符与采集上下限 */
+  catalog(signal?: AbortSignal): Promise<MonitorCatalog>;
+  /** 一个服务已采集的时序（service.monitor.query，管理员）：页面与告警评估读同一层 */
+  query(name: string, q: SeriesQuery, signal?: AbortSignal): Promise<SeriesAnswer>;
+  /** 正在触发的告警（service.monitor.alerts，管理员） */
+  alerts(signal?: AbortSignal): Promise<readonly FiringAlert[]>;
   /** 服务根（service.discovery.config.get，管理员） */
   roots(signal?: AbortSignal): Promise<readonly ServiceRoot[]>;
   /** 整体替换服务根（service.discovery.config.set）：内建根必须在，只能改它的默认监控与忽略模式 */
@@ -239,10 +255,29 @@ const toPending = (p: WirePending): PendingObject => ({
   image: p.image ?? "",
   members: p.members ?? [],
   anchors: p.anchors ?? [],
+  source: p.source ?? "",
+  roots: p.roots ?? [],
   stableAt: p.stable_at ?? 0,
   missingSince: p.missing_since ?? 0,
 });
 const roots = (r: { roots: WireRoot[] | null }) => (r.roots ?? []).map(toRoot);
+const wireScope = (s: ScanScope): MonitorScanParams =>
+  s.all ? { all: true } : { ...(s.roots.length ? { roots: [...s.roots] } : {}), ...(s.runtimes.length ? { runtimes: [...s.runtimes] } : {}), ...(s.path ? { path: s.path } : {}) };
+const toCatalog = (c: MonitorCatalogResult): MonitorCatalog => ({
+  metrics: (c.metrics ?? []).map((m) => ({ name: m.name, unit: m.unit, source: m.source, counter: m.counter })),
+  defaultMetrics: c.default_metrics ?? [],
+  aggs: c.aggs ?? [],
+  ops: c.ops ?? [],
+  limits: {
+    defaultIntervalSeconds: c.limits.default_interval_seconds,
+    minIntervalSeconds: c.limits.min_interval_seconds,
+    maxIntervalSeconds: c.limits.max_interval_seconds,
+    defaultRetentionDays: c.limits.default_retention_days,
+    maxRetentionDays: c.limits.max_retention_days,
+    maxAlerts: c.limits.max_alerts,
+    maxForSeconds: c.limits.max_for_seconds,
+  },
+});
 
 /** 部署后检查的默认稳定窗口（秒）；与后端默认一致 */
 export const DEFAULT_CHECK_WINDOW_SECONDS = 10;
@@ -257,8 +292,8 @@ export function createControlMonitorSource(transport: ControlTransport): Monitor
       const { result } = await transport.call<{ findings: WireFinding[] | null }>("service.monitor.findings", { open: openOnly }, { signal });
       return (result.findings ?? []).map(toFinding);
     },
-    async scan() {
-      return toScan((await transport.call<WireScan>("service.monitor.scan", {})).result);
+    async scan(scope) {
+      return toScan((await transport.call<WireScan>("service.monitor.scan", wireScope(scope))).result);
     },
     async check(service, windowSeconds = DEFAULT_CHECK_WINDOW_SECONDS) {
       const { result } = await transport.call<{ service: string; status: string; checks: WireCheckItem[] | null }>("service.monitor.check", {
@@ -271,12 +306,17 @@ export function createControlMonitorSource(transport: ControlTransport): Monitor
       const { result } = await transport.call<{ path: string; status: string; checks: WireCheckItem[] | null }>("service.monitor.observe", { path });
       return { path: result.path, status: result.status, checks: toChecks(result.checks) };
     },
-    async history(name, opts = {}, signal) {
-      const { result } = await transport.call<{
-        name: string;
-        points: { at: number; cpu: number; memory: number }[] | null;
-      }>("service.monitor.history", { name, since: opts.since, until: opts.until, limit: opts.limit }, { signal });
-      return (result.points ?? []).map((p) => ({ at: sec(p.at), cpu: p.cpu, memory: p.memory }));
+    async catalog(signal) {
+      return toCatalog((await transport.call<MonitorCatalogResult>("service.monitor.catalog", {}, { signal })).result);
+    },
+    async query(name, q, signal) {
+      const params: MonitorQueryParams = { name, ...(q.metrics.length ? { metrics: [...q.metrics] } : {}), last_seconds: q.lastSeconds, ...(q.stepSeconds ? { step_seconds: q.stepSeconds } : {}), ...(q.agg ? { agg: q.agg } : {}) };
+      const { result } = await transport.call<MonitorQueryResult>("service.monitor.query", params, { signal });
+      return { since: sec(result.since), until: sec(result.until), series: (result.series ?? []).map((x) => ({ metric: x.metric, unit: x.unit, points: (x.points ?? []).map((p) => ({ at: sec(p.at), value: p.measure })) })) };
+    },
+    async alerts(signal) {
+      const { result } = await transport.call<MonitorAlertsResult>("service.monitor.alerts", {}, { signal });
+      return (result.alerts ?? []).map((a) => ({ service: a.service, rule: toRule(a.rule), measure: a.measure, since: sec(a.since) }));
     },
     async roots(signal) {
       return roots((await transport.call<{ roots: WireRoot[] | null }>("service.discovery.config.get", {}, { signal })).result);

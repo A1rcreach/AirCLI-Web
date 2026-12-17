@@ -13,6 +13,7 @@ import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatc
 import type { Service } from "./source";
 import { installedRuntimes } from "../runtimes/model";
 import { createTestRuntimesSource, runtimeStatus } from "../runtimes/testing";
+import { createTestMonitorSource, monitorCatalog, serviceRoot } from "../monitoring/testing";
 import { NO_RELOAD, REVISIONS, kubeService, composeRef, composeService, workloadCandidate, workloadOf, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, dockerNative, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
 
 const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
@@ -159,7 +160,7 @@ describe("新建服务", () => {
     expect(parsePorts("65536")).toBeNull();
     expect(parsePorts("80a")).toBeNull();
   });
-  it("表单：服务目录默认放在内建根 services，名字即时校验，新建后进详情；服务端的拒绝贴在表单里并带请求 ID", async () => {
+  it("表单：看不到根列表时服务目录交给后端的默认根，名字即时校验，新建后进详情；服务端的拒绝贴在表单里并带请求 ID", async () => {
     const servicesSource = createTestServicesSource({ services: fleet() });
     await renderRoute("/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
@@ -177,8 +178,9 @@ describe("新建服务", () => {
     expect(within(dialog).getAllByText(/留给 AirCreach 自己/).length).toBeGreaterThan(0);
     await userEvent.clear(name);
     await userEvent.type(name, "api-worker");
-    expect(within(dialog).getByRole("combobox", { name: "服务根" }).textContent).toContain("services");
-    expect(within(dialog).getByText(/services\/api-worker$/)).toBeTruthy();
+    // 看不到根列表：默认根只读占位，不写 home，由后端放进默认根
+    expect((within(dialog).getByRole("textbox", { name: "服务根" }) as HTMLInputElement).value).toBe("默认根");
+    expect(within(dialog).getByText("<默认根>/api-worker")).toBeTruthy();
     await userEvent.type(within(dialog).getByRole("textbox", { name: "启动命令" }), './run.sh --msg "hello world"');
     await userEvent.type(within(dialog).getByRole("textbox", { name: /监听端口/ }), "8080, 9090");
     await userEvent.type(within(dialog).getByRole("textbox", { name: /说明/ }), "演示服务");
@@ -373,6 +375,57 @@ describe("服务页", () => {
     expect(await within(mem).findByText("64 MiB")).toBeTruthy();
     expect(within(mem).getByText("上限 512 MiB")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "网络" })).getByText("运行时没有记录这项计数。")).toBeTruthy();
+  });
+
+  it("资源：开启采集的服务按时间范围读统一查询层（gauge 平均、counter 速率），列出它正在触发的告警", async () => {
+    const at = 1_766_000_000;
+    const monitorSource = createTestMonitorSource({
+      catalog: monitorCatalog(),
+      series: [
+        { metric: "cpu", unit: "cores", points: [{ at: at - 60, value: 0.25 }, { at, value: 0.5 }] },
+        { metric: "restarts", unit: "count", points: [{ at, value: 0.05 }] },
+      ],
+      alerts: [{ service: "web", rule: { metric: "cpu", op: ">", threshold: 0.4, forSeconds: 60 }, measure: 0.5, since: at - 120 }, { service: "api", rule: { metric: "up", op: "<", threshold: 1, forSeconds: 0 }, measure: 0, since: at }],
+    });
+    const servicesSource = createTestServicesSource({ services: fleet(), details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 30, metrics: ["cpu", "restarts"], retentionDays: 0 }, alerts: [] } } } });
+    const ops = { ...READS, "service.monitor.query": verdict(true), "service.monitor.catalog": verdict(true), "service.monitor.alerts": verdict(true) };
+    await renderRoute("/services/web/metrics", { servicesSource, monitorSource, accessSource: createTestFactSource({ ops }) });
+    const section = await screen.findByRole("region", { name: "采集时序" });
+    expect(await within(section).findByText("50%")).toBeTruthy();
+    expect(within(section).getByText("3 次/分")).toBeTruthy();
+    expect(within(section).getByText("每 30 秒采集一次，经统一查询层读出（告警评估读同一份序列）。")).toBeTruthy();
+    const firing = within(section).getByRole("list", { name: "正在触发的告警" });
+    expect(within(firing).getAllByRole("alert").map((li) => li.textContent)).toEqual([expect.stringContaining("cpu > 0.4 for 60s")]);
+    expect(monitorSource.queries.map((q) => [q.metrics, q.agg, q.lastSeconds, q.stepSeconds])).toEqual([[["cpu"], "avg", 3600, 30], [["restarts"], "rate", 3600, 30]]);
+    await userEvent.click(within(section).getByRole("radio", { name: "24h" }));
+    await waitFor(() => expect(monitorSource.queries.slice(2).map((q) => [q.lastSeconds, q.stepSeconds])).toEqual([[86400, 600], [86400, 600]]));
+  });
+
+  it("资源：未开启采集时不请求时序；不是管理员时说明只有管理员能读", async () => {
+    const monitorSource = createTestMonitorSource();
+    const { unmount } = await renderRoute("/services/web/metrics", { servicesSource: createTestServicesSource({ services: fleet() }), monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(true) } }) });
+    expect(await screen.findByText(/未开启指标采集/)).toBeTruthy();
+    expect(monitorSource.queries).toEqual([]);
+    unmount();
+    const collecting = createTestServicesSource({ services: fleet(), details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 0, metrics: [], retentionDays: 0 }, alerts: [] } } } });
+    await renderRoute("/services/web/metrics", { servicesSource: collecting, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(false, "read", "none", "admin-required") } }) });
+    expect(await screen.findByText("只有管理员能读采集的时序。")).toBeTruthy();
+    expect(monitorSource.queries).toEqual([]);
+  });
+
+  it("新建：管理员看得到根列表时默认选中后端标记的默认根（不认固定根名），新建时带上它", async () => {
+    const servicesSource = createTestServicesSource({ services: fleet() });
+    const monitorSource = createTestMonitorSource({ roots: [serviceRoot({ default: false }), serviceRoot({ name: "apps", default: true, builtin: false })] });
+    await renderRoute("/services/new", { servicesSource, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.discovery.config.get": verdict(true) } }) });
+    await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
+    const dialog = await screen.findByRole("dialog", { name: "新建服务" });
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "服务名" }), "api-worker");
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "服务根" }).textContent).toContain("apps · 默认"));
+    expect(within(dialog).getByText("/aircreach/apps/api-worker")).toBeTruthy();
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "启动命令" }), "./run.sh");
+    await userEvent.click(within(dialog).getByRole("button", { name: /^新建服务/ }));
+    await userEvent.click(screen.getByRole("button", { name: "确认" }));
+    await waitFor(() => expect(servicesSource.calls).toEqual(['create api-worker @apps ["./run.sh"]']));
   });
 
   it("收养：先预览（dry run），预览前确认不可点；确认后才带着预览摘要正式提交", async () => {
@@ -604,7 +657,7 @@ describe("服务页", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
     const name = await within(dialog).findByRole("textbox", { name: "服务名" });
     expect((name as HTMLInputElement).value).toBe("node");
-    expect(within(dialog).getByRole("combobox", { name: "服务根" }).textContent).toContain("services");
+    expect((within(dialog).getByRole("textbox", { name: "服务根" }) as HTMLInputElement).value).toBe("默认根");
     expect(within(dialog).getByText(/\/aircreach\/services\/api-worker/)).toBeTruthy();
     expect(within(dialog).getByText("带进服务的环境变量（已选 0 / 共 4）")).toBeTruthy();
     await userEvent.clear(name);
@@ -615,7 +668,7 @@ describe("服务页", () => {
     expect(servicesSource.calls).toEqual([]);
     await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
     expect(await within(dialog).findByText("计划步骤")).toBeTruthy();
-    expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker @services env NODE_ENV,PORT"]);
+    expect(servicesSource.calls).toEqual(["preview pid 4242 -> api-worker env NODE_ENV,PORT"]);
     const plan = within(dialog).getByRole("region", { name: "计划步骤" });
     expect(within(plan).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "1登记服务 api-worker",

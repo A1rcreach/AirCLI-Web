@@ -3,7 +3,6 @@ import { clsx } from "clsx";
 import { Plus } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
-import { BuiltinServiceRoot } from "../../contract/contract";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Skeleton } from "../../components/base/Skeleton";
@@ -21,7 +20,7 @@ import { useServicesSource } from "./services-source-context";
 import { TemplateCreate } from "./CreateFromTemplate";
 import { PlacementFields } from "./PlacementFields";
 import { useServiceRoots } from "../monitoring/use-service-roots";
-import { placementProblem } from "../monitoring/roots";
+import { defaultHome, placementProblem } from "../monitoring/roots";
 
 /** “新建”按钮：打开 /services/new；没有 service.create 的权限时不可点并写原因 */
 export function NewServiceButton({ variant = "secondary" }: { variant?: "secondary" | "primary" }) {
@@ -83,7 +82,9 @@ function CreateForm({ modes, onClose }: { modes: ReactNode; onClose: () => void 
   const services = useResource((signal) => source.list(signal), [source]);
   const [name, setName] = useState("");
   const roots = useServiceRoots();
-  const [place, setPlace] = useState({ home: BuiltinServiceRoot as string, group: "" });
+  // home 为 null 时跟着后端的默认根（根列表读到之前还不知道是哪个）
+  const [place, setPlace] = useState<{ home: string | null; group: string }>({ home: null, group: "" });
+  const home = place.home ?? defaultHome(roots);
   const [description, setDescription] = useState("");
   const [command, setCommand] = useState("");
   const [portText, setPortText] = useState("");
@@ -92,8 +93,8 @@ function CreateForm({ modes, onClose }: { modes: ReactNode; onClose: () => void 
   const ports = parsePorts(portText);
   const nameProblem = name ? (serviceNameProblem(name) ?? (dataOf(services)?.some((s) => s.name === name) ? "taken" : null)) : null;
   const commandProblem = command.trim() && !argv ? "services.create.command.unclosed" : null;
-  const placeProblem = roots ? placementProblem(roots, place.home, place.group) : "root";
-  const request: CreateRequest | null = name && !nameProblem && !placeProblem && argv && ports ? { name, ...place, description: description.trim(), argv, ports } : null;
+  const placeProblem = roots ? placementProblem(roots, home, place.group) : "root";
+  const request: CreateRequest | null = name && !nameProblem && !placeProblem && argv && ports ? { name, home, group: place.group, description: description.trim(), argv, ports } : null;
   const missing = !name ? t("services.create.needName") : nameProblem ? t(("services.name." + nameProblem) as MessageKey) : placeProblem ? t("services.placement.fix") : !command.trim() ? t("services.create.needCommand") : !argv ? t("services.create.command.unclosed") : !ports ? t("services.create.ports.invalid") : undefined;
   const create = async () => {
     if (!request) return;
@@ -126,7 +127,7 @@ function CreateForm({ modes, onClose }: { modes: ReactNode; onClose: () => void 
       <div className="flex flex-col gap-4">
         {modes}
         <TextField label={t("services.name")} mono spellCheck={false} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} description={t("services.name.hint")} error={nameProblem ? t(("services.name." + nameProblem) as MessageKey) : undefined} />
-        <PlacementFields roots={roots} name={name} home={place.home} group={place.group} onChange={setPlace} />
+        <PlacementFields roots={roots} name={name} home={home} group={place.group} onChange={setPlace} />
         <TextField label={t("services.create.command")} mono spellCheck={false} autoComplete="off" placeholder="./run.sh --port 8080" value={command} onChange={(e) => setCommand(e.target.value)} description={t("services.create.command.hint")} error={commandProblem ? t(commandProblem) : undefined} />
         <TextField label={t("services.create.ports")} mono optional inputMode="numeric" autoComplete="off" placeholder="8080, 9090" value={portText} onChange={(e) => setPortText(e.target.value)} error={ports ? undefined : t("services.create.ports.invalid")} />
         <TextField label={t("services.spec.description")} optional maxLength={200} autoComplete="off" value={description} onChange={(e) => setDescription(e.target.value)} />

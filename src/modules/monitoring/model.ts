@@ -1,4 +1,5 @@
-import { ITEM_CATEGORIES, type DiscoveryObject, type Finding, type ItemCategory, type MonitorItem, type PendingObject } from "./source";
+import { ITEM_CATEGORIES, managedScope, type DiscoveryObject, type Finding, type ItemCategory, type MonitorItem, type PendingObject, type ScanScope } from "./source";
+import { ruleText, type FiringAlert } from "./series";
 
 /**
  * 后端的发现类别（domain/monitor FindingKind）；未知类别原样显示。
@@ -7,8 +8,8 @@ import { ITEM_CATEGORIES, type DiscoveryObject, type Finding, type ItemCategory,
  */
 export const FINDING_KINDS = ["unregistered", "layout", "stray_listener", "external_dep", "symlink_escape", "world_writable", "owner_mismatch", "path_missing", "external_unit"] as const;
 
-/** 发现页的视图：默认看发现；items = 目录归属，docker = Docker 自动发现，roots = 服务根 */
-export const DISCOVERY_VIEWS = ["findings", "items", "docker", "roots"] as const;
+/** 发现页的视图：默认看发现；items = 目录归属，docker = Docker 自动发现，alerts = 正在触发的指标告警，roots = 服务根 */
+export const DISCOVERY_VIEWS = ["findings", "items", "docker", "alerts", "roots"] as const;
 export type DiscoveryView = (typeof DISCOVERY_VIEWS)[number];
 
 export interface MonitorSearch {
@@ -28,7 +29,8 @@ const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : unde
 
 export function parseMonitorSearch(raw: Record<string, unknown>): MonitorSearch {
   const out: MonitorSearch = {};
-  if (raw.view === "items" || raw.view === "docker" || raw.view === "roots") out.view = raw.view;
+  const view = DISCOVERY_VIEWS.find((v) => v !== "findings" && v === raw.view);
+  if (view && view !== "findings") out.view = view;
   if (raw.state === "all") out.state = "all";
   if (raw.severity === "warning" || raw.severity === "info") out.severity = raw.severity;
   const kind = str(raw.kind);
@@ -100,3 +102,25 @@ export function modeText(mode: number, isDir: boolean): string {
 }
 
 export { ITEM_CATEGORIES };
+
+/** 告警按开始越线的时刻排，早的在前（越久越要紧），同时刻按服务与规则 */
+export function sortAlerts(all: readonly FiringAlert[]): FiringAlert[] {
+  return [...all].sort((a, b) => a.since - b.since || a.service.localeCompare(b.service) || ruleText(a.rule).localeCompare(ruleText(b.rule)));
+}
+
+/** 扫描范围的三种选法：受管根（默认）、全部（完整扫描）、自定义（根 / 运行时 / 路径） */
+export const SCAN_KINDS = ["managed", "all", "custom"] as const;
+export type ScanKind = (typeof SCAN_KINDS)[number];
+
+/** 选法与自定义项 → 要发的范围；自定义什么都不选等于受管根 */
+export function scanScopeOf(kind: ScanKind, custom: { roots: readonly string[]; runtimes: readonly string[]; path: string }): ScanScope {
+  if (kind === "all") return { ...managedScope(), all: true };
+  if (kind === "managed") return managedScope();
+  return { all: false, roots: custom.roots, runtimes: custom.runtimes, path: custom.path };
+}
+
+/** 自定义范围的问题：路径必须是干净的绝对路径（后端以服务端为准） */
+export function scopeProblem(kind: ScanKind, s: ScanScope): "path" | null {
+  if (kind !== "custom" || !s.path) return null;
+  return /^\/./.test(s.path) && !s.path.includes("//") && !/(^|\/)\.\.?(\/|$)/.test(s.path) ? null : "path";
+}

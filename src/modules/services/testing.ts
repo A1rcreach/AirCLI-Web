@@ -10,7 +10,7 @@ import type { BackupArchive, ComposeSetParams, ComposeVersionResult, ExecParams,
 const tplSpec = (name: string, description: string, image: string, listenPorts: number[], docker: { ports: { container: number; host: number; proto: string; host_ip?: string }[]; mounts: { type: string; source: string; target: string; read_only?: boolean }[]; command?: string[] }): ServiceTemplate => ({
   id: name,
   description,
-  spec: { name: "", home: "services", description: "", runtime: { kind: "docker", docker: { container: "", id: "", restart: "unless-stopped", image, ...docker } }, listen_ports: listenPorts, desired: { state: "running", policy: "report" }, depends_on: [] },
+  spec: { name: "", description: "", runtime: { kind: "docker", docker: { container: "", id: "", restart: "unless-stopped", image, ...docker } }, listen_ports: listenPorts, desired: { state: "running", policy: "report" }, depends_on: [] },
 });
 export const TEMPLATES: readonly ServiceTemplate[] = [
   tplSpec("nginx", "static web site: nginx serving the service's html directory on port 8080", "nginx:1.27", [], { ports: [{ container: 80, host: 8080, proto: "tcp" }], mounts: [{ type: "bind", source: "html", target: "/usr/share/nginx/html", read_only: true }] }),
@@ -248,7 +248,7 @@ export function serviceSpec(name: string, p: Partial<ServiceSpec> = {}): Service
 }
 export function serviceDetail(info: Service, p: Partial<ServiceDetail> = {}): ServiceDetail {
   return {
-    info, description: info.name + " service", spec: serviceSpec(info.name, { home: info.home, group: info.group, listen_ports: [...info.ports] }), monitor: { enabled: null, paths: [], externalDeps: [], history: { enabled: false, interval: "", rawRetention: "", aggregate: "", aggRetention: "" } }, plain: true, grants: [], artifactDigest: "9f".repeat(32), stale: false,
+    info, description: info.name + " service", spec: serviceSpec(info.name, { home: info.home, group: info.group, listen_ports: [...info.ports] }), monitor: { enabled: null, paths: [], externalDeps: [], collect: { enabled: false, intervalSeconds: 0, metrics: [], retentionDays: 0 }, alerts: [] }, plain: true, grants: [], artifactDigest: "9f".repeat(32), stale: false,
     expected: { installedDigest: "9f".repeat(32), execStart: info.systemd?.execStart ?? [], uid: 1001, gid: 1001 }, ...p,
   };
 }

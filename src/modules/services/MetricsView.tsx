@@ -1,22 +1,30 @@
-import type { ReactNode } from "react";
-import { Activity, Cpu, HardDrive, History, Layers, MemoryStick, Network } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Activity, BellRing, Cpu, HardDrive, History, Layers, MemoryStick, Network } from "lucide-react";
+import { useAvailability } from "../../access";
+import { Segmented } from "../../components/base/Segmented";
+import { Time } from "../../components/composite/Time";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Sparkline } from "../../components/composite/Sparkline";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useResource } from "../../primitive/async";
+import { dataOf, useResource } from "../../primitive/async";
+import { useNow } from "../../primitive/time";
 import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";
 import { useServiceDetail } from "./service-detail-context";
 import { useMonitorSource } from "../monitoring/monitor-source-context";
+import { useMonitorCatalog } from "../monitoring/use-monitor-catalog";
+import { useMeasure, useMetricLabel } from "../monitoring/labels";
+import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../monitoring/series";
 
 const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
 
 /**
- * 资源标签页：默认只展示实时 service.stats（内存里最近 5 分钟）。
- * 服务开启 history 后，再拉 service.monitor.history 画历史曲线；未开启时不请求历史。
+ * 资源标签页：上面是实时 service.stats（内存里最近 5 分钟）；
+ * 下面是采集层存下的时序：服务开启指标采集后，经统一查询层（service.monitor.query，与告警评估读同一份序列）按时间范围画曲线，
+ * 并列出这个服务正在触发的告警（service.monitor.alerts）。未开启采集时不请求时序。
  * CPU 按相邻两次累计时间之差算（一个核 = 100%）；运行时不记的计数（-1）写“不记录”。
  */
 export function MetricsView() {
@@ -91,49 +99,99 @@ export function MetricsView() {
             notKept={!kept((s) => s.netRx) && !kept((s) => s.netTx)}
           />
         </div>
-        <HistorySection name={detail.info.name} enabled={detail.monitor.history.enabled} />
+        <CollectedSection name={detail.info.name} collect={detail.monitor.collect} />
       </div>
     </ScrollRegion>
   );
 }
 
-function HistorySection({ name, enabled }: { name: string; enabled: boolean }) {
-  const { t, locale } = useI18n();
-  const bytes = useBytes();
-  const source = useMonitorSource();
-  const history = useResource((signal) => (enabled ? source.history(name, { limit: 240 }, signal) : Promise.resolve([])), [source, name, enabled]);
-  const nf = (d: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: d });
-  if (!enabled) {
-    return (
-      <section aria-label={t("services.metrics.history")} className="flex items-center gap-3 rounded-(--card-radius) border border-(--card-border) bg-(--table-head-bg) px-4 py-3 text-sm text-fg-secondary">
-        <History aria-hidden className="size-4 shrink-0 text-fg-tertiary" />
-        {t("services.metrics.historyOff")}
-      </section>
-    );
-  }
+function CollectedSection({ name, collect }: { name: string; collect: CollectConfig }) {
+  const { t } = useI18n();
+  const query = useAvailability("service.monitor.query", name);
+  const { catalog, resource: catalogResource } = useMonitorCatalog();
+  const [range, setRange] = useState<SeriesRange>("1h");
+  const notice = (text: string) => (
+    <section aria-label={t("services.metrics.history")} className="flex items-center gap-3 rounded-(--card-radius) border border-(--card-border) bg-(--table-head-bg) px-4 py-3 text-sm text-fg-secondary">
+      <History aria-hidden className="size-4 shrink-0 text-fg-tertiary" />
+      {text}
+    </section>
+  );
+  if (!collect.enabled) return notice(t("services.metrics.historyOff"));
+  if (query.state === "pending") return null;
+  if (query.state !== "available") return notice(t("services.metrics.historyAdmin"));
   return (
     <section aria-label={t("services.metrics.history")} className="flex flex-col gap-3">
-      <header className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-fg">{t("services.metrics.history")}</h3>
-        <span className="text-xs text-fg-tertiary">{t("services.metrics.historyHint")}</span>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-medium text-fg">{t("services.metrics.history")}</h3>
+          <p className="text-xs text-fg-tertiary">{catalog ? t("services.metrics.historyHint", { s: effectiveCollect(collect, catalog).intervalSeconds }) : null}</p>
+        </div>
+        <Segmented label={t("services.metrics.range")} value={range} onValueChange={setRange} options={SERIES_RANGES.map((r) => ({ value: r.key, label: r.key }))} />
       </header>
-      <ResourceView resource={history}>
-        {(points) =>
-          points.length === 0 ? (
-            <p className="text-sm text-fg-tertiary">{t("services.metrics.historyEmpty")}</p>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 narrow:gap-4 compact:grid-cols-2">
-              <MetricCard icon={<Cpu aria-hidden className="size-4" />} title={t("services.metric.cpu")} value={nf(1).format(points[points.length - 1]?.cpu ?? 0) + "%"} hint={t("services.metrics.history")}>
-                <Sparkline label={t("services.metric.cpu")} values={points.map((p) => p.cpu)} capacity={Math.max(points.length, 24)} className="h-24 w-full" />
-              </MetricCard>
-              <MetricCard icon={<MemoryStick aria-hidden className="size-4" />} title={t("services.metric.mem")} value={bytes(points[points.length - 1]?.memory ?? 0)} hint={t("services.metrics.history")}>
-                <Sparkline label={t("services.metric.mem")} values={points.map((p) => p.memory)} capacity={Math.max(points.length, 24)} className="h-24 w-full" />
-              </MetricCard>
-            </div>
-          )
-        }
-      </ResourceView>
+      <FiringAlerts name={name} />
+      <ResourceView resource={catalogResource}>{(c) => (c ? <SeriesGrid name={name} collect={collect} catalog={c} range={range} /> : null)}</ResourceView>
     </section>
+  );
+}
+
+/** 这个服务正在触发的告警（没有就不占位置） */
+function FiringAlerts({ name }: { name: string }) {
+  const { t } = useI18n();
+  const source = useMonitorSource();
+  const metricLabel = useMetricLabel();
+  const now = useNow();
+  const alerts = useResource((signal) => source.alerts(signal), [source]);
+  const mine = (dataOf(alerts) ?? []).filter((a) => a.service === name);
+  if (!mine.length) return null;
+  return (
+    <ul aria-label={t("services.metrics.firing")} className="flex flex-col gap-1.5">
+      {mine.map((a) => (
+        <li key={ruleText(a.rule)} role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-state-warning/40 bg-state-warning-soft px-3 py-2 text-sm text-fg">
+          <BellRing aria-hidden className="size-4 shrink-0 text-state-warning" />
+          <span className="font-medium">{metricLabel(a.rule.metric)}</span>
+          <span className="font-mono text-xs text-fg-secondary">{ruleText(a.rule)}</span>
+          <span className="ml-auto text-xs text-fg-tertiary">
+            {t("services.metrics.firingSince")} <Time ts={a.since} now={now} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 一个时间范围内服务采集的每条序列一张卡：gauge 按步长取平均，counter 是每秒速率 */
+function SeriesGrid({ name, collect, catalog, range }: { name: string; collect: CollectConfig; catalog: MonitorCatalog; range: SeriesRange }) {
+  const { t } = useI18n();
+  const source = useMonitorSource();
+  const metricLabel = useMetricLabel();
+  const measure = useMeasure();
+  const metrics = effectiveCollect(collect, catalog).metrics;
+  const span = SERIES_RANGES.find((r) => r.key === range) ?? SERIES_RANGES[0];
+  const series = useResource(
+    async (signal) => mergeSeries(await Promise.all(seriesQueries(metrics, catalog.metrics, range).map((q) => source.query(name, q, signal))), catalog.metrics),
+    [source, name, catalog, range, metrics.join(",")],
+  );
+  return (
+    <ResourceView resource={series}>
+      {(all) =>
+        all.every((x) => x.points.length === 0) ? (
+          <p className="text-sm text-fg-tertiary">{t("services.metrics.historyEmpty")}</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 narrow:gap-4 compact:grid-cols-2">
+            {all.map((x) => {
+              const desc = catalog.metrics.find((d) => d.name === x.metric);
+              const counter = desc?.counter ?? false;
+              const last = x.points[x.points.length - 1];
+              return (
+                <MetricCard key={x.metric} icon={<Activity aria-hidden className="size-4" />} title={metricLabel(x.metric)} value={last ? measure(last.value, x.unit, counter) : "—"} hint={x.metric + (counter ? " · " + t("services.metrics.rate") : "")}>
+                  <Sparkline label={metricLabel(x.metric)} values={x.points.map((p) => p.value)} max={x.unit === "bool" ? 1 : undefined} capacity={Math.max(x.points.length, Math.ceil(span.seconds / span.step))} className="h-20 w-full" />
+                </MetricCard>
+              );
+            })}
+          </div>
+        )
+      }
+    </ResourceView>
   );
 }
 

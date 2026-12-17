@@ -135,7 +135,7 @@ function PendingTable({ rows, onChanged }: { rows: readonly PendingObject[]; onC
           {o.kind === "project" ? <Boxes aria-hidden className="mt-0.5 size-3.5 shrink-0 text-state-info" /> : <Container aria-hidden className="mt-0.5 size-3.5 shrink-0 text-state-info" />}
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate font-mono text-xs text-fg">{o.key}</span>
-            <span className="truncate font-mono text-2xs text-fg-tertiary">{[o.image, o.members.length ? t("monitor.docker.members", { n: o.members.length }) : "", o.status].filter(Boolean).join(" · ")}</span>
+            <span className="truncate font-mono text-2xs text-fg-tertiary">{[o.source, o.image, o.members.length ? t("monitor.docker.members", { n: o.members.length }) : "", o.status].filter(Boolean).join(" · ")}</span>
           </span>
         </span>
       ),
@@ -160,6 +160,23 @@ function PendingTable({ rows, onChanged }: { rows: readonly PendingObject[]; onC
           </AppLink>
         ) : (
           <span className="font-mono text-xs text-fg-secondary">{o.service || "—"}</span>
+        ),
+    },
+    {
+      key: "roots",
+      header: t("monitor.col.roots"),
+      priority: "secondary",
+      cell: (o) =>
+        o.roots.length ? (
+          <span className="flex flex-wrap gap-1">
+            {o.roots.map((r) => (
+              <span key={r} className="rounded-sm border border-line-subtle bg-inset px-1.5 py-0.5 font-mono text-2xs text-fg-secondary">
+                {r}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="text-xs text-fg-tertiary">{t("monitor.docker.outsideRoots")}</span>
         ),
     },
     {

@@ -343,11 +343,12 @@ export const validPort = (v: string): boolean => /^\d+$/.test(v.trim()) && Numbe
  * 模板契约换上名字、主机端口与挂载来源；有一项不合格（端口不是 1…65535、挂载来源为空）时为 null。
  * 其余（镜像、命令、容器端口、挂载点、重启策略、期望状态、监控）照模板。
  */
-const defaultMonitor = (): ServiceCreateParams["monitor"] => ({ paths: [], external_deps: [], history: { enabled: false } });
+const defaultMonitor = (): ServiceCreateParams["monitor"] => ({ paths: [], external_deps: [], collect: { enabled: false, metrics: [] }, alerts: [] });
 
 export function templateSpec(t: ServiceTemplate, edit: TemplateEdit): ServiceCreateParams | null {
   const dk = t.spec.runtime.docker;
-  const place = { home: edit.home, ...(edit.group ? { group: edit.group } : {}) };
+  // 不写 home / group 时交给后端：home 落进默认根
+  const place = { home: edit.home || undefined, group: edit.group || undefined };
   if (!dk) return { ...t.spec, name: edit.name, ...place, monitor: defaultMonitor() };
   const ports = dk.ports ?? [];
   const mounts = dk.mounts ?? [];

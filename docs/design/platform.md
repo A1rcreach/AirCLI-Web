@@ -217,6 +217,10 @@ system 作用范围（全系统一个值，只有管理员能改，经 `setting.
 | discovery.docker.exclude_names | list，名字通配（字母数字与 `_ . * ? [ ] -`，最多 100 条） | 空 | operations | 否 | 否 | discovery |
 | discovery.docker.include_stopped | bool | true | operations | 否 | 否 | discovery |
 | discovery.docker.gc_grace_minutes | int 1–10080 | 60 | operations | 否 | 否 | discovery |
+| discovery.docker.cadence_seconds | int 5–3600 | 30 | operations | 否 | 否 | discovery |
+| monitor.collect.default_interval_seconds | int 5–3600，步长 5 | 60 | operations | 否 | 否 | monitoring |
+| monitor.collect.min_interval_seconds | int 5–300，步长 5 | 10 | operations | 否 | 否 | monitoring |
+| monitor.collect.retention_days | int 1–90 | 7 | operations | 否 | 否 | monitoring |
 | plugin.allow_forms | bool | true | plugins | 是 | 是 | plugin |
 | plugin.allow_popups | bool | true | plugins | 是 | 是 | plugin |
 | plugin.allow_external_origins | bool | true | plugins | 是 | 是 | plugin |

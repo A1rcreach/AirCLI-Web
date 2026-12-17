@@ -19,14 +19,13 @@ import { SearchInput } from "../../components/composite/SearchInput";
 import { useRunAction } from "../../components/composite/run-action";
 import { dataOf, useResource } from "../../primitive/async";
 import { describeCause, useAvailability } from "../../access";
-import { BuiltinServiceRoot } from "../../contract/contract";
 import { useNavigation } from "../../routing";
 import { NewServiceButton } from "./CreateService";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import type { AdoptRequest, AdoptResult, Candidate, ProcessInfo, Service } from "./source";
 import { PlacementFields } from "./PlacementFields";
 import { useServiceRoots } from "../monitoring/use-service-roots";
-import { placementProblem } from "../monitoring/roots";
+import { defaultHome, placementProblem } from "../monitoring/roots";
 import { ADOPT_STEPS, ADOPT_INTENTS, adoptTargets, candidateBlock, candidateMatches, isAutoObserved, placementText, candidateObject, commandLine, refName, serviceNameProblem, suggestedName, suggestedProcessName, suggestedWorkloadName, type AdoptSearch, type AdoptStep } from "./model";
 import { useServicesSource } from "./services-source-context";
 
@@ -105,7 +104,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   const clash = named ? all.find((s) => s.name === name && s !== reusable) : undefined;
   // 只有进程收养新建服务时选服务目录的位置；交给已有服务时沿用它的
   const placing = processSource && !reusable;
-  const home = placing ? (search.home ?? BuiltinServiceRoot) : "";
+  const home = placing ? (search.home ?? defaultHome(roots)) : "";
   const group = placing ? (search.group ?? "") : "";
   const placeProblem = placing ? (roots ? placementProblem(roots, home, group) : "root") : null;
   const env = processSource && proc && !reusable ? (search.env ?? []).filter((n) => proc.envNames.includes(n)) : [];
@@ -204,7 +203,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
               <Note>{t("services.adopt.processExisting", { name: reusable.name })}</Note>
             ) : (
               <>
-                <PlacementFields roots={roots} name={name} home={home} group={group} onChange={(p) => go({ home: p.home === BuiltinServiceRoot ? undefined : p.home, group: p.group || undefined }, true)} />
+                <PlacementFields roots={roots} name={name} home={home} group={group} onChange={(p) => go({ home: p.home === defaultHome(roots) ? undefined : p.home, group: p.group || undefined }, true)} />
                 <EnvPicker names={proc.envNames} selected={env} onChange={(next) => go({ env: next.length ? next : undefined }, true)} />
               </>
             )}

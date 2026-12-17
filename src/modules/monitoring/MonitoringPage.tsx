@@ -20,10 +20,12 @@ import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
 import { useMonitorSource } from "./monitor-source-context";
 import { FINDING_KINDS, categoryCounts, filterFindings, type DiscoveryView, type MonitorSearch } from "./model";
-import type { CheckResult, Finding, MonitorItems, ObserveResult } from "./source";
+import { managedScope, type CheckResult, type Finding, type MonitorItems, type ObserveResult } from "./source";
 import { ItemsView } from "./ItemsView";
 import { DockerDiscovery } from "./DockerDiscovery";
 import { RootsView } from "./RootsView";
+import { AlertsView } from "./AlertsView";
+import { ScanPanel } from "./ScanPanel";
 import { useFindingKindLabel } from "./labels";
 
 const ALL = "all";
@@ -31,10 +33,11 @@ const CHECK_TONE: Record<string, BadgeTone> = { pass: "success", warning: "warni
 const DISCOVERY_PATH = "/services/discovery" as const;
 
 /**
- * /services/discovery：服务域下的主机级发现。四个视图：
+ * /services/discovery：服务域下的平台级发现与监控。五个视图：
  * 行为发现（service.monitor.findings）、目录归属（service.discovery.items：服务根下每个条目归谁、由哪条规则判定）、
- * Docker 自动发现（service.discovery.pending / ignore / run，模式即设置 discovery.docker.mode）与服务根（service.discovery.config）。
- * 立即扫描、路径观察、检查单个服务跟着发现与归属两个视图。
+ * Docker 自动发现（service.discovery.pending / ignore / run，模式即设置 discovery.docker.mode）、
+ * 正在触发的指标告警（service.monitor.alerts）与服务根（service.discovery.config）。
+ * 页头的“立即扫描”扫受管根（默认范围）；按范围扫描、路径观察、检查单个服务跟着发现与归属两个视图。
  */
 export function MonitoringPage({ search }: { search: MonitorSearch }) {
   const { t } = useI18n();
@@ -50,7 +53,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
     findings.reload();
   };
   const scan = async () => {
-    if (await run(() => source.scan(), t("monitor.scanDone"))) refresh();
+    if (await run(() => source.scan(managedScope()), t("monitor.scanDone"))) refresh();
   };
   const title = t("module.discovery");
   const view: DiscoveryView = search.view ?? "findings";
@@ -81,7 +84,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
     >
       <Summary items={items.status === "ready" ? items.data : null} findings={findings.status === "ready" ? findings.data : null} openOnly={openOnly} />
       <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-3">
-        <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("roots")]} />
+        <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("alerts"), tab("roots")]} />
       </div>
       {view === "findings" ? (
         <>
@@ -98,11 +101,14 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
         <ResourceView resource={items}>{(data) => <ItemsView data={data} search={search} setSearch={setSearch} />}</ResourceView>
       ) : view === "docker" ? (
         <DockerDiscovery />
+      ) : view === "alerts" ? (
+        <AlertsView />
       ) : (
         <RootsView onSaved={items.reload} />
       )}
       {view === "findings" || view === "items" ? (
         <>
+          {items.status === "ready" ? <ScanPanel roots={items.data.roots} onDone={refresh} /> : null}
           <PathObserve />
           <ServiceCheck />
         </>
