@@ -18,10 +18,11 @@ const ROUTER_IMPORT = /from\s+["'](@tanstack\/react-router|@tanstack\/router-[^"
 
 describe("路由层边界", () => {
   it("src/routing/ 以外没有任何文件引用路由库", () => {
+    const rel = (f: string) => relative(src, f).replace(/\\/g, "/");
     const offenders = walk(src)
-      .filter((f) => /\.(tsx?|jsx?)$/.test(f) && !relative(src, f).startsWith("routing/"))
+      .filter((f) => /\.(tsx?|jsx?)$/.test(f) && !rel(f).startsWith("routing/"))
       .filter((f) => ROUTER_IMPORT.test(readFileSync(f, "utf8")))
-      .map((f) => relative(src, f));
+      .map(rel);
     expect(offenders).toEqual([]);
   });
 
