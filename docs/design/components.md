@@ -1,77 +1,57 @@
-# 组件划分与目录结构
+# 组件架构与目录规范
 
-## 1. 三层
+`AirCLI-Web` 的 UI 组件严格按职责分层组织，确保底层控件可复用、平台能力解耦、业务模块之间零横向耦合。
 
-| 层 | 目录 | 定义 | 依赖规则 |
-| --- | --- | --- | --- |
-| 基础组件 | `src/components/base/` | 与业务无关的单一控件；只读 token；可在任何产品里复用 | 只依赖 Radix、token、i18n（用于“取消 / 确认”等通用文案） |
-| 复合组件 | `src/components/composite/` | 多个基础组件组合出的交互模式，知道“权限”“命令”这类平台概念，但不知道具体业务 | 依赖基础组件、`access/`、`i18n/` |
-| 业务组件 | `src/modules/<模块>/` | 某个后端模块专属的视图（服务表、站点表单、角色差异预览…） | 依赖前两层；模块之间不互相引用 |
+## 1. 组件分层体系
 
-布局容器在 `src/layout/`，单独一层：只有外框和页面骨架，不含业务。
+| 层级 | 目录 | 职责定义 | 依赖边界 |
+| :--- | :--- | :--- | :--- |
+| **基础组件** | `src/components/base/` | 与业务无关的通用原子与表单控件，仅消费设计令牌与基础文案 | 仅可依赖 Radix UI、设计令牌与 `i18n` |
+| **复合组件** | `src/components/composite/` | 组合基础组件并接入平台语义（权限、错误信封、命令面板、筛选栏）的通用交互模块 | 依赖 `base/`、`access/`、`control/`、`i18n/` |
+| **图表组件** | `src/components/charts/` | 基于 ECharts 与 SVG 的遥测折线、月度流量柱状图与迷你趋势线封装 | 依赖 `echarts`、设计令牌与主题上下文 |
+| **布局组件** | `src/layout/` | 视口级应用外壳、导航框架、页面骨架与滚动容器，不含业务逻辑 | 依赖 `routing/` 抽象接口、`base/`、`access/` |
+| **业务模块** | `src/modules/<模块>/` | 对应具体运维域的页面、详情视图、对话框与数据源适配层 | 可依赖上述四层；**禁止业务模块之间相互引用** |
 
-### 第一阶段已实现
+### 1.1 基础组件清单（`src/components/base/`）
 
-- 基础：Button、HoldToConfirmButton（按住确认）、ConfirmButton（点击 + 确认气泡）、TextField、Select、Switch、Card（含 Header / Body / Footer）、Badge、Tooltip、Dialog、Toast（Provider + useToast）、Skeleton、Kbd；内部件 FieldFrame（字段外框）、field-control（aria 关联与控件外框样式）、button-styles（按钮变体）。
-- 复合：ActionButton（业务状态原因 `blocked` → 权限判定 → 不可用原因 → 确认档位）、CommandPalette + command-filter、SearchInput（工具条搜索框，无可见标签）、Sparkline（迷你趋势线，纯 SVG，缺口用 null）。
-- 布局：AppShell、Sidebar、Topbar、ScrollRegion、Panel、StatusBar、Inspector、PageScaffold、SplitView（列表 + 详情两栏，separator 可拖动、方向键调宽，窄屏只显示一栏）、viewport（断点）。
-- 模块骨架：10 个业务模块的 manifest + PlannedPage 占位；showcase（设计样张）。
+包含但不限于：
+- 操作与确认：`Button`、`ConfirmButton`（点击确认气泡）、`HoldToConfirmButton`（长按进度条确认）、`TypeToConfirmButton`（输入对象名确认）
+- 表单与输入：`TextField`、`Select`（含筛选胶囊变体）、`Switch`、`Slider`、`OtpField`（六位验证码单输入控件）、`PatternListControl`（规则列表校验控件）
+- 展示与反馈：`Card`、`Badge`、`Tooltip`、`Dialog`、`Toast`（`ToastProvider`）、`Skeleton`、`Kbd`、`Disclosure`、`Time`、`DataTable`
 
-### 业务阶段计划的复合组件
+### 1.2 复合与图表组件（`src/components/composite/` & `charts/`）
 
-DataTable（虚拟滚动、列配置、sticky 表头）、DiffView（配置 / 权限差异）、PermissionMatrix、AuditTrail、EmptyState（航迹母题）、TrailLoader（航迹描线加载）、CodeBlock / LogView（等宽、独立滚动）、FormSection、SegmentedControl、DropdownMenu、Tabs。
+- **状态与操作封装**：`ActionButton`（串联业务 `blocked` 原因 → 权限快照 `evaluate` → 三级确认手势）、`InlineError`（就地渲染 `AIR-*` 错误码、本地化标题及请求 ID）、`ErrorCallout`、`ResourceView`、`EmptyState`、`LoadingTrail`
+- **信息检索与浏览**：`CommandPalette`、`FilterBar`、`SearchInput`、`SearchFields`、`SectionHeader`、`TabLinks`、`StatBand`、`Fields`、`HashText`、`DiffView`、`CodeBlock`
+- **数据可视化**：`EChartBox`（自适应缩放与主题感知容器）、`TelemetrySeriesChart`、`TrafficBarChart`、`Sparkline`
 
-## 2. 目录结构
+## 2. 源码目录组织
 
-```
+```text
 src/
-  main.tsx                 入口：字体、样式、Provider、RouterHost
-  app/                     应用装配：AppProviders、AppFrame（外框 + 命令）、fonts、NotFoundPage
-  routing/                 路由层：唯一可以引用路由库的目录；对外只有 index.ts 的接口；routes/ 是文件式路由（platform.md 第 5 节）
-  settings/                配置注册表、解析、本地缓存与服务端校对、SettingsPanel（platform.md 第 6 节）
-  styles/                  tokens.css、theme.css、base.css、materials.css、app.css
-  theme/                   主题状态（data-theme、存储）
-  i18n/                    文案表（messages/zh-CN.ts 为键的来源，en.ts 类型强制对齐）、Provider、translate
-  access/                  权限事实消费：FactSource、权限仓库与 hooks、页面门禁、无权页、说明卡、表单组（access-ui.md）
-  control/                控制服务传输层：网页调用后端的唯一通道（信封、修订号、确认头、契约头）、契约守卫、写指纹文件的构建插件
-  contract/                后端 tools/apigen 生成的 contract.ts（npm run contract:sync 从后端提交复制，不手改）
-  layout/                  外框与页面骨架
-  components/
-    base/                  基础组件（每个组件一个文件，测试同目录）
-    composite/             复合组件
-  modules/
-    module-manifest.ts     模块清单类型
-    registry.ts            注册表
-    PlannedPage.tsx        业务页占位
-    <模块>/manifest.ts     每个后端模块一个目录（overview、services、runtimes、sites、certificates、identity、audit、notifications、monitoring、settings、showcase）；可选 settings.ts（配置展示提示，纯数据）、search.ts（搜索参数解析，纯函数）
-  testing/                 测试 setup 与 renderWithProviders
-  assets/brand/            标志、字标
+  main.tsx              应用入口：加载内置字体、样式表、Provider 与路由器宿主
+  app/                  全局装配：AppProviders、AppFrame、ContractGate、sources 装配、错误/未找到页
+  routing/              路由封装层（唯一允许导入 @tanstack/react-router 的目录）与文件路由表
+  control/              HTTP / SSE / WebSocket 传输层、契约指纹校验与 Vite 构建集成
+  contract/             由 ../AirCLI-CTL 同步生成的契约类型、操作目录、错误码及 CLI 命令表
+  access/               权限快照仓库、evaluate() 求值逻辑、页面门禁与无权视图
+  session/              登录、登出、会话列表（SessionList）与 401 重定向守卫
+  node-scope/           多机作用域上下文（本地节点 / 远端托管节点切换）
+  settings/             设置目录、本地首屏缓存、乐观更新及通用设置聚合面板
+  events/               应用级 SSE 实时事件流上下文与状态指示
+  brand/                AirCreach 参数化品牌图标/字标引擎（Prism A）与 BrandMark
+  primitive/            底层原语：键盘分发器（keyboard/）、异步资源钩子（async/）、终端屏幕模型（terminal/）
+  layout/               应用外壳、顶栏、侧栏、节点切换器、状态栏、Inspector、SplitView 等
+  components/           base / composite / charts 三类组件
+  modules/              14 个生产功能模块（+ 仅开发模式挂载的 showcase 样张模块）
+  styles/               tokens.css / theme.css / fonts.css / base.css / materials.css / motion.css
+  testing/              全局测试环境初始化与 renderWithProviders 测试装配工具
 ```
 
-## 3. 编码约束
+## 3. 工程与代码规范
 
-- **按语义命名，不建杂物目录**：common、utils、helpers、misc、shared 被 ESLint（no-restricted-imports）和测试同时禁止；一个辅助函数属于谁就放在谁旁边（例如 `field-control.ts` 属于表单字段）。
-- **组件内聚、单一职责**：一个文件一个组件（加它的私有小部件）；Context 与 Hook 放在 `*-context.ts`，Provider 放在 `*Provider.tsx`，满足 React 热更新边界。
-- **样式只用 token**：组件里不写色值（测试扫描 components 与 layout 目录，出现 `#xxx` 或 `rgb(数字` 即失败）；Tailwind 默认调色板已清空。
-- **路由库只在 `src/routing/` 里引用**：其他目录引用 `@tanstack/react-router`、`@tanstack/router-*` 或 `react-router` 会被 ESLint 和测试同时拦下。
-- **不可读模块的导航项是固定设计**：Sidebar 和 CommandPalette 对不可读模块渲染 `aria-disabled` 的非链接元素，原因写进 `aria-description`，悬停或聚焦时显示，不用锁形图标。
-- **不可用 ≠ 禁用**：权限或模式导致的不可用用 `unavailableReason`（aria-disabled + 原因），只有表单本身状态才用 `disabled`。
-- **TypeScript 严格模式**：strict、noUncheckedIndexedAccess、noImplicitOverride、verbatimModuleSyntax。
-- **测试**：Vitest + Testing Library，按用户可感知的行为写（角色、名称、描述），不测实现细节。
-
-## 4. 表面层次、动效与渐进式披露
-
-- **四层表面**：画布（`--color-bg-page`，侧栏与顶栏直接落在画布上）→ 舞台（`--stage-*`，主区与停靠检查器的圆角面板）→ 卡片（`--card-*`，内高光 + 投影，头部带 `--card-head-bg`）→ 浮层（Dialog、菜单、Toast，`--overlay-*` + 背景模糊）。组件只读组件级变量，主题只改语义层。
-- **页头**：PageScaffold 是页面的锚点——眉题（带航迹短线）、标题、说明、右侧操作、可选 `meta`；hero 变体加光晕、颗粒与等高线。
-- **动效**（`styles/motion.css`，全部尊重 prefers-reduced-motion）：路由切换 `animate-view-in`（AppShell 以模块 id 为 key）、列表与栅格 `stagger`（步长 `--motion-stagger-step`）、展开 `animate-disclosure-in`、分步 `animate-step-in`、状态灯 `animate-breathe`；侧栏只有一个滑动的选中指示器（useLayoutEffect 直接写样式，不触发重渲染）；对话框与气泡用弹簧曲线。
-- **渐进式披露**：主视图只放浏览和高频决策；新建、编辑、导入、轮换、危险与确认流程进 Dialog / 分步对话框；条件、高级、可选字段默认收起。高频轻量的筛选与开关可以内联。
-  - 基础：`Disclosure`（原生 details/summary，framed 为独立卡片，否则为表单内的“高级”行）、`OtpField`（六格验证码，一个真实输入框）、`Select variant="filter"`（“标签 · 值”胶囊）。
-  - 复合：`FilterBar`（搜索 + 内联筛选 + “更多筛选”）、`StatBand` / `BandSurface`（一条连续的指标带，取代一排独立小卡）、`SectionHeader`、`EmptyState`（图标方块 + 等高线，`size="sm"` 用于卡片内；不再用虚线框）。
-
-## 5. 窄屏形态
-
-- **Dialog**：默认（`<640px`）从底部升起成抽屉，带把手条与 `safe-area-inset-bottom`；`narrow:` 及以上仍是居中浮层。
-- **DataTable**：窄屏改为卡片列表（`priority`: primary / secondary / meta / omit）；宽屏仍是表头带 + 行。
-- **CommandPalette**：窄屏贴顶全宽圆角抽屉；宽屏居中。
-- **顶栏**：窄屏只留汉堡、当前页、搜索、通知、更多、账号；语言 / 主题 / 检查器收进「更多」。
-- **到期时间线**：窄屏竖列表，宽屏水平轴。
+- **禁止杂物目录**：全仓通过 ESLint 与架构测试禁止创建 `common`、`utils`、`helpers`、`misc`、`shared` 目录；辅助模块就近归属至具体语义目录。
+- **令牌唯一色彩来源**：`src/components/` 与 `src/layout/` 严禁写死 `#hex` 或 `rgb(...)` 字面色值，所有颜色通过语义变量或 Tailwind 令牌工具类引用（由测试自动化扫描校验）。
+- **严格类型与契约驱动**：TypeScript 启用 `strict`、`noUncheckedIndexedAccess`、`noImplicitOverride`、`verbatimModuleSyntax`；操作名（`OpName`）、确认档（`ConfirmTier`）及在线结构体均直接复用 `src/contract/` 导出类型。
+- **不可用语义区分**：受权限、离线或只读限制的操作使用 `unavailableReason`（`aria-disabled="true"` + 描述说明）；表单输入缺失或非法校验使用原生 `disabled` 状态或行内提示。
+- **表面材质层次与渐进式披露**：页面按画布（`--color-bg-page`）→ 主舞台（`--stage-*`）→ 卡片（`--card-*`）→ 浮层（`--overlay-*`）四层递进；高频浏览与轻量筛选置顶展示，低频新建、编辑、危险删除等次级动作收敛至对话框或分步流程，窄屏下对话框自动适配为底部抽屉形态。

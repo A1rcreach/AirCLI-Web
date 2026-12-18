@@ -1,130 +1,81 @@
-# 设计 token
+# 设计令牌规范
 
-实现位置：`src/styles/tokens.css`（变量本体）、`src/styles/theme.css`（Tailwind 映射与字体角色）、`src/styles/materials.css`（材质工具类）。
-调研依据和对比度计算见 [dark-theme.md](dark-theme.md)，品牌色来源见 [brand.md](brand.md)。改任何文字或背景色后必须重跑 `python3 scripts/contrast.py`。
+本文档定义 `AirCLI-Web` 的完整设计令牌体系，对应源文件 [`src/styles/tokens.css`](../../src/styles/tokens.css) 与 [`src/styles/theme.css`](../../src/styles/theme.css)。
 
-## 1. 分层
+## 1. 分层模型
 
-1. **色阶**（`--palette-*`，`:root`）：由航迹三色推导的完整色阶，只给主题块和装饰使用。
-2. **原始值**（`--raw-*`，主题块内）：主题内部使用的基础色。
-3. **语义变量**（`--color-*`、`--shadow-*`、`--material-*`）：表达用途，组件只读这一层。
-4. **组件变量**（`--button-*`、`--card-*`、`--sidebar-*` …）：需要单独调的组件才有，默认指向语义变量。
-5. **Tailwind 映射**：`theme.css` 用 `@theme inline` 把语义变量接成工具类（`bg-surface`、`text-fg-secondary`、`border-line`、`text-state-danger` …），并清空 Tailwind 默认调色板，组件里写不出 `bg-blue-500` 这类字面颜色。
+设计令牌分为三层，组件实现仅引用语义变量或组件变量，不得直接硬编码调色板十六进制值：
 
-Tailwind 与本项目同名的命名空间（`--radius-*`、`--font-*`、`--font-weight-*`、`--blur-*`、`--breakpoint-*`）直接写在 `tokens.css` 的 `@theme static` 里，既生成工具类，又原样输出同名 CSS 变量。名字不同的（颜色、字号、字距、阴影、缓动）在 `theme.css` 里映射，映射名刻意与源变量不同，避免循环引用。
+1. **原始调色板（`--raw-*` / `--palette-*` / `--brand-*`）**：包含航迹青（`contrail`）、破晓杏（`dawn`）与中性灰（`neutral`）色阶，以及各主题基础色板。
+2. **语义令牌（`--color-*` / `--shadow-*` / `--material-*`）**：表达明确界面语义（页面画布、主舞台、卡片、文字层级、状态反馈、聚焦环、材质）。切换主题时仅替换语义令牌取值。
+3. **组件令牌（`--button-*` / `--card-*` / `--stage-*` / `--overlay-*` / `--sidebar-*`）**：在语义令牌基础上微调组件视觉细节。
 
-## 2. 色板
+## 2. 排版与字号阶梯
 
-### 2.1 航迹三色扩展的色阶
+### 2.1 字体族
 
-在 OKLCH 中推导：色相固定为品牌色色相，明度按 0.975 → 0.22 等距下降，色度在两端收窄，锚点强制等于品牌原值。
+由 `scripts/gen-fonts.mjs` 生成 [`src/styles/fonts.css`](../../src/styles/fonts.css) 并通过 [`src/app/fonts.ts`](../../src/app/fonts.ts) 引入，内嵌于构建产物，不依赖外部 CDN：
 
-| 色阶 | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| contrail（航迹青） | #e5fcff | #c9f9ff | #96effa | #6fe3ee | **#3dd6e6** | #19acba | #0b8792 | **#0a7584** | #065259 | #04373d | #011f23 |
-| dawn（暖桃） | #fff4ee | #ffeadd | **#ffc9a8** | #f7b78f | #fba771 | #d08351 | #a66539 | #88512b | #673b1e | #482710 | #2c1303 |
+| 令牌 | 字体栈 | 用途 |
+| :--- | :--- | :--- |
+| `--font-display` | `"Sora Variable", "AC CJK Display", sans-serif` | 页面标题与数字指标 |
+| `--font-brand` | `"Sora Variable", "Smiley Sans", "AC CJK Display", sans-serif` | 登录页主标语与品牌展示 |
+| `--font-sans` | `"IBM Plex Sans Variable", "AC CJK Text", sans-serif` | 正文、表单标签与控件文案 |
+| `--font-mono` | `"JetBrains Mono Variable", "AC CJK Mono", monospace` | 代码、指纹、日志与终端输出 |
 
-中性灰（偏冷，色相约 265°）：`--palette-neutral-0 #08090b` … `-75 #1c1d22`（深色四层背景）、`-300 #4d5159`、`-500 #868b95`、`-600 #a3a7b0`、`-900 #f1f2f4`、`-950 #fafafb`，完整 14 级见 tokens.css。
+### 2.2 字号与行高变量
 
-### 2.2 语义色
+字号通过 `--font-scale`（由系统/账户设置 `ui.font_scale` 写入根元素）等比缩放：
 
-| 语义 | 深色 | 浅色 | 用途 |
-| --- | --- | --- | --- |
-| bg-page / surface / raised / overlay | #08090b / #101114 / #16171b / #1c1d22 | #fafafb / #fff / #fff / #fff | 页面、卡片、抬升控件、浮层 |
-| bg-inset | #050607 | #f1f2f4 | 代码块、日志等内嵌区 |
-| text-primary / secondary / tertiary / disabled | #f1f2f4 / #a3a7b0 / #868b95 / #4d5159 | #16171a / #555a63 / #6e737c / #a8acb3 | 文字四级 |
-| accent-solid / accent-text | #3dd6e6（墨字）/ #3dd6e6 | #0a7584（白字）/ #086a78 | 主按钮、链接、选中 |
-| accent-glow | 青 35% | 深青 25% | 主按钮悬停光晕、开关、实时节点 |
-| success / warning / danger / info | #57d67f / #f2b544 / #ff6b6e / #7ab0ff | #187a3c / #8a5a00 / #c4252c / #2a5fcc | 状态（总配文字，不只靠颜色） |
-| danger-solid + text-on-danger | #ff6b6e + #1d0506 | #c4252c + #fff | 危险按钮、按住确认 |
-| decor-warm | #ffc9a8 | #f7b78f | 只做装饰（渐变终点、副光晕），**不承载状态** |
-| focus | #7ce8f2 | #0a7584 | 焦点双环 |
+| 变量 | 基准计算式 |
+| :--- | :--- |
+| `--font-size-2xs` | `calc(11px * var(--font-scale))` |
+| `--font-size-xs` | `calc(12px * var(--font-scale))` |
+| `--font-size-sm` | `calc(13px * var(--font-scale))` |
+| `--font-size-md` | `calc(14px * var(--font-scale))` |
+| `--font-size-lg` | `calc(16px * var(--font-scale))` |
+| `--font-size-xl` | `calc(20px * var(--font-scale))` |
+| `--font-size-2xl` | `calc(24px * var(--font-scale))` |
+| `--font-size-3xl` | `calc(32px * var(--font-scale))` |
+| `--font-size-4xl` | `calc(44px * var(--font-scale))` |
 
-对比度：所有文字与状态色在所有背景层 ≥ 4.5:1，详表见 dark-theme.md 第 6 节。本轮新增的 danger-solid 组合：深色 #1d0506 on #ff6b6e = 7.04（玻璃 on #ff8789 = 8.43），浅色白字 on #c4252c = 5.76。
+行高、字重与字距基线：
 
-## 3. 主题
+- 行高：`--line-height-tight: 1.2`、`--line-height-snug: 1.35`、`--line-height-normal: 1.5`
+- 字重：`--font-weight-regular: 400`、`--font-weight-medium: 500`、`--font-weight-semibold: 600`
+- 字距：`--letter-spacing-tight: -0.006em`、`--letter-spacing-display: -0.02em`、`--letter-spacing-wordmark: 0.01em`、`--letter-spacing-caps: 0.06em`
 
-- `<html data-theme="dark | light | glass">`，默认 **dark**；用户选择存 `localStorage["aircreach.theme"]`。
-- 三套主题只改变量值，组件代码完全相同。浅色是可选主题；玻璃是展示向主题，保留但不主推（见待确认）。
-- 不支持 backdrop-filter 时玻璃退化为高不透明度实色（tokens.css 末尾）。
+### 2.3 排版工具类
 
-## 4. 字体层级
+定义于 [`src/styles/theme.css`](../../src/styles/theme.css)：
 
-字体全部是内置资产（选型、许可、体积、回退链和加载策略见 [brand.md](brand.md) 第 5 节），字体栈里不出现任何系统字体名：
+| 工具类 | 字体与字号 | 字重 / 特性 | 用途 |
+| :--- | :--- | :--- | :--- |
+| `type-display` | `--font-display` / `--font-size-4xl` | `600`，`--line-height-tight` | Hero 级大展示标题 |
+| `type-brand` | `--font-brand` / `clamp(2rem, 1.2rem + 1.6vw, 2.75rem)` | `400`，`--line-height-tight` | 品牌主视觉文案 |
+| `type-headline` | `--font-display` / `--font-size-2xl` | `600`，`--line-height-tight` | 一级页面主标题 |
+| `type-title` | `--font-display` / `--font-size-lg` | `600`，`--line-height-snug` | 卡片或抽屉标题 |
+| `type-section` | `--font-display` / `--font-size-md` | `600`，`--line-height-snug` | 分组标题与二级区块标题 |
+| `type-body` | `--font-sans` / `--font-size-md` | `400`，`--line-height-normal` | 默认正文 |
+| `type-label` | `--font-sans` / `--font-size-sm` | `500`，`--line-height-snug` | 表单标签与控件文案 |
+| `type-caption` | `--font-sans` / `--font-size-xs` | `400`，`--line-height-snug` | 辅助说明与时间戳 |
+| `type-overline` | `--font-sans` / `--font-size-2xs` | `600`，`uppercase`，`0.06em` | 导航分组标签、角标头 |
+| `type-code` | `--font-mono` / `--font-size-sm` | `"calt" 0, "zero" 1` | 技术标识、路径、命令与指纹 |
+| `type-metric` | `--font-display` / `--font-size-3xl` | `600`，`tabular-nums` | 统计看板大号数字 |
 
-| 变量 | 字体栈 | 用在哪里 |
-| --- | --- | --- |
-| `--font-sans` | IBM Plex Sans Variable → AC CJK Text → sans-serif | 界面外框（侧栏、顶栏的文字）、中文正文、表单、按钮、数据表格 |
-| `--font-display` | Sora Variable → AC CJK Display → sans-serif | 页面标题、卡片标题、指标大数字、字标 |
-| `--font-mono` | JetBrains Mono Variable → AC CJK Mono → monospace | 代码、命令、日志、unit 名、路径、哈希、ID、状态栏 |
-| `--font-brand` | Sora Variable → 得意黑 → AC CJK Display → sans-serif | 只用于品牌展示：登录页标语、空状态大标题、样张品牌区 |
+## 3. 间距、圆角、阴影与层级
 
-AC CJK Text / Display / Mono 是同一批 Noto Sans SC 分片（常用 101 片 + 生僻约 40 片）注册的三个别名族，ascent / descent 分别覆盖成 Plex、Sora、JetBrains Mono 的值，中英混排时行高和基线不跳。
+- **间距基数**：`--spacing: 4px`，阶梯 `--space-0` 至 `--space-16`（`0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64` px）。列表行垂直内边距 `--row-py` 默认 `8px`（`--space-2`），紧凑密度（`data-density="compact"`）下切换为 `4px`（`--space-1`）。
+- **圆角**：`--radius-xs: 4px`、`--radius-sm: 6px`、`--radius-md: 8px`、`--radius-lg: 12px`、`--radius-xl: 16px`、`--radius-full: 9999px`。
+- **模糊半径**：`--blur-sm: 8px`、`--blur-md: 16px`、`--blur-lg: 24px`；毛玻璃统一饱和度 `--blur-saturate: 1.6`。
+- **Z-index 层级**：`--z-base: 0`、`--z-sticky: 10`、`--z-shell: 20`、`--z-drawer: 90`、`--z-overlay: 100`、`--z-popover: 150`、`--z-toast: 200`、`--z-tooltip: 300`。
 
-页面只用下面这些角色（`theme.css` 中的 `@utility type-*`），不在页面里随手拼字号字重：
+## 4. 动效与断点
 
-| 角色 | 工具类 | 字体 / 字号 / 行高 / 字重 | 用在哪里 |
-| --- | --- | --- | --- |
-| Display | `type-display` | display 44 / 1.2 / 600，字距 -0.02em（中文部分字距为 0） | 总览、样张等 hero 标题 |
-| Headline | `type-headline` | display 24 / 1.25 / 600 | 页面标题 |
-| Title | `type-title` | display 16 / 1.35 / 600 | 卡片、面板、对话框标题 |
-| Body | `type-body` | sans 14 / 1.6 / 400 | 中文正文（默认）；中文段落行高放到 1.6 |
-| Label | `type-label` | sans 13 / 1.35 / 500 | 侧栏导航项、顶栏面包屑、表单标签、菜单项 |
-| Caption | `type-caption` | sans 12 / 1.4 / 400，三级文字色 | 说明、时间戳 |
-| Overline | `type-overline` | sans 11 / 600，大写，字距 0.06em | 侧栏分组标题 |
-| Data | `type-data` | sans 13 / 1.4 / 400，`tabular-nums` | 数据表格单元格、数量与时长；Plex 的数字本身等宽，tabular-nums 保证换字体时也对齐 |
-| Code | `type-code` | mono 13 / 1.5，关闭连字（`font-variant-ligatures: none`），零带内点 | unit 名、路径、哈希、命令、日志 |
-| Status | `type-status` | mono 11 / 1 / 400 | 状态栏 |
-| Metric | `type-metric` | display 32 / 1.1 / 600，打开 `tnum`（Sora 的数字默认是比例宽） | 指标大数字 |
-| Brand | `type-brand` | brand 32–44 / 1.15 / 400 | 登录页标语、空状态大标题 |
+- **时长**：`instant: 80ms`、`fast: 120ms`、`normal: 200ms`、`slow: 320ms`、`trail: 1400ms`；危险操作按住确认 `--confirm-hold-duration: 1200ms` 为功能安全约束，在 `@media (prefers-reduced-motion: reduce)` 下仍保持 `1200ms`，其余装饰动效时长归零。
+- **缓动曲线**：`ease-out: cubic-bezier(0.23, 1, 0.32, 1)`、`ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1)`、`spring: cubic-bezier(0.34, 1.36, 0.64, 1)`；列表交错步长 `--motion-stagger-step: 45ms`。
+- **断点**：`narrow: 640px`、`compact: 960px`、`inspector: 1280px`、`wide: 1600px`（`tokens.css` 与 `src/layout/viewport.ts` 由自动化测试校验一致性）。
 
-字号刻度：11 / 12 / 13 / 14 / 16 / 20 / 24 / 32 / 44（`text-2xs` … `text-4xl`）。字重只用 400 / 500 / 600 / 700，四套可变字体都覆盖这些字重。
+## 5. 终端调色板
 
-## 5. 间距、圆角
-
-- 间距 4px 基数：`--space-1..16` = 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64；Tailwind `--spacing: 4px`，所以 `p-4` = 16px，两套写法一致。
-- 圆角：xs 4（键帽）、sm 6（按钮、输入框）、md 8（菜单项、骨架）、lg 12（卡片、浮层）、xl 16（命令面板）、full。
-
-## 6. 阴影与光晕
-
-| token | 工具类 | 用途 |
-| --- | --- | --- |
-| `--shadow-inset-highlight` | `shadow-highlight` | 顶部 1px 内高光，卡片和按钮的“厚度” |
-| `--shadow-sm` | `shadow-raised` | 开关滑块等小抬升 |
-| `--shadow-md` | `shadow-floating` | 可交互卡片悬停 |
-| `--shadow-lg` | `shadow-overlay` | 菜单、对话框、Toast、命令面板 |
-| `--material-glow-*` | `glow-hero` / `glow-ambient` | 冷主光（青）+ 暖副光（桃）对角放置；hero 与外框底层 |
-| `--color-accent-glow` | 任意值 | 主按钮悬停、激活导航指示条、实时节点的扩散 |
-
-深色下层级主要靠背景明度，阴影只做轮廓辅助；浅色靠阴影加边框。噪点、等高线、航迹线见 materials.css 与 brand.md 第 6 节。
-
-## 7. 层级 z-index
-
-只允许下列值（`z-(--z-*)`）：base 0 → sticky 10 → shell 20 → drawer 90（窄屏导航抽屉、浮动详情面板）→ overlay 100（对话框、命令面板）→ popover 150（确认气泡、下拉、选择框）→ toast 200 → tooltip 300。确认气泡高于对话框，保证对话框里也能用两档确认。
-
-## 8. 动效
-
-| token | 值 | 用途 |
-| --- | --- | --- |
-| `--motion-duration-instant` | 80ms | 颜色微变 |
-| `--motion-duration-fast` | 120ms | 悬停、按下、气泡出现 |
-| `--motion-duration-normal` | 200ms | 面板、对话框、开关 |
-| `--motion-duration-slow` | 320ms | 外框栅格变化（侧栏收起、详情面板）、Toast |
-| `--motion-duration-trail` | 1400ms | 航迹描线加载 |
-| `--confirm-hold-duration` | 1200ms | 按住确认时长（功能时长） |
-| `--motion-ease-out` | cubic-bezier(.23,1,.32,1) | 默认 |
-| `--motion-ease-in-out` | cubic-bezier(.645,.045,.355,1) | 往返（骨架流光） |
-| `--motion-ease-spring` | cubic-bezier(.34,1.36,.64,1) | 轻回弹：开关滑块、导航指示条 |
-
-规则：只动 opacity 与 transform（外框栅格列宽除外）；工具类 `duration-fast` 等统一读变量。`prefers-reduced-motion: reduce` 时所有时长变量为 0、动画只播一帧；**按住确认的时长不变**（它防误触，不是装饰），进度条保持线性。
-
-## 9. 断点
-
-| 名称 | 宽度 | Tailwind 变体 | 外框变化 |
-| --- | --- | --- | --- |
-| narrow | 640px | `narrow:` | 小于它：侧栏变抽屉，单栏 |
-| compact | 960px | `compact:` | 小于它：侧栏收成 56px 图标栏 |
-| inspector | 1280px | `inspector:` | 小于它：详情面板改为浮动抽屉 |
-| wide | 1600px | `wide:` | 大于它：卡片网格三列 |
-
-`@theme` 是唯一来源；`src/layout/viewport.ts` 的同名常量由测试检查与之一致。
+终端输出窗口固定采用暗色冷调基底（`--term-bg: #070d10`、`--term-fg: #d6e4e8`），标准 ANSI 16 色定义于 `--term-0` 至 `--term-15`，不随页面主题反白，以确保 ANSI 高亮与命令日志在各主题下的辨识度一致。
