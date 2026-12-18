@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
@@ -9,13 +9,22 @@ function ssoClient(initialAccounts = [
   { username: "alice", display_name: "Alice", email: "alice@example.com", groups: ["ops"], disabled: false, created_at: 1_700_000_000 },
 ]): AppClient & { calls: Array<{ op: string; params: unknown }> } {
   const accounts = [...initialAccounts];
+  const sessions = [
+    { id_hash: "sess_hash_abcdef123456", username: "alice", groups: ["ops"], expires_at: Math.floor(Date.now() / 1000) + 3600 },
+  ];
   const calls: Array<{ op: string; params: unknown }> = [];
   return {
     calls,
     async call(op: string, params?: unknown) {
       calls.push({ op, params });
       if (op === "sso.account.list") return accounts;
-      if (op === "sso.session.list") return [];
+      if (op === "sso.session.list") return sessions;
+      if (op === "sso.session.revoke") {
+        const p = params as { id_hash: string };
+        const idx = sessions.findIndex((s) => s.id_hash === p.id_hash);
+        if (idx >= 0) sessions.splice(idx, 1);
+        return {};
+      }
       if (op === "sso.oidc.client.list") return [];
       if (op === "sso.oidc.key.list") return [];
       if (op === "sso.account.create") {
@@ -30,6 +39,12 @@ function ssoClient(initialAccounts = [
         });
         return {};
       }
+      if (op === "sso.account.delete") {
+        const p = params as { name: string };
+        const idx = accounts.findIndex((a) => a.username === p.name);
+        if (idx >= 0) accounts.splice(idx, 1);
+        return {};
+      }
       return {};
     },
     forNode() {
@@ -38,8 +53,8 @@ function ssoClient(initialAccounts = [
   } as unknown as AppClient & { calls: Array<{ op: string; params: unknown }> };
 }
 
-describe("SSO 模块", () => {
-  it("renders SSO accounts, switches tabs, and creates an account", async () => {
+describe("单点登录（SSO）模块", () => {
+  it("展示业务用户与活跃会话并支持标签页切换与创建业务用户", async () => {
     const client = ssoClient();
     const user = userEvent.setup();
     await renderRoute("/sso", {
@@ -47,6 +62,8 @@ describe("SSO 模块", () => {
         ops: {
           "sso.account.list": verdict(true),
           "sso.account.create": verdict(true, "write"),
+          "sso.session.list": verdict(true),
+          "sso.session.revoke": verdict(true, "write", "standard"),
         },
       }),
       client,
@@ -57,25 +74,59 @@ describe("SSO 模块", () => {
 
     await user.click(screen.getByRole("button", { name: "活跃会话" }));
     await waitFor(() => expect(client.calls.some((c) => c.op === "sso.session.list")).toBe(true));
+    expect(await screen.findByText(/sess_hash_ab/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "吊销" }));
+    await user.click(await screen.findByRole("button", { name: "确认" }));
+    await waitFor(() => expect(client.calls).toContainEqual({ op: "sso.session.revoke", params: { id_hash: "sess_hash_abcdef123456" } }));
 
     await user.click(screen.getByRole("button", { name: "OIDC 应用" }));
     await waitFor(() => expect(client.calls.some((c) => c.op === "sso.oidc.client.list")).toBe(true));
 
     await user.click(screen.getByRole("button", { name: "业务用户" }));
-    await user.click(screen.getByRole("button", { name: /新建|创建/ }));
+    await user.click(screen.getByRole("button", { name: "新建业务用户" }));
 
-    const dialog = await screen.findByRole("dialog");
-    const [userInput, , , passInput] = Array.from(dialog.querySelectorAll("input"));
-    expect(userInput).toBeDefined();
-    expect(passInput).toBeDefined();
-    if (userInput && passInput) {
-      await user.type(userInput, "bob");
-      await user.type(passInput, "very-secure-password-123");
-    }
-    const createBtn = Array.from(dialog.querySelectorAll("button")).pop();
-    expect(createBtn).toBeDefined();
-    if (createBtn) await user.click(createBtn);
+    const dialog = await screen.findByRole("dialog", { name: "新建业务用户" });
+    await user.type(within(dialog).getByLabelText("用户名"), "bob");
+    await user.type(within(dialog).getByLabelText("显示名称"), "Bob");
+    await user.type(within(dialog).getByLabelText("邮箱"), "bob@example.com");
+    await user.type(within(dialog).getByLabelText("密码（至少 12 位）"), "very-secure-password-123");
+    await user.type(within(dialog).getByLabelText("所属分组（逗号分隔）"), "ops, devs");
+    await user.click(within(dialog).getByRole("button", { name: "创建" }));
 
-    await waitFor(() => expect(client.calls.some((c) => c.op === "sso.account.create")).toBe(true));
+    await waitFor(() =>
+      expect(client.calls).toContainEqual({
+        op: "sso.account.create",
+        params: {
+          username: "bob",
+          password: "very-secure-password-123",
+          display_name: "Bob",
+          email: "bob@example.com",
+          groups: ["ops", "devs"],
+        },
+      }),
+    );
+    expect(await screen.findByText("bob")).toBeInTheDocument();
+  });
+
+  it("删除业务用户需经二次确认并传递目标用户名", async () => {
+    const client = ssoClient();
+    const user = userEvent.setup();
+    await renderRoute("/sso", {
+      accessSource: createTestFactSource({
+        ops: {
+          "sso.account.list": verdict(true),
+          "sso.account.delete": verdict(true, "write", "standard"),
+        },
+      }),
+      client,
+    });
+
+    expect(await screen.findByText("alice")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "删除" }));
+    expect(await screen.findByText("确认删除业务用户 alice？")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "确认" }));
+
+    await waitFor(() => expect(client.calls).toContainEqual({ op: "sso.account.delete", params: { name: "alice" } }));
+    await waitFor(() => expect(screen.queryByText("alice")).toBeNull());
   });
 });

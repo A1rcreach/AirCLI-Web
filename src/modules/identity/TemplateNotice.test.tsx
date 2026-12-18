@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
@@ -13,8 +13,8 @@ function fakeTemplate() {
   return { source, dismissed };
 }
 
-describe("Q9 预置角色升级提示", () => {
-  it("通知中心与角色页共用一份状态：一处忽略，两处都消失；只提示不自动应用", async () => {
+describe("预置角色升级提示", () => {
+  it("通知中心与角色页共享升级状态：一处忽略后两处同步隐藏，且只提示不自动覆盖", async () => {
     const { source, dismissed } = fakeTemplate();
     const accessSource = createTestFactSource({ ops: { "access.template.show": verdict(true), "access.template.dismiss": verdict(true, "write", "standard") } });
     await renderWithProviders(
@@ -34,10 +34,15 @@ describe("Q9 预置角色升级提示", () => {
     expect(dismissed).toEqual(["bbbbbbbbbbbbbbbb"]);
   });
 
-  it("没有 access.template.show 权限时不拉取、不显示", async () => {
+  it("缺少 access.template.show 权限时不发起模板查询且不渲染提示横幅", async () => {
     const { source } = fakeTemplate();
-    await renderWithProviders(<TemplateNotice placement="roles" />, { accessSource: createTestFactSource({ ops: {} }), templateSource: source });
-    await new Promise((r) => setTimeout(r, 50));
+    const showSpy = vi.spyOn(source, "show");
+    const accessSource = createTestFactSource({ ops: {} });
+    const snapSpy = vi.spyOn(accessSource, "snapshot");
+    await renderWithProviders(<TemplateNotice placement="roles" />, { accessSource, templateSource: source });
+    await waitFor(() => expect(snapSpy).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(showSpy).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "预置角色有新的预置模板" })).toBeNull();
   });
 });

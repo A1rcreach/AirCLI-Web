@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { CATALOGS, detectLocale, translate } from "./locale";
 
 describe("i18n", () => {
-  it("中英文键完全一致且都不为空", () => {
+  it("中英文键完全一致且译文均非空", () => {
     const zh = Object.keys(CATALOGS["zh-CN"]).sort();
     expect(Object.keys(CATALOGS.en).sort()).toEqual(zh);
+    for (const v of Object.values(CATALOGS["zh-CN"])) expect(v.trim()).not.toBe("");
     for (const v of Object.values(CATALOGS.en)) expect(v.trim()).not.toBe("");
   });
   it("占位符替换", () => {

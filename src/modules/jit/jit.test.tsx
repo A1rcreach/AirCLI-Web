@@ -45,6 +45,12 @@ function jitClient(hasNodes: boolean): AppClient & { calls: Array<{ op: string; 
         });
         return grants[grants.length - 1];
       }
+      if (op === "jit.grant.revoke") {
+        const p = params as { id: string };
+        const g = grants.find((item) => item.id === p.id);
+        if (g) g.state = "revoked";
+        return {};
+      }
       return {};
     },
     forNode() {
@@ -53,8 +59,8 @@ function jitClient(hasNodes: boolean): AppClient & { calls: Array<{ op: string; 
   } as unknown as AppClient & { calls: Array<{ op: string; params: unknown }> };
 }
 
-describe("JIT 授权模块", () => {
-  it("shows empty state when no nodes are enrolled", async () => {
+describe("临时提权（JIT）模块", () => {
+  it("无可用托管节点时渲染空状态指引", async () => {
     await renderRoute("/jit", {
       accessSource: createTestFactSource({
         ops: {
@@ -69,7 +75,7 @@ describe("JIT 授权模块", () => {
     expect(await screen.findByText("暂无可用节点")).toBeInTheDocument();
   });
 
-  it("lists active grants for a selected node and requests a new grant", async () => {
+  it("选中节点后可按指定用户、原因与有效期签发临时提权并立即回收授权", async () => {
     const client = jitClient(true);
     const user = userEvent.setup();
     await renderRoute("/jit", {
@@ -78,6 +84,7 @@ describe("JIT 授权模块", () => {
           "node.list": verdict(true),
           "jit.grant.list": verdict(true),
           "jit.grant.request": verdict(true, "write"),
+          "jit.grant.revoke": verdict(true, "write", "standard"),
         },
       }),
       client,
@@ -85,8 +92,24 @@ describe("JIT 授权模块", () => {
 
     expect(await screen.findByText("incident")).toBeInTheDocument();
 
-    const submit = screen.getByRole("button", { name: /申请|请求|授权/ });
-    await user.click(submit);
-    await waitFor(() => expect(client.calls.some((c) => c.op === "jit.grant.request")).toBe(true));
+    const hostUserInput = screen.getByLabelText("宿主机用户");
+    await user.clear(hostUserInput);
+    await user.type(hostUserInput, "deploy");
+    await user.type(screen.getByLabelText("申请原因"), "port debug");
+    await user.click(screen.getByRole("button", { name: "30m" }));
+    await user.click(screen.getByRole("button", { name: "签发授权" }));
+
+    await waitFor(() =>
+      expect(client.calls).toContainEqual({
+        op: "jit.grant.request",
+        params: { node_id: "node-1", host_user: "deploy", ttl_seconds: 1800, reason: "port debug" },
+      }),
+    );
+    expect(await screen.findByText("port debug")).toBeInTheDocument();
+
+    const revokeBtns = screen.getAllByRole("button", { name: "立即回收" });
+    await user.click(revokeBtns[0] as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: "确认" }));
+    await waitFor(() => expect(client.calls).toContainEqual({ op: "jit.grant.revoke", params: { id: "grant-1" } }));
   });
 });

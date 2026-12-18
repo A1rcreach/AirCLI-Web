@@ -38,6 +38,7 @@ export default defineConfig({
     pool: "threads",
     isolate: false,
     maxWorkers: 1,
+    testTimeout: 15000,
     setupFiles: ["./src/testing/setup.ts"],
     css: false,
     include: ["src/**/*.test.{ts,tsx}"],

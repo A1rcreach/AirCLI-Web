@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { QueryClient } from "@tanstack/react-query";
 import { AppProviders } from "../app/AppProviders";
 import { createTestAppElement, createTestRouterElement } from "../routing/testing";
@@ -32,7 +32,7 @@ import { createTestRuntimesSource } from "../modules/runtimes/testing";
 import type { NodesSource } from "../modules/nodes/source";
 import { createTestNodesSource } from "../modules/nodes/testing";
 import { createAppClient, type AppClient } from "../api";
-import { ControlError, createTelemetryStream, type ContractGuard, type ControlTransport, type EventStream, type SessionChannel, type TelemetryStream } from "../control";
+import { createTelemetryStream, type ContractGuard, type ControlTransport, type EventStream, type SessionChannel, type TelemetryStream } from "../control";
 import { createNodeScopeStore, type NodeScopeStore } from "../node-scope";
 import { createTestContractGuard } from "../control/testing";
 import { createTestEventStream } from "../events/testing";
@@ -60,6 +60,8 @@ export interface TestSources {
   telemetryStream?: TelemetryStream;
   nodeScope?: NodeScopeStore;
   client?: AppClient;
+  theme?: ComponentProps<typeof AppProviders>["theme"];
+  locale?: ComponentProps<typeof AppProviders>["locale"];
 }
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
@@ -86,13 +88,12 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
   const noopChannel: SessionChannel = {
     open: () => ({ input: () => undefined, close: () => undefined }),
   };
-  void ControlError;
   const client = sources.client ?? createAppClient(noopTransport, noopChannel, telemetry);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   return render(
     <AppProviders
-      theme="dark"
-      locale="zh-CN"
+      theme={sources.theme ?? "dark"}
+      locale={sources.locale ?? "zh-CN"}
       storage={memoryStorage()}
       queryClient={queryClient}
       sources={{
