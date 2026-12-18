@@ -1,6 +1,7 @@
 export { createContractGuard, type ContractGuard, type ContractState } from "./contract-guard";
 export { createControlEventStream, type ControlEvent, type EventStream, type EventStreamStatus, type EventSourceLike, type ControlEventStreamOptions } from "./events";
+export { createTelemetryStream, type TelemetryStream, type TelemetrySourceLike, type TelemetryStreamOptions } from "./telemetry";
 /** op 名就是契约里的 op 名：改名或删掉的 op 在编译期就报错。 */
 export type { OpName } from "../contract/contract";
-export { createControlSessionChannel, type SessionChannel, type SessionEnd, type SessionHandle, type SessionHandlers, type WebSocketLike, type ControlSessionChannelOptions } from "./session";
+export { createControlSessionChannel, type SessionChannel, type SessionEnd, type SessionHandle, type SessionHandlers, type SessionOpenOptions, type WebSocketLike, type ControlSessionChannelOptions } from "./session";
 export { createControlTransport, ControlError, type ControlTransport, type ControlResponse, type ControlResponseMeta, type ControlCallOptions, type ConfirmTier, type LoginParams, type LoginResult } from "./transport";

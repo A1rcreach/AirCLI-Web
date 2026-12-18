@@ -42,8 +42,13 @@ export interface SessionHandle {
   close(): void;
 }
 
+export interface SessionOpenOptions {
+  /** 目标节点 ID（用于 Hub → Spoke 远端交互会话） */
+  nodeId?: string;
+}
+
 export interface SessionChannel {
-  open<F, R>(op: OpName, params: unknown, handlers: SessionHandlers<F, R>): SessionHandle;
+  open<F, R>(op: OpName, params: unknown, handlers: SessionHandlers<F, R>, options?: SessionOpenOptions): SessionHandle;
 }
 
 export interface ControlSessionChannelOptions {
@@ -72,7 +77,7 @@ const pageOrigin = () => (location.protocol === "https:" ? "wss://" : "ws://") +
 
 export function createControlSessionChannel({ origin = pageOrigin, fingerprint = contractFingerprint, confirmTier = () => "none", probe, connect = (url, protocol) => new WebSocket(url, protocol) }: ControlSessionChannelOptions = {}): SessionChannel {
   return {
-    open<F, R>(op: OpName, params: unknown, h: SessionHandlers<F, R>): SessionHandle {
+    open<F, R>(op: OpName, params: unknown, h: SessionHandlers<F, R>, options?: SessionOpenOptions): SessionHandle {
       const ws = connect(origin() + SessionChannelPath, SessionProtocol);
       let last: SessionEnd<R> | null = null;
       let ended = false;
@@ -86,7 +91,14 @@ export function createControlSessionChannel({ origin = pageOrigin, fingerprint =
       };
       ws.onopen = () => {
         const tier = confirmTier(op);
-        send({ id: ID, op, params, ...(tier === "none" ? {} : { confirm: tier + ":" + op }), contract: fingerprint });
+        send({
+          id: ID,
+          op,
+          params,
+          ...(tier === "none" ? {} : { confirm: tier + ":" + op }),
+          contract: fingerprint,
+          ...(options?.nodeId ? { node_id: options.nodeId } : {}),
+        });
         h.onOpen?.();
       };
       ws.onmessage = (e) => {

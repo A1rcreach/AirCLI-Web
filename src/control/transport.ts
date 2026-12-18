@@ -39,6 +39,8 @@ export class ControlError extends Error {
 
 export interface ControlCallOptions {
   signal?: AbortSignal;
+  /** 目标节点 ID（用于 Hub → Spoke 跨节点路由，写入 X-AirCreach-Node；空或本机不传） */
+  nodeId?: string;
 }
 
 /** 每次响应（成功或失败）上的元信息：授权修订号、连接状态、HTTP 状态（0 表示没连上）、是否因契约不一致被拒 */
@@ -78,6 +80,7 @@ export interface ControlTransport {
 const REQUEST_HEADER = "X-AirCreach-Request";
 const CONFIRM_HEADER = "X-AirCreach-Confirm";
 const CONTRACT_HEADER = "X-AirCreach-Contract";
+const NODE_HEADER = "X-AirCreach-Node";
 
 interface Envelope {
   result?: unknown;
@@ -121,7 +124,10 @@ export function createControlTransport({ fetchImpl = (...a: Parameters<typeof fe
   return {
     call<T>(op: OpName, params: unknown = {}, options: ControlCallOptions = {}) {
       const tier = confirmTier(op);
-      return send<T>("/api/op/" + op, params, tier === "none" ? {} : { [CONFIRM_HEADER]: tier + ":" + op }, options.signal);
+      const extra: Record<string, string> = {};
+      if (tier !== "none") extra[CONFIRM_HEADER] = tier + ":" + op;
+      if (options.nodeId) extra[NODE_HEADER] = options.nodeId;
+      return send<T>("/api/op/" + op, params, extra, options.signal);
     },
     async login(params) {
       const { result } = await send<{ account: string; expires_at: number }>("/api/login", params, {});
