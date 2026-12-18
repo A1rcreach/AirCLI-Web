@@ -21,30 +21,30 @@ def ratio(a, b):
 
 THEMES = {
     "dark": {
-        "bg": {"page": "#08090b", "surface": "#101114", "overlay": "#1c1d22"},
+        "bg": {"page": "#07080a", "stage": "#0c0d10", "surface": "#121317", "overlay": "#1e2025"},
         "fg": {"text-primary": "#f1f2f4", "text-secondary": "#a3a7b0", "text-tertiary": "#868b95",
                "text-disabled": "#4d5159", "accent-text": "#3dd6e6", "success": "#57d67f",
                "warning": "#f2b544", "danger": "#ff6b6e", "info": "#7ab0ff"},
     },
     "light": {
-        "bg": {"page": "#fafafb", "surface": "#ffffff", "overlay": "#ffffff"},
-        "fg": {"text-primary": "#16171a", "text-secondary": "#555a63", "text-tertiary": "#6e737c",
+        "bg": {"page": "#f1f2f4", "stage": "#fafafb", "surface": "#ffffff", "overlay": "#ffffff"},
+        "fg": {"text-primary": "#16171a", "text-secondary": "#555a63", "text-tertiary": "#646973",
                "text-disabled": "#a8acb3", "accent-text": "#086a78", "success": "#187a3c",
                "warning": "#8a5a00", "danger": "#c4252c", "info": "#2a5fcc"},
     },
     "glass": {
-        # 玻璃面为半透明白叠加在页面底上；最坏情况按叠在光晕最亮处 #0d2a30 计算
-        "bg": {"page": "#04080b", "surface": over("#ffffff", 0.05, "#04080b"),
-               "surface-on-glow": over("#ffffff", 0.05, "#0d2a30"),
-               "overlay": over("#ffffff", 0.08, "#0d2a30")},
-        "fg": {"text-primary": "#f4f5f8", "text-secondary": "#bcc2d0", "text-tertiary": "#a2a9ba",
-               "text-disabled": "#555b6b", "accent-text": "#6fe3ee", "success": "#62e08a",
-               "warning": "#f5bd55", "danger": "#ff8789", "info": "#8bbcff"},
+        # 玻璃面为半透明面板叠加在深海青页底与极光上；最亮卡片面按 #12343a、浮层按 78% 深青青黑叠光晕估算
+        "bg": {"page": "#031015", "surface": over("#a8f0e8", 0.055, "#031015"),
+               "surface-on-glow": "#12343a",
+               "overlay": over("#081e24", 0.78, "#0d2a30")},
+        "fg": {"text-primary": "#f3fbfb", "text-secondary": "#c3d6d8", "text-tertiary": "#9fb6b9",
+               "text-disabled": "#5a6e72", "accent-text": "#6fe6f0", "success": "#62e08a",
+               "warning": "#ffc9a8", "danger": "#ff8f8f", "info": "#8bbcff"},
     },
 }
 
-ACCENT_SOLID = {"dark": ("#041417", "#3dd6e6"), "light": ("#ffffff", "#0a7584"), "glass": ("#041417", "#5ce0ec")}
-FOCUS = {"dark": "#7ce8f2", "light": "#0a7584", "glass": "#9ef0f6"}
+ACCENT_SOLID = {"dark": ("#041417", "#3dd6e6"), "light": ("#ffffff", "#0a7584"), "glass": ("#041417", "#3dd6e6")}
+FOCUS = {"dark": "#7ce8f2", "light": "#0a7584", "glass": "#a8f0e8"}
 
 for name, t in THEMES.items():
     print(f"#### {name}\n")

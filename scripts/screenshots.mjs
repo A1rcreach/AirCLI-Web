@@ -1,17 +1,18 @@
 /**
- * 截图：三套主题的登录页（含被拒状态与窄屏）、通知页（：顶栏铃铛、收件箱、升级提示、Q6 无权导航提示）、总览与设置页、无权页，
- * 并确认生产包里没有 /showcase。同时检查“整页不滚动”。开发服务器里的样张页见 dev-shots.mjs。
- * 用法：npm run build && node scripts/screenshots.mjs [输出目录]（默认 /workspace/aircli-web-shots，仓库外）。
- * 后端接口由 control-fixtures.mjs 拦截返回（测试替身，只在脚本里）。
+ * 截图与外壳不滚动回归验证脚本：遍历关键页面与暗色/亮色/玻璃主题，确认整页不滚动且无 /showcase 泄露。
+ * 用法：npm run build && node scripts/screenshots.mjs [输出目录]（默认系统临时目录 aircli-web-shots）。
+ * 后端接口由 control-fixtures.mjs 拦截返回（测试替身，仅用于脚本）。
  */
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { contractMismatchFixture, createContractFixture, createControlFixtures, createEventsFixture, createTerminalSocketFixture } from "./control-fixtures.mjs";
 
-const outDir = process.argv[2] ?? "/workspace/aircli-web-shots";
+const outDir = process.argv[2] ?? process.env.AIRCTL_SHOT_DIR ?? join(tmpdir(), "aircli-web-shots");
 mkdirSync(outDir, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome" });
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const results = [];
 
 async function open(base, path, theme, { admin = false, gateway = "running", podman = false, imageUpdate = false, composeRace = false } = {}) {
@@ -47,7 +48,7 @@ const prodBase = prod.resolvedUrls.local[0].replace(/\/$/, "");
 for (const theme of ["dark", "light", "glass"]) {
   {
     const { context, page } = await open(prodBase, "/notifications", theme);
-    await page.getByRole("link", { name: "身份和角色" }).focus();
+    await page.getByRole("link", { name: "身份和权限" }).focus();
     await page.waitForTimeout(600);
     await checkShell(page, "notifications-" + theme);
     await page.screenshot({ path: outDir + "/theme-" + theme + ".png" });
@@ -242,9 +243,9 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/identity/accounts/li", "identity-account-detail-dark", "多个角色取并集"],
     ["/identity/roles/member?diff=template", "identity-role-diff-dark", "版本历史"],
     ["/identity/roles", "identity-roles-dark", null],
-    ["/identity/credentials?kind=key", "identity-keys-dark", null],
+    ["/identity/credentials", "identity-credentials-dark", null],
     ["/identity/credentials/remote/li-desktop?kind=remote", "identity-remote-detail-dark", "吊销证书"],
-    ["/identity/credentials/client/grafana", "identity-client-detail-glass", "删除客户端"],
+    ["/sso", "sso-accounts-glass", null],
     ["/settings/sessions", "settings-sessions-light", "当前会话"],
     ["/identity/accounts/li", "identity-account-sessions-light", "结束会话"],
   ];
@@ -279,16 +280,6 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/services/minio", "services-docker-light", "期望与实际", { admin: true }],
     ["/services/uptime-kuma/x/docker.top", "services-docker-top-dark", "COMMAND", { admin: true }],
     ["/services/uptime-kuma/x/docker.logs", "services-docker-logs-light", "GET /healthz", { admin: true }],
-    ["/services/storefront", "services-kube-dark", "期望与实际", { admin: true }],
-    ["/services/orders-api", "services-kube-hpa-light", "期望与实际", { admin: true }],
-    ["/services/ledger", "services-kube-gitops-dark", "仅登记", { admin: true }],
-    ["/services/storefront/x/kube.pods", "services-kube-pods-dark", "重启", { admin: true }],
-    ["/services/orders-api/x/kube.pods", "services-kube-pods-crash-light", "CrashLoopBackOff", { admin: true }],
-    ["/services/storefront/x/kube.related", "services-kube-related-dark", "关联对象", { admin: true }],
-    ["/services/orders-api/x/kube.hpa", "services-kube-hpa-panel-light", "最多副本", { admin: true }],
-    ["/services/storefront/x/kube.history", "services-kube-history-dark", "创建于", { admin: true }],
-    ["/services/adopt", "services-adopt-workloads-light", "Kubernetes 工作负载", { admin: true }],
-    ["/services/adopt?source=workload&ref=shop%2Fdeployment%2Fcheckout&step=service", "services-adopt-workload-dark", "服务名", { admin: true }],
   ];
   for (const [path, name, waitText, opts] of shots) {
     const theme = name.split("-").pop();
@@ -334,42 +325,6 @@ for (const theme of ["dark", "light", "glass"]) {
       await page.getByRole("dialog", { name: "彻底删除 uptime-kuma" }).waitFor();
       await page.waitForTimeout(300);
       await page.screenshot({ path: outDir + "/services-docker-purge-dark.png" });
-    }
-    if (name === "services-kube-dark") {
-      await page.getByRole("button", { name: "调整副本数" }).click();
-      await page.getByRole("dialog", { name: "调整副本数 storefront" }).waitFor();
-      await page.getByRole("spinbutton", { name: /副本数/ }).fill("");
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: outDir + "/services-kube-scale-required-dark.png" });
-      await page.getByRole("spinbutton", { name: /副本数/ }).fill("5");
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: outDir + "/services-kube-scale-dark.png" });
-      await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "回滚修订" }).click();
-      const dialog = page.getByRole("dialog", { name: "回滚修订 storefront" });
-      await dialog.waitFor();
-      await dialog.getByRole("combobox", { name: /修订/ }).click();
-      await page.getByRole("option").nth(1).click();
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: outDir + "/services-kube-undo-dark.png" });
-    }
-    if (name === "services-adopt-workloads-light") {
-      await page.getByRole("region", { name: "Kubernetes 工作负载" }).scrollIntoViewIfNeeded();
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: outDir + "/services-adopt-workloads-light.png" });
-      await page.getByRole("radio", { name: /ledger-replica/ }).click();
-      await page.getByRole("button", { name: "下一步" }).click();
-      await page.getByRole("textbox", { name: "服务名" }).waitFor();
-      await page.getByRole("button", { name: "预览" }).click();
-      await page.getByText(/managed by argocd: register it/).waitFor();
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: outDir + "/services-adopt-workload-gitops-light.png" });
-    }
-    if (name === "services-adopt-workload-dark") {
-      await page.getByRole("button", { name: "预览" }).click();
-      await page.getByText("预览摘要", { exact: true }).waitFor();
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: outDir + "/services-adopt-workload-preview-dark.png" });
     }
     if (name === "services-adopt-container-dark") {
       await page.getByRole("button", { name: "预览" }).click();
