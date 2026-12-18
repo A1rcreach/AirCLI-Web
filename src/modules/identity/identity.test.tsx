@@ -70,8 +70,7 @@ describe("身份模型", () => {
     expect(parseAccountSearch({ q: " a ", role: "" })).toEqual({ q: "a" });
     expect(parseRoleSearch({ version: "2", diff: "x" })).toEqual({ version: 2 });
     expect(parseRoleSearch({ diff: "template" })).toEqual({ diff: "template" });
-    expect(parseCredentialSearch({ kind: "remote" })).toEqual({ kind: "remote" });
-    expect(parseCredentialSearch({ kind: "client" })).toEqual({});
+    expect(parseCredentialSearch()).toEqual({});
   });
 });
 
@@ -165,7 +164,7 @@ describe("身份页", () => {
   it("身份页没有单独的会话分区", async () => {
     await renderRoute("/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     const tabs = await screen.findByRole("navigation", { name: "身份和角色分区" });
-    expect(within(tabs).getAllByRole("link").map((l) => l.textContent)).toEqual(["账号", "角色", "凭据与集成"]);
+    expect(within(tabs).getAllByRole("link").map((l) => l.textContent)).toEqual(["账号", "角色", "API 令牌", "凭据与集成"]);
   });
 });
 

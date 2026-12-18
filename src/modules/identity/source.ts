@@ -67,26 +67,6 @@ export interface RoleDetail {
   current: RoleVersion | null;
 }
 
-export interface OidcClient {
-  id: string;
-  signAlg: string;
-  public: boolean;
-  redirectUris: readonly string[];
-  account: string;
-  note: string;
-  createdBy: string;
-  createdAt: number;
-}
-
-export interface OidcKey {
-  id: string;
-  alg: string;
-  current: boolean;
-  createdAt: number;
-  /** 退役时刻（不是当前密钥时才有） */
-  retireAt: number;
-}
-
 export interface RemoteCert {
   name: string;
   generation: number;
@@ -99,9 +79,7 @@ export interface RemoteCert {
   certificate: string;
 }
 
-export const SIGN_ALGS = ["EdDSA", "ES256", "RS256"] as const;
-
-/** 身份模块的数据源：账号、角色版本、OIDC 客户端与签名密钥、远程命令行 证书。全部 admin-only。登录会话在 src/session。 */
+/** 身份模块的数据源：账号、角色版本、远程命令行证书。全部 admin-only。登录会话在 src/session。 */
 export interface IdentitySource {
   accounts(signal?: AbortSignal): Promise<readonly Account[]>;
   createAccount(a: NewAccount): Promise<void>;
@@ -117,10 +95,6 @@ export interface IdentitySource {
   rollback(name: string, to: number, expectVersion: number): Promise<void>;
   reset(name: string, expectVersion: number): Promise<void>;
 
-  clients(signal?: AbortSignal): Promise<readonly OidcClient[]>;
-  deleteClient(id: string): Promise<void>;
-  keys(signal?: AbortSignal): Promise<readonly OidcKey[]>;
-  rotateKey(alg: string): Promise<void>;
   remoteCerts(signal?: AbortSignal): Promise<readonly RemoteCert[]>;
   /** 吊销 name 的当前证书；理由必填（1–200 字符） */
   revokeRemote(name: string, reason: string): Promise<void>;
@@ -131,8 +105,6 @@ interface WireSelector { names: string[] | null; homes: string[] | null; runtime
 interface WireRule { ops: string[] | null; selector: WireSelector }
 interface WireRole { name: string; builtin: boolean; note: string; version: number; created_by: string; created_at: number }
 interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; template_digest: string; created_by: string; created_at: number }
-interface WireClient { id: string; sign_alg: string; public: boolean; redirect_uris?: string[] | null; account?: string; note?: string; created_by: string; created_at: number }
-interface WireKey { id: string; alg: string; current: boolean; created_at: number; retire_at?: number }
 
 const REMOTE_PREFIX = ChannelRemote + "/";
 
@@ -140,8 +112,6 @@ const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?
 const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: r.selector.names ?? [], homes: r.selector.homes ?? [], runtimes: r.selector.runtimes ?? [], plainOnly: r.selector.plain_only } });
 const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note: r.note, version: r.version, createdBy: r.created_by, createdAt: r.created_at });
 const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });
-const toClient = (c: WireClient): OidcClient => ({ id: c.id, signAlg: c.sign_alg, public: c.public, redirectUris: c.redirect_uris ?? [], account: c.account ?? "", note: c.note ?? "", createdBy: c.created_by, createdAt: c.created_at });
-const toKey = (k: WireKey): OidcKey => ({ id: k.id, alg: k.alg, current: k.current, createdAt: k.created_at, retireAt: k.retire_at ?? 0 });
 /** cert.remote_cli.list 的记录是内部通道 CA 签发的 ChannelCert，channel 为 remote/<名字> */
 const toRemote = (c: ChannelCert): RemoteCert => ({ name: c.channel.startsWith(REMOTE_PREFIX) ? c.channel.slice(REMOTE_PREFIX.length) : c.channel, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
@@ -165,10 +135,6 @@ export function createControlIdentitySource(transport: ControlTransport): Identi
     rollback: (name, to, expectVersion) => write("access.role.rollback", { name, to, expect_version: expectVersion }),
     reset: (name, expectVersion) => write("access.role.reset", { name, expect_version: expectVersion }),
 
-    clients: async (signal) => ((await read<WireClient[] | null>("identity.oidc.client.list", {}, signal)) ?? []).map(toClient),
-    deleteClient: (id) => write("identity.oidc.client.delete", { name: id }),
-    keys: async (signal) => ((await read<WireKey[] | null>("identity.oidc.key.list", {}, signal)) ?? []).map(toKey),
-    rotateKey: (alg) => write("identity.oidc.key.rotate", { alg }),
     remoteCerts: async (signal) => ((await read<ChannelCertsResult>("cert.remote_cli.list", {}, signal)).certs ?? []).map(toRemote),
     revokeRemote: (name, reason) => write("cert.remote_cli.revoke", { name, reason }),
   };

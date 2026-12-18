@@ -53,14 +53,14 @@ export function parseRoleSearch(raw: Record<string, unknown>): RoleSearch {
   return out;
 }
 
-export type CredentialKind = "client" | "key" | "remote";
-export const CREDENTIAL_KINDS: readonly CredentialKind[] = ["client", "key", "remote"];
+export type CredentialKind = "remote";
+export const CREDENTIAL_KINDS: readonly CredentialKind[] = ["remote"];
 
-export function parseCredentialSearch(raw: Record<string, unknown>): { kind?: CredentialKind } {
-  return CREDENTIAL_KINDS.includes(raw.kind as CredentialKind) && raw.kind !== "client" ? { kind: raw.kind as CredentialKind } : {};
+export function parseCredentialSearch(): Record<string, never> {
+  return {};
 }
 
-export const isCredentialKind = (v: string): v is CredentialKind => CREDENTIAL_KINDS.includes(v as CredentialKind);
+export const isCredentialKind = (v: string): v is CredentialKind => v === "remote";
 
 const sorted = (xs: readonly string[]) => [...xs].sort();
 
