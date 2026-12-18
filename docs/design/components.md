@@ -14,16 +14,22 @@
 
 ### 1.1 基础组件清单（`src/components/base/`）
 
-包含但不限于：
 - 操作与确认：`Button`、`ConfirmButton`（点击确认气泡）、`HoldToConfirmButton`（长按进度条确认）、`TypeToConfirmButton`（输入对象名确认）
-- 表单与输入：`TextField`、`Select`（含筛选胶囊变体）、`Switch`、`Slider`、`OtpField`（六位验证码单输入控件）、`PatternListControl`（规则列表校验控件）
-- 展示与反馈：`Card`、`Badge`、`Tooltip`、`Dialog`、`Toast`（`ToastProvider`）、`Skeleton`、`Kbd`、`Disclosure`、`Time`、`DataTable`
+- 表单与输入：`TextField`、`Select`（含筛选胶囊变体）、`Segmented`、`Switch`、`Checkbox`、`OtpField`（六位验证码单输入控件）、`ListField`（多行文本列表输入）、`FieldFrame`（字段标签、说明与错误的外框）
+- 展示与反馈：`Card`（`CardHeader`、`CardBody`、`CardFooter`）、`Badge`、`Tooltip`（`TooltipProvider`）、`Dialog`、`ToastProvider`（经 `useToast` 发出提示）、`Skeleton`、`Kbd`、`Disclosure`
 
-### 1.2 复合与图表组件（`src/components/composite/` & `charts/`）
+设置项的列表类控件 `PatternListControl`、`OrderedListControl`、`SequenceListControl` 属于设置系统，位于 `src/settings/`。
 
-- **状态与操作封装**：`ActionButton`（串联业务 `blocked` 原因 → 权限快照 `evaluate` → 三级确认手势）、`InlineError`（就地渲染 `AIR-*` 错误码、本地化标题及请求 ID）、`ErrorCallout`、`ResourceView`、`EmptyState`、`LoadingTrail`
-- **信息检索与浏览**：`CommandPalette`、`FilterBar`、`SearchInput`、`SearchFields`、`SectionHeader`、`TabLinks`、`StatBand`、`Fields`、`HashText`、`DiffView`、`CodeBlock`
-- **数据可视化**：`EChartBox`（自适应缩放与主题感知容器）、`TelemetrySeriesChart`、`TrafficBarChart`、`Sparkline`
+### 1.2 复合组件（`src/components/composite/`）
+
+- **状态与操作封装**：`ActionButton`（串联业务 `blocked` 原因 → 权限快照 `evaluate` → 三级确认手势）、`InlineError`（就地渲染 `AIR-*` 错误码、本地化标题及请求 ID）、`ErrorCallout`、`ResourceView`、`EmptyState`
+- **信息检索与浏览**：`CommandPalette`、`FilterBar`、`SearchInput`、`SectionHeader`、`TabLinks`、`StatBand`（`BandSurface`）、`Metric`、`Fields`、`DetailSection`（`DangerZone`）、`DataTable`、`EntryLabel`、`Time`
+- **文本与标识**：`HashText`、`FingerprintText`、`CommitTextField`
+- **框架与终端**：`ImmersiveFrame`（`ImmersiveToggle`）、`TerminalView`、`NodeScopeBanner`
+
+### 1.3 图表组件（`src/components/charts/`）
+
+`EChartBox`（自适应缩放与主题感知容器）、`TelemetryChartGroup`（遥测折线组）、`TrafficBarChart`（流量柱状图）、`StorageDonutChart`（存储占用环形图）、`MiniSparkline`；主题取自 `useChartTheme`。另有纯 SVG 的 `Sparkline`，位于 `src/components/composite/`。
 
 ## 2. 源码目录组织
 
@@ -40,12 +46,15 @@ src/
   settings/             设置目录、本地首屏缓存、乐观更新及通用设置聚合面板
   events/               应用级 SSE 实时事件流上下文与状态指示
   brand/                AirCreach 参数化品牌图标/字标引擎（Prism A）与 BrandMark
-  primitive/            底层原语：键盘分发器（keyboard/）、异步资源钩子（async/）、终端屏幕模型（terminal/）
+  primitive/            底层原语：键盘分发器（keyboard/）、当前时间钩子（time/）、终端屏幕模型（terminal/）
   layout/               应用外壳、顶栏、侧栏、节点切换器、状态栏、Inspector、SplitView 等
   components/           base / composite / charts 三类组件
   modules/              14 个生产功能模块（+ 仅开发模式挂载的 showcase 样张模块）
   styles/               tokens.css / theme.css / fonts.css / base.css / materials.css / motion.css
   testing/              全局测试环境初始化与 renderWithProviders 测试装配工具
+  api/                  TanStack Query 客户端、查询键与领域查询钩子
+  theme/                主题与外观偏好（dark / light / glass）
+  motion/               动效 Provider、舞台切换、聚光卡片与数字动效
 ```
 
 ## 3. 工程与代码规范

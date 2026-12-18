@@ -686,7 +686,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "monitor.sharedBy": "Covered by {n} services",
   "monitor.nobody": "Nobody",
   "monitor.objects.title": "Runtime objects",
-  "monitor.objects.desc": "Compose projects and containers the last scan saw and who they belong to: a project with its member containers counts as one object; claimed ones name their service, and the directories of unclaimed ones are linked directories.",
+  "monitor.objects.desc": "Compose projects, containers and Kubernetes workloads the last scan saw and who they belong to: a project with its member containers counts as one object; claimed ones name their service, and the directories of unclaimed ones are linked directories.",
   "monitor.objects.member": "Member of project {project}",
   "monitor.objects.unclaimed": "Not claimed by any service",
   "monitor.docker.title": "Docker discovery",

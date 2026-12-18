@@ -10,7 +10,7 @@
 | [tokens.md](./tokens.md) | 设计令牌体系、色阶、字号与排版工具类、圆角、阴影、动效、断点与层级约定 |
 | [dark-theme.md](./dark-theme.md) | `dark` / `light` / `glass` 三套主题的变量定义、毛玻璃/极光噪点材质参数及 WCAG 对比度基线 |
 | [app-shell.md](./app-shell.md) | 视口级应用外壳布局、`AppShell` 结构、区域内滚动、节点切换器、Inspector 与响应式折叠规则 |
-| [components.md](./components.md) | 基础组件（`ui`）、复合组件（`composite`）、图表组件（`charts`）及状态机规范 |
+| [components.md](./components.md) | 基础组件（`base`）、复合组件（`composite`）、图表组件（`charts`）及状态机规范 |
 | [pages.md](./pages.md) | 全量路由清单、导航分组及各业务模块页面交互规范 |
 | [access-ui.md](./access-ui.md) | 客户端权限评估模型、离线只读约束、分级确认交互及操作审计反馈 |
 | [platform.md](./platform.md) | 无障碍支持、国际化规范、插件宿主机制、开发代理与构建校验规范 |

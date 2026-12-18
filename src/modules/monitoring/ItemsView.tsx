@@ -1,4 +1,4 @@
-import { Boxes, Container } from "lucide-react";
+import { Boxes, Container, Layers } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
@@ -110,7 +110,7 @@ function ObjectsSection({ objects }: { objects: readonly DiscoveryObject[] }) {
       priority: "primary",
       cell: (o) => (
         <span className="flex min-w-0 items-center gap-2">
-          {o.kind === "project" ? <Boxes aria-hidden className="size-3.5 shrink-0 text-state-info" /> : <Container aria-hidden className="size-3.5 shrink-0 text-state-info" />}
+          {o.kind === "project" ? <Boxes aria-hidden className="size-3.5 shrink-0 text-state-info" /> : o.kind === "workload" ? <Layers aria-hidden className="size-3.5 shrink-0 text-state-info" /> : <Container aria-hidden className="size-3.5 shrink-0 text-state-info" />}
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-mono text-xs text-fg">{o.key}</span>
             {o.project ? <span className="truncate font-mono text-2xs text-fg-tertiary">{t("monitor.objects.member", { project: o.project })}</span> : null}

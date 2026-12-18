@@ -33,7 +33,7 @@ export interface MonitorItem {
 export const ITEM_CATEGORIES = ["service", "explained", "unregistered", "group", "ignored"] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 
-/** 扫描看到的运行时对象（compose 项目或容器）及其归属：R6 已被服务认领、R7 是项目的成员、R8 项目被拆开；其余是 pending（待确认） */
+/** 扫描看到的运行时对象（compose 项目、容器或 Kubernetes 工作负载；key 是运行时限定的对象名）及其归属：R6 已被服务认领、R7 是项目的成员、R8 项目被拆开；其余是 pending（待确认） */
 export interface DiscoveryObject {
   key: string;
   kind: string;

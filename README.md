@@ -60,7 +60,7 @@ npm run build
 node scripts/check-dist.mjs
 ```
 
-`npm run check` 依次执行 TypeScript 类型检查、`eslint --max-warnings 0`、Vitest 全量测试与 Vite 生产构建，确保产出的静态资源不包含仅限开发环境使用的展示路由且携带完整的 `contract-fingerprint.txt`。
+`npm run check` 依次执行 TypeScript 类型检查（`npm run typecheck`）、`eslint --max-warnings 0`、Vitest 全量测试与 Vite 生产构建，不校验构建产物。`npm run build` 依次执行类型检查、Vite 生产构建与 `node scripts/check-dist.mjs`；`scripts/check-dist.mjs` 校验生产产物不含仅限开发环境使用的 `showcase` 样张路由与代码，且产物根目录的 `contract-fingerprint.txt` 存在并等于 `src/contract/contract.ts` 的契约指纹。
 
 ## 设计文档
 

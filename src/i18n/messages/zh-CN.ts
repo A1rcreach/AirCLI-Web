@@ -684,7 +684,7 @@ export const zhCN = {
   "monitor.sharedBy": "{n} 个服务共同覆盖",
   "monitor.nobody": "无人登记",
   "monitor.objects.title": "运行时对象",
-  "monitor.objects.desc": "上次扫描看到的 compose 项目与容器及其归属：一个项目连同成员容器只算一个对象，被服务认领的写出服务；未被认领的锚定目录归入关联目录。",
+  "monitor.objects.desc": "上次扫描看到的 compose 项目、容器与 Kubernetes 工作负载及其归属：一个项目连同成员容器只算一个对象，被服务认领的写出服务；未被认领的锚定目录归入关联目录。",
   "monitor.objects.member": "项目 {project} 的成员",
   "monitor.objects.unclaimed": "还没有服务认领",
   "monitor.docker.title": "Docker 自动发现",
