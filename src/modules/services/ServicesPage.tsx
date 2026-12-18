@@ -11,43 +11,36 @@ import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { StatBand } from "../../components/composite/StatBand";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
-import { dataOf, useResource, usePoll } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink, useNavigation } from "../../routing";
-import { useNodeScope } from "../../node-scope";
 import { EventStatusHint } from "../../events";
 import { SpotlightCard } from "../../motion";
 import { NewServiceButton } from "./CreateService";
-import { useServiceEvents } from "./use-service-events";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
 import { installedRuntimes } from "../runtimes/model";
-import { useRuntimesSource } from "../runtimes/runtimes-source-context";
 import { LIST_POLL_MS, bootEnabled, filterServices, isAutoObserved, openCandidates, isDrifted, phaseColor, phaseCounts, refName, type ServiceSearch } from "./model";
 import { PHASES, type Phase, type Service } from "./source";
-import { useServicesSource } from "./services-source-context";
 
 /**
  * /services：全宽服务清单，移除旧版 SplitView 束缚，点击任一服务下钻进入全幅工作台。
  */
 export function ServicesPage({ search }: { search: ServiceSearch }) {
   const { t } = useI18n();
-  const source = useServicesSource();
-  const runtimeSource = useRuntimesSource();
-  const { nodeId } = useNodeScope();
+  const { services: source, runtimes: runtimeSource } = useSources();
   const { navigate } = useNavigation();
   const phaseLabel = usePhaseLabel();
   const run = useRunAction();
 
-  const services = useResource((signal) => source.list(signal), [source, nodeId]);
-  const probe = useResource((signal) => runtimeSource.list(signal), [runtimeSource, nodeId]);
-  usePoll(services.reload, LIST_POLL_MS);
-  useServiceEvents(services.reload);
+  const services = useHostQuery(["services", "list"], (signal) => source.list(signal), { refetchInterval: LIST_POLL_MS });
+  const probe = useHostQuery(["runtimes", "list"], (signal) => runtimeSource.list(signal));
 
-  const all = dataOf(services) ?? [];
+  const all = services.data ?? [];
   const counts = phaseCounts(all);
-  const probeMap = dataOf(probe) ?? {};
+  const probeMap = probe.data ?? {};
   const runtimes = installedRuntimes(probeMap);
   const stoppedRuntimes = Object.entries(probeMap).filter(([, v]) => v.state === "stopped");
   const shown = filterServices(all, search);
@@ -88,7 +81,7 @@ export function ServicesPage({ search }: { search: ServiceSearch }) {
           <Button
             variant="ghost"
             size="sm"
-            icon={<RefreshCw aria-hidden className={clsx("size-3.5", services.status === "loading" && "animate-spin")} />}
+            icon={<RefreshCw aria-hidden className={clsx("size-3.5", services.isFetching && "animate-spin")} />}
             onClick={services.reload}
           >
             {t("common.refresh")}
@@ -178,13 +171,13 @@ export function ServicesPage({ search }: { search: ServiceSearch }) {
           ) : null}
         </div>
 
-        {services.status === "loading" && all.length === 0 ? (
+        {services.isPending && all.length === 0 ? (
           <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2 wide:grid-cols-3" role="status" aria-label={t("common.loading")}>
             {Array.from({ length: 6 }, (_, i) => (
               <Skeleton key={i} className="h-24 w-full" />
             ))}
           </div>
-        ) : services.status === "error" && !dataOf(services) ? (
+        ) : services.isError && services.data === undefined ? (
           <ErrorCallout error={services.error} onRetry={services.reload} />
         ) : shown.length === 0 ? (
           <div className="rounded-(--card-radius) border border-dashed border-line-subtle py-14 text-center text-sm text-fg-tertiary">
@@ -277,9 +270,8 @@ function AdoptEntry() {
 }
 
 function CandidateCount() {
-  const source = useServicesSource();
-  const { nodeId } = useNodeScope();
-  const candidates = useResource((signal) => source.candidates(signal), [source, nodeId]);
-  const n = openCandidates(dataOf(candidates)?.candidates ?? []).length;
+  const { services: source } = useSources();
+  const candidates = useHostQuery(["services", "candidates"], (signal) => source.candidates(signal));
+  const n = openCandidates(candidates.data?.candidates ?? []).length;
   return n ? <span className="ml-0.5 rounded-full bg-accent px-1.5 font-mono text-2xs leading-4 text-fg-on-accent">{n}</span> : null;
 }

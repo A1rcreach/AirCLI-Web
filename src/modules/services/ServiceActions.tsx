@@ -7,7 +7,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { actionSupport, bootEnabled } from "./model";
 import type { Action, Service } from "./source";
-import { useServicesSource } from "./services-source-context";
+import { useSources } from "../../app/sources-context";
 
 const ICONS: Record<Action, ReactNode> = {
   start: <Play aria-hidden className="size-3.5" />,
@@ -25,7 +25,7 @@ const ICONS: Record<Action, ReactNode> = {
  */
 export function ServiceActions({ service: s, onDone, strip }: { service: Service; onDone: () => void; /** 窄屏按钮带：不折行，分组线收窄 */ strip?: boolean }) {
   const { t } = useI18n();
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const run = useRunAction();
   const boot = bootEnabled(s);
   const noCaps = t("services.noCaps");

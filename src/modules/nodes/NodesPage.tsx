@@ -9,10 +9,10 @@ import { Badge } from "../../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
-import { useAppClient, queryKeys, useTelemetryCluster } from "../../api";
+import { useAppClient, useDomainQuery, queryKeys, useTelemetryCluster } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { AnimatedNumber, SpotlightCard } from "../../motion";
 import { TrafficBarChart } from "../../components/charts";
 import type { NodeTrafficMonthly } from "../../contract/contract";
@@ -20,7 +20,6 @@ import { NodesScaffold } from "./NodesScaffold";
 import { HubPanel } from "./HubPanel";
 import { NodeStatusBadge } from "./labels";
 import { asNodeStatus, staleHint } from "./model";
-import { useNodesSource } from "./nodes-source-context";
 import type { NodeRecord } from "./source";
 
 function fmtRate(bps: number): string {
@@ -36,12 +35,12 @@ function fmtGiB(bytes: number): string {
 /** /nodes：Hub 状态 + 节点名录。 */
 export function NodesPage() {
   const { t, format } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const client = useAppClient();
   const now = useNow();
   const { navigate } = useNavigation();
-  const hub = useResource((signal) => source.hubStatus(signal), [source]);
-  const nodes = useResource((signal) => source.list(signal), [source]);
+  const hub = useDomainQuery(["nodes", "hub"], (signal) => source.hubStatus(signal));
+  const nodes = useDomainQuery(["nodes", "list"], (signal) => source.list(signal));
   const telemetry = useTelemetryCluster(true);
   const { data: traffic = [] } = useQuery<NodeTrafficMonthly[]>({
     queryKey: queryKeys.nodeTelemetryTraffic(),

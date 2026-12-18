@@ -14,13 +14,12 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
-import { useNodeScope } from "../../node-scope";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
-import { useMonitorSource } from "./monitor-source-context";
 import { FINDING_KINDS, categoryCounts, filterFindings, type DiscoveryView, type MonitorSearch } from "./model";
 import { managedScope, type CheckResult, type Finding, type MonitorItems, type ObserveResult } from "./source";
 import { ItemsView } from "./ItemsView";
@@ -43,12 +42,11 @@ const DISCOVERY_PATH = "/discovery" as const;
  */
 export function MonitoringPage({ search }: { search: MonitorSearch }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
-  const { nodeId } = useNodeScope();
+  const source = useSources().monitor;
   const { navigate } = useNavigation();
   const openOnly = search.state !== "all";
-  const items = useResource((signal) => source.items(signal), [source, nodeId]);
-  const findings = useResource((signal) => source.findings(openOnly, signal), [source, openOnly, nodeId]);
+  const items = useHostQuery(["monitoring", "items"], (signal) => source.items(signal));
+  const findings = useHostQuery(["monitoring", "findings", openOnly], (signal) => source.findings(openOnly, signal));
   const run = useRunAction();
   const setSearch = (patch: Partial<MonitorSearch>) => void navigate({ to: DISCOVERY_PATH, search: { ...search, ...patch }, replace: true });
   const refresh = () => {
@@ -88,7 +86,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
       <div className="mb-4">
         <NodeScopeBanner />
       </div>
-      <Summary items={items.status === "ready" ? items.data : null} findings={findings.status === "ready" ? findings.data : null} openOnly={openOnly} />
+      <Summary items={items.data ?? null} findings={findings.data ?? null} openOnly={openOnly} />
       <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-3">
         <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("alerts"), tab("roots")]} />
       </div>
@@ -114,7 +112,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
       )}
       {view === "findings" || view === "items" ? (
         <>
-          {items.status === "ready" ? <ScanPanel roots={items.data.roots} onDone={refresh} /> : null}
+          {items.data ? <ScanPanel roots={items.data.roots} onDone={refresh} /> : null}
           <PathObserve />
           <ServiceCheck />
         </>
@@ -183,7 +181,7 @@ function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: numbe
 /** 对指定路径做一次观察：复用扫描引擎，不单独建模会话。 */
 function PathObserve() {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const source = useSources().monitor;
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ObserveResult | null>(null);
@@ -243,7 +241,7 @@ function PathObserve() {
 /** 检查一个服务：声明的路径与端口、单元状态、稳定窗口（默认 10 秒）。只读，结果不落库。 */
 function ServiceCheck() {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const source = useSources().monitor;
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(null);

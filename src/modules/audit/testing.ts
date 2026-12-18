@@ -1,4 +1,4 @@
-import type { Page } from "../../primitive/async";
+import type { Page } from "../../api";
 import type { AuditQuery, AuditSource, ChainCheck, DecisionRecord, ExecRecord } from "./source";
 
 let seq = 0;

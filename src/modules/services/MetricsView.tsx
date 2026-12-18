@@ -8,13 +8,13 @@ import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Sparkline } from "../../components/composite/Sparkline";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { dataOf, useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";
 import { useServiceDetail } from "./service-detail-context";
-import { useMonitorSource } from "../monitoring/monitor-source-context";
 import { useMonitorCatalog } from "../monitoring/use-monitor-catalog";
 import { useMeasure, useMetricLabel } from "../monitoring/labels";
 import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../monitoring/series";
@@ -137,11 +137,11 @@ function CollectedSection({ name, collect }: { name: string; collect: CollectCon
 /** 这个服务正在触发的告警（没有就不占位置） */
 function FiringAlerts({ name }: { name: string }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const { monitor: source } = useSources();
   const metricLabel = useMetricLabel();
   const now = useNow();
-  const alerts = useResource((signal) => source.alerts(signal), [source]);
-  const mine = (dataOf(alerts) ?? []).filter((a) => a.service === name);
+  const alerts = useHostQuery(["monitoring", "alerts"], (signal) => source.alerts(signal));
+  const mine = (alerts.data ?? []).filter((a) => a.service === name);
   if (!mine.length) return null;
   return (
     <ul aria-label={t("services.metrics.firing")} className="flex flex-col gap-1.5">
@@ -162,14 +162,14 @@ function FiringAlerts({ name }: { name: string }) {
 /** 一个时间范围内服务采集的每条序列一张卡：gauge 按步长取平均，counter 是每秒速率 */
 function SeriesGrid({ name, collect, catalog, range }: { name: string; collect: CollectConfig; catalog: MonitorCatalog; range: SeriesRange }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const { monitor: source } = useSources();
   const metricLabel = useMetricLabel();
   const measure = useMeasure();
   const metrics = effectiveCollect(collect, catalog).metrics;
   const span = SERIES_RANGES.find((r) => r.key === range) ?? SERIES_RANGES[0];
-  const series = useResource(
+  const series = useHostQuery(
+    ["monitoring", "series", name, range, metrics.join(",")],
     async (signal) => mergeSeries(await Promise.all(seriesQueries(metrics, catalog.metrics, range).map((q) => source.query(name, q, signal))), catalog.metrics),
-    [source, name, catalog, range, metrics.join(",")],
   );
   return (
     <ResourceView resource={series}>

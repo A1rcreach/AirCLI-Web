@@ -7,23 +7,20 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource, usePoll } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { AppLink } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
 import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
-import { useNodesSource } from "./nodes-source-context";
-import { useServicesSource } from "../services/services-source-context";
 
 /** /nodes/restore/$id：恢复任务详情；本机即目标（Hub 已启用且 Hub 状态的本机节点编号等于目标节点编号）且目标已暂存时可在本机确认恢复（成功后保持停止）。 */
 export function RestoreJobDetail({ id }: { id: string }) {
   const { t, format } = useI18n();
-  const source = useNodesSource();
-  const services = useServicesSource();
+  const { nodes: source, services } = useSources();
   const run = useRunAction();
-  const job = useResource((signal) => source.showRestore(id, signal), [source, id]);
-  const hub = useResource((signal) => source.hubStatus(signal), [source]);
-  usePoll(job.reload, 3000);
+  const job = useDomainQuery(["nodes", "restore", id], (signal) => source.showRestore(id, signal), { refetchInterval: 3000 });
+  const hub = useDomainQuery(["nodes", "hub"], (signal) => source.hubStatus(signal));
 
   return (
     <PageScaffold

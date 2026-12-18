@@ -11,26 +11,26 @@ import { useRunAction } from "../../components/composite/run-action";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Select } from "../../components/base/Select";
 import { Badge } from "../../components/base/Badge";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useAccessState } from "../../access";
 import { SessionList } from "../../session";
-import { useIdentitySource } from "./identity-source-context";
 import { AccountStateBadge } from "./labels";
 import { accountState, type AccountSearch } from "./model";
 
 /** /identity/accounts/$account：账号详情。改角色、停用、删除都是高危写（确认档由后端给）；密码与 TOTP 只显示状态。 */
 export function AccountDetail({ name, search }: { name: string; search: AccountSearch }) {
   const { t, format } = useI18n();
-  const source = useIdentitySource();
+  const source = useSources().identity;
   const list = useListDetail(name);
   const now = useNow();
   const run = useRunAction();
   const { navigate } = useNavigation();
   // 列表已经有全部字段；详情重读一次全表（没有 show op），写操作后与列表一起刷新
-  const accounts = useResource((signal) => source.accounts(signal), [source]);
-  const roles = useResource((signal) => source.roles(signal), [source]);
+  const accounts = useDomainQuery(["identity", "accounts"], (signal) => source.accounts(signal));
+  const roles = useDomainQuery(["identity", "roles"], (signal) => source.roles(signal));
   const [adding, setAdding] = useState("");
   // 自己的会话只在设置页“我的登录会话”里管理，这里只管别人的
   const self = useAccessState().snapshot?.account === name;
@@ -48,7 +48,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
         {(all) => {
           const a = all.find((x) => x.name === name);
           if (!a) return <p className="text-sm text-fg-tertiary">{t("identity.accountGone", { name })}</p>;
-          const addable = roles.status === "ready" ? roles.data.map((r) => r.name).filter((r) => !a.roles.includes(r)) : [];
+          const addable = roles.data ? roles.data.map((r) => r.name).filter((r) => !a.roles.includes(r)) : [];
           const pick = addable.includes(adding) ? adding : (addable[0] ?? "");
           return (
             <>

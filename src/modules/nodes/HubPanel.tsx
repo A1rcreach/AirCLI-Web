@@ -10,12 +10,12 @@ import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { useRunAction } from "../../components/composite/run-action";
 import type { HubStatus } from "./source";
-import { useNodesSource } from "./nodes-source-context";
+import { useSources } from "../../app/sources-context";
 
 /** Hub 状态条：模式、CA 指纹、启停。 */
 export function HubPanel({ status, onChanged }: { status: HubStatus; onChanged: () => void }) {
   const { t } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const run = useRunAction();
   const on = status.mode === "on";
   const [listen, setListen] = useState(status.hubEndpoint || ":7443");

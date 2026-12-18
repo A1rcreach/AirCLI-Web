@@ -11,19 +11,19 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { NodesScaffold } from "./NodesScaffold";
-import { useNodesSource } from "./nodes-source-context";
 import type { CreatedToken, JoinToken } from "./source";
 
 /** /nodes/tokens：加入令牌；明文只在创建结果对话框出现一次。 */
 export function TokensPage() {
   const { t, format } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const now = useNow();
   const run = useRunAction();
-  const tokens = useResource((signal) => source.listTokens(signal), [source]);
+  const tokens = useDomainQuery(["nodes", "tokens"], (signal) => source.listTokens(signal));
   const [createOpen, setCreateOpen] = useState(false);
   const [kind, setKind] = useState<"once" | "reusable">("once");
   const [label, setLabel] = useState("");

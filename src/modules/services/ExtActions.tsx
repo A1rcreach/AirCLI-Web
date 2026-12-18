@@ -13,7 +13,7 @@ import { currentOf, extActions, paramSourceOp, type ExtAction, type ExtArgs, typ
 import { ExtFields } from "./ExtForm";
 import { useExtForm } from "./ext-form";
 import type { Service } from "./source";
-import { useServicesSource } from "./services-source-context";
+import { useSources } from "../../app/sources-context";
 
 const ICONS: Record<string, ReactNode> = {
   "docker.pause": <Pause aria-hidden className="size-3.5" />,
@@ -59,7 +59,7 @@ export function ExtActions({ service: s, onDone, strip }: { service: Service; on
 function useExt(action: ExtAction, s: Service, onDone: () => void) {
   const i18n = useI18n();
   const { t, tOr } = i18n;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const run = useRunAction();
   // 文案按 运行时.名字 找；后端新增的扩展还没有文案时用它声明的名字
   const label = tOr("services.ext." + action.key, action.name);
@@ -86,7 +86,7 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
   const { t } = i18n;
   const x = useExt(action, s, onDone);
   const a = useAvailability(action.op, s.name);
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const form = useExtForm(action.params, currentOf(s));
@@ -139,7 +139,7 @@ function ParamAction({ action, service: s, onDone }: { action: ExtAction; servic
  * 读不了、没取到值时没有这一项，表单退回手填（后端照样校验）。
  */
 function useParamOptions(s: Service, params: readonly ExtParam[], open: boolean): Readonly<Record<string, readonly string[]>> {
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const [options, setOptions] = useState<Readonly<Record<string, readonly string[]>>>({});
   useEffect(() => {
     if (!open) return;

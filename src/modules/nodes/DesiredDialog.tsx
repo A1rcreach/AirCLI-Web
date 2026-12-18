@@ -9,7 +9,7 @@ import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
-import { useNodesSource } from "./nodes-source-context";
+import { useSources } from "../../app/sources-context";
 import {
   DESIRED_INTENTS,
   emptyDesiredStep,
@@ -25,7 +25,7 @@ import {
  */
 export function DesiredDialog({ id, open, onOpenChange, offline, onSubmitted }: { id: string; open: boolean; onOpenChange: (open: boolean) => void; offline: boolean; onSubmitted: () => void }) {
   const { t } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const run = useRunAction();
   const [steps, setSteps] = useState<DesiredStepDraft[]>([emptyDesiredStep()]);
   const [showRaw, setShowRaw] = useState(false);

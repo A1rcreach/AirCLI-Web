@@ -11,22 +11,22 @@ import { useListDetail } from "../../components/composite/list-detail";
 import { Button } from "../../components/base/Button";
 import { Disclosure } from "../../components/base/Disclosure";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
-import { useCertSource } from "./cert-source-context";
 import { ExpiryBadge } from "./labels";
 import { certKindLabel, chainLength, type CertSearch } from "./model";
 
 /** /certificates/$name：证书详情（cert.show），进详情面板。删除是高危写（cert.delete，确认档由后端给）。 */
 export function CertificateDetail({ name, search }: { name: string; search: CertSearch }) {
   const { t, format } = useI18n();
-  const source = useCertSource();
+  const source = useSources().certs;
   const page = useListDetail(name);
   const now = useNow();
   const run = useRunAction();
   const { navigate } = useNavigation();
-  const cert = useResource((signal) => source.show(name, signal), [source, name]);
+  const cert = useDomainQuery(["certs", "detail", name], (signal) => source.show(name, signal));
   const [copied, setCopied] = useState(false);
   const close = useCallback(() => void navigate({ to: "/certificates", search: { ...search } }), [navigate, search]);
   const remove = async () => {

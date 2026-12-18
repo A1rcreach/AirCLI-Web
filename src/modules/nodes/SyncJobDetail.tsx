@@ -6,21 +6,19 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
-import { usePoll } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { AppLink } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
 import { jobReallySucceeded } from "./model";
-import { useNodesSource } from "./nodes-source-context";
 
 /** /nodes/sync/$id：同步任务详情；成功仅当各目标 applied。 */
 export function SyncJobDetail({ id }: { id: string }) {
   const { t, format } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const run = useRunAction();
-  const job = useResource((signal) => source.showSync(id, signal), [source, id]);
-  usePoll(job.reload, 3000);
+  const job = useDomainQuery(["nodes", "sync", id], (signal) => source.showSync(id, signal), { refetchInterval: 3000 });
 
   return (
     <PageScaffold

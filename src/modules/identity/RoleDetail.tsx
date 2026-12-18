@@ -14,9 +14,9 @@ import { useRunAction } from "../../components/composite/run-action";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Select } from "../../components/base/Select";
 import { Badge } from "../../components/base/Badge";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { AppLink, useNavigation } from "../../routing";
-import { useIdentitySource } from "./identity-source-context";
 import { RuleRow, VersionSourceBadge } from "./labels";
 import { diffRules, templateState, type RoleSearch } from "./model";
 import type { RoleDetail as RoleDetailData, RoleVersion } from "./source";
@@ -31,13 +31,13 @@ const TEMPLATE = "template";
  */
 export function RoleDetail({ name, search }: { name: string; search: RoleSearch }) {
   const { t } = useI18n();
-  const source = useIdentitySource();
+  const source = useSources().identity;
   const list = useListDetail(name);
   const { navigate } = useNavigation();
-  const data = useResource(async (signal): Promise<{ detail: RoleDetailData; history: readonly RoleVersion[] }> => {
+  const data = useDomainQuery(["identity", "role", name], async (signal): Promise<{ detail: RoleDetailData; history: readonly RoleVersion[] }> => {
     const [detail, history] = await Promise.all([source.role(name, signal), source.history(name, signal)]);
     return { detail, history };
-  }, [source, name]);
+  });
   const close = useCallback(() => void navigate({ to: "/identity/roles" }), [navigate]);
   const setSearch = (patch: Partial<RoleSearch>) => void navigate({ to: "/identity/roles/$role", params: { role: name }, search: { ...search, ...patch }, replace: true });
   return (
@@ -70,7 +70,7 @@ export function RoleDetail({ name, search }: { name: string; search: RoleSearch 
 
 function VersionedRole({ current, history, search, setSearch, onChanged }: { current: RoleVersion; history: readonly RoleVersion[]; search: RoleSearch; setSearch: (p: Partial<RoleSearch>) => void; onChanged: () => void }) {
   const { t, format } = useI18n();
-  const source = useIdentitySource();
+  const source = useSources().identity;
   const run = useRunAction();
   const viewed = history.find((v) => v.version === search.version) ?? current;
   const template = templateState(current, history);

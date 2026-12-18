@@ -11,25 +11,25 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { NodesScaffold } from "./NodesScaffold";
 import { JobPhaseBadge } from "./labels";
 import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
-import { useNodesSource } from "./nodes-source-context";
 import type { RestoreJob } from "./source";
 import { draftsToRemaps, emptyRemap, validateRemaps, type RemapDraft } from "./remaps";
 
 /** /nodes/restore：异地恢复任务列表与创建（remaps 为数组，可多组）。 */
 export function RestoreJobsPage() {
   const { t, format } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const now = useNow();
   const run = useRunAction();
   const { navigate } = useNavigation();
-  const jobs = useResource((signal) => source.listRestore(signal), [source]);
-  const nodes = useResource((signal) => source.list(signal), [source]);
+  const jobs = useDomainQuery(["nodes", "restore"], (signal) => source.listRestore(signal));
+  const nodes = useDomainQuery(["nodes", "list"], (signal) => source.list(signal));
   const [open, setOpen] = useState(false);
   const [sourceId, setSourceId] = useState("");
   const [targetId, setTargetId] = useState("");

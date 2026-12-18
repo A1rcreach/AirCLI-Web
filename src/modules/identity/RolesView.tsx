@@ -7,22 +7,22 @@ import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { Time } from "../../components/composite/Time";
 import { useNavigation } from "../../routing";
 import { TemplateNotice } from "./TemplateNotice";
 import { IdentityScaffold } from "./IdentityScaffold";
-import { useIdentitySource } from "./identity-source-context";
 import type { Role } from "./source";
 
 /** /identity/roles：角色表（access.show）。admin 锁死（拥有一切、没有版本），member 有预置模板，其余是自定义角色。 */
 export function RolesView({ detail }: { detail: ReactNode }) {
   const { t } = useI18n();
   const now = useNow();
-  const source = useIdentitySource();
+  const source = useSources().identity;
   const { navigate } = useNavigation();
-  const roles = useResource((signal) => source.roles(signal), [source]);
+  const roles = useDomainQuery(["identity", "roles"], (signal) => source.roles(signal));
   const [selected, setSelected] = useState<string | null>(null);
   const columns: Column<Role>[] = [
     {

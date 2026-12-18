@@ -19,22 +19,17 @@ import { HashText } from "../../components/composite/HashText";
 import { Metric } from "../../components/composite/Metric";
 import { BandSurface } from "../../components/composite/StatBand";
 import { bandCellEdges } from "../../components/composite/band";
-import { useResource, usePoll, type LiveResource } from "../../primitive/async";
+import { useDomainQuery, useHostQuery, type DomainQueryResult } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAccessState, useAvailability, type OpName } from "../../access";
 import { AppLink, type RoutePath, type RouteSearch } from "../../routing";
-import { useCertSource } from "../certificates/cert-source-context";
 import { expiryTier } from "../certificates/model";
-import { useMonitorSource } from "../monitoring/monitor-source-context";
-import { useAuditSource } from "../audit/audit-source-context";
 import { pairRequests, requestResult } from "../audit/model";
 import { ResultBadge } from "../audit/labels";
 import { useInbox } from "../notifications/inbox-context";
-import { useGatewaySource } from "../sites/gateway-source-context";
 import { PhaseBadge } from "../sites/labels";
 import { STATUS_POLL_MS, sandboxAbi } from "../sites/model";
-import { useOverviewSource } from "./overview-source-context";
-import { useServicesSource } from "../services/services-source-context";
 import { PhaseText } from "../services/labels";
 import { LIST_POLL_MS, phaseColor, phaseCounts } from "../services/model";
 
@@ -208,11 +203,11 @@ function QuickLink({ to, module, label, desc }: { to: RoutePath; module: ModuleM
   );
 }
 
-function Loaded<T>({ resource, children }: { resource: LiveResource<T>; children: (data: T) => ReactNode }) {
+function Loaded<T>({ resource, children }: { resource: DomainQueryResult<T>; children: (data: T) => ReactNode }) {
   const i18n = useI18n();
   const { t } = i18n;
-  if (resource.status === "loading") return <Skeleton className="h-10 w-2/3" />;
-  if (resource.status === "error" && resource.data === undefined)
+  if (resource.isPending) return <Skeleton className="h-10 w-2/3" />;
+  if (resource.isError && resource.data === undefined)
     return (
       <p className="text-xs text-state-danger">
         {t("overview.loadFailed")}{" "}
@@ -227,8 +222,8 @@ function Loaded<T>({ resource, children }: { resource: LiveResource<T>; children
 function HealthTile() {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useOverviewSource();
-  const health = useResource((signal) => source.health(signal), [source]);
+  const source = useSources().overview;
+  const health = useDomainQuery(["overview", "health"], (signal) => source.health(signal));
   return (
     <Loaded resource={health}>
       {(h) => (
@@ -255,9 +250,9 @@ function HealthTile() {
 function CertTile() {
   const i18n = useI18n();
   const { t, format } = i18n;
-  const source = useCertSource();
+  const source = useSources().certs;
   const now = useNow();
-  const certs = useResource((signal) => source.list(signal), [source]);
+  const certs = useDomainQuery(["certs", "list"], (signal) => source.list(signal));
   return (
     <Loaded resource={certs}>
       {(all) => {
@@ -281,8 +276,8 @@ function CertTile() {
 function MonitorTile() {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useMonitorSource();
-  const findings = useResource((signal) => source.findings(true, signal), [source]);
+  const source = useSources().monitor;
+  const findings = useHostQuery(["monitoring", "findings", true], (signal) => source.findings(true, signal));
   return (
     <Loaded resource={findings}>
       {(open) => {
@@ -304,10 +299,9 @@ function MonitorTile() {
 function GatewayTile() {
   const i18n = useI18n();
   const { t, format } = i18n;
-  const source = useGatewaySource();
+  const source = useSources().gateway;
   const now = useNow(STATUS_POLL_MS);
-  const status = useResource((signal) => source.status(signal), [source]);
-  usePoll(status.reload, STATUS_POLL_MS);
+  const status = useDomainQuery(["sites", "status"], (signal) => source.status(signal), { refetchInterval: STATUS_POLL_MS });
   return (
     <Loaded resource={status}>
       {(s) =>
@@ -356,9 +350,9 @@ function InboxTile() {
 function RecentAudit() {
   const i18n = useI18n();
   const { t, format } = i18n;
-  const source = useAuditSource();
+  const source = useSources().audit;
   const now = useNow();
-  const records = useResource((signal) => source.authz({ limit: 100 }, null, signal).then((page) => page.items), [source]);
+  const records = useDomainQuery(["audit", "authz", { limit: 100 }], (signal) => source.authz({ limit: 100 }, null, signal).then((page) => page.items));
   return (
     <Loaded resource={records}>
       {(all) => {
@@ -391,9 +385,8 @@ function ServicesTile() {
   const i18n = useI18n();
   const { t } = i18n;
   const label = usePhaseLabel();
-  const source = useServicesSource();
-  const services = useResource((signal) => source.list(signal), [source]);
-  usePoll(services.reload, LIST_POLL_MS);
+  const source = useSources().services;
+  const services = useHostQuery(["services", "list"], (signal) => source.list(signal), { refetchInterval: LIST_POLL_MS });
   return (
     <Loaded resource={services}>
       {(all) => {

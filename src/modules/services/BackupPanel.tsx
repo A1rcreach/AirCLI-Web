@@ -14,11 +14,11 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
-import { useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import type { BackupArchive } from "../../contract/contract";
 import { useServiceDetail } from "./service-detail-context";
-import { useServicesSource } from "./services-source-context";
 import type { Service } from "./source";
 import { useBytes } from "./use-labels";
 
@@ -33,10 +33,12 @@ export function BackupPanel() {
   const { t } = i18n;
   const { detail } = useServiceDetail();
   const s = detail.info;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const list = s.capabilities?.ext["backup.list"] ?? { ok: false, reason: t("services.noCaps") };
   const read = useAvailability("service.ext.docker.backup.list", s.name);
-  const archives = useResource((signal) => (list.ok && read.state === "available" ? source.backups(s.name, signal) : Promise.resolve(null)), [source, s.name, list.ok, read.state]);
+  const archives = useHostQuery(["services", "detail", s.name, "backups"], (signal) => source.backups(s.name, signal), {
+    enabled: list.ok && read.state === "available",
+  });
   return (
     <ScrollRegion label={t("services.tab.docker.backup")} restorationId="services.tab">
       <div className="flex flex-col gap-4 p-4 narrow:gap-5 narrow:p-6">
@@ -75,7 +77,7 @@ const mountPoints = (s: Service) => (s.docker?.mounts ?? []).filter((m) => m.typ
 function BackupNow({ service: s, onDone }: { service: Service; onDone: () => void }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const toast = useToast();
   const a = useAvailability("service.backup", s.name);
   const mounts = mountPoints(s);
@@ -186,7 +188,7 @@ function ArchiveList({ service: s, archives }: { service: Service; archives: rea
 /** 恢复一个归档：选挂载点（缺省归档里的全部），写明合并语义与停机；镜像不同、登记的容器不能恢复 */
 function Restore({ service: s, archive: a }: { service: Service; archive: BackupArchive }) {
   const { t } = useI18n();
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(a.mounts));

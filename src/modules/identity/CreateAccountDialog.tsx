@@ -7,16 +7,16 @@ import { Disclosure } from "../../components/base/Disclosure";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useI18n } from "../../i18n/i18n-context";
-import { useIdentitySource } from "./identity-source-context";
 
 /** 新建账号：主表单只收名字与角色；本机绑定与备注是可选项，默认收起。密码由本人或管理员之后用 CLI 设置（不经过网页）。 */
 export function CreateAccountDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
-  const source = useIdentitySource();
+  const source = useSources().identity;
   const run = useRunAction();
-  const roles = useResource((signal) => (open ? source.roles(signal) : Promise.resolve([])), [source, open]);
+  const roles = useDomainQuery(["identity", "roles"], (signal) => source.roles(signal), { enabled: open });
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [host, setHost] = useState("");

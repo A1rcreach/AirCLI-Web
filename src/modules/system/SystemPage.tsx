@@ -7,9 +7,9 @@ import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { AppLink } from "../../routing";
-import { useSystemSource } from "./system-source-context";
 
 /**
  * /system：系统信息（只读，system.config.show）。主机代理与控制服务的配置文件设置、内部通道证书代次。
@@ -17,8 +17,8 @@ import { useSystemSource } from "./system-source-context";
  */
 export function SystemPage() {
   const { t, locale } = useI18n();
-  const source = useSystemSource();
-  const info = useResource((signal) => source.show(signal), [source]);
+  const source = useSources().system;
+  const info = useDomainQuery(["system", "config"], (signal) => source.show(signal));
   const title = t("module.system");
   const none = <span className="text-fg-tertiary">{t("system.none")}</span>;
   return (

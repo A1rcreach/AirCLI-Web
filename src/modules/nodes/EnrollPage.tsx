@@ -8,9 +8,9 @@ import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { NodesScaffold } from "./NodesScaffold";
-import { useNodesSource } from "./nodes-source-context";
 import type { HubStatus } from "./source";
 
 /** 本机登记到别的 Hub（Hub 未启用，但有节点编号与 Hub 地址）。启用 Hub 后本机也会有 node_id，不能据此当成已登记。 */
@@ -26,9 +26,9 @@ function isLocalHub(s: HubStatus): boolean {
 /** /nodes/enroll：本机加入 Hub（ca_fingerprint 必填）。 */
 export function EnrollPage() {
   const { t } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const run = useRunAction();
-  const hub = useResource((signal) => source.hubStatus(signal), [source]);
+  const hub = useDomainQuery(["nodes", "hub"], (signal) => source.hubStatus(signal));
   const [endpoint, setEndpoint] = useState("");
   const [caFp, setCaFp] = useState("");
   const [token, setToken] = useState("");

@@ -1,10 +1,10 @@
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
 import { useServiceDetail } from "./service-detail-context";
-import { useServicesSource } from "./services-source-context";
 
 /**
  * systemd 专属面板（/services/$name/x/systemd.unit）：airctl 写在 unit 上的 drop-in 原文（service.unit，只有管理员能读）。
@@ -31,8 +31,8 @@ export function UnitPanel() {
 function UnitText({ name }: { name: string }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useServicesSource();
-  const unit = useResource((signal) => source.unit(name, signal), [source, name]);
+  const { services: source } = useSources();
+  const unit = useHostQuery(["services", "detail", name, "unit"], (signal) => source.unit(name, signal));
   return (
     <ResourceView resource={unit}>
       {(u) => (

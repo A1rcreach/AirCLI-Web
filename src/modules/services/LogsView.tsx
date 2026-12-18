@@ -12,7 +12,7 @@ import { LOG_MAX_LINES, LOG_RANGES, logMatcher, readSupport, type LogRange } fro
 import type { LogLine } from "./source";
 import { useServiceDetail } from "./service-detail-context";
 import { memberHue, splitMember } from "./model";
-import { useServicesSource } from "./services-source-context";
+import { useSources } from "../../app/sources-context";
 import { useLogStream } from "./use-streams";
 
 const TAILS = ["100", "500", "1000", "2000"] as const;
@@ -31,7 +31,7 @@ function levelOf(text: string): "error" | "warn" | null {
  */
 export function LogsView({ since }: { since?: number }) {
   const { t, locale } = useI18n();
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const { detail } = useServiceDetail();
   const s = detail.info;
   const noCaps = t("services.noCaps");

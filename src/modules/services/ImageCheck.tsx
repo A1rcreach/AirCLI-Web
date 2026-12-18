@@ -5,7 +5,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Tooltip } from "../../components/base/Tooltip";
 import type { ExtImageCheckResult } from "../../contract/contract";
-import { useServicesSource } from "./services-source-context";
+import { useSources } from "../../app/sources-context";
 import type { Service } from "./source";
 
 /**
@@ -16,7 +16,7 @@ import type { Service } from "./source";
 export function ImageFact({ service: s, image }: { service: Service; image: string }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const sup = s.capabilities?.ext["image.check"];
   const a = useAvailability("service.ext.docker.image.check", s.name);
   const [state, setState] = useState<{ busy: boolean; result: ExtImageCheckResult | null; error: string }>({ busy: false, result: null, error: "" });

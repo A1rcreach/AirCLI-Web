@@ -9,12 +9,12 @@ import { useToast } from "../../components/base/toast-context";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { extensionOf, type ExtArgs, type ExtParam } from "../services/ext";
 import { ExtFields } from "../services/ExtForm";
 import { useExtForm } from "../services/ext-form";
 import { unsupportedReason } from "./model";
-import { useRuntimesSource } from "./runtimes-source-context";
 import type { EnginePreview, EngineShow, RuntimeStatus } from "./source";
 import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { Disclosure } from "../../components/base/Disclosure";
@@ -63,8 +63,8 @@ export function EngineConfig({ status }: { status: RuntimeStatus }) {
 
 /** 读现在的配置（engine.show）再画表单；引擎不提供时（Podman）上面直接写原因，不读 */
 function EngineLoader({ status }: { status: RuntimeStatus }) {
-  const source = useRuntimesSource();
-  const engine = useResource((signal) => source.engine(signal), [source]);
+  const { runtimes: source } = useSources();
+  const engine = useHostQuery(["runtimes", "engine"], (signal) => source.engine(signal));
   return (
     <ResourceView resource={engine} skeleton={<Skeleton className="m-5 h-48" />}>
       {(e) => <EngineForm key={JSON.stringify(e.config)} engine={e} status={status} onApplied={engine.reload} />}
@@ -75,7 +75,7 @@ function EngineLoader({ status }: { status: RuntimeStatus }) {
 function EngineForm({ engine, status, onApplied }: { engine: EngineShow; status: RuntimeStatus; onApplied: () => void }) {
   const i18n = useI18n();
   const { t, tOr } = i18n;
-  const source = useRuntimesSource();
+  const { runtimes: source } = useSources();
   const toast = useToast();
   const form = useExtForm(PARAMS, { ...engine.config });
   const [preview, setPreview] = useState<{ args: string; result: EnginePreview } | null>(null);

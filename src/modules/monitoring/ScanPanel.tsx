@@ -8,7 +8,7 @@ import { TextField } from "../../components/base/TextField";
 import { Segmented } from "../../components/base/Segmented";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
-import { useMonitorSource } from "./monitor-source-context";
+import { useSources } from "../../app/sources-context";
 import { SCAN_KINDS, scanScopeOf, scopeProblem, type ScanKind } from "./model";
 import type { ServiceRoot } from "./roots";
 
@@ -21,7 +21,7 @@ const RUNTIME_KINDS = runtimes.map((r) => r.kind);
  */
 export function ScanPanel({ roots, onDone }: { roots: readonly ServiceRoot[]; onDone: () => void }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const source = useSources().monitor;
   const run = useRunAction();
   const [kind, setKind] = useState<ScanKind>("managed");
   const [picked, setPicked] = useState<readonly string[]>([]);

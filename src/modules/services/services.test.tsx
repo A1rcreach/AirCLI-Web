@@ -417,7 +417,7 @@ describe("服务页", () => {
     const servicesSource = createTestServicesSource({ services: fleet(), candidates: [candidate({ ref: unitRef("grafana-server.service") }), candidate({ ref: unitRef("airctl-ctl.service"), blocked: "airctl's own unit" })] });
     await renderRoute("/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
-    expect(within(dialog).getByRole("radio", { name: /airctl-ctl.service/ }).getAttribute("aria-disabled")).toBe("true");
+    expect((await within(dialog).findByRole("radio", { name: /airctl-ctl.service/ })).getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(within(dialog).getByRole("radio", { name: /grafana-server.service/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
     await userEvent.click(await within(dialog).findByRole("radio", { name: /grafana/ }));
@@ -516,7 +516,7 @@ describe("服务页", () => {
     const servicesSource = createTestServicesSource({ services: fleet(), candidates: cands });
     await renderRoute("/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
-    expect(within(dialog).getByRole("region", { name: "systemd unit" })).toBeTruthy();
+    expect(await within(dialog).findByRole("region", { name: "systemd unit" })).toBeTruthy();
     const group = within(dialog).getByRole("region", { name: "Docker 容器" });
     await userEvent.click(within(group).getByRole("radio", { name: /Grafana_OSS/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));

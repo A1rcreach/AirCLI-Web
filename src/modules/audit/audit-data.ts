@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { PagedResource } from "../../primitive/async";
+import type { PagedDomainResult } from "../../api";
 import type { DecisionRecord, ExecRecord } from "./source";
 
 /**
@@ -8,19 +8,19 @@ import type { DecisionRecord, ExecRecord } from "./source";
  */
 export interface AuditData {
   layer: "authz" | "exec";
-  authz: PagedResource<DecisionRecord> | null;
-  exec: PagedResource<ExecRecord> | null;
+  authz: PagedDomainResult<DecisionRecord> | null;
+  exec: PagedDomainResult<ExecRecord> | null;
 }
 
 export const AuditDataContext = createContext<AuditData | null>(null);
 
-export function useAuthzData(): PagedResource<DecisionRecord> {
+export function useAuthzData(): PagedDomainResult<DecisionRecord> {
   const { authz } = useAuditData();
   if (!authz) throw new Error("当前不是授权审计层");
   return authz;
 }
 
-export function useExecData(): PagedResource<ExecRecord> {
+export function useExecData(): PagedDomainResult<ExecRecord> {
   const { exec } = useAuditData();
   if (!exec) throw new Error("当前不是执行审计层");
   return exec;

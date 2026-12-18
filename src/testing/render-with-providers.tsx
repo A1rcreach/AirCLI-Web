@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
+import { QueryClient } from "@tanstack/react-query";
 import { AppProviders } from "../app/AppProviders";
 import { createTestAppElement, createTestRouterElement } from "../routing/testing";
 import type { SettingSource } from "../settings";
@@ -87,11 +88,13 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
   };
   void ControlError;
   const client = sources.client ?? createAppClient(noopTransport, noopChannel, telemetry);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   return render(
     <AppProviders
       theme="dark"
       locale="zh-CN"
       storage={memoryStorage()}
+      queryClient={queryClient}
       sources={{
         client,
         nodeScope,

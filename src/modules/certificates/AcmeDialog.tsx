@@ -8,7 +8,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { useI18n } from "../../i18n/i18n-context";
 import { parseDomains } from "./model";
-import { useCertSource } from "./cert-source-context";
+import { useSources } from "../../app/sources-context";
 
 const NAME = /^[a-z0-9][a-z0-9.-]{0,62}$/;
 
@@ -25,7 +25,7 @@ function suggestName(domain: string | undefined): string | null {
  */
 export function AcmeDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
-  const source = useCertSource();
+  const source = useSources().certs;
   const run = useRunAction();
   const [name, setName] = useState("");
   const [domains, setDomains] = useState("");

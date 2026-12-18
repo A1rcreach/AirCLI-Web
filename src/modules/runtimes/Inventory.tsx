@@ -15,10 +15,10 @@ import { Time } from "../../components/composite/Time";
 import type { DockerImage, DockerNetwork, DockerVolume } from "../../contract/contract";
 import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { useBytes } from "../services/use-labels";
-import { useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { unsupportedReason } from "./model";
-import { useRuntimesSource } from "./runtimes-source-context";
 import type { RuntimeStatus } from "./source";
 
 type InventoryKind = "image" | "network" | "volume";
@@ -29,8 +29,8 @@ type InventoryKind = "image" | "network" | "volume";
  */
 export function Inventory({ status, rev, onChanged }: { status: RuntimeStatus; rev: number; onChanged: () => void }) {
   const { t } = useI18n();
-  const source = useRuntimesSource();
-  const inventory = useResource((signal) => source.inventory(signal), [source, rev]);
+  const { runtimes: source } = useSources();
+  const inventory = useHostQuery(["runtimes", "inventory", rev], (signal) => source.inventory(signal));
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
   const [tab, setTab] = useState<InventoryKind>("image");
   return (
@@ -284,7 +284,7 @@ function VolumeRow({ volume: v, status, onRemoved }: { volume: DockerVolume; sta
  */
 function RemoveRow({ kind, name, users, blocked, details, row, onRemoved }: { kind: "network" | "volume"; name: string; users: readonly string[]; blocked?: string; details: readonly Field[]; row: { badges: ReactNode; meta: ReactNode }; onRemoved: () => void }) {
   const { t } = useI18n();
-  const source = useRuntimesSource();
+  const { runtimes: source } = useSources();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);

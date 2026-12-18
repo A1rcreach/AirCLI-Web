@@ -7,14 +7,14 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { useI18n } from "../../i18n/i18n-context";
 
-import { useCertSource } from "./cert-source-context";
+import { useSources } from "../../app/sources-context";
 import { REASON_ISSUE_KEY, revokeReasonIssue } from "./model";
 import type { ChannelCert } from "./source";
 
 /** 吊销控制服务内部通道的当前证书：理由必填；主机代理在同一步换发下一张，确认档（按住 / 点击）来自后端声明。父组件挂载它就是打开。 */
 export function RevokeChannelCertDialog({ cert, onClose, onDone }: { cert: ChannelCert; onClose: () => void; onDone: () => void }) {
   const { t, format } = useI18n();
-  const source = useCertSource();
+  const source = useSources().certs;
   const run = useRunAction();
   const [reason, setReason] = useState("");
   const issue = revokeReasonIssue(reason);

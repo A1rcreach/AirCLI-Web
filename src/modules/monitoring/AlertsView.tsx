@@ -3,11 +3,10 @@ import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink } from "../../routing";
-import { useEvents } from "../../events";
-import { useMonitorSource } from "./monitor-source-context";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useMetricLabel } from "./labels";
 import { sortAlerts } from "./model";
 import { ruleText, type FiringAlert } from "./series";
@@ -15,15 +14,12 @@ import { ruleText, type FiringAlert } from "./series";
 /**
  * 正在触发的告警（发现页的告警视图，service.monitor.alerts）：告警评估与页面读同一个查询层；
  * 规则写在各服务的监视配置里（概况 → 监视配置），这里只列出此刻越线的，点服务进它的资源页看曲线。
- * monitor.alert 事件（触发与恢复）一到就重读。
+ * monitor.alert 事件（触发与恢复）由 EventQueryBridge 自动刷新。
  */
 export function AlertsView() {
   const { t } = useI18n();
-  const source = useMonitorSource();
-  const alerts = useResource((signal) => source.alerts(signal), [source]);
-  useEvents((e) => {
-    if (e.kind === "monitor.alert") alerts.reload();
-  });
+  const source = useSources().monitor;
+  const alerts = useHostQuery(["monitoring", "alerts"], (signal) => source.alerts(signal));
   return (
     <section aria-label={t("monitor.view.alerts")} className="flex flex-col gap-3">
       <p className="max-w-3xl text-sm text-fg-tertiary">{t("monitor.alerts.desc")}</p>

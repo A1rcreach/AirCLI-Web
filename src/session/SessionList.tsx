@@ -6,7 +6,7 @@ import { EntryLabel } from "../components/composite/EntryLabel";
 import { ResourceView } from "../components/composite/ResourceView";
 import { Time } from "../components/composite/Time";
 import { useRunAction } from "../components/composite/run-action";
-import { useResource } from "../primitive/async";
+import { useDomainQuery } from "../api";
 import { useNow } from "../primitive/time";
 import { useSession } from "./session-context";
 
@@ -20,10 +20,10 @@ export function SessionList({ account, label }: { account?: string; label: strin
   const source = useSession();
   const now = useNow();
   const run = useRunAction();
-  const sessions = useResource((signal) => source.sessions(account, signal), [source, account]);
+  const sessions = useDomainQuery(["session", "list", account ?? "self"], (signal) => source.sessions(account, signal));
   const time = (ts: number) => <Time ts={ts} now={now} className="font-mono" />;
   const revokeAll =
-    account && sessions.status === "ready" && sessions.data.length > 0 ? (
+    account && sessions.data && sessions.data.length > 0 ? (
       <div className="flex justify-end">
         <ActionButton op="identity.session.revoke_all" resource={account} variant="danger" icon={<LogOut aria-hidden className="size-3.5" />} onRun={() => void run(() => source.revokeAll(account), t("session.revokedAll", { account })).then((ok) => ok && sessions.reload())}>
           {t("session.revokeAll")}

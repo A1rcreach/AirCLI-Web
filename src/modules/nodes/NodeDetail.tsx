@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowLeft, FilePenLine, Globe, Pencil, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { useNodeTelemetry } from "../../api";
+import { useDomainQuery, useNodeTelemetry } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNodeScope } from "../../node-scope";
 import { TelemetryChartGroup } from "../../components/charts";
 import { JitNodePanel } from "../jit/JitNodePanel";
@@ -14,14 +15,12 @@ import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { InventoryList } from "./InventoryList";
 import { NodeStatusBadge } from "./labels";
 import { asNodeStatus, staleHint } from "./model";
-import { useNodesSource } from "./nodes-source-context";
 import { NodeEditDialog } from "./NodeEditDialog";
 import { DesiredDialog } from "./DesiredDialog";
 
@@ -31,12 +30,12 @@ import { DesiredDialog } from "./DesiredDialog";
  */
 export function NodeDetail({ id }: { id: string }) {
   const { t, format } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const now = useNow();
   const run = useRunAction();
   const { navigate } = useNavigation();
-  const detail = useResource((signal) => source.show(id, signal), [source, id]);
-  const desired = useResource((signal) => source.getDesired(id, signal), [source, id]);
+  const detail = useDomainQuery(["nodes", "detail", id], (signal) => source.show(id, signal));
+  const desired = useDomainQuery(["nodes", "desired", id], (signal) => source.getDesired(id, signal));
   const [editing, setEditing] = useState(false);
   const [desiredOpen, setDesiredOpen] = useState(false);
   const [windowMinutes, setWindowMinutes] = useState(15);

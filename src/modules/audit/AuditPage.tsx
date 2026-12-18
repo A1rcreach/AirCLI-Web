@@ -16,18 +16,18 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { Time } from "../../components/composite/Time";
 import { pickColumns } from "../../components/composite/columns";
-import { useResource, usePagedResource, type LiveResource, type PagedResource } from "../../primitive/async";
+import { useDomainQuery, usePagedDomainQuery, type DomainQueryResult, type PagedDomainResult } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
 import { useSettingValue } from "../../settings";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { AuditDataContext, useAuthzData, useExecData } from "./audit-data";
-import { useAuditSource } from "./audit-source-context";
 import { AccountLabel, ResultBadge } from "./labels";
 import { execResult, pairRequests, parseAuditKey, requestResult, type AuditRequest } from "./model";
 import { auditQuery } from "./query";
 import { AUDIT_ENTRIES, AUDIT_LIMITS, AUDIT_RANGES, AUDIT_RESULTS, hasFilter, type AuditRange, type AuditResultFilter, type AuditSearch } from "./search";
-import type { AuditQuery, ChainCheck, ExecRecord } from "./source";
+import type { AuditQuery, ChainCheck, DecisionRecord, ExecRecord } from "./source";
 
 const ALL = "all";
 const DEFAULT_RANGES = ["1h", "24h", "7d", "30d"] as const;
@@ -39,7 +39,7 @@ const DEFAULT_COLUMNS: readonly string[] = ["time", "account", "entry", "op", "t
  */
 export function AuditPage({ search, detail }: { search: AuditSearch; detail: ReactNode }) {
   const { t } = useI18n();
-  const source = useAuditSource();
+  const source = useSources().audit;
   const { navigate } = useNavigation();
   const layer = search.layer ?? "authz";
   const rangeSetting = String(useSettingValue("audit.default_range", "24h"));
@@ -53,7 +53,7 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
     [search, anchor, defaultRange, zone],
   );
   const queryKey = JSON.stringify(query);
-  const chain = useResource((signal) => source.verify(layer, signal), [source, layer]);
+  const chain = useDomainQuery(["audit", "verify", layer], (signal) => source.verify(layer, signal));
   // 详情子路由挂载时登记选中项，表格据此高亮
   const [selectedKey, setSelected] = useState<string | null>(null);
 
@@ -171,14 +171,14 @@ interface BodyProps {
 
 /** 当前层的记录在页面层读：表格和详情面板（子路由）共用这一份 */
 function AuthzData({ query, queryKey, tick, children }: DataProps) {
-  const source = useAuditSource();
-  const records = usePagedResource((cursor, signal) => source.authz(query, cursor, signal), [source, queryKey, tick]);
+  const source = useSources().audit;
+  const records = usePagedDomainQuery<DecisionRecord>(["audit", "authz", queryKey, tick], (cursor, signal) => source.authz(query, cursor, signal));
   return <AuditDataContext.Provider value={{ layer: "authz", authz: records, exec: null }}>{children}</AuditDataContext.Provider>;
 }
 
 function ExecData({ query, queryKey, tick, children }: DataProps) {
-  const source = useAuditSource();
-  const records = usePagedResource((cursor, signal) => source.exec(query, cursor, signal), [source, queryKey, tick]);
+  const source = useSources().audit;
+  const records = usePagedDomainQuery<ExecRecord>(["audit", "exec", queryKey, tick], (cursor, signal) => source.exec(query, cursor, signal));
   return <AuditDataContext.Provider value={{ layer: "exec", authz: null, exec: records }}>{children}</AuditDataContext.Provider>;
 }
 
@@ -188,7 +188,7 @@ function AuthzBody({ search, selected }: BodyProps) {
   const now = useNow();
   const columnIds = useSettingValue<readonly string[]>("audit.columns", DEFAULT_COLUMNS);
   const records = useAuthzData();
-  const requests = useMemo(() => (records.status === "ready" ? pairRequests(records.data) : []), [records]);
+  const requests = useMemo(() => (records.data ? pairRequests(records.data) : []), [records.data]);
   const all: Column<AuditRequest>[] = [
     { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={r.head.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
     { key: "account", header: t("audit.col.account"), priority: "primary", cell: (r) => <span className="font-medium text-fg"><AccountLabel account={r.head.account} /></span> },
@@ -268,7 +268,7 @@ function TargetText({ value }: { value: string }) {
 }
 
 /** 表格下面：还有下一页就给“加载更多”，读失败给提示（已读到的页保留，再点重试），到头了说一声 */
-function MoreFooter<T>({ records }: { records: PagedResource<T> }) {
+function MoreFooter<T>({ records }: { records: PagedDomainResult<T> }) {
   const { t } = useI18n();
   return (
     <div className="mt-3 flex items-center justify-center gap-3 text-xs text-fg-tertiary">
@@ -284,10 +284,10 @@ function MoreFooter<T>({ records }: { records: PagedResource<T> }) {
   );
 }
 
-function ChainStatus({ chain, onVerify }: { chain: LiveResource<ChainCheck>; onVerify: () => void }) {
+function ChainStatus({ chain, onVerify }: { chain: DomainQueryResult<ChainCheck>; onVerify: () => void }) {
   const { t } = useI18n();
-  if (chain.status === "loading") return <Skeleton className="h-8 w-72" label={t("audit.chain.verifying")} />;
-  if (chain.status === "error")
+  if (chain.isPending) return <Skeleton className="h-8 w-72" label={t("audit.chain.verifying")} />;
+  if (chain.isError || !chain.data)
     return (
       <Button size="sm" variant="ghost" onClick={onVerify}>
         {t("audit.chain.verify")}
@@ -302,7 +302,7 @@ function ChainStatus({ chain, onVerify }: { chain: LiveResource<ChainCheck>; onV
       <span className="font-mono text-xs text-fg-tertiary">
         {t("audit.chain.head")} <HashText value={c.head} size={10} />
       </span>
-      <button type="button" onClick={onVerify} disabled={chain.refreshing} className="rounded-sm px-1.5 py-0.5 text-xs text-accent-fg hover:bg-hover disabled:opacity-50">
+      <button type="button" onClick={onVerify} disabled={chain.isFetching} className="rounded-sm px-1.5 py-0.5 text-xs text-accent-fg hover:bg-hover disabled:opacity-50">
         {t("audit.chain.verify")}
       </button>
     </div>

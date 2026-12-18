@@ -14,14 +14,13 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { InlineError } from "../../components/composite/InlineError";
 import { Time } from "../../components/composite/Time";
-import { dataOf, useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink } from "../../routing";
 import type { ComposeVersionInfo } from "../../contract/contract";
-import { useRuntimesSource } from "../runtimes/runtimes-source-context";
 import { lineDiff, type DiffLine } from "./model";
 import { useServiceDetail } from "./service-detail-context";
-import { useServicesSource } from "./services-source-context";
 import { useBytes } from "./use-labels";
 
 /** 正在编辑的一份：哪个文件、基于哪个版本（0 = 还没有记录过）、改成什么 */
@@ -43,20 +42,20 @@ export function ComposeFiles() {
   const { t } = useI18n();
   const { detail } = useServiceDetail();
   const s = detail.info;
-  const source = useServicesSource();
-  const history = useResource((signal) => source.composeHistory(s.name, signal), [source, s.name]);
+  const { services: source } = useSources();
+  const history = useHostQuery(["services", "detail", s.name, "compose", "history"], (signal) => source.composeHistory(s.name, signal));
   const files = s.compose?.configFiles ?? [];
   const [path, setPath] = useState<string>(files[0] ?? "");
   return (
     <ScrollRegion label={t("services.tab.compose.files")} restorationId="services.tab">
       <div className="flex flex-col gap-3 p-4 narrow:gap-4 narrow:p-6">
         <FilesHeader files={files} path={path} onPick={setPath} onImported={history.reload} />
-        {history.status === "loading" ? (
+        {history.isPending ? (
           <Skeleton className="h-72 w-full" />
-        ) : history.status === "error" && !dataOf(history) ? (
+        ) : history.isError && history.data === undefined ? (
           <ErrorCallout error={history.error} onRetry={history.reload} />
         ) : (
-          <FileWorkspace key={path} path={path} versions={(dataOf(history) ?? []).filter((v) => v.path === path)} onSaved={history.reload} />
+          <FileWorkspace key={path} path={path} versions={(history.data ?? []).filter((v) => v.path === path)} onSaved={history.reload} />
         )}
       </div>
     </ScrollRegion>
@@ -67,7 +66,7 @@ function FilesHeader({ files, path, onPick, onImported }: { files: readonly stri
   const { t } = useI18n();
   const { detail } = useServiceDetail();
   const s = detail.info;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const toast = useToast();
   const importNow = async () => {
     try {
@@ -173,16 +172,22 @@ function Viewer({ path, version, previous, isLatest, empty, onEdit }: { path: st
   const { t } = i18n;
   const { detail } = useServiceDetail();
   const s = detail.info;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const bytes = useBytes();
   const [diff, setDiff] = useState(false);
   const read = useAvailability("service.compose.show", s.name);
   const canRead = read.state === "available";
-  const text = useResource((signal) => (canRead && version ? source.composeShow(s.name, version, signal) : Promise.resolve(null)), [source, s.name, version, canRead]);
-  const before = useResource((signal) => (canRead && diff && previous ? source.composeShow(s.name, previous, signal) : Promise.resolve(null)), [source, s.name, previous, diff, canRead]);
-  const machine = useResource((signal) => (canRead ? source.composeFiles(s.name, signal) : Promise.resolve(null)), [source, s.name, canRead]);
-  const current = dataOf(text);
-  const onMachine = dataOf(machine)?.files.find((f) => f.path === path) ?? null;
+  const text = useHostQuery(["services", "detail", s.name, "compose", "version", version], (signal) => source.composeShow(s.name, version, signal), {
+    enabled: canRead && version > 0,
+  });
+  const before = useHostQuery(["services", "detail", s.name, "compose", "version", previous], (signal) => source.composeShow(s.name, previous, signal), {
+    enabled: canRead && diff && previous > 0,
+  });
+  const machine = useHostQuery(["services", "detail", s.name, "compose", "files"], (signal) => source.composeFiles(s.name, signal), {
+    enabled: canRead,
+  });
+  const current = text.data;
+  const onMachine = machine.data?.files.find((f) => f.path === path) ?? null;
   const drifted = Boolean(current && isLatest && onMachine && onMachine.sha256 !== current.sha256);
   const lock = useEditLock();
   const startText = empty ? (onMachine?.text ?? "") : (current?.text ?? "");
@@ -217,9 +222,9 @@ function Viewer({ path, version, previous, isLatest, empty, onEdit }: { path: st
       {!version ? (
         onMachine ? <CodeView text={onMachine.text} /> : <Skeleton className="h-64 w-full" />
       ) : !current ? (
-        text.status === "error" ? <ErrorCallout error={text.error} onRetry={text.reload} /> : <Skeleton className="h-64 w-full" />
+        text.isError ? <ErrorCallout error={text.error} onRetry={text.reload} /> : <Skeleton className="h-64 w-full" />
       ) : diff && previous ? (
-        dataOf(before) ? <DiffView lines={lineDiff(dataOf(before)?.text ?? "", current.text)} /> : <Skeleton className="h-64 w-full" />
+        before.data ? <DiffView lines={lineDiff(before.data.text ?? "", current.text)} /> : <Skeleton className="h-64 w-full" />
       ) : (
         <CodeView text={current.text} />
       )}
@@ -231,10 +236,10 @@ function Viewer({ path, version, previous, isLatest, empty, onEdit }: { path: st
 function useEditLock(): string | undefined {
   const { t } = useI18n();
   const { detail } = useServiceDetail();
-  const runtimes = useRuntimesSource();
-  const probe = useResource((signal) => runtimes.list(signal), [runtimes]);
+  const { runtimes } = useSources();
+  const probe = useHostQuery(["runtimes", "list"], (signal) => runtimes.list(signal));
   if (detail.info.origin === "registered") return t("services.compose.registered");
-  if (dataOf(probe)?.docker?.flavor === "podman") return t("services.compose.podman");
+  if (probe.data?.docker?.flavor === "podman") return t("services.compose.podman");
   return undefined;
 }
 
@@ -259,12 +264,14 @@ function Editor({ path, draft, latest, onChange, onDone, onReload }: { path: str
   const { t } = useI18n();
   const { detail } = useServiceDetail();
   const s = detail.info;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const toast = useToast();
   const [error, setError] = useState<unknown>(null);
   const latestVersion = latest?.version ?? 0;
-  const base = useResource((signal) => (draft.base ? source.composeShow(s.name, draft.base, signal) : Promise.resolve(null)), [source, s.name, draft.base]);
-  const baseText = dataOf(base)?.text;
+  const base = useHostQuery(["services", "detail", s.name, "compose", "version", draft.base], (signal) => source.composeShow(s.name, draft.base, signal), {
+    enabled: draft.base > 0,
+  });
+  const baseText = base.data?.text;
   const moved = latestVersion !== draft.base;
   const same = baseText !== undefined && baseText === draft.text;
   const lines = draft.text.split("\n").length;
@@ -332,7 +339,7 @@ function Editor({ path, draft, latest, onChange, onDone, onReload }: { path: str
 function LatestReset({ version, onText }: { version: number; onText: (text: string) => void }) {
   const { t } = useI18n();
   const { detail } = useServiceDetail();
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const [busy, setBusy] = useState(false);
   return (
     <Button

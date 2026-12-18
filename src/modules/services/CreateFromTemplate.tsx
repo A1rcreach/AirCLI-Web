@@ -12,24 +12,24 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { InlineError } from "../../components/composite/InlineError";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { dataOf, useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNavigation } from "../../routing";
-import type { ServiceTemplate } from "../../contract/contract";
-import { serviceNameProblem, templateSpec, validPort, type TemplateEdit } from "./model";
 import { PlacementFields } from "./PlacementFields";
 import { useServiceRoots } from "../monitoring/use-service-roots";
 import { defaultHome, placementProblem } from "../monitoring/roots";
-import { useServicesSource } from "./services-source-context";
+import { serviceNameProblem, templateSpec, validPort, type TemplateEdit } from "./model";
+import type { ServiceTemplate } from "../../contract/contract";
 
 const ICON: Record<string, typeof Package> = { nginx: Globe, redis: Database, registry: PackageCheck };
 
 /** 模板卡片：一行三张，选中的高亮；说明来自后端模板（英文原样），标题与要点有文案就用 */
 export function TemplatePicker({ picked, onPick }: { picked: string | null; onPick: (t: ServiceTemplate) => void }) {
   const { t, tOr } = useI18n();
-  const source = useServicesSource();
-  const templates = useResource((signal) => source.templates(signal), [source]);
-  const list = dataOf(templates);
-  if (!list) return templates.status === "error" ? <ErrorCallout error={templates.error} onRetry={templates.reload} /> : <Skeleton className="h-28 w-full" />;
+  const { services: source } = useSources();
+  const templates = useHostQuery(["services", "templates"], (signal) => source.templates(signal));
+  const list = templates.data;
+  if (!list) return templates.isError ? <ErrorCallout error={templates.error} onRetry={templates.reload} /> : <Skeleton className="h-28 w-full" />;
   return (
     <div role="radiogroup" aria-label={t("services.template.pick")} className="grid grid-cols-1 gap-2 compact:grid-cols-3">
       {list.map((tpl) => {
@@ -67,16 +67,16 @@ export function TemplatePicker({ picked, onPick }: { picked: string | null; onPi
  */
 export function TemplateCreate({ modes, onClose }: { modes: ReactNode; onClose: () => void }) {
   const { t } = useI18n();
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const toast = useToast();
   const list = useContext(ListDetailContext);
   const { navigate } = useNavigation();
-  const services = useResource((signal) => source.list(signal), [source]);
+  const services = useHostQuery(["services", "list"], (signal) => source.list(signal));
   const [template, setTemplate] = useState<ServiceTemplate | null>(null);
   const [edit, setEdit] = useState<TemplateEdit | null>(null);
   const [error, setError] = useState<unknown>(null);
   const dk = template?.spec.runtime.docker;
-  const nameProblem = edit?.name ? (serviceNameProblem(edit.name) ?? (dataOf(services)?.some((s) => s.name === edit.name) ? "taken" : null)) : null;
+  const nameProblem = edit?.name ? (serviceNameProblem(edit.name) ?? (services.data?.some((s) => s.name === edit.name) ? "taken" : null)) : null;
   const roots = useServiceRoots();
   // 模板不指定 home 时跟着后端的默认根
   const home = edit ? edit.home || defaultHome(roots) : "";

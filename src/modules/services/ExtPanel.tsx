@@ -6,12 +6,12 @@ import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { usePoll, useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { panelOf, panelRead, servicePanels, type PanelKind } from "./ext";
 import { PANEL_POLL_MS } from "./model";
 import type { PanelCell, PanelData } from "./panels";
 import { useServiceDetail } from "./service-detail-context";
-import { useServicesSource } from "./services-source-context";
 import { TerminalPanel } from "./TerminalPanel";
 
 /**
@@ -54,9 +54,10 @@ export function ExtPanel({ panel }: { panel: string }) {
 function PanelBody({ name, panel, kind, title }: { name: string; panel: string; kind: PanelKind; title: string }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useServicesSource();
-  const data = useResource((signal) => source.panel(name, panel, signal), [source, name, panel]);
-  usePoll(kind === "logs" ? () => undefined : data.reload, PANEL_POLL_MS);
+  const { services: source } = useSources();
+  const data = useHostQuery(["services", "detail", name, "panel", panel], (signal) => source.panel(name, panel, signal), {
+    refetchInterval: kind === "logs" ? false : PANEL_POLL_MS,
+  });
   return (
     <section aria-label={title} className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">

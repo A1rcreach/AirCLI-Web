@@ -15,7 +15,7 @@ import { useListDetail } from "../../components/composite/list-detail";
 import { AppLink, useNavigation } from "../../routing";
 import { useAuditData } from "./audit-data";
 import { EntryLabel } from "../../components/composite/EntryLabel";
-import type { PagedResource } from "../../primitive/async";
+import type { PagedDomainResult } from "../../api";
 import { AccountLabel, ResultBadge } from "./labels";
 import { auditKey, chainLinks, execResult, pairRequests, requestResult, savedRequestBody, formatProjection } from "./model";
 import type { AuditSearch } from "./search";
@@ -36,15 +36,15 @@ export function AuditDetail({ layer, seq, search }: { layer: "authz" | "exec"; s
   return (
     <InspectorContent title={title} onClose={close}>
       {layer === "exec" && data.exec ? (
-        <ResourceView resource={data.exec}>{(rows) => <Entry layer="exec" seq={seq} rows={rows} paged={data.exec as PagedResource<ExecRecord>} search={search} />}</ResourceView>
+        <ResourceView resource={data.exec}>{(rows) => <Entry layer="exec" seq={seq} rows={rows} paged={data.exec as PagedDomainResult<ExecRecord>} search={search} />}</ResourceView>
       ) : layer === "authz" && data.authz ? (
-        <ResourceView resource={data.authz}>{(rows) => <Entry layer="authz" seq={seq} rows={rows} paged={data.authz as PagedResource<DecisionRecord>} search={search} />}</ResourceView>
+        <ResourceView resource={data.authz}>{(rows) => <Entry layer="authz" seq={seq} rows={rows} paged={data.authz as PagedDomainResult<DecisionRecord>} search={search} />}</ResourceView>
       ) : null}
     </InspectorContent>
   );
 }
 
-type Paging = Pick<PagedResource<unknown>, "hasMore" | "loadingMore" | "moreError" | "loadMore">;
+type Paging = Pick<PagedDomainResult<unknown>, "hasMore" | "loadingMore" | "moreError" | "loadMore">;
 
 function Entry({ layer, seq, rows, paged, search }: { layer: "authz" | "exec"; seq: number; rows: readonly (DecisionRecord | ExecRecord)[]; paged: Paging; search: AuditSearch }) {
   const { t } = useI18n();

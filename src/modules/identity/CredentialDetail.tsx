@@ -2,7 +2,8 @@ import { useContext, useState } from "react";
 import { ShieldOff } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { InspectorContent } from "../../layout/InspectorContent";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
 import { ListDetailContext } from "../../components/composite/list-detail";
@@ -14,18 +15,17 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { TextField } from "../../components/base/TextField";
 import { Time } from "../../components/composite/Time";
-import { useIdentitySource } from "./identity-source-context";
 
 /** 远程 CLI 证书详情。 */
 export function CredentialDetail({ id }: { kind: string; id: string }) {
   const { t } = useI18n();
-  const source = useIdentitySource();
+  const source = useSources().identity;
   const { navigate } = useNavigation();
   const now = useNow();
   const list = useContext(ListDetailContext);
   const run = useRunAction();
   const [reason, setReason] = useState("");
-  const certs = useResource((signal) => source.remoteCerts(signal), [source]);
+  const certs = useDomainQuery(["identity", "remoteCerts"], (signal) => source.remoteCerts(signal));
 
   const close = () => void navigate({ to: "/identity/credentials" });
 

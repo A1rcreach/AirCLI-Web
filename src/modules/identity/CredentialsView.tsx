@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Award } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
 import { DataTable, type Column } from "../../components/composite/DataTable";
@@ -12,16 +13,15 @@ import { Time } from "../../components/composite/Time";
 import { Badge } from "../../components/base/Badge";
 import { Skeleton } from "../../components/base/Skeleton";
 import { IdentityScaffold } from "./IdentityScaffold";
-import { useIdentitySource } from "./identity-source-context";
 import type { RemoteCert } from "./source";
 
 /** /identity/credentials：远程 CLI 证书（cert.remote_cli.list）。 */
 export function CredentialsView({ selected, detail }: { selected?: string; detail?: ReactNode }) {
   const { t } = useI18n();
-  const source = useIdentitySource();
+  const source = useSources().identity;
   const { navigate } = useNavigation();
   const now = useNow();
-  const certs = useResource((signal) => source.remoteCerts(signal), [source]);
+  const certs = useDomainQuery(["identity", "remoteCerts"], (signal) => source.remoteCerts(signal));
 
   const columns: Column<RemoteCert>[] = [
     { key: "name", header: t("identity.remote.name"), cell: (r) => <span className="font-mono font-medium">{r.name}</span> },

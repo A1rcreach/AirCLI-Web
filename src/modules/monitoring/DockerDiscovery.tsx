@@ -9,11 +9,11 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
 import { describeCause, useAvailability } from "../../access";
-import { useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink } from "../../routing";
 import { useResolvedSetting, useSetSetting } from "../../settings";
-import { useMonitorSource } from "./monitor-source-context";
 import { adoptRefOf, sortPending } from "./model";
 import { DISCOVERY_MODES, type DiscoveryMode, type DiscoveryRun, type PendingObject } from "./source";
 import { useRuleLabel } from "./labels";
@@ -27,12 +27,12 @@ const OUTCOMES = ["pending", "skipped", "registered", "ignored"];
  * 也可以让发现忽略它（compose/<项目> 或 container/<名字>）。
  */
 export function DockerDiscovery() {
-  const source = useMonitorSource();
-  const pending = useResource((signal) => source.pending(signal), [source]);
+  const source = useSources().monitor;
+  const pending = useHostQuery(["monitoring", "pending"], (signal) => source.pending(signal));
   const [last, setLast] = useState<DiscoveryRun | null>(null);
   return (
     <div className="flex flex-col gap-4">
-      <ModeCard pendingMode={pending.status === "ready" ? pending.data.mode : ""} ready={pending.status === "ready" ? pending.data.ready : null} lastRun={pending.status === "ready" ? pending.data.lastRun : 0} last={last} onRan={(r) => {
+      <ModeCard pendingMode={pending.data?.mode ?? ""} ready={pending.data?.ready ?? null} lastRun={pending.data?.lastRun ?? 0} last={last} onRan={(r) => {
         setLast(r);
         pending.reload();
       }} />
@@ -47,7 +47,7 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
   const i18n = useI18n();
   const { t, format } = i18n;
   const now = useNow();
-  const source = useMonitorSource();
+  const source = useSources().monitor;
   const run = useRunAction();
   const setSetting = useSetSetting();
   const resolved = useResolvedSetting("discovery.docker.mode");
@@ -119,7 +119,7 @@ function PendingTable({ rows, onChanged }: { rows: readonly PendingObject[]; onC
   const { t, format } = useI18n();
   const now = useNow();
   const rule = useRuleLabel();
-  const source = useMonitorSource();
+  const source = useSources().monitor;
   const run = useRunAction();
   const ignore = async (o: PendingObject) => {
     const un = o.outcome === "ignored";

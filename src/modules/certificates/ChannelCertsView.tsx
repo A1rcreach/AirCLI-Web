@@ -11,11 +11,11 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink } from "../../routing";
-import { useCertSource } from "./cert-source-context";
 import { currentChannelCert, channelCertState, pemBlocks, pemFingerprint, type ChannelCertState } from "./model";
 import { RevokeChannelCertDialog } from "./RevokeChannelCertDialog";
 import type { ChannelCert } from "./source";
@@ -43,9 +43,9 @@ export function ChannelCertsView() {
 function ChannelCertsBody() {
   const i18n = useI18n();
   const { t, format } = i18n;
-  const source = useCertSource();
+  const source = useSources().certs;
   const now = useNow();
-  const certs = useResource((signal) => source.listChannelCerts(signal), [source]);
+  const certs = useDomainQuery(["certs", "channel"], (signal) => source.listChannelCerts(signal));
   const [revoking, setRevoking] = useState<ChannelCert | null>(null);
   const revoke = useAvailability("cert.channel.revoke");
   const revokeReason = revoke.state === "unavailable" ? describeCause(revoke.cause, i18n) : undefined;
@@ -134,7 +134,7 @@ function CaCard({ current }: { current: ChannelCert | undefined }) {
   const i18n = useI18n();
   const { t } = i18n;
   const ca = current ? pemBlocks(current.certificate)[1] : undefined;
-  const fp = useResource((): Promise<string | null> => (ca ? pemFingerprint(ca) : Promise.resolve(null)), [ca]);
+  const fp = useDomainQuery(["certs", "ca-fp", ca ?? ""], () => (ca ? pemFingerprint(ca) : Promise.resolve(null)));
   const [copied, setCopied] = useState(false);
   const title = t("cert.ca.title");
   return (
@@ -154,7 +154,7 @@ function CaCard({ current }: { current: ChannelCert | undefined }) {
       {ca ? (
         <Fields
           items={[
-            [t("cert.fingerprint"), fp.status === "ready" && fp.data ? fp.data.replace(/(..)(?=.)/g, "$1:") : fp.status === "loading" ? "…" : t("cert.ca.unreadable"), { mono: true }],
+            [t("cert.fingerprint"), fp.data ? fp.data.replace(/(..)(?=.)/g, "$1:") : fp.isPending ? "…" : t("cert.ca.unreadable"), { mono: true }],
             [t("cert.ca.issued"), current ? t("cert.ca.issuedValue", { n: current.generation }) : ""],
           ]}
         />

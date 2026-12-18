@@ -17,7 +17,8 @@ import { HashText } from "../../components/composite/HashText";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { useRunAction } from "../../components/composite/run-action";
-import { dataOf, useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
 import { useNavigation } from "../../routing";
 import { NewServiceButton } from "./CreateService";
@@ -27,7 +28,6 @@ import { PlacementFields } from "./PlacementFields";
 import { useServiceRoots } from "../monitoring/use-service-roots";
 import { defaultHome, placementProblem } from "../monitoring/roots";
 import { ADOPT_STEPS, ADOPT_INTENTS, adoptTargets, candidateBlock, candidateMatches, isAutoObserved, placementText, candidateObject, commandLine, refName, serviceNameProblem, suggestedName, suggestedProcessName, type AdoptSearch, type AdoptStep } from "./model";
-import { useServicesSource } from "./services-source-context";
 
 /**
  * 收养向导（对话框，头和底部按钮固定、中间滚动）：选对象（systemd unit、Docker 容器或 compose 项目、工作负载、进程）→ 选目标服务（unit）或命名服务（其余）→ 预览 → 确认。
@@ -58,22 +58,22 @@ export function AdoptWizard({ search }: { search: AdoptSearch }) {
 function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => void }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const { navigate } = useNavigation();
   const run = useRunAction();
   const list = useContext(ListDetailContext);
-  const candidates = useResource((signal) => source.candidates(signal), [source]);
-  const services = useResource((signal) => source.list(signal), [source]);
+  const candidates = useHostQuery(["services", "candidates"], (signal) => source.candidates(signal));
+  const services = useHostQuery(["services", "list"], (signal) => source.list(signal));
   const [preview, setPreview] = useState<{ key: string; result: AdoptResult } | null>(null);
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const step = search.step ?? "object";
   const go = (patch: AdoptSearch, replace = false) => void navigate({ to: "/services/adopt", search: { ...search, ...patch }, replace });
 
-  const all = dataOf(services) ?? [];
+  const all = services.data ?? [];
   const roots = useServiceRoots();
   const claimedUnit = (service: string) => t("services.adopt.claimedUnit", { name: service });
-  const candidate = (dataOf(candidates)?.candidates ?? []).find((c) => candidateMatches(c, search.source, search.ref) && !candidateBlock(c, claimedUnit));
+  const candidate = (candidates.data?.candidates ?? []).find((c) => candidateMatches(c, search.source, search.ref) && !candidateBlock(c, claimedUnit));
   const sourceKind = candidate?.source;
   const container = sourceKind === "container";
   const compose = sourceKind === "compose";
@@ -87,7 +87,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   const unitTarget = sourceKind === "unit" ? adoptTargets(all).find((s) => s.name === search.target) : undefined;
   // 已被认领的对象只能用认领它的服务名（接管或换绑）：名字锁定
   const claimer = candidate?.service ? all.find((s) => s.name === candidate.service) : undefined;
-  const name = claimer ? claimer.name : named ? (search.target ?? (!dataOf(services) ? "" : candidate && (container || compose) ? suggestedName(candidate.ref, all) : proc ? suggestedProcessName(proc) : "")) : (unitTarget?.name ?? "");
+  const name = claimer ? claimer.name : named ? (search.target ?? (!services.data ? "" : candidate && (container || compose) ? suggestedName(candidate.ref, all) : proc ? suggestedProcessName(proc) : "")) : (unitTarget?.name ?? "");
   const reusable = claimer
     ? claimer
     : container
@@ -176,19 +176,19 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
       <Stepper step={step} />
       <div className="mt-5">
         {step === "object" ? (
-          <ObjectStep candidates={dataOf(candidates)?.candidates} error={candidates.status === "error" ? candidates.error : null} retry={candidates.reload} search={search} onPick={(c) => go({ source: c.source, ref: candidateObject(c), target: undefined, home: undefined, group: undefined, env: undefined }, true)} />
+          <ObjectStep candidates={candidates.data?.candidates} error={candidates.isError ? candidates.error : null} retry={candidates.reload} search={search} onPick={(c) => go({ source: c.source, ref: candidateObject(c), target: undefined, home: undefined, group: undefined, env: undefined }, true)} />
         ) : step === "service" && container ? (
-          <NamingStep intro={t("services.adopt.containerHint", { container: object })} loaded={Boolean(dataOf(services))} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v }, true)} error={previewError}>
+          <NamingStep intro={t("services.adopt.containerHint", { container: object })} loaded={Boolean(services.data)} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v }, true)} error={previewError}>
             {takeover ?? (reusable ? <Note>{t("services.adopt.rebind", { name: reusable.name, container: object })}</Note> : null)}
             <p className="text-xs text-fg-tertiary">{t("services.adopt.containerNote")}</p>
           </NamingStep>
         ) : step === "service" && compose ? (
-          <NamingStep intro={t("services.adopt.composeHint", { project: object })} loaded={Boolean(dataOf(services))} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v }, true)} error={previewError}>
+          <NamingStep intro={t("services.adopt.composeHint", { project: object })} loaded={Boolean(services.data)} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v }, true)} error={previewError}>
             {takeover ?? (reusable ? <Note>{t("services.adopt.rebindCompose", { name: reusable.name, project: object })}</Note> : null)}
             <p className="text-xs text-fg-tertiary">{t("services.adopt.composeNote")}</p>
           </NamingStep>
         ) : step === "service" && processSource && proc ? (
-          <NamingStep intro={t("services.adopt.processHint", { pid: object })} loaded={Boolean(dataOf(services))} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v, env: undefined }, true)} error={previewError}>
+          <NamingStep intro={t("services.adopt.processHint", { pid: object })} loaded={Boolean(services.data)} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v, env: undefined }, true)} error={previewError}>
             {reusable ? (
               <Note>{t("services.adopt.processExisting", { name: reusable.name })}</Note>
             ) : (
@@ -200,7 +200,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
             <p className="text-xs text-fg-tertiary">{t("services.adopt.processNote", { cwd: proc.cwd })}</p>
           </NamingStep>
         ) : step === "service" ? (
-          <ServiceStep services={dataOf(services)} unit={object} selected={search.target} onPick={(s) => go({ target: s.name }, true)} error={previewError} />
+          <ServiceStep services={services.data} unit={object} selected={search.target} onPick={(s) => go({ target: s.name }, true)} error={previewError} />
         ) : current && request ? (
           <PreviewStep request={request} result={current} />
         ) : (

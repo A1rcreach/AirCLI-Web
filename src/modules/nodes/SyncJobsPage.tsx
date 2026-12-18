@@ -10,24 +10,24 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { NodesScaffold } from "./NodesScaffold";
 import { JobPhaseBadge } from "./labels";
 import { jobReallySucceeded } from "./model";
-import { useNodesSource } from "./nodes-source-context";
 import type { SyncJob } from "./source";
 
 /** /nodes/sync：同步任务列表与创建。 */
 export function SyncJobsPage() {
   const { t, format } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const now = useNow();
   const run = useRunAction();
   const { navigate } = useNavigation();
-  const jobs = useResource((signal) => source.listSync(signal), [source]);
-  const nodes = useResource((signal) => source.list(signal), [source]);
+  const jobs = useDomainQuery(["nodes", "sync"], (signal) => source.listSync(signal));
+  const nodes = useDomainQuery(["nodes", "list"], (signal) => source.list(signal));
   const [open, setOpen] = useState(false);
   const [sourceId, setSourceId] = useState("");
   const [targets, setTargets] = useState("");

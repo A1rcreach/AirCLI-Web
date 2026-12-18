@@ -9,10 +9,10 @@ import { HashText } from "../../components/composite/HashText";
 import { useListDetail } from "../../components/composite/list-detail";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink, useNavigation } from "../../routing";
-import { useGatewaySource } from "./gateway-source-context";
 import { SiteDialog } from "./SiteDialog";
 import type { SiteSearch } from "./model";
 
@@ -20,12 +20,12 @@ import type { SiteSearch } from "./model";
 export function SiteDetail({ name, search }: { name: string; search: SiteSearch }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useGatewaySource();
+  const source = useSources().gateway;
   const page = useListDetail(name);
   const run = useRunAction();
   const { navigate } = useNavigation();
-  const sites = useResource((signal) => source.sites(signal), [source]);
-  const status = useResource((signal) => source.status(signal), [source]);
+  const sites = useDomainQuery(["sites", "list"], (signal) => source.sites(signal));
+  const status = useDomainQuery(["sites", "status"], (signal) => source.status(signal));
   const [editing, setEditing] = useState(false);
   const edit = useAvailability("gateway.site.set");
   const editReason = edit.state === "unavailable" ? describeCause(edit.cause, i18n) : undefined;
@@ -42,7 +42,7 @@ export function SiteDetail({ name, search }: { name: string; search: SiteSearch 
         {(all) => {
           const site = all.find((s) => s.name === name);
           if (!site) return <p className="text-sm text-fg-tertiary">{t("sites.missing", { name })}</p>;
-          const current = status.status === "loading" ? undefined : status.data;
+          const current = status.data;
           const placed = current?.certs.find((c) => c.name === site.cert);
           return (
             <>

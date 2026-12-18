@@ -11,8 +11,8 @@ import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useRunAction } from "../../components/composite/run-action";
-import { useResource } from "../../primitive/async";
-import { useMonitorSource } from "./monitor-source-context";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { MAX_ROOTS, ROOT_MODES, ROOT_PATTERNS, draftOf, installRoot, newRootDraft, rootOfDraft, rootProblem, type RootDraft, type ServiceRoot } from "./roots";
 
 /** 编辑中的一行：草稿、它是不是内建根、是不是默认根 */
@@ -32,14 +32,14 @@ const rowsOf = (roots: readonly ServiceRoot[]): Row[] => roots.map((r, i) => ({ 
  * 整体保存一次（替换全部），保存前即时校验（以服务端为准）；下次扫描按新的根归属。
  */
 export function RootsView({ onSaved }: { onSaved: () => void }) {
-  const source = useMonitorSource();
-  const roots = useResource((signal) => source.roots(signal), [source]);
+  const source = useSources().monitor;
+  const roots = useHostQuery(["monitoring", "roots"], (signal) => source.roots(signal));
   return <ResourceView resource={roots}>{(data) => <RootsEditor key={JSON.stringify(data)} roots={data} onSaved={() => (roots.reload(), onSaved())} />}</ResourceView>;
 }
 
 function RootsEditor({ roots, onSaved }: { roots: readonly ServiceRoot[]; onSaved: () => void }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const source = useSources().monitor;
   const run = useRunAction();
   const [rows, setRows] = useState<Row[]>(() => rowsOf(roots));
   const [nextId, setNextId] = useState(roots.length);

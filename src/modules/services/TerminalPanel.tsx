@@ -12,7 +12,7 @@ import { TerminalView } from "../../components/composite/TerminalView";
 import { createScreen, resizeScreen, writeScreen, type TermScreen } from "../../primitive/terminal";
 import { panelRead, type ServicePanel } from "./ext";
 import type { Service, TerminalEnd, TerminalSession } from "./source";
-import { useServicesSource } from "./services-source-context";
+import { useSources } from "../../app/sources-context";
 
 /** 可选的命令：镜像里常见的几个 shell */
 const SHELLS = ["/bin/sh", "/bin/bash", "/bin/ash"] as const;
@@ -31,7 +31,7 @@ type TermState = { kind: "idle" } | { kind: "connecting" } | { kind: "live"; con
 export function TerminalPanel({ service: s, panel }: { service: Service; panel: ServicePanel }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const read = panelRead(s, panel.id);
   const [shell, setShell] = useState<string>(SHELLS[0]);
   const [user, setUser] = useState("");

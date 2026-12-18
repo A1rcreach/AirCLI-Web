@@ -4,13 +4,13 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
-import { useNodesSource } from "./nodes-source-context";
+import { useSources } from "../../app/sources-context";
 import type { NodeRecord } from "./source";
 
 /** 改名与标签的对话框：两项各自保存（各自一次授权判定与审计），保存后通知详情页重读。 */
 export function NodeEditDialog({ node, open, onOpenChange, onSaved }: { node: NodeRecord; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
   const { t } = useI18n();
-  const source = useNodesSource();
+  const source = useSources().nodes;
   const run = useRunAction();
   const [name, setName] = useState(node.name);
   const [labelsText, setLabelsText] = useState(() => labelLines(node.labels));

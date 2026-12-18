@@ -1,6 +1,6 @@
 import type { ControlTransport } from "../../control";
 import type { AuditAuthzListResult, AuditExecListResult, AuditRecord, AuditVerifyResult, DecisionRecord as WireDecision } from "../../contract/contract";
-import type { Page } from "../../primitive/async";
+import type { Page } from "../../api";
 
 /** 授权审计的一条记录（控制服务的决定链）：intent 是谁在哪个入口要做什么、裁决和依据；result 是随后的结果。 */
 export interface DecisionRecord {

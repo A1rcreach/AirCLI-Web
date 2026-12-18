@@ -8,9 +8,8 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
-import { useResource } from "../../primitive/async";
-import { useCertSource } from "../certificates/cert-source-context";
-import { useGatewaySource } from "./gateway-source-context";
+import { useDomainQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { draftIssue, draftOf, parseHosts, siteOf, type DraftIssue, type SiteDraft } from "./model";
 import type { GatewaySite } from "./source";
 
@@ -28,16 +27,15 @@ const ISSUE_KEY: Record<DraftIssue, MessageKey> = {
 /** 新建（site 为空）或整体替换一个站点。站点只写 ctl.db，要“应用到网关”才生效；父组件挂载它就是打开。 */
 export function SiteDialog({ site, onClose, onDone }: { site?: GatewaySite; onClose: () => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
-  const source = useGatewaySource();
-  const certSource = useCertSource();
+  const { gateway: source, certs: certSource } = useSources();
   const run = useRunAction();
-  const certs = useResource((signal) => certSource.list(signal), [certSource]);
+  const certs = useDomainQuery(["certs", "list"], (signal) => certSource.list(signal));
   const [draft, setDraft] = useState<SiteDraft>(() => draftOf(site));
   const editing = site !== undefined;
   const issue = draftIssue(draft);
   const hosts = parseHosts(draft.hosts);
   const patchRoute = (i: number, patch: Partial<SiteDraft["routes"][number]>) => setDraft((d) => ({ ...d, routes: d.routes.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
-  const known = certs.status === "loading" ? [] : (certs.data ?? []);
+  const known = certs.data ?? [];
   const names = new Set(known.map((c) => c.name));
   if (draft.cert) names.add(draft.cert);
   const issueText = issue ? t(ISSUE_KEY[issue.issue], { value: issue.value ?? "" }) : "";

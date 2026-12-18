@@ -4,13 +4,13 @@ import { ArrowLeft, ShieldAlert, Unplug } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../layout/viewport";
-import { useNodeScope } from "../../node-scope";
 import { Badge } from "../../components/base/Badge";
 import { Skeleton } from "../../components/base/Skeleton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
-import { dataOf, useResource, usePoll } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { AppLink, useCurrentRoute } from "../../routing";
 import { AutoBadge, PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 import { useOriginLabel } from "./use-labels";
@@ -22,9 +22,7 @@ import { ServiceActions } from "./ServiceActions";
 import { servicePanels } from "./ext";
 import { ServiceDetailContext } from "./service-detail-context";
 import type { Service } from "./source";
-import { useServicesSource } from "./services-source-context";
 import { useStatsStream } from "./use-streams";
-import { useServiceEvents } from "./use-service-events";
 
 /**
  * /services/$name：详情外框。头部（名字、相位与原因、运行时、来源、操作按钮）与标签页固定，标签页内容各自滚动。
@@ -32,13 +30,10 @@ import { useServiceEvents } from "./use-service-events";
  */
 export function ServiceDetail({ name, search, children }: { name: string; search: ServiceSearch; children: ReactNode }) {
   const { t } = useI18n();
-  const source = useServicesSource();
-  const { nodeId } = useNodeScope();
+  const { services: source } = useSources();
   const list = useContext(ListDetailContext);
-  const detail = useResource((signal) => source.show(name, signal), [source, name, nodeId]);
-  usePoll(detail.reload, LIST_POLL_MS);
-  useServiceEvents(detail.reload, name);
-  const data = dataOf(detail);
+  const detail = useHostQuery(["services", "detail", name], (signal) => source.show(name, signal), { refetchInterval: LIST_POLL_MS });
+  const data = detail.data;
   const info = data?.info;
   const statsSupport = info ? readSupport(info, "stats", t("services.noCaps")) : { ok: false, reason: "" };
   const stats = useStatsStream(source, name, statsSupport.ok);
@@ -46,7 +41,7 @@ export function ServiceDetail({ name, search, children }: { name: string; search
     detail.reload();
     list?.reload();
   };
-  if (detail.status === "loading") {
+  if (detail.isPending) {
     return (
       <div className="flex flex-col gap-3 p-6" role="status" aria-label={t("common.loading")}>
         <Skeleton className="h-8 w-60" />
@@ -59,7 +54,7 @@ export function ServiceDetail({ name, search, children }: { name: string; search
     return (
       <div className="p-6">
         <BackLink search={search} />
-        <ErrorCallout error={detail.status === "error" ? detail.error : null} onRetry={detail.reload} />
+        <ErrorCallout error={detail.isError ? detail.error : null} onRetry={detail.reload} />
       </div>
     );
   }

@@ -13,7 +13,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { useToast } from "../../components/base/toast-context";
 import { ControlError } from "../../control";
-import { useServicesSource } from "./services-source-context";
+import { useSources } from "../../app/sources-context";
 import { useServiceDetail } from "./service-detail-context";
 import { toWireMonitor, type ServiceDetail } from "./source";
 import { ALERT_OPS, alertsProblem, collectProblem, ruleText, sameAlerts, sameCollect, type AlertRule, type MonitorCatalog } from "../monitoring/series";
@@ -76,7 +76,7 @@ function sameMonitor(a: MonitorDraft, b: MonitorDraft): boolean {
 export function MonitorConfigPanel() {
   const { t } = useI18n();
   const { detail, reload } = useServiceDetail();
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const toast = useToast();
   const { catalog } = useMonitorCatalog();
   const [draft, setDraft] = useState<MonitorDraft>(detail.monitor);

@@ -18,7 +18,8 @@ import { TabLinks } from "../../components/composite/TabLinks";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
 import { StorageDonutChart } from "../../components/charts";
 import { useRunAction } from "../../components/composite/run-action";
-import { dataOf, useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { RuntimeChip } from "../services/labels";
 import { useBytes } from "../services/use-labels";
 import type { ExtAction } from "../services/ext";
@@ -28,7 +29,6 @@ import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { EngineConfig } from "./EngineConfig";
 import { INSTALL_DOCS, RUNTIME_KINDS, RUNTIME_STATES, reclaimRatio, runtimeExtGroups, runtimeTone, unsupportedReason } from "./model";
 import { Inventory } from "./Inventory";
-import { useRuntimesSource } from "./runtimes-source-context";
 import type { DiskUsage, RuntimeStatus } from "./source";
 
 const GROUP_ICON: Record<string, ReactNode> = {
@@ -44,9 +44,9 @@ const GROUP_ICON: Record<string, ReactNode> = {
  */
 export function RuntimesPage({ kind }: { kind: string }) {
   const { t } = useI18n();
-  const source = useRuntimesSource();
-  const probe = useResource((signal) => source.list(signal), [source]);
-  const status = dataOf(probe);
+  const { runtimes: source } = useSources();
+  const probe = useHostQuery(["runtimes", "list"], (signal) => source.list(signal));
+  const status = probe.data;
   const title = t("module.runtimes");
   return (
     <PageScaffold
@@ -67,10 +67,10 @@ export function RuntimesPage({ kind }: { kind: string }) {
           tabs={RUNTIME_KINDS.map((k) => ({ key: k, label: t(("runtimes.kind." + k) as MessageKey), to: "/runtimes/$kind" as const, params: { kind: k }, current: k === kind }))}
         />
       </div>
-      {probe.status === "loading" ? (
+      {probe.isPending ? (
         <Skeleton className="h-48 w-full" />
       ) : !status ? (
-        <ErrorCallout error={probe.status === "error" ? probe.error : null} onRetry={probe.reload} />
+        <ErrorCallout error={probe.isError ? probe.error : null} onRetry={probe.reload} />
       ) : (
         <RuntimeBody kind={kind} status={status[kind]} onChanged={probe.reload} />
       )}
@@ -116,7 +116,7 @@ function RuntimeBody({ kind, status, onChanged }: { kind: string; status: Runtim
 /** 运行时的大卡片：状态光环、版本、端点、背后的引擎；停着的给启动（按住确认），未安装的给官方文档 */
 function RuntimeHero({ kind, status, onChanged }: { kind: string; status: RuntimeStatus | undefined; onChanged: () => void }) {
   const { t } = useI18n();
-  const source = useRuntimesSource();
+  const { runtimes: source } = useSources();
   const run = useRunAction();
   const state = status?.state ?? "not_installed";
   const tone = runtimeTone(state);
@@ -200,8 +200,8 @@ function FlavorNotice({ status }: { status: RuntimeStatus }) {
 function DiskSection({ rev }: { rev: number }) {
   const { t } = useI18n();
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
-  const source = useRuntimesSource();
-  const disk = useResource((signal) => source.disk(signal), [source, rev]);
+  const { runtimes: source } = useSources();
+  const disk = useHostQuery(["runtimes", "disk", rev], (signal) => source.disk(signal));
   return (
     <section aria-label={t("panel.docker.disk")} className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">
@@ -356,7 +356,7 @@ function ExtGroupCard({ group, actions, status }: { group: string; actions: read
 function RuntimeExtAction({ action, blocked }: { action: ExtAction; blocked?: string }) {
   const i18n = useI18n();
   const { t, tOr } = i18n;
-  const source = useRuntimesSource();
+  const { runtimes: source } = useSources();
   const run = useRunAction();
   const toast = useToast();
   const a = useAvailability(action.op);

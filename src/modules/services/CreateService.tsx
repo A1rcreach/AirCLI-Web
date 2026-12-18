@@ -11,12 +11,12 @@ import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { dataOf, useResource } from "../../primitive/async";
+import { useHostQuery } from "../../api";
+import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
 import { useNavigation } from "../../routing";
 import { parseCommandLine, parsePorts, serviceNameProblem } from "./model";
 import { systemdSpec, type CreateRequest } from "./source";
-import { useServicesSource } from "./services-source-context";
 import { TemplateCreate } from "./CreateFromTemplate";
 import { PlacementFields } from "./PlacementFields";
 import { useServiceRoots } from "../monitoring/use-service-roots";
@@ -75,11 +75,11 @@ export function CreateServiceDialog() {
 function CreateForm({ modes, onClose }: { modes: ReactNode; onClose: () => void }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useServicesSource();
+  const { services: source } = useSources();
   const { navigate } = useNavigation();
   const toast = useToast();
   const list = useContext(ListDetailContext);
-  const services = useResource((signal) => source.list(signal), [source]);
+  const services = useHostQuery(["services", "list"], (signal) => source.list(signal));
   const [name, setName] = useState("");
   const roots = useServiceRoots();
   // home 为 null 时跟着后端的默认根（根列表读到之前还不知道是哪个）
@@ -91,7 +91,7 @@ function CreateForm({ modes, onClose }: { modes: ReactNode; onClose: () => void 
   const [error, setError] = useState<unknown>(null);
   const argv = parseCommandLine(command);
   const ports = parsePorts(portText);
-  const nameProblem = name ? (serviceNameProblem(name) ?? (dataOf(services)?.some((s) => s.name === name) ? "taken" : null)) : null;
+  const nameProblem = name ? (serviceNameProblem(name) ?? (services.data?.some((s) => s.name === name) ? "taken" : null)) : null;
   const commandProblem = command.trim() && !argv ? "services.create.command.unclosed" : null;
   const placeProblem = roots ? placementProblem(roots, home, place.group) : "root";
   const request: CreateRequest | null = name && !nameProblem && !placeProblem && argv && ports ? { name, home, group: place.group, description: description.trim(), argv, ports } : null;
