@@ -33,7 +33,7 @@ const ROWS: readonly Row[] = [
   ["gateway.columns", "account", "list", ["name", "domain", "upstream", "cert"], { values: ["name", "domain", "upstream", "cert"], maxItems: 4 }, "lists", 90, "", "站点表的列", "Site columns", "", ""],
   ["plugin.risk_detail", "account", "enum", "full", { values: ["summary", "full"] }, "plugins", 10, "", "低风险权限的说明", "Low-risk permission detail", "高风险权限始终完整展开。", "High-risk permissions are always shown in full."],
   ["plugin.notify_events", "account", "list", ["installed", "updated", "permission_changed", "globally_disabled"], { values: ["installed", "updated", "permission_changed", "globally_disabled"] }, "plugins", 20, "", "插件通知", "Plugin notifications", "新版本新增权限待批准的提示始终发送。", "Pending new-permission notices are always sent."],
-  ["identity.oidc.rotation_grace_seconds", "system", "int", 600, { min: 60, max: 86400 }, "security", 10, "s", "签名密钥轮换宽限期（秒）", "Key rotation grace (s)", "", ""],
+  ["sso.oidc.rotation_grace_seconds", "system", "int", 600, { min: 60, max: 86400 }, "security", 10, "s", "签名密钥轮换宽限期（秒）", "Key rotation grace (s)", "", ""],
   ["identity.login.max_failures", "system", "int", 5, { min: 3, max: 20 }, "security", 20, "s", "登录失败锁定次数", "Login failures before lock", "", ""],
   ["identity.login.lock_seconds", "system", "int", 900, { min: 60, max: 86400 }, "security", 30, "s", "锁定时长（秒）", "Lock duration (s)", "", ""],
   ["reconcile.fallback_seconds", "system", "int", 600, { min: 60, max: 86400 }, "operations", 10, "", "调和兜底间隔（秒）", "Reconcile fallback (s)", "", ""],

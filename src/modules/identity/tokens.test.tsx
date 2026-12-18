@@ -25,7 +25,7 @@ function tokensClient(): AppClient & { calls: Array<{ op: string; params: unknow
     calls,
     async call(op: string, params?: unknown) {
       calls.push({ op, params });
-      if (op === "identity.token.list") return tokens;
+      if (op === "identity.token.list") return tokens.map((item) => ({ ...item }));
       if (op === "identity.token.create") {
         const p = params as { name: string };
         return { id: "tok-2", name: p.name, token: "airctl_tok_secret_once_xyz" };
@@ -107,6 +107,7 @@ describe("作用域 API 令牌管理", () => {
     await user.click(screen.getByRole("button", { name: "确认" }));
 
     await waitFor(() => expect(client.calls).toContainEqual({ op: "identity.token.revoke", params: { id: "tok-1" } }));
+    expect(await screen.findByText("已吊销 API 令牌")).toBeInTheDocument();
     expect(await screen.findByText("已吊销")).toBeInTheDocument();
   });
 });

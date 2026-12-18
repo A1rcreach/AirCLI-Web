@@ -6,7 +6,7 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import type { AppClient } from "../../api";
 
 function ssoClient(initialAccounts = [
-  { username: "alice", display_name: "Alice", email: "alice@example.com", groups: ["ops"], disabled: false, created_at: 1_700_000_000 },
+  { username: "alice", display_name: "Alice", email: "alice@example.com", groups: ["ops"], disabled: false, created_at: 1_700_000_000, updated_at: 1_700_000_000 },
 ]): AppClient & { calls: Array<{ op: string; params: unknown }> } {
   const accounts = [...initialAccounts];
   const sessions = [
@@ -17,7 +17,7 @@ function ssoClient(initialAccounts = [
     calls,
     async call(op: string, params?: unknown) {
       calls.push({ op, params });
-      if (op === "sso.account.list") return accounts;
+      if (op === "sso.account.list") return accounts.map((a) => ({ ...a }));
       if (op === "sso.session.list") return sessions;
       if (op === "sso.session.revoke") {
         const p = params as { id_hash: string };
@@ -36,6 +36,7 @@ function ssoClient(initialAccounts = [
           groups: p.groups ?? [],
           disabled: false,
           created_at: 1_700_000_100,
+          updated_at: 1_700_000_100,
         });
         return {};
       }
@@ -127,6 +128,7 @@ describe("单点登录（SSO）模块", () => {
     await user.click(screen.getByRole("button", { name: "确认" }));
 
     await waitFor(() => expect(client.calls).toContainEqual({ op: "sso.account.delete", params: { name: "alice" } }));
+    expect(await screen.findByText("已删除业务用户")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("alice")).toBeNull());
   });
 });

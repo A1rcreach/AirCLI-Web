@@ -9,7 +9,7 @@ export const SETTING_KEYS = [
   "service.list_width", "service.logs_tail", "service.logs_timestamps", "service.logs_wrap",
   "audit.columns", "audit.default_range", "cert.columns", "identity.columns", "gateway.columns",
   "plugin.risk_detail", "plugin.notify_events",
-  "identity.oidc.rotation_grace_seconds", "identity.login.max_failures", "identity.login.lock_seconds",
+  "sso.oidc.rotation_grace_seconds", "identity.login.max_failures", "identity.login.lock_seconds",
   "reconcile.fallback_seconds", "cert.notice_days",
   "discovery.docker.mode", "discovery.docker.stable_seconds", "discovery.docker.exclude_names", "discovery.docker.include_stopped", "discovery.docker.gc_grace_minutes", "discovery.docker.cadence_seconds",
   "monitor.collect.default_interval_seconds", "monitor.collect.min_interval_seconds", "monitor.collect.retention_days",

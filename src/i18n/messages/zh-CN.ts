@@ -515,7 +515,7 @@ export const zhCN = {
   "identity.credentials.client": "OIDC 客户端",
   "identity.credentials.key": "签名密钥",
   "identity.credentials.remote": "远程命令行客户端证书",
-  "identity.credentials.client.desc": "控制服务作为 OIDC 提供方登记的依赖方。机密客户端的密钥只在创建时显示一次；新建客户端目前用命令行（airctl identity oidc client create）。",
+  "identity.credentials.client.desc": "业务 SSO 作为 OIDC 提供方登记的依赖方。机密客户端的密钥只在创建时显示一次；新建客户端目前用命令行（airctl sso oidc client create）。",
   "identity.credentials.key.desc": "现在能验证令牌的签名密钥。轮换后旧密钥在宽限期内继续验证，然后退役。",
   "identity.credentials.remote.desc": "远程命令行客户端用的证书（私钥只在那台主机上）。在远程主机上用 airctl cert remote-cli request 生成证书请求，管理员用 airctl cert remote-cli issue 签发。",
   "identity.client.id": "客户端",

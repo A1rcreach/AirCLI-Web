@@ -49,7 +49,7 @@ describe("界面里的 airctl 命令", () => {
   });
 
   it("判定：真命令、命令组、带实参通过；不存在的命令与光秃秃的 airctl 不通过", () => {
-    expect(badMentions("用 airctl identity oidc client create grafana 新建")).toEqual([]);
+    expect(badMentions("用 airctl sso oidc client create grafana 新建")).toEqual([]);
     expect(badMentions("见 airctl cert channel")).toEqual([]);
     expect(badMentions("airctl oidc client create")).toEqual(["airctl oidc client create"]);
     expect(badMentions("由 airctl 管理")).toEqual(["airctl"]);

@@ -517,7 +517,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "identity.credentials.client": "OIDC clients",
   "identity.credentials.key": "Signing keys",
   "identity.credentials.remote": "Remote CLI client certificates",
-  "identity.credentials.client.desc": "Relying parties registered with the control service's OIDC provider. A confidential client's secret is shown once at creation; create clients with the CLI for now (airctl identity oidc client create).",
+  "identity.credentials.client.desc": "Relying parties registered with the business SSO OIDC provider. A confidential client's secret is shown once at creation; create clients with the CLI for now (airctl sso oidc client create).",
   "identity.credentials.key.desc": "Signing keys that verify tokens now. After a rotation the old key keeps verifying through the grace period, then retires.",
   "identity.credentials.remote.desc": "Certificates for remote CLI clients (the private key stays on that host). Make a certificate request on the remote host with airctl cert remote-cli request; an administrator signs it with airctl cert remote-cli issue.",
   "identity.client.id": "Client",

@@ -658,8 +658,8 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
           ? {
               "identity.account.list": allow(), "identity.account.create": allow("write", "standard"), "identity.account.disable": allow("write", "critical"), "identity.account.enable": allow("write", "standard"), "identity.account.delete": allow("write", "critical"),
               "identity.account.role.add": allow("write", "critical"), "identity.account.role.remove": allow("write", "critical"), "access.show": allow(), "access.role.show": allow(), "access.role.history": allow(),
-              "access.role.rollback": allow("write", "critical"), "access.role.reset": allow("write", "critical"), "identity.oidc.client.list": allow(), "identity.oidc.client.delete": allow("write", "critical"),
-              "identity.oidc.key.list": allow(), "identity.oidc.key.rotate": allow("write", "critical"), "cert.remote_cli.list": allow(), "cert.remote_cli.revoke": allow("write", "critical"),
+              "access.role.rollback": allow("write", "critical"), "access.role.reset": allow("write", "critical"), "sso.oidc.client.list": allow(), "sso.oidc.client.delete": allow("write", "critical"),
+              "sso.oidc.key.list": allow(), "sso.oidc.key.rotate": allow("write", "critical"), "cert.remote_cli.list": allow(), "cert.remote_cli.revoke": allow("write", "critical"),
               "cert.channel.list": allow(), "cert.channel.revoke": allow("write", "critical"), "gateway.site.set": allow("write", "standard"), "gateway.site.delete": allow("write", "critical"), "gateway.apply": allow("write", "critical"),
               "service.candidates": allow(), "service.create": allow("write", "standard"), "service.adopt": allow("write", "critical"), "identity.session.revoke_all": allow("write", "critical"), "service.unit": allow(), "runtime.start": allow("write", "standard"),
             }
@@ -849,8 +849,8 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       return { role, current: (IDENTITY.versions[p.name] || []).find((v) => v.version === role.version) || null };
     },
     "access.role.history": (p) => ({ versions: IDENTITY.versions[p.name] || [] }),
-    "identity.oidc.client.list": () => IDENTITY.clients,
-    "identity.oidc.key.list": () => IDENTITY.keys,
+    "sso.oidc.client.list": () => IDENTITY.clients,
+    "sso.oidc.key.list": () => IDENTITY.keys,
     "cert.remote_cli.list": () => ({ certs: IDENTITY.remote }),
     "gateway.status": () => {
       const now = Math.floor(Date.now() / 1000);
