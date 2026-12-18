@@ -12,7 +12,7 @@ describe("图表组件集合", () => {
         <EChartBox label="自定义趋势图" option={{ series: [] }} height={180} />
         <MiniSparkline values={[10, 25, 18, 42]} color="accent" />
         <TrafficBarChart
-          items={[{ node_id: "edge-1", month: "2026-12", rx_bytes: 1024 ** 3, tx_bytes: 2 * 1024 ** 3 }]}
+          items={[{ node_id: "edge-1", month: "2026-12", rx_bytes: 1024 ** 3, tx_bytes: 2 * 1024 ** 3, updated_at: 1_700_000_000 }]}
           labels={{ rx: "入站", tx: "出站" }}
         />
       </div>,

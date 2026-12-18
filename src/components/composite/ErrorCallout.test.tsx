@@ -9,7 +9,7 @@ describe("ErrorCallout 错误提示卡片", () => {
   it("区分离线错误与一般错误文案，并按需展开技术诊断与触发重试", async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();
-    const err = new ControlError("upstream timeout", { status: 504, code: "AIR-TIMEOUT", requestId: "req-42" });
+    const err = new ControlError(504, "upstream timeout", "AIR-TIMEOUT", "req-42", null);
 
     await renderWithProviders(<ErrorCallout error={err} onRetry={onRetry} />);
 
@@ -31,7 +31,7 @@ describe("ErrorCallout 错误提示卡片", () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText } });
-    const offlineErr = new ControlError("Failed to fetch", { offline: true });
+    const offlineErr = new ControlError(0, "Failed to fetch", null, null, null);
 
     await renderWithProviders(<ErrorCallout error={offlineErr} />);
 
