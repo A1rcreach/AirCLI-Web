@@ -1,4 +1,9 @@
 import { useState, type ReactNode } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { AppClientProvider, createAppQueryClient } from "../api";
+import { NodeScopeProvider } from "../node-scope";
+import { EventQueryBridge } from "../events/query-bridge";
+import { MotionProvider } from "../motion";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { AppearanceEffects } from "../theme/AppearanceEffects";
 import { I18nProvider } from "../i18n/I18nProvider";
@@ -59,32 +64,42 @@ function ModuleSources({ s, children }: { s: AppSources; children: ReactNode }) 
 /** 全局 Provider 的唯一组合点；测试用同一个组合，只是数据源换成替身。 */
 export function AppProviders({ children, sources, theme, locale, storage }: { children: ReactNode; sources: AppSources; theme?: ThemeName; locale?: Locale; storage?: Storage }) {
   const [s] = useState(sources);
+  const [queryClient] = useState(() => createAppQueryClient());
   return (
     <ContractGate guard={s.contract} locale={locale} theme={theme}>
-      <SettingsProvider source={s.settings} hints={SETTING_HINTS} storage={storage}>
-        <ThemeProvider forced={theme}>
-          <AppearanceEffects />
-          <I18nProvider forced={locale}>
-            <SessionContext.Provider value={s.session}>
-              <EventStreamContext.Provider value={s.events}>
-              <AccessProvider store={s.access}>
-                <TemplateNoticeProvider source={s.template}>
-                  <InboxProvider source={s.notifications}>
-                    <ModuleSources s={s}>
-                      <ShortcutProvider>
-                        <TooltipFromSettings>
-                          <ToastProvider>{children}</ToastProvider>
-                        </TooltipFromSettings>
-                      </ShortcutProvider>
-                    </ModuleSources>
-                  </InboxProvider>
-                </TemplateNoticeProvider>
-              </AccessProvider>
-              </EventStreamContext.Provider>
-            </SessionContext.Provider>
-          </I18nProvider>
-        </ThemeProvider>
-      </SettingsProvider>
+      <QueryClientProvider client={queryClient}>
+        <SettingsProvider source={s.settings} hints={SETTING_HINTS} storage={storage}>
+          <MotionProvider>
+            <ThemeProvider forced={theme}>
+            <AppearanceEffects />
+            <I18nProvider forced={locale}>
+              <SessionContext.Provider value={s.session}>
+                <EventStreamContext.Provider value={s.events}>
+                  <EventQueryBridge />
+                  <NodeScopeProvider store={s.nodeScope}>
+                    <AppClientProvider client={s.client}>
+                      <AccessProvider store={s.access}>
+                        <TemplateNoticeProvider source={s.template}>
+                          <InboxProvider source={s.notifications}>
+                            <ModuleSources s={s}>
+                              <ShortcutProvider>
+                                <TooltipFromSettings>
+                                  <ToastProvider>{children}</ToastProvider>
+                                </TooltipFromSettings>
+                              </ShortcutProvider>
+                            </ModuleSources>
+                          </InboxProvider>
+                        </TemplateNoticeProvider>
+                      </AccessProvider>
+                    </AppClientProvider>
+                  </NodeScopeProvider>
+                </EventStreamContext.Provider>
+              </SessionContext.Provider>
+            </I18nProvider>
+            </ThemeProvider>
+          </MotionProvider>
+        </SettingsProvider>
+      </QueryClientProvider>
     </ContractGate>
   );
 }

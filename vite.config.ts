@@ -21,7 +21,10 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "vendor-react", test: /node_modules\/(?:react|react-dom|scheduler)\// },
-            { name: "vendor-router", test: /node_modules\/@tanstack\// },
+            { name: "vendor-router", test: /node_modules\/@tanstack\/(?:react-router|router-core|history)\// },
+            { name: "vendor-query", test: /node_modules\/@tanstack\/(?:react-query|query-core)\// },
+            { name: "vendor-motion", test: /node_modules\/(?:motion|framer-motion)\// },
+            { name: "vendor-charts", test: /node_modules\/(?:echarts|zrender)\// },
             { name: "vendor-radix", test: /node_modules\/(?:@radix-ui|radix-ui|@floating-ui|aria-hidden|react-remove-scroll|react-remove-scroll-bar|react-style-singleton|use-callback-ref|use-sidecar|get-nonce|tslib)\// },
             { name: "vendor-icons", test: /node_modules\/lucide-react\// },
             { name: "vendor", test: /node_modules\// },

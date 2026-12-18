@@ -30,9 +30,10 @@ import type { RuntimesSource } from "../modules/runtimes/source";
 import { createTestRuntimesSource } from "../modules/runtimes/testing";
 import type { NodesSource } from "../modules/nodes/source";
 import { createTestNodesSource } from "../modules/nodes/testing";
-import type { ContractGuard } from "../control";
+import { createAppClient, type AppClient } from "../api";
+import { ControlError, createTelemetryStream, type ContractGuard, type ControlTransport, type EventStream, type SessionChannel, type TelemetryStream } from "../control";
+import { createNodeScopeStore, type NodeScopeStore } from "../node-scope";
 import { createTestContractGuard } from "../control/testing";
-import type { EventStream } from "../control";
 import { createTestEventStream } from "../events/testing";
 import { createTestServicesSource } from "../modules/services/testing";
 import { MODULES } from "../modules/registry";
@@ -55,6 +56,9 @@ export interface TestSources {
   nodesSource?: NodesSource;
   contractGuard?: ContractGuard;
   eventStream?: EventStream;
+  telemetryStream?: TelemetryStream;
+  nodeScope?: NodeScopeStore;
+  client?: AppClient;
 }
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
@@ -68,12 +72,30 @@ export async function renderRoute(route: string, sources: TestSources = {}) {
 }
 
 function renderRouted(routed: ReactElement, sources: TestSources) {
+  const telemetry = sources.telemetryStream ?? createTelemetryStream({ open: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }) });
+  const nodeScope = sources.nodeScope ?? createNodeScopeStore(undefined);
+  const noopTransport: ControlTransport = {
+    call: async <T,>() => ({ result: {} as T, authzRevision: 0 }),
+    login: async () => ({ account: "test", expiresAt: 0 }),
+    logout: async () => undefined,
+    contract: async () => "",
+    fingerprint: "test",
+    onResponse: () => () => false,
+  };
+  const noopChannel: SessionChannel = {
+    open: () => ({ input: () => undefined, close: () => undefined }),
+  };
+  void ControlError;
+  const client = sources.client ?? createAppClient(noopTransport, noopChannel, telemetry);
   return render(
     <AppProviders
       theme="dark"
       locale="zh-CN"
       storage={memoryStorage()}
       sources={{
+        client,
+        nodeScope,
+        telemetry,
         access: createAccessStore(sources.accessSource ?? allowModules()),
         settings: sources.settingSource ?? createTestSettingSource(),
         template: sources.templateSource ?? NO_TEMPLATE_UPDATE,

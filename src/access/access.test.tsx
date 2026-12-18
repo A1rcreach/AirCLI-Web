@@ -103,16 +103,17 @@ describe("控制服务的传输与事实来源", () => {
 describe("架构", () => {
   const src = join(import.meta.dirname, "..");
   const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
-  const runtime = walk(src).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !relative(src, f).startsWith("testing/"));
+  const rel = (f: string) => relative(src, f).replace(/\\/g, "/");
+  const runtime = walk(src).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !rel(f).startsWith("testing/"));
   it("运行时代码不引用权限测试替身", () => {
-    expect(runtime.filter((f) => /access\/testing/.test(readFileSync(f, "utf8"))).map((f) => relative(src, f))).toEqual([]);
+    expect(runtime.filter((f) => /access\/testing/.test(readFileSync(f, "utf8"))).map(rel)).toEqual([]);
   });
   it("access 之外只经 access/index 引用", () => {
-    const bad = runtime.filter((f) => !relative(src, f).startsWith("access/")).filter((f) => /from\s+["'][^"']*access\/(?!index)[^"']+["']/.test(readFileSync(f, "utf8")));
-    expect(bad.map((f) => relative(src, f))).toEqual([]);
+    const bad = runtime.filter((f) => !rel(f).startsWith("access/")).filter((f) => /from\s+["'][^"']*access\/(?!index)[^"']+["']/.test(readFileSync(f, "utf8")));
+    expect(bad.map(rel)).toEqual([]);
   });
   it("只有传输层直接请求 /api/（op、会话入口与会话通道）；契约只声明路径常量，也只有传输层用它", () => {
-    const bad = runtime.filter((f) => !relative(src, f).startsWith("control/") && !relative(src, f).startsWith("contract/")).filter((f) => /["'`]\/api\/|SessionChannelPath/.test(readFileSync(f, "utf8")));
-    expect(bad.map((f) => relative(src, f))).toEqual([]);
+    const bad = runtime.filter((f) => !rel(f).startsWith("control/") && !rel(f).startsWith("contract/")).filter((f) => /["'`]\/api\/|SessionChannelPath/.test(readFileSync(f, "utf8")));
+    expect(bad.map(rel)).toEqual([]);
   });
 });

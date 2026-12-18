@@ -1,4 +1,6 @@
-import { createContractGuard, createControlEventStream, createControlSessionChannel, createControlTransport, type ContractGuard, type EventStream } from "../control";
+import { createContractGuard, createControlEventStream, createControlSessionChannel, createControlTransport, createTelemetryStream, type ContractGuard, type EventStream, type TelemetryStream } from "../control";
+import { createAppClient, type AppClient } from "../api";
+import { createNodeScopeStore, type NodeScopeStore } from "../node-scope";
 import { createAccessStore, createControlFactSource, type AccessStore } from "../access";
 import { createControlSettingSource, type SettingSource } from "../settings";
 import { createControlTemplateSource, type TemplateSource } from "../modules/identity/template";
@@ -17,6 +19,12 @@ import { createControlNodesSource, type NodesSource } from "../modules/nodes/sou
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个控制服务传输层。 */
 export interface AppSources {
+  /** 统一类型安全客户端 */
+  client: AppClient;
+  /** 全局目标节点作用域（X-AirCreach-Node） */
+  nodeScope: NodeScopeStore;
+  /** 宿主机实时遥测流（GET /api/nodes/telemetry/stream） */
+  telemetry: TelemetryStream;
   /** 前后端契约指纹的核对（应用最外层的契约门用） */
   contract: ContractGuard;
   /** 运行时事件推送（GET /api/events），整个应用一条流 */
@@ -45,7 +53,30 @@ export function createControlSources(): AppSources {
   const access = createAccessStore(createControlFactSource(transport));
   ref.access = access;
   const whoami = () => transport.call("identity.whoami");
+  const sessionChannel = createControlSessionChannel({ confirmTier: (op) => access.confirmTier(op), probe: whoami });
+  const telemetry = createTelemetryStream();
+  const nodeScope = createNodeScopeStore();
+  const client = createAppClient(transport, sessionChannel, telemetry);
+
+  // 宿主机域专属代理：自动将当前全局选中的远端节点 ID 注入 X-AirCreach-Node 与 WS 首帧 node_id
+  const hostTransport: typeof transport = {
+    ...transport,
+    call(op, params, options) {
+      const target = nodeScope.get().nodeId ?? undefined;
+      return transport.call(op, params, { ...options, nodeId: options?.nodeId ?? target });
+    },
+  };
+  const hostSessionChannel: typeof sessionChannel = {
+    open(op, params, handlers, options) {
+      const target = nodeScope.get().nodeId ?? undefined;
+      return sessionChannel.open(op, params, handlers, { ...options, nodeId: options?.nodeId ?? target });
+    },
+  };
+
   return {
+    client,
+    nodeScope,
+    telemetry,
     contract: createContractGuard(transport),
     events: createControlEventStream({ probe: whoami }),
     access,
@@ -56,12 +87,12 @@ export function createControlSources(): AppSources {
     audit: createControlAuditSource(transport),
     certs: createControlCertSource(transport),
     identity: createControlIdentitySource(transport),
-    monitor: createControlMonitorSource(transport),
+    monitor: createControlMonitorSource(hostTransport),
     system: createControlSystemSource(transport),
     overview: createControlOverviewSource(transport),
     gateway: createControlGatewaySource(transport),
-    services: createControlServicesSource(transport, createControlSessionChannel({ confirmTier: (op) => access.confirmTier(op), probe: whoami })),
-    runtimes: createControlRuntimesSource(transport),
+    services: createControlServicesSource(hostTransport, hostSessionChannel),
+    runtimes: createControlRuntimesSource(hostTransport),
     nodes: createControlNodesSource(transport),
   };
 }

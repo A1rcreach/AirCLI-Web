@@ -7,7 +7,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(jo
 const isTestOnly = (rel: string) => /\.test\.tsx?$/.test(rel) || rel.startsWith("testing/") || /(^|\/)testing\.tsx?$/.test(rel);
 const runtime = walk(src)
   .filter((f) => /\.tsx?$/.test(f))
-  .map((f) => ({ rel: relative(src, f), text: readFileSync(f, "utf8") }))
+  .map((f) => ({ rel: relative(src, f).replace(/\\/g, "/"), text: readFileSync(f, "utf8") }))
   .filter((f) => !isTestOnly(f.rel) && f.rel !== "routing/routeTree.gen.ts");
 
 describe("架构：运行时没有假实现", () => {
