@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { ArrowLeft, FilePenLine, Pencil, RefreshCw } from "lucide-react";
+import { ArrowLeft, FilePenLine, Globe, Pencil, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
+import { useNodeTelemetry } from "../../api";
+import { useNodeScope } from "../../node-scope";
+import { TelemetryChartGroup } from "../../components/charts";
+import { JitNodePanel } from "../jit/JitNodePanel";
+import { AnimatedNumber } from "../../motion";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";
@@ -34,6 +39,9 @@ export function NodeDetail({ id }: { id: string }) {
   const desired = useResource((signal) => source.getDesired(id, signal), [source, id]);
   const [editing, setEditing] = useState(false);
   const [desiredOpen, setDesiredOpen] = useState(false);
+  const [windowMinutes, setWindowMinutes] = useState(15);
+  const { nodeId: activeScopeId, setNode } = useNodeScope();
+  const telemetry = useNodeTelemetry(id, windowMinutes);
 
   const reload = () => {
     detail.reload();
@@ -63,12 +71,73 @@ export function NodeDetail({ id }: { id: string }) {
                   <ArrowLeft aria-hidden className="size-3.5" />
                   {t("nodes.back")}
                 </AppLink>
+                {activeScopeId !== id ? (
+                  <Button
+                    variant="secondary"
+                    icon={<Globe aria-hidden className="size-3.5" />}
+                    onClick={() => {
+                      setNode(id, title);
+                      void navigate({ to: "/services" });
+                    }}
+                  >
+                    {t("nodes.detail.operateHere")}
+                  </Button>
+                ) : null}
                 <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
                   {t("common.refresh")}
                 </Button>
               </div>
             }
           >
+            <div className="mb-6 flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  {telemetry.latest ? (
+                    <>
+                      <span className="font-mono text-fg">
+                        CPU <AnimatedNumber value={telemetry.latest.cpu_percent} decimals={1} />%
+                      </span>
+                      <span className="font-mono text-fg-secondary">
+                        Load {telemetry.latest.load1.toFixed(2)} / {telemetry.latest.load5.toFixed(2)} / {telemetry.latest.load15.toFixed(2)}
+                      </span>
+                      <span className="font-mono text-fg-secondary">
+                        Mem {telemetry.latest.mem_total_bytes > 0 ? ((telemetry.latest.mem_used_bytes / telemetry.latest.mem_total_bytes) * 100).toFixed(1) : "0"}%
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-fg-tertiary">{t("nodes.telemetry.waiting")}</span>
+                  )}
+                </div>
+                <div className="inline-flex rounded-lg border border-line-subtle bg-inset p-0.5">
+                  {([15, 60, 360, 1440] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setWindowMinutes(m)}
+                      className={`rounded-md px-2.5 py-1 font-mono text-xs transition-colors ${
+                        windowMinutes === m ? "bg-(--card-bg) font-medium text-fg shadow-(--card-shadow)" : "text-fg-tertiary hover:text-fg"
+                      }`}
+                    >
+                      {m < 60 ? `${m}m` : `${m / 60}h`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {telemetry.series.length > 0 ? (
+                <TelemetryChartGroup
+                  samples={telemetry.series}
+                  labels={{
+                    cpu: t("nodes.telemetry.cpu"),
+                    memory: t("nodes.telemetry.memory"),
+                    disk: t("nodes.telemetry.disk"),
+                    network: t("nodes.telemetry.net"),
+                    rx: t("nodes.telemetry.rx"),
+                    tx: t("nodes.telemetry.tx"),
+                    threshold: "95%",
+                  }}
+                />
+              ) : null}
+            </div>
             <div className="grid grid-cols-1 gap-6 inspector:grid-cols-[minmax(0,1fr)_340px]">
               <div className="stagger flex min-w-0 flex-col gap-6">
                 <Card as="section">
@@ -125,6 +194,7 @@ export function NodeDetail({ id }: { id: string }) {
                     {d.inventoryJson ? <InventoryList json={d.inventoryJson} /> : n.inventoryAsOf ? <InventoryUnreadable /> : null}
                   </CardBody>
                 </Card>
+                <JitNodePanel nodeId={id} />
               </div>
               <div className="stagger flex min-w-0 flex-col gap-6 [--motion-stagger-step:90ms]">
                 <Card as="section">

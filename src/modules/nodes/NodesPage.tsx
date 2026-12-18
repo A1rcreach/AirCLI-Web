@@ -1,15 +1,21 @@
 import { EmptyState } from "../../components/composite/EmptyState";
 import { buttonClassName } from "../../components/base/button-styles";
 import { StatBand } from "../../components/composite/StatBand";
-import { RefreshCw, Network } from "lucide-react";
+import { RefreshCw, Network, Activity } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
+import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useResource } from "../../primitive/async";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
+import { useAppClient, queryKeys, useTelemetryCluster } from "../../api";
+import { AnimatedNumber, SpotlightCard } from "../../motion";
+import { TrafficBarChart } from "../../components/charts";
+import type { NodeTrafficMonthly } from "../../contract/contract";
 import { NodesScaffold } from "./NodesScaffold";
 import { HubPanel } from "./HubPanel";
 import { NodeStatusBadge } from "./labels";
@@ -17,14 +23,31 @@ import { asNodeStatus, staleHint } from "./model";
 import { useNodesSource } from "./nodes-source-context";
 import type { NodeRecord } from "./source";
 
+function fmtRate(bps: number): string {
+  if (bps < 1024) return `${bps.toFixed(0)} B/s`;
+  if (bps < 1024 * 1024) return `${(bps / 1024).toFixed(1)} KB/s`;
+  return `${(bps / (1024 * 1024)).toFixed(2)} MB/s`;
+}
+
+function fmtGiB(bytes: number): string {
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GiB`;
+}
+
 /** /nodes：Hub 状态 + 节点名录。 */
 export function NodesPage() {
   const { t, format } = useI18n();
   const source = useNodesSource();
+  const client = useAppClient();
   const now = useNow();
   const { navigate } = useNavigation();
   const hub = useResource((signal) => source.hubStatus(signal), [source]);
   const nodes = useResource((signal) => source.list(signal), [source]);
+  const telemetry = useTelemetryCluster(true);
+  const { data: traffic = [] } = useQuery<NodeTrafficMonthly[]>({
+    queryKey: queryKeys.nodeTelemetryTraffic(),
+    queryFn: () => client.call("node.telemetry.traffic", {}),
+    staleTime: 60_000,
+  });
 
   const reload = () => {
     hub.reload();
@@ -109,8 +132,78 @@ export function NodesPage() {
               { key: "other", label: t("nodes.fleet.stat.other"), value: count((n) => { const s = asNodeStatus(n.status); return s === "joining" || s === "revoked"; }), tone: "text-state-info" },
             ];
             return (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-5">
               <StatBand label={t("nodes.fleet.title")} stats={stats} />
+              {telemetry.length > 0 ? (
+                <section className="flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <Activity aria-hidden className="size-4 text-accent-fg" />
+                    <h2 className="type-title text-fg">{t("nodes.telemetry.liveTitle")}</h2>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2 wide:grid-cols-3">
+                    {telemetry.map((sample) => {
+                      const memPct = sample.mem_total_bytes > 0 ? (sample.mem_used_bytes / sample.mem_total_bytes) * 100 : 0;
+                      const diskPct = sample.disk_total_bytes > 0 ? (sample.disk_used_bytes / sample.disk_total_bytes) * 100 : 0;
+                      const nodeInfo = list.find((n) => n.id === sample.node_id);
+                      return (
+                        <SpotlightCard
+                          key={sample.node_id}
+                          glow="accent"
+                          className="cursor-pointer p-4"
+                          onClick={() => void navigate({ to: "/nodes/$id", params: { id: sample.node_id } })}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-fg">{nodeInfo?.name || sample.node_id}</p>
+                              <p className="font-mono text-2xs text-fg-tertiary">{sample.node_id}</p>
+                            </div>
+                            <Badge tone={sample.cpu_percent >= 90 || memPct >= 90 ? "warning" : "success"}>
+                              {t("nodes.telemetry.load", { load: sample.load1.toFixed(2) })}
+                            </Badge>
+                          </div>
+                          <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <span className="text-fg-tertiary">CPU</span>
+                              <p className="font-mono text-base font-semibold text-fg">
+                                <AnimatedNumber value={sample.cpu_percent} decimals={1} />%
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-fg-tertiary">{t("nodes.telemetry.memory")}</span>
+                              <p className="font-mono text-base font-semibold text-fg">
+                                <AnimatedNumber value={memPct} decimals={1} />%
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-fg-tertiary">{t("nodes.telemetry.disk")}</span>
+                              <p className="font-mono text-xs text-fg-secondary">
+                                {fmtGiB(sample.disk_used_bytes)} ({diskPct.toFixed(0)}%)
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-fg-tertiary">{t("nodes.telemetry.net")}</span>
+                              <p className="font-mono text-2xs text-fg-secondary">
+                                ↓ {fmtRate(sample.net_rx_bps)} / ↑ {fmtRate(sample.net_tx_bps)}
+                              </p>
+                            </div>
+                          </div>
+                        </SpotlightCard>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null}
+              {traffic.length > 0 ? (
+                <Card as="section">
+                  <CardHeader title={t("nodes.telemetry.trafficTitle")} description={t("nodes.telemetry.trafficDesc")} />
+                  <CardBody>
+                    <TrafficBarChart
+                      items={traffic}
+                      labels={{ rx: t("nodes.telemetry.rx"), tx: t("nodes.telemetry.tx") }}
+                    />
+                  </CardBody>
+                </Card>
+              ) : null}
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="type-title text-fg">{t("nodes.fleet.title")}</h2>
                 <span className="text-xs text-fg-tertiary">{t("nodes.fleet.count", { n: list.length })}</span>

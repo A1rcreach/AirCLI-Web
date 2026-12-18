@@ -5,6 +5,7 @@ export interface Health {
   operations: number;
   failed: number;
   unfinished: number;
+  rollbackFailed?: number;
   auditRecords: number;
   /** "ok"，或 "broken at seq N" */
   auditChain: string;
@@ -17,8 +18,8 @@ export interface OverviewSource {
 export function createControlOverviewSource(transport: ControlTransport): OverviewSource {
   return {
     async health(signal) {
-      const { result: r } = await transport.call<{ operations: number; failed: number; unfinished: number; audit_records: number; audit_chain: string }>("system.health", {}, { signal });
-      return { operations: r.operations, failed: r.failed, unfinished: r.unfinished, auditRecords: r.audit_records, auditChain: r.audit_chain };
+      const { result: r } = await transport.call<{ operations: number; failed: number; unfinished: number; rollback_failed?: number; audit_records: number; audit_chain: string }>("system.health", {}, { signal });
+      return { operations: r.operations, failed: r.failed, unfinished: r.unfinished, rollbackFailed: r.rollback_failed, auditRecords: r.audit_records, auditChain: r.audit_chain };
     },
   };
 }

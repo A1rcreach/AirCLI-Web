@@ -55,7 +55,7 @@ export function OverviewPage() {
         <Gated op="cert.list" title={t("module.certificates")} icon={<ShieldCheck aria-hidden className="size-4" />} to="/certificates" search={{ expiring: 30 }} place={1}>
           <CertTile />
         </Gated>
-        <Gated op="service.monitor.findings" title={t("module.discovery")} icon={<Activity aria-hidden className="size-4" />} to="/services/discovery" place={2}>
+        <Gated op="service.monitor.findings" title={t("module.discovery")} icon={<Activity aria-hidden className="size-4" />} to="/discovery" place={2}>
           <MonitorTile />
         </Gated>
         <Segment title={t("module.notifications")} icon={<Bell aria-hidden className="size-4" />} link={{ to: "/notifications" }} place={3}>
@@ -237,6 +237,9 @@ function HealthTile() {
             <Metric value={h.operations} label={t("overview.health.operations")} />
             <Metric value={h.failed} tone={h.failed ? "text-state-warning" : undefined} label={t("overview.health.failed")} />
             <Metric value={h.unfinished} tone={h.unfinished ? "text-state-danger" : undefined} label={t("overview.health.unfinished")} />
+            {h.rollbackFailed ? (
+              <Metric value={h.rollbackFailed} tone="text-state-danger" label={t("overview.health.rollbackFailed")} />
+            ) : null}
           </div>
           {/* 链状态是一句完整的话：窄格里允许折成两行，而不是被胶囊截断 */}
           <p className={clsx("flex items-start gap-1.5 text-xs leading-4", h.auditChain === "ok" ? "text-state-success" : "text-state-danger")}>

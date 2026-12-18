@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import * as m from "motion/react-m";
 import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { SPRING_STAGE } from "../../motion";
 import { OtpField } from "../../components/base/OtpField";
 import { BrandMark } from "../../brand/BrandMark";
 import { Button } from "../../components/base/Button";
@@ -125,7 +127,12 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
               <span className="font-mono text-2xs tracking-wider text-fg-tertiary uppercase">{t("app.console")}</span>
             </div>
             {step === "credentials" ? (
-              <div key="credentials" className="animate-rise-in">
+              <m.div
+                key="credentials"
+                initial={{ opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={SPRING_STAGE}
+              >
                 <h2 className="type-headline">{t("login.heading")}</h2>
                 {host ? <p className="mt-1.5 font-mono text-xs text-fg-tertiary compact:hidden">{t("login.host", { host })}</p> : null}
                 <form className="mt-7 flex flex-col gap-4" onSubmit={submit} noValidate aria-label={t("login.title")}>
@@ -177,9 +184,14 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
                     </button>
                   </p>
                 </form>
-              </div>
-            ) : (
-              <div key="code" className="animate-step-in">
+                </m.div>
+              ) : (
+                <m.div
+                  key="code"
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={SPRING_STAGE}
+                >
                 <button type="button" onClick={() => setStep("credentials")} disabled={busy} className="-ml-1 mb-5 inline-flex items-center gap-1.5 rounded-sm px-1 text-xs text-fg-tertiary transition-colors duration-fast hover:text-fg">
                   <ArrowLeft aria-hidden className="size-3.5" />
                   {t("login.totp.back")}
@@ -201,8 +213,8 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
                     {t("login.totp.verify")}
                   </Button>
                 </form>
-              </div>
-            )}
+                </m.div>
+              )}
             <p className="mt-6 text-xs leading-relaxed text-fg-tertiary">{t("login.footnote")}</p>
           </div>
         </div>

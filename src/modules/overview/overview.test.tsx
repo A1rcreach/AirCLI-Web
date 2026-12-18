@@ -27,7 +27,7 @@ describe("总览", () => {
     expect(await within(health).findByText("执行审计哈希链异常：broken at seq 9")).toBeTruthy();
     const certs = screen.getByRole("region", { name: "证书" });
     expect(await within(certs).findByText(/最近到期：api/)).toBeTruthy();
-    const monitor = screen.getByRole("region", { name: "发现" });
+    const monitor = screen.getByRole("region", { name: "主机发现" });
     expect(within(monitor).queryByText("未解决的警告")).toBeNull();
     expect(monitor.textContent).toContain(renderBackendText("zh-CN", { key: "reason.admin-required" }));
     const audit = screen.getByRole("region", { name: "最近的请求" });

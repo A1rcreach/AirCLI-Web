@@ -4,7 +4,7 @@ import { writeExtensions, type ExtAction } from "../services/ext";
 import type { RuntimeStatus } from "./source";
 
 /** 运行时页认得的运行时（/runtimes/$kind 的取值，systemd 在前） */
-export const RUNTIME_KINDS = ["systemd", "docker", "kube"] as const;
+export const RUNTIME_KINDS = ["systemd", "docker"] as const;
 
 /** 运行时类别：按 runtime.list 的探测结果，没装的（not_installed）整类不出现；systemd 在前 */
 export function installedRuntimes(status: Readonly<Record<string, RuntimeStatus>>): string[] {
@@ -27,7 +27,6 @@ export const RUNTIME_STATES = ["ready", "stopped", "unreachable", "not_installed
 export const INSTALL_DOCS: Readonly<Record<string, string>> = {
   systemd: "https://systemd.io/",
   docker: "https://docs.docker.com/engine/install/",
-  kube: "https://kubernetes.io/docs/setup/",
 };
 
 /** 一组运行时扩展写动作：组名是扩展名的第一段（network、volume、image），引擎配置单独成节、不在这里 */

@@ -15,6 +15,8 @@ import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
+import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
+import { StorageDonutChart } from "../../components/charts";
 import { useRunAction } from "../../components/composite/run-action";
 import { dataOf, useResource } from "../../primitive/async";
 import { RuntimeChip } from "../services/labels";
@@ -58,7 +60,8 @@ export function RuntimesPage({ kind }: { kind: string }) {
         </Button>
       }
     >
-      <div className="mb-5 narrow:mb-6">
+      <div className="mb-5 flex flex-col gap-4 narrow:mb-6">
+        <NodeScopeBanner />
         <TabLinks
           label={t("runtimes.tabs")}
           tabs={RUNTIME_KINDS.map((k) => ({ key: k, label: t(("runtimes.kind." + k) as MessageKey), to: "/runtimes/$kind" as const, params: { kind: k }, current: k === kind }))}
@@ -211,7 +214,26 @@ function DiskSection({ rev }: { rev: number }) {
         </Button>
       </header>
       <ResourceView resource={disk} skeleton={<Skeleton className="h-28 w-full" />}>
-        {(d) => (narrow ? <DiskStack disk={d} /> : <DiskTiles disk={d} />)}
+        {(d) =>
+          narrow ? (
+            <DiskStack disk={d} />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 inspector:grid-cols-[minmax(0,1fr)_280px]">
+              <DiskTiles disk={d} />
+              <div className="rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) p-3 shadow-(--card-shadow)">
+                <StorageDonutChart
+                  height={210}
+                  slices={[
+                    { name: t("panel.docker.disk.images"), value: d.images.size },
+                    { name: t("panel.docker.disk.containers"), value: d.containers.size },
+                    { name: t("panel.docker.disk.volumes"), value: d.volumes.size },
+                    { name: t("panel.docker.disk.build_cache"), value: d.build_cache.size },
+                  ]}
+                />
+              </div>
+            </div>
+          )
+        }
       </ResourceView>
     </section>
   );
