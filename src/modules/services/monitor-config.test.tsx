@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
@@ -47,7 +47,7 @@ describe("服务概况：监视配置编辑", () => {
         },
       },
     });
-    await renderRoute("/services/web", {
+    await renderRoute("/services/web/monitoring", {
       servicesSource,
       accessSource: createTestFactSource({ ops: OPS }),
       settingSource: createTestSettingSource(),
@@ -98,7 +98,7 @@ describe("服务概况：监视配置编辑", () => {
         },
       },
     });
-    await renderRoute("/services/web", {
+    await renderRoute("/services/web/monitoring", {
       servicesSource,
       accessSource: createTestFactSource({ ops: OPS }),
       settingSource: createTestSettingSource(),
@@ -116,7 +116,7 @@ describe("服务概况：监视配置编辑", () => {
 
   it("没有 service.update 权限时不可保存并写明原因", async () => {
     const servicesSource = createTestServicesSource({ services: [service({ name: "web" })] });
-    await renderRoute("/services/web", {
+    await renderRoute("/services/web/monitoring", {
       servicesSource,
       accessSource: createTestFactSource({
         ops: { ...READS, "service.update": verdict(false, "write", "none", "admin-required") },
@@ -133,7 +133,7 @@ describe("服务概况：监视配置编辑", () => {
       services: [service({ name: "web" })],
       details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 0, metrics: ["cpu"], retentionDays: 0 }, alerts: [{ metric: "cpu", op: ">", threshold: 1, forSeconds: 0 }] } } },
     });
-    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: OPS }), settingSource: createTestSettingSource() });
+    await renderRoute("/services/web/monitoring", { servicesSource, accessSource: createTestFactSource({ ops: OPS }), settingSource: createTestSettingSource() });
     const panel = await screen.findByRole("region", { name: "行为监视" });
     expect(within(panel).getByText("cpu > 1")).toBeTruthy();
     await userEvent.click(within(panel).getByRole("button", { name: "编辑监视配置" }));
@@ -148,7 +148,7 @@ describe("服务概况：监视配置编辑", () => {
       services: [service({ name: "web" })],
       details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 0, metrics: ["cpu"], retentionDays: 0 }, alerts: [] } } },
     });
-    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: { ...OPS, "service.monitor.catalog": verdict(false, "read", "none", "admin-required") } }), settingSource: createTestSettingSource() });
+    await renderRoute("/services/web/monitoring", { servicesSource, accessSource: createTestFactSource({ ops: { ...OPS, "service.monitor.catalog": verdict(false, "read", "none", "admin-required") } }), settingSource: createTestSettingSource() });
     const panel = await screen.findByRole("region", { name: "行为监视" });
     await userEvent.click(within(panel).getByRole("button", { name: "编辑监视配置" }));
     expect(within(panel).queryByRole("checkbox", { name: /内存/ })).toBeNull();

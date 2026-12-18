@@ -1,8 +1,7 @@
-import { Cable, Eraser, Hammer, Pause, Play, RefreshCcw, Scaling, Skull, Trash2, Undo2, Unplug, Zap } from "lucide-react";
+import { Cable, Download, Eraser, Hammer, Pause, Play, RefreshCcw, Skull, Square, Trash2, Unplug, Zap } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
 import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
@@ -24,11 +23,12 @@ const ICONS: Record<string, ReactNode> = {
   "docker.remove": <Trash2 aria-hidden className="size-3.5" />,
   "docker.purge": <Skull aria-hidden className="size-3.5" />,
   "docker.recreate": <RefreshCcw aria-hidden className="size-3.5" />,
+  "docker.compose.up": <Play aria-hidden className="size-3.5" />,
+  "docker.compose.down": <Square aria-hidden className="size-3.5" />,
+  "docker.compose.pull": <Download aria-hidden className="size-3.5" />,
   "docker.compose.rebuild": <Hammer aria-hidden className="size-3.5" />,
   "docker.network.connect": <Cable aria-hidden className="size-3.5" />,
   "docker.network.disconnect": <Unplug aria-hidden className="size-3.5" />,
-  "kube.scale": <Scaling aria-hidden className="size-3.5" />,
-  "kube.rollout.undo": <Undo2 aria-hidden className="size-3.5" />,
 };
 
 /**
@@ -43,7 +43,7 @@ export function ExtActions({ service: s, onDone, strip }: { service: Service; on
   const actions = extActions(s);
   if (actions.length === 0) return null;
   const firstFinal = actions.findIndex((a) => a.undo === "final");
-  const group = s.runtime === "docker" || s.runtime === "kube" ? t(("services.ext.group." + s.runtime) as MessageKey) : t("services.ext.group");
+  const group = s.runtime === "docker" ? t("services.ext.group.docker") : t("services.ext.group");
   return (
     <div role="group" aria-label={group} className={clsx("flex items-center gap-1.5", strip ? "shrink-0 flex-nowrap border-l border-line-subtle pl-3" : "flex-wrap")}>
       <span className="type-overline mr-1 whitespace-nowrap">{group}</span>

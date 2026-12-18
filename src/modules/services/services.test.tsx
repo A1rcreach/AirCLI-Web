@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+﻿import { afterEach, describe, expect, it } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
@@ -8,13 +8,13 @@ import { extensions } from "../../contract/contract";
 import { ControlError } from "../../control";
 import { createTestEventStream } from "../../events/testing";
 import { renderBackendText } from "../../i18n/backend-text";
-import { checkParam, extActions, initialParams, paramSourceOp, pickOptions, type ExtParam } from "./ext";
-import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, refName, suggestedWorkloadName, commandLine, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts, isAutoObserved, openCandidates, placementText, takeOverSearch } from "./model";
+import { checkParam, initialParams, type ExtParam } from "./ext";
+import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, commandLine, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts, isAutoObserved, openCandidates, placementText, takeOverSearch } from "./model";
 import type { Service } from "./source";
 import { installedRuntimes } from "../runtimes/model";
 import { createTestRuntimesSource, runtimeStatus } from "../runtimes/testing";
 import { createTestMonitorSource, monitorCatalog, serviceRoot } from "../monitoring/testing";
-import { NO_RELOAD, REVISIONS, kubeService, composeRef, composeService, workloadCandidate, workloadOf, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, dockerNative, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
+import { NO_RELOAD, composeRef, composeService, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, dockerNative, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
 
 const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
 const WRITES = Object.fromEntries(["start", "stop", "restart", "reload", "enable", "disable"].map((a) => ["service." + a, verdict(true, "write", "standard")]));
@@ -23,9 +23,6 @@ const EXT_WRITES = {
   "service.ext.docker.purge": verdict(true, "write", "critical"),
   "service.ext.docker.top": verdict(true),
   "service.ext.docker.logs.export": verdict(true),
-  "service.ext.kube.scale": verdict(true, "write", "standard"),
-  "service.ext.kube.rollout.undo": verdict(true, "write", "critical"),
-  ...Object.fromEntries(["pods", "related", "hpa", "history"].map((n) => ["service.ext.kube." + n, verdict(true)])),
 };
 /** 收养是 critical 档；测试里用“输入名字”这种等价确认，免去长按计时（输入的是要收养成的服务名） */
 const typedConfirm = () => createTestSettingSource({ values: { "ui.confirm_method": "type" } });
@@ -141,7 +138,6 @@ describe("扩展参数表单", () => {
   it("契约里每个服务作用域的写扩展都能生成表单：参数种类都是认得的", () => {
     const kinds = new Set(extensions.flatMap((d) => d.params.map((x) => x.kind)));
     expect([...kinds].every((k) => ["string", "bool", "int", "enum", "secret_ref", "list"].includes(k))).toBe(true);
-    expect(extActions(kubeService({ name: "web" })).map((a) => [a.name, a.params.map((x) => x.name + ":" + x.kind)])).toEqual([["scale", ["replicas:int"]], ["rollout.undo", ["revision:int"]]]);
   });
 });
 
@@ -217,52 +213,43 @@ describe("新建服务", () => {
 });
 
 describe("服务页", () => {
-  it("宽屏两栏：列表、相位筛选在地址里，右栏是概况；收养入口显示候选数", async () => {
+  it("全宽清单：列表、相位筛选在地址里；收养入口显示候选数", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: fleet(), candidates: [candidate(), candidate({ ref: unitRef("airctl-ctl.service"), blocked: "airctl's own unit" })] });
     await renderRoute("/services?phase=failed", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
-    const rows = await screen.findByRole("region", { name: "服务" });
-    await within(rows).findByText("worker");
-    expect(within(rows).queryByText("web")).toBeNull();
+    await screen.findByText("worker");
+    expect(screen.queryByText("web")).toBeNull();
     expect(screen.getByRole("button", { name: /失败/, pressed: true })).toBeTruthy();
-    expect(screen.getByRole("separator", { name: "调整服务列表宽度" }).getAttribute("aria-valuenow")).toBe("360");
-    const fleetRegion = screen.getByRole("region", { name: "服务概况" });
-    expect(within(fleetRegion).getByText("exited with status 1")).toBeTruthy();
-    expect(await within(fleetRegion).findByText("1 个对象可以收养")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /收养/ }).textContent).toContain("1");
+    expect(await screen.findByRole("button", { name: /收养.*1/ })).toBeTruthy();
   });
 
   it("最近变化：列表行与详情都按统一的时间格式显示 changed_at，后端没有记录（0）时不显示", async () => {
     setWidth(1440);
     const ago = Math.floor(Date.now() / 1000) - 7200;
     const servicesSource = createTestServicesSource({ services: [service({ name: "web", changedAt: ago }), service({ name: "worker", changedAt: 0 })] });
-    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
-    const rows = await screen.findByRole("region", { name: "服务" });
-    await within(rows).findByText("worker");
-    const stamps = Array.from(rows.querySelectorAll("time"));
+    const { unmount } = await renderRoute("/services", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    await screen.findByText("worker");
+    const stamps = Array.from(document.querySelectorAll("time"));
     expect(stamps.map((e) => e.textContent)).toEqual(["2小时前"]);
     expect(stamps[0]?.getAttribute("datetime")).toBe(new Date(ago * 1000).toISOString());
-    expect(within(rows).getAllByText("最近变化")).toHaveLength(1);
+    unmount();
+    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
     const detail = await screen.findByRole("region", { name: "规格" });
     expect(within(detail).getByText("最近变化")).toBeTruthy();
     expect(within(detail).getByText("2小时前")).toBeTruthy();
   });
 
-  it("运行时事件：service.* 事件一到就重读列表（连发的合并成一次），不用等轮询；与详情无关的服务事件不重读详情", async () => {
+  it("运行时事件：service.* 事件一到就重读列表与详情", async () => {
     setWidth(1440);
     const eventStream = createTestEventStream();
     const servicesSource = createTestServicesSource({ services: [service({ name: "web", phase: "running" }), service({ name: "worker", phase: "running" })] });
     let lists = 0;
     let shows = 0;
     const counted = { ...servicesSource, list: () => (lists++, servicesSource.list()), show: (n: string) => (shows++, servicesSource.show(n)) };
-    await renderRoute("/services/web", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
-    const rows = await screen.findByRole("region", { name: "服务" });
-    await within(rows).findByText("worker");
-    await screen.findByRole("region", { name: "规格" });
+    const { unmount } = await renderRoute("/services", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
+    await screen.findByText("worker");
     expect(eventStream.subscribers).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: /失败/ })).toBeNull();
-    const [l0, s0] = [lists, shows];
-
+    const l0 = lists;
     const worker = servicesSource.data.find((s) => s.name === "worker");
     if (!worker) throw new Error("no worker");
     worker.phase = "failed";
@@ -270,15 +257,13 @@ describe("服务页", () => {
     eventStream.emit({ kind: "service.updated", subject: "worker" });
     expect(await screen.findByRole("button", { name: /失败/ })).toBeTruthy();
     expect(lists).toBe(l0 + 1);
-    expect(shows).toBe(s0);
+    unmount();
 
+    await renderRoute("/services/web", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
+    await screen.findByRole("region", { name: "规格" });
+    const s0 = shows;
     eventStream.emit({ kind: "service.restarted", subject: "web" });
     await waitFor(() => expect(shows).toBe(s0 + 1));
-
-    const l1 = lists;
-    eventStream.emit({ kind: "monitor.alert", subject: "web" });
-    eventStream.emit({ kind: "service.updated", subject: "web" });
-    await waitFor(() => expect(lists).toBe(l1 + 1));
   });
 
   it("事件流断线时标题下出现一行不打扰的提示，重连成功后消失并重读一次（断线期间可能漏了事件）", async () => {
@@ -462,15 +447,12 @@ describe("服务页", () => {
     expect(screen.getByText("User")).toBeTruthy();
   });
 
-  it("Docker 未安装：运行时整类不出现（没有运行时筛选，概况里没有 docker）", async () => {
+  it("Docker 未安装：运行时整类不出现（没有运行时筛选）", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: fleet() });
     const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("not_installed", { reason: "no socket at /run/docker.sock" }) } });
     await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: READS }) });
-    const fleetRegion = await screen.findByRole("region", { name: "服务概况" });
-    const runtimes = await within(fleetRegion).findByRole("region", { name: "运行时" });
-    expect(within(runtimes).getByText("systemd")).toBeTruthy();
-    expect(within(runtimes).queryByText("docker")).toBeNull();
+    await screen.findByText("web");
     expect(screen.queryByRole("group", { name: "按运行时筛选" })).toBeNull();
   });
 
@@ -478,16 +460,18 @@ describe("服务页", () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), containerService({ name: "grafana-c" })] });
     const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("ready", { version: "27.3.1" }) } });
+    const { unmount } = await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    const group = await screen.findByRole("group", { name: "按运行时筛选" });
+    await userEvent.click(within(group).getByRole("button", { name: /docker/ }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: /^web/ })).toBeNull());
+    unmount();
+
     await renderRoute("/services/grafana-c", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const actions = await screen.findByRole("group", { name: "服务操作" });
     const state = Object.fromEntries(within(actions).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-disabled") === "true" ? document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "?" : "ok"]));
     expect(state).toEqual({ "停止": "ok", "重启": "ok", ["启动" + "not while the container is running"]: "not while the container is running", ["重载" + NO_RELOAD]: NO_RELOAD, "取消开机启动": "ok" });
     expect(screen.queryByText("只观测")).toBeNull();
     expect(screen.getAllByText("grafana/grafana:11.3.0").length).toBeGreaterThan(0);
-    const group = screen.getByRole("group", { name: "按运行时筛选" });
-    await userEvent.click(within(group).getByRole("button", { name: /docker/ }));
-    await waitFor(() => expect(screen.queryByRole("link", { name: /^web/ })).toBeNull());
-    expect(servicesSource.calls).toEqual([]);
     await userEvent.click(within(actions).getByRole("button", { name: "停止" }));
     const confirm = screen.queryByRole("button", { name: "确认" });
     if (confirm) await userEvent.click(confirm);
@@ -780,180 +764,3 @@ describe("自动发现登记的服务", () => {
   });
 });
 
-describe("Kubernetes 工作负载", () => {
-  it("模型：工作负载名、建议服务名、CPU 取有效的那个（cpu_rate 或 cpu_ns，-1 视为无数据）", () => {
-    const web = kubeService({ name: "web" });
-    expect(refName(web.ref)).toBe("default/deployment/web");
-    expect(suggestedWorkloadName(workloadOf("Billing_API"), [])).toBe("billing-api");
-    expect(suggestedWorkloadName(workloadOf("web"), [web, kubeService({ name: "other", native: { name: "other" } })])).toBe("web");
-    expect(suggestedWorkloadName(workloadOf("web", { uid: "new" }), [kubeService({ name: "front", native: { name: "web" } })])).toBe("front");
-    const a = { sample: sample({ cpuNs: -1, cpuRate: 2_000_000_000 }), receivedAt: 10_000 };
-    const b = { sample: sample({ cpuNs: -1, cpuRate: 500_000_000 }), receivedAt: 12_000 };
-    expect(cpuPercent(a, b)).toBeCloseTo(50);
-    expect(cpuPercent(a, { sample: sample({ cpuNs: -1, cpuRate: -1 }), receivedAt: 12_000 })).toBeNull();
-    expect(installedRuntimes({ systemd: runtimeStatus("ready"), kube: runtimeStatus("not_installed") })).toEqual(["systemd"]);
-    expect(installedRuntimes({ kube: runtimeStatus("ready"), docker: runtimeStatus("ready"), systemd: runtimeStatus("ready") })).toEqual(["systemd", "docker", "kube"]);
-  });
-
-  it("没装 kubernetes：整类不出现，已登记的 kube 服务照样在列表里", async () => {
-    setWidth(1440);
-    const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), kubeService({ name: "legacy", origin: "registered" })] });
-    const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), kube: runtimeStatus("not_installed", { reason: "no kubeconfig" }) } });
-    await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: READS }) });
-    const runtimes = await within(await screen.findByRole("region", { name: "服务概况" })).findByRole("region", { name: "运行时" });
-    expect(within(runtimes).queryByText("kube")).toBeNull();
-    expect(screen.queryByRole("group", { name: "按运行时筛选" })).toBeNull();
-    expect(await screen.findByRole("link", { name: /^legacy/ })).toBeTruthy();
-  });
-
-  it("详情：副本、就绪、镜像；GitOps 管着时写提示；扩展动作照后端能力（HPA 管副本时不能缩放，StatefulSet 不能回滚）", async () => {
-    setWidth(1440);
-    const servicesSource = createTestServicesSource({
-      services: [kubeService({ name: "web" }), kubeService({ name: "api", native: { name: "api", kind: "statefulset", hpa: "api-hpa", managedBy: "argocd", helm: true } })],
-    });
-    const accessSource = createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } });
-    const { unmount } = await renderRoute("/services/web", { servicesSource, accessSource });
-    const group = await screen.findByRole("group", { name: "工作负载操作" });
-    const state = () =>
-      Object.fromEntries(
-        within(group).getAllByRole("button").map((b) => {
-          const why = b.getAttribute("aria-disabled") === "true" ? document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "?" : "";
-          return [(b.textContent ?? "").replace(why, ""), why || "ok"];
-        }),
-      );
-    expect(state()).toEqual({ "调整副本数": "ok", "回滚修订": "ok" });
-    expect(screen.getAllByText("registry.example/web:1.4.2").length).toBeGreaterThan(0);
-    unmount();
-    await renderRoute("/services/api", { servicesSource, accessSource });
-    const group2 = await screen.findByRole("group", { name: "工作负载操作" });
-    const buttons = Object.fromEntries(within(group2).getAllByRole("button").map((b) => [(b.textContent ?? "").slice(0, 5), b.getAttribute("aria-disabled") === "true"]));
-    expect(Object.values(buttons)).toEqual([true, true]);
-    expect((await screen.findAllByText(/argocd/)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/helm upgrade/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("api-hpa").length).toBeGreaterThan(0);
-  });
-
-  it("参数初值：契约的 default 优先，其次服务现状里同名的值；from 按 list / field 取可选值", () => {
-    const p = (x: Partial<ExtParam> & Pick<ExtParam, "name" | "kind">): ExtParam => ({ required: false, ...x });
-    expect(initialParams([p({ name: "replicas", kind: "int" })], { replicas: 3 })).toEqual({ replicas: "3" });
-    expect(initialParams([p({ name: "replicas", kind: "int", default: 2 })], { replicas: 3 })).toEqual({ replicas: "2" });
-    expect(initialParams([p({ name: "revision", kind: "int" })], { replicas: 3 })).toEqual({ revision: "" });
-    const from = { read: "history", list: "revisions", field: "revision" };
-    expect(pickOptions({ revisions: [{ revision: 7 }, { revision: 6 }, { revision: 7 }, { other: 1 }] }, from)).toEqual(["7", "6"]);
-    expect(pickOptions({ revisions: null }, from)).toEqual([]);
-    expect(paramSourceOp("kube", p({ name: "revision", kind: "int", from }))).toBe("service.ext.kube.history");
-    expect(paramSourceOp("docker", p({ name: "revision", kind: "int", from }))).toBeNull();
-  });
-
-  it("缩放：replicas 是契约声明的必填整数（1…1000），初值是现在的副本数；确认后带着 replicas 写 service.ext.kube.scale，副本数跟着变", async () => {
-    setWidth(1440);
-    const servicesSource = createTestServicesSource({ services: [kubeService({ name: "web", native: { replicas: 3 } })] });
-    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
-    await userEvent.click(await screen.findByRole("button", { name: "调整副本数" }));
-    const dialog = await screen.findByRole("dialog", { name: "调整副本数 web" });
-    const replicas = within(dialog).getByRole("spinbutton", { name: /副本数/ }) as HTMLInputElement;
-    expect(replicas.value).toBe("3");
-    expect(replicas.min).toBe("1");
-    expect(replicas.max).toBe("1000");
-    const run = () => within(dialog).getByRole("button", { name: /^调整副本数/ });
-    expect(within(dialog).queryByText("必填")).toBeNull();
-    for (const [bad, why] of [["0", "要是不小于 1 的整数"], ["1001", "要是不大于 1000 的整数"], ["2.5", "要是整数"]] as const) {
-      await userEvent.clear(replicas);
-      await userEvent.type(replicas, bad);
-      expect(within(dialog).getAllByText(why).length).toBeGreaterThan(0);
-      expect(run().getAttribute("aria-disabled")).toBe("true");
-    }
-    await userEvent.clear(replicas);
-    expect(within(dialog).getAllByText("必填").length).toBeGreaterThan(0);
-    await userEvent.type(replicas, "5");
-    await userEvent.click(run());
-    await userEvent.click(await screen.findByRole("button", { name: "确认" }));
-    await waitFor(() => expect(servicesSource.calls).toEqual(['ext scale web {"replicas":5}']));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "调整副本数 web" })).toBeNull());
-    expect(servicesSource.data[0]?.kube?.replicas).toBe(5);
-  });
-
-  it("回滚：revision 按契约的 from 从修订历史里选（读 service.ext.kube.history），没选不能提交；高危的按权限快照长按", async () => {
-    setWidth(1440);
-    const servicesSource = createTestServicesSource({ services: [kubeService({ name: "web" })] });
-    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
-    await userEvent.click(await screen.findByRole("button", { name: "回滚修订" }));
-    const dialog = await screen.findByRole("dialog", { name: "回滚修订 web" });
-    const run = within(dialog).getByRole("button", { name: /^回滚修订/ });
-    expect(run.getAttribute("aria-disabled")).toBe("true");
-    await userEvent.click(await within(dialog).findByRole("combobox", { name: /修订/ }));
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(REVISIONS.map((r) => String(r.revision)));
-    await userEvent.click(screen.getByRole("option", { name: String(REVISIONS[1]?.revision) }));
-    await waitFor(() => expect(run.getAttribute("aria-disabled")).toBeNull());
-    expect(servicesSource.calls).toContain("options service.ext.kube.history web");
-    expect(run.getAttribute("data-phase")).toBe("idle");
-    expect(servicesSource.calls.filter((c) => c.startsWith("ext"))).toEqual([]);
-  });
-  it("面板：Pod 与关联对象渲染成表格，HPA 是键值，修订历史显示当前；标签按 capabilities.panels", async () => {
-    setWidth(1440);
-    const servicesSource = createTestServicesSource({ services: [kubeService({ name: "web", native: { replicas: 2, hpa: "web-hpa" } })] });
-    const accessSource = createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } });
-    await renderRoute("/services/web/x/kube.pods", { servicesSource, accessSource });
-    const pods = await screen.findByRole("table");
-    expect(within(pods).getByRole("columnheader", { name: "重启" })).toBeTruthy();
-    expect(within(pods).getByText("10.42.0.10")).toBeTruthy();
-    expect(within(pods).getAllByText("是").length).toBe(2);
-    for (const label of ["Pod", "关联对象", "自动伸缩", "修订历史"]) expect(screen.getByRole("link", { name: label })).toBeTruthy();
-    await userEvent.click(screen.getByRole("link", { name: "关联对象" }));
-    expect(await screen.findByText("web.example.com")).toBeTruthy();
-    expect(screen.getByRole("cell", { name: "Ingress" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("link", { name: "自动伸缩" }));
-    expect(await screen.findByText("最多副本")).toBeTruthy();
-    expect(screen.getByText("10")).toBeTruthy();
-    await userEvent.click(screen.getByRole("link", { name: "修订历史" }));
-    const history = await screen.findByRole("table");
-    expect(within(history).getByText("#6")).toBeTruthy();
-    expect(within(history).getByText("registry.example/web:1.4.0")).toBeTruthy();
-    expect(servicesSource.calls).toEqual(expect.arrayContaining(["panel kube.pods web", "panel kube.related web", "panel kube.hpa web", "panel kube.history web"]));
-  });
-
-  it("收养：工作负载单独一组；GitOps 管着的显示观测到的工具、选了之后后端拒绝的原因原样显示", async () => {
-    const cands = [workloadCandidate("web"), workloadCandidate("gitops-app", {}, "argocd")];
-    const servicesSource = createTestServicesSource({ services: fleet(), candidates: cands });
-    await renderRoute("/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
-    const dialog = await screen.findByRole("dialog", { name: "收养" });
-    const group = within(dialog).getByRole("region", { name: "Kubernetes 工作负载" });
-    expect(within(group).getByText("观测到：argocd（只能登记）")).toBeTruthy();
-    expect(within(group).getAllByRole("radio")).toHaveLength(2);
-    await userEvent.click(within(group).getByRole("radio", { name: /gitops-app/ }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
-    expect(((await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement).value).toBe("gitops-app");
-    expect(within(dialog).getByText(/只能登记、不能收养/)).toBeTruthy();
-    await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
-    expect(await within(dialog).findByText(/managed by argocd: register it \(observed\) instead of adopting it/)).toBeTruthy();
-    const refusal = within(dialog).getByRole("alert");
-    expect(refusal.textContent).toContain("没有通过安全检查");
-    expect(refusal.textContent).toContain("请求 ID req-adopt-1");
-    expect(within(dialog).queryByText(/这个页面在渲染或加载时出错/)).toBeNull();
-    expect(servicesSource.calls).toEqual([]);
-  });
-
-  it("收养：工作负载新建一条记录，名字默认取工作负载名；预览显示身份与副本数，确认后带摘要提交", async () => {
-    const servicesSource = createTestServicesSource({ services: fleet(), candidates: [workloadCandidate("Billing_API", { replicas: 4 })] });
-    await renderRoute("/services/adopt?source=workload&ref=default%2Fdeployment%2FBilling_API&step=service", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
-    const dialog = await screen.findByRole("dialog", { name: "收养" });
-    expect(((await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement).value).toBe("billing-api");
-    expect(within(dialog).queryByRole("combobox", { name: "服务根" })).toBeNull();
-    await userEvent.click(within(dialog).getByRole("button", { name: "预览" }));
-    expect(await within(dialog).findByText("deployment · default/Billing_API")).toBeTruthy();
-    expect(within(dialog).getByText("4")).toBeTruthy();
-    expect(servicesSource.calls).toEqual(["preview default/deployment/Billing_API -> billing-api"]);
-    await userEvent.click(within(dialog).getByRole("button", { name: "确认收养" }));
-    await confirmTyped("billing-api");
-    await waitFor(() => expect(servicesSource.calls[1]).toBe("adopt default/deployment/Billing_API -> billing-api p-billing-api-default/deployment/Billing_API"));
-  });
-
-  it("收养：同一个工作负载已有 kube 服务时是换绑，名字取它", async () => {
-    const existing = kubeService({ name: "front", native: { name: "web" } });
-    const servicesSource = createTestServicesSource({ services: [...fleet(), existing], candidates: [workloadCandidate("web")] });
-    await renderRoute("/services/adopt?source=workload&ref=default%2Fdeployment%2Fweb&step=service", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
-    const dialog = await screen.findByRole("dialog", { name: "收养" });
-    expect(((await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement).value).toBe("front");
-    expect(within(dialog).getByText(/换绑到现在这个/)).toBeTruthy();
-  });
-});

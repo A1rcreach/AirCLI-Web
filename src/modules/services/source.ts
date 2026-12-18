@@ -1,6 +1,6 @@
 import type { ControlTransport, OpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
-import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, MonitorAlertRule, KubeNative as WireKube, KubePod as WireKubePod, KubeRef as WireKubeRef, KubeSpec as WireKubeSpec } from "../../contract/contract";
+import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, MonitorAlertRule } from "../../contract/contract";
 import { panelOf, pickOptions, type ExtArgs, type ParamFrom } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
 import { toRule, wireRule, type AlertRule, type CollectConfig } from "../monitoring/series";
@@ -59,23 +59,13 @@ export interface Desired {
   policy: string;
 }
 
-/** Kubernetes 工作负载的身份：namespace、kind（deployment | statefulset | daemonset）、name；uid 认定是同一个对象（删了重建就变）；replicas 是 start 恢复的副本数 */
-export interface Workload {
-  namespace: string;
-  kind: string;
-  name: string;
-  uid: string;
-  replicas: number;
-}
-
-/** 运行时里的对象：kind 是运行时；systemd 时 unit 是 unit 名，docker 时 container 是容器名、containerId 是容器 ID（compose 项目时这两个为空、project 是项目名），kube 时 workload 是工作负载 */
+/** 运行时里的对象：kind 是运行时；systemd 时 unit 是 unit 名，docker 时 container 是容器名、containerId 是容器 ID（compose 项目时这两个为空、project 是项目名） */
 export interface RuntimeRef {
   kind: string;
   unit: string;
   container: string;
   containerId: string;
   project: string;
-  workload: Workload | null;
 }
 
 /** Docker 对容器的原生报告（native.docker，Engine API 的 inspect） */
@@ -118,59 +108,18 @@ export interface ComposeNative {
   members: readonly ComposeMember[];
 }
 
-/** 工作负载的一个 Pod（waiting：容器在等什么，例如 CrashLoopBackOff） */
-export interface KubePod {
-  name: string;
-  phase: string;
-  node: string;
-  ip: string;
-  ready: boolean;
-  restarts: number;
-  waiting: string;
-  startedAt: string;
-}
-
-/**
- * 集群对工作负载的原生报告（native.kube）：replicas 是它的 spec 要的副本数（DaemonSet 是该跑的节点数），
- * ready / updated / available 是控制器的计数；hpa 是管着副本数的自动伸缩器，managedBy 是让它保持收敛的 GitOps 工具，
- * helm 是 Helm 装的（之后的 helm upgrade 会盖掉 airctl 的改动）
- */
-export interface KubeNative {
-  uid: string;
-  namespace: string;
-  kind: string;
-  name: string;
-  replicas: number;
-  ready: number;
-  updated: number;
-  available: number;
-  generation: number;
-  observedGeneration: number;
-  images: readonly string[];
-  selector: string;
-  pods: readonly KubePod[];
-  hpa: string;
-  managedBy: string;
-  helm: boolean;
-  labels: Readonly<Record<string, string>>;
-}
-
 /** 服务列表的一行（service.list / service.status 的 ServiceInfo） */
 export interface Service {
   name: string;
-  /** 服务目录所在的服务根（受管服务与收养的 systemd unit 才有）与根里的分组路径；没有服务目录的服务两者都空 */
   home: string;
   group: string;
-  /** managed（airctl 生成）、adopted（收养的原生对象）、registered（只登记观测） */
   origin: string;
-  /** Docker 自动发现登记的（仅观测）；pinned 是管理员接管过（发现不再刷新或回收它） */
   auto: boolean;
   pinned: boolean;
   runtime: string;
   ref: RuntimeRef;
   installed: boolean;
   revision: number;
-  /** 最近一次变化（契约改动、收养、相位变化）的时间，unix 秒；0 是后端没有记录 */
   changedAt: number;
   runAs: string;
   privileged: boolean;
@@ -180,7 +129,6 @@ export interface Service {
   docker: DockerNative | null;
   /** compose 项目（ref.project）的成员与文件清单；别的服务为 null */
   compose: ComposeNative | null;
-  kube: KubeNative | null;
   /** 主机代理问不到时没有能力描述符（相位为 unknown，原因写在 reason） */
   capabilities: Capabilities | null;
   desired: Desired | null;
@@ -327,7 +275,7 @@ export interface AdoptResult {
   preview: string;
   opId: string;
   /** 将记录的契约：systemd 是 unit 名；容器是容器名、完整 ID 与重启策略（读自容器，收养不改它）；compose 项目是项目名；工作负载是它的身份和副本数 */
-  spec: { home: string; group: string; description: string; desired: Desired; dependsOn: readonly string[]; unit: string; container: string; containerId: string; project: string; restart: string; workload: Workload | null };
+  spec: { home: string; group: string; description: string; desired: Desired; dependsOn: readonly string[]; unit: string; container: string; containerId: string; project: string; restart: string };
   /** 后端的计划步骤（意图名，按执行顺序）：先记录服务，进程收养还有写 drop-in、启用、停进程、启动 */
   steps: readonly string[];
   /** 进程收养：服务将怎样启动这个进程（命令、目录、运行身份、带进契约的环境变量名；值不进前端）；其他来源为 null */
@@ -422,13 +370,13 @@ export interface ServicesSource {
 }
 
 interface WireSupport { ok: boolean; reason?: string }
-interface WireRef { kind: string; systemd?: { unit: string }; docker?: { name: string; id: string; project?: string }; kube?: WireKubeRef }
+interface WireRef { kind: string; systemd?: { unit: string }; docker?: { name: string; id: string; project?: string } }
 interface WireDocker { id: string; name: string; status: string; health?: string; exit_code: number; oom_killed: boolean; restart_count: number; restart: string; image: string; image_id: string; started_at: string; ports: { container_port: number; proto: string; host_ip: string; host_port: number }[] | null; mounts: { type: string; source: string; destination: string; rw: boolean }[] | null; networks: string[] | null; labels: Record<string, string> | null }
 interface WireSystemd { load_state: string; load_error?: string; active_state: string; sub_state: string; unit_file_state: string; fragment_path?: string; drop_ins?: string[] | null; exec_start?: string[] | null; user?: string; group?: string; working_dir?: string; main_pid?: number; n_restarts?: number; exec_main_status?: number; can_reload: boolean }
 interface WireDesired { state: string; enabled?: boolean; policy: string }
-interface WireInfo { name: string; home?: string; group?: string; origin: string; auto?: boolean; pinned?: boolean; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; compose?: WireCompose; kube?: WireKube }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
+interface WireInfo { name: string; home?: string; group?: string; origin: string; auto?: boolean; pinned?: boolean; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: string; native?: { systemd?: WireSystemd; docker?: WireDocker; compose?: WireCompose }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
 interface WireProcess { process: { pid: number; start: number }; cgroup: string; user: string; group: string; uid: number; gid: number; exe: string; argv: string[] | null; cwd: string; age_sec: number; tree: number[] | null; ports: number[] | null; stdout: string; stderr: string; env_names: string[] | null }
-interface WireSpec { name: string; home?: string; group?: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; project?: string; restart: string }; kube?: WireKubeSpec }; listen_ports: number[] | null; desired: WireDesired; depends_on: string[] | null }
+interface WireSpec { name: string; home?: string; group?: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; project?: string; restart: string } }; listen_ports: number[] | null; desired: WireDesired; depends_on: string[] | null }
 interface WireMonitor { enabled?: boolean; paths: string[] | null; external_deps: string[] | null; collect: { enabled: boolean; interval_seconds?: number; metrics: string[] | null; retention_days?: number }; alerts: MonitorAlertRule[] | null }
 interface WireShow { info: WireInfo; spec: WireSpec; monitor: WireMonitor; plain: boolean; grants: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
 interface WireSample { cpu_ns: number; cpu_rate: number; mem_bytes: number; mem_limit: number; pids: number; io_read: number; io_write: number; net_rx: number; net_tx: number; at: number }
@@ -444,13 +392,7 @@ const pick = <K extends string>(m: Record<string, WireSupport> | null | undefine
   }
   return out;
 };
-const toWorkload = (k: WireKubeRef | WireKubeSpec): Workload => ({ namespace: k.namespace, kind: k.kind, name: k.name, uid: k.uid, replicas: k.replicas });
-const toRef = (r: WireRef): RuntimeRef => ({ kind: r.kind, unit: r.systemd?.unit ?? "", container: r.docker?.name ?? "", containerId: r.docker?.id ?? "", project: r.docker?.project ?? "", workload: r.kube ? toWorkload(r.kube) : null });
-const toPod = (p: WireKubePod): KubePod => ({ name: p.name, phase: p.phase, node: p.node, ip: p.ip, ready: p.ready, restarts: p.restarts, waiting: p.waiting ?? "", startedAt: p.started_at });
-const toKube = (k: WireKube): KubeNative => ({
-  uid: k.uid, namespace: k.namespace, kind: k.kind, name: k.name, replicas: k.replicas, ready: k.ready, updated: k.updated, available: k.available, generation: k.generation, observedGeneration: k.observed_generation,
-  images: k.images ?? [], selector: k.selector, pods: (k.pods ?? []).map(toPod), hpa: k.hpa ?? "", managedBy: k.managed_by ?? "", helm: k.helm, labels: k.labels ?? {},
-});
+const toRef = (r: WireRef): RuntimeRef => ({ kind: r.kind, unit: r.systemd?.unit ?? "", container: r.docker?.name ?? "", containerId: r.docker?.id ?? "", project: r.docker?.project ?? "" });
 const toDocker = (d: WireDocker): DockerNative => ({
   id: d.id, name: d.name, status: d.status, health: d.health ?? "", exitCode: d.exit_code, oomKilled: d.oom_killed, restartCount: d.restart_count, restart: d.restart, image: d.image, imageId: d.image_id, startedAt: d.started_at,
   ports: (d.ports ?? []).map((p) => ({ containerPort: p.container_port, proto: p.proto, hostIp: p.host_ip, hostPort: p.host_port })),
@@ -472,7 +414,6 @@ const toService = (w: WireInfo): Service => ({
   systemd: w.native?.systemd ? toSystemd(w.native.systemd) : null,
   docker: w.native?.docker ? toDocker(w.native.docker) : null,
   compose: w.native?.compose ? toCompose(w.native.compose) : null,
-  kube: w.native?.kube ? toKube(w.native.kube) : null,
   capabilities: w.capabilities ? { ops: pick(w.capabilities.ops, ACTIONS), read: pick(w.capabilities.read, ["logs", "logs.follow", "stats"] as const), ext: Object.fromEntries(Object.entries(w.capabilities.ext ?? {}).map(([k, v]) => [k, support(v)])), panels: w.capabilities.panels ?? [] } : null,
   desired: w.desired ? toDesired(w.desired) : null,
   ports: w.ports ?? [], dependsOn: w.depends_on ?? [], target: w.target ?? "", note: w.note ?? "",
@@ -489,7 +430,7 @@ const toProcess = (p: WireProcess): ProcessInfo => ({
 });
 const toAdopt = (w: WireAdopt): AdoptResult => ({
   message: w.message, preview: w.preview, opId: w.op_id ?? "",
-  spec: { home: w.spec.home ?? "", group: w.spec.group ?? "", description: w.spec.description, desired: toDesired(w.spec.desired), dependsOn: w.spec.depends_on ?? [], unit: w.spec.runtime.systemd?.unit?.name ?? "", container: w.spec.runtime.docker?.container ?? "", containerId: w.spec.runtime.docker?.id ?? "", project: w.spec.runtime.docker?.project ?? "", restart: w.spec.runtime.docker?.restart ?? "", workload: w.spec.runtime.kube ? toWorkload(w.spec.runtime.kube) : null },
+  spec: { home: w.spec.home ?? "", group: w.spec.group ?? "", description: w.spec.description, desired: toDesired(w.spec.desired), dependsOn: w.spec.depends_on ?? [], unit: w.spec.runtime.systemd?.unit?.name ?? "", container: w.spec.runtime.docker?.container ?? "", containerId: w.spec.runtime.docker?.id ?? "", project: w.spec.runtime.docker?.project ?? "", restart: w.spec.runtime.docker?.restart ?? "" },
   // 契约里的 env 是 名字 → <redacted>（后端预览不带值）：只要名字
   exec: w.process && w.spec.runtime.systemd?.exec ? { argv: w.spec.runtime.systemd.exec.argv ?? [], workingDir: w.spec.runtime.systemd.exec.working_dir, user: w.spec.runtime.systemd.run?.user ?? "", group: w.spec.runtime.systemd.run?.group ?? "", envNames: Object.keys(w.spec.runtime.systemd.exec.env ?? {}).sort() } : null,
   process: w.process ? toProcess(w.process) : null,
@@ -497,7 +438,7 @@ const toAdopt = (w: WireAdopt): AdoptResult => ({
   steps: w.steps ?? [],
 });
 const wireRef = (r: RuntimeRef): WireRef =>
-  r.kind === "systemd" ? { kind: r.kind, systemd: { unit: r.unit } } : r.kind === "docker" ? { kind: r.kind, docker: r.project ? { name: "", id: "", project: r.project } : { name: r.container, id: r.containerId } } : r.kind === "kube" && r.workload ? { kind: r.kind, kube: r.workload } : { kind: r.kind };
+  r.kind === "systemd" ? { kind: r.kind, systemd: { unit: r.unit } } : r.kind === "docker" ? { kind: r.kind, docker: r.project ? { name: "", id: "", project: r.project } : { name: r.container, id: r.containerId } } : { kind: r.kind };
 
 /** 服务目录的位置：空的 home、group 不写（后端的省略即空；没有 home 的受管服务落在内建根 services） */
 export const placement = (p: { home: string; group: string }): { home?: string; group?: string } => ({ ...(p.home ? { home: p.home } : {}), ...(p.group ? { group: p.group } : {}) });

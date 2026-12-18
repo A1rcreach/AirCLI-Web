@@ -13,6 +13,8 @@ import { TextField } from "../../components/base/TextField";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
+import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
+import { useNodeScope } from "../../node-scope";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useRunAction } from "../../components/composite/run-action";
 import { useResource } from "../../primitive/async";
@@ -30,7 +32,7 @@ import { useFindingKindLabel } from "./labels";
 
 const ALL = "all";
 const CHECK_TONE: Record<string, BadgeTone> = { pass: "success", warning: "warning", fail: "danger" };
-const DISCOVERY_PATH = "/services/discovery" as const;
+const DISCOVERY_PATH = "/discovery" as const;
 
 /**
  * /services/discovery：服务域下的平台级发现与监控。五个视图：
@@ -42,10 +44,11 @@ const DISCOVERY_PATH = "/services/discovery" as const;
 export function MonitoringPage({ search }: { search: MonitorSearch }) {
   const { t } = useI18n();
   const source = useMonitorSource();
+  const { nodeId } = useNodeScope();
   const { navigate } = useNavigation();
   const openOnly = search.state !== "all";
-  const items = useResource((signal) => source.items(signal), [source]);
-  const findings = useResource((signal) => source.findings(openOnly, signal), [source, openOnly]);
+  const items = useResource((signal) => source.items(signal), [source, nodeId]);
+  const findings = useResource((signal) => source.findings(openOnly, signal), [source, openOnly, nodeId]);
   const run = useRunAction();
   const setSearch = (patch: Partial<MonitorSearch>) => void navigate({ to: DISCOVERY_PATH, search: { ...search, ...patch }, replace: true });
   const refresh = () => {
@@ -82,6 +85,9 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
         </>
       }
     >
+      <div className="mb-4">
+        <NodeScopeBanner />
+      </div>
       <Summary items={items.status === "ready" ? items.data : null} findings={findings.status === "ready" ? findings.data : null} openOnly={openOnly} />
       <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-3">
         <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("alerts"), tab("roots")]} />

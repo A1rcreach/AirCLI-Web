@@ -4,6 +4,7 @@ import { ArrowLeft, ShieldAlert, Unplug } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../layout/viewport";
+import { useNodeScope } from "../../node-scope";
 import { Badge } from "../../components/base/Badge";
 import { Skeleton } from "../../components/base/Skeleton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
@@ -32,8 +33,9 @@ import { useServiceEvents } from "./use-service-events";
 export function ServiceDetail({ name, search, children }: { name: string; search: ServiceSearch; children: ReactNode }) {
   const { t } = useI18n();
   const source = useServicesSource();
+  const { nodeId } = useNodeScope();
   const list = useContext(ListDetailContext);
-  const detail = useResource((signal) => source.show(name, signal), [source, name]);
+  const detail = useResource((signal) => source.show(name, signal), [source, name, nodeId]);
   usePoll(detail.reload, LIST_POLL_MS);
   useServiceEvents(detail.reload, name);
   const data = dataOf(detail);
@@ -74,10 +76,8 @@ export function ServiceDetail({ name, search, children }: { name: string; search
 
 function BackLink({ search, tight }: { search: ServiceSearch; tight?: boolean }) {
   const { t } = useI18n();
-  const single = useViewportWidth() < BREAKPOINTS.inspector;
-  if (!single) return null;
   return (
-    <AppLink to="/services" search={{ ...search }} className={clsx("inline-flex items-center gap-1.5 rounded-sm text-xs text-fg-tertiary hover:text-fg", tight ? "mb-1.5" : "mb-3")}>
+    <AppLink to="/services" search={{ ...search }} className={clsx("inline-flex items-center gap-1.5 rounded-sm text-xs text-fg-tertiary transition-colors hover:text-fg", tight ? "mb-1.5" : "mb-3")}>
       <ArrowLeft aria-hidden className="size-3.5" />
       {t("services.back")}
     </AppLink>
@@ -90,7 +90,6 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
   const color = phaseColor(s.phase);
   const boot = bootEnabled(s);
   const dk = s.docker;
-  const kb = s.kube;
   const cp = s.compose;
   const started = dk ? dockerStarted(dk.startedAt) : null;
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
@@ -105,14 +104,6 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
         [t("services.fact.members"), cp.members.filter((m) => m.status === "running").length + " / " + cp.members.length],
         [t("services.fact.workingDir"), cp.workingDir || "—"],
         [t("services.fact.configFiles"), cp.configFiles.length ? cp.configFiles.map((f) => f.split("/").pop()).join(", ") : "—"],
-      ]
-    : kb
-    ? [
-        [t("services.fact.workload"), kb.kind + " · " + kb.namespace],
-        [t("services.fact.replicas"), kb.ready + " / " + kb.replicas],
-        [t("services.fact.image"), kb.images.length ? kb.images.join(", ") : "—"],
-        [t("services.fact.managedBy"), kb.managedBy || (kb.helm ? "Helm" : "—")],
-        [t("services.fact.hpa"), kb.hpa || "—"],
       ]
     : dk
     ? [
@@ -250,6 +241,7 @@ function DetailTabs({ service: s, search }: { service: Service; search: ServiceS
     { key: "overview", label: t("services.tab.overview"), to: "/services/$name" as const, params, search: { ...search }, current: pathname === base || pathname === base + "/" },
     { key: "logs", label: t("services.tab.logs"), to: "/services/$name/logs" as const, params, search: { ...search }, current: pathname === base + "/logs" },
     { key: "metrics", label: t("services.tab.metrics"), to: "/services/$name/metrics" as const, params, search: { ...search }, current: pathname === base + "/metrics" },
+    { key: "monitoring", label: t("services.tab.monitoring"), to: "/services/$name/monitoring" as const, params, search: { ...search }, current: pathname === base + "/monitoring" },
     ...[
       ...frontPanels(s).map((id) => ({ id, label: t(("services.tab." + id) as MessageKey) })),
       ...panels.filter((p) => p.kind !== "terminal" || terminalVisible).map((p) => ({ id: p.id, label: t(p.title as MessageKey) })),

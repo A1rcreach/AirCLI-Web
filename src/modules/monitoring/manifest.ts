@@ -1,10 +1,10 @@
 import { ScanSearch } from "lucide-react";
 import type { ModuleManifest } from "../module-manifest";
 
-/** 服务域下的主机级发现与行为检查（/services/discovery）。 */
+/** 独立主机级发现与行为监控（/discovery）。 */
 export const monitoringModule: ModuleManifest = {
   id: "discovery",
-  path: "/services/discovery",
+  path: "/discovery",
   titleKey: "module.discovery",
   descriptionKey: "module.discovery.desc",
   icon: ScanSearch,

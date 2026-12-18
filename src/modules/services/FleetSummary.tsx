@@ -136,7 +136,7 @@ function DiscoveryCard() {
   const a = useAvailability("service.discovery.items");
   if (a.state !== "available") return null;
   return (
-    <AppLink to="/services/discovery" className="group relative overflow-hidden rounded-lg border border-line-subtle bg-surface p-4 transition-[border-color,transform] duration-normal hover:-translate-y-px hover:border-accent">
+    <AppLink to="/discovery" className="group relative overflow-hidden rounded-lg border border-line-subtle bg-surface p-4 transition-[border-color,transform] duration-normal hover:-translate-y-px hover:border-accent">
       <span className="flex items-center gap-3">
         <span className="grid size-9 place-items-center rounded-md bg-inset text-accent-fg shadow-[0_0_18px_var(--color-accent-glow)]">
           <ScanSearch aria-hidden className="size-4" />

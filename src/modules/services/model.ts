@@ -1,6 +1,6 @@
 import type { BadgeTone } from "../../components/base/Badge";
 import type { ServiceCreateParams, ServiceTemplate } from "../../contract/contract";
-import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type Sample, type Service, type Support, type Workload } from "./source";
+import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type Sample, type Service, type Support } from "./source";
 
 /** 列表自动重读的间隔（毫秒）：相位变化在这个节奏里看到 */
 export const LIST_POLL_MS = 5_000;
@@ -36,7 +36,7 @@ export function parseServiceSearch(raw: Record<string, unknown>): ServiceSearch 
 export function filterServices(services: readonly Service[], search: ServiceSearch): Service[] {
   const q = search.q?.toLowerCase();
   return services
-    .filter((s) => !q || [s.name, s.home, s.group, refName(s.ref), s.runtime, s.note, s.docker?.image ?? "", ...(s.kube?.images ?? [])].some((x) => x.toLowerCase().includes(q)))
+    .filter((s) => !q || [s.name, s.home, s.group, refName(s.ref), s.runtime, s.note, s.docker?.image ?? ""].some((x) => x.toLowerCase().includes(q)))
     .filter((s) => !search.phase?.length || search.phase.includes(s.phase))
     .filter((s) => !search.runtime?.length || search.runtime.includes(s.runtime))
     .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase] || a.name.localeCompare(b.name));
@@ -96,9 +96,9 @@ export function dockerPort(p: { containerPort: number; proto: string; hostIp: st
   return (p.hostPort ? (p.hostIp ? p.hostIp + ":" : "") + p.hostPort + "→" : "") + p.containerPort + "/" + p.proto;
 }
 
-/** 运行时对象的名字：systemd 是 unit 名，docker 是容器名（compose 项目是项目名），kube 是 namespace/kind/name */
+/** 运行时对象的名字：systemd 是 unit 名，docker 是容器名（compose 项目是项目名） */
 export function refName(ref: RuntimeRef): string {
-  return ref.unit || ref.container || ref.project || (ref.workload ? [ref.workload.namespace, ref.workload.kind, ref.workload.name].join("/") : "");
+  return ref.unit || ref.container || ref.project || "";
 }
 
 /** 候选的对象名：unit 名、容器名、namespace/kind/name；进程是它的 PID（进程候选没有运行时引用） */
@@ -204,12 +204,6 @@ function sanitizeName(raw: string): string {
 /** 收养容器或 compose 项目时建议的服务名：管着同名容器（或同名项目）的 docker 服务已在就是它（重建后换绑），否则把对象名改成合法的服务名 */
 export function suggestedName(ref: RuntimeRef, services: readonly Service[]): string {
   return services.find((s) => s.runtime === "docker" && s.ref.container === ref.container && s.ref.project === ref.project)?.name ?? sanitizeName(refName(ref));
-}
-
-/** 收养工作负载时建议的服务名：同一个工作负载的 kube 服务已在就是它（工作负载重建后换绑），否则把工作负载名改成合法的服务名 */
-export function suggestedWorkloadName(w: Workload, services: readonly Service[]): string {
-  const same = (x: Workload | null) => x?.namespace === w.namespace && x.kind === w.kind && x.name === w.name;
-  return services.find((s) => s.runtime === "kube" && same(s.ref.workload))?.name ?? sanitizeName(w.name);
 }
 
 /** 收养进程时建议的服务名：程序文件名改成合法的服务名 */

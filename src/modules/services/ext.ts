@@ -69,7 +69,7 @@ export function initialParams(params: readonly ExtParam[], current: Readonly<Rec
 
 /** 服务现状里可作参数初值的那份：运行时的原生报告（native.<运行时>），没有时为空 */
 export function currentOf(s: Service): Readonly<Record<string, unknown>> {
-  const native = s.runtime === "systemd" ? s.systemd : s.runtime === "docker" ? s.docker : s.runtime === "kube" ? s.kube : null;
+  const native = s.runtime === "systemd" ? s.systemd : s.runtime === "docker" ? s.docker : null;
   return native ? { ...native } : {};
 }
 
