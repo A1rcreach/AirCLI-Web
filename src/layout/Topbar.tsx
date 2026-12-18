@@ -1,6 +1,6 @@
 import { DropdownMenu } from "radix-ui";
 import { Search, PanelRight, Menu, Moon, Sun, Sparkles, Languages, Check, MoreHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useI18n } from "../i18n/i18n-context";
 import { useTheme } from "../theme/theme-context";
 import { THEMES, type ThemeName } from "../theme/theme";
@@ -9,7 +9,8 @@ import { findModuleByPath } from "../modules/registry";
 import { Kbd } from "../components/base/Kbd";
 import { Tooltip } from "../components/base/Tooltip";
 import { useShell } from "./shell-context";
-import { useCurrentRoute } from "../routing";
+import { AppLink, useCurrentRoute } from "../routing";
+import { NodeSwitcher } from "./NodeSwitcher";
 
 const themeIcons: Record<ThemeName, ReactNode> = {
   dark: <Moon aria-hidden className="size-4" />,
@@ -39,7 +40,13 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
   const { t, locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
   const { setCommandOpen, inspectorOpen, setInspectorOpen, narrow, setNavOpen } = useShell();
-  const current = findModuleByPath(useCurrentRoute().pathname);
+  const { pathname } = useCurrentRoute();
+  const current = findModuleByPath(pathname);
+  const subSegments = useMemo(() => {
+    if (!current) return [];
+    const rest = pathname.slice(current.path.length).replace(/^\/+/, "");
+    return rest ? rest.split("/").map((s) => decodeURIComponent(s)) : [];
+  }, [current, pathname]);
 
   return (
     <header className="flex h-full items-center gap-2 border-b border-line-subtle px-2 narrow:gap-3 narrow:border-b-0 narrow:px-3 narrow:pl-1">
@@ -48,15 +55,40 @@ export function Topbar({ notifications, account }: { notifications?: ReactNode; 
           <Menu aria-hidden className="size-4" />
         </IconButton>
       ) : null}
-      <nav aria-label="breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
+      <nav aria-label="breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
         {current ? (
           <>
             <span className="hidden text-fg-tertiary narrow:inline">{t(`nav.group.${current.group}` as Parameters<typeof t>[0])}</span>
             <span aria-hidden className="hidden text-fg-disabled narrow:inline">/</span>
-            <span aria-current="page" className="truncate font-medium text-fg">{t(current.titleKey)}</span>
+            {subSegments.length > 0 ? (
+              <AppLink to={current.path} className="truncate text-fg-secondary transition-colors hover:text-fg">
+                {t(current.titleKey)}
+              </AppLink>
+            ) : (
+              <span aria-current="page" className="truncate font-medium text-fg">
+                {t(current.titleKey)}
+              </span>
+            )}
+            {subSegments.map((seg, idx) => {
+              const isLast = idx === subSegments.length - 1;
+              return (
+                <span key={`${seg}-${idx}`} className="flex min-w-0 items-center gap-1.5">
+                  <span aria-hidden className="text-fg-disabled">/</span>
+                  <span
+                    aria-current={isLast ? "page" : undefined}
+                    className={isLast ? "truncate font-medium text-fg" : "truncate text-fg-secondary"}
+                  >
+                    {seg}
+                  </span>
+                </span>
+              );
+            })}
           </>
         ) : null}
       </nav>
+      <div className="hidden narrow:flex">
+        <NodeSwitcher />
+      </div>
       <div className="ml-auto flex items-center gap-0.5 narrow:gap-1">
         <button
           type="button"

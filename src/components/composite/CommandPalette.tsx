@@ -2,6 +2,8 @@ import { Dialog as D } from "radix-ui";
 import { Search, CornerDownLeft } from "lucide-react";
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { clsx } from "clsx";
+import * as m from "motion/react-m";
+import { SPRING_SNAPPY } from "../../motion";
 import { Kbd } from "../base/Kbd";
 import { filterCommands, type Command } from "./command-filter";
 
@@ -86,11 +88,27 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
                     aria-description={command.disabledReason}
                     onMouseMove={() => setActive(index)}
                     onClick={() => run(command)}
-                    className={clsx("flex h-9 cursor-default items-center gap-3 rounded-md px-3 text-sm", index === current ? "bg-selected text-fg" : "text-fg-secondary", command.disabledReason && "text-fg-disabled")}
+                    className={clsx(
+                      "relative flex h-9 cursor-default items-center gap-3 rounded-md px-3 text-sm transition-colors duration-instant",
+                      index === current ? "text-fg" : "text-fg-secondary",
+                      command.disabledReason && "text-fg-disabled",
+                    )}
                   >
-                    <span className="flex-1 truncate">{command.label}</span>
-                    {command.disabledReason && index === current ? <span className="max-w-[60%] truncate text-xs text-fg-tertiary">{command.disabledReason}</span> : null}
-                    {index === current && !command.disabledReason ? <CornerDownLeft aria-hidden className="size-3.5 text-accent-fg" /> : null}
+                    {index === current ? (
+                      <m.span
+                        layoutId={`cmd-active-${listId}`}
+                        transition={SPRING_SNAPPY}
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 rounded-md bg-selected shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
+                      />
+                    ) : null}
+                    <span className="relative z-1 flex-1 truncate">{command.label}</span>
+                    {command.disabledReason && index === current ? (
+                      <span className="relative z-1 max-w-[60%] truncate text-xs text-fg-tertiary">{command.disabledReason}</span>
+                    ) : null}
+                    {index === current && !command.disabledReason ? (
+                      <CornerDownLeft aria-hidden className="relative z-1 size-3.5 text-accent-fg" />
+                    ) : null}
                   </div>
                 </li>
               );

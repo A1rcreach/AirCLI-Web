@@ -29,8 +29,8 @@ describe("AppShell", () => {
   it("Q6：无权导航项仍显示、可聚焦、aria-disabled、不是链接、悬停或聚焦给原因、无锁图标", async () => {
     const accessSource = createTestFactSource({ ops: { "system.status": verdict(true), "identity.account.list": verdict(false, "read", "none", "admin-required") } });
     await renderWithProviders(<AppShell sidebar={<Sidebar />} topbar={<Topbar />} statusBar={<StatusBar />} skipLabel="跳">x</AppShell>, { accessSource });
-    await waitFor(() => expect(screen.getByRole("link", { name: "身份和角色" })).toHaveAttribute("aria-disabled", "true"));
-    const item = screen.getByRole("link", { name: "身份和角色" });
+    await waitFor(() => expect(screen.getByRole("link", { name: "身份和权限" })).toHaveAttribute("aria-disabled", "true"));
+    const item = screen.getByRole("link", { name: "身份和权限" });
     expect(item).not.toHaveAttribute("href");
     expect(item).toHaveAttribute("tabindex", "0");
     expect(item).toHaveAccessibleDescription(renderBackendText("zh-CN", { key: "reason.admin-required" }));

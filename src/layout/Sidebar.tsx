@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
 import { clsx } from "clsx";
+import * as Motion from "motion/react-m";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { SPRING_SNAPPY } from "../motion";
 import { BrandMark } from "../brand/BrandMark";
 import { useI18n } from "../i18n/i18n-context";
 import { describeCause, useAccessState, useAvailability } from "../access";
@@ -17,10 +18,6 @@ export function Sidebar() {
   const { t } = i18n;
   const { sidebarCollapsed: collapsed, setSidebarCollapsed, narrow } = useShell();
   const compact = collapsed && !narrow;
-  const { pathname } = useCurrentRoute();
-  const listRef = useRef<HTMLDivElement>(null);
-  const indicatorRef = useRef<HTMLSpanElement>(null);
-  useActiveIndicator(listRef, indicatorRef, pathname + (compact ? ":c" : ""));
 
   return (
     <nav aria-label={t("app.name")} className="flex h-full flex-col bg-(--sidebar-bg) [--scroll-fade:var(--color-bg-page)]">
@@ -34,16 +31,7 @@ export function Sidebar() {
         )}
       </div>
       <ScrollRegion className={clsx("pb-4", compact ? "px-2" : "px-3")}>
-        <div ref={listRef} className="relative">
-          {/* 激活指示：唯一一枚胶囊（带左侧光条），在导航项之间平滑滑动，而不是每项各自闪现 */}
-          <span
-            ref={indicatorRef}
-            aria-hidden
-            data-nav-indicator=""
-            className="pointer-events-none absolute inset-x-0 top-0 h-8 rounded-md bg-(--sidebar-item-bg-active) opacity-0 shadow-(--sidebar-item-shadow-active) transition-[transform,height,opacity] duration-slow ease-spring"
-          >
-            <span className={clsx("absolute top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_10px_var(--color-accent-glow)]", compact ? "-left-2" : "-left-3")} />
-          </span>
+        <div className="relative">
         {NAV_GROUPS.map((group) => {
           const items = MODULES.filter((m) => m.group === group);
           if (items.length === 0) return null;
@@ -81,19 +69,6 @@ export function Sidebar() {
 }
 
 const ITEM = "group relative flex h-8 items-center gap-2.5 rounded-md text-sm transition-[background-color,color,box-shadow] duration-fast ease-out";
-
-/** 把激活指示移到当前激活导航项（aria-current=page）的位置；key 变化（换页、收起侧栏）时重量。直接写指示元素的样式，不经过渲染。 */
-function useActiveIndicator(listRef: RefObject<HTMLDivElement | null>, indicatorRef: RefObject<HTMLSpanElement | null>, key: string) {
-  useLayoutEffect(() => {
-    const el = indicatorRef.current;
-    if (!el) return;
-    const active = listRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    el.style.opacity = active ? "1" : "0";
-    if (!active) return;
-    el.style.transform = `translateY(${active.offsetTop}px)`;
-    el.style.height = active.offsetHeight + "px";
-  }, [listRef, indicatorRef, key]);
-}
 
 /** 节点上下文：当前连接的控制服务地址与连接状态；收起时只留状态灯。 */
 function NodeContext({ compact }: { compact: boolean }) {
@@ -152,8 +127,19 @@ function NavItem({ module: m, compact }: { module: ModuleManifest; compact: bool
       aria-current={isActive ? "page" : undefined}
       className={clsx(ITEM, compact ? "justify-center" : "px-2", isActive ? "font-medium text-fg" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg")}
     >
-      <Icon aria-hidden className={clsx("size-4 shrink-0", isActive ? "text-accent-fg" : "text-fg-tertiary group-hover:text-fg-secondary")} strokeWidth={1.75} />
-      {compact ? null : <span className="truncate">{label}</span>}
+      {isActive ? (
+        <Motion.span
+          layoutId="sidebar-active-pill"
+          transition={SPRING_SNAPPY}
+          aria-hidden
+          data-nav-indicator=""
+          className="pointer-events-none absolute inset-0 rounded-md bg-(--sidebar-item-bg-active) shadow-(--sidebar-item-shadow-active)"
+        >
+          <span className={clsx("absolute top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_10px_var(--color-accent-glow)]", compact ? "-left-2" : "-left-3")} />
+        </Motion.span>
+      ) : null}
+      <Icon aria-hidden className={clsx("relative z-1 size-4 shrink-0", isActive ? "text-accent-fg" : "text-fg-tertiary group-hover:text-fg-secondary")} strokeWidth={1.75} />
+      {compact ? null : <span className="relative z-1 truncate">{label}</span>}
     </AppLink>
   );
   return <li>{compact ? <Tooltip side="right" content={label}>{link}</Tooltip> : link}</li>;

@@ -4,6 +4,8 @@ import { Dialog as D } from "radix-ui";
 import { clsx } from "clsx";
 import { ShellContext, type InspectorMeta } from "./shell-context";
 import { BREAKPOINTS, useViewportWidth } from "./viewport";
+import { StageView } from "../motion";
+import { useNodeScope } from "../node-scope";
 
 interface AppShellProps {
   sidebar: ReactNode;
@@ -30,6 +32,7 @@ interface AppShellProps {
  */
 export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skipLabel, viewKey, children }: AppShellProps) {
   const width = useViewportWidth();
+  const { isRemote } = useNodeScope();
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [sidebarPreference, setSidebarCollapsed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -75,11 +78,20 @@ export function AppShell({ sidebar, topbar, statusBar, inspector, overlays, skip
         <main
           id="main"
           tabIndex={-1}
-          className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-(--stage-bg) outline-none backdrop-blur-(--surface-blur) [--scroll-fade:var(--stage-bg)] [grid-area:main] narrow:mb-1 narrow:mr-2 narrow:rounded-(--stage-radius) narrow:border narrow:border-(--stage-border) narrow:shadow-(--stage-shadow)"
+          className={clsx(
+            "relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-(--stage-bg) outline-none backdrop-blur-(--surface-blur) [--scroll-fade:var(--stage-bg)] [grid-area:main] narrow:mb-1 narrow:mr-2 narrow:rounded-(--stage-radius) narrow:border narrow:shadow-(--stage-shadow)",
+            isRemote ? "narrow:border-accent/35" : "narrow:border-(--stage-border)",
+          )}
         >
-          <div key={viewKey} className="flex min-h-0 min-w-0 flex-1 flex-col animate-view-in">
+          {isRemote ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent"
+            />
+          ) : null}
+          <StageView viewKey={viewKey} className="flex min-h-0 min-w-0 flex-1 flex-col">
             {children}
-          </div>
+          </StageView>
         </main>
         {showInspector && narrow ? <div aria-hidden className="fixed inset-0 z-(--z-drawer) bg-scrim animate-overlay-in" onClick={() => (inspectorMeta ? inspectorMeta.onClose() : setInspectorOpen(false))} /> : null}
         <aside
