@@ -16,6 +16,7 @@ import {
   type ThemePlugin,
 } from "./theme";
 import { useThemeRuntime } from "./runtime-loader";
+import { getRenderCapability, type RenderCapability } from "../primitive/render";
 import { ThemeContext, type ThemeSetting } from "./theme-context";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -42,6 +43,8 @@ export interface ThemeProviderProps {
   resolvePlugin?: (id: ThemeName) => ThemePlugin;
   /** 可选初始材质档位天花板（供测试或性能守卫预置）。 */
   initialMaterialTierCeiling?: MaterialTier | null;
+  /** 可选注入不可变渲染能力对象（缺省读取启动期缓存单例）。 */
+  renderCapability?: RenderCapability;
 }
 
 /**
@@ -54,6 +57,7 @@ export function ThemeProvider({
   forced,
   resolvePlugin = getThemePlugin,
   initialMaterialTierCeiling = null,
+  renderCapability: providedCapability,
 }: ThemeProviderProps) {
   const settingsState = useSettingsState();
   const rawSetting = String(useSettingValue("ui.theme", DEFAULT_THEME));
@@ -85,10 +89,12 @@ export function ThemeProvider({
       ? (Math.min(manifest.materialTierCap, 1) as MaterialTier)
       : manifest.materialTierCap;
 
+  const renderCapability = providedCapability ?? getRenderCapability();
+  const capabilityCappedTier = Math.min(runtimeTierCap, renderCapability.maxMaterialTier) as MaterialTier;
   const effectiveMaxTier: MaterialTier =
     materialTierCeiling === null
-      ? runtimeTierCap
-      : (Math.min(runtimeTierCap, materialTierCeiling) as MaterialTier);
+      ? capabilityCappedTier
+      : (Math.min(capabilityCappedTier, materialTierCeiling) as MaterialTier);
 
   const materialTier = resolveMaterialTier(manifest, {
     reducedTransparency,
@@ -117,6 +123,7 @@ export function ThemeProvider({
         themeSetting,
         manifest,
         materialTier,
+        renderCapability,
         materialTierCeiling,
         runtime,
         setTheme: (next: ThemeName) => setThemeSetting(next),
@@ -124,7 +131,7 @@ export function ThemeProvider({
         setMaterialTierCeiling,
       };
     },
-    [theme, themeSetting, manifest, materialTier, materialTierCeiling, runtime, setSetting],
+    [theme, themeSetting, manifest, materialTier, renderCapability, materialTierCeiling, runtime, setSetting],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

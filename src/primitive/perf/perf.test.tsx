@@ -9,9 +9,12 @@ import {
   DEFAULT_PERF_PREFS,
   exportPerfSnapshot,
   loadPerfPrefs,
+  loadPersistedPerfSnapshot,
   PERF_PREFS_STORAGE_KEY,
+  PERF_SNAPSHOT_STORAGE_KEY,
   PerfGovernor,
   PerfTelemetryCollector,
+  persistPerfSnapshot,
   resetPerfPrefsCache,
   savePerfPrefs,
   updatePerfPrefs,
@@ -33,6 +36,7 @@ function memoryStorage(): Storage {
 
 afterEach(() => {
   localStorage.removeItem(PERF_PREFS_STORAGE_KEY);
+  localStorage.removeItem(PERF_SNAPSHOT_STORAGE_KEY);
   resetPerfPrefsCache(localStorage);
   applyPerfDegradedAttribute(false);
 });
@@ -100,11 +104,19 @@ describe("自适应材质降级守卫（PerfGovernor）", () => {
   });
 });
 
-describe("性能指标采集器（PerfTelemetryCollector）", () => {
-  it("订阅 QueryCache 统计请求数与延迟，并生成可导出的结构化 JSON 快照", async () => {
+describe("轨 A：默认零开销门控观测采集器（PerfTelemetryCollector）", () => {
+  it("默认关闭时零采样开销；开启后统计 p50/p95/p99 延迟、缓存命中率并支持 localStorage JSON 快照导出", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const collector = new PerfTelemetryCollector({ onChange: () => undefined });
-    collector.startObservers(qc);
+
+    // 默认未激活，执行查询不会触发任何采集开销
+    expect(collector.isActive()).toBe(false);
+    await qc.fetchQuery({ queryKey: ["perf-before-active"], queryFn: async () => "ignored" });
+    expect(collector.getQuerySnapshot().totalRequests).toBe(0);
+
+    // 开启门控采集
+    collector.setTelemetryActive(true, qc);
+    expect(collector.isActive()).toBe(true);
 
     await qc.fetchQuery({
       queryKey: ["perf-test-ok"],
@@ -121,27 +133,58 @@ describe("性能指标采集器（PerfTelemetryCollector）", () => {
     ).rejects.toThrow("boom");
 
     const snap = collector.buildSnapshot(
-      { theme: "glass", surfaceMode: "refractive", materialTier: 2, ceiling: null, degraded: false, degradeReason: null },
+      {
+        theme: "glass",
+        surfaceMode: "refractive",
+        materialTier: 2,
+        capabilityMaxTier: 2,
+        renderStrategy: "worker-webgl",
+        capabilityReason: "worker-webgl-ready",
+        ceiling: null,
+        degraded: false,
+        degradeReason: null,
+      },
       DEFAULT_PERF_PREFS,
     );
+    expect(snap.observerActive).toBe(true);
     expect(snap.queries.totalRequests).toBe(2);
     expect(snap.queries.successCount).toBe(1);
     expect(snap.queries.errorCount).toBe(1);
     expect(snap.queries.activeCount).toBe(0);
+    expect(snap.queries.p50DurationMs).not.toBeNull();
     expect(snap.queries.p95DurationMs).not.toBeNull();
+    expect(snap.queries.p99DurationMs).not.toBeNull();
+    expect(snap.queries.cacheMisses).toBe(2);
+    expect(snap.queries.cacheHitRate).toBe(0);
 
-    const json = exportPerfSnapshot(snap);
-    const parsed = JSON.parse(json) as { material: { theme: string }; queries: { totalRequests: number } };
+    // 导出并持久化 JSON 快照到 localStorage
+    const store = memoryStorage();
+    const json = persistPerfSnapshot(snap, store);
+    expect(loadPersistedPerfSnapshot(store)).toBe(json);
+    const parsed = JSON.parse(exportPerfSnapshot(snap)) as {
+      observerActive: boolean;
+      material: { theme: string; renderStrategy: string; capabilityMaxTier: number };
+      queries: { totalRequests: number; p95DurationMs: number | null };
+    };
+    expect(parsed.observerActive).toBe(true);
     expect(parsed.material.theme).toBe("glass");
+    expect(parsed.material.renderStrategy).toBe("worker-webgl");
+    expect(parsed.material.capabilityMaxTier).toBe(2);
     expect(parsed.queries.totalRequests).toBe(2);
+
+    // 关闭门控后彻底停止采集
+    collector.setTelemetryActive(false, qc);
+    expect(collector.isActive()).toBe(false);
+    await qc.fetchQuery({ queryKey: ["perf-after-stop"], queryFn: async () => "ignored" });
+    expect(collector.getQuerySnapshot().totalRequests).toBe(2);
 
     collector.dispose();
     qc.clear();
   });
 });
 
-describe("性能悬浮 HUD 与设置诊断面板", () => {
-  it("默认关闭时不挂载 HUD；在设置页开启 HUD 后显示并可手动封顶与一键恢复自动档位", async () => {
+describe("性能悬浮 HUD（纯观测者）与设置诊断面板", () => {
+  it("默认关闭时不挂载 HUD；开启后 HUD 严格作为纯观测者呈现材质档位与渲染策略", async () => {
     const user = userEvent.setup();
     await renderWithProviders(<PerformanceSettingsPanel />, { theme: "dark" });
 
@@ -153,7 +196,11 @@ describe("性能悬浮 HUD 与设置诊断面板", () => {
     await user.click(hudSwitch);
 
     await waitFor(() => {
-      expect(document.querySelector("[data-perf-hud]")).not.toBeNull();
+      const hud = document.querySelector("[data-perf-hud]");
+      expect(hud).not.toBeNull();
+      expect(hud?.getAttribute("data-perf-observer")).toBe("pure");
+      // 纯观测者：HUD 内不包含任何反向修改降级/策略的按钮
+      expect(hud?.textContent).not.toContain("恢复自动档位");
     });
 
     // 手动封顶到 Tier 1
@@ -161,7 +208,7 @@ describe("性能悬浮 HUD 与设置诊断面板", () => {
     await user.click(tier1Radio);
     expect(tier1Radio).toHaveAttribute("aria-checked", "true");
 
-    // 恢复自动档位按钮可用，点击后恢复自动
+    // 设置面板中的恢复自动档位按钮可用
     const [restoreBtn] = screen.getAllByRole("button", { name: /恢复自动档位/ });
     expect(restoreBtn).toBeDefined();
     if (restoreBtn) await user.click(restoreBtn);

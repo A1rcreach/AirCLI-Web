@@ -13,6 +13,7 @@ import { AppShell } from "../../../layout/AppShell";
 import { Sidebar } from "../../../layout/Sidebar";
 import { Topbar } from "../../../layout/Topbar";
 import { getSpring, readMotionPreset } from "../../../primitive/motion";
+import { deriveRenderCapability } from "../../../primitive/render";
 import {
   detectRefractionCapability,
   isChromiumBlink,
@@ -136,7 +137,17 @@ describe("旗舰玻璃主题（Liquid Glass 2.0）：三级硬件自适应光学
     };
 
     await renderWithProviders(
-      <ThemeProvider forced="glass" resolvePlugin={() => mockBlinkPlugin}>
+      <ThemeProvider
+        forced="glass"
+        resolvePlugin={() => mockBlinkPlugin}
+        renderCapability={deriveRenderCapability({
+          mainThreadWebGL: true,
+          offscreenTransfer: true,
+          cspAllowsWorker: true,
+          workerWebGL: true,
+          supportsBackdropBlur: true,
+        })}
+      >
         <CeilingHarness />
       </ThemeProvider>,
     );

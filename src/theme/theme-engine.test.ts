@@ -15,6 +15,7 @@ import {
 } from "./theme";
 import { useTheme } from "./theme-context";
 import { renderWithProviders } from "../testing/render-with-providers";
+import { deriveRenderCapability, resetRenderCapabilityCache } from "../primitive/render";
 
 function ThemeProbe() {
   const { theme, manifest, materialTier } = useTheme();
@@ -135,5 +136,27 @@ describe("主题引擎内核（ThemeManifest / ThemePlugin）", () => {
 
     expect(screen.getByTestId("probe").textContent).toBe("glass|refractive|daylight|0");
     expect(document.documentElement.dataset.materialTier).toBe("0");
+  });
+});
+
+describe("渲染能力对象驱动主题材质上限（Tier 0/1/2）", () => {
+  it("不可变 RenderCapability.maxMaterialTier 作为硬件侧上限约束 ThemeProvider 的有效 materialTier", async () => {
+    const tier0Cap = deriveRenderCapability({
+      mainThreadWebGL: false,
+      offscreenTransfer: false,
+      cspAllowsWorker: false,
+      workerWebGL: false,
+      supportsBackdropBlur: false,
+    });
+    expect(tier0Cap.maxMaterialTier).toBe(0);
+
+    resetRenderCapabilityCache(tier0Cap);
+    try {
+      await renderWithProviders(createElement(ThemeProbe), { theme: "dark" });
+      expect(screen.getByTestId("probe").textContent).toBe("dark|solid|aurora|0");
+      expect(document.documentElement.dataset.materialTier).toBe("0");
+    } finally {
+      resetRenderCapabilityCache(null);
+    }
   });
 });

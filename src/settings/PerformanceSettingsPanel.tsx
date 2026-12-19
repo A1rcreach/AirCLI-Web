@@ -166,12 +166,16 @@ export function PerformanceSettingsPanel() {
                 {snap.fps.currentFps !== null ? `${snap.fps.currentFps} FPS` : "--"}
               </span>
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-xs">
+            <dl className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <dt className="text-fg-tertiary">{t("settings.perf.frameDrops")}</dt>
+                <dd className="font-mono text-fg tabular-nums">{snap.fps.frameDrops}</dd>
+              </div>
               <div>
                 <dt className="text-fg-tertiary">{t("settings.perf.longTasks")}</dt>
                 <dd className="font-mono text-fg tabular-nums">
                   {snap.fps.longTaskCount}
-                  {snap.fps.maxLongTaskMs > 0 ? ` · max ${snap.fps.maxLongTaskMs} ms` : ""}
+                  {snap.fps.maxLongTaskMs > 0 ? ` · ${snap.fps.maxLongTaskMs}ms` : ""}
                 </dd>
               </div>
               <div>
@@ -189,13 +193,21 @@ export function PerformanceSettingsPanel() {
                 {t("settings.perf.card.material")}
               </span>
               <Badge tone={snap.material.degraded ? "warning" : "info"}>
-                Tier {snap.material.materialTier}
+                Tier {snap.material.materialTier} / Cap T{snap.material.capabilityMaxTier}
               </Badge>
             </div>
             <dl className="grid grid-cols-2 gap-2 text-xs">
               <div>
+                <dt className="text-fg-tertiary">{t("settings.perf.renderStrategy")}</dt>
+                <dd className="font-mono text-fg">{snap.material.renderStrategy}</dd>
+              </div>
+              <div>
                 <dt className="text-fg-tertiary">{t("settings.perf.themeMode")}</dt>
                 <dd className="font-mono text-fg">{snap.material.theme} / {snap.material.surfaceMode}</dd>
+              </div>
+              <div>
+                <dt className="text-fg-tertiary">{t("settings.perf.capabilityCap")}</dt>
+                <dd className="font-mono text-fg">Tier {snap.material.capabilityMaxTier}</dd>
               </div>
               <div>
                 <dt className="text-fg-tertiary">{t("settings.perf.guardStatus")}</dt>
@@ -253,15 +265,22 @@ export function PerformanceSettingsPanel() {
                 {snap.queries.errorCount > 0 ? ` (${snap.queries.errorCount} err)` : ""}
               </span>
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <dt className="text-fg-tertiary">{t("settings.perf.latency")}</dt>
+            <dl className="grid grid-cols-3 gap-2 text-xs">
+              <div className="col-span-2">
+                <dt className="text-fg-tertiary">{t("settings.perf.latency")} (p50 / p95 / p99)</dt>
                 <dd className="font-mono text-fg tabular-nums">
-                  {snap.queries.avgDurationMs !== null ? `avg ${snap.queries.avgDurationMs}ms` : "--"}
-                  {snap.queries.p95DurationMs !== null ? ` · P95 ${snap.queries.p95DurationMs}ms` : ""}
+                  {snap.queries.p50DurationMs !== null ? `${snap.queries.p50DurationMs}` : "--"} /{" "}
+                  {snap.queries.p95DurationMs !== null ? `${snap.queries.p95DurationMs}` : "--"} /{" "}
+                  {snap.queries.p99DurationMs !== null ? `${snap.queries.p99DurationMs} ms` : "--"}
                 </dd>
               </div>
               <div>
+                <dt className="text-fg-tertiary">{t("settings.perf.cacheHitRate")}</dt>
+                <dd className="font-mono text-fg tabular-nums">
+                  {snap.queries.cacheHitRate !== null ? `${snap.queries.cacheHitRate}%` : "--"}
+                </dd>
+              </div>
+              <div className="col-span-3">
                 <dt className="inline-flex items-center gap-1 text-fg-tertiary">
                   <MemoryStick aria-hidden className="size-3" />
                   {t("settings.perf.memory")}

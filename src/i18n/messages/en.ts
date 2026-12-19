@@ -2322,6 +2322,10 @@ export const en: Record<keyof typeof zhCN, string> = {
   "settings.perf.latency": "Recent latency",
   "settings.perf.memory": "JS heap memory",
   "settings.perf.memoryUnavailable": "Unavailable in browser",
+  "settings.perf.frameDrops": "Frame drops",
+  "settings.perf.renderStrategy": "Render strategy",
+  "settings.perf.capabilityCap": "Capability ceiling",
+  "settings.perf.cacheHitRate": "Cache hit rate",
 
   "overview.strip.aria": "Global status summary",
   "overview.strip.hosts": "Online hosts",

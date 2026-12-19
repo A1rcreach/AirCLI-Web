@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { clsx } from "clsx";
-import { Activity, ChevronDown, ChevronUp, Download, RotateCcw, X } from "lucide-react";
+import { Activity, ChevronDown, ChevronUp, Download, X } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useToast } from "../../components/base/toast-context";
 import { usePerfPrefs } from "./prefs";
@@ -24,8 +24,9 @@ function downloadJson(filename: string, json: string): void {
 }
 
 /**
- * 实时性能悬浮 HUD：仅当本机偏好 hudEnabled === true 时挂载内容；
- * 默认关闭时返回 null，零采样订阅、零 DOM 与零渲染开销。
+ * 轨 A 实时性能悬浮 HUD（纯观测者）：
+ * - 默认关闭（hudEnabled === false）时返回 null，零采样订阅、零 DOM 与零渲染开销；
+ * - 仅订阅只读 PerfSnapshot 并提供快照导出，绝不反向修改渲染策略或触发降档逻辑。
  */
 export function PerfHud() {
   const { hudEnabled } = usePerfPrefs();
@@ -60,10 +61,11 @@ function PerfHudPanel() {
     <aside
       aria-label={t("perf.hud.title")}
       data-perf-hud=""
+      data-perf-observer="pure"
       data-surface="overlay"
       className={clsx(
         "fixed bottom-9 right-3 z-(--z-floating) select-none rounded-xl border border-line material-glass text-xs text-fg shadow-floating transition-[opacity,transform] duration-fast",
-        collapsed ? "px-2.5 py-1.5" : "w-68 px-3 py-2.5",
+        collapsed ? "px-2.5 py-1.5" : "w-72 px-3 py-2.5",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -74,7 +76,7 @@ function PerfHudPanel() {
             {snap.fps.currentFps !== null ? `${snap.fps.currentFps} FPS` : "-- FPS"}
           </span>
           <span className="rounded-sm bg-elevated px-1.5 py-0.5 text-2xs font-medium text-fg-secondary">
-            T{snap.material.materialTier}
+            T{snap.material.materialTier}/T{snap.material.capabilityMaxTier}
             {snap.material.degraded ? " ↓" : ""}
           </span>
         </div>
@@ -102,6 +104,10 @@ function PerfHudPanel() {
         <div className="mt-2 flex flex-col gap-2 border-t border-line-subtle pt-2">
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-2xs">
             <div className="flex items-center justify-between">
+              <dt className="text-fg-tertiary">Drops</dt>
+              <dd className="tabular-nums text-fg">{snap.fps.frameDrops}</dd>
+            </div>
+            <div className="flex items-center justify-between">
               <dt className="text-fg-tertiary">LongTask</dt>
               <dd className="tabular-nums text-fg">
                 {snap.fps.longTaskCount}
@@ -127,32 +133,25 @@ function PerfHudPanel() {
               </dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-fg-tertiary">Req P95</dt>
+              <dt className="text-fg-tertiary">Cache</dt>
               <dd className="tabular-nums text-fg">
-                {snap.queries.p95DurationMs !== null ? `${snap.queries.p95DurationMs}ms` : "--"}
+                {snap.queries.cacheHitRate !== null ? `${snap.queries.cacheHitRate}%` : "--"}
               </dd>
             </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-fg-tertiary">Theme</dt>
-              <dd className="truncate text-fg">{snap.material.theme}</dd>
+            <div className="col-span-2 flex items-center justify-between">
+              <dt className="text-fg-tertiary">Req p50/p95/p99</dt>
+              <dd className="tabular-nums text-fg">
+                {snap.queries.p50DurationMs !== null ? `${snap.queries.p50DurationMs}` : "--"}/
+                {snap.queries.p95DurationMs !== null ? `${snap.queries.p95DurationMs}` : "--"}/
+                {snap.queries.p99DurationMs !== null ? `${snap.queries.p99DurationMs}ms` : "--"}
+              </dd>
             </div>
           </dl>
 
           <div className="flex items-center justify-between gap-1.5 pt-0.5">
-            {snap.material.degraded || snap.prefs.manualTierOverride !== null ? (
-              <button
-                type="button"
-                onClick={controller.restoreAutoTier}
-                className="inline-flex items-center gap-1 rounded-md border border-line-subtle bg-surface/80 px-2 py-1 text-2xs font-medium text-fg-secondary transition-colors hover:bg-hover hover:text-fg"
-              >
-                <RotateCcw aria-hidden className="size-3" />
-                {t("perf.action.restoreAuto")}
-              </button>
-            ) : (
-              <span className="truncate text-2xs text-fg-tertiary">
-                {snap.material.surfaceMode} · {snap.queries.totalRequests} req
-              </span>
-            )}
+            <span className="truncate font-mono text-2xs text-fg-tertiary">
+              {snap.material.renderStrategy} · {snap.material.theme}
+            </span>
             <button
               type="button"
               onClick={onExport}

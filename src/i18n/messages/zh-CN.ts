@@ -2320,6 +2320,10 @@ export const zhCN = {
   "settings.perf.latency": "最近请求延迟",
   "settings.perf.memory": "JS 堆内存",
   "settings.perf.memoryUnavailable": "浏览器未开放",
+  "settings.perf.frameDrops": "累计掉帧数",
+  "settings.perf.renderStrategy": "绑定渲染策略",
+  "settings.perf.capabilityCap": "能力材质上限",
+  "settings.perf.cacheHitRate": "缓存命中率",
 
   "overview.strip.aria": "全局态势摘要",
   "overview.strip.hosts": "在线主机",

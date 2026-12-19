@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useOptionalTheme } from "../../theme/theme-context";
 import type { MaterialTier, SurfaceMode, ThemeName } from "../../theme/types";
+import { defaultRenderRegistry, getRenderCapability, type RenderCapability, type RenderStrategyId } from "../render";
 import { applyPerfDegradedAttribute, PerfGovernor } from "./governor";
 import { updatePerfPrefs, usePerfPrefs } from "./prefs";
-import { exportPerfSnapshot, PerfTelemetryCollector } from "./telemetry";
+import { PerfTelemetryCollector, persistPerfSnapshot } from "./telemetry";
 import { PerfContext, type PerfController } from "./perf-context";
 import type { MaterialPerfState, PerfPrefs, PerfSnapshot } from "./types";
 
@@ -27,28 +28,6 @@ class PerfEngine {
     this.setMaterialTierCeiling = initialSetCeiling;
     this.collector = new PerfTelemetryCollector({
       onChange: () => this.emit(),
-      onWindowSample: ({ fps, longTasksInWindow }) => {
-        if (!this.prefs.autoDowngrade || this.prefs.manualTierOverride !== null) return;
-        const decision = this.governor.recordWindow({
-          fps,
-          longTasksInWindow,
-          currentTier: this.material.materialTier,
-        });
-        this.collector.setDroppedWindows(decision.state.droppedWindows);
-        if (decision.changed) {
-          this.material = {
-            ...this.material,
-            ceiling: decision.state.autoCeiling,
-            degraded: decision.state.degraded,
-            degradeReason: decision.state.degradeReason,
-          };
-          if (decision.state.autoCeiling !== null) {
-            this.setMaterialTierCeiling?.(decision.state.autoCeiling);
-            applyPerfDegradedAttribute(decision.state.autoCeiling === 0);
-          }
-          this.emit();
-        }
-      },
     });
     this.snapshot = this.collector.buildSnapshot({ ...this.material }, this.prefs);
   }
@@ -60,9 +39,8 @@ class PerfEngine {
     }
   }
 
-  start(queryClient: QueryClient): void {
-    this.collector.startObservers(queryClient);
-    this.emit();
+  setTelemetryActive(active: boolean, queryClient: QueryClient): void {
+    this.collector.setTelemetryActive(active, queryClient);
   }
 
   dispose(): void {
@@ -70,15 +48,13 @@ class PerfEngine {
     applyPerfDegradedAttribute(false);
   }
 
-  setFrameSamplingEnabled(enabled: boolean): void {
-    this.collector.setFrameSamplingEnabled(enabled);
-  }
-
   sync(input: {
     prefs: PerfPrefs;
     theme: ThemeName;
     surfaceMode: SurfaceMode;
     materialTier: MaterialTier;
+    capability: RenderCapability;
+    renderStrategy: RenderStrategyId;
     setCeiling: ((tier: MaterialTier | null) => void) | undefined;
   }): void {
     this.prefs = input.prefs;
@@ -104,6 +80,9 @@ class PerfEngine {
       theme: input.theme,
       surfaceMode: input.surfaceMode,
       materialTier: input.materialTier,
+      capabilityMaxTier: input.capability.maxMaterialTier,
+      renderStrategy: input.renderStrategy,
+      capabilityReason: input.capability.reason,
       ceiling: effectiveCeiling,
       degraded: input.prefs.manualTierOverride === null && input.prefs.autoDowngrade && govState.degraded,
       degradeReason: input.prefs.manualTierOverride === null && input.prefs.autoDowngrade ? govState.degradeReason : null,
@@ -142,37 +121,37 @@ class PerfEngine {
   }
 }
 
-/**
- * 前端性能监控与自适应降级 Provider：
- * 位于 QueryClientProvider 与 ThemeProvider 内部；
- * 通过外部订阅通道向 PerfHud / 设置诊断页推送快照，避免每秒采样引发全站 React 树重绘。
- */
 export function PerfProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const theme = useOptionalTheme();
+  const themeCtx = useOptionalTheme();
   const prefs = usePerfPrefs();
   const [liveRetainers, setLiveRetainers] = useState(0);
 
-  const [engine] = useState<PerfEngine>(
+  const activeTheme: ThemeName = themeCtx?.theme ?? "dark";
+  const activeSurfaceMode: SurfaceMode = themeCtx?.manifest.surfaceMode ?? "solid";
+  const activeMaterialTier: MaterialTier = themeCtx?.materialTier ?? 1;
+  const activeCapability: RenderCapability = themeCtx?.renderCapability ?? getRenderCapability();
+  const boundStrategyId: RenderStrategyId = defaultRenderRegistry.getBoundStrategy().id;
+  const setCeiling = themeCtx?.setMaterialTierCeiling;
+
+  const [engine] = useState(
     () =>
       new PerfEngine(
         {
-          theme: theme?.theme ?? "dark",
-          surfaceMode: theme?.manifest.surfaceMode ?? "solid",
-          materialTier: theme?.materialTier ?? 0,
-          ceiling: theme?.materialTierCeiling ?? null,
+          theme: activeTheme,
+          surfaceMode: activeSurfaceMode,
+          materialTier: activeMaterialTier,
+          capabilityMaxTier: activeCapability.maxMaterialTier,
+          renderStrategy: boundStrategyId,
+          capabilityReason: activeCapability.reason,
+          ceiling: prefs.manualTierOverride,
           degraded: false,
           degradeReason: null,
         },
         prefs,
-        theme?.setMaterialTierCeiling,
+        setCeiling,
       ),
   );
-
-  const setCeiling = theme?.setMaterialTierCeiling;
-  const activeTheme = theme?.theme ?? "dark";
-  const activeSurfaceMode = theme?.manifest.surfaceMode ?? "solid";
-  const activeMaterialTier = theme?.materialTier ?? 0;
 
   useEffect(() => {
     engine.sync({
@@ -180,26 +159,23 @@ export function PerfProvider({ children }: { children: ReactNode }) {
       theme: activeTheme,
       surfaceMode: activeSurfaceMode,
       materialTier: activeMaterialTier,
+      capability: activeCapability,
+      renderStrategy: boundStrategyId,
       setCeiling,
     });
-  }, [engine, prefs, activeTheme, activeSurfaceMode, activeMaterialTier, setCeiling]);
+  }, [engine, prefs, activeTheme, activeSurfaceMode, activeMaterialTier, activeCapability, boundStrategyId, setCeiling]);
 
   useEffect(() => {
-    engine.start(queryClient);
     return () => {
       engine.dispose();
     };
-  }, [engine, queryClient]);
+  }, [engine]);
 
-  // 按需控制 rAF 帧率采样：HUD 关闭、无诊断面板订阅且当前主题本身为 Tier 0 实色时零 rAF 开销
-  const shouldSampleFrames =
-    prefs.hudEnabled ||
-    liveRetainers > 0 ||
-    (prefs.autoDowngrade && prefs.manualTierOverride === null && activeMaterialTier > 0);
-
+  // 轨 A 严格门控：HUD 关闭且无设置诊断页订阅时零 PerformanceObserver / QueryCache / rAF 开销
+  const telemetryActive = prefs.hudEnabled || liveRetainers > 0;
   useEffect(() => {
-    engine.setFrameSamplingEnabled(shouldSampleFrames);
-  }, [engine, shouldSampleFrames]);
+    engine.setTelemetryActive(telemetryActive, queryClient);
+  }, [engine, telemetryActive, queryClient]);
 
   const setHudEnabled = useCallback((enabled: boolean) => {
     updatePerfPrefs({ hudEnabled: enabled });
@@ -226,7 +202,7 @@ export function PerfProvider({ children }: { children: ReactNode }) {
   }, [engine]);
 
   const exportSnapshotJson = useCallback(() => {
-    return exportPerfSnapshot(engine.getSnapshot());
+    return persistPerfSnapshot(engine.getSnapshot());
   }, [engine]);
 
   const retainLiveSampling = useCallback(() => {

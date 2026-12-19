@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { RenderCapability } from "../primitive/render";
 import type {
   MaterialTier,
   StageRenderer,
@@ -17,6 +18,8 @@ export interface ThemeState {
   themeSetting: ThemeSetting;
   manifest: ThemeManifest;
   materialTier: MaterialTier;
+  /** 启动期探测的不可变渲染能力对象（驱动 Tier 0/1/2 硬件能力上限）。 */
+  renderCapability: RenderCapability;
   /** 外部性能守卫设置的材质档位上限（null 表示不施加额外限制）。 */
   materialTierCeiling: MaterialTier | null;
   runtime: ThemeRuntimeBundle | null;
