@@ -26,16 +26,15 @@ import { managedScope, type CheckResult, type Finding, type ObserveResult } from
 import { ItemsView } from "./ItemsView";
 import { DockerDiscovery } from "./DockerDiscovery";
 import { RootsView } from "./RootsView";
-import { AlertsView } from "./AlertsView";
 import { ScanPanel } from "./ScanPanel";
 import { useFindingKindLabel } from "./labels";
 
 const ALL = "all";
 const CHECK_TONE: Record<string, BadgeTone> = { pass: "success", warning: "warning", fail: "danger" };
-const DISCOVERY_PATH = "/hosts/$hostId/services/discovery" as const;
+const DISCOVERY_PATH = "/hosts/$hostId/discovery" as const;
 
 /**
- * /services/discovery：服务域下的平台级发现与监控。五个视图：
+ * /discovery：宿主机级发现与行为监控。五个视图：
  * 行为发现（service.monitor.findings）、目录归属（service.discovery.items：服务根下每个条目归谁、由哪条规则判定）、
  * Docker 自动发现（service.discovery.pending / ignore / run，模式即设置 discovery.docker.mode）、
  * 正在触发的指标告警（service.monitor.alerts）与服务根（service.discovery.config）。
@@ -83,18 +82,8 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
     <PageScaffold
       title={title}
       description={t("module.discovery.desc")}
-      eyebrow={t("nav.host.services")}
+      eyebrow={t("nav.host.group.services")}
       regionLabel={title}
-      tabs={
-        <TabLinks
-          variant="underline"
-          label={t("nav.host.services")}
-          tabs={[
-            { key: "services", label: t("host.tab.servicesList"), to: "/hosts/$hostId/services", params: { hostId }, current: false },
-            { key: "discovery", label: t("host.tab.discovery"), to: "/hosts/$hostId/services/discovery", params: { hostId }, current: true },
-          ]}
-        />
-      }
       meta={
         scanInfo ? (
           <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-2xs text-fg-tertiary">
@@ -118,7 +107,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
       }
       toolbar={
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("alerts"), tab("roots")]} />
+          <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("roots")]} />
           <div aria-label={t("module.discovery")} className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
             <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-inset/60 px-2 py-0.5 text-fg-secondary">
               <span aria-hidden className="size-1.5 rounded-full bg-state-warning" />
@@ -239,8 +228,6 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
         <ResourceView resource={items}>{(data) => <ItemsView data={data} search={search} setSearch={setSearch} />}</ResourceView>
       ) : view === "docker" ? (
         <DockerDiscovery />
-      ) : view === "alerts" ? (
-        <AlertsView />
       ) : (
         <RootsView onSaved={items.reload} />
       )}

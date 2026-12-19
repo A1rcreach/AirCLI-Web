@@ -217,7 +217,7 @@ describe("旗舰玻璃主题：动态光场舞台、Tier C 皮肤与懒加载运
     await renderWithProviders(
       <AppShell
         skipLabel="跳至主内容"
-        sidebar={<Sidebar items={[]} />}
+        sidebar={<Sidebar sections={[]} />}
         topbar={<Topbar scope="global" />}
         statusBar={<div>状态栏</div>}
       >

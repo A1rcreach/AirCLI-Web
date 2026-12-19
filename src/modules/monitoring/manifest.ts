@@ -1,11 +1,11 @@
 import { ScanSearch } from "lucide-react";
 import type { ModuleManifest } from "../module-manifest";
 
-/** 宿主机级发现与行为监控（/hosts/$hostId/services/discovery）。 */
+/** 宿主机级发现与行为监控（/hosts/$hostId/discovery）。 */
 export const monitoringModule: ModuleManifest = {
   id: "discovery",
   scope: "host",
-  path: "/hosts/$hostId/services/discovery",
+  path: "/hosts/$hostId/discovery",
   titleKey: "module.discovery",
   descriptionKey: "module.discovery.desc",
   icon: ScanSearch,

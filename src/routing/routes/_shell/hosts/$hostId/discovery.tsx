@@ -4,7 +4,7 @@ import { DISCOVERY_VIEWS, type DiscoveryView, type MonitorSearch } from "../../.
 
 const isView = (v: unknown): v is DiscoveryView => typeof v === "string" && (DISCOVERY_VIEWS as readonly string[]).includes(v);
 
-export const Route = createFileRoute("/_shell/hosts/$hostId/services_/discovery")({
+export const Route = createFileRoute("/_shell/hosts/$hostId/discovery")({
   validateSearch: (s: Record<string, unknown>): MonitorSearch => ({
     view: isView(s.view) && s.view !== "findings" ? s.view : undefined,
     state: s.state === "all" ? "all" : undefined,

@@ -28,11 +28,11 @@ export function SyncJobDetail({ id }: { id: string }) {
     <PageScaffold
       title={t("nodes.sync.detailTitle")}
       description={t("nodes.sync.detailDesc")}
-      eyebrow={t("nav.host.system")}
+      eyebrow={t("nav.host.group.system")}
       regionLabel={t("nodes.sync.detailTitle")}
       actions={
         <div className="flex items-center gap-2">
-          <AppLink to="/hosts/$hostId/system/sync" params={{ hostId }} className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
+          <AppLink to="/hosts/$hostId/sync" params={{ hostId }} className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
             <ArrowLeft aria-hidden className="size-3.5" />
             {t("nodes.sync.back")}
           </AppLink>

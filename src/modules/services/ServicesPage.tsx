@@ -11,7 +11,6 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
-import { TabLinks } from "../../components/composite/TabLinks";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
@@ -78,18 +77,8 @@ export function ServicesPage({ search }: { search: ServiceSearch }) {
     <PageScaffold
       title={t("module.services")}
       description={t("module.services.desc")}
-      eyebrow={t("nav.host.services")}
+      eyebrow={t("nav.host.group.services")}
       regionLabel={t("module.services")}
-      tabs={
-        <TabLinks
-          variant="underline"
-          label={t("nav.host.services")}
-          tabs={[
-            { key: "services", label: t("host.tab.servicesList"), to: "/hosts/$hostId/services", params: { hostId }, current: true },
-            { key: "discovery", label: t("host.tab.discovery"), to: "/hosts/$hostId/services/discovery", params: { hostId }, current: false },
-          ]}
-        />
-      }
       meta={<EventStatusHint />}
       actions={
         <div className="flex flex-wrap items-center gap-2">

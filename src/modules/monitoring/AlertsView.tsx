@@ -22,7 +22,6 @@ export function AlertsView() {
   const alerts = useHostQuery((n) => queryKeys.host.monitoring.alerts(n), (signal) => source.alerts(signal));
   return (
     <section aria-label={t("monitor.view.alerts")} className="flex flex-col gap-3">
-      <p className="max-w-3xl text-sm text-fg-tertiary">{t("monitor.alerts.desc")}</p>
       <ResourceView resource={alerts}>{(all) => <AlertsTable rows={sortAlerts(all)} />}</ResourceView>
     </section>
   );

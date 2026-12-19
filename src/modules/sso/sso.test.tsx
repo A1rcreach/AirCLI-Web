@@ -58,7 +58,7 @@ describe("单点登录（SSO）模块", () => {
   it("展示业务用户与活跃会话并支持标签页切换与创建业务用户", async () => {
     const client = ssoClient();
     const user = userEvent.setup();
-    await renderRoute("/governance/sso", {
+    await renderRoute("/governance/sso/users", {
       accessSource: createTestFactSource({
         ops: {
           "sso.account.list": verdict(true),
@@ -73,17 +73,14 @@ describe("单点登录（SSO）模块", () => {
     expect(await screen.findByText("alice")).toBeInTheDocument();
     expect(screen.getByText("ops")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "活跃会话" }));
+    await user.click(screen.getByRole("link", { name: "活跃会话" }));
     await waitFor(() => expect(client.calls.some((c) => c.op === "sso.session.list")).toBe(true));
     expect(await screen.findByText(/sess_hash_ab/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "吊销" }));
     await user.click(await screen.findByRole("button", { name: "确认" }));
     await waitFor(() => expect(client.calls).toContainEqual({ op: "sso.session.revoke", params: { id_hash: "sess_hash_abcdef123456" } }));
 
-    await user.click(screen.getByRole("button", { name: "OIDC 应用" }));
-    await waitFor(() => expect(client.calls.some((c) => c.op === "sso.oidc.client.list")).toBe(true));
-
-    await user.click(screen.getByRole("button", { name: "业务用户" }));
+    await user.click(screen.getByRole("link", { name: "业务用户" }));
     await user.click(screen.getByRole("button", { name: "新建业务用户" }));
 
     const dialog = await screen.findByRole("dialog", { name: "新建业务用户" });
@@ -112,7 +109,7 @@ describe("单点登录（SSO）模块", () => {
   it("删除业务用户需经二次确认并传递目标用户名", async () => {
     const client = ssoClient();
     const user = userEvent.setup();
-    await renderRoute("/governance/sso", {
+    await renderRoute("/governance/sso/users", {
       accessSource: createTestFactSource({
         ops: {
           "sso.account.list": verdict(true),
@@ -130,5 +127,29 @@ describe("单点登录（SSO）模块", () => {
     await waitFor(() => expect(client.calls).toContainEqual({ op: "sso.account.delete", params: { name: "alice" } }));
     expect(await screen.findByText("已删除业务用户")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("alice")).toBeNull());
+  });
+  it("OIDC 应用与票据密钥各自拥有独立直达路由", async () => {
+    const client = ssoClient();
+    await renderRoute("/governance/sso/oidc", {
+      accessSource: createTestFactSource({
+        ops: {
+          "sso.account.list": verdict(true),
+          "sso.oidc.client.list": verdict(true),
+          "sso.oidc.key.list": verdict(true),
+        },
+      }),
+      client,
+    });
+    await waitFor(() => expect(client.calls.some((c) => c.op === "sso.oidc.client.list")).toBe(true));
+
+    await renderRoute("/governance/sso/tickets", {
+      accessSource: createTestFactSource({
+        ops: {
+          "sso.account.list": verdict(true),
+        },
+      }),
+      client,
+    });
+    expect(await screen.findByRole("heading", { name: "票据密钥" })).toBeInTheDocument();
   });
 });

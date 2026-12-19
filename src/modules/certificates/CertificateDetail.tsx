@@ -28,7 +28,7 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
   const hostId = useCurrentHostId();
   const cert = useDomainQuery(queryKeys.hub.certs.detail(name), (signal) => source.show(name, signal));
   const [copied, setCopied] = useState(false);
-  const close = useCallback(() => void navigate({ to: "/hosts/$hostId/sites/certificates", params: { hostId }, search: { ...search } }), [hostId, navigate, search]);
+  const close = useCallback(() => void navigate({ to: "/hosts/$hostId/certificates", params: { hostId }, search: { ...search } }), [hostId, navigate, search]);
   const removeCert = useActionMutation({
     mutationFn: () => source.remove(name),
     success: () => t("cert.deleted", { name }),

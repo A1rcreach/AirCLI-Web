@@ -13,7 +13,7 @@ export function PlacedCerts({ certs }: { certs: readonly PlacedCert[] }) {
       key: "name",
       header: t("sites.col.cert"),
       cell: (c) => (
-        <AppLink to="/hosts/$hostId/sites/certificates/$name" params={{ hostId, name: c.name }} className="font-mono text-sm text-accent-fg hover:underline">
+        <AppLink to="/hosts/$hostId/certificates/$name" params={{ hostId, name: c.name }} className="font-mono text-sm text-accent-fg hover:underline">
           {c.name}
         </AppLink>
       ),

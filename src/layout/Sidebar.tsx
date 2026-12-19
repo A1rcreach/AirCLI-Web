@@ -10,11 +10,11 @@ import { AppLink, useRoutePreload } from "../routing";
 import { useIntentPrefetch } from "../primitive/perf";
 import { BrandMark, BrandWordmark } from "../brand";
 import { useShell } from "./shell-context";
-import type { NavItem } from "./nav-types";
+import type { NavItem, NavSection } from "./nav-types";
 
 export interface SidebarProps {
-  /** 扁平单层导航项（单机 5 项或平台治理 7 项） */
-  items: readonly NavItem[];
+  /** 单层静态分组导航结构（零折叠手风琴） */
+  sections: readonly NavSection[];
   /** 侧栏顶部区段提示文案（如单机主机名或“平台治理”） */
   eyebrow?: string;
   /** 导航地标名称 */
@@ -26,15 +26,16 @@ export interface SidebarProps {
 }
 
 /**
- * 极简单层侧栏：仅在单机工作区（5 项）与平台治理（7 项）中出现，全局态不渲染。
+ * 极简单层侧栏：仅在单机工作区（静态分组二级导航）与平台治理（7 项平铺目录）中出现，全局态不渲染。
  * 严格遵循零折叠手风琴、零收藏/最近堆叠原则。
  */
-export function Sidebar({ items, eyebrow, ariaLabel = "AirCreach", drawer = false, footer }: SidebarProps) {
+export function Sidebar({ sections, eyebrow, ariaLabel = "AirCreach", drawer = false, footer }: SidebarProps) {
   const { t } = useI18n();
   const { sidebarCollapsed, setSidebarCollapsed, setNavOpen, narrow } = useShell();
   const compact = !drawer && sidebarCollapsed;
   const sidebarChromeSkin = useThemeSkin("sidebarChrome");
   const defaultClassName = "flex h-full flex-col bg-page select-none";
+  const visibleSections = sections.filter((section) => section.items.length > 0);
 
   const content = (
     <>
@@ -63,11 +64,28 @@ export function Sidebar({ items, eyebrow, ariaLabel = "AirCreach", drawer = fals
       ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5">
-        <ul className="flex flex-col gap-0.5">
-          {items.map((item) => (
-            <FlatNavItem key={item.id} item={item} compact={compact} onNavigate={() => setNavOpen(false)} />
+        <div className={clsx("flex flex-col", compact ? "gap-0.5" : "gap-3")}>
+          {visibleSections.map((section, idx) => (
+            <div key={section.id} data-nav-section={section.id}>
+              {compact && idx > 0 ? (
+                <div aria-hidden className="mx-2 my-1.5 h-px bg-line-subtle/60" />
+              ) : null}
+              {!compact && section.title ? (
+                <div
+                  role="presentation"
+                  className="px-2.5 pb-1 pt-0.5 text-2xs font-medium uppercase tracking-wider text-fg-tertiary/75"
+                >
+                  <span className="block truncate">{section.title}</span>
+                </div>
+              ) : null}
+              <ul aria-label={section.title} className="flex flex-col gap-0.5">
+                {section.items.map((item) => (
+                  <FlatNavItem key={item.id} item={item} compact={compact} onNavigate={() => setNavOpen(false)} />
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
       </div>
 
       {footer ? <div className="shrink-0 px-2 py-2">{footer}</div> : null}

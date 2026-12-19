@@ -10,8 +10,7 @@ import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { AppLink, useCurrentHostId } from "../../routing";
-import { TabLinks } from "../../components/composite/TabLinks";
+import { AppLink } from "../../routing";
 import { KpiTile, MetricIcon } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 
@@ -21,7 +20,6 @@ import { SPRING_SNAPPY } from "../../primitive/motion";
  */
 export function SystemPage() {
   const { t, locale } = useI18n();
-  const hostId = useCurrentHostId();
   const source = useSources().system;
   const info = useDomainQuery(queryKeys.hub.system.config, (signal) => source.show(signal));
   const title = t("module.system");
@@ -30,19 +28,8 @@ export function SystemPage() {
     <PageScaffold
       title={title}
       description={t("module.system.desc")}
-      eyebrow={t("nav.host.system")}
+      eyebrow={t("nav.host.group.system")}
       regionLabel={title}
-      tabs={
-        <TabLinks
-          variant="underline"
-          label={t("nav.host.system")}
-          tabs={[
-            { key: "info", label: t("host.tab.systemInfo"), to: "/hosts/$hostId/system", params: { hostId }, current: true },
-            { key: "sync", label: t("host.tab.sync"), to: "/hosts/$hostId/system/sync", params: { hostId }, current: false },
-            { key: "restore", label: t("host.tab.restore"), to: "/hosts/$hostId/system/restore", params: { hostId }, current: false },
-          ]}
-        />
-      }
       actions={
         <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={info.reload}>
           {t("common.refresh")}

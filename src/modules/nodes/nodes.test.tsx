@@ -98,7 +98,7 @@ describe("同步成功判定", () => {
         },
       ],
     });
-    await renderRoute("/hosts/local/system/sync/sync-1", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/sync/sync-1", { nodesSource, accessSource: access() });
     expect(await screen.findByText("未全部应用")).toBeTruthy();
     expect(screen.getByText(/不以 Hub 单方记账为准/)).toBeTruthy();
   });
@@ -122,7 +122,7 @@ describe("异地恢复确认", () => {
       targetResults: [{ nodeId: "hub-1", phase: "staged", error: "", updatedAt: 2 }],
     };
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
-    await renderRoute("/hosts/local/system/restore/rst-1", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/restore/rst-1", { nodesSource, accessSource: access() });
     expect(await screen.findByRole("button", { name: /确认恢复（本机即目标）/ })).toBeTruthy();
     expect(screen.getByText(/服务保持停止/)).toBeTruthy();
   });
@@ -144,7 +144,7 @@ describe("异地恢复确认", () => {
       targetResults: [{ nodeId: "n2", phase: "staged", error: "", updatedAt: 2 }],
     };
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job], nodes: [sampleNode({ id: "n2", name: "edge-b" })] });
-    await renderRoute("/hosts/local/system/restore/rst-2", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/restore/rst-2", { nodesSource, accessSource: access() });
     expect(await screen.findByText("请在目标主机确认")).toBeTruthy();
     expect(screen.getByText(/airctl service restore api/)).toBeTruthy();
   });
@@ -170,7 +170,7 @@ describe("异地恢复状态语义", () => {
     expect(restoreReadyToConfirm(job.phase, job.targetResults)).toBe(true);
     expect(jobReallySucceeded(job.phase, job.targetResults)).toBe(false);
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
-    await renderRoute("/hosts/local/system/restore/rst-commit", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/restore/rst-commit", { nodesSource, accessSource: access() });
     expect(await screen.findByText("等待目标确认")).toBeTruthy();
     expect(screen.getAllByText(/归档已在目标暂存/).length).toBeGreaterThan(0);
     expect(screen.queryByText("已确认恢复")).toBeNull();
@@ -194,7 +194,7 @@ describe("异地恢复状态语义", () => {
       targetResults: [{ nodeId: "hub-1", phase: "staged", error: "confirm refused", updatedAt: 2 }],
     };
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
-    await renderRoute("/hosts/local/system/restore/rst-retry", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/restore/rst-retry", { nodesSource, accessSource: access() });
     expect(await screen.findByText("confirm refused")).toBeTruthy();
     expect(screen.getAllByText(/可以重试/).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /确认恢复（本机即目标）/ })).toBeTruthy();
@@ -217,7 +217,7 @@ describe("异地恢复状态语义", () => {
       targetResults: [{ nodeId: "n2", phase: "staged", error: "", updatedAt: 2 }],
     };
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
-    await renderRoute("/hosts/local/system/restore/rst-cancel", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/restore/rst-cancel", { nodesSource, accessSource: access() });
     expect(await screen.findByText("已取消")).toBeTruthy();
     expect(screen.getByText("任务已取消")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /确认恢复/ })).toBeNull();
@@ -259,20 +259,20 @@ function localTargetJob(target: string): RestoreJob {
 describe("本机即目标的判定", () => {
   it("Hub 状态的本机节点编号不是 hub-1 时，仍按编号相等识别本机目标", async () => {
     const nodesSource = createTestNodesSource({ hub: { ...SAMPLE_HUB, nodeId: "node-7f3a" }, restores: [localTargetJob("node-7f3a")] });
-    await renderRoute("/hosts/local/system/restore/rst-local", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/restore/rst-local", { nodesSource, accessSource: access() });
     expect(await screen.findByRole("button", { name: /确认恢复（本机即目标）/ })).toBeTruthy();
   });
 
   it("Hub 状态的本机节点编号不是 hub-1 且目标是别的节点时，只给在目标确认的说明", async () => {
     const nodesSource = createTestNodesSource({ hub: { ...SAMPLE_HUB, nodeId: "node-7f3a" }, restores: [localTargetJob("hub-1")] });
-    await renderRoute("/hosts/local/system/restore/rst-local", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/restore/rst-local", { nodesSource, accessSource: access() });
     expect(await screen.findByText("请在目标主机确认")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /确认恢复（本机即目标）/ })).toBeNull();
   });
 
   it("本机已登记到别的 Hub（Hub 未启用）时，即便编号相同也不算本机 Hub 目标", async () => {
     const nodesSource = createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "node-7f3a" }, restores: [localTargetJob("node-7f3a")] });
-    await renderRoute("/hosts/local/system/restore/rst-local", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/restore/rst-local", { nodesSource, accessSource: access() });
     expect(await screen.findByText("请在目标主机确认")).toBeTruthy();
   });
 });

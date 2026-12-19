@@ -4,9 +4,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { AdminOnly } from "../../access/ui";
 import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
-import { AppLink, useCurrentHostId } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
-import { MetricIcon } from "../../components/visual";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { ActionButton } from "../../components/composite/ActionButton";
@@ -16,30 +14,29 @@ import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../..
 import { useSources } from "../../app/sources-context";
 import { RuntimeChip } from "../services/public";
 import { EngineConfig } from "./EngineConfig";
-import { INSTALL_DOCS, RUNTIME_KINDS, RUNTIME_STATES, runtimeExtGroups, runtimeTone } from "./model";
+import { INSTALL_DOCS, RUNTIME_STATES, runtimeExtGroups, runtimeTone } from "./model";
 import { Inventory } from "./Inventory";
 import { RuntimeDiskSection } from "./RuntimeDiskSection";
 import { RuntimeExtGroupCard } from "./RuntimeExtGroup";
 import type { RuntimeStatus } from "./source";
 
 /**
- * /runtimes/$kind：一个运行时的状态与引导，以及它的运行时作用域扩展（按契约声明渲染，决定 51）。
+ * /runtimes/{systemd|docker}：一个运行时的状态与引导，以及它的运行时作用域扩展（按契约声明渲染，决定 51）。
  * 状态四态：就绪、停着（管理员可启动）、连不上（写原因）、未安装（给官方文档，不提供安装）。
  * Docker 就绪时：磁盘占用、引擎配置（管理员）、镜像 / 网络 / 卷的写操作；背后是 Podman 时，引擎不提供的扩展置灰并写原因。
  */
 
 export function RuntimesPage({ kind }: { kind: string }) {
   const { t } = useI18n();
-  const hostId = useCurrentHostId();
   const { runtimes: source } = useSources();
   const probe = useHostQuery((n) => queryKeys.host.runtimes.list(n), (signal) => source.list(signal));
   const status = probe.data;
-  const title = t("module.runtimes");
+  const title = t(("runtimes.kind." + kind) as MessageKey);
   return (
     <PageScaffold
       title={title}
       description={t("module.runtimes.desc")}
-      eyebrow={t("nav.host.runtimes")}
+      eyebrow={t("nav.host.group.runtimes")}
       regionLabel={title}
       actions={
         <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={probe.reload}>
@@ -49,38 +46,6 @@ export function RuntimesPage({ kind }: { kind: string }) {
     >
       <div className="flex flex-col gap-4">
         <NodeScopeBanner />
-        <nav aria-label={t("runtimes.tabs")} className={clsx("grid grid-cols-1 gap-2.5", RUNTIME_KINDS.length === 2 ? "narrow:grid-cols-2" : "narrow:grid-cols-3")}>
-          {RUNTIME_KINDS.map((k) => {
-            const st = status?.[k];
-            const state = st?.state ?? "not_installed";
-            const tone = runtimeTone(state);
-            const active = k === kind;
-            return (
-              <AppLink
-                key={k}
-                to="/hosts/$hostId/runtimes/$kind"
-                params={{ hostId, kind: k }}
-                aria-current={active ? "page" : undefined}
-                data-state={active ? "active" : "idle"}
-                className={clsx(
-                  "hairline-top flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors",
-                  active
-                    ? "surface-hero border-accent/45 shadow-md"
-                    : "border-line-subtle bg-surface/75 hover:border-line hover:bg-raised/80",
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <MetricIcon kind="runtimes" tinted size="sm" />
-                  <div className="min-w-0">
-                  <p className="text-sm font-medium text-fg">{t(("runtimes.kind." + k) as MessageKey)}</p>
-                  <p className="mt-0.5 truncate font-mono text-2xs text-fg-tertiary">{st?.version || st?.endpoint || "—"}</p>
-                  </div>
-                </div>
-                {status ? <Badge tone={tone} dot>{t(("runtimes.state." + state) as MessageKey)}</Badge> : null}
-              </AppLink>
-            );
-          })}
-        </nav>
 
         {probe.isPending ? (
           <div className="flex flex-col gap-4">

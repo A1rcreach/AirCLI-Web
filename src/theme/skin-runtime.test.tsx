@@ -225,7 +225,7 @@ describe("ThemePlugin Tier C 运行时懒加载与受控皮肤覆盖", () => {
     await renderWithProviders(
       <ThemeHarness initialTheme="glass" resolvePlugin={resolvePlugin}>
         <AppShell
-          sidebar={<Sidebar items={[]} />}
+          sidebar={<Sidebar sections={[]} />}
           topbar={<Topbar scope="global" />}
           statusBar={<StatusBar />}
           skipLabel="跳到主内容"
@@ -294,7 +294,7 @@ describe("ThemePlugin Tier C 运行时懒加载与受控皮肤覆盖", () => {
     await renderWithProviders(
       <ThemeHarness initialTheme="glass" resolvePlugin={resolvePlugin}>
         <AppShell
-          sidebar={<Sidebar items={[]} />}
+          sidebar={<Sidebar sections={[]} />}
           topbar={<Topbar />}
           statusBar={<StatusBar />}
           skipLabel="跳到主内容"

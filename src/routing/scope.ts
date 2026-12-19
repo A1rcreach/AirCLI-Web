@@ -5,12 +5,27 @@ export const LOCAL_HOST_ID = "local" as const;
 
 export type AppScopeKind = "global" | "host" | "governance";
 
-export type HostSection = "overview" | "services" | "sites" | "runtimes" | "system";
+export type HostSection =
+  | "overview"
+  | "services"
+  | "discovery"
+  | "alerts"
+  | "sites"
+  | "certificates"
+  | "systemd"
+  | "docker"
+  | "system"
+  | "sync"
+  | "restore";
 
 export type GovernanceSection =
   | "enroll"
-  | "identity"
-  | "sso"
+  | "identityAccounts"
+  | "identityTokens"
+  | "identityCredentials"
+  | "ssoUsers"
+  | "ssoOidc"
+  | "ssoTickets"
   | "jit"
   | "audit"
   | "settings"
@@ -24,9 +39,9 @@ export interface HostScope {
   readonly kind: "host";
   /** 解码后的目标主机 ID（"local" 表示本机 Hub） */
   readonly hostId: string;
-  /** 单机 5 项一级平铺分区 */
+  /** 单机静态分组侧栏当前激活分区 */
   readonly section: HostSection;
-  /** /hosts/<hostId> 之后的子路径（如 ""、"/services"、"/sites/certificates"） */
+  /** /hosts/<hostId> 之后的子路径（如 ""、"/services"、"/discovery"、"/alerts"、"/certificates"、"/runtimes/docker"、"/sync"） */
   readonly subpath: string;
 }
 
@@ -45,16 +60,44 @@ function safeDecode(segment: string): string {
   }
 }
 
-const HOST_SECTIONS: ReadonlySet<string> = new Set<HostSection>(["services", "sites", "runtimes", "system"]);
-const GOV_SECTIONS: ReadonlySet<string> = new Set<GovernanceSection>([
+const DIRECT_HOST_SECTIONS: ReadonlySet<string> = new Set<HostSection>([
+  "services",
+  "discovery",
+  "alerts",
+  "sites",
+  "certificates",
+  "system",
+  "sync",
+  "restore",
+]);
+const DIRECT_GOV_SECTIONS: ReadonlySet<string> = new Set<GovernanceSection>([
   "enroll",
-  "identity",
-  "sso",
   "jit",
   "audit",
   "settings",
   "notifications",
 ]);
+
+function resolveHostSection(third: string, fourth: string): HostSection {
+  if (third === "runtimes") {
+    return fourth === "docker" ? "docker" : "systemd";
+  }
+  return DIRECT_HOST_SECTIONS.has(third) ? (third as HostSection) : "overview";
+}
+
+function resolveGovernanceSection(second: string, third: string): GovernanceSection {
+  if (second === "identity") {
+    if (third === "tokens") return "identityTokens";
+    if (third === "credentials") return "identityCredentials";
+    return "identityAccounts";
+  }
+  if (second === "sso") {
+    if (third === "oidc") return "ssoOidc";
+    if (third === "tickets") return "ssoTickets";
+    return "ssoUsers";
+  }
+  return DIRECT_GOV_SECTIONS.has(second) ? (second as GovernanceSection) : "enroll";
+}
 
 /** 从当前 URL 路径纯函数派生应用作用域（URL 即作用域，不再依赖隐蔽的全局下拉状态）。 */
 export function parseAppScope(pathname: string): AppScope {
@@ -62,14 +105,15 @@ export function parseAppScope(pathname: string): AppScope {
   if (parts[0] === "hosts" && parts[1]) {
     const hostId = safeDecode(parts[1]);
     const third = parts[2] ?? "";
-    const section: HostSection = HOST_SECTIONS.has(third) ? (third as HostSection) : "overview";
+    const fourth = parts[3] ?? "";
+    const section = resolveHostSection(third, fourth);
     const subpath = parts.length > 2 ? "/" + parts.slice(2).join("/") : "";
     return { kind: "host", hostId, section, subpath };
   }
   if (parts[0] === "governance") {
     const second = parts[1] ?? "enroll";
-    const section: GovernanceSection = GOV_SECTIONS.has(second) ? (second as GovernanceSection) : "enroll";
-    return { kind: "governance", section };
+    const third = parts[2] ?? "";
+    return { kind: "governance", section: resolveGovernanceSection(second, third) };
   }
   return { kind: "global" };
 }
@@ -85,35 +129,32 @@ export function buildHostPath(hostId: string, subpath = ""): string {
  * 在单机工作区内切换目标主机并保留当前同级功能页：
  * - /hosts/a -> /hosts/b
  * - /hosts/a/services 或 /hosts/a/services/nginx/logs -> /hosts/b/services
- * - /hosts/a/services/discovery -> /hosts/b/services/discovery
- * - /hosts/a/sites/certificates/... -> /hosts/b/sites/certificates
+ * - /hosts/a/discovery -> /hosts/b/discovery
+ * - /hosts/a/alerts -> /hosts/b/alerts
  * - /hosts/a/sites/... -> /hosts/b/sites
- * - /hosts/a/runtimes/... -> /hosts/b/runtimes
- * - /hosts/a/system/sync/... -> /hosts/b/system/sync
- * - /hosts/a/system/restore/... -> /hosts/b/system/restore
+ * - /hosts/a/certificates/... -> /hosts/b/certificates
+ * - /hosts/a/runtimes/systemd -> /hosts/b/runtimes/systemd
+ * - /hosts/a/runtimes/docker -> /hosts/b/runtimes/docker
  * - /hosts/a/system -> /hosts/b/system
+ * - /hosts/a/sync/... -> /hosts/b/sync
+ * - /hosts/a/restore/... -> /hosts/b/restore
  */
 export function switchHostPath(currentPathname: string, nextHostId: string): string {
   const scope = parseAppScope(currentPathname);
   if (scope.kind !== "host") return buildHostPath(nextHostId);
   const parts = scope.subpath.split("/").filter(Boolean);
   if (parts.length === 0) return buildHostPath(nextHostId);
-  if (parts[0] === "services") {
-    if (parts[1] === "discovery") return buildHostPath(nextHostId, "/services/discovery");
-    return buildHostPath(nextHostId, "/services");
-  }
-  if (parts[0] === "sites") {
-    if (parts[1] === "certificates") return buildHostPath(nextHostId, "/sites/certificates");
-    return buildHostPath(nextHostId, "/sites");
-  }
+  if (parts[0] === "services") return buildHostPath(nextHostId, "/services");
+  if (parts[0] === "discovery") return buildHostPath(nextHostId, "/discovery");
+  if (parts[0] === "alerts") return buildHostPath(nextHostId, "/alerts");
+  if (parts[0] === "sites") return buildHostPath(nextHostId, "/sites");
+  if (parts[0] === "certificates") return buildHostPath(nextHostId, "/certificates");
   if (parts[0] === "runtimes") {
-    return buildHostPath(nextHostId, "/runtimes");
+    return buildHostPath(nextHostId, parts[1] === "docker" ? "/runtimes/docker" : "/runtimes/systemd");
   }
-  if (parts[0] === "system") {
-    if (parts[1] === "sync") return buildHostPath(nextHostId, "/system/sync");
-    if (parts[1] === "restore") return buildHostPath(nextHostId, "/system/restore");
-    return buildHostPath(nextHostId, "/system");
-  }
+  if (parts[0] === "system") return buildHostPath(nextHostId, "/system");
+  if (parts[0] === "sync") return buildHostPath(nextHostId, "/sync");
+  if (parts[0] === "restore") return buildHostPath(nextHostId, "/restore");
   return buildHostPath(nextHostId);
 }
 

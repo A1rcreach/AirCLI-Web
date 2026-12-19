@@ -1,5 +1,4 @@
 import { SearchInput } from "../../components/composite/SearchInput";
-import { TabLinks } from "../../components/composite/TabLinks";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
@@ -97,18 +96,8 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
       <PageScaffold
         title={title}
         description={t("module.sites.desc")}
-        eyebrow={t("nav.host.sites")}
+        eyebrow={t("nav.host.group.gateway")}
         regionLabel={title}
-        tabs={
-          <TabLinks
-            variant="underline"
-            label={t("nav.host.sites")}
-            tabs={[
-              { key: "sites", label: t("host.tab.sitesRoutes"), to: "/hosts/$hostId/sites", params: { hostId }, current: true },
-              { key: "certificates", label: t("host.tab.certificates"), to: "/hosts/$hostId/sites/certificates", params: { hostId }, current: false },
-            ]}
-          />
-        }
         meta={status.data ? <PhaseBadge phase={status.data.phase} /> : null}
         actions={
           <>

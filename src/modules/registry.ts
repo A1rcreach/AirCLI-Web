@@ -1,17 +1,27 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  AppWindow,
+  ArchiveRestore,
+  ArrowLeftRight,
+  Award,
   Bell,
+  BellRing,
+  Container,
   Cpu,
   Globe,
+  Info,
   KeyRound,
   Network,
+  ScanSearch,
   ScrollText,
   ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   TerminalSquare,
+  Ticket,
+  UserCheck,
   Users,
-  Wrench,
 } from "lucide-react";
 import type { MessageKey } from "../i18n/locale";
 import type { OpName } from "../access";
@@ -86,13 +96,54 @@ export interface HostNavEntry {
   readonly requires: OpName | null;
 }
 
-/** 单机工作区极简 5 项纯平铺一级侧栏（严禁二级折叠手风琴）。 */
-export const HOST_NAV: readonly HostNavEntry[] = [
-  { id: "overview", path: "/hosts/$hostId", titleKey: "nav.host.overview", icon: Activity, requires: null },
-  { id: "services", path: "/hosts/$hostId/services", titleKey: "nav.host.services", icon: TerminalSquare, requires: "service.list" },
-  { id: "sites", path: "/hosts/$hostId/sites", titleKey: "nav.host.sites", icon: Globe, requires: "gateway.status" },
-  { id: "runtimes", path: "/hosts/$hostId/runtimes", titleKey: "nav.host.runtimes", icon: Cpu, requires: "runtime.list" },
-  { id: "system", path: "/hosts/$hostId/system", titleKey: "nav.host.system", icon: Wrench, requires: "system.config.show" },
+export interface HostNavSection {
+  readonly id: string;
+  readonly titleKey?: MessageKey;
+  readonly items: readonly HostNavEntry[];
+}
+
+/** 单机工作区单层静态分组侧栏（不可折叠，分组小标题不可点击，严禁手风琴）。 */
+export const HOST_NAV_SECTIONS: readonly HostNavSection[] = [
+  {
+    id: "overview",
+    items: [
+      { id: "overview", path: "/hosts/$hostId", titleKey: "nav.host.overview", icon: Activity, requires: null },
+    ],
+  },
+  {
+    id: "services",
+    titleKey: "nav.host.group.services",
+    items: [
+      { id: "services", path: "/hosts/$hostId/services", titleKey: "nav.host.servicesList", icon: TerminalSquare, requires: "service.list" },
+      { id: "discovery", path: "/hosts/$hostId/discovery", titleKey: "nav.host.discovery", icon: ScanSearch, requires: "service.discovery.items" },
+      { id: "alerts", path: "/hosts/$hostId/alerts", titleKey: "nav.host.alerts", icon: BellRing, requires: "service.monitor.alerts" },
+    ],
+  },
+  {
+    id: "gateway",
+    titleKey: "nav.host.group.gateway",
+    items: [
+      { id: "sites", path: "/hosts/$hostId/sites", titleKey: "nav.host.sitesRoutes", icon: Globe, requires: "gateway.status" },
+      { id: "certificates", path: "/hosts/$hostId/certificates", titleKey: "nav.host.certificates", icon: ShieldCheck, requires: "cert.list" },
+    ],
+  },
+  {
+    id: "runtimes",
+    titleKey: "nav.host.group.runtimes",
+    items: [
+      { id: "systemd", path: "/hosts/$hostId/runtimes/systemd", titleKey: "nav.host.systemd", icon: Cpu, requires: "runtime.list" },
+      { id: "docker", path: "/hosts/$hostId/runtimes/docker", titleKey: "nav.host.docker", icon: Container, requires: "runtime.list" },
+    ],
+  },
+  {
+    id: "system",
+    titleKey: "nav.host.group.system",
+    items: [
+      { id: "system", path: "/hosts/$hostId/system", titleKey: "nav.host.systemInfo", icon: Info, requires: "system.config.show" },
+      { id: "sync", path: "/hosts/$hostId/sync", titleKey: "nav.host.sync", icon: ArrowLeftRight, requires: "node.sync.list" },
+      { id: "restore", path: "/hosts/$hostId/restore", titleKey: "nav.host.restore", icon: ArchiveRestore, requires: "node.restore.list" },
+    ],
+  },
 ];
 
 export interface GovernanceNavEntry {
@@ -103,15 +154,48 @@ export interface GovernanceNavEntry {
   readonly requires: OpName | null;
 }
 
-/** 平台治理态独立 7 项轻量平铺目录。 */
-export const GOVERNANCE_NAV: readonly GovernanceNavEntry[] = [
-  { id: "enroll", path: "/governance/enroll", titleKey: "nav.gov.enroll", icon: Network, requires: "node.list" },
-  { id: "identity", path: "/governance/identity", titleKey: "nav.gov.identity", icon: Users, requires: "identity.account.list" },
-  { id: "sso", path: "/governance/sso", titleKey: "nav.gov.sso", icon: KeyRound, requires: "sso.account.list" },
-  { id: "jit", path: "/governance/jit", titleKey: "nav.gov.jit", icon: ShieldAlert, requires: "jit.grant.request" },
-  { id: "audit", path: "/governance/audit", titleKey: "nav.gov.audit", icon: ScrollText, requires: "audit.authz.list" },
-  { id: "settings", path: "/governance/settings", titleKey: "nav.gov.settings", icon: SlidersHorizontal, requires: null },
-  { id: "notifications", path: "/governance/notifications", titleKey: "nav.gov.notifications", icon: Bell, requires: "notify.list" },
+export interface GovernanceNavSection {
+  readonly id: string;
+  readonly titleKey?: MessageKey;
+  readonly items: readonly GovernanceNavEntry[];
+}
+
+/** 平台治理态单层静态分组侧栏（不可折叠，分组小标题不可点击，严禁手风琴）。 */
+export const GOVERNANCE_NAV_SECTIONS: readonly GovernanceNavSection[] = [
+  {
+    id: "enroll",
+    items: [
+      { id: "enroll", path: "/governance/enroll", titleKey: "nav.gov.enroll", icon: Network, requires: "node.list" },
+    ],
+  },
+  {
+    id: "identity",
+    titleKey: "nav.gov.group.identity",
+    items: [
+      { id: "identityAccounts", path: "/governance/identity/accounts", titleKey: "nav.gov.identityAccounts", icon: Users, requires: "identity.account.list" },
+      { id: "identityTokens", path: "/governance/identity/tokens", titleKey: "nav.gov.identityTokens", icon: KeyRound, requires: "identity.token.list" },
+      { id: "identityCredentials", path: "/governance/identity/credentials", titleKey: "nav.gov.identityCredentials", icon: Award, requires: "cert.remote_cli.list" },
+    ],
+  },
+  {
+    id: "sso",
+    titleKey: "nav.gov.group.sso",
+    items: [
+      { id: "ssoUsers", path: "/governance/sso/users", titleKey: "nav.gov.ssoUsers", icon: UserCheck, requires: "sso.account.list" },
+      { id: "ssoOidc", path: "/governance/sso/oidc", titleKey: "nav.gov.ssoOidc", icon: AppWindow, requires: "sso.oidc.client.list" },
+      { id: "ssoTickets", path: "/governance/sso/tickets", titleKey: "nav.gov.ssoTickets", icon: Ticket, requires: "sso.account.list" },
+    ],
+  },
+  {
+    id: "platform",
+    titleKey: "nav.gov.group.platform",
+    items: [
+      { id: "jit", path: "/governance/jit", titleKey: "nav.gov.jit", icon: ShieldAlert, requires: "jit.grant.request" },
+      { id: "audit", path: "/governance/audit", titleKey: "nav.gov.audit", icon: ScrollText, requires: "audit.authz.list" },
+      { id: "notifications", path: "/governance/notifications", titleKey: "nav.gov.notifications", icon: Bell, requires: "notify.list" },
+      { id: "settings", path: "/governance/settings", titleKey: "nav.gov.settings", icon: SlidersHorizontal, requires: null },
+    ],
+  },
 ];
 
 export function modulesInGroup(group: NavGroup): readonly ModuleManifest[] {
@@ -123,17 +207,19 @@ export function findModuleByPath(pathname: string): ModuleManifest | undefined {
   const scope = parseAppScope(pathname);
   if (scope.kind === "host") {
     const sub = scope.subpath;
-    if (sub === "/services/discovery" || sub.startsWith("/services/discovery/")) return monitoringModule;
+    if (sub === "/discovery" || sub.startsWith("/discovery/") || sub === "/alerts" || sub.startsWith("/alerts/")) return monitoringModule;
     if (sub === "/services" || sub.startsWith("/services/")) return servicesModule;
-    if (sub === "/sites/certificates" || sub.startsWith("/sites/certificates/")) return certificatesModule;
+    if (sub === "/certificates" || sub.startsWith("/certificates/")) return certificatesModule;
     if (sub === "/sites" || sub.startsWith("/sites/")) return sitesModule;
     if (sub === "/runtimes" || sub.startsWith("/runtimes/")) return runtimesModule;
-    if (sub === "/system/sync" || sub.startsWith("/system/sync/") || sub === "/system/restore" || sub.startsWith("/system/restore/")) return nodesModule;
+    if (sub === "/sync" || sub.startsWith("/sync/") || sub === "/restore" || sub.startsWith("/restore/")) return nodesModule;
     if (sub === "/system" || sub.startsWith("/system/")) return systemModule;
     return nodesModule;
   }
-  if (scope.kind === "governance" && scope.section === "notifications") {
-    return notificationsModule;
+  if (scope.kind === "governance") {
+    if (scope.section === "notifications") return notificationsModule;
+    if (scope.section === "identityAccounts" || scope.section === "identityTokens" || scope.section === "identityCredentials") return identityModule;
+    if (scope.section === "ssoUsers" || scope.section === "ssoOidc" || scope.section === "ssoTickets") return ssoModule;
   }
   let best: ModuleManifest | undefined;
   for (const m of MODULES) {

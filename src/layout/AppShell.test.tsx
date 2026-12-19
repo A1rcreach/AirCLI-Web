@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
-import { Activity, Cpu, Globe, TerminalSquare, Wrench } from "lucide-react";
+import { Activity, Container, Cpu, Globe, Info, ScanSearch, ShieldCheck, TerminalSquare } from "lucide-react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../testing/render-with-providers";
 import { AppShell } from "./AppShell";
@@ -9,7 +9,7 @@ import { Topbar } from "./Topbar";
 import { StatusBar } from "./StatusBar";
 import { Inspector } from "./Inspector";
 import { ScrollRegion } from "./ScrollRegion";
-import type { GlobalNavItem, NavItem } from "./nav-types";
+import type { GlobalNavItem, NavSection } from "./nav-types";
 
 const GLOBAL_NAV_SAMPLE: GlobalNavItem[] = [
   { id: "overview", path: "/overview", title: "首页", active: true },
@@ -17,12 +17,44 @@ const GLOBAL_NAV_SAMPLE: GlobalNavItem[] = [
   { id: "governance", path: "/governance/enroll", title: "平台治理", active: false },
 ];
 
-const HOST_NAV_SAMPLE: NavItem[] = [
-  { id: "overview", path: "/hosts/$hostId", params: { hostId: "tokyo-1" }, exact: true, title: "概览与遥测", icon: Activity, active: false },
-  { id: "services", path: "/hosts/$hostId/services", params: { hostId: "tokyo-1" }, title: "服务", icon: TerminalSquare, active: true },
-  { id: "sites", path: "/hosts/$hostId/sites", params: { hostId: "tokyo-1" }, title: "站点与证书", icon: Globe, active: false },
-  { id: "runtimes", path: "/hosts/$hostId/runtimes", params: { hostId: "tokyo-1" }, title: "运行时", icon: Cpu, active: false },
-  { id: "system", path: "/hosts/$hostId/system", params: { hostId: "tokyo-1" }, title: "系统与维护", icon: Wrench, active: false, disabledReason: "需要管理员权限" },
+const HOST_NAV_SAMPLE: NavSection[] = [
+  {
+    id: "overview",
+    items: [
+      { id: "overview", path: "/hosts/$hostId", params: { hostId: "tokyo-1" }, exact: true, title: "概览与遥测", icon: Activity, active: false },
+    ],
+  },
+  {
+    id: "services",
+    title: "服务",
+    items: [
+      { id: "services", path: "/hosts/$hostId/services", params: { hostId: "tokyo-1" }, title: "服务清单", icon: TerminalSquare, active: true },
+      { id: "discovery", path: "/hosts/$hostId/discovery", params: { hostId: "tokyo-1" }, title: "主机发现", icon: ScanSearch, active: false },
+    ],
+  },
+  {
+    id: "gateway",
+    title: "站点与网关",
+    items: [
+      { id: "sites", path: "/hosts/$hostId/sites", params: { hostId: "tokyo-1" }, title: "站点路由", icon: Globe, active: false },
+      { id: "certificates", path: "/hosts/$hostId/certificates", params: { hostId: "tokyo-1" }, title: "TLS 证书", icon: ShieldCheck, active: false },
+    ],
+  },
+  {
+    id: "runtimes",
+    title: "运行时",
+    items: [
+      { id: "systemd", path: "/hosts/$hostId/runtimes/systemd", params: { hostId: "tokyo-1" }, title: "systemd", icon: Cpu, active: false },
+      { id: "docker", path: "/hosts/$hostId/runtimes/docker", params: { hostId: "tokyo-1" }, title: "Docker", icon: Container, active: false },
+    ],
+  },
+  {
+    id: "system",
+    title: "系统与维护",
+    items: [
+      { id: "system", path: "/hosts/$hostId/system", params: { hostId: "tokyo-1" }, title: "系统信息", icon: Info, active: false, disabledReason: "需要管理员权限" },
+    ],
+  },
 ];
 
 describe("AppShell 双态作用域导航壳", () => {
@@ -49,11 +81,11 @@ describe("AppShell 双态作用域导航壳", () => {
     expect(screen.getByRole("link", { name: "跳到主内容" })).toHaveAttribute("href", "#main");
   });
 
-  it("单机态渲染 5 项纯平铺一级侧栏，无权项保持可见且可聚焦", async () => {
+  it("单机态渲染单层静态分组侧栏，无权项保持可见且可聚焦", async () => {
     const { container } = await renderWithProviders(
       <AppShell
         scope="host"
-        sidebar={<Sidebar items={HOST_NAV_SAMPLE} eyebrow="tokyo-1" ariaLabel="tokyo-1" />}
+        sidebar={<Sidebar sections={HOST_NAV_SAMPLE} eyebrow="tokyo-1" ariaLabel="tokyo-1" />}
         topbar={<Topbar scope="host" hostId="tokyo-1" hasSidebar />}
         statusBar={<StatusBar />}
         inspector={<Inspector />}
@@ -65,8 +97,12 @@ describe("AppShell 双态作用域导航壳", () => {
     );
     expect(container.querySelector("[data-app-shell]")).toHaveAttribute("data-scope", "host");
     expect(screen.getByRole("navigation", { name: "tokyo-1" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "服务" })).toHaveAttribute("aria-current", "page");
-    const disabledItem = screen.getByRole("link", { name: "系统与维护" });
+    expect(screen.getByRole("list", { name: "服务" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "站点与网关" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "运行时" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "服务清单" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "主机发现" })).toBeInTheDocument();
+    const disabledItem = screen.getByRole("link", { name: "系统信息" });
     expect(disabledItem).toHaveAttribute("aria-disabled", "true");
     expect(disabledItem).not.toHaveAttribute("href");
     expect(disabledItem).toHaveAttribute("tabindex", "0");

@@ -33,7 +33,7 @@ function TimelineList({ certs, now, className }: { certs: readonly SiteCert[]; n
             return (
               <li key={c.name}>
                 <AppLink
-                  to="/hosts/$hostId/sites/certificates/$name"
+                  to="/hosts/$hostId/certificates/$name"
                   params={{ hostId, name: c.name }}
                   className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors duration-fast hover:bg-hover active:bg-pressed"
                 >
@@ -92,7 +92,7 @@ function TimelineAxis({ certs, now, className }: { certs: readonly SiteCert[]; n
             const tier = expiryTier(c.notAfter, now);
             return (
               <li key={c.name} className="absolute top-0 -translate-x-1/2" style={{ left: pct(pos(c)) + "%" }}>
-                <AppLink to="/hosts/$hostId/sites/certificates/$name" params={{ hostId, name: c.name }} className="group flex flex-col items-center">
+                <AppLink to="/hosts/$hostId/certificates/$name" params={{ hostId, name: c.name }} className="group flex flex-col items-center">
                   <span
                     className={clsx(
                       "mb-0.5 whitespace-nowrap rounded-sm px-1 font-mono text-[calc(10px*var(--font-scale))] leading-3.5 text-fg-secondary group-hover:text-fg",

@@ -35,11 +35,11 @@ export function RestoreJobDetail({ id }: { id: string }) {
     <PageScaffold
       title={t("nodes.restore.detailTitle")}
       description={t("nodes.restore.detailDesc")}
-      eyebrow={t("nav.host.system")}
+      eyebrow={t("nav.host.group.system")}
       regionLabel={t("nodes.restore.detailTitle")}
       actions={
         <div className="flex items-center gap-2">
-          <AppLink to="/hosts/$hostId/system/restore" params={{ hostId }} className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
+          <AppLink to="/hosts/$hostId/restore" params={{ hostId }} className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
             <ArrowLeft aria-hidden className="size-3.5" />
             {t("nodes.restore.back")}
           </AppLink>

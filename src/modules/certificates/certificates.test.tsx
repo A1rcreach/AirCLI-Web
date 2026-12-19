@@ -77,7 +77,7 @@ describe("内部通道证书分区", () => {
   it("内部通道 CA、证书列表；吊销要写理由，吊销后换发新一代", async () => {
     const t = now();
     const certSource = createTestCertSource([], [channelCert({ generation: 1, serial: "0a", notAfter: t + 10 * 86400, revokedAt: t - 86400 }), channelCert({ generation: 2, serial: "0b", notAfter: t + 300 * 86400 })]);
-    await renderRoute("/hosts/local/sites/certificates?view=channel", { certSource, accessSource: createTestFactSource({ ops: CHANNEL_ADMIN }) });
+    await renderRoute("/hosts/local/certificates?view=channel", { certSource, accessSource: createTestFactSource({ ops: CHANNEL_ADMIN }) });
     const ca = await screen.findByRole("region", { name: "内部通道 CA（主机代理）" });
     const fp = (await sha("BBB")).replace(/(..)(?=.)/g, "$1:");
     expect(await within(ca).findByText(fp)).toBeTruthy();
@@ -99,7 +99,7 @@ describe("内部通道证书分区", () => {
 
   it("不是管理员：分区写明原因，不去读", async () => {
     const certSource = createTestCertSource([], [channelCert({})]);
-    await renderRoute("/hosts/local/sites/certificates?view=channel", { certSource, accessSource: createTestFactSource({ ops: { "cert.list": verdict(true), "cert.channel.list": verdict(false, "read", "none", "admin-required") } }) });
+    await renderRoute("/hosts/local/certificates?view=channel", { certSource, accessSource: createTestFactSource({ ops: { "cert.list": verdict(true), "cert.channel.list": verdict(false, "read", "none", "admin-required") } }) });
     expect(await screen.findByText(/内部通道证书只有管理员能看/)).toBeTruthy();
     expect(screen.queryByRole("table", { name: "内部通道证书" })).toBeNull();
   });
@@ -107,7 +107,7 @@ describe("内部通道证书分区", () => {
 
 describe("证书页", () => {
   it("统计、时间线与表格；按地址过滤", async () => {
-    await renderRoute("/hosts/local/sites/certificates?expiring=7", { certSource: createTestCertSource(sample()) });
+    await renderRoute("/hosts/local/certificates?expiring=7", { certSource: createTestCertSource(sample()) });
     const table = await screen.findByRole("table", { name: "站点证书" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).queryByText("web")).toBeNull();
@@ -119,7 +119,7 @@ describe("证书页", () => {
   it("点一行进详情面板，删除后回到列表", async () => {
     const certSource = createTestCertSource(sample());
     const accessSource = createTestFactSource({ ops: { "cert.list": verdict(true), "cert.show": verdict(true), "cert.delete": verdict(true, "write", "none") } });
-    await renderRoute("/hosts/local/sites/certificates", { certSource, accessSource });
+    await renderRoute("/hosts/local/certificates", { certSource, accessSource });
     await userEvent.click(await within(await screen.findByRole("table", { name: "站点证书" })).findByText("api"));
     expect(await screen.findByText("2 张（叶子在前）")).toBeTruthy();
     expect(screen.getByText("Corp CA", { selector: "dd *, dd" })).toBeTruthy();
@@ -132,7 +132,7 @@ describe("证书页", () => {
   it("申请证书：名字规则、域名解析，签发后进详情", async () => {
     const certSource = createTestCertSource([]);
     const accessSource = createTestFactSource({ ops: { "cert.list": verdict(true), "cert.show": verdict(true), "cert.acme": verdict(true, "write", "none") } });
-    await renderRoute("/hosts/local/sites/certificates", { certSource, accessSource });
+    await renderRoute("/hosts/local/certificates", { certSource, accessSource });
     expect(await screen.findByText("还没有站点证书。可以向 ACME 申请一张。")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "申请证书" }));
     const dialog = await screen.findByRole("dialog");
@@ -151,7 +151,7 @@ describe("证书表的列", () => {
   it("按 cert.columns 的选择和顺序显示，密钥算法列显示叶子证书的算法，到期时间列带到期状态", async () => {
     const certs = sample();
     certs[0] = { ...(certs[0] as SiteCert), kind: "rsa-4096" };
-    await renderRoute("/hosts/local/sites/certificates", { certSource: createTestCertSource(certs), settingSource: createTestSettingSource({ values: { "cert.columns": ["not_after", "kind", "name"] } }) });
+    await renderRoute("/hosts/local/certificates", { certSource: createTestCertSource(certs), settingSource: createTestSettingSource({ values: { "cert.columns": ["not_after", "kind", "name"] } }) });
     const table = await screen.findByRole("table", { name: "站点证书" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["到期时间", "密钥算法", "名字"]);
     expect(within(table).getByText("RSA 4096")).toBeTruthy();
@@ -185,7 +185,7 @@ describe("内部通道证书：链路 CA 未配置（AIR-UNSUPPORTED 501）", ()
   it("证书页 ?view=channel 在未配置链路 CA 时渲染未配置空态，不展示错误卡", async () => {
     const certSource = createTestCertSource([], [], { linkCaConfigured: false });
     const accessSource = createTestFactSource({ ops: CHANNEL_ADMIN });
-    await renderRoute("/hosts/local/sites/certificates?view=channel", { certSource, accessSource });
+    await renderRoute("/hosts/local/certificates?view=channel", { certSource, accessSource });
     expect(await screen.findByText("未配置内部链路 CA")).toBeTruthy();
     expect(screen.queryByText(/渲染或加载时出错/)).toBeNull();
   });

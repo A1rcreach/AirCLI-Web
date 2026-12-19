@@ -15,7 +15,6 @@ import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
-import { TabLinks } from "../../components/composite/TabLinks";
 import { HairlineMeter, KpiTile, MetricIcon } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { JobPhaseBadge } from "./labels";
@@ -42,7 +41,7 @@ export function SyncJobsPage() {
       key: "id",
       header: t("nodes.job.id"),
       cell: (j) => (
-        <AppLink to="/hosts/$hostId/system/sync/$id" params={{ hostId, id: j.id }} className="font-mono text-xs text-accent-fg hover:underline">
+        <AppLink to="/hosts/$hostId/sync/$id" params={{ hostId, id: j.id }} className="font-mono text-xs text-accent-fg hover:underline">
           {j.id}
         </AppLink>
       ),
@@ -87,7 +86,7 @@ export function SyncJobsPage() {
       conflict,
     });
     setOpen(false);
-    void navigate({ to: "/hosts/$hostId/system/sync/$id", params: { hostId, id: job.id } });
+    void navigate({ to: "/hosts/$hostId/sync/$id", params: { hostId, id: job.id } });
   };
   const createJob = useActionMutation({
     mutationFn: create,
@@ -97,21 +96,10 @@ export function SyncJobsPage() {
 
   return (
     <PageScaffold
-      title={t("host.tab.sync")}
+      title={t("nav.host.sync")}
       description={t("nodes.sync.listHint")}
-      eyebrow={t("nav.host.system")}
-      regionLabel={t("host.tab.sync")}
-      tabs={
-        <TabLinks
-          variant="underline"
-          label={t("nav.host.system")}
-          tabs={[
-            { key: "info", label: t("host.tab.systemInfo"), to: "/hosts/$hostId/system", params: { hostId }, current: false },
-            { key: "sync", label: t("host.tab.sync"), to: "/hosts/$hostId/system/sync", params: { hostId }, current: true },
-            { key: "restore", label: t("host.tab.restore"), to: "/hosts/$hostId/system/restore", params: { hostId }, current: false },
-          ]}
-        />
-      }
+      eyebrow={t("nav.host.group.system")}
+      regionLabel={t("nav.host.sync")}
       actions={
         <div className="flex gap-2">
           <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={jobs.reload}>
@@ -175,7 +163,7 @@ export function SyncJobsPage() {
                 columns={columns}
                 rows={list}
                 rowKey={(j) => j.id}
-                onSelect={(j) => void navigate({ to: "/hosts/$hostId/system/sync/$id", params: { hostId, id: j.id } })}
+                onSelect={(j) => void navigate({ to: "/hosts/$hostId/sync/$id", params: { hostId, id: j.id } })}
                 empty={t("nodes.sync.empty")}
               />
             )}

@@ -45,7 +45,7 @@ export function CertsPanel({
       id="certs"
       title={t("dashboard.panel.certs")}
       icon={<ShieldCheck aria-hidden className="size-4" />}
-      link={{ to: "/hosts/$hostId/sites/certificates", params: { hostId: LOCAL_HOST_ID }, search: { expiring: 30 } }}
+      link={{ to: "/hosts/$hostId/certificates", params: { hostId: LOCAL_HOST_ID }, search: { expiring: 30 } }}
       className={className}
     >
       {!allowed ? (
@@ -68,7 +68,7 @@ export function CertsPanel({
               {urgent.slice(0, 4).map((c) => (
                 <li key={c.name}>
                   <AppLink
-                    to="/hosts/$hostId/sites/certificates/$name"
+                    to="/hosts/$hostId/certificates/$name"
                     params={{ hostId: LOCAL_HOST_ID, name: c.name }}
                     className="flex items-center justify-between gap-2 rounded px-1.5 py-1.5 text-xs transition-colors hover:bg-hover"
                   >

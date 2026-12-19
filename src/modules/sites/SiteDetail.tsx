@@ -56,7 +56,7 @@ export function SiteDetail({ name, search }: { name: string; search: SiteSearch 
                   [
                     t("sites.col.cert"),
                     site.cert ? (
-                      <AppLink key="c" to="/hosts/$hostId/sites/certificates/$name" params={{ hostId, name: site.cert }} className="font-mono text-xs text-accent-fg hover:underline">
+                      <AppLink key="c" to="/hosts/$hostId/certificates/$name" params={{ hostId, name: site.cert }} className="font-mono text-xs text-accent-fg hover:underline">
                         {site.cert}
                       </AppLink>
                     ) : (

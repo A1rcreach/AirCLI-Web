@@ -48,7 +48,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
   const [acmeOpen, setAcmeOpen] = useState(false);
   const acme = useAvailability("cert.acme");
   const acmeReason = acme.state === "unavailable" ? describeCause(acme.cause, i18n) : undefined;
-  const setSearch = (patch: Partial<CertSearch>) => void navigate({ to: "/hosts/$hostId/sites/certificates", params: { hostId }, search: { ...search, ...patch }, replace: true });
+  const setSearch = (patch: Partial<CertSearch>) => void navigate({ to: "/hosts/$hostId/certificates", params: { hostId }, search: { ...search, ...patch }, replace: true });
   const [selected, setSelected] = useState<string | null>(null);
 
   const columnIds = useSettingValue<readonly string[]>("cert.columns", CERT_COLUMNS);
@@ -93,18 +93,8 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
       <PageScaffold
         title={title}
         description={t("module.certificates.desc")}
-        eyebrow={t("nav.host.sites")}
+        eyebrow={t("nav.host.group.gateway")}
         regionLabel={title}
-        tabs={
-          <TabLinks
-            variant="underline"
-            label={t("nav.host.sites")}
-            tabs={[
-              { key: "sites", label: t("host.tab.sitesRoutes"), to: "/hosts/$hostId/sites", params: { hostId }, current: false },
-              { key: "certificates", label: t("host.tab.certificates"), to: "/hosts/$hostId/sites/certificates", params: { hostId }, current: true },
-            ]}
-          />
-        }
         actions={
           isSiteView ? (
             <>
@@ -122,8 +112,8 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
             <TabLinks
               label={t("cert.views")}
               tabs={[
-                { key: "site", label: t("cert.view.site"), to: "/hosts/$hostId/sites/certificates", params: { hostId }, search: { ...search, view: undefined }, current: isSiteView },
-                { key: "channel", label: t("cert.view.channel"), to: "/hosts/$hostId/sites/certificates", params: { hostId }, search: { view: "channel" }, current: !isSiteView },
+                { key: "site", label: t("cert.view.site"), to: "/hosts/$hostId/certificates", params: { hostId }, search: { ...search, view: undefined }, current: isSiteView },
+                { key: "channel", label: t("cert.view.channel"), to: "/hosts/$hostId/certificates", params: { hostId }, search: { view: "channel" }, current: !isSiteView },
               ]}
             />
             {isSiteView ? (
@@ -222,7 +212,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
                     rows={rows}
                     rowKey={(c) => c.name}
                     selectedKey={selected}
-                    onSelect={(c) => void navigate({ to: "/hosts/$hostId/sites/certificates/$name", params: { hostId, name: c.name }, search: { ...search } })}
+                    onSelect={(c) => void navigate({ to: "/hosts/$hostId/certificates/$name", params: { hostId, name: c.name }, search: { ...search } })}
                     empty={all.length === 0 ? t("cert.empty") : t("audit.emptyFiltered")}
                   />
                 </div>
@@ -237,7 +227,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
         onDone={(name) => {
           setAcmeOpen(false);
           certs.reload();
-          void navigate({ to: "/hosts/$hostId/sites/certificates/$name", params: { hostId, name }, search: { ...search } });
+          void navigate({ to: "/hosts/$hostId/certificates/$name", params: { hostId, name }, search: { ...search } });
         }}
       />
       {detail}

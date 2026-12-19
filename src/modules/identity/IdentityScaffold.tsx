@@ -6,15 +6,25 @@ import { MetricIcon } from "../../components/visual";
 
 export type IdentitySection = "accounts" | "roles" | "tokens" | "credentials";
 
-/** 身份和角色分区共用页框：紧凑页头 + 吸顶分区导航；每个分区是独立地址，详情各自进工作区。 */
+/**
+ * 身份与权限域共用页框：
+ * - accounts / roles 同属控制台授权主体域，保留同域 TabLinks；
+ * - tokens（API 令牌）与 credentials（凭据与集成）已拆为独立侧栏项，不再渲染跨概念域 Tab。
+ */
 export function IdentityScaffold({ section, actions, children }: { section: IdentitySection; actions?: ReactNode; children: ReactNode }) {
   const { t } = useI18n();
-  const title = t("module.identity");
+  const isPrincipals = section === "accounts" || section === "roles";
+  const title = isPrincipals
+    ? t("nav.gov.identityAccounts")
+    : section === "tokens"
+      ? t("identity.tokens")
+      : t("identity.credentials");
+
   return (
     <PageScaffold
       title={title}
       description={t("module.identity.desc")}
-      eyebrow={t("nav.global.governance")}
+      eyebrow={t("nav.gov.group.identity")}
       regionLabel={title}
       meta={
         <span className="inline-flex items-center gap-1.5 text-xs text-fg-tertiary">
@@ -24,15 +34,15 @@ export function IdentityScaffold({ section, actions, children }: { section: Iden
       }
       actions={actions}
       toolbar={
-        <TabLinks
-          label={t("identity.sections")}
-          tabs={[
-            { key: "accounts", label: t("identity.accounts"), to: "/governance/identity/accounts", current: section === "accounts" },
-            { key: "roles", label: t("identity.roles"), to: "/governance/identity/roles", current: section === "roles" },
-            { key: "tokens", label: t("identity.tokens"), to: "/governance/identity/tokens", current: section === "tokens" },
-            { key: "credentials", label: t("identity.credentials"), to: "/governance/identity/credentials", current: section === "credentials" },
-          ]}
-        />
+        isPrincipals ? (
+          <TabLinks
+            label={t("nav.gov.identityAccounts")}
+            tabs={[
+              { key: "accounts", label: t("identity.accounts"), to: "/governance/identity/accounts", current: section === "accounts" },
+              { key: "roles", label: t("identity.roles"), to: "/governance/identity/roles", current: section === "roles" },
+            ]}
+          />
+        ) : undefined
       }
     >
       {children}

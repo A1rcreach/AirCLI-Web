@@ -17,15 +17,15 @@ import { useNodeScope } from "../node-scope";
 import {
   findModuleByPath,
   GLOBAL_NAV,
-  GOVERNANCE_NAV,
-  HOST_NAV,
+  GOVERNANCE_NAV_SECTIONS,
+  HOST_NAV_SECTIONS,
   MODULES,
 } from "../modules/registry";
 import type { ModuleManifest } from "../modules/module-manifest";
 import { AppShell } from "../layout/AppShell";
 import { Sidebar } from "../layout/Sidebar";
 import { Topbar } from "../layout/Topbar";
-import type { GlobalNavItem, NavItem } from "../layout/nav-types";
+import type { GlobalNavItem, NavSection } from "../layout/nav-types";
 import { NotificationBell } from "../modules/notifications/NotificationBell";
 import { StatusBar } from "../layout/StatusBar";
 import { Inspector } from "../layout/Inspector";
@@ -57,13 +57,13 @@ function describeCurrentEntry(
     if (subParts.length === 0) {
       return { path: pathname, label: scope.hostId, moduleId: "nodes", kind: "host" };
     }
-    if (subParts[0] === "services" && subParts[1] && !["new", "adopt", "discovery"].includes(subParts[1])) {
+    if (subParts[0] === "services" && subParts[1] && !["new", "adopt"].includes(subParts[1])) {
       return { path: pathname, label: safeDecode(subParts[1]), moduleId: "services", kind: "service" };
     }
-    if (subParts[0] === "sites" && subParts[1] === "certificates" && subParts[2]) {
-      return { path: pathname, label: safeDecode(subParts[2]), moduleId: "certificates", kind: "cert" };
+    if (subParts[0] === "certificates" && subParts[1]) {
+      return { path: pathname, label: safeDecode(subParts[1]), moduleId: "certificates", kind: "cert" };
     }
-    if (subParts[0] === "sites" && subParts[1] && subParts[1] !== "certificates") {
+    if (subParts[0] === "sites" && subParts[1]) {
       return { path: pathname, label: safeDecode(subParts[1]), moduleId: "sites", kind: "site" };
     }
   }
@@ -157,7 +157,7 @@ function LayoutDefaults() {
 /**
  * 双态作用域外框装配（由 src/routing/routes/_shell.tsx 挂载）：
  * - 全局态（global）：彻底无常驻左侧边栏，顶栏呈现总览 / 大盘 / 平台治理；
- * - 单机态（host）：顶栏呈现快速切主机锚点，左侧呈现 5 项纯平铺单机侧栏，并自动同步 NodeScope；
+ * - 单机态（host）：顶栏呈现快速切主机锚点，左侧呈现单层静态分组单机侧栏，并自动同步 NodeScope；
  * - 治理态（governance）：顶栏返回锚点 + 左侧 7 项轻量平铺治理目录。
  */
 export function AppFrame({ children }: { children: ReactNode }) {
@@ -220,29 +220,37 @@ export function AppFrame({ children }: { children: ReactNode }) {
     }));
   }, [denialOf, pathname, scope.kind, t]);
 
-  const hostNav = useMemo<NavItem[]>(() => {
+  const hostNavSections = useMemo<NavSection[]>(() => {
     if (scope.kind !== "host") return [];
-    return HOST_NAV.map((item) => ({
-      id: item.id,
-      path: item.path,
-      params: { hostId: scope.hostId },
-      exact: item.id === "overview",
-      title: t(item.titleKey),
-      icon: item.icon,
-      active: scope.section === item.id,
-      disabledReason: denialOf(item.requires),
+    return HOST_NAV_SECTIONS.map((section) => ({
+      id: section.id,
+      title: section.titleKey ? t(section.titleKey) : undefined,
+      items: section.items.map((item) => ({
+        id: item.id,
+        path: item.path,
+        params: { hostId: scope.hostId },
+        exact: item.id === "overview",
+        title: t(item.titleKey),
+        icon: item.icon,
+        active: scope.section === item.id,
+        disabledReason: denialOf(item.requires),
+      })),
     }));
   }, [denialOf, scope, t]);
 
-  const governanceNav = useMemo<NavItem[]>(() => {
+  const governanceNavSections = useMemo<NavSection[]>(() => {
     if (scope.kind !== "governance") return [];
-    return GOVERNANCE_NAV.map((item) => ({
-      id: item.id,
-      path: item.path,
-      title: t(item.titleKey),
-      icon: item.icon,
-      active: scope.section === item.id,
-      disabledReason: denialOf(item.requires),
+    return GOVERNANCE_NAV_SECTIONS.map((section) => ({
+      id: section.id,
+      title: section.titleKey ? t(section.titleKey) : undefined,
+      items: section.items.map((item) => ({
+        id: item.id,
+        path: item.path,
+        title: t(item.titleKey),
+        icon: item.icon,
+        active: scope.section === item.id,
+        disabledReason: denialOf(item.requires),
+      })),
     }));
   }, [denialOf, scope, t]);
 
@@ -254,16 +262,16 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   const sidebarNode =
     scope.kind === "host" ? (
-      <Sidebar items={hostNav} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} />
+      <Sidebar sections={hostNavSections} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} />
     ) : scope.kind === "governance" ? (
-      <Sidebar items={governanceNav} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} />
+      <Sidebar sections={governanceNavSections} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} />
     ) : undefined;
 
   const drawerSidebarNode =
     scope.kind === "host" ? (
-      <Sidebar items={hostNav} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} drawer />
+      <Sidebar sections={hostNavSections} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} drawer />
     ) : scope.kind === "governance" ? (
-      <Sidebar items={governanceNav} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} drawer />
+      <Sidebar sections={governanceNavSections} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} drawer />
     ) : undefined;
 
   const activeHostId = scope.kind === "host" ? scope.hostId : LOCAL_HOST_ID;

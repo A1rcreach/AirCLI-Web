@@ -297,7 +297,7 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
           ? t("overview.attention.certExpired", { name: cert.name })
           : t("overview.attention.certExpiring", { name: cert.name }),
         detail: format.relative(cert.notAfter, now),
-        to: "/hosts/$hostId/sites/certificates",
+        to: "/hosts/$hostId/certificates",
         params: { hostId: targetHostId },
         search: { expiring: 30 },
       });
@@ -369,7 +369,7 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
             void navigate({ to: "/hosts/$hostId/services", params: { hostId: targetHostId } })
           }
           onOpenCerts={() =>
-            void navigate({ to: "/hosts/$hostId/sites/certificates", params: { hostId: targetHostId } })
+            void navigate({ to: "/hosts/$hostId/certificates", params: { hostId: targetHostId } })
           }
         />
 

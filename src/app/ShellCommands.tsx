@@ -190,7 +190,7 @@ export function ShellCommands({
         group: resourceGroup,
         keywords: ["cert", "certificate", "证书", c.name, c.issuer, c.source, ...c.domains],
         run: () =>
-          void navigate({ to: "/hosts/$hostId/sites/certificates/$name", params: { hostId: activeHostId, name: c.name } }),
+          void navigate({ to: "/hosts/$hostId/certificates/$name", params: { hostId: activeHostId, name: c.name } }),
       })),
       ...(sitesData ?? []).map<Command>((g) => ({
         id: `res:site:${g.name}`,
@@ -203,19 +203,93 @@ export function ShellCommands({
       })),
     ];
 
-    const navCommands: Command[] = MODULES.map((m) => ({
-      id: `go-${m.id}`,
-      label: t(m.titleKey),
-      subtitle: m.path.replace("$hostId", activeHostId),
-      group: t("command.group.navigate"),
-      keywords: [m.id, m.path],
-      run: () =>
-        void navigate({
-          to: m.path,
-          params: m.path.includes("$hostId") ? { hostId: activeHostId } : undefined,
-        }),
-      disabledReason: navDenial(m.requires),
-    }));
+    const navCommands: Command[] = [
+      ...MODULES.map((m) => ({
+        id: `go-${m.id}`,
+        label: t(m.titleKey),
+        subtitle: m.path.replace("$hostId", activeHostId),
+        group: t("command.group.navigate"),
+        keywords: [m.id, m.path],
+        run: () =>
+          void navigate({
+            to: m.path,
+            params: m.path.includes("$hostId") ? { hostId: activeHostId } : undefined,
+          }),
+        disabledReason: navDenial(m.requires),
+      })),
+      {
+        id: "go-alerts",
+        label: t("nav.host.alerts"),
+        subtitle: `/hosts/${activeHostId}/alerts`,
+        group: t("command.group.navigate"),
+        keywords: ["alerts", "monitoring", "服务告警", "告警"],
+        run: () => void navigate({ to: "/hosts/$hostId/alerts", params: { hostId: activeHostId } }),
+        disabledReason: navDenial("service.monitor.alerts"),
+      },
+      {
+        id: "go-identity-tokens",
+        label: t("nav.gov.identityTokens"),
+        subtitle: "/governance/identity/tokens",
+        group: t("command.group.navigate"),
+        keywords: ["tokens", "api", "API 令牌", "令牌"],
+        run: () => void navigate({ to: "/governance/identity/tokens" }),
+        disabledReason: navDenial("identity.token.list"),
+      },
+      {
+        id: "go-identity-credentials",
+        label: t("nav.gov.identityCredentials"),
+        subtitle: "/governance/identity/credentials",
+        group: t("command.group.navigate"),
+        keywords: ["credentials", "cli", "凭据与集成", "凭据"],
+        run: () => void navigate({ to: "/governance/identity/credentials" }),
+        disabledReason: navDenial("cert.remote_cli.list"),
+      },
+      {
+        id: "go-sso-oidc",
+        label: t("nav.gov.ssoOidc"),
+        subtitle: "/governance/sso/oidc",
+        group: t("command.group.navigate"),
+        keywords: ["oidc", "sso", "OIDC 应用", "应用"],
+        run: () => void navigate({ to: "/governance/sso/oidc" }),
+        disabledReason: navDenial("sso.oidc.client.list"),
+      },
+      {
+        id: "go-sso-tickets",
+        label: t("nav.gov.ssoTickets"),
+        subtitle: "/governance/sso/tickets",
+        group: t("command.group.navigate"),
+        keywords: ["tickets", "keys", "sso", "票据密钥", "密钥"],
+        run: () => void navigate({ to: "/governance/sso/tickets" }),
+        disabledReason: navDenial("sso.account.list"),
+      },
+      {
+        id: "go-docker",
+        label: t("nav.host.docker"),
+        subtitle: `/hosts/${activeHostId}/runtimes/docker`,
+        group: t("command.group.navigate"),
+        keywords: ["docker", "runtime", "container", "容器", "运行时"],
+        run: () => void navigate({ to: "/hosts/$hostId/runtimes/docker", params: { hostId: activeHostId } }),
+        disabledReason: navDenial("runtime.list"),
+      },
+      {
+        id: "go-sync",
+        label: t("nav.host.sync"),
+        subtitle: `/hosts/${activeHostId}/sync`,
+        group: t("command.group.navigate"),
+        keywords: ["sync", "cross-host", "跨机同步", "同步"],
+        run: () => void navigate({ to: "/hosts/$hostId/sync", params: { hostId: activeHostId } }),
+        disabledReason: navDenial("node.sync.list"),
+      },
+      {
+        id: "go-restore",
+        label: t("nav.host.restore"),
+        subtitle: `/hosts/${activeHostId}/restore`,
+        group: t("command.group.navigate"),
+        keywords: ["restore", "backup", "恢复任务", "恢复"],
+        run: () => void navigate({ to: "/hosts/$hostId/restore", params: { hostId: activeHostId } }),
+        disabledReason: navDenial("node.restore.list"),
+      },
+    ];
 
     const actionGroup = t("command.group.actions");
     const themeCommands: Command[] = THEMES.map((name: ThemeName) => {
@@ -271,7 +345,7 @@ export function ShellCommands({
         label: t("command.action.requestCert"),
         group: actionGroup,
         keywords: ["cert", "acme", "tls", "申请", "证书"],
-        run: () => void navigate({ to: "/hosts/$hostId/sites/certificates", params: { hostId: activeHostId } }),
+        run: () => void navigate({ to: "/hosts/$hostId/certificates", params: { hostId: activeHostId } }),
         disabledReason: navDenial("cert.acme"),
       },
       ...(scope.kind !== "global"

@@ -73,8 +73,8 @@ describe("nav-memory", () => {
       throw new Error("quota");
     });
 
-    expect(() => togglePin({ path: "/hosts/local/sites/certificates", label: "证书" })).not.toThrow();
-    expect(readPinned().map((e) => e.path)).toEqual(["/hosts/local/sites/certificates"]);
+    expect(() => togglePin({ path: "/hosts/local/certificates", label: "证书" })).not.toThrow();
+    expect(readPinned().map((e) => e.path)).toEqual(["/hosts/local/certificates"]);
     expect(() => recordRecent({ path: "/governance/audit", label: "审计日志" })).not.toThrow();
     expect(readRecent().map((e) => e.path)).toEqual(["/governance/audit"]);
   });

@@ -121,7 +121,7 @@ export function KpiStrip({ kpi, nodesAllowed, servicesAllowed, certsAllowed }: K
               tone={kpi.attentionServices > 0 ? "danger" : "success"}
             />
             <KpiTile
-              to="/hosts/$hostId/sites/certificates"
+              to="/hosts/$hostId/certificates"
         params={{ hostId: LOCAL_HOST_ID }}
               search={{ expiring: 30 }}
               icon={<MetricIcon kind="certificates" tinted size="xs" />}
