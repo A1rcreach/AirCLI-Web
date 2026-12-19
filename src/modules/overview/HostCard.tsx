@@ -17,6 +17,7 @@ import {
 import { useI18n } from "../../i18n/i18n-context";
 import { SPRING_SNAPPY } from "../../motion";
 import { SharedSurface } from "../../primitive/shared-element";
+import { StatusIndicator, type StatusState } from "../../primitive/status";
 import { sharedId } from "../../primitive/shared-id";
 import { toggleFavoriteHost } from "../../primitive/host-favorites";
 import { AppLink } from "../../routing";
@@ -31,6 +32,7 @@ import {
   formatRate,
   formatUptime,
   meterToneForMetric,
+  pct,
   type HostWallItem,
 } from "./model";
 
@@ -68,11 +70,39 @@ function FavoriteButton({ item }: { readonly item: HostWallItem }) {
   );
 }
 
+interface MetricCellProps {
+  readonly kind: "cpu" | "memory" | "disk";
+  readonly label: string;
+  readonly detail?: string;
+  readonly value: string;
+  readonly percent?: number;
+  readonly tone: ReturnType<typeof meterToneForMetric>;
+  readonly online: boolean;
+}
+
+/** 2×2 网格中的单格：微图标 + 标签 + 等宽数值 + 2.5px HairlineMeter（在线且有真实比例时流光与尾部呼吸星点） */
+function MetricCell({ kind, label, detail, value, percent, tone, online }: MetricCellProps) {
+  const live = online && percent !== undefined;
+  return (
+    <div className="flex min-w-0 flex-col gap-1" data-metric-cell={label}>
+      <div className="flex items-center justify-between gap-1.5 text-2xs">
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-fg-secondary">
+          <MetricIcon kind={kind} size="xs" toneClass="text-fg-tertiary" />
+          <span className="truncate">{label}</span>
+        </span>
+        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-fg">{value}</span>
+      </div>
+      <HairlineMeter value={live ? percent : undefined} tone={tone} offline={!live} size="xs" glow={live} />
+      <span className="truncate font-mono text-2xs tabular-nums text-fg-tertiary">{detail ?? " "}</span>
+    </div>
+  );
+}
+
 /**
  * v16 齐整等宽四段式主机卡（在线 Hub / 在线 Edge / 离线 / 待接入结构与高度完全一致）：
- * ① 卡头（状态点 + 主机名 + Hub Crown 微标 + 收藏 Star）
+ * ① 卡头（StatusIndicator 状态指示 + 主机名 + Hub Crown 琥珀金微标 + 收藏 Star）
  * ② 身份行（OS 微标 + 地区 + 架构 + 运行时长 Clock / 离线 WifiOff / 待接入 Hourglass）
- * ③ 指标区（CPU / 内存 / 磁盘三行，统一 MetricIcon + 标签 + 等宽数值 + 2.5px HairlineMeter）
+ * ③ 指标区（2×2 微型进度条：CPU / 内存 / 磁盘 / 交换区，统一 MetricIcon + 标签 + 等宽数值 + 2.5px HairlineMeter）
  * ④ 底栏（网络 ArrowDown / ArrowUp + 负载 Gauge + 快捷进入 ArrowUpRight）
  */
 export function HostCard({ item, hubContext }: HostCardProps) {
@@ -81,6 +111,15 @@ export function HostCard({ item, hubContext }: HostCardProps) {
   const { node, telemetry, meta, online } = item;
 
   const isJoining = !online && item.status === "joining";
+  const statusState: StatusState = online
+    ? item.needsAttention
+      ? "warning"
+      : "online"
+    : isJoining
+      ? "joining"
+      : item.status === "revoked"
+        ? "critical"
+        : "offline";
   const statusText = online
     ? telemetry && telemetry.uptime_sec > 0
       ? formatUptime(telemetry.uptime_sec)
@@ -92,6 +131,14 @@ export function HostCard({ item, hubContext }: HostCardProps) {
   const memDetail =
     online && telemetry
       ? `${formatBytes(telemetry.mem_used_bytes)} / ${formatBytes(telemetry.mem_total_bytes)}`
+      : undefined;
+  const swapPercent =
+    online && telemetry && telemetry.swap_total_bytes > 0
+      ? pct(telemetry.swap_used_bytes, telemetry.swap_total_bytes)
+      : undefined;
+  const swapDetail =
+    swapPercent !== undefined && telemetry
+      ? `${formatBytes(telemetry.swap_used_bytes)} / ${formatBytes(telemetry.swap_total_bytes)}`
       : undefined;
   const diskDetail =
     online && telemetry
@@ -117,22 +164,12 @@ export function HostCard({ item, hubContext }: HostCardProps) {
             params={{ hostId: item.id }}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <span
-              aria-hidden
-              className={clsx(
-                "size-2 shrink-0 rounded-full",
-                online
-                  ? item.needsAttention
-                    ? "bg-state-warning animate-node-pulse"
-                    : "bg-state-success animate-node-pulse"
-                  : "bg-fg-tertiary/60",
-              )}
-            />
+            <StatusIndicator state={statusState} size="card" />
             <span className="truncate text-sm font-semibold tracking-tight text-fg transition-colors group-hover:text-accent-fg">
               {item.name}
             </span>
             {item.isHub ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-1.5 py-0.5 text-2xs font-medium text-accent-fg">
+              <span data-hub-crown="" className="ac-hub-crown inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium">
                 <Crown aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
                 <span>Hub</span>
               </span>
@@ -180,81 +217,48 @@ export function HostCard({ item, hubContext }: HostCardProps) {
           </div>
         </div>
 
-        {/* ③ 指标区：CPU / 内存 / 磁盘 统一三行 */}
+        {/* ③ 指标区：2×2 紧凑微型进度条（CPU / 内存 / 磁盘 / 交换区），仅消费真实遥测样本 */}
         <AppLink
           to="/hosts/$hostId"
           params={{ hostId: item.id }}
-          className="flex flex-col gap-2.5 rounded-lg py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          {/* CPU */}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2 text-2xs">
-              <span className="inline-flex items-center gap-1.5 text-fg-secondary">
-                <MetricIcon kind="cpu" size="xs" toneClass="text-fg-tertiary" />
-                <span>{t("nodes.telemetry.cpu")}</span>
-              </span>
-              <span className="font-mono text-xs font-semibold tabular-nums text-fg">
-                {online && item.cpuPercent !== undefined ? `${item.cpuPercent.toFixed(1)}%` : "—"}
-              </span>
-            </div>
-            <HairlineMeter
-              value={online ? item.cpuPercent : undefined}
-              tone={meterToneForMetric(item.cpuPercent, "cpu")}
-              offline={!online}
-              size="xs"
-              glow={online}
-            />
-          </div>
-
-          {/* 内存 */}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2 text-2xs">
-              <span className="inline-flex items-center gap-1.5 text-fg-secondary">
-                <MetricIcon kind="memory" size="xs" toneClass="text-fg-tertiary" />
-                <span>{t("nodes.telemetry.memory")}</span>
-              </span>
-              <span className="flex items-baseline gap-1.5 font-mono tabular-nums">
-                {memDetail ? (
-                  <span className="text-2xs text-fg-tertiary">{memDetail}</span>
-                ) : null}
-                <span className="text-xs font-semibold text-fg">
-                  {online && item.memPercent !== undefined ? `${item.memPercent.toFixed(1)}%` : "—"}
-                </span>
-              </span>
-            </div>
-            <HairlineMeter
-              value={online ? item.memPercent : undefined}
-              tone={meterToneForMetric(item.memPercent, "memory")}
-              offline={!online}
-              size="xs"
-              glow={online}
-            />
-          </div>
-
-          {/* 磁盘 */}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2 text-2xs">
-              <span className="inline-flex items-center gap-1.5 text-fg-secondary">
-                <MetricIcon kind="disk" size="xs" toneClass="text-fg-tertiary" />
-                <span>{t("nodes.telemetry.disk")}</span>
-              </span>
-              <span className="flex items-baseline gap-1.5 font-mono tabular-nums">
-                {diskDetail ? (
-                  <span className="text-2xs text-fg-tertiary">{diskDetail}</span>
-                ) : null}
-                <span className="text-xs font-semibold text-fg">
-                  {online && item.diskPercent !== undefined ? `${item.diskPercent.toFixed(1)}%` : "—"}
-                </span>
-              </span>
-            </div>
-            <HairlineMeter
-              value={online ? item.diskPercent : undefined}
-              tone={meterToneForMetric(item.diskPercent, "disk")}
-              offline={!online}
-              size="xs"
-              glow={online}
-            />
-          </div>
+          <MetricCell
+            kind="cpu"
+            label={t("nodes.telemetry.cpu")}
+            value={online && item.cpuPercent !== undefined ? `${item.cpuPercent.toFixed(1)}%` : "—"}
+            percent={online ? item.cpuPercent : undefined}
+            tone={meterToneForMetric(item.cpuPercent, "cpu")}
+            online={online}
+          />
+          <MetricCell
+            kind="memory"
+            label={t("nodes.telemetry.memory")}
+            detail={memDetail}
+            value={online && item.memPercent !== undefined ? `${item.memPercent.toFixed(1)}%` : "—"}
+            percent={online ? item.memPercent : undefined}
+            tone={meterToneForMetric(item.memPercent, "memory")}
+            online={online}
+          />
+          <MetricCell
+            kind="disk"
+            label={t("nodes.telemetry.disk")}
+            detail={diskDetail}
+            value={online && item.diskPercent !== undefined ? `${item.diskPercent.toFixed(1)}%` : "—"}
+            percent={online ? item.diskPercent : undefined}
+            tone={meterToneForMetric(item.diskPercent, "disk")}
+            online={online}
+          />
+          {/* 第 4 格：交换区（swap 已用 / 总量，真实比例）；未启用 swap 或无样本时诚实显示 — 静止态 */}
+          <MetricCell
+            kind="memory"
+            label={t("nodes.spec.swap")}
+            detail={swapDetail}
+            value={swapPercent !== undefined ? `${swapPercent.toFixed(1)}%` : "—"}
+            percent={swapPercent}
+            tone={meterToneForMetric(swapPercent, "memory")}
+            online={online}
+          />
         </AppLink>
 
         {/* ④ 底栏：网络上下行 + 负载 / Hub 服务数 + 快捷进入箭头 */}
@@ -263,13 +267,13 @@ export function HostCard({ item, hubContext }: HostCardProps) {
           params={{ hostId: item.id }}
           className="flex items-center justify-between gap-2 border-t border-line-subtle/50 pt-2.5 font-mono text-2xs tabular-nums text-fg-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex items-center gap-1 text-fg-secondary">
-              <ArrowDown aria-hidden strokeWidth={1.75} className="size-3 shrink-0 text-state-success" />
+          <div className="flex min-w-0 items-center gap-1.5" data-host-network="">
+            <span className="ac-net-capsule inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-fg-secondary">
+              <ArrowDown aria-hidden strokeWidth={1.75} className={clsx("size-3 shrink-0", online && telemetry ? "text-state-success" : "text-fg-tertiary")} />
               <span>{online && telemetry ? formatRate(telemetry.net_rx_bps) : "—"}</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-fg-secondary">
-              <ArrowUp aria-hidden strokeWidth={1.75} className="size-3 shrink-0 text-accent-fg" />
+            <span className="ac-net-capsule inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-fg-secondary">
+              <ArrowUp aria-hidden strokeWidth={1.75} className={clsx("size-3 shrink-0", online && telemetry ? "text-accent-fg" : "text-fg-tertiary")} />
               <span>{online && telemetry ? formatRate(telemetry.net_tx_bps) : "—"}</span>
             </span>
           </div>

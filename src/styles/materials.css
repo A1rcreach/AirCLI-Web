@@ -654,6 +654,23 @@
     background: var(--border-gradient-card-hover);
   }
 
+  /* Hub 皇冠徽标：饱和温暖琥珀金 + 柔和微光（全部走 --hub-crown-* 主题令牌） */
+  .ac-hub-crown {
+    color: var(--hub-crown-gold);
+    background: var(--hub-crown-gold-tint);
+    border: 1px solid var(--hub-crown-gold-border);
+    box-shadow: 0 0 10px -2px color-mix(in oklab, var(--hub-crown-gold-glow) 55%, transparent);
+  }
+  .ac-hub-crown svg {
+    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--hub-crown-gold-glow) 70%, transparent));
+  }
+
+  /* 网络上下行实时流量胶囊 */
+  .ac-net-capsule {
+    border: 1px solid color-mix(in oklab, var(--color-border-subtle) 70%, transparent);
+    background: color-mix(in oklab, var(--color-bg-inset) 60%, transparent);
+  }
+
   /* L3：顶部全局状态条（最高海拔浮岛，清晰凌驾于星图与主机墙之上） */
   .ac-elevated-strip {
     position: relative;

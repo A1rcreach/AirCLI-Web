@@ -409,4 +409,216 @@
   :root[data-perf-degraded="true"] [data-stage-fore] {
     translate: none;
   }
+
+  /* ========================================================================
+   * 一等状态指示原语 src/primitive/status：外层柔光晕 + 脉冲光晕环 + 核心点
+   * 六态以「色彩 + 动效节奏」双维度区分；仅 transform / opacity（纯 GPU 合成）
+   * ======================================================================== */
+  .ac-status {
+    --status-core: 7px;
+    --status-color: var(--status-offline);
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: calc(var(--status-core) * 2.4);
+    height: calc(var(--status-core) * 2.4);
+    vertical-align: middle;
+  }
+  .ac-status[data-status-size="header"] { --status-core: 8px; }
+  .ac-status[data-status-size="kpi"] { --status-core: 9px; }
+
+  .ac-status[data-status-indicator="online"] { --status-color: var(--status-online); }
+  .ac-status[data-status-indicator="offline"] { --status-color: var(--status-offline); }
+  .ac-status[data-status-indicator="warning"] { --status-color: var(--status-warning); }
+  .ac-status[data-status-indicator="critical"] { --status-color: var(--status-critical); }
+  .ac-status[data-status-indicator="joining"] { --status-color: var(--status-joining); }
+  .ac-status[data-status-indicator="maintenance"] { --status-color: var(--status-maintenance); }
+
+  .ac-status-halo,
+  .ac-status-ring,
+  .ac-status-core {
+    position: absolute;
+    border-radius: var(--radius-full);
+    pointer-events: none;
+  }
+
+  /* 外层柔光晕 */
+  .ac-status-halo {
+    inset: 0;
+    background: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--status-color) 34%, transparent) 0%,
+      color-mix(in oklab, var(--status-color) 12%, transparent) 46%,
+      transparent 72%
+    );
+    opacity: 0.8;
+  }
+
+  /* 脉冲光晕环 */
+  .ac-status-ring {
+    width: calc(var(--status-core) * 1.75);
+    height: calc(var(--status-core) * 1.75);
+    border: 1px solid color-mix(in oklab, var(--status-color) 62%, transparent);
+    opacity: 0.7;
+    will-change: transform, opacity;
+  }
+
+  /* 核心点 */
+  .ac-status-core {
+    width: var(--status-core);
+    height: var(--status-core);
+    background: var(--status-color);
+    box-shadow:
+      inset 0 0.5px 0 0 color-mix(in oklab, var(--color-text-primary) 35%, transparent),
+      0 0 6px 0 color-mix(in oklab, var(--status-color) 45%, transparent);
+    will-change: transform, opacity;
+  }
+
+  /* online：双拍心跳 —— 快拍(0–12%) → 回落 → 柔拍(22–36%) → 停顿(至 100%)，周期 2.4s */
+  .ac-status[data-status-indicator="online"] .ac-status-ring {
+    animation: status-heartbeat-ring 2.4s var(--motion-ease-out) infinite;
+  }
+  .ac-status[data-status-indicator="online"] .ac-status-core {
+    animation: status-heartbeat-core 2.4s var(--motion-ease-out) infinite;
+  }
+  .ac-status[data-status-indicator="online"] .ac-status-halo {
+    animation: status-heartbeat-halo 2.4s var(--motion-ease-out) infinite;
+  }
+
+  /* offline：完全静止、去饱和、无光晕 */
+  .ac-status[data-status-indicator="offline"] .ac-status-halo { opacity: 0; }
+  .ac-status[data-status-indicator="offline"] .ac-status-ring {
+    opacity: 0.45;
+    border-color: color-mix(in oklab, var(--status-color) 55%, transparent);
+  }
+  .ac-status[data-status-indicator="offline"] .ac-status-core {
+    background: color-mix(in oklab, var(--status-color) 80%, transparent);
+    box-shadow: none;
+  }
+
+  /* warning：琥珀缓慢平稳单拍脉冲，周期 3.2s */
+  .ac-status[data-status-indicator="warning"] .ac-status-ring {
+    animation: status-warning-ring 3.2s var(--motion-ease-in-out) infinite;
+  }
+  .ac-status[data-status-indicator="warning"] .ac-status-halo {
+    animation: status-warning-halo 3.2s var(--motion-ease-in-out) infinite;
+  }
+
+  /* critical：红色急促锐利脉冲，周期 0.9s */
+  .ac-status[data-status-indicator="critical"] .ac-status-ring {
+    border-width: 1.5px;
+    animation: status-critical-ring 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) infinite;
+  }
+  .ac-status[data-status-indicator="critical"] .ac-status-core {
+    animation: status-critical-core 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) infinite;
+  }
+
+  /* joining：蓝色不定态微光环绕扫动，周期 1.6s 线性 */
+  .ac-status[data-status-indicator="joining"] .ac-status-ring {
+    border-color: color-mix(in oklab, var(--status-color) 22%, transparent);
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      transparent 200deg,
+      color-mix(in oklab, var(--status-color) 85%, transparent) 330deg,
+      transparent 360deg
+    );
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.25px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.25px));
+    opacity: 1;
+    animation: status-joining-sweep 1.6s linear infinite;
+  }
+  .ac-status[data-status-indicator="joining"] .ac-status-core {
+    background: color-mix(in oklab, var(--status-color) 70%, transparent);
+  }
+
+  /* maintenance：中性虚线环，静止 */
+  .ac-status[data-status-indicator="maintenance"] .ac-status-halo { opacity: 0.25; }
+  .ac-status[data-status-indicator="maintenance"] .ac-status-ring {
+    width: calc(var(--status-core) * 2);
+    height: calc(var(--status-core) * 2);
+    border: 1px dashed color-mix(in oklab, var(--status-color) 80%, transparent);
+    opacity: 0.9;
+  }
+  .ac-status[data-status-indicator="maintenance"] .ac-status-core {
+    width: calc(var(--status-core) * 0.55);
+    height: calc(var(--status-core) * 0.55);
+    box-shadow: none;
+  }
+
+  @keyframes status-heartbeat-ring {
+    0% { transform: scale(0.82); opacity: 0.85; }
+    10% { transform: scale(1.42); opacity: 0.15; }
+    20% { transform: scale(0.9); opacity: 0.7; }
+    32% { transform: scale(1.22); opacity: 0.3; }
+    46%, 100% { transform: scale(0.86); opacity: 0.62; }
+  }
+  @keyframes status-heartbeat-core {
+    0%, 46%, 100% { transform: scale(1); }
+    7% { transform: scale(1.16); }
+    16% { transform: scale(1); }
+    28% { transform: scale(1.08); }
+  }
+  @keyframes status-heartbeat-halo {
+    0%, 46%, 100% { transform: scale(0.9); opacity: 0.55; }
+    10% { transform: scale(1.08); opacity: 0.95; }
+    20% { transform: scale(0.94); opacity: 0.6; }
+    32% { transform: scale(1.02); opacity: 0.8; }
+  }
+  @keyframes status-warning-ring {
+    0%, 100% { transform: scale(0.9); opacity: 0.75; }
+    50% { transform: scale(1.3); opacity: 0.2; }
+  }
+  @keyframes status-warning-halo {
+    0%, 100% { transform: scale(0.92); opacity: 0.5; }
+    50% { transform: scale(1.06); opacity: 0.85; }
+  }
+  @keyframes status-critical-ring {
+    0% { transform: scale(0.8); opacity: 1; }
+    45% { transform: scale(1.55); opacity: 0; }
+    46%, 100% { transform: scale(0.8); opacity: 0; }
+  }
+  @keyframes status-critical-core {
+    0%, 60%, 100% { transform: scale(1); opacity: 1; }
+    18% { transform: scale(0.82); opacity: 0.7; }
+  }
+  @keyframes status-joining-sweep {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* 世界拓扑在线地区呼吸信标：仅在线点亮地区挂载，绕自身中心缩放扩散 */
+  .ac-map-beacon-breathe {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: map-beacon-breathe 3.2s var(--motion-ease-out) infinite;
+    will-change: transform, opacity;
+  }
+  @keyframes map-beacon-breathe {
+    0%, 100% { transform: scale(0.72); opacity: 0.7; }
+    55% { transform: scale(1.18); opacity: 0.08; }
+    70% { transform: scale(1.18); opacity: 0; }
+  }
+
+  /* 减弱动态 / 性能降档：冻结为静止但仍具语义色编码的标记 */
+  @media (prefers-reduced-motion: reduce) {
+    .ac-status .ac-status-halo,
+    .ac-status .ac-status-ring,
+    .ac-status .ac-status-core,
+    .ac-map-beacon-breathe {
+      animation: none !important;
+      will-change: auto;
+    }
+  }
+  :root[data-motion="reduce"] .ac-status .ac-status-halo,
+  :root[data-motion="reduce"] .ac-status .ac-status-ring,
+  :root[data-motion="reduce"] .ac-status .ac-status-core,
+  :root[data-motion="reduce"] .ac-map-beacon-breathe,
+  :root[data-perf-degraded="true"] .ac-status .ac-status-halo,
+  :root[data-perf-degraded="true"] .ac-status .ac-status-ring,
+  :root[data-perf-degraded="true"] .ac-status .ac-status-core {
+    animation: none !important;
+    will-change: auto;
+  }
 }

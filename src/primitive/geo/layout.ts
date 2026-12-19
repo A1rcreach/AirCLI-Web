@@ -252,9 +252,9 @@ export function placeCalloutLabels(
   if (clusters.length === 0) return [];
 
   const scale = Math.max(0.36, Math.min(1, viewBox.w / GLOBAL_VIEWBOX.w));
-  const pillH = Math.round(16 * scale * 10) / 10;
-  const charW = 6.2 * scale;
-  const padX = 11 * scale;
+  const pillH = Math.round(13.5 * scale * 10) / 10;
+  const charW = 5.4 * scale;
+  const padX = 8.5 * scale;
   const beaconClearance = 8.5 * scale;
   const gap = 3.5 * scale;
 
@@ -278,7 +278,7 @@ export function placeCalloutLabels(
     const rawName = locale === "en" ? c.region.nameEn : c.region.nameZh;
     const text = c.hosts.length > 1 ? `${rawName} · ${c.hosts.length}` : rawName;
     const visualUnits = [...text].reduce((acc, ch) => acc + (ch.charCodeAt(0) > 255 ? 1.45 : 0.85), 0);
-    const pillW = Math.round(Math.max(36 * scale, visualUnits * charW + padX * 2) * 10) / 10;
+    const pillW = Math.round(Math.max(30 * scale, visualUnits * charW + padX * 2) * 10) / 10;
 
     const r1 = 15 * scale;
     const r2 = 25 * scale;

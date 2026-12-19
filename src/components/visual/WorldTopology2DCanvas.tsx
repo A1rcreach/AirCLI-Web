@@ -215,16 +215,27 @@ export function WorldTopology2DCanvas({
                     {/* 透明大热区便于精准点击 */}
                     <circle r={16 * beaconScale} fill="transparent" />
 
-                    {/* 在线呼吸脉冲光环 */}
+                    {/* 在线地区呼吸信标：扩散光环 + 呼吸柔光晕；离线地区保持干净静止 */}
                     {cluster.onlineCount > 0 ? (
-                      <circle
-                        r={rPulse}
-                        fill="none"
-                        stroke={color}
-                        strokeWidth={0.9 * beaconScale}
-                        strokeOpacity={isSelected || isHovered ? 0.65 : 0.32}
-                        className="animate-breathe"
-                      />
+                      <>
+                        <circle
+                          data-beacon-halo=""
+                          r={rHalo * 1.35}
+                          fill={color}
+                          fillOpacity={0.16}
+                          filter={`url(#${uid}-beacon-glow)`}
+                          className="ac-map-beacon-breathe"
+                        />
+                        <circle
+                          data-beacon-pulse=""
+                          r={rPulse}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={0.9 * beaconScale}
+                          strokeOpacity={isSelected || isHovered ? 0.7 : 0.42}
+                          className="ac-map-beacon-breathe"
+                        />
+                      </>
                     ) : null}
 
                     {/* 选中态外环 */}
@@ -262,7 +273,7 @@ export function WorldTopology2DCanvas({
             <g data-layer="labels" pointerEvents="none">
               {labels.map((label) => {
                 const isActive = activeKey === label.regionKey;
-                const fontSize = Math.round(label.height * 0.56 * 10) / 10;
+                const fontSize = Math.round(label.height * 0.58 * 10) / 10;
                 const radius = Math.round((label.height / 2) * 10) / 10;
                 return (
                   <g key={label.regionKey} data-label={label.regionKey}>

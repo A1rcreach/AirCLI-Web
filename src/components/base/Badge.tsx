@@ -18,14 +18,16 @@ interface BadgeProps {
   dot?: boolean;
   live?: boolean;
   mono?: boolean;
+  /** 前置自定义指示元素（如 StatusIndicator），优先于 dot */
+  leading?: ReactNode;
   children: ReactNode;
 }
 
 /** 徽标：状态必须同时有文字，颜色只是辅助（色弱用户也能分辨）。 */
-export function Badge({ tone = "neutral", dot, live, mono, children }: BadgeProps) {
+export function Badge({ tone = "neutral", dot, live, mono, leading, children }: BadgeProps) {
   return (
     <span className={clsx("inline-flex h-5 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium ring-1 ring-current/15 ring-inset", tones[tone], mono && "font-mono text-2xs")}>
-      {dot ? <span aria-hidden className={clsx("size-1.5 rounded-full bg-current", live && "animate-node-pulse")} /> : null}
+      {leading ?? (dot ? <span aria-hidden className={clsx("size-1.5 rounded-full bg-current", live && "animate-node-pulse")} /> : null)}
       <span className="block min-w-0 truncate [&>svg]:mr-1 [&>svg]:inline [&>svg]:align-[-2px]">{children}</span>
     </span>
   );

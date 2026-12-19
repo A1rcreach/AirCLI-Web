@@ -340,6 +340,20 @@
   --map-label-bg: rgb(17 19 26 / 0.88);
   --map-label-border: rgb(255 228 237 / 0.30);
   --map-label-text: rgb(245 245 248);
+
+  /* Hub 皇冠琥珀金：饱和温暖金 + 柔和微光（暗色系取明亮金，浅色系取深琥珀金保证对比） */
+  --hub-crown-gold: #f5c14a;
+  --hub-crown-gold-glow: #e0a526;
+  --hub-crown-gold-tint: color-mix(in oklab, var(--hub-crown-gold) 12%, transparent);
+  --hub-crown-gold-border: color-mix(in oklab, var(--hub-crown-gold) 38%, transparent);
+
+  /* 状态指示原语语义色 */
+  --status-online: var(--color-success);
+  --status-offline: var(--color-text-tertiary);
+  --status-warning: var(--color-warning);
+  --status-critical: var(--color-danger);
+  --status-joining: var(--color-info);
+  --status-maintenance: var(--color-text-tertiary);
 }
 
 /* ==========================================================================
@@ -528,6 +542,20 @@
   --map-label-bg: rgb(255 255 255 / 0.94);
   --map-label-border: rgb(76 62 255 / 0.28);
   --map-label-text: var(--raw-midnight-navy);
+
+  /* Hub 皇冠琥珀金：饱和温暖金 + 柔和微光（暗色系取明亮金，浅色系取深琥珀金保证对比） */
+  --hub-crown-gold: #8a5a00;
+  --hub-crown-gold-glow: #b7791f;
+  --hub-crown-gold-tint: color-mix(in oklab, var(--hub-crown-gold) 12%, transparent);
+  --hub-crown-gold-border: color-mix(in oklab, var(--hub-crown-gold) 38%, transparent);
+
+  /* 状态指示原语语义色 */
+  --status-online: var(--color-success);
+  --status-offline: var(--color-text-tertiary);
+  --status-warning: var(--color-warning);
+  --status-critical: var(--color-danger);
+  --status-joining: var(--color-info);
+  --status-maintenance: var(--color-text-tertiary);
 }
 
 /* ==========================================================================
@@ -729,6 +757,20 @@
   --map-label-bg: rgb(255 255 255 / 0.88);
   --map-label-border: rgb(14 165 233 / 0.40);
   --map-label-text: rgb(15 23 42);
+
+  /* Hub 皇冠琥珀金：饱和温暖金 + 柔和微光（暗色系取明亮金，浅色系取深琥珀金保证对比） */
+  --hub-crown-gold: #7a4f00;
+  --hub-crown-gold-glow: #a16207;
+  --hub-crown-gold-tint: color-mix(in oklab, var(--hub-crown-gold) 12%, transparent);
+  --hub-crown-gold-border: color-mix(in oklab, var(--hub-crown-gold) 38%, transparent);
+
+  /* 状态指示原语语义色 */
+  --status-online: var(--color-success);
+  --status-offline: var(--color-text-tertiary);
+  --status-warning: var(--color-warning);
+  --status-critical: var(--color-danger);
+  --status-joining: var(--color-info);
+  --status-maintenance: var(--color-text-tertiary);
 }
 
 /* ==========================================================================
@@ -838,6 +880,20 @@
   --map-arc-base: rgb(192 132 252 / 0.30);
   --map-arc-flow: rgb(216 180 254 / 0.94);
   --map-label-border: rgb(192 132 252 / 0.40);
+
+  /* Hub 皇冠琥珀金：饱和温暖金 + 柔和微光（暗色系取明亮金，浅色系取深琥珀金保证对比） */
+  --hub-crown-gold: #f3be4a;
+  --hub-crown-gold-glow: #dfa42a;
+  --hub-crown-gold-tint: color-mix(in oklab, var(--hub-crown-gold) 12%, transparent);
+  --hub-crown-gold-border: color-mix(in oklab, var(--hub-crown-gold) 38%, transparent);
+
+  /* 状态指示原语语义色 */
+  --status-online: var(--color-success);
+  --status-offline: var(--color-text-tertiary);
+  --status-warning: var(--color-warning);
+  --status-critical: var(--color-danger);
+  --status-joining: var(--color-info);
+  --status-maintenance: var(--color-text-tertiary);
 }
 
 /* ==========================================================================
@@ -943,6 +999,20 @@
   --map-lit-fill-start: rgb(56 189 248 / 0.42);
   --map-lit-fill-end: rgb(45 212 191 / 0.34);
   --map-lit-stroke: rgb(125 211 252 / 0.90);
+
+  /* Hub 皇冠琥珀金：饱和温暖金 + 柔和微光（暗色系取明亮金，浅色系取深琥珀金保证对比） */
+  --hub-crown-gold: #f4c04c;
+  --hub-crown-gold-glow: #e0a828;
+  --hub-crown-gold-tint: color-mix(in oklab, var(--hub-crown-gold) 12%, transparent);
+  --hub-crown-gold-border: color-mix(in oklab, var(--hub-crown-gold) 38%, transparent);
+
+  /* 状态指示原语语义色 */
+  --status-online: var(--color-success);
+  --status-offline: var(--color-text-tertiary);
+  --status-warning: var(--color-warning);
+  --status-critical: var(--color-danger);
+  --status-joining: var(--color-info);
+  --status-maintenance: var(--color-text-tertiary);
 }
 
 /* ---------- 减少动效 ---------- */

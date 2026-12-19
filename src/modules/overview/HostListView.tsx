@@ -10,7 +10,6 @@ import {
   Crown,
   Globe,
   History,
-  Hourglass,
   RefreshCw,
   Server,
   Star,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { toggleFavoriteHost } from "../../primitive/host-favorites";
+import { StatusIndicator } from "../../primitive/status";
 import { AppLink, useNavigation } from "../../routing";
 import {
   HairlineMeter,
@@ -168,10 +168,8 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
 
               {/* 状态与运行时长 */}
               <div className="flex items-center gap-1.5 text-xs">
-                {online ? (
-                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-state-success animate-node-pulse" />
-                ) : isJoining ? (
-                  <Hourglass aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0 text-fg-tertiary" />
+                {online || isJoining ? (
+                  <StatusIndicator state={online ? "online" : "joining"} size="card" className="-mx-1" />
                 ) : (
                   <WifiOff aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0 text-fg-tertiary" />
                 )}

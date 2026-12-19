@@ -3,6 +3,7 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { NodeTelemetrySample } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
 import { SpotlightCard } from "../../motion";
+import { StatusIndicator } from "../../primitive/status";
 import { CapabilityBadges, MetricFlow, OpticalRingGauge } from "../../components/visual";
 import type { ResolvedHostMeta } from "../../primitive/host-meta";
 import type { NodeRecord } from "./source";
@@ -53,13 +54,7 @@ export function NodeCockpitHero({
                   <div className="flex flex-col justify-between gap-4 compact:border-r compact:border-line-subtle/45 compact:pr-6">
                     <div className="flex flex-col gap-2">
                       <div className="flex items-center gap-2 text-2xs font-medium uppercase tracking-widest text-fg-tertiary">
-                        <span
-                          aria-hidden
-                          className={clsx(
-                            "size-2 rounded-full",
-                            online ? "bg-state-success animate-breathe" : "bg-fg-tertiary",
-                          )}
-                        />
+                        <StatusIndicator state={online ? "online" : "offline"} size="header" className="-mx-1" />
                         <span>{online ? t("nodes.telemetry.liveTitle") : t("nodes.kpi.offlineSub")}</span>
                       </div>
 

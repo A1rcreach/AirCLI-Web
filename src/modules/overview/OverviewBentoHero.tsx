@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
+import { StatusIndicator } from "../../primitive/status";
 import { AppLink } from "../../routing";
 import {
   HairlineMeter,
@@ -162,13 +163,7 @@ export function OverviewBentoHero({
               <span className="text-xs font-medium text-fg-secondary transition-colors group-hover/btn:text-fg">
                 {t("overview.strip.hosts")}
               </span>
-              <span
-                aria-hidden
-                className={clsx(
-                  "size-1.5 rounded-full",
-                  onlineHosts > 0 ? "bg-state-success animate-breathe" : "bg-fg-tertiary",
-                )}
-              />
+              <StatusIndicator state={onlineHosts > 0 ? "online" : "offline"} size="kpi" className="-mx-1" />
             </button>
             <span className="inline-flex items-center gap-1 rounded-full bg-inset/65 px-2 py-0.5 text-2xs font-medium text-fg-secondary">
               <MapPin aria-hidden strokeWidth={1.75} className="size-3 shrink-0 text-fg-tertiary" />
