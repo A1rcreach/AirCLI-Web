@@ -6,7 +6,8 @@ import { useI18n } from "../i18n/i18n-context";
 import { useThemeSkin } from "../theme/theme-context";
 import { SPRING_SNAPPY } from "../motion";
 import { Tooltip } from "../components/base/Tooltip";
-import { AppLink } from "../routing";
+import { AppLink, useRoutePreload } from "../routing";
+import { useIntentPrefetch } from "../primitive/perf";
 import { BrandMark, BrandWordmark } from "../brand";
 import { useShell } from "./shell-context";
 import type { NavItem } from "./nav-types";
@@ -112,6 +113,12 @@ export function Sidebar({ items, eyebrow, ariaLabel = "AirCreach", drawer = fals
 
 function FlatNavItem({ item, compact, onNavigate }: { item: NavItem; compact: boolean; onNavigate: () => void }) {
   const Icon = item.icon;
+  const preloadRoute = useRoutePreload();
+  const prefetchProps = useIntentPrefetch({
+    key: `nav:${item.path}:${item.params ? JSON.stringify(item.params) : ""}`,
+    enabled: !item.active && !item.disabledReason,
+    prefetch: () => preloadRoute({ to: item.path, params: item.params }),
+  });
 
   if (item.disabledReason) {
     const disabledEl = (
@@ -140,7 +147,7 @@ function FlatNavItem({ item, compact, onNavigate }: { item: NavItem; compact: bo
   }
 
   const link = (
-    <div onClick={onNavigate}>
+    <div onClick={onNavigate} {...prefetchProps}>
       <AppLink
         to={item.path}
         params={item.params}

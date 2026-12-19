@@ -1,10 +1,17 @@
-import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { MaterialTier } from "../../theme/types";
+import {
+  createStandaloneHydrationSnapshot,
+  type HydrationSnapshot,
+  type HydrationStage,
+} from "./hydration";
 import type { PerfPrefs, PerfSnapshot } from "./types";
 
 export interface PerfController {
   subscribeSnapshot: (listener: () => void) => () => void;
   getSnapshot: () => PerfSnapshot;
+  subscribeHydration: (listener: () => void) => () => void;
+  getHydrationSnapshot: () => HydrationSnapshot;
   setHudEnabled: (enabled: boolean) => void;
   setAutoDowngrade: (enabled: boolean) => void;
   setManualTierOverride: (tier: MaterialTier | null) => void;
@@ -32,6 +39,28 @@ export function usePerfSnapshot(): PerfSnapshot {
   return useSyncExternalStore(controller.subscribeSnapshot, controller.getSnapshot, controller.getSnapshot);
 }
 
+const NOOP_SUBSCRIBE = () => () => {};
+
+/**
+ * 订阅首屏分阶段注水快照（Stage 0 -> Stage 1 -> Stage 2）。
+ * 若组件在独立单测中脱离 PerfProvider 渲染，自动回落为遵循能力探测与减弱动效的就绪快照。
+ */
+export function useHydrationSnapshot(): HydrationSnapshot {
+  const controller = useOptionalPerfController();
+  const fallback = useMemo(() => createStandaloneHydrationSnapshot(), []);
+  const getFallback = useMemo(() => () => fallback, [fallback]);
+  return useSyncExternalStore(
+    controller ? controller.subscribeHydration : NOOP_SUBSCRIBE,
+    controller ? controller.getHydrationSnapshot : getFallback,
+    controller ? controller.getHydrationSnapshot : getFallback,
+  );
+}
+
+/** 便捷判定：当前分阶段注水是否已达到指定阶段（0 / 1 / 2）。 */
+export function useHydrationReady(minStage: HydrationStage): boolean {
+  return useHydrationSnapshot().stage >= minStage;
+}
+
 export function useRetainPerfSampling(active = true): void {
   const controller = useOptionalPerfController();
   useEffect(() => {
@@ -40,4 +69,4 @@ export function useRetainPerfSampling(active = true): void {
   }, [active, controller]);
 }
 
-export type { PerfPrefs, PerfSnapshot };
+export type { HydrationSnapshot, HydrationStage, PerfPrefs, PerfSnapshot };

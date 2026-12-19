@@ -27,6 +27,7 @@ import {
 } from "../../primitive/geo";
 import { CINEMATIC_EASE, loadGsap } from "../../motion";
 import { isMotionReduced } from "../../primitive/reduced-motion";
+import { useHydrationReady } from "../../primitive/perf";
 import { buildWorldTopologyModel, type WorldMapMode } from "./world-topology-model";
 import { WorldTopology2DCanvas } from "./WorldTopology2DCanvas";
 import { WorldTopologyPopover } from "./WorldTopologyPopover";
@@ -75,6 +76,7 @@ export function WorldTopologyMap({
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [pinnedKey, setPinnedKey] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"global" | "focus">("global");
+  const globeHydrated = useHydrationReady(2);
   const [uncontrolledMode, setUncontrolledMode] = useState<WorldMapMode>("2d");
   const [atlas, setAtlas] = useState<WorldAtlas50mData | null>(() => getCachedWorldAtlas50m());
 
@@ -299,6 +301,7 @@ export function WorldTopologyMap({
       {/* 主舞台：2D Natural Earth 50m 光学矢量地图 或 3D cobe WebGL 地球仪 */}
       {activeMode === "3d" ? (
         <div className="relative flex-1 min-h-0 w-full">
+          {globeHydrated ? (
           <Suspense
             fallback={
               <div className="flex h-full w-full items-center justify-center text-xs text-fg-tertiary">
@@ -315,6 +318,9 @@ export function WorldTopologyMap({
               locale={locale}
             />
           </Suspense>
+          ) : (
+            <div aria-hidden data-hydration-placeholder="world-globe" className="h-full w-full" />
+          )}
         </div>
       ) : (
         <div className="relative flex-1 min-h-0 w-full">

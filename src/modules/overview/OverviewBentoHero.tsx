@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
+import { useHydrationReady } from "../../primitive/perf";
 import { StatusIndicator } from "../../primitive/status";
 import { AppLink } from "../../routing";
 import {
@@ -83,6 +84,7 @@ export function OverviewBentoHero({
   const { t, locale } = useI18n();
   const mapLocale = locale === "en" ? "en" : "zh";
   const [mapOpen, setMapOpen] = useState(true);
+  const mapHydrated = useHydrationReady(2);
   const mapMode = useOverviewMapMode();
 
   const { mapHosts, activeRegionCount, avgCpu, avgMem } = useMemo(() => {
@@ -361,17 +363,25 @@ export function OverviewBentoHero({
       {/* L1：轻盈聚焦世界星图（可折叠，高度克制，不压迫主机墙） */}
       {mapOpen ? (
         <div data-cinematic-item="" className="ac-map-stage overflow-hidden">
-          <WorldTopologyMap
-            hosts={mapHosts}
-            selectedRegion={selectedRegion}
-            onSelectRegion={onSelectRegion}
-            onSelectHost={onSelectHost}
-            mode={mapMode}
-            onModeChange={setOverviewMapMode}
-            title={t("overview.bento.mapTitle")}
-            locale={mapLocale}
-            className="h-[280px] w-full compact:h-[304px]"
-          />
+          {mapHydrated ? (
+            <WorldTopologyMap
+              hosts={mapHosts}
+              selectedRegion={selectedRegion}
+              onSelectRegion={onSelectRegion}
+              onSelectHost={onSelectHost}
+              mode={mapMode}
+              onModeChange={setOverviewMapMode}
+              title={t("overview.bento.mapTitle")}
+              locale={mapLocale}
+              className="h-[280px] w-full compact:h-[304px]"
+            />
+          ) : (
+            <div
+              aria-hidden
+              data-hydration-placeholder="world-map"
+              className="h-[280px] w-full compact:h-[304px]"
+            />
+          )}
         </div>
       ) : null}
     </section>

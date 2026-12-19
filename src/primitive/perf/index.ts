@@ -27,6 +27,27 @@ export {
   type GovernorState,
 } from "./governor";
 export {
+  createStandaloneHydrationSnapshot,
+  HydrationScheduler,
+  type HydrationConstraints,
+  type HydrationSchedulerOptions,
+  type HydrationSnapshot,
+  type HydrationStage,
+} from "./hydration";
+export {
+  defaultPrefetchRegistry,
+  IntentPrefetcher,
+  isSaveDataEnabled,
+  PrefetchRegistry,
+  resetPrefetchRegistry,
+  useIntentPrefetch,
+  type IntentPrefetcherOptions,
+  type IntentPrefetchHandlers,
+  type IntentPrefetchOptions,
+  type NavigatorConnectionLike,
+  type NetworkConnectionLike,
+} from "./prefetch";
+export {
   exportPerfSnapshot,
   loadPersistedPerfSnapshot,
   percentile,
@@ -37,6 +58,9 @@ export {
 } from "./telemetry";
 export {
   PerfContext,
+  useHydrationReady,
+  useHydrationSnapshot,
+  useOptionalPerfController,
   usePerfController,
   usePerfSnapshot,
   useRetainPerfSampling,

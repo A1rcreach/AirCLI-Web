@@ -14,6 +14,7 @@ import { BREAKPOINTS, useViewportWidth } from "./viewport";
 import { StageView } from "../motion";
 import { useNodeScope } from "../node-scope";
 import { useOptionalTheme, useThemeStage } from "../theme/theme-context";
+import { useHydrationSnapshot } from "../primitive/perf";
 import type { ShellScopeKind } from "./nav-types";
 import { FilmGradeOverlay } from "../components/visual";
 
@@ -66,6 +67,7 @@ export function AppShell({
   const { isRemote } = useNodeScope();
   const stageRenderer = useThemeStage();
   const themeState = useOptionalTheme();
+  const hydration = useHydrationSnapshot();
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [sidebarPreference, setSidebarCollapsed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -158,9 +160,11 @@ export function AppShell({
             isRemote && "narrow:border-accent/35",
           )}
         >
-          <Suspense fallback={null}>
-            <LazyAuroraShaderStage />
-          </Suspense>
+          {hydration.auroraInteractiveReady ? (
+            <Suspense fallback={null}>
+              <LazyAuroraShaderStage />
+            </Suspense>
+          ) : null}
           <div aria-hidden data-part="stage-aurora" className="ac-stage-aurora">
             <span className="ac-stage-aurora-a" />
             <span className="ac-stage-aurora-b" />

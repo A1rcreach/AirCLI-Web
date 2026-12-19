@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { EChartsCoreOption, EChartsType } from "echarts/core";
 import { echarts } from "./echarts";
+import { useHydrationReady } from "../../primitive/perf";
 
 interface EChartBoxProps {
   option: EChartsCoreOption;
@@ -28,9 +29,10 @@ export function EChartBox({ option, group, className, height = 220, label }: ECh
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<EChartsType | null>(null);
   const supported = canRenderCanvas();
+  const chartHydrated = useHydrationReady(2);
 
   useEffect(() => {
-    if (!supported) return;
+    if (!supported || !chartHydrated) return;
     const el = hostRef.current;
     if (!el) return;
     const chart = echarts.init(el, undefined, { renderer: "canvas" });
@@ -63,15 +65,15 @@ export function EChartBox({ option, group, className, height = 220, label }: ECh
       }
       chartRef.current = null;
     };
-  }, [group, supported]);
+  }, [group, supported, chartHydrated]);
 
   useEffect(() => {
-    if (!supported) return;
+    if (!supported || !chartHydrated) return;
     const chart = chartRef.current;
     if (chart && !chart.isDisposed()) {
       chart.setOption(option, { notMerge: false, lazyUpdate: true });
     }
-  }, [option, supported]);
+  }, [option, supported, chartHydrated]);
 
   return (
     <div

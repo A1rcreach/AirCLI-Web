@@ -8,6 +8,7 @@ import {
   type RenderStrategyId,
 } from "../../primitive/render";
 import { isMotionReduced } from "../../primitive/reduced-motion";
+import { useHydrationSnapshot, useOptionalPerfController } from "../../primitive/perf";
 
 export interface AuroraShaderStageProps {
   /** 可选 DI 渲染策略注册表（默认使用启动期全局单例）。 */
@@ -32,8 +33,11 @@ function readMaterialTierZero(): boolean {
 export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraShaderStageProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const perfController = useOptionalPerfController();
+  const hydration = useHydrationSnapshot();
+  const interactiveAllowed = perfController ? hydration.auroraInteractiveReady : true;
   const [strategyId, setStrategyId] = useState<RenderStrategyId>(() =>
-    readMaterialTierZero() ? "css-silk" : registry.getBoundStrategy().id,
+    !interactiveAllowed || readMaterialTierZero() ? "css-silk" : registry.getBoundStrategy().id,
   );
   const [state, setState] = useState<RenderRuntimeState>("static");
 
@@ -95,7 +99,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
     };
 
     const desiredStrategy = (): AuroraRenderStrategy =>
-      readMaterialTierZero() ? registry.getStrategy("css-silk") : registry.getBoundStrategy();
+      !interactiveAllowed || readMaterialTierZero() ? registry.getStrategy("css-silk") : registry.getBoundStrategy();
 
     mountStrategy(desiredStrategy());
 
@@ -135,7 +139,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
       activeSession?.dispose();
       activeSession = null;
     };
-  }, [registry]);
+  }, [registry, interactiveAllowed]);
 
   return (
     <div

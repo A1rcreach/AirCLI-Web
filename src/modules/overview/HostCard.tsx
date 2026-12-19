@@ -20,7 +20,11 @@ import { SharedSurface } from "../../primitive/shared-element";
 import { StatusIndicator, type StatusState } from "../../primitive/status";
 import { sharedId } from "../../primitive/shared-id";
 import { toggleFavoriteHost } from "../../primitive/host-favorites";
-import { AppLink } from "../../routing";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys, useAppClient } from "../../api";
+import { useSources } from "../../app/sources-context";
+import { useIntentPrefetch } from "../../primitive/perf";
+import { AppLink, useRoutePreload } from "../../routing";
 import {
   HairlineMeter,
   MetricIcon,
@@ -107,6 +111,10 @@ function MetricCell({ kind, label, detail, value, percent, tone, online }: Metri
  */
 export function HostCard({ item, hubContext }: HostCardProps) {
   const { t, locale } = useI18n();
+  const queryClient = useQueryClient();
+  const client = useAppClient();
+  const nodesSource = useSources().nodes;
+  const preloadRoute = useRoutePreload();
   const mapLocale = locale === "en" ? "en" : "zh";
   const { node, telemetry, meta, online } = item;
 
@@ -140,6 +148,25 @@ export function HostCard({ item, hubContext }: HostCardProps) {
     swapPercent !== undefined && telemetry
       ? `${formatBytes(telemetry.swap_used_bytes)} / ${formatBytes(telemetry.swap_total_bytes)}`
       : undefined;
+  const prefetchProps = useIntentPrefetch({
+    key: `host:${item.id}`,
+    prefetch: () => {
+      void preloadRoute({ to: "/hosts/$hostId", params: { hostId: item.id } });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.hub.nodes.detail(item.id),
+        queryFn: ({ signal }) => nodesSource.show(item.id, signal),
+        staleTime: 15_000,
+      });
+      if (online) {
+        void queryClient.prefetchQuery({
+          queryKey: queryKeys.hub.nodes.telemetrySeries(item.id, 15),
+          queryFn: () => client.call("node.telemetry.series", { node_id: item.id }),
+          staleTime: 15_000,
+        });
+      }
+    },
+  });
+
   const diskDetail =
     online && telemetry
       ? `${formatBytes(telemetry.disk_used_bytes)} / ${formatBytes(telemetry.disk_total_bytes)}`
@@ -148,6 +175,7 @@ export function HostCard({ item, hubContext }: HostCardProps) {
   return (
     <SharedSurface id={sharedId("host", item.id, "surface")}>
       <article
+        {...prefetchProps}
         data-host-card={item.id}
         data-host-online={online ? "true" : "false"}
         className={clsx(

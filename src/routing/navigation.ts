@@ -25,6 +25,19 @@ export function useNavigation() {
   return { navigate: go, navigatePath: goPath, back };
 }
 
+/** 路由代码 chunk 预取原语：封装 TanStack Router preloadRoute，供意图预取 Hook 调用。 */
+export function useRoutePreload() {
+  const router = useRouter();
+  return useCallback(
+    ({ to, params, search }: Omit<NavigateTarget, "replace">) =>
+      router
+        .preloadRoute({ to: toRouterPath(to), params: params as never, search: search as never })
+        .then(() => undefined)
+        .catch(() => undefined),
+    [router],
+  );
+}
+
 /**
  * 当前与 <Outlet /> 同帧提交的路径；href 含查询串与锚点（登录后回跳用）。
  * 优先取当前已渲染 matches 的末级 pathname，确保外框（侧栏 / 顶栏 / StageView）与 <Outlet /> 在同一帧原子切换，

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useOptionalTheme } from "../../theme/theme-context";
 import type { MaterialTier, SurfaceMode, ThemeName } from "../../theme/types";
+import { isMotionReduced, useMotionReduced } from "../reduced-motion";
 import { defaultRenderRegistry, getRenderCapability, type RenderCapability, type RenderStrategyId } from "../render";
 import {
   AdaptiveDowngradeRunner,
@@ -9,6 +10,7 @@ import {
   PerfGovernor,
   type GovernorDecision,
 } from "./governor";
+import { HydrationScheduler, type HydrationSnapshot } from "./hydration";
 import { updatePerfPrefs, usePerfPrefs } from "./prefs";
 import { PerfTelemetryCollector, persistPerfSnapshot } from "./telemetry";
 import { PerfContext, type PerfController } from "./perf-context";
@@ -18,6 +20,7 @@ class PerfEngine {
   private readonly governor = new PerfGovernor();
   private readonly trackARunner: PerfTelemetryCollector;
   private readonly trackBRunner: AdaptiveDowngradeRunner;
+  private readonly hydration: HydrationScheduler;
   private readonly listeners = new Set<() => void>();
   private snapshot: PerfSnapshot;
   private material: MaterialPerfState;
@@ -27,11 +30,20 @@ class PerfEngine {
   constructor(
     initialMaterial: MaterialPerfState,
     initialPrefs: PerfPrefs,
+    initialCapability: RenderCapability,
+    initialReducedMotion: boolean,
     initialSetCeiling: ((tier: MaterialTier | null) => void) | undefined,
   ) {
     this.material = initialMaterial;
     this.prefs = initialPrefs;
     this.setMaterialTierCeiling = initialSetCeiling;
+
+    // 首屏分阶段注水调度器（由 RenderCapabilityProbe + PerfGovernor + reducedMotion 联合驱动）
+    this.hydration = new HydrationScheduler({
+      capability: initialCapability,
+      reducedMotion: initialReducedMotion,
+      ceiling: initialMaterial.ceiling,
+    });
 
     // 轨 A：严格纯观测采集器（默认关闭零开销，不驱动降档）
     this.trackARunner = new PerfTelemetryCollector({
@@ -60,6 +72,7 @@ class PerfEngine {
       degraded: decision.state.degraded,
       degradeReason: decision.state.degradeReason,
     };
+    this.hydration.updateConstraints({ ceiling: decision.state.autoCeiling });
     if (decision.state.autoCeiling !== null) {
       this.setMaterialTierCeiling?.(decision.state.autoCeiling);
     }
@@ -74,6 +87,10 @@ class PerfEngine {
     }
   }
 
+  startHydration(): void {
+    this.hydration.start();
+  }
+
   setTelemetryActive(active: boolean, queryClient: QueryClient): void {
     this.trackARunner.setTelemetryActive(active, queryClient);
   }
@@ -83,6 +100,7 @@ class PerfEngine {
   }
 
   dispose(): void {
+    this.hydration.dispose();
     this.trackARunner.dispose();
     this.trackBRunner.dispose();
     applyPerfDegradedAttribute(false);
@@ -95,6 +113,7 @@ class PerfEngine {
     materialTier: MaterialTier;
     capability: RenderCapability;
     renderStrategy: RenderStrategyId;
+    reducedMotion: boolean;
     setCeiling: ((tier: MaterialTier | null) => void) | undefined;
   }): void {
     this.prefs = input.prefs;
@@ -112,6 +131,11 @@ class PerfEngine {
     applyPerfDegradedAttribute(
       input.prefs.manualTierOverride === null && input.prefs.autoDowngrade && govState.motionPaused,
     );
+    this.hydration.updateConstraints({
+      capability: input.capability,
+      reducedMotion: input.reducedMotion,
+      ceiling: effectiveCeiling,
+    });
 
     this.material = {
       theme: input.theme,
@@ -138,6 +162,14 @@ class PerfEngine {
     return this.snapshot;
   };
 
+  subscribeHydration = (listener: () => void): (() => void) => {
+    return this.hydration.subscribe(listener);
+  };
+
+  getHydrationSnapshot = (): HydrationSnapshot => {
+    return this.hydration.getSnapshot();
+  };
+
   resetGovernor(): void {
     this.governor.reset();
     this.trackARunner.setDroppedWindows(0);
@@ -148,6 +180,7 @@ class PerfEngine {
     this.resetGovernor();
     updatePerfPrefs({ manualTierOverride: null });
     this.setMaterialTierCeiling?.(null);
+    this.hydration.updateConstraints({ ceiling: null });
     this.material = {
       ...this.material,
       ceiling: null,
@@ -162,6 +195,7 @@ export function PerfProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const themeCtx = useOptionalTheme();
   const prefs = usePerfPrefs();
+  const reducedMotion = useMotionReduced();
   const [liveRetainers, setLiveRetainers] = useState(0);
 
   const activeTheme: ThemeName = themeCtx?.theme ?? "dark";
@@ -186,6 +220,8 @@ export function PerfProvider({ children }: { children: ReactNode }) {
           degradeReason: null,
         },
         prefs,
+        activeCapability,
+        isMotionReduced(),
         setCeiling,
       ),
   );
@@ -198,11 +234,13 @@ export function PerfProvider({ children }: { children: ReactNode }) {
       materialTier: activeMaterialTier,
       capability: activeCapability,
       renderStrategy: boundStrategyId,
+      reducedMotion,
       setCeiling,
     });
-  }, [engine, prefs, activeTheme, activeSurfaceMode, activeMaterialTier, activeCapability, boundStrategyId, setCeiling]);
+  }, [engine, prefs, activeTheme, activeSurfaceMode, activeMaterialTier, activeCapability, boundStrategyId, reducedMotion, setCeiling]);
 
   useEffect(() => {
+    engine.startHydration();
     return () => {
       engine.dispose();
     };
@@ -262,6 +300,8 @@ export function PerfProvider({ children }: { children: ReactNode }) {
     () => ({
       subscribeSnapshot: engine.subscribe,
       getSnapshot: engine.getSnapshot,
+      subscribeHydration: engine.subscribeHydration,
+      getHydrationSnapshot: engine.getHydrationSnapshot,
       setHudEnabled,
       setAutoDowngrade,
       setManualTierOverride,

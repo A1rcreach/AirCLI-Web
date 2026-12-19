@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type DependencyList, type RefObject } from "react";
 import { useMotionReduced } from "../reduced-motion";
+import { useHydrationReady } from "../perf";
 import { CINEMATIC_DURATION, CINEMATIC_EASE, CINEMATIC_STAGGER } from "./springs";
 import { getLoadedGsap, loadGsap, runCinematicContext } from "./gsap-engine";
 
@@ -26,6 +27,8 @@ export function useCinematicReveal<T extends Element>(
   options: CinematicRevealOptions = {},
 ): void {
   const reduced = useMotionReduced();
+  const idleReady = useHydrationReady(2);
+  const deferredInitialRef = useRef(false);
   const {
     y = 14,
     scale = 0.992,
@@ -37,6 +40,17 @@ export function useCinematicReveal<T extends Element>(
   useIsomorphicLayoutEffect(() => {
     const el = ref.current;
     if (reduced || disabled || !el) return;
+
+    // 首屏 Stage 0/1 阶段不阻塞绘制、不拉回 opacity:0；待 Stage 2 空闲后预热 GSAP 供后续切页使用
+    if (!idleReady && !getLoadedGsap()) {
+      deferredInitialRef.current = true;
+      return;
+    }
+    if (deferredInitialRef.current) {
+      deferredInitialRef.current = false;
+      void loadGsap();
+      return;
+    }
 
     if (getLoadedGsap()) {
       const handle = runCinematicContext(el, (gsap) => {
@@ -77,7 +91,7 @@ export function useCinematicReveal<T extends Element>(
       htmlEl.style.opacity = prevOpacity;
       htmlEl.style.transform = prevTransform;
     };
-  }, [ref, reduced, disabled, y, scale, duration, delay]);
+  }, [ref, reduced, disabled, idleReady, y, scale, duration, delay]);
 }
 
 export interface StaggerEntranceOptions {
@@ -104,6 +118,8 @@ export function useStaggerEntrance<T extends Element>(
   deps: DependencyList = [],
 ): void {
   const reduced = useMotionReduced();
+  const idleReady = useHydrationReady(2);
+  const deferredInitialRef = useRef(false);
   const {
     selector,
     y = 14,
@@ -118,6 +134,17 @@ export function useStaggerEntrance<T extends Element>(
     if (reduced || disabled || !container) return;
     const targets = Array.from(container.querySelectorAll<HTMLElement>(selector));
     if (targets.length === 0) return;
+
+    // 首屏 Stage 0/1 保持内容直出不闪白；Stage 2 空闲时段静默预热 GSAP，避免已可见元素 1→0→1 回闪
+    if (!idleReady && !getLoadedGsap()) {
+      deferredInitialRef.current = true;
+      return;
+    }
+    if (deferredInitialRef.current) {
+      deferredInitialRef.current = false;
+      void loadGsap();
+      return;
+    }
 
     if (getLoadedGsap()) {
       const handle = runCinematicContext(container, (gsap) => {
@@ -164,7 +191,7 @@ export function useStaggerEntrance<T extends Element>(
         s.el.style.transform = s.transform;
       }
     };
-  }, [containerRef, reduced, disabled, selector, y, stagger, duration, delay, ...deps]);
+  }, [containerRef, reduced, disabled, idleReady, selector, y, stagger, duration, delay, ...deps]);
 }
 
 /**
@@ -180,6 +207,7 @@ export function useOpticalArcTween(
   active: boolean,
 ): void {
   const reduced = useMotionReduced();
+  const idleReady = useHydrationReady(2);
   const drawnRef = useRef(false);
 
   useEffect(() => {
@@ -188,7 +216,7 @@ export function useOpticalArcTween(
       drawnRef.current = false;
       return;
     }
-    if (reduced) {
+    if (reduced || !idleReady) {
       el.style.strokeDashoffset = String(targetOffset);
       drawnRef.current = true;
       return;
@@ -224,5 +252,5 @@ export function useOpticalArcTween(
       cancelled = true;
       tween?.kill();
     };
-  }, [circleRef, targetOffset, arcLength, active, reduced]);
+  }, [circleRef, targetOffset, arcLength, active, reduced, idleReady]);
 }
