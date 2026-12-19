@@ -4,7 +4,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
-import { Skeleton } from "../../components/base/Skeleton";
+import { Skeleton } from "../../primitive/loading";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";

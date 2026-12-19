@@ -4,7 +4,7 @@ import { Lock, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
 import { getThemeManifest, isThemeName, THEMES } from "../theme/theme";
 
-import { OrbitalLoader } from "../brand";
+import { ListSkeleton } from "../primitive/loading";
 import { AppLink } from "../routing";
 import { ScrollRegion } from "../layout/ScrollRegion";
 import { Tooltip } from "../components/base/Tooltip";
@@ -38,7 +38,7 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
   const { t, locale } = useI18n();
   const state = useSettingsState();
   const catalog = state.catalog;
-  if (!catalog) return <div className="flex min-h-56 items-center justify-center p-8"><OrbitalLoader size={44} label={t("settings.loading")} /></div>;
+  if (!catalog) return <div className="p-4"><ListSkeleton rows={6} label={t("settings.loading")} /></div>;
   const groups: [SettingScope, string[]][] = (["account", "system"] as const).map((s) => [s, [...new Set(catalog.items.filter((d) => d.scope === s).sort((a, b) => a.order - b.order).map((d) => d.category))]]);
   const items = catalog.items.filter((d) => d.scope === scope && d.category === category).sort((a, b) => a.order - b.order);
   const publicItems = scope === "account" ? catalog.items.filter((d) => d.scope === "system" && d.public && d.category === category) : [];

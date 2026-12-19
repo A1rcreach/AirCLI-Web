@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { useAppClient, queryKeys } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
-import { OrbitalLoader } from "../../brand";
+import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { KpiTile, MetricIcon } from "../../components/visual";
 import * as m from "motion/react-m";
@@ -56,7 +56,7 @@ export function JitPage() {
       {error ? (
         <ErrorCallout error={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <div className="flex min-h-48 items-center justify-center rounded-xl border border-line-subtle bg-surface/40"><OrbitalLoader size={44} label={t("state.loading")} /></div>
+        <div className="flex flex-col gap-4"><KpiGridSkeleton count={3} columns={3} label={t("state.loading")} /><ListSkeleton rows={4} /></div>
       ) : !activeNodeId ? (
         <EmptyState
           icon={<KeyRound aria-hidden className="size-5" />}

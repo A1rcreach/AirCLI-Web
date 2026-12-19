@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { FileWarning, LoaderCircle, RefreshCw, Unplug } from "lucide-react";
+import { FileWarning, RefreshCw, Unplug } from "lucide-react";
+import { BrandLoader } from "../primitive/loading";
 import type { ContractGuard, ContractState } from "../control";
 import { buttonClassName } from "../components/base/button-styles";
 import { detectLocale, isLocale, translate, type Locale, type MessageKey } from "../i18n/locale";
@@ -49,21 +50,11 @@ export function ContractGate({ guard, locale, theme, children }: { guard: Contra
   );
 }
 
-/** 核对中：前 400 毫秒什么都不画（通常这时已经核对完），之后才显示一行“正在连接” */
+/** 核对中：前 400 毫秒保持安静避免闪现，之后以电影感 BrandLoader 展示启动连接态 */
 function Connecting({ label }: { label: string }) {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setShown(true), 400);
-    return () => clearTimeout(id);
-  }, []);
   return (
-    <div role="status" aria-label={label} className="grid h-dvh place-items-center bg-page text-fg">
-      {shown ? (
-        <span className="inline-flex items-center gap-2 text-sm text-fg-tertiary">
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
-          {label}
-        </span>
-      ) : null}
+    <div className="grid h-dvh place-items-center bg-page text-fg">
+      <BrandLoader context="boot" size="stage" delayMs={400} label={label} />
     </div>
   );
 }

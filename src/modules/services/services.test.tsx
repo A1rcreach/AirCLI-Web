@@ -814,3 +814,16 @@ describe("自动发现登记的服务", () => {
   });
 });
 
+
+describe("服务列表加载骨架屏", () => {
+  it("服务列表首次 pending 时渲染 ServiceCardGridSkeleton", async () => {
+    const pendingServices = createTestServicesSource({ services: [] });
+    pendingServices.list = () => new Promise(() => {});
+    const { container } = await renderRoute("/hosts/local/services", {
+      accessSource: createTestFactSource({ ops: READS }),
+      servicesSource: pendingServices,
+    });
+    await waitFor(() => expect(container.querySelector("[data-skeleton-variant='service-grid']")).not.toBeNull());
+    expect(container.querySelector("[data-loading-primitive='brand']")).toBeNull();
+  });
+});

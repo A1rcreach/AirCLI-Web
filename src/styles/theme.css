@@ -86,7 +86,6 @@
   --ease-spring: var(--motion-ease-spring);
 
   --animate-*: initial;
-  --animate-shimmer: shimmer 1.6s var(--motion-ease-in-out) infinite;
   --animate-overlay-in: overlay-in var(--motion-duration-normal) var(--motion-ease-out);
   --animate-content-in: content-in var(--motion-duration-slow) var(--motion-ease-spring);
   --animate-pop-in: pop-in var(--motion-duration-normal) var(--motion-ease-spring);
@@ -182,10 +181,6 @@
 @utility duration-normal { transition-duration: var(--motion-duration-normal); }
 @utility duration-slow { transition-duration: var(--motion-duration-slow); }
 
-@keyframes shimmer {
-  from { background-position: 150% 0; }
-  to { background-position: -50% 0; }
-}
 @keyframes overlay-in {
   from { opacity: 0; }
   to { opacity: 1; }

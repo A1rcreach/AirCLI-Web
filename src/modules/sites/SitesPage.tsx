@@ -14,6 +14,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { ResourceView } from "../../components/composite/ResourceView";
+import { KpiGridSkeleton, Skeleton, TableSkeleton } from "../../primitive/loading";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
@@ -200,11 +201,21 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
                 iconTinted
               />
             </m.section>
+          ) : sites.isPending ? (
+            <KpiGridSkeleton count={4} columns={4} label={t("common.loading")} />
           ) : null}
-          <ResourceView resource={status}>{(s) => <GatewayStatusCard status={s} now={now} />}</ResourceView>
+          <ResourceView
+            resource={status}
+            skeleton={<Skeleton className="h-24 w-full rounded-(--card-radius)" label={t("common.loading")} />}
+          >
+            {(s) => <GatewayStatusCard status={s} now={now} />}
+          </ResourceView>
 
           <section aria-label={t("sites.sites")} className="flex flex-col gap-3">
-            <ResourceView resource={sites}>
+            <ResourceView
+              resource={sites}
+              skeleton={<TableSkeleton rows={6} columns={5} label={t("common.loading")} />}
+            >
               {(all) => {
                 const filtered = filterSites(all, search);
                 const placedList = status.data?.certs ?? [];

@@ -11,7 +11,7 @@ import { EmptyState } from "../../components/composite/EmptyState";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
 import { Badge } from "../../components/base/Badge";
-import { Skeleton } from "../../components/base/Skeleton";
+import { TableSkeleton } from "../../primitive/loading";
 import { IdentityScaffold } from "./IdentityScaffold";
 import type { RemoteCert } from "./source";
 
@@ -46,7 +46,7 @@ export function CredentialsView({ selected, detail }: { selected?: string; detai
       <IdentityScaffold section="credentials">
         <div className="flex flex-col gap-4">
           <p className="text-sm text-fg-secondary">{t("identity.credentials.remote.desc")}</p>
-          <ResourceView resource={certs} skeleton={<Skeleton className="h-48 w-full" />}>
+          <ResourceView resource={certs} skeleton={<TableSkeleton rows={5} columns={4} />}>
             {(state) =>
               !state.configured ? (
                 <EmptyState icon={<Award aria-hidden className="size-5" />} title={t("cert.linkCa.unconfiguredTitle")} description={t("cert.linkCa.unconfiguredDesc")} />

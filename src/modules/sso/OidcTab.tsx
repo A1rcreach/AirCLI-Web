@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Key, Plus } from "lucide-react";
 import { useAppClient, queryKeys, useActionMutation } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
-import { OrbitalLoader } from "../../brand";
+import { TableSkeleton } from "../../primitive/loading";
 import { StatBand } from "../../components/composite/StatBand";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -189,7 +189,7 @@ export function SsoOidcTab() {
           {error ? (
             <ErrorCallout error={error} onRetry={() => void refetch()} />
           ) : isLoading ? (
-            <div className="flex min-h-32 items-center justify-center"><OrbitalLoader size={40} label={t("state.loading")} /></div>
+            <TableSkeleton rows={4} columns={4} label={t("state.loading")} />
           ) : clients.length === 0 ? (
             <EmptyState icon={<Key aria-hidden className="size-5" />} title={t("sso.oidc.empty")} description={t("sso.oidc.emptyDesc")} />
           ) : (

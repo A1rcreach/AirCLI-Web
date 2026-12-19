@@ -2,7 +2,7 @@ import { FolderTree } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { Select } from "../../components/base/Select";
-import { Skeleton } from "../../components/base/Skeleton";
+import { Skeleton } from "../../primitive/loading";
 import { TextField } from "../../components/base/TextField";
 import { groupDepth, managedRoots, placementProblem, serviceDir, type ServiceRoot } from "../monitoring/public";
 

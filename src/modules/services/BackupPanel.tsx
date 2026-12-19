@@ -9,7 +9,7 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Checkbox } from "../../components/base/Checkbox";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
-import { Skeleton } from "../../components/base/Skeleton";
+import { Skeleton } from "../../primitive/loading";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";

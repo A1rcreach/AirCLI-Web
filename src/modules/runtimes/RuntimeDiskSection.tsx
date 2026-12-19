@@ -5,7 +5,7 @@ import type { MessageKey } from "../../i18n/locale";
 import { HairlineMeter, KpiTile } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { Button } from "../../components/base/Button";
-import { Skeleton } from "../../components/base/Skeleton";
+import { Skeleton } from "../../primitive/loading";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { StorageDonutChart } from "../../components/charts";
 import { useHostQuery, queryKeys } from "../../api";

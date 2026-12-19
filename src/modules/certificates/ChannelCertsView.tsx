@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
-import { Skeleton } from "../../components/base/Skeleton";
+import { TableSkeleton } from "../../primitive/loading";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
@@ -35,7 +35,7 @@ export function ChannelCertsView() {
   const i18n = useI18n();
   const { t } = i18n;
   const a = useAvailability("cert.channel.list");
-  if (a.state === "pending") return <Skeleton className="h-24 w-full" />;
+  if (a.state === "pending") return <TableSkeleton rows={4} columns={4} />;
   if (a.state === "unavailable") return <EmptyState size="sm" icon={<Lock className="size-5" />} title={t("cert.channel.unavailable", { reason: describeCause(a.cause, i18n) })} />;
   return <ChannelCertsBody />;
 }

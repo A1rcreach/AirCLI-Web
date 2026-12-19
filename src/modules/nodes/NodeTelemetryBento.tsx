@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import type { NodeTelemetrySample } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
 import { TelemetryChartGroup } from "../../components/charts";
+import { TelemetryChartGroupSkeleton } from "../../primitive/loading";
 import { SPRING_SNAPPY, SPRING_STAGE } from "../../motion";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -51,6 +52,7 @@ export interface NodeTelemetryBentoProps {
   online: boolean;
   latest: NodeTelemetrySample | undefined;
   series: readonly NodeTelemetrySample[];
+  telemetryLoading?: boolean;
   totalTraffic: number | undefined;
   cpuModelText: string;
   now: number;
@@ -67,6 +69,7 @@ export function NodeTelemetryBento({
   online,
   latest,
   series,
+  telemetryLoading = false,
   totalTraffic,
   cpuModelText,
   now,
@@ -163,6 +166,8 @@ export function NodeTelemetryBento({
                       threshold: "95%",
                     }}
                   />
+                ) : online && telemetryLoading ? (
+                  <TelemetryChartGroupSkeleton count={4} label={t("nodes.telemetry.waiting")} />
                 ) : null}
               </SharedSurface>
 

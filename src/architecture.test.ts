@@ -520,3 +520,26 @@ describe("架构：契约级 internal 操作守卫", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("架构：加载态原语边界守卫（BrandLoader / Skeleton）", () => {
+  it("BrandLoader 严禁用于卡片、列表、表格或常规业务详情页，只允许出现在启动门控与未知目标路由切换", () => {
+    const allowed = new Set([
+      "primitive/loading/BrandLoader.tsx",
+      "primitive/loading/index.ts",
+      "app/ContractGate.tsx",
+      "routing/RouterHost.tsx",
+      "modules/overview/OverviewPage.tsx",
+    ]);
+    const offenders = runtime
+      .filter((f) => !allowed.has(f.rel) && /\bBrandLoader\b/.test(f.text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("零向后兼容：全仓不存在已废弃的 OrbitalLoader / BrandBootStage / SparkSpinner 或旧 components/base/Skeleton", () => {
+    const offenders = runtime
+      .filter((f) => /\b(?:OrbitalLoader|BrandBootStage|SparkSpinner)\b|components\/base\/Skeleton/.test(f.text))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+});

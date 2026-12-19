@@ -6,7 +6,7 @@ import { useDomainQuery, useNodeTelemetry, queryKeys, useActionMutation } from "
 import { useAvailability } from "../../access";
 import { useSources } from "../../app/sources-context";
 import { JitNodePanel } from "../jit/public";
-import { OrbitalLoader } from "../../brand";
+import { KpiGridSkeleton, ListSkeleton, TelemetryChartGroupSkeleton } from "../../primitive/loading";
 import { useStaggerEntrance } from "../../motion";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
@@ -87,8 +87,12 @@ export function NodeDetail({ id }: { id: string }) {
           eyebrow={t("nav.host.overview")}
           regionLabel={t("nodes.detail.title")}
         >
-          <div className="flex min-h-56 items-center justify-center rounded-xl border border-line-subtle bg-surface/40">
-            <OrbitalLoader size={48} label={t("common.loading")} />
+          <div className="flex flex-col gap-5">
+            <KpiGridSkeleton count={4} columns={4} label={t("common.loading")} />
+            <div className="grid grid-cols-1 gap-5 compact:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] compact:items-start">
+              <TelemetryChartGroupSkeleton count={4} />
+              <ListSkeleton rows={5} />
+            </div>
           </div>
         </PageScaffold>
       }
@@ -165,6 +169,7 @@ export function NodeDetail({ id }: { id: string }) {
                 online={online}
                 latest={latest}
                 series={telemetry.series}
+                telemetryLoading={telemetry.loading}
                 totalTraffic={totalTraffic}
                 cpuModelText={cpuModelText}
                 now={now}

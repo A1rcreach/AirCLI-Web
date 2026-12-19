@@ -10,7 +10,7 @@ import { SPRING_SNAPPY } from "../../primitive/motion";
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
-import { Skeleton } from "../../components/base/Skeleton";
+import { Skeleton, TableSkeleton } from "../../primitive/loading";
 import { CommitTextField } from "../../components/composite/CommitTextField";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { EntryLabel } from "../../components/composite/EntryLabel";
@@ -208,7 +208,7 @@ function AuthzBody({ search, selected }: BodyProps) {
   ];
   return (
     <>
-      <ResourceView resource={records}>
+      <ResourceView resource={records} skeleton={<TableSkeleton rows={8} columns={5} label={t("common.loading")} />}>
         {(rows) => (
           <>
             <m.section
@@ -274,7 +274,7 @@ function ExecBody({ search, selected }: BodyProps) {
   ];
   return (
     <>
-      <ResourceView resource={records}>
+      <ResourceView resource={records} skeleton={<TableSkeleton rows={8} columns={5} label={t("common.loading")} />}>
         {(rows) => (
           <>
             <p className="mb-2 font-mono text-xs text-fg-tertiary">{t("audit.summary.exec", { n: rows.length })}</p>

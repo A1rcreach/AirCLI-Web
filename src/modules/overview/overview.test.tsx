@@ -422,3 +422,17 @@ describe("首页（全局主机态势墙）", () => {
     expect(card.textContent).not.toContain("77.7%");
   });
 });
+
+describe("首页加载骨架屏", () => {
+  it("节点数据首次 pending 且尚无缓存主机时渲染 1:1 HostGridSkeleton 而非品牌加载器", async () => {
+    const pendingNodes = createTestNodesSource({ hub: { ...SAMPLE_HUB, nodeId: "hub-tokyo" }, nodes: [] });
+    pendingNodes.list = () => new Promise(() => {});
+    const { container } = await renderRoute("/overview", {
+      accessSource: fullAccess(),
+      nodesSource: pendingNodes,
+      client: makeTelemetryClient([]),
+    });
+    await waitFor(() => expect(container.querySelector("[data-skeleton-variant='host-grid']")).not.toBeNull());
+    expect(container.querySelector("[data-loading-primitive='brand']")).toBeNull();
+  });
+});

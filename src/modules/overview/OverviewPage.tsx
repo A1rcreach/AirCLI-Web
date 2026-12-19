@@ -9,7 +9,7 @@ import { PageScaffold } from "../../layout/PageScaffold";
 import { AppLink, LOCAL_HOST_ID, useNavigation } from "../../routing";
 import { useNow } from "../../primitive/time";
 import { useFavoriteHosts } from "../../primitive/host-favorites";
-import { OrbitalLoader } from "../../brand";
+import { BrandLoader, HostGridSkeleton, TableSkeleton } from "../../primitive/loading";
 import { useStaggerEntrance } from "../../motion";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { expiryTier } from "../certificates/public";
@@ -321,14 +321,14 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
   const title = t("module.overview");
   const isLoadingWall =
     canNodes &&
-    (nodesQuery.status === "pending" || (hubQuery.status === "pending")) &&
-    wallItems.length === 0;
+    nodesQuery.status === "pending" &&
+    nodesQuery.data === undefined;
 
   if (shouldAutoEnterSingleHost) {
     return (
       <PageScaffold hideHeader regionLabel={title}>
         <div className="flex min-h-56 items-center justify-center">
-          <OrbitalLoader size={42} label={t("common.loading")} />
+          <BrandLoader context="route-unknown" size="compact" delayMs={150} label={t("common.loading")} />
         </div>
       </PageScaffold>
     );
@@ -388,9 +388,11 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
           />
 
           {isLoadingWall ? (
-            <div className="flex min-h-56 items-center justify-center rounded-(--card-radius) border border-line-subtle bg-(--card-bg)/40">
-              <OrbitalLoader size={44} label={t("common.loading")} />
-            </div>
+            view === "list" ? (
+              <TableSkeleton rows={6} columns={5} label={t("common.loading")} />
+            ) : (
+              <HostGridSkeleton count={6} label={t("common.loading")} />
+            )
           ) : wallItems.length === 0 ? (
             <EmptyState
               icon={<Server className="size-6" />}

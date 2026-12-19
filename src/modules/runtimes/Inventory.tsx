@@ -5,7 +5,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
-import { Skeleton } from "../../components/base/Skeleton";
+import { Skeleton } from "../../primitive/loading";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields, type Field } from "../../components/composite/Fields";
 import { InlineError } from "../../components/composite/InlineError";

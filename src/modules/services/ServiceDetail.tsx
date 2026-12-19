@@ -5,7 +5,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../layout/viewport";
 import { Badge } from "../../components/base/Badge";
-import { OrbitalLoader } from "../../brand";
+import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
@@ -59,8 +59,9 @@ export function ServiceDetail({ name, search, children }: { name: string; search
             </SharedPiece>
           </h2>
         </header>
-        <div className="flex min-h-72 flex-1 items-center justify-center p-8">
-          <OrbitalLoader size={52} label={t("common.loading")} />
+        <div className="flex flex-1 flex-col gap-5 p-4 narrow:p-6">
+          <KpiGridSkeleton count={3} columns={3} label={t("common.loading")} />
+          <ListSkeleton rows={5} />
         </div>
       </div>
     );

@@ -2,7 +2,7 @@ import { useId, useMemo } from "react";
 import { Activity } from "lucide-react";
 import { useI18n } from "../../../i18n/i18n-context";
 import { describeCause } from "../../../access";
-import { Skeleton } from "../../../components/base/Skeleton";
+import { TelemetryChartSkeleton } from "../../../primitive/loading";
 import { fmtWindowLabel } from "../format";
 import type { NodeTelemetrySample } from "../../../contract/contract";
 import { type DashboardWindowMinutes } from "../layout-prefs";
@@ -66,8 +66,8 @@ export function TelemetryPanel({
         <PermissionNotice op="node.telemetry.series" reason={unavailableReason} />
       ) : loading ? (
         <div className="grid grid-cols-1 gap-4 inspector:grid-cols-2">
-          <Skeleton className="h-[220px] w-full rounded-md" />
-          <Skeleton className="h-[220px] w-full rounded-md" />
+          <TelemetryChartSkeleton height={180} />
+          <TelemetryChartSkeleton height={180} />
         </div>
       ) : points.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 py-10 text-center text-xs text-fg-tertiary">

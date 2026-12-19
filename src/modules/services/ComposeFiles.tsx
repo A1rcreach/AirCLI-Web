@@ -7,7 +7,7 @@ import { describeCause, useAvailability } from "../../access";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
-import { Skeleton } from "../../components/base/Skeleton";
+import { Skeleton } from "../../primitive/loading";
 import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";

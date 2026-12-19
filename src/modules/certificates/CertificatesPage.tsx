@@ -9,6 +9,7 @@ import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
+import { TableSkeleton } from "../../primitive/loading";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { useDomainQuery, queryKeys } from "../../api";
@@ -166,7 +167,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
         {!isSiteView ? (
           <ChannelCertsView />
         ) : (
-          <ResourceView resource={certs}>
+          <ResourceView resource={certs} skeleton={<TableSkeleton rows={6} columns={5} label={t("common.loading")} />}>
             {(all) => {
               const rows = filterCerts(all, search, now);
               const count = (pred: (c: SiteCert) => boolean) => all.filter(pred).length;

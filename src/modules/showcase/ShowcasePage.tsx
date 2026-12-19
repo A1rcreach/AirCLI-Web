@@ -17,7 +17,7 @@ import { Badge } from "../../components/base/Badge";
 import { Tooltip } from "../../components/base/Tooltip";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../../components/base/Dialog";
 import { useToast } from "../../components/base/toast-context";
-import { Skeleton } from "../../components/base/Skeleton";
+import { Skeleton } from "../../primitive/loading";
 import { Kbd } from "../../components/base/Kbd";
 import { ActionButton } from "../../components/composite/ActionButton";
 

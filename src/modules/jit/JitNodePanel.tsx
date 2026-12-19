@@ -9,7 +9,7 @@ import { Badge } from "../../components/base/Badge";
 import { TextField } from "../../components/base/TextField";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { OrbitalLoader } from "../../brand";
+import { ListSkeleton } from "../../primitive/loading";
 import { StatBand } from "../../components/composite/StatBand";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
@@ -145,7 +145,7 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
           {error ? (
             <ErrorCallout error={error} onRetry={() => void refetch()} />
           ) : isLoading ? (
-            <div className="flex min-h-32 items-center justify-center"><OrbitalLoader size={40} label={t("state.loading")} /></div>
+            <ListSkeleton rows={3} label={t("state.loading")} />
           ) : grants.length === 0 ? (
             <EmptyState
               icon={<ShieldAlert aria-hidden className="size-5" />}

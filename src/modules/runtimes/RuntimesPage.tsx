@@ -3,7 +3,7 @@ import { Boxes, ExternalLink, Play, RefreshCw, Sparkles } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { AdminOnly } from "../../access/ui";
-import { OrbitalLoader } from "../../brand";
+import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
 import { AppLink, useCurrentHostId } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { MetricIcon } from "../../components/visual";
@@ -83,8 +83,9 @@ export function RuntimesPage({ kind }: { kind: string }) {
         </nav>
 
         {probe.isPending ? (
-          <div className="flex min-h-48 items-center justify-center rounded-xl border border-line-subtle bg-surface/40">
-            <OrbitalLoader size={48} label={t("common.loading")} />
+          <div className="flex flex-col gap-4">
+            <KpiGridSkeleton count={3} columns={3} label={t("common.loading")} />
+            <ListSkeleton rows={4} />
           </div>
         ) : !status ? (
           <ErrorCallout error={probe.isError ? probe.error : null} onRetry={probe.reload} />

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Key } from "lucide-react";
 import { useAppClient, queryKeys, useActionMutation } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
-import { OrbitalLoader } from "../../brand";
+import { TableSkeleton } from "../../primitive/loading";
 import { Badge } from "../../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { ActionButton } from "../../components/composite/ActionButton";
@@ -34,7 +34,7 @@ export function SsoSessionsTab() {
         {error ? (
           <ErrorCallout error={error} onRetry={() => void refetch()} />
         ) : isLoading ? (
-          <div className="flex min-h-32 items-center justify-center"><OrbitalLoader size={40} label={t("state.loading")} /></div>
+          <TableSkeleton rows={5} columns={4} label={t("state.loading")} />
         ) : sessions.length === 0 ? (
           <EmptyState icon={<Key aria-hidden className="size-5" />} title={t("sso.session.empty")} description={t("sso.session.emptyDesc")} />
         ) : (

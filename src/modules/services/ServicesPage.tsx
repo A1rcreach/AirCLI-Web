@@ -4,7 +4,7 @@ import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
-import { Skeleton } from "../../components/base/Skeleton";
+import { ServiceCardGridSkeleton } from "../../primitive/loading";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { Time } from "../../components/composite/Time";
 import { ActionButton } from "../../components/composite/ActionButton";
@@ -233,11 +233,7 @@ export function ServicesPage({ search }: { search: ServiceSearch }) {
         ))}
 
         {services.isPending && all.length === 0 ? (
-          <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2 wide:grid-cols-3" role="status" aria-label={t("common.loading")}>
-            {Array.from({ length: 6 }, (_, i) => (
-              <Skeleton key={i} className="h-24 w-full" />
-            ))}
-          </div>
+          <ServiceCardGridSkeleton count={6} label={t("common.loading")} />
         ) : services.isError && services.data === undefined ? (
           <ErrorCallout error={services.error} onRetry={services.reload} />
         ) : shown.length === 0 ? (

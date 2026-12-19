@@ -175,37 +175,76 @@
 }
 
 @layer components {
-  .ac-brand-orbit-a {
-    transform-origin: 32px 32px;
-    animation: ac-orbit-spin 2.4s linear infinite;
+  /* ── 加载态原语（src/primitive/loading）：纯 GPU transform/opacity 合成，全令牌驱动 ── */
+  .ac-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: color-mix(in oklab, var(--color-bg-inset) 78%, var(--color-border-subtle) 22%);
   }
-  .ac-brand-orbit-b {
-    transform-origin: 32px 32px;
-    animation: ac-orbit-rev 3.6s linear infinite;
-  }
-  .ac-brand-star-breathe {
-    transform-origin: 32px 32px;
-    transform-box: view-box;
-    animation: ac-star-breathe 2s var(--motion-ease-in-out) infinite;
-  }
-  .ac-brand-spark {
-    transform-origin: center;
-    animation: ac-spark-spin 1.6s var(--motion-ease-in-out) infinite;
-  }
-  .ac-boot-ribbon {
-    transform-origin: 120px 68px;
-    animation: ac-boot-ribbon 2.8s var(--motion-ease-out) infinite;
-  }
-  .ac-boot-orbit {
-    animation: ac-boot-draw 2.8s var(--motion-ease-in-out) infinite;
-  }
-  .ac-boot-star {
-    transform-origin: 120px 64px;
-    transform-box: view-box;
-    animation: ac-boot-star 2.8s var(--motion-ease-out) infinite;
+  .ac-skeleton::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(
+      105deg,
+      transparent 18%,
+      color-mix(in oklab, var(--color-bg-hover) 68%, var(--brand-highlight) 12%) 48%,
+      transparent 78%
+    );
+    transform: translate3d(-100%, 0, 0);
+    animation: ac-skeleton-sweep 1.85s var(--motion-ease-in-out) infinite;
+    will-change: transform, opacity;
   }
 
-  [data-brand-loader][data-state="reduced"] * {
+  .ac-brand-loader-ribbon {
+    transform-origin: 120px 68px;
+    animation: ac-brand-loader-ribbon 2.8s var(--motion-ease-out) infinite;
+  }
+  .ac-brand-loader-orbit {
+    animation: ac-brand-loader-draw 2.8s var(--motion-ease-in-out) infinite;
+  }
+  .ac-brand-loader-star {
+    transform-origin: 120px 64px;
+    transform-box: view-box;
+    animation: ac-brand-loader-star 2.8s var(--motion-ease-out) infinite;
+  }
+  .ac-brand-loader-ring-a {
+    transform-origin: 32px 32px;
+    animation: ac-brand-loader-spin 2.4s linear infinite;
+  }
+  .ac-brand-loader-ring-b {
+    transform-origin: 32px 32px;
+    animation: ac-brand-loader-spin-rev 3.6s linear infinite;
+  }
+  .ac-brand-loader-core {
+    transform-origin: 32px 32px;
+    transform-box: view-box;
+    animation: ac-brand-loader-core 2s var(--motion-ease-in-out) infinite;
+  }
+
+  [data-loading-primitive="skeleton"][data-state="reduced"]::before,
+  [data-loading-primitive="skeleton"][data-state="reduced"] .ac-skeleton::before,
+  :root[data-motion="reduce"] .ac-skeleton::before,
+  :root[data-perf-degraded="true"] .ac-skeleton::before {
+    animation: none !important;
+    opacity: 0;
+    transform: none;
+  }
+
+  [data-loading-primitive="brand"][data-state="reduced"] *,
+  :root[data-motion="reduce"] .ac-brand-loader-ribbon,
+  :root[data-motion="reduce"] .ac-brand-loader-orbit,
+  :root[data-motion="reduce"] .ac-brand-loader-star,
+  :root[data-motion="reduce"] .ac-brand-loader-ring-a,
+  :root[data-motion="reduce"] .ac-brand-loader-ring-b,
+  :root[data-motion="reduce"] .ac-brand-loader-core,
+  :root[data-perf-degraded="true"] .ac-brand-loader-ribbon,
+  :root[data-perf-degraded="true"] .ac-brand-loader-orbit,
+  :root[data-perf-degraded="true"] .ac-brand-loader-star,
+  :root[data-perf-degraded="true"] .ac-brand-loader-ring-a,
+  :root[data-perf-degraded="true"] .ac-brand-loader-ring-b,
+  :root[data-perf-degraded="true"] .ac-brand-loader-core {
     animation: none !important;
   }
 
@@ -224,47 +263,51 @@
   }
 }
 
-@keyframes ac-orbit-spin {
+@keyframes ac-skeleton-sweep {
+  0% { transform: translate3d(-100%, 0, 0); opacity: 0.45; }
+  50% { opacity: 0.92; }
+  100% { transform: translate3d(100%, 0, 0); opacity: 0.45; }
+}
+@keyframes ac-brand-loader-spin {
   to { transform: rotate(360deg); }
 }
-@keyframes ac-orbit-rev {
+@keyframes ac-brand-loader-spin-rev {
   to { transform: rotate(-360deg); }
 }
-@keyframes ac-star-breathe {
+@keyframes ac-brand-loader-core {
   0%, 100% { opacity: 0.62; transform: scale(0.88); }
   50% { opacity: 1; transform: scale(1.08); }
 }
-@keyframes ac-spark-spin {
-  0% { transform: rotate(0deg) scale(0.84); opacity: 0.72; }
-  50% { transform: rotate(180deg) scale(1.08); opacity: 1; }
-  100% { transform: rotate(360deg) scale(0.84); opacity: 0.72; }
-}
-@keyframes ac-boot-ribbon {
+@keyframes ac-brand-loader-ribbon {
   0% { opacity: 0.15; transform: translateY(8px) scale(0.92); }
   40% { opacity: 1; transform: none; }
   80% { opacity: 0.55; transform: none; }
   100% { opacity: 0.15; transform: translateY(8px) scale(0.92); }
 }
-@keyframes ac-boot-draw {
+@keyframes ac-brand-loader-draw {
   0% { stroke-dashoffset: 260; opacity: 0.2; }
   45% { stroke-dashoffset: 0; opacity: 1; }
   85% { stroke-dashoffset: 0; opacity: 0.35; }
   100% { stroke-dashoffset: 260; opacity: 0.2; }
 }
-@keyframes ac-boot-star {
+@keyframes ac-brand-loader-star {
   0%, 35% { opacity: 0.35; transform: scale(0.75); }
   65% { opacity: 1; transform: scale(1.12); }
   100% { opacity: 0.35; transform: scale(0.75); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ac-brand-orbit-a,
-  .ac-brand-orbit-b,
-  .ac-brand-star-breathe,
-  .ac-brand-spark,
-  .ac-boot-ribbon,
-  .ac-boot-orbit,
-  .ac-boot-star {
+  .ac-skeleton::before {
+    animation: none !important;
+    opacity: 0;
+    transform: none;
+  }
+  .ac-brand-loader-ribbon,
+  .ac-brand-loader-orbit,
+  .ac-brand-loader-star,
+  .ac-brand-loader-ring-a,
+  .ac-brand-loader-ring-b,
+  .ac-brand-loader-core {
     animation: none !important;
   }
 }

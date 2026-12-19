@@ -270,3 +270,15 @@ describe("审计页", () => {
     expect(await screen.findByText(/当前过滤条件下读到的记录里没有第 99999 条（已读到 1 条）/)).toBeTruthy();
   });
 });
+
+describe("审计日志表加载骨架屏", () => {
+  it("审计记录首次 pending 时渲染 TableSkeleton", async () => {
+    const pendingAudit = createTestAuditSource({ authz: [], exec: [] });
+    pendingAudit.authz = () => new Promise(() => {});
+    const { container } = await renderRoute("/governance/audit", {
+      auditSource: pendingAudit,
+    });
+    await waitFor(() => expect(container.querySelector("[data-skeleton-variant='table']")).not.toBeNull());
+    expect(container.querySelector("[data-loading-primitive='brand']")).toBeNull();
+  });
+});

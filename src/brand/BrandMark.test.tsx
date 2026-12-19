@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { BrandOrbitMark, BrandBootStage, BrandMark, BrandWordmark, OrbitalLoader, SparkSpinner } from "./index";
+import { BrandOrbitMark, BrandMark, BrandWordmark } from "./index";
 
-describe("AirCreach 品牌资产与三级加载器", () => {
+describe("AirCreach 品牌标识与字标原语", () => {
   it("实用态 BrandMark 渲染扁平负空间星芒 A（切面 A + 拱下四角星，不含外部椭圆），并带星芒微呼吸", () => {
     const { container, getByRole } = render(<BrandMark variant="wordmark" size={24} label="AirCreach" />);
     expect(getByRole("img", { name: "AirCreach" })).toBeInTheDocument();
@@ -27,16 +27,5 @@ describe("AirCreach 品牌资产与三级加载器", () => {
 
     const wordmark = render(<BrandWordmark size={20} label="AIRCREACH" />);
     expect(wordmark.getByRole("img", { name: "AIRCREACH" })).toBeInTheDocument();
-  });
-
-  it("三级品牌加载器（L1 BootStage / L2 OrbitalLoader / L3 SparkSpinner）支持 reduced 状态", () => {
-    const boot = render(<BrandBootStage caption="正在连接控制服务" reduced />);
-    expect(boot.container.querySelector("[data-brand-loader='boot']")).toHaveAttribute("data-state", "reduced");
-
-    const orbital = render(<OrbitalLoader label="同步节点" />);
-    expect(orbital.container.querySelector("[data-brand-loader='orbital']")).toHaveAttribute("data-state", "active");
-
-    const spark = render(<SparkSpinner size={14} label="处理中" />);
-    expect(spark.container.querySelector("[data-brand-loader='spark']")).not.toBeNull();
   });
 });
