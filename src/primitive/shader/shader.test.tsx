@@ -33,7 +33,7 @@ describe("原生 GLSL 流体极光着色器与安全降级", () => {
     const { container } = render(<AuroraShaderStage />);
     const stage = container.querySelector('[data-part="aurora-shader"]');
     expect(stage).not.toBeNull();
-    expect(stage?.getAttribute("data-shader-mode")).toBe("fallback");
+    expect(stage?.getAttribute("data-render-strategy")).toBe("css-silk");
     expect(stage?.getAttribute("aria-hidden")).toBe("true");
   });
 });

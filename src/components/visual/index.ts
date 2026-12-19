@@ -47,6 +47,5 @@ export { FilmGradeOverlay } from "./FilmGradeOverlay";
 export { MetricFlow, type MetricFlowProps } from "./MetricFlow";
 export {
   AuroraShaderStage,
-  type ShaderRuntimeMode,
-  type ShaderRuntimeState,
+  type AuroraShaderStageProps,
 } from "./AuroraShaderStage";

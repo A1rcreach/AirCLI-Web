@@ -164,12 +164,14 @@
     radial-gradient(46% 34% at 60% 62%, rgb(159 216 255 / 0.06), transparent 68%),
     linear-gradient(180deg, rgb(18 19 25 / 0.42) 0%, rgb(9 9 13 / 0.08) 60%, transparent 100%);
   --stage-aurora-ribbon-a:
-    radial-gradient(50% 42% at 26% 24%, rgb(255 210 227 / 0.14), transparent 68%),
-    linear-gradient(116deg, transparent 10%, rgb(255 210 227 / 0.10) 38%, rgb(194 237 255 / 0.12) 64%, transparent 92%);
+    radial-gradient(56% 44% at 22% 20%, rgb(59 40 255 / 0.28), transparent 68%),
+    radial-gradient(50% 42% at 74% 18%, rgb(159 216 255 / 0.24), transparent 68%),
+    linear-gradient(116deg, transparent 8%, rgb(106 76 255 / 0.22) 34%, rgb(255 210 227 / 0.22) 56%, rgb(194 237 255 / 0.24) 78%, transparent 94%);
   --stage-aurora-ribbon-b:
-    radial-gradient(44% 38% at 78% 44%, rgb(194 237 255 / 0.12), transparent 66%),
-    linear-gradient(132deg, transparent 16%, rgb(159 216 255 / 0.09) 48%, rgb(255 228 237 / 0.09) 74%, transparent 92%);
-  --stage-aurora-svg-opacity: 0.34;
+    radial-gradient(48% 40% at 76% 46%, rgb(194 237 255 / 0.22), transparent 66%),
+    radial-gradient(46% 38% at 32% 54%, rgb(45 88 255 / 0.20), transparent 68%),
+    linear-gradient(132deg, transparent 14%, rgb(159 216 255 / 0.18) 46%, rgb(255 210 227 / 0.20) 74%, transparent 92%);
+  --stage-aurora-svg-opacity: 0.78;
   --brand-edge-glow: rgb(194 237 255 / 0.36);
   --brand-gradient: linear-gradient(108deg in oklab, #ffd2e3 0%, var(--raw-daylight-ice) 54%, var(--raw-frost-300) 100%);
   --brand-gradient-text: linear-gradient(102deg in oklab, #f8f9fd 0%, var(--raw-dawn-rose) 48%, var(--raw-daylight-ice) 100%);
@@ -554,6 +556,14 @@
     radial-gradient(30% 28% at 30% 78%, rgb(94 234 212 / 0.40), transparent 72%),
     radial-gradient(30% 26% at 70% 18%, rgb(254 240 138 / 0.40), transparent 72%),
     linear-gradient(150deg, #d9f0ff 0%, #c9ecff 32%, #c8f3ee 64%, #d6f4ff 100%);
+  --stage-aurora-ribbon-a:
+    radial-gradient(54% 46% at 24% 22%, rgb(14 165 233 / 0.34), transparent 68%),
+    radial-gradient(48% 42% at 78% 20%, rgb(34 211 238 / 0.32), transparent 68%),
+    linear-gradient(116deg, transparent 10%, rgb(14 165 233 / 0.24) 38%, rgb(94 234 212 / 0.26) 70%, transparent 94%);
+  --stage-aurora-ribbon-b:
+    radial-gradient(46% 40% at 72% 54%, rgb(94 234 212 / 0.26), transparent 66%),
+    linear-gradient(132deg, transparent 14%, rgb(56 189 248 / 0.22) 48%, rgb(251 191 36 / 0.16) 76%, transparent 94%);
+  --stage-aurora-svg-opacity: 0.56;
   --brand-edge-glow: rgb(255 255 255 / 0.85);
   --brand-gradient: linear-gradient(108deg in oklab, #0284c7 0%, #06b6d4 52%, #2dd4bf 100%);
   --brand-gradient-text: linear-gradient(102deg in oklab, #0f172a 0%, #0369a1 56%, #0f766e 100%);
@@ -741,6 +751,14 @@
     radial-gradient(64% 54% at 18% -10%, rgb(106 76 255 / 0.28), transparent 72%),
     radial-gradient(50% 44% at 86% 6%, rgb(45 88 255 / 0.18), transparent 70%),
     radial-gradient(45% 40% at 62% 104%, rgb(201 190 255 / 0.10), transparent 74%);
+  --stage-aurora-ribbon-a:
+    radial-gradient(56% 44% at 22% 20%, rgb(106 76 255 / 0.36), transparent 68%),
+    radial-gradient(50% 42% at 76% 18%, rgb(201 190 255 / 0.24), transparent 68%),
+    linear-gradient(116deg, transparent 8%, rgb(106 76 255 / 0.26) 36%, rgb(45 88 255 / 0.24) 64%, transparent 94%);
+  --stage-aurora-ribbon-b:
+    radial-gradient(48% 40% at 74% 48%, rgb(201 190 255 / 0.24), transparent 66%),
+    linear-gradient(132deg, transparent 14%, rgb(138 114 255 / 0.22) 46%, rgb(159 216 255 / 0.18) 74%, transparent 92%);
+  --stage-aurora-svg-opacity: 0.76;
   --brand-edge-glow: rgb(201 190 255 / 0.34);
   --brand-gradient: linear-gradient(108deg in oklab, var(--brand-ribbon-start) 0%, var(--brand-ribbon-mid) 52%, var(--brand-ribbon-end) 100%);
   --brand-gradient-text: linear-gradient(102deg in oklab, #ffffff 0%, var(--raw-lavender-200) 52%, var(--raw-frost-300) 100%);
@@ -841,6 +859,14 @@
   --brand-aurora-field:
     radial-gradient(60% 48% at 16% -8%, rgb(45 88 255 / 0.20), transparent 72%),
     radial-gradient(46% 42% at 88% 10%, rgb(159 216 255 / 0.14), transparent 70%);
+  --stage-aurora-ribbon-a:
+    radial-gradient(54% 44% at 24% 22%, rgb(45 88 255 / 0.30), transparent 68%),
+    radial-gradient(48% 40% at 78% 18%, rgb(159 216 255 / 0.24), transparent 68%),
+    linear-gradient(116deg, transparent 8%, rgb(45 88 255 / 0.24) 36%, rgb(159 216 255 / 0.22) 66%, transparent 94%);
+  --stage-aurora-ribbon-b:
+    radial-gradient(46% 38% at 74% 48%, rgb(221 241 255 / 0.20), transparent 66%),
+    linear-gradient(132deg, transparent 14%, rgb(159 216 255 / 0.18) 46%, rgb(45 88 255 / 0.18) 74%, transparent 92%);
+  --stage-aurora-svg-opacity: 0.72;
   --brand-edge-glow: rgb(221 241 255 / 0.34);
   --brand-gradient: linear-gradient(108deg in oklab, var(--brand-ribbon-start) 0%, var(--brand-ribbon-mid) 56%, var(--brand-ribbon-end) 100%);
   --brand-gradient-text: linear-gradient(102deg in oklab, #ffffff 0%, var(--raw-frost-100) 56%, var(--raw-frost-300) 100%);

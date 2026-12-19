@@ -202,6 +202,13 @@ export function AppShell({
                 strokeLinecap="round"
                 filter="url(#ac-silk-blur)"
               />
+              <path
+                d="M-40 272 C 260 118, 570 408, 930 202 C 1170 66, 1345 182, 1520 106"
+                stroke="url(#ac-silk-primary)"
+                strokeWidth="6"
+                strokeOpacity="0.48"
+                strokeLinecap="round"
+              />
             </svg>
           </div>
           {isRemote ? (

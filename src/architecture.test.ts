@@ -256,6 +256,14 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
     expect(packStaticImporters.map((f) => f.rel)).toEqual([]);
   });
 
+  it("AuroraShaderStage 仅消费 src/primitive/render DI 策略，禁止直接探测环境或内联 Worker/WebGL 分支", () => {
+    const stageFile = runtime.find((f) => f.rel === "components/visual/AuroraShaderStage.tsx")?.text ?? "";
+    expect(stageFile).not.toContain("supportsOffscreenWorker");
+    expect(stageFile).not.toContain("transferControlToOffscreen");
+    expect(stageFile).not.toContain("new Worker");
+    expect(stageFile).not.toContain("AuroraWebGLRenderer");
+  });
+
   it("性能监控与降级内核内聚在 src/primitive/perf/，禁止反向依赖 src/modules/", () => {
     const perfFiles = runtime.filter((f) => f.rel.startsWith("primitive/perf/"));
     expect(perfFiles.length).toBeGreaterThanOrEqual(5);

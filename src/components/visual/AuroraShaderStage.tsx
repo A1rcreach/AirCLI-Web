@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  AuroraWebGLRenderer,
-  STATIC_HERO_FRAME_SEC,
-  type AuroraWorkerInbound,
-  type AuroraWorkerOutbound,
-} from "../../primitive/shader";
+  defaultRenderRegistry,
+  type AuroraRendererSession,
+  type AuroraRenderStrategy,
+  type RenderRegistry,
+  type RenderRuntimeState,
+  type RenderStrategyId,
+} from "../../primitive/render";
 import { isMotionReduced } from "../../primitive/reduced-motion";
 
-export type ShaderRuntimeMode = "worker" | "main" | "fallback";
-export type ShaderRuntimeState = "running" | "paused" | "static" | "fallback";
+export interface AuroraShaderStageProps {
+  /** 可选 DI 渲染策略注册表（默认使用启动期全局单例）。 */
+  readonly registry?: RenderRegistry;
+}
 
 function readDocumentTheme(): string {
   if (typeof document === "undefined") return "dark";
@@ -20,38 +24,27 @@ function readMaterialTierZero(): boolean {
   return document.documentElement.dataset.materialTier === "0";
 }
 
-function supportsOffscreenWorker(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof Worker !== "undefined" &&
-    typeof HTMLCanvasElement !== "undefined" &&
-    typeof HTMLCanvasElement.prototype.transferControlToOffscreen === "function"
-  );
-}
-
 /**
- * 原生 WebGL + GLSL 实时流体极光着色器独立舞台层（零 Three.js）：
- * - 优先使用 OffscreenCanvas + Web Worker 将着色器循环彻底移出主线程；
- * - 不支持 OffscreenCanvas 时优雅回落至主线程原生 WebGL；
- * - 无 WebGL 环境或 Tier 0 低端降级时静默零报错回落至底层 CSS/SVG 丝绸极光；
- * - 强制监听 Page Visibility API（切后台立即停帧释放 GPU）与 data-motion="reduce"（定格静态构图帧）。
+ * 极光流体背景舞台层：
+ * 仅消费 RenderRegistry 启动期绑定的唯一渲染策略（OffscreenCanvas Worker WebGL / 主线程 WebGL / CSS+SVG 丝绸等价策略），
+ * 不包含任何运行时环境探测或分支判断；在 Tier 0 或运行期致命异常时自动无缝回落至 CSS/SVG 丝绸策略。
  */
-export function AuroraShaderStage() {
+export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraShaderStageProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [mode, setMode] = useState<ShaderRuntimeMode>("fallback");
-  const [state, setState] = useState<ShaderRuntimeState>("fallback");
+  const [strategyId, setStrategyId] = useState<RenderStrategyId>(() =>
+    readMaterialTierZero() ? "css-silk" : registry.getBoundStrategy().id,
+  );
+  const [state, setState] = useState<RenderRuntimeState>("static");
 
   useEffect(() => {
     const host = hostRef.current;
-    const canvas = canvasRef.current;
-    if (!host || !canvas || readMaterialTierZero()) {
-      return;
-    }
+    const initialCanvas = canvasRef.current;
+    if (!host || !initialCanvas) return;
 
-    let worker: Worker | null = null;
-    let mainRenderer: AuroraWebGLRenderer | null = null;
     let disposed = false;
+    let activeSession: AuroraRendererSession | null = null;
+    let currentCanvas: HTMLCanvasElement = initialCanvas;
 
     const getDims = () => {
       const rect = host.getBoundingClientRect();
@@ -62,144 +55,74 @@ export function AuroraShaderStage() {
       };
     };
 
-    const computeState = (hidden: boolean, reduced: boolean): ShaderRuntimeState => {
-      if (hidden) return "paused";
-      if (reduced) return "static";
-      return "running";
-    };
-
-    const postWorker = (msg: AuroraWorkerInbound) => {
-      worker?.postMessage(msg);
-    };
-
-    const syncMainRenderer = (hidden: boolean, reduced: boolean) => {
-      if (!mainRenderer) return;
-      if (hidden) {
-        mainRenderer.pause();
-      } else if (reduced) {
-        mainRenderer.pause();
-        mainRenderer.renderFrame(STATIC_HERO_FRAME_SEC);
-      } else {
-        mainRenderer.start();
-      }
-      setState(computeState(hidden, reduced));
-    };
-
-    const startMainFallback = (replaceCanvas = false) => {
+    const mountStrategy = (strategy: AuroraRenderStrategy, replaceCanvas = false) => {
       if (disposed) return;
-      let targetCanvas = canvas;
+      activeSession?.dispose();
+      activeSession = null;
+
       if (replaceCanvas) {
         const fresh = document.createElement("canvas");
         fresh.className = "ac-shader-canvas";
-        canvas.replaceWith(fresh);
-        targetCanvas = fresh;
+        currentCanvas.replaceWith(fresh);
+        currentCanvas = fresh;
       }
-      try {
-        mainRenderer = AuroraWebGLRenderer.create(targetCanvas, readDocumentTheme());
-      } catch {
-        mainRenderer = null;
-      }
-      if (!mainRenderer) {
-        setMode("fallback");
-        setState("fallback");
-        return;
-      }
+
       const dims = getDims();
-      mainRenderer.resize(dims.width, dims.height, dims.dpr);
-      mainRenderer.renderFrame(STATIC_HERO_FRAME_SEC);
-      setMode("main");
-      syncMainRenderer(document.hidden, isMotionReduced());
+      setStrategyId(strategy.id);
+
+      activeSession = strategy.mount({
+        host,
+        canvas: currentCanvas,
+        theme: readDocumentTheme(),
+        reduced: isMotionReduced(),
+        hidden: document.hidden,
+        width: dims.width,
+        height: dims.height,
+        dpr: dims.dpr,
+        onStateChange(nextState) {
+          if (!disposed) {
+            setState(nextState);
+          }
+        },
+        onFatalFallback() {
+          if (disposed) return;
+          const next = registry.getNextFallbackStrategy(strategy.id);
+          if (next) {
+            mountStrategy(next, strategy.id === "worker-webgl");
+          }
+        },
+      });
     };
 
-    const initialTheme = readDocumentTheme();
-    const initialReduced = isMotionReduced();
-    const initialHidden = document.hidden;
+    const desiredStrategy = (): AuroraRenderStrategy =>
+      readMaterialTierZero() ? registry.getStrategy("css-silk") : registry.getBoundStrategy();
 
-    if (supportsOffscreenWorker()) {
-      try {
-        const offscreen = canvas.transferControlToOffscreen();
-        const w = new Worker(new URL("../../primitive/shader/aurora.worker.ts", import.meta.url), {
-          type: "module",
-        });
-        worker = w;
-        const dims = getDims();
-        w.onmessage = (event: MessageEvent<AuroraWorkerOutbound>) => {
-          if (disposed) return;
-          if (event.data.type === "ready") {
-            setMode("worker");
-            setState(computeState(document.hidden, isMotionReduced()));
-          } else if (event.data.type === "fallback") {
-            w.terminate();
-            worker = null;
-            startMainFallback(true);
-          }
-        };
-        w.onerror = () => {
-          if (disposed) return;
-          w.terminate();
-          worker = null;
-          startMainFallback(true);
-        };
-        const initMsg: AuroraWorkerInbound = {
-          type: "init",
-          canvas: offscreen,
-          width: dims.width,
-          height: dims.height,
-          dpr: dims.dpr,
-          theme: initialTheme,
-          reduced: initialReduced,
-          hidden: initialHidden,
-        };
-        w.postMessage(initMsg, [offscreen]);
-      } catch {
-        worker?.terminate();
-        worker = null;
-        startMainFallback();
-      }
-    } else {
-      startMainFallback();
-    }
+    mountStrategy(desiredStrategy());
 
     const onVisibility = () => {
-      const hidden = document.hidden;
-      const reduced = isMotionReduced();
-      if (worker) {
-        postWorker({ type: "visibility", hidden });
-        setState(computeState(hidden, reduced));
-      } else if (mainRenderer) {
-        syncMainRenderer(hidden, reduced);
-      }
+      activeSession?.setVisibility(document.hidden);
     };
     document.addEventListener("visibilitychange", onVisibility);
 
     const observer = new MutationObserver(() => {
-      const nextTheme = readDocumentTheme();
-      const nextReduced = isMotionReduced();
-      const hidden = document.hidden;
-      if (worker) {
-        postWorker({ type: "theme", theme: nextTheme });
-        postWorker({ type: "motion", reduced: nextReduced });
-        setState(computeState(hidden, nextReduced));
-      } else if (mainRenderer) {
-        mainRenderer.setTheme(nextTheme);
-        syncMainRenderer(hidden, nextReduced);
+      const nextDesired = desiredStrategy();
+      if (activeSession && activeSession.strategyId !== nextDesired.id) {
+        mountStrategy(nextDesired, activeSession.strategyId === "worker-webgl");
+        return;
       }
+      activeSession?.setTheme(readDocumentTheme());
+      activeSession?.setReducedMotion(isMotionReduced());
     });
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme", "data-motion"],
+      attributeFilter: ["data-theme", "data-motion", "data-material-tier"],
     });
 
     const resizeObserver =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(() => {
             const dims = getDims();
-            if (worker) {
-              postWorker({ type: "resize", width: dims.width, height: dims.height, dpr: dims.dpr });
-            } else if (mainRenderer) {
-              mainRenderer.resize(dims.width, dims.height, dims.dpr);
-              if (!mainRenderer.isRunning()) mainRenderer.renderFrame();
-            }
+            activeSession?.resize(dims.width, dims.height, dims.dpr);
           })
         : null;
     resizeObserver?.observe(host);
@@ -209,25 +132,18 @@ export function AuroraShaderStage() {
       document.removeEventListener("visibilitychange", onVisibility);
       observer.disconnect();
       resizeObserver?.disconnect();
-      if (worker) {
-        postWorker({ type: "dispose" });
-        worker.terminate();
-        worker = null;
-      }
-      if (mainRenderer) {
-        mainRenderer.dispose();
-        mainRenderer = null;
-      }
+      activeSession?.dispose();
+      activeSession = null;
     };
-  }, []);
+  }, [registry]);
 
   return (
     <div
       ref={hostRef}
       aria-hidden="true"
       data-part="aurora-shader"
-      data-shader-mode={mode}
-      data-shader-state={state}
+      data-render-strategy={strategyId}
+      data-render-state={state}
       className="ac-shader-stage"
     >
       <canvas ref={canvasRef} className="ac-shader-canvas" />

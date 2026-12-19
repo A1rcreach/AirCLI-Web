@@ -572,8 +572,8 @@
     transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .ac-shader-stage[data-shader-mode="worker"],
-  .ac-shader-stage[data-shader-mode="main"] {
+  .ac-shader-stage[data-render-strategy="worker-webgl"],
+  .ac-shader-stage[data-render-strategy="main-webgl"] {
     opacity: 1;
   }
 
