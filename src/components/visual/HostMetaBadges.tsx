@@ -105,18 +105,25 @@ export interface OsBadgeProps {
   readonly className?: string;
 }
 
-/** 操作系统发行版微徽章 */
+/** 操作系统发行版微徽章：无真实 OS 且无架构时不渲染占位，绝不臆造 Linux */
 export function OsBadge({ os, showArch = false, className }: OsBadgeProps) {
+  const hasLabel = Boolean(os.label);
+  const hasArch = Boolean(showArch && os.arch);
+  if (!hasLabel && !hasArch) return null;
+
   return (
     <span
       className={clsx(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full border border-line-subtle bg-inset/65 px-2 py-0.5 text-2xs font-medium text-fg-secondary",
+        "inline-flex max-w-full items-center gap-1 rounded-full border border-line-subtle bg-inset/65 px-2 py-0.5 text-2xs font-medium text-fg-secondary",
         className,
       )}
     >
       <OsDistroGlyph distro={os.distro} />
-      <span className="truncate">{os.label}</span>
-      {showArch && os.arch ? (
+      {hasLabel ? <span className="truncate">{os.label}</span> : null}
+      {hasLabel && hasArch ? (
+        <span aria-hidden className="text-fg-disabled">·</span>
+      ) : null}
+      {hasArch ? (
         <span className="shrink-0 font-mono text-fg-tertiary">{os.arch}</span>
       ) : null}
     </span>

@@ -117,7 +117,7 @@ export function NodeTelemetryBento({
                       </>
                     ) : (
                       <span className="text-fg-tertiary">
-                        {!online ? t("nodes.kpi.offlineSub") : t("nodes.telemetry.waiting")}
+                        {!online ? t("nodes.kpi.offlineSub") : n.labels.role === "spoke" ? t("nodes.telemetry.spokePaused") : t("nodes.telemetry.waiting")}
                       </span>
                     )}
                   </div>
@@ -208,7 +208,7 @@ export function NodeTelemetryBento({
                       <SpecRailRow
                         icon="runtimes"
                         label={t("nodes.spec.os")}
-                        value={<OsBadge os={meta.os} showArch />}
+                        value={meta.os.label || meta.os.arch ? <OsBadge os={meta.os} showArch /> : t("nodes.spec.unknown")}
                         subtext={n.labels.kernel || n.labels.ip || undefined}
                       />
                       <SpecRailRow

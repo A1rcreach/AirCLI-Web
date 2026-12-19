@@ -110,8 +110,9 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
   const short = useShortViewport();
   const { pathname } = useCurrentRoute();
   // 窄屏进入日志、资源、终端等子页时页头收成一行（名字 + 相位 + 操作带），把高度让给内容；横屏等矮视口一律收起
-  const base = "/services/" + encodeURIComponent(s.name);
-  const condensed = short || (narrow && pathname !== base && pathname !== base + "/");
+  const serviceSuffix = "/services/" + encodeURIComponent(s.name);
+  const isServiceOverview = pathname.endsWith(serviceSuffix) || pathname.endsWith(serviceSuffix + "/");
+  const condensed = short || (narrow && !isServiceOverview);
   const facts: [string, ReactNode][] = cp
     ? [
         [t("services.fact.project"), cp.project],

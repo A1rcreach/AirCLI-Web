@@ -111,7 +111,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
         {items.map((item) => {
           const { node, telemetry, online, meta } = item;
           const isJoining = !online && item.status === "joining";
-          const ctx = item.isHub ? hubContext : undefined;
+          const ctx = item.isLocal ? hubContext : undefined;
           return (
             <li
               key={item.id}

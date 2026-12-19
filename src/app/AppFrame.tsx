@@ -175,7 +175,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { data: directoryNodes = [] } = useQuery<NodeInfo[]>({
     queryKey: queryKeys.hub.nodes.directory,
     queryFn: async () => (await client.call("node.list")).nodes ?? [],
-    enabled: scope.kind === "host" && canListNodes,
+    enabled: canListNodes,
     staleTime: 30_000,
   });
   const { data: hubStatus } = useQuery({
@@ -256,9 +256,16 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   const hostDisplayName = useMemo(() => {
     if (scope.kind !== "host") return undefined;
-    if (scope.hostId === LOCAL_HOST_ID) return t("shell.host.local");
-    return directoryNodes.find((n) => n.id === scope.hostId)?.name || scope.hostId;
-  }, [directoryNodes, scope, t]);
+    const direct = directoryNodes.find((n) => n.id === scope.hostId);
+    if (direct) return direct.name || direct.id;
+    if (scope.hostId === LOCAL_HOST_ID) {
+      const localHub = directoryNodes.find(
+        (n) => n.labels?.role === "hub" || (hubStatus?.node_id && n.id === hubStatus.node_id),
+      );
+      return localHub?.name || t("shell.host.localHost");
+    }
+    return scope.hostId;
+  }, [directoryNodes, hubStatus, scope, t]);
 
   const sidebarNode =
     scope.kind === "host" ? (

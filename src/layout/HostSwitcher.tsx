@@ -81,11 +81,9 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
   const defaultGroup = t("shell.host.groupDefault");
 
   const options = useMemo<HostOption[]>(() => {
-    // 统一托管主机目录：单机模式（hub.mode === "off"）为本机 local，集群模式为 node.list
+    // 统一托管主机目录：全模式直接消费后端 node.list 唯一真相源
     const directory = resolveHostDirectory<HostDirectoryRecord & { readonly info?: NodeInfo }>({
-      // node.hub.status 与 nodes 模块共用缓存键且形状不同，切换器不另起查询：
-      // 集群模式 node.list 必含本机 Hub，故 node.list 为空即单机模式
-      hubMode: nodes.length === 0 ? "off" : "on",
+      hubMode: undefined,
       hubNodeId: undefined,
       nodes: nodes.map((n) => ({
         id: n.id,
@@ -99,17 +97,6 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
         info: n,
       })),
       localHostId: LOCAL_HOST_ID,
-      localHostName: t("shell.host.local"),
-      localRecord: (id, name) => ({
-        id,
-        name,
-        labels: {},
-        status: "online",
-        inventoryStale: false,
-        appliedGeneration: 0,
-        pendingGeneration: 0,
-        capabilities: [],
-      }),
     });
     const mapped: HostOption[] = directory.entries.map((entry) => {
       const labels = entry.record.labels;
@@ -126,16 +113,19 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
       };
     });
 
-    // 集群里 /hosts/local 是控制面本机的路由别名：当前正位于该路由时把它列为可选项
+    // 若目录尚未加载完成，或处于集群模式下访问 /hosts/local 路由别名，保证当前路由有可读条目
     if (hostId === LOCAL_HOST_ID && !mapped.some((m) => m.id === LOCAL_HOST_ID)) {
-      mapped.unshift({
-        id: LOCAL_HOST_ID,
-        name: t("shell.host.local"),
-        online: true,
-        status: "online",
-        group: defaultGroup,
-        isLocal: true,
-      });
+      const localHub = mapped.find((m) => m.isLocal);
+      if (!localHub) {
+        mapped.unshift({
+          id: LOCAL_HOST_ID,
+          name: t("shell.host.localHost"),
+          online: true,
+          status: "online",
+          group: defaultGroup,
+          isLocal: true,
+        });
+      }
     } else if (!mapped.some((m) => m.id === hostId)) {
       mapped.unshift({
         id: hostId,
@@ -156,10 +146,12 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
     return [...favs, ...rest];
   }, [favSet, options]);
 
-  const currentIndex = Math.max(0, ordered.findIndex((o) => o.id === hostId));
+  const exactIdx = ordered.findIndex((o) => o.id === hostId);
+  const aliasIdx = hostId === LOCAL_HOST_ID ? ordered.findIndex((o) => o.isLocal) : -1;
+  const currentIndex = Math.max(0, exactIdx >= 0 ? exactIdx : aliasIdx);
   const current = ordered[currentIndex] ?? {
     id: hostId,
-    name: hostId === LOCAL_HOST_ID ? t("shell.host.local") : hostId,
+    name: hostId === LOCAL_HOST_ID ? t("shell.host.localHost") : hostId,
     online: true,
     status: "online",
     group: defaultGroup,

@@ -4,11 +4,8 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
-  Boxes,
   Clock,
   Crown,
-  Gauge,
-  Globe,
   History,
   Hourglass,
   Star,
@@ -49,7 +46,6 @@ export interface HubControlContext {
 
 export interface HostCardProps {
   readonly item: HostWallItem;
-  readonly hubContext?: HubControlContext;
 }
 
 function FavoriteButton({ item }: { readonly item: HostWallItem }) {
@@ -103,13 +99,13 @@ function MetricCell({ kind, label, detail, value, percent, tone, online }: Metri
 }
 
 /**
- * v16 齐整等宽四段式主机卡（在线 Hub / 在线 Edge / 离线 / 待接入结构与高度完全一致）：
- * ① 卡头（StatusIndicator 状态指示 + 主机名 + Hub Crown 琥珀金微标 + 收藏 Star）
- * ② 身份行（OS 微标 + 地区 + 架构 + 运行时长 Clock / 离线 WifiOff / 待接入 Hourglass）
- * ③ 指标区（2×2 微型进度条：CPU / 内存 / 磁盘 / 交换区，统一 MetricIcon + 标签 + 等宽数值 + 2.5px HairlineMeter）
- * ④ 底栏（网络 ArrowDown / ArrowUp + 负载 Gauge + 快捷进入 ArrowUpRight）
+ * 齐整等高四段式主机卡（单机 / Hub / Edge / Spoke / 离线结构与高度完全一致）：
+ * ① 卡头（StatusIndicator + 真实主机名 + 地区徽章 + 仅 Hub 显示的皇冠标 + 收藏星标）
+ * ② 身份行（真实 OS 发行版图标/版本/架构 + 可选 Spoke 徽标 + 右对齐运行时长/离线态）
+ * ③ 指标区（2×2 极细进度条：CPU 含 load1 / 内存 / 磁盘 / 交换区）
+ * ④ 底栏（实时上下行速率 ↓/↑ + 累计流量 Σ + 快捷进入箭头）
  */
-export function HostCard({ item, hubContext }: HostCardProps) {
+export function HostCard({ item }: HostCardProps) {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const client = useAppClient();
@@ -136,9 +132,17 @@ export function HostCard({ item, hubContext }: HostCardProps) {
       ? t("nodes.status.joining")
       : t("shell.host.offline");
 
+  const cpuDetail =
+    online && telemetry
+      ? `load ${telemetry.load1.toFixed(2)}`
+      : undefined;
   const memDetail =
     online && telemetry
       ? `${formatBytes(telemetry.mem_used_bytes)} / ${formatBytes(telemetry.mem_total_bytes)}`
+      : undefined;
+  const diskDetail =
+    online && telemetry
+      ? `${formatBytes(telemetry.disk_used_bytes)} / ${formatBytes(telemetry.disk_total_bytes)}`
       : undefined;
   const swapPercent =
     online && telemetry && telemetry.swap_total_bytes > 0
@@ -148,6 +152,11 @@ export function HostCard({ item, hubContext }: HostCardProps) {
     swapPercent !== undefined && telemetry
       ? `${formatBytes(telemetry.swap_used_bytes)} / ${formatBytes(telemetry.swap_total_bytes)}`
       : undefined;
+  const totalTrafficBytes =
+    online && telemetry
+      ? telemetry.net_rx_total_bytes + telemetry.net_tx_total_bytes
+      : undefined;
+
   const prefetchProps = useIntentPrefetch({
     key: `host:${item.id}`,
     prefetch: () => {
@@ -167,11 +176,6 @@ export function HostCard({ item, hubContext }: HostCardProps) {
     },
   });
 
-  const diskDetail =
-    online && telemetry
-      ? `${formatBytes(telemetry.disk_used_bytes)} / ${formatBytes(telemetry.disk_total_bytes)}`
-      : undefined;
-
   return (
     <SharedSurface id={sharedId("host", item.id, "surface")}>
       <article
@@ -185,7 +189,7 @@ export function HostCard({ item, hubContext }: HostCardProps) {
       >
         {item.needsAttention && online ? <span aria-hidden className="ac-card-alert-hairline" /> : null}
 
-        {/* ① 卡头：状态点 + 主机名 + Hub 徽章 + 收藏 */}
+        {/* ① 卡头：状态点 + 真实主机名 + 地区徽章 + Hub 皇冠（仅 Hub）+ 收藏 */}
         <div className="flex items-start justify-between gap-2">
           <AppLink
             to="/hosts/$hostId"
@@ -196,6 +200,9 @@ export function HostCard({ item, hubContext }: HostCardProps) {
             <span className="truncate text-sm font-semibold tracking-tight text-fg transition-colors group-hover:text-accent-fg">
               {item.name}
             </span>
+            {meta.region ? (
+              <RegionBadge region={meta.region} locale={mapLocale} className="shrink-0" />
+            ) : null}
             {item.isHub ? (
               <span data-hub-crown="" className="ac-hub-crown inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium">
                 <Crown aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
@@ -207,11 +214,18 @@ export function HostCard({ item, hubContext }: HostCardProps) {
           <FavoriteButton item={item} />
         </div>
 
-        {/* ② 身份行：OS + 架构 + 地区 + 运行时长/离线状态 */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
+        {/* ② 身份行：真实 OS 发行版/版本/架构 + Spoke 角色徽标 + 运行时长/离线状态 */}
+        <div className="flex min-h-5.5 flex-wrap items-center justify-between gap-1.5">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <OsBadge os={meta.os} showArch />
-            {meta.region ? <RegionBadge region={meta.region} locale={mapLocale} /> : null}
+            {item.isSpoke ? (
+              <span
+                data-spoke-badge=""
+                className="inline-flex shrink-0 items-center rounded-full border border-line-subtle bg-inset/65 px-2 py-0.5 text-2xs font-medium text-fg-secondary"
+              >
+                {t("nodes.role.spoke")}
+              </span>
+            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -245,7 +259,7 @@ export function HostCard({ item, hubContext }: HostCardProps) {
           </div>
         </div>
 
-        {/* ③ 指标区：2×2 紧凑微型进度条（CPU / 内存 / 磁盘 / 交换区），仅消费真实遥测样本 */}
+        {/* ③ 指标区：2×2 紧凑微型进度条（CPU 含 load1 / 内存 / 磁盘 / 交换区），仅消费真实遥测样本 */}
         <AppLink
           to="/hosts/$hostId"
           params={{ hostId: item.id }}
@@ -254,6 +268,7 @@ export function HostCard({ item, hubContext }: HostCardProps) {
           <MetricCell
             kind="cpu"
             label={t("nodes.telemetry.cpu")}
+            detail={cpuDetail}
             value={online && item.cpuPercent !== undefined ? `${item.cpuPercent.toFixed(1)}%` : "—"}
             percent={online ? item.cpuPercent : undefined}
             tone={meterToneForMetric(item.cpuPercent, "cpu")}
@@ -277,7 +292,6 @@ export function HostCard({ item, hubContext }: HostCardProps) {
             tone={meterToneForMetric(item.diskPercent, "disk")}
             online={online}
           />
-          {/* 第 4 格：交换区（swap 已用 / 总量，真实比例）；未启用 swap 或无样本时诚实显示 — 静止态 */}
           <MetricCell
             kind="memory"
             label={t("nodes.spec.swap")}
@@ -289,7 +303,7 @@ export function HostCard({ item, hubContext }: HostCardProps) {
           />
         </AppLink>
 
-        {/* ④ 底栏：网络上下行 + 负载 / Hub 服务数 + 快捷进入箭头 */}
+        {/* ④ 底栏：实时速率 ↓/↑ + 累计流量 Σ + 快捷进入箭头 */}
         <AppLink
           to="/hosts/$hostId"
           params={{ hostId: item.id }}
@@ -307,28 +321,13 @@ export function HostCard({ item, hubContext }: HostCardProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {hubContext && online ? (
-              <span className="inline-flex items-center gap-2 text-fg-tertiary">
-                <span className="inline-flex items-center gap-1">
-                  <Boxes aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
-                  <span>
-                    {t("overview.wall.hubServices", {
-                      running: hubContext.servicesRunning,
-                      total: hubContext.servicesTotal,
-                    })}
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Globe aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
-                  <span>{t("overview.wall.hubSites", { n: hubContext.sitesTotal })}</span>
-                </span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-fg-tertiary">
-                <Gauge aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
-                <span>{online && telemetry ? telemetry.load1.toFixed(2) : "—"}</span>
-              </span>
-            )}
+            <span
+              data-host-traffic-total=""
+              className="truncate text-fg-tertiary"
+              title={totalTrafficBytes !== undefined ? formatBytes(totalTrafficBytes) : undefined}
+            >
+              {totalTrafficBytes !== undefined ? `Σ ${formatBytes(totalTrafficBytes)}` : "—"}
+            </span>
             <ArrowUpRight
               aria-hidden
               strokeWidth={1.75}

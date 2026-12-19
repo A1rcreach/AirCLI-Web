@@ -167,7 +167,16 @@ export function ShellCommands({
         subtitle: n.name && n.name !== n.id ? n.id : undefined,
         badge: `${t("command.resource.host")} · ${n.status}`,
         group: resourceGroup,
-        keywords: ["host", "machine", "主机", n.name, n.id, n.status, ...Object.values(n.labels ?? {})],
+        keywords: [
+          "host",
+          "machine",
+          "主机",
+          ...(n.id === LOCAL_HOST_ID || n.labels?.role === "hub" ? ["local", "本机"] : []),
+          n.name,
+          n.id,
+          n.status,
+          ...Object.values(n.labels ?? {}),
+        ],
         run: () =>
           scope.kind === "host"
             ? void navigatePath(switchHostPath(pathname, n.id))

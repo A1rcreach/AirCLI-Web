@@ -137,8 +137,9 @@ export function NodeDetail({ id }: { id: string }) {
             meta={
               <div className="flex flex-wrap items-center gap-1.5">
                 <NodeStatusBadge status={n.status} />
+                {n.labels.role === "spoke" ? <Badge tone="info">{t("nodes.role.spoke")}</Badge> : null}
                 {meta.region ? <RegionBadge region={meta.region} locale={mapLocale} /> : null}
-                <OsBadge os={meta.os} />
+                <OsBadge os={meta.os} showArch />
               </div>
             }
             actions={
@@ -175,7 +176,7 @@ export function NodeDetail({ id }: { id: string }) {
                 now={now}
                 windowMinutes={windowMinutes}
                 onWindowMinutesChange={setWindowMinutes}
-                onEdit={isStandaloneLocal ? undefined : () => setEditing(true)}
+                onEdit={() => setEditing(true)}
               />
 
               {/* 3. 身份凭据、库存快照、JIT 与期望/危险区 */}
@@ -325,11 +326,9 @@ export function NodeDetail({ id }: { id: string }) {
                     </Card>
                   </div>
                 ) : null}
+                <NodeEditDialog node={n} open={editing} onOpenChange={setEditing} />
                 {!isStandaloneLocal ? (
-                  <>
-                    <NodeEditDialog node={n} open={editing} onOpenChange={setEditing} />
-                    <DesiredDialog id={n.id} open={desiredOpen} onOpenChange={setDesiredOpen} offline={offline} />
-                  </>
+                  <DesiredDialog id={n.id} open={desiredOpen} onOpenChange={setDesiredOpen} offline={offline} />
                 ) : null}
               </div>
             </div>

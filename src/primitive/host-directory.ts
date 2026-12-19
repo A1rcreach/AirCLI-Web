@@ -1,18 +1,12 @@
 /**
- * 统一托管主机目录（Host Directory）：单机本机与 Hub 集群节点的唯一领域模型。
+ * 统一托管主机目录（Host Directory）：后端 node.list 是全模式（单机 / Spoke / Hub 集群）的唯一真相源。
  *
  * 后端契约：
- * - node.hub.status 的 mode === "on"（Hub 集群）：node.list 返回本机 Hub + 全部边缘节点；
- * - mode === "off"（单机）：node.list 按设计返回空数组 []，本机不登记进 nodes 表。
+ * - 单机模式（HubOff）：node.list 直接返回本机一等节点（id: "local"，labels.role: "standalone"，带真实主机名与 OS/架构/标签）；
+ * - Spoke 模式（HubOff + enrolled）：node.list 返回本机节点（id: "local"，labels.role: "spoke"）；
+ * - Hub 集群模式（HubOn）：node.list 返回本机 Hub 节点（labels.role: "hub"）+ 全部边缘节点。
  *
- * 因此「受管主机」不能等同于 node.list。本模块把两种形态归一为同一份目录：
- * - 集群：目录 = node.list，路由 id 即节点 id，本机 Hub 标记为 local；
- * - 单机：目录 = [控制面本机]，路由 id 为 LOCAL_HOST_ID（"local"），点击进入 /hosts/local。
- *
- * node.hub.status 为 admin-only：非管理员读不到 mode。由于集群模式下 node.list 必含本机 Hub，
- * 「node.list 为空且 mode 不是 on」即可判定为单机，非管理员同样成立。
- *
- * 所有展示主机列表的地方（首页主机墙、主机切换器等）只消费这里的结果。
+ * 前端不再凭空合成假本机记录，所有主机列表、切换器、大盘与命令面板统一消费本目录。
  */
 
 export type HostDirectoryKind = "standalone" | "cluster";
@@ -29,15 +23,17 @@ export interface HostDirectoryRecord {
 }
 
 export interface HostDirectoryEntry<R extends HostDirectoryRecord = HostDirectoryRecord> {
-  /** 前端路由使用的主机 id（单机本机为 localHostId） */
+  /** 前端路由使用的主机 id（单机本机为 "local"，集群为节点 id） */
   readonly id: string;
   readonly name: string;
-  /** 后端遥测样本里的 node_id（单机本机为 localHostId="local"，集群为登记节点 id） */
+  /** 后端遥测样本里的 node_id（与节点 id 一致） */
   readonly telemetryNodeId: string;
-  /** 是否为当前控制面所在的本机 */
+  /** 是否为当前控制面所在的本机（单机 local / Spoke local / 集群 Hub 本机） */
   readonly local: boolean;
-  /** 集群里的 Hub 本机 */
+  /** 仅当角色为 Hub（labels.role === "hub" 或匹配 hubNodeId）时为 true */
   readonly hub: boolean;
+  /** 当前控制面作为 Spoke 加入外部 Hub（labels.role === "spoke"） */
+  readonly spoke: boolean;
   readonly record: R;
 }
 
@@ -53,46 +49,47 @@ export interface ResolveHostDirectoryInput<R extends HostDirectoryRecord> {
   readonly hubNodeId: string | undefined;
   readonly nodes: readonly R[];
   readonly localHostId: string;
-  readonly localHostName: string;
 }
 
 export function resolveHostDirectory<R extends HostDirectoryRecord>(
-  input: ResolveHostDirectoryInput<R> & { readonly localRecord: (id: string, name: string) => R },
+  input: ResolveHostDirectoryInput<R>,
 ): HostDirectory<R> {
-  if (input.nodes.length === 0 && input.hubMode !== "on") {
-    const record = input.localRecord(input.localHostId, input.localHostName);
-    return {
-      kind: "standalone",
-      entries: [
-        {
-          id: input.localHostId,
-          name: input.localHostName,
-          telemetryNodeId: input.localHostId,
-          local: true,
-          hub: false,
-          record,
-        },
-      ],
-    };
-  }
+  const hasHub =
+    input.hubMode === "on" ||
+    input.nodes.some((n) => n.labels.role === "hub" || Boolean(input.hubNodeId && n.id === input.hubNodeId));
+  const kind: HostDirectoryKind = hasHub ? "cluster" : "standalone";
+
   return {
-    kind: "cluster",
+    kind,
     entries: input.nodes.map((node) => {
-      const hub = Boolean(input.hubNodeId && node.id === input.hubNodeId);
+      const role = node.labels.role;
+      const hub = role === "hub" || Boolean(input.hubNodeId && node.id === input.hubNodeId);
+      const spoke = role === "spoke";
+      const local = node.id === input.localHostId || hub;
       return {
         id: node.id,
         name: node.name || node.id,
         telemetryNodeId: node.id,
-        local: hub,
+        local,
         hub,
+        spoke,
         record: node,
       };
     }),
   };
 }
 
+/** 根据主机目录把 node_id 解析为可读主机名，未命中时诚实回退为原始 id */
+export function resolveHostName(
+  nodes: readonly { readonly id: string; readonly name?: string }[],
+  nodeId: string,
+): string {
+  const matched = nodes.find((n) => n.id === nodeId);
+  return matched?.name || nodeId;
+}
+
 /**
- * 目录项对应的真实遥测样本：按统一契约 node_id（单机为 "local"，集群为节点 id）精确匹配，不猜、不造假。
+ * 目录项对应的真实遥测样本：按统一契约 node_id 精确匹配，不猜、不造假。
  */
 export function telemetryForEntry<S extends { readonly node_id: string }>(
   entry: Pick<HostDirectoryEntry, "telemetryNodeId">,

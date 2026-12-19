@@ -21,7 +21,9 @@ export interface HostWallItem {
   readonly online: boolean;
   /** 仅在线主机暴露实时遥测，避免离线主机误显示过期百分比 */
   readonly telemetry?: NodeTelemetrySample;
+  readonly isLocal: boolean;
   readonly isHub: boolean;
+  readonly isSpoke: boolean;
   readonly isFavorite: boolean;
   readonly cpuPercent?: number;
   readonly memPercent?: number;
@@ -103,39 +105,18 @@ export function meterToneForMetric(
   return baseTone;
 }
 
-/** 单机本机在目录中的登记记录：控制面正在响应即视为在线，其余字段无后端登记值，保持中性零值 */
-function localHostRecord(id: string, name: string): NodeRecord {
-  return {
-    id,
-    name,
-    labels: {},
-    status: "online",
-    certFp: "",
-    joinedAt: 0,
-    lastSeen: 0,
-    appliedGeneration: 0,
-    pendingGeneration: 0,
-    inventoryAsOf: 0,
-    inventoryStale: false,
-    capabilities: [],
-  };
-}
-
-/** 统一托管主机目录：单机模式为本机，集群模式为 node.list */
+/** 统一托管主机目录：直接消费后端 node.list 唯一真相源 */
 export function resolveOverviewHostDirectory(params: {
   nodes: readonly NodeRecord[];
   hubMode?: string;
   hubNodeId?: string;
   localHostId: string;
-  localHostName: string;
 }): HostDirectory<NodeRecord & HostDirectoryRecord> {
   return resolveHostDirectory({
     hubMode: params.hubMode,
     hubNodeId: params.hubNodeId,
     nodes: params.nodes,
     localHostId: params.localHostId,
-    localHostName: params.localHostName,
-    localRecord: localHostRecord,
   });
 }
 
@@ -153,7 +134,9 @@ export function buildHostWallItems(params: {
     const status = asNodeStatus(node.status);
     const online = status === "online";
     const sample = online ? telemetryForEntry(entry, params.telemetry) : undefined;
-    const isHub = entry.hub || (params.directory.kind === "standalone" && entry.local);
+    const isLocal = entry.local;
+    const isHub = entry.hub;
+    const isSpoke = entry.spoke;
     const cpuPercent = sample ? Math.max(0, Math.min(100, sample.cpu_percent)) : undefined;
     const memPercent = sample ? pct(sample.mem_used_bytes, sample.mem_total_bytes) : undefined;
     const diskPercent = sample ? pct(sample.disk_used_bytes, sample.disk_total_bytes) : undefined;
@@ -169,7 +152,7 @@ export function buildHostWallItems(params: {
     if (status === "offline") attentionReason = "offline";
     else if (status === "revoked") attentionReason = "revoked";
     else if (status === "joining") attentionReason = "joining";
-    else if (isHub && params.hubFailedServices > 0) attentionReason = "failedService";
+    else if (isLocal && params.hubFailedServices > 0) attentionReason = "failedService";
     else if (node.inventoryStale) attentionReason = "stale";
     else if (node.pendingGeneration > node.appliedGeneration) attentionReason = "pendingSync";
 
@@ -194,7 +177,9 @@ export function buildHostWallItems(params: {
       status,
       online,
       telemetry: sample,
+      isLocal,
       isHub,
+      isSpoke,
       isFavorite: favSet.has(entry.id),
       cpuPercent,
       memPercent,
@@ -205,7 +190,7 @@ export function buildHostWallItems(params: {
       meta,
       regionFlag: meta.region?.flag ?? null,
       regionCode,
-      osLabel: meta.os.label,
+      osLabel: meta.os.label || undefined,
       address: node.labels.ip || node.labels.address || node.labels.host,
     };
   });
@@ -214,7 +199,7 @@ export function buildHostWallItems(params: {
 }
 
 function defaultStatusRank(item: HostWallItem): number {
-  if (item.online && item.isHub) return 0;
+  if (item.online && (item.isHub || item.isLocal)) return 0;
   if (item.online) return 1;
   if (item.status === "offline" || item.status === "revoked") return 2;
   return 3;

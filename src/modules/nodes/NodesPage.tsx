@@ -223,7 +223,13 @@ export function NodesPage() {
                           const meta = resolveHostMeta({
                             id: sample.node_id,
                             name: nodeInfo?.name,
+                            labels: nodeInfo?.labels,
+                            region: nodeInfo?.labels.region,
+                            country: nodeInfo?.labels.country,
+                            os: nodeInfo?.labels.os,
+                            arch: nodeInfo?.labels.arch,
                             capabilities: nodeInfo?.capabilities,
+                            role: nodeInfo?.labels.role,
                           });
                           return (
                             <SpotlightCard
@@ -311,6 +317,7 @@ export function NodesPage() {
                       <CardBody>
                         <TrafficBarChart
                           items={traffic}
+                          nodeNames={new Map(fleet.map((n) => [n.id, n.name || n.id]))}
                           labels={{ rx: t("nodes.telemetry.rx"), tx: t("nodes.telemetry.tx") }}
                         />
                       </CardBody>

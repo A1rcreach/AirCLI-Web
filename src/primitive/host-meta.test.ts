@@ -69,10 +69,23 @@ describe("host-meta: resolveOsMeta", () => {
       distro: "debian",
       label: "Debian 12",
     });
-    expect(resolveOsMeta({ os: "Alpine Linux 3.20" })).toMatchObject({ distro: "alpine" });
+    expect(resolveOsMeta({ os: "Alpine Linux 3.20.3", arch: "amd64" })).toEqual({
+      distro: "alpine",
+      label: "Alpine 3.20.3",
+      version: "3.20.3",
+      arch: "amd64",
+    });
+    expect(resolveOsMeta({ os: "Rocky Linux 9.4", arch: "amd64" })).toEqual({
+      distro: "rocky",
+      label: "Rocky Linux 9.4",
+      version: "9.4",
+      arch: "amd64",
+    });
     expect(resolveOsMeta({ os: "Arch Linux" })).toMatchObject({ distro: "arch", label: "Arch Linux" });
     expect(resolveOsMeta({ os: "macOS 15.2" })).toMatchObject({ distro: "macos" });
-    expect(resolveOsMeta({})).toEqual({ distro: "unknown", label: "Linux", arch: undefined });
+    // 未提供 OS 时诚实返回空标签，绝不臆造 Linux
+    expect(resolveOsMeta({})).toEqual({ distro: "unknown", label: "", arch: undefined });
+    expect(resolveOsMeta({ arch: "arm64" })).toEqual({ distro: "unknown", label: "", arch: "arm64" });
   });
 });
 

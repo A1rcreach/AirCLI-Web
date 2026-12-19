@@ -103,7 +103,7 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
   const hubMode = hubQuery.data?.mode;
   const hubNodeId = hubQuery.data?.nodeId;
 
-  // 统一托管主机目录：单机模式（hub.mode === "off"）为本机，集群模式为 node.list
+  // 统一托管主机目录：全模式直接消费后端 node.list 唯一真相源
   const directory = useMemo(
     () =>
       resolveOverviewHostDirectory({
@@ -111,9 +111,8 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
         hubMode,
         hubNodeId,
         localHostId: LOCAL_HOST_ID,
-        localHostName: t("shell.host.local"),
       }),
-    [hubMode, hubNodeId, rawNodes, t],
+    [hubMode, hubNodeId, rawNodes],
   );
 
   // 1 → N 平滑演进：集群仅 1 台主机且未带 ?view=all 时直达该主机单机工作区；
@@ -440,7 +439,6 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
                 <HostCard
                   key={item.id}
                   item={item}
-                  hubContext={item.isHub ? hubContext : undefined}
                 />
               ))}
             </div>

@@ -183,8 +183,8 @@ describe("首页（全局主机态势墙）", () => {
     expect(within(wall).getByText("Tokyo-Hub")).toBeInTheDocument();
     expect(within(wall).getByText("Singapore-Edge")).toBeInTheDocument();
     expect(within(wall).getByText("Frankfurt-Edge")).toBeInTheDocument();
-    expect(within(wall).getByText("1 / 2 服务")).toBeInTheDocument();
-    expect(within(wall).getByText("2 站点")).toBeInTheDocument();
+    expect(within(wall).getByText("load 0.85")).toBeInTheDocument();
+    expect(within(wall).getByText("Σ 20.0 GiB")).toBeInTheDocument();
     expect(within(wall).getByText("14d 5h")).toBeInTheDocument();
 
     // 3. 筛选芯片：高负载只保留 Singapore-Edge
@@ -359,17 +359,30 @@ describe("首页（全局主机态势墙）", () => {
     const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
     expect(await within(wall).findByText("Solo-Host")).toBeInTheDocument();
   });
-  it("单机模式（hub.mode === off 且 node.list 为空）：首页默认渲染本机卡片，不显示「尚未接入主机」，也不自动跳走", async () => {
+  it("单机模式（hub.mode === off）：直接渲染 node.list 本机一等节点，显示真实主机名、地区与 OS，绝不误标 Hub 皇冠", async () => {
+    const localNode = sampleNode({
+      id: "local",
+      name: "aircreach-tokyo-server",
+      status: "online",
+      labels: { role: "standalone", os: "Ubuntu 24.04", arch: "arm64" },
+    });
     await renderRoute("/overview", {
       accessSource: fullAccess(),
       client: makeTelemetryClient([]),
-      nodesSource: createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [] }),
+      nodesSource: createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [localNode] }),
     });
     const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
-    await waitFor(() => expect(wall.querySelector('[data-host-card="local"]')).not.toBeNull());
-    expect(within(wall).getByText("本机 (Hub)")).toBeInTheDocument();
+    const card = await waitFor(() => {
+      const el = wall.querySelector('[data-host-card="local"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(within(card).getByText("aircreach-tokyo-server")).toBeInTheDocument();
+    expect(within(card).getByText("东京")).toBeInTheDocument();
+    expect(within(card).getByText("Ubuntu 24.04")).toBeInTheDocument();
+    expect(within(card).getByText("arm64")).toBeInTheDocument();
+    expect(card.querySelector("[data-hub-crown]")).toBeNull();
     expect(screen.queryByText("尚未接入主机")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Solo-Host" })).not.toBeInTheDocument();
   });
 
   it("单机模式首页本机卡片只消费 node_id=local 的 Sentinel 遥测样本", async () => {
@@ -389,11 +402,17 @@ describe("首页（全局主机态势墙）", () => {
       disk_total_bytes: 40 * 1024 ** 3,
       net_rx_bps: 2048,
       net_tx_bps: 1024,
-      net_rx_total_bytes: 0,
-      net_tx_total_bytes: 0,
+      net_rx_total_bytes: 3 * 1024 ** 3,
+      net_tx_total_bytes: 2 * 1024 ** 3,
       uptime_sec: 3600,
     });
-    const standalone = () => createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [] });
+    const localNode = sampleNode({
+      id: "local",
+      name: "aircreach-tokyo-server",
+      status: "online",
+      labels: { role: "standalone", os: "Ubuntu 24.04", arch: "arm64" },
+    });
+    const standalone = () => createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [localNode] });
 
     const r1 = await renderRoute("/overview", {
       accessSource: fullAccess(),

@@ -63,4 +63,23 @@ describe("HostSwitcher 单机顶栏主机切换器", () => {
     expect(screen.getByText("frankfurt-core")).toBeInTheDocument();
     expect(screen.queryByText("sg-edge")).not.toBeInTheDocument();
   });
+
+  it("单机模式下直接展示 node.list 返回的真实本机名，绝不硬编码「本机 (Hub)」", async () => {
+    await renderWithProviders(<HostSwitcher hostId="local" />, {
+      route: "/hosts/local",
+      accessSource: createTestFactSource({ ops: { "node.list": verdict(true) } }),
+      client: makeHostClient([
+        {
+          id: "local",
+          name: "aircreach-tokyo-server",
+          status: "online",
+          labels: { role: "standalone", os: "Ubuntu 24.04", arch: "arm64", region: "tokyo" },
+        },
+      ]),
+    });
+
+    const trigger = await screen.findByRole("button", { name: "切换主机" });
+    await waitFor(() => expect(trigger).toHaveTextContent("aircreach-tokyo-server"));
+    expect(trigger.textContent).not.toContain("本机 (Hub)");
+  });
 });

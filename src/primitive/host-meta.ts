@@ -515,7 +515,7 @@ export function resolveOsMeta(input: {
   const rawArch = (input.arch || input.labels?.arch || input.labels?.architecture || "").trim() || undefined;
 
   if (!rawOs) {
-    return { distro: "unknown", label: "Linux", arch: rawArch };
+    return { distro: "unknown", label: "", arch: rawArch };
   }
 
   const versionMatch = rawOs.match(/(\d+(?:\.\d+){0,2}(?:\s*LTS)?)/i);

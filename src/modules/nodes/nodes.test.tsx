@@ -394,6 +394,7 @@ describe("单机与集群 /hosts/local 主机详情", () => {
     await renderRoute("/hosts/local", { nodesSource, accessSource: access() });
     expect(await screen.findByRole("heading", { name: "localhost" })).toBeTruthy();
     expect(screen.queryByText(/渲染或加载时出错/)).toBeNull();
+    expect(screen.getByRole("button", { name: "改名与标签" })).toBeTruthy();
     expect(screen.queryByText("签名期望")).toBeNull();
     expect(screen.queryByText("危险操作")).toBeNull();
   });

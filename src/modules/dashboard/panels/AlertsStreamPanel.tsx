@@ -47,8 +47,8 @@ export function AlertsStreamPanel({
               <AlertTriangle aria-hidden className="size-3" />
               {t("dashboard.alerts.findings")}
             </span>
-            <AppLink to="/hosts/$hostId/discovery" params={{ hostId: LOCAL_HOST_ID }} className="hover:text-accent-fg">
-              {t("module.discovery")}
+            <AppLink to="/hosts/$hostId/alerts" params={{ hostId: LOCAL_HOST_ID }} className="hover:text-accent-fg">
+              {t("nav.host.alerts")}
             </AppLink>
           </div>
           {!findingsAllowed ? (

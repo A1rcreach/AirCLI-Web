@@ -11,10 +11,12 @@ function fmtGiB(bytes: number): string {
 export function TrafficBarChart({
   items,
   labels,
+  nodeNames,
   height = 240,
 }: {
   items: readonly NodeTrafficMonthly[];
   labels: { rx: string; tx: string };
+  nodeNames?: ReadonlyMap<string, string>;
   height?: number;
 }) {
   const theme = useChartTheme();
@@ -36,7 +38,7 @@ export function TrafficBarChart({
       },
       xAxis: {
         type: "category",
-        data: items.map((i) => i.node_id),
+        data: items.map((i) => nodeNames?.get(i.node_id) || i.node_id),
         axisLine: { lineStyle: { color: theme.gridLine } },
         axisLabel: { color: theme.textMuted, fontSize: 11 },
       },
@@ -62,7 +64,7 @@ export function TrafficBarChart({
         },
       ],
     }),
-    [items, theme, labels.rx, labels.tx],
+    [items, nodeNames, theme, labels.rx, labels.tx],
   );
 
   return <EChartBox option={option} height={height} />;

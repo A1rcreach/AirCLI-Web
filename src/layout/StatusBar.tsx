@@ -1,9 +1,12 @@
 import { clsx } from "clsx";
+import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "../i18n/i18n-context";
 import { useAccessState } from "../access";
+import { queryKeys, useAppClient } from "../api";
 import { useEventStatus } from "../events";
 import { useNodeScope } from "../node-scope";
-import { fingerprint } from "../contract/contract";
+import { LOCAL_HOST_ID } from "../routing";
+import { fingerprint, type NodeInfo } from "../contract/contract";
 
 function PulseDot({ ok, warn }: { ok: boolean; warn?: boolean }) {
   return (
@@ -21,8 +24,19 @@ function PulseDot({ ok, warn }: { ok: boolean; warn?: boolean }) {
 export function StatusBar() {
   const { t } = useI18n();
   const { snapshot, online } = useAccessState();
+  const client = useAppClient();
   const eventStatus = useEventStatus();
   const { nodeId, label, isRemote } = useNodeScope();
+  const canListNodes = Boolean(snapshot?.ops.get("node.list")?.allow);
+  const { data: directoryNodes = [] } = useQuery<NodeInfo[]>({
+    queryKey: queryKeys.hub.nodes.directory,
+    queryFn: async () => (await client.call("node.list")).nodes ?? [],
+    enabled: canListNodes,
+    staleTime: 30_000,
+  });
+  const localHostName =
+    directoryNodes.find((n) => n.id === LOCAL_HOST_ID || n.labels?.role === "hub")?.name ||
+    t("shell.host.localHost");
 
   return (
     <footer
@@ -40,7 +54,7 @@ export function StatusBar() {
         {t("status.events")} · {eventStatus === "live" ? t("status.live") : eventStatus === "connecting" ? t("status.connecting") : t("status.reconnecting")}
       </span>
       <span className={clsx("hidden items-center gap-1.5 narrow:flex", isRemote && "text-accent-fg")}>
-        {t("status.target")}: {isRemote ? (label || nodeId) : t("shell.host.local")}
+        {t("status.target")}: {isRemote ? (label || nodeId) : localHostName}
       </span>
       {snapshot?.webReadOnly ? (
         <span className="rounded-xs bg-state-warning-soft px-1.5 text-state-warning">{t("status.readOnly")}</span>
