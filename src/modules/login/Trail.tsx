@@ -16,7 +16,7 @@ export function Trail() {
           <stop offset="0" stopColor="var(--brand-trail-color)" stopOpacity="0" />
           <stop offset="0.6" stopColor="var(--brand-trail-color)" stopOpacity="0.5" />
           <stop offset="0.92" stopColor="var(--brand-trail-color)" stopOpacity="1" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="1" />
+          <stop offset="1" stopColor="var(--login-ribbon-edge)" stopOpacity="1" />
         </linearGradient>
         <filter id={id + "f"} x="-10%" y="-50%" width="120%" height="200%">
           <feGaussianBlur stdDeviation="6" />
@@ -26,7 +26,7 @@ export function Trail() {
       <path d={d} pathLength={1} fill="none" stroke={"url(#" + id + "g)"} strokeWidth="8" strokeOpacity="0.35" filter={"url(#" + id + "f)"} strokeDasharray="1" className="animate-trail-draw" />
       <path d={d} pathLength={1} fill="none" stroke={"url(#" + id + "g)"} strokeWidth="1.5" strokeLinecap="round" strokeDasharray="1" className="animate-trail-draw" />
       {/* 飞行的亮光：一段 0.1 长的虚线 */}
-      <path d={d} pathLength={1} fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeDasharray="0.1 1" className="animate-trail-comet [animation-delay:var(--motion-duration-trail)] [animation-fill-mode:backwards]" />
+      <path d={d} pathLength={1} fill="none" stroke="var(--login-ribbon-edge)" strokeWidth="2" strokeLinecap="round" strokeDasharray="0.1 1" className="animate-trail-comet [animation-delay:var(--motion-duration-trail)] [animation-fill-mode:backwards]" />
     </svg>
   );
 }

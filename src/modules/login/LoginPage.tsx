@@ -94,7 +94,13 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
   return (
     <div className="relative h-dvh overflow-hidden bg-page text-fg">
       <LoginBackdrop />
-      <main className="relative z-10 mx-auto grid h-full w-full max-w-[1260px] grid-cols-1 items-center gap-12 overflow-y-auto px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] compact:grid-cols-[minmax(0,1fr)_432px] compact:px-14">
+      <main className="relative z-10 mx-auto grid h-full w-full max-w-[1260px] grid-cols-1 content-center items-center gap-12 overflow-y-auto px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))] narrow:px-6 compact:grid-cols-[minmax(0,1fr)_432px] compact:px-14">
+        {/* 手机端品牌门面：桌面左栏隐藏时，在卡片上方保留倾斜星轨徽标与字标 */}
+        <header className="mx-auto flex animate-rise-in flex-col items-center gap-2 compact:hidden">
+          <BrandOrbitMark size={60} label="AirCreach" />
+          <BrandWordmark size={12} className="text-fg-secondary" />
+        </header>
+
         {/* 左侧品牌极光主舞台 */}
         <section className="hidden max-w-xl animate-rise-in compact:block">
           <div className="flex items-center gap-4">
@@ -125,18 +131,18 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
             aria-hidden
             className="absolute top-1/2 -left-[4px] z-10 hidden size-2 -translate-y-1/2 rounded-full bg-accent-fg shadow-[0_0_14px_3px_var(--brand-star-glow)] animate-node-pulse compact:block"
           />
-          {/* 背后品牌极光光晕 */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -inset-12 -z-0 rounded-[56px] blur-3xl"
-            style={{ background: "radial-gradient(60% 50% at 50% 42%, var(--material-glow-color), transparent 72%)" }}
-          />
+          {/* 背后星轨弧线：轻微越出卡片，形成前后景深 */}
+          <svg aria-hidden className="login-card-orbit overflow-visible" viewBox="0 0 576 640" preserveAspectRatio="none">
+            <ellipse cx="288" cy="320" rx="280" ry="250" transform="rotate(-18 288 320)" fill="none" stroke="var(--login-orbit)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <ellipse cx="288" cy="320" rx="236" ry="214" transform="rotate(-18 288 320)" fill="none" stroke="var(--login-orbit)" strokeOpacity="0.5" strokeDasharray="2 8" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          </svg>
 
           <div
             data-surface="login-card"
-            className="material-glass material-rim material-rim-flagship relative overflow-hidden rounded-2xl border-transparent p-7 narrow:p-9"
+            className="login-card material-glass material-rim material-rim-flagship relative overflow-hidden rounded-2xl border-transparent p-6 narrow:p-9"
           >
-            <div className="mb-7 flex items-center justify-between gap-3">
+            <div aria-hidden className="horizon-glow" />
+            <div className="mb-6 flex items-center justify-between gap-3 narrow:mb-7">
               <span className="inline-flex items-center gap-2.5">
                 <BrandMark size={24} />
                 <BrandWordmark size={13} label="AirCreach" />
@@ -226,7 +232,7 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
                   <ArrowLeft aria-hidden className="size-3.5" />
                   {t("login.totp.back")}
                 </button>
-                <span aria-hidden className="mb-4 grid size-11 place-items-center rounded-lg border border-accent/30 bg-accent-soft text-accent-fg shadow-[0_0_24px_-6px_var(--color-accent-glow)]">
+                <span aria-hidden className="mb-4 grid size-11 place-items-center rounded-lg bg-accent-soft text-accent-fg">
                   <ShieldCheck className="size-5" />
                 </span>
                 <h2 className="type-headline">{t("login.totp.heading")}</h2>

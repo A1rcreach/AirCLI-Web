@@ -994,3 +994,80 @@
   --row-py: var(--space-1);
 }
 }
+
+/* ==========================================================================
+ * 登录舞台（--login-*）：极光流体背景、丝绸丝带与星轨弧线，五套主题各自赋值。
+ * 暗色 = 宇宙黑曜石蓝 + 发光 Aurora / Nebula / Indigo 丝带 + Frost / Dawn Rose 点缀；
+ * 浅色 = Pearl White 画布 + Morning Aurora / Prism Sky / Daylight Ice / Dawn Rose 棱镜柔光。
+ * ========================================================================== */
+:root,
+[data-theme="dark"] {
+  --login-canvas: #050711;
+  --login-mesh-a: rgb(59 40 255 / 0.30);
+  --login-mesh-b: rgb(45 88 255 / 0.20);
+  --login-mesh-c: rgb(159 216 255 / 0.10);
+  --login-mesh-rose: rgb(255 210 227 / 0.07);
+  --login-ribbon-a: #3b28ff;
+  --login-ribbon-b: #6a4cff;
+  --login-ribbon-c: #2d58ff;
+  --login-ribbon-edge: #9fd8ff;
+  --login-silk-opacity: 0.62;
+  --login-orbit: rgb(159 216 255 / 0.26);
+  --login-vignette: rgb(5 7 17 / 0.78);
+}
+[data-theme="light"] {
+  --login-canvas: #f8f9fd;
+  --login-mesh-a: rgb(230 227 255 / 0.90);
+  --login-mesh-b: rgb(211 230 255 / 0.85);
+  --login-mesh-c: rgb(194 237 255 / 0.80);
+  --login-mesh-rose: rgb(255 228 237 / 0.62);
+  --login-ribbon-a: #b9b0ff;
+  --login-ribbon-b: #a9c8ff;
+  --login-ribbon-c: #9fdcf7;
+  --login-ribbon-edge: #6a4cff;
+  --login-silk-opacity: 0.55;
+  --login-orbit: rgb(76 62 255 / 0.20);
+  --login-vignette: rgb(248 249 253 / 0.70);
+}
+[data-theme="glass"] {
+  --login-canvas: #d4eeff;
+  --login-mesh-a: rgb(14 165 233 / 0.42);
+  --login-mesh-b: rgb(34 211 238 / 0.36);
+  --login-mesh-c: rgb(255 255 255 / 0.55);
+  --login-mesh-rose: rgb(94 234 212 / 0.34);
+  --login-ribbon-a: #38bdf8;
+  --login-ribbon-b: #22d3ee;
+  --login-ribbon-c: #5eead4;
+  --login-ribbon-edge: #ffffff;
+  --login-silk-opacity: 0.6;
+  --login-orbit: rgb(2 132 199 / 0.28);
+  --login-vignette: rgb(212 238 255 / 0.55);
+}
+[data-theme="violet"] {
+  --login-canvas: #070512;
+  --login-mesh-a: rgb(106 76 255 / 0.32);
+  --login-mesh-b: rgb(45 88 255 / 0.18);
+  --login-mesh-c: rgb(201 190 255 / 0.10);
+  --login-mesh-rose: rgb(255 210 227 / 0.06);
+  --login-ribbon-a: #6a4cff;
+  --login-ribbon-b: #8a72ff;
+  --login-ribbon-c: #2d58ff;
+  --login-ribbon-edge: #c9beff;
+  --login-silk-opacity: 0.62;
+  --login-orbit: rgb(201 190 255 / 0.26);
+  --login-vignette: rgb(7 5 18 / 0.78);
+}
+[data-theme="slate"] {
+  --login-canvas: #05080f;
+  --login-mesh-a: rgb(45 88 255 / 0.26);
+  --login-mesh-b: rgb(59 40 255 / 0.16);
+  --login-mesh-c: rgb(159 216 255 / 0.12);
+  --login-mesh-rose: rgb(221 241 255 / 0.05);
+  --login-ribbon-a: #2d58ff;
+  --login-ribbon-b: #5076ff;
+  --login-ribbon-c: #3b28ff;
+  --login-ribbon-edge: #bee4ff;
+  --login-silk-opacity: 0.6;
+  --login-orbit: rgb(190 228 255 / 0.26);
+  --login-vignette: rgb(5 8 15 / 0.78);
+}

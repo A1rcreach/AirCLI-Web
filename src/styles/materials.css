@@ -686,3 +686,113 @@
   }
 
 }
+
+@layer materials {
+  /* ==========================================================================
+   * 登录舞台（login-stage）：渐变网格柔光 + 丝绸丝带慢漂 + 景深压暗。
+   * 颜色全部来自 --login-* 令牌；慢漂只动 transform / opacity。
+   * ========================================================================== */
+  .login-stage {
+    background-color: var(--login-canvas);
+  }
+  .login-mesh {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    will-change: transform, opacity;
+  }
+  .login-mesh-a {
+    left: -18%;
+    top: -34%;
+    width: 78%;
+    height: 86%;
+    background: radial-gradient(closest-side, var(--login-mesh-a), transparent 100%);
+    animation: login-mesh-drift-a 26s var(--motion-ease-in-out) infinite;
+  }
+  .login-mesh-b {
+    right: -22%;
+    bottom: -40%;
+    width: 82%;
+    height: 92%;
+    background: radial-gradient(closest-side, var(--login-mesh-b), transparent 100%);
+    animation: login-mesh-drift-b 30s var(--motion-ease-in-out) infinite;
+  }
+  .login-mesh-c {
+    left: 34%;
+    top: 18%;
+    width: 46%;
+    height: 60%;
+    background:
+      radial-gradient(closest-side at 40% 40%, var(--login-mesh-c), transparent 100%),
+      radial-gradient(closest-side at 72% 70%, var(--login-mesh-rose), transparent 100%);
+    animation: login-mesh-drift-a 28s var(--motion-ease-in-out) infinite reverse;
+  }
+  .login-silk {
+    transform-box: fill-box;
+    transform-origin: center;
+    will-change: transform, opacity;
+  }
+  .login-silk-main { animation: login-silk-drift 24s var(--motion-ease-in-out) infinite; }
+  .login-silk-far { animation: login-silk-drift 30s var(--motion-ease-in-out) infinite reverse; }
+  .login-silk-low { animation: login-silk-drift 27s var(--motion-ease-in-out) infinite; }
+  .login-vignette {
+    background: radial-gradient(120% 96% at 50% 46%, transparent 48%, var(--login-vignette) 100%);
+  }
+
+  /* 旗舰登录卡片：地平线微光贴在卡片内底；光棱角标轻微越出卡片边界，拉开前后层次 */
+  .login-card > .horizon-glow {
+    border-radius: inherit;
+    z-index: 0;
+  }
+  .login-card > :not(.horizon-glow) {
+    position: relative;
+    z-index: 1;
+  }
+  .login-card-orbit {
+    position: absolute;
+    inset: -56px -72px;
+    width: calc(100% + 144px);
+    height: calc(100% + 112px);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* 呼吸感交互：输入框聚焦时柔光轻微扩散，主按钮悬停微抬、按压回落（仅 transform / box-shadow 过渡） */
+  [data-surface="login-card"] :focus-within {
+    transition-duration: var(--motion-duration-normal);
+  }
+  [data-surface="login-card"] [data-part="button"][data-light="primary"] {
+    transition: transform var(--motion-duration-normal) var(--motion-ease-out), box-shadow var(--motion-duration-normal) var(--motion-ease-out), background-color var(--motion-duration-fast) ease-out;
+  }
+  [data-surface="login-card"] [data-part="button"][data-light="primary"]:hover {
+    transform: translateY(-1px);
+  }
+  [data-surface="login-card"] [data-part="button"][data-light="primary"]:active {
+    transform: translateY(0) scale(0.988);
+  }
+}
+
+@keyframes login-mesh-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
+  50% { transform: translate3d(3%, 2%, 0) scale(1.06); opacity: 1; }
+}
+@keyframes login-mesh-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.02); opacity: 0.8; }
+  50% { transform: translate3d(-3%, -2%, 0) scale(1); opacity: 1; }
+}
+@keyframes login-silk-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) skewY(0deg); }
+  50% { transform: translate3d(-1.5%, 1.8%, 0) skewY(-0.8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-mesh, .login-silk, .animate-trail-comet { animation: none !important; }
+}
+@layer materials {
+  :root[data-motion="reduce"] .login-mesh,
+  :root[data-motion="reduce"] .login-silk,
+  :root[data-motion="reduce"] .animate-trail-comet {
+    animation: none !important;
+    will-change: auto;
+  }
+}

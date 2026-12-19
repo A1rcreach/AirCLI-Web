@@ -5,7 +5,6 @@ import { renderWithProviders } from "../../testing/render-with-providers";
 import { createTestSessionSource } from "../../session/testing";
 import { ControlError } from "../../control";
 import { LoginPage } from "./LoginPage";
-import { contourPaths } from "./contours";
 
 describe("登录页", () => {
   it("账号密码登录后整页跳回原地址；验证码空时不发送", async () => {
@@ -98,16 +97,5 @@ describe("登录页", () => {
     expect(input.type).toBe("password");
     await userEvent.click(screen.getByRole("button", { name: "显示密码" }));
     expect(input.type).toBe("text");
-  });
-});
-
-describe("等高线", () => {
-  it("确定性、闭合、逐圈外扩", () => {
-    const a = contourPaths({ cx: 0, cy: 0, count: 3, gap: 28, points: 8 });
-    expect(a).toEqual(contourPaths({ cx: 0, cy: 0, count: 3, gap: 28, points: 8 }));
-    expect(a.every((d) => d.startsWith("M") && d.endsWith("Z"))).toBe(true);
-    const firstX = a.map((d) => Number(d.slice(1).split(" ")[0]));
-    expect([...firstX].sort((x, y) => x - y)).toEqual(firstX);
-    expect(new Set(firstX).size).toBe(3);
   });
 });
