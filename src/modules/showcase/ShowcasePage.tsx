@@ -4,6 +4,7 @@ import { Save, Trash2, Plus, ShieldAlert, Server, Search } from "lucide-react";
 import { BrandMark } from "../../brand/BrandMark";
 import { useI18n } from "../../i18n/i18n-context";
 import { useTheme } from "../../theme/theme-context";
+import { extractOriginFromEvent } from "../../primitive/theme";
 import { THEMES } from "../../theme/theme";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
@@ -82,7 +83,7 @@ export function ShowcasePage() {
               type="button"
               role="radio"
               aria-checked={theme === name}
-              onClick={() => setTheme(name)}
+              onClick={(e) => setTheme(name, { origin: extractOriginFromEvent(e) })}
               className="h-7 rounded-sm px-3 text-xs text-fg-tertiary transition-colors duration-fast aria-checked:bg-raised aria-checked:text-fg aria-checked:shadow-highlight"
             >
               {t(`shell.theme.${name}`)}

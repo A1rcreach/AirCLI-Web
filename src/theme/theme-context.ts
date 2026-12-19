@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { RenderCapability } from "../primitive/render";
+import type { ThemeTransitionOrigin } from "../primitive/theme";
 import type {
   MaterialTier,
   StageRenderer,
@@ -12,6 +13,11 @@ import type {
 
 export type ThemeSetting = ThemeName | "system";
 
+export interface ThemeSwitchOptions {
+  /** 可选触发点视口坐标（按钮点击/焦点位置），缺省采用对角线极光丝绸揭幕。 */
+  readonly origin?: ThemeTransitionOrigin | null;
+}
+
 export interface ThemeState {
   theme: ThemeName;
   /** 用户当前选中的原始主题项（包含 "system"） */
@@ -23,8 +29,8 @@ export interface ThemeState {
   /** 外部性能守卫设置的材质档位上限（null 表示不施加额外限制）。 */
   materialTierCeiling: MaterialTier | null;
   runtime: ThemeRuntimeBundle | null;
-  setTheme: (theme: ThemeName) => void;
-  setThemeSetting: (setting: ThemeSetting) => void;
+  setTheme: (theme: ThemeName, options?: ThemeSwitchOptions) => void;
+  setThemeSetting: (setting: ThemeSetting, options?: ThemeSwitchOptions) => void;
   /** 供性能自适应降级引擎一键平滑收紧或释放材质档位上限。 */
   setMaterialTierCeiling: (tier: MaterialTier | null) => void;
 }

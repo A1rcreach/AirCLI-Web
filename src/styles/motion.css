@@ -609,4 +609,61 @@
     animation: none !important;
     will-change: auto;
   }
+
+  /* ── 主题切换极光丝绸揭幕（src/primitive/theme/ThemeTransitionOrchestrator） ──
+   * 纯 GPU 合成（clip-path / transform / opacity），零布局跳动、零硬编码色值，
+   * 与 BrandLoader 共享同一套 --brand-* 极光丝绸令牌与 --motion-ease-out 缓动语言。 */
+  :root[data-theme-transition="view-transition"]::view-transition-old(root),
+  :root[data-theme-transition="view-transition"]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  :root[data-theme-transition="view-transition"]::view-transition-old(root) {
+    z-index: 1;
+  }
+  :root[data-theme-transition="view-transition"]::view-transition-new(root) {
+    z-index: 2;
+  }
+
+  .ac-theme-silk-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    overflow: hidden;
+    contain: strict;
+  }
+
+  .ac-theme-silk-veil {
+    position: absolute;
+    inset: 0;
+    background: var(--ac-theme-from-bg, var(--color-bg-page));
+    will-change: clip-path, opacity;
+  }
+
+  .ac-theme-silk-ribbon {
+    position: absolute;
+    inset: -30%;
+    background: linear-gradient(
+      var(--ac-theme-angle, 135deg),
+      transparent 28%,
+      color-mix(in oklab, var(--brand-ribbon-start) 44%, transparent) 44%,
+      color-mix(in oklab, var(--brand-ribbon-mid) 58%, transparent) 50%,
+      color-mix(in oklab, var(--brand-highlight) 52%, transparent) 53%,
+      color-mix(in oklab, var(--brand-ribbon-end) 40%, transparent) 58%,
+      transparent 72%
+    );
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ac-theme-silk-layer {
+      display: none;
+    }
+  }
+  :root[data-motion="reduce"] .ac-theme-silk-layer,
+  :root[data-perf-degraded="true"] .ac-theme-silk-layer {
+    display: none;
+  }
 }

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
 import { patchAppearancePrefs, useAppearancePrefs, type AppearanceThemeChoice } from "./appearance-prefs";
 import {
@@ -15,9 +16,13 @@ import {
   type ThemeName,
   type ThemePlugin,
 } from "./theme";
-import { useThemeRuntime } from "./runtime-loader";
+import { preloadThemeRuntime, useThemeRuntime } from "./runtime-loader";
 import { getRenderCapability, type RenderCapability } from "../primitive/render";
-import { ThemeContext, type ThemeSetting } from "./theme-context";
+import {
+  defaultThemeTransitionOrchestrator,
+  type ThemeTransitionOrchestrator,
+} from "../primitive/theme";
+import { ThemeContext, type ThemeSetting, type ThemeSwitchOptions } from "./theme-context";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -45,12 +50,14 @@ export interface ThemeProviderProps {
   initialMaterialTierCeiling?: MaterialTier | null;
   /** 可选注入不可变渲染能力对象（缺省读取启动期缓存单例）。 */
   renderCapability?: RenderCapability;
+  /** 可选注入主题切换编排器（缺省使用全局单例）。 */
+  transitionOrchestrator?: ThemeTransitionOrchestrator;
 }
 
 /**
  * 主题状态来自配置项 ui.theme（服务端同步、本地缓存由设置模块负责）：取值 system / light / dark / glass / violet / slate，
  * system 跟随系统的深浅色偏好；同时监听 prefers-reduced-transparency 与 prefers-reduced-motion 驱动材质降级档位，
- * 并预留 setMaterialTierCeiling 供性能守卫在掉帧时一键平滑降级。
+ * 并通过 ThemeTransitionOrchestrator 编排零 FOUC、零布局跳动的分层极光丝绸主题切换。
  */
 export function ThemeProvider({
   children,
@@ -58,6 +65,7 @@ export function ThemeProvider({
   resolvePlugin = getThemePlugin,
   initialMaterialTierCeiling = null,
   renderCapability: providedCapability,
+  transitionOrchestrator = defaultThemeTransitionOrchestrator,
 }: ThemeProviderProps) {
   const settingsState = useSettingsState();
   const rawSetting = String(useSettingValue("ui.theme", DEFAULT_THEME));
@@ -108,30 +116,99 @@ export function ThemeProvider({
     });
   }, [theme, reducedTransparency, effectiveMaxTier]);
 
+  const orchestratorRef = useRef(transitionOrchestrator);
+  orchestratorRef.current = transitionOrchestrator;
+  useEffect(() => {
+    return () => {
+      orchestratorRef.current.cancelActive();
+    };
+  }, []);
+
   const themeSetting: ThemeSetting = forced ?? (setting === "system" ? "system" : theme);
 
-  const value = useMemo(
-    () => {
-      const setThemeSetting = (next: ThemeSetting) => {
+  const value = useMemo(() => {
+    const commitSetting = (next: ThemeSetting, targetTheme: ThemeName) => {
+      const targetPlugin = resolvePlugin(targetTheme);
+      const targetCap = Math.min(
+        targetPlugin.manifest.materialTierCap,
+        renderCapability.maxMaterialTier,
+        materialTierCeiling ?? 2,
+      ) as MaterialTier;
+
+      const persistAndApply = () => {
+        if (next === "system" || next === "dark" || next === "light" || next === "glass") {
+          patchAppearancePrefs({ theme: next as AppearanceThemeChoice });
+        }
+        applyTheme(targetTheme, document.documentElement, {
+          reducedTransparency,
+          maxTier: targetCap,
+        });
+        void setSetting("ui.theme", next).catch(() => undefined);
+      };
+
+      try {
+        flushSync(persistAndApply);
+      } catch {
+        persistAndApply();
+      }
+    };
+
+    const setThemeSetting = (next: ThemeSetting, options?: ThemeSwitchOptions) => {
+      const targetTheme = themeFromSetting(next, dark);
+      if (targetTheme === theme) {
         if (next === "system" || next === "dark" || next === "light" || next === "glass") {
           patchAppearancePrefs({ theme: next as AppearanceThemeChoice });
         }
         void setSetting("ui.theme", next).catch(() => undefined);
-      };
-      return {
-        theme,
-        themeSetting,
-        manifest,
-        materialTier,
-        renderCapability,
-        materialTierCeiling,
-        runtime,
-        setTheme: (next: ThemeName) => setThemeSetting(next),
-        setThemeSetting,
-        setMaterialTierCeiling,
-      };
-    },
-    [theme, themeSetting, manifest, materialTier, renderCapability, materialTierCeiling, runtime, setSetting],
-  );
+        return;
+      }
+
+      const targetPlugin = resolvePlugin(targetTheme);
+      void orchestratorRef.current.transition(
+        {
+          fromTheme: theme,
+          toTheme: targetTheme,
+          origin: options?.origin,
+          prepare: targetPlugin.loadRuntime
+            ? async () => {
+                await preloadThemeRuntime(targetPlugin);
+              }
+            : undefined,
+          commit: () => commitSetting(next, targetTheme),
+        },
+        {
+          reducedMotion: reducedMotion || document.documentElement.dataset.motion === "reduce",
+          capability: renderCapability,
+          materialTierCeiling,
+        },
+      );
+    };
+
+    return {
+      theme,
+      themeSetting,
+      manifest,
+      materialTier,
+      renderCapability,
+      materialTierCeiling,
+      runtime,
+      setTheme: (next: ThemeName, options?: ThemeSwitchOptions) => setThemeSetting(next, options),
+      setThemeSetting,
+      setMaterialTierCeiling,
+    };
+  }, [
+    theme,
+    themeSetting,
+    manifest,
+    materialTier,
+    renderCapability,
+    materialTierCeiling,
+    runtime,
+    setSetting,
+    resolvePlugin,
+    dark,
+    reducedTransparency,
+    reducedMotion,
+  ]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

@@ -21,6 +21,7 @@ import { clsx } from "clsx";
 import { useI18n } from "../i18n/i18n-context";
 import { LOCALES, type Locale } from "../i18n/locale";
 import { useTheme } from "../theme/theme-context";
+import { extractOriginFromEvent } from "../primitive/theme";
 import { useSoundscape } from "../primitive/soundscape";
 import {
   APPEARANCE_THEMES,
@@ -178,7 +179,7 @@ export function AppearancePopover() {
                           role="radio"
                           aria-checked={selected}
                           data-sound="switch"
-                          onClick={() => setThemeSetting(choice)}
+                          onClick={(e) => setThemeSetting(choice, { origin: extractOriginFromEvent(e) })}
                           className={clsx(
                             "group relative flex flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-[border-color,background-color,box-shadow] duration-fast outline-none focus-visible:ring-2 focus-visible:ring-accent",
                             selected

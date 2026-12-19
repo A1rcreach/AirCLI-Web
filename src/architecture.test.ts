@@ -273,6 +273,20 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
     expect(hudFile).not.toContain("setAutoDowngrade");
   });
 
+  it("主题切换编排原语内聚在 src/primitive/theme/，禁止反向依赖业务/布局/设置/主题层且零硬编码色值", () => {
+    const primitiveThemeFiles = runtime.filter((f) => f.rel.startsWith("primitive/theme/"));
+    expect(primitiveThemeFiles.length).toBeGreaterThanOrEqual(4);
+    const badImports = primitiveThemeFiles.filter((f) =>
+      importedModules(f.text).some((imp) => /(?:^|\/)(modules|layout|settings|theme)\//.test(imp)),
+    );
+    expect(badImports.map((f) => f.rel)).toEqual([]);
+
+    const hardcodedColors = primitiveThemeFiles.filter((f) =>
+      /#[0-9a-fA-F]{3,8}\b|\brgba?\(\s*\d/.test(f.text.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "")),
+    );
+    expect(hardcodedColors.map((f) => f.rel)).toEqual([]);
+  });
+
   it("性能监控与降级内核内聚在 src/primitive/perf/，禁止反向依赖 src/modules/", () => {
     const perfFiles = runtime.filter((f) => f.rel.startsWith("primitive/perf/"));
     expect(perfFiles.length).toBeGreaterThanOrEqual(5);

@@ -3,6 +3,8 @@ import { clsx } from "clsx";
 import { Lock, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
 import { getThemeManifest, isThemeName, THEMES } from "../theme/theme";
+import { useOptionalTheme, type ThemeSetting } from "../theme/theme-context";
+import { extractOriginFromEvent } from "../primitive/theme";
 
 import { ListSkeleton } from "../primitive/loading";
 import { AppLink } from "../routing";
@@ -238,6 +240,7 @@ function ThemeSwatchPicker({
   onChange: (value: SettingValue) => void;
 }) {
   const { t, locale } = useI18n();
+  const themeCtx = useOptionalTheme();
   const rawValues = desc.values ?? [];
   const values = [
     ...THEME_ORDER.filter((v) => rawValues.includes(v)),
@@ -270,7 +273,14 @@ function ThemeSwatchPicker({
             aria-checked={selected}
             aria-disabled={disabled || undefined}
             data-state={selected ? "active" : "idle"}
-            onClick={() => !disabled && onChange(v)}
+            onClick={(e) => {
+              if (disabled) return;
+              if (themeCtx && (v === "system" || isThemeName(v))) {
+                themeCtx.setThemeSetting(v as ThemeSetting, { origin: extractOriginFromEvent(e) });
+                return;
+              }
+              onChange(v);
+            }}
             className={clsx(
               "group flex flex-col gap-2 rounded-lg border p-2 text-left transition-[border-color,box-shadow,transform] duration-fast",
               selected

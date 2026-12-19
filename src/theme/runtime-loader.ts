@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ThemePlugin, ThemeRuntimeBundle } from "./types";
 
 interface LoadedRuntime {
@@ -6,29 +6,72 @@ interface LoadedRuntime {
   readonly bundle: ThemeRuntimeBundle;
 }
 
+const preloadedBundles = new WeakMap<ThemePlugin, ThemeRuntimeBundle>();
+const inflightLoads = new WeakMap<ThemePlugin, Promise<ThemeRuntimeBundle | null>>();
+
+/** 读取已预加载缓存的主题运行时包（未预加载或纯 Token 主题返回 null）。 */
+export function getPreloadedThemeRuntime(plugin: ThemePlugin): ThemeRuntimeBundle | null {
+  return preloadedBundles.get(plugin) ?? null;
+}
+
+/**
+ * 预加载主题懒加载运行时包（如 glass 折射皮肤与 glass-pack.css）：
+ * 供 ThemeTransitionOrchestrator 在截图与切换前作为就绪门控调用，彻底消除懒包切换时的 FOUC。
+ * 同一插件在途请求自动合并去重；加载失败静默回落为 null，不阻塞主题切换。
+ */
+export async function preloadThemeRuntime(plugin: ThemePlugin): Promise<ThemeRuntimeBundle | null> {
+  const loader = plugin.loadRuntime;
+  if (!loader) return null;
+
+  const cached = preloadedBundles.get(plugin);
+  if (cached) return cached;
+
+  const inflight = inflightLoads.get(plugin);
+  if (inflight) return inflight;
+
+  const promise = loader()
+    .then((bundle) => {
+      preloadedBundles.set(plugin, bundle);
+      return bundle;
+    })
+    .catch(() => null)
+    .finally(() => {
+      if (inflightLoads.get(plugin) === promise) {
+        inflightLoads.delete(plugin);
+      }
+    });
+
+  inflightLoads.set(plugin, promise);
+  return promise;
+}
+
 /**
  * 复杂主题运行时按需加载器：
  * - 纯 Token 主题（未声明 loadRuntime）零异步开销，立即可用；
+ * - 若已由 ThemeTransitionOrchestrator 预先加载（preloadedBundles 命中），首帧同步返回运行时包，零 FOUC、零 Tier 跳变；
  * - 切换主题时，旧主题在首次渲染即退出生效并执行 onMount 清理函数，新主题加载期间无缝回退默认渲染器；
  * - 内置递增序号与取消标记，快速连续切换主题时自动丢弃过期 Promise，杜绝竞态污染。
  */
 export function useThemeRuntime(plugin: ThemePlugin): ThemeRuntimeBundle | null {
-  const [loaded, setLoaded] = useState<LoadedRuntime | null>(null);
+  const preloaded = preloadedBundles.get(plugin) ?? null;
+  const [loaded, setLoaded] = useState<LoadedRuntime | null>(() =>
+    preloaded ? { plugin, bundle: preloaded } : null,
+  );
   const seqRef = useRef(0);
 
+  // 未预加载的懒包插件（如首次直达 glass 主题）：异步加载并防竞态丢弃过期 Promise
   useEffect(() => {
+    if (preloaded) return;
     const loader = plugin.loadRuntime;
     if (!loader) return;
 
     let cancelled = false;
-    let cleanup: (() => void) | undefined;
     const seq = ++seqRef.current;
 
     void loader().then(
       (bundle) => {
         if (cancelled || seqRef.current !== seq) return;
-        const maybeCleanup = bundle.onMount?.();
-        if (typeof maybeCleanup === "function") cleanup = maybeCleanup;
+        preloadedBundles.set(plugin, bundle);
         setLoaded({ plugin, bundle });
       },
       () => {
@@ -38,10 +81,19 @@ export function useThemeRuntime(plugin: ThemePlugin): ThemeRuntimeBundle | null 
 
     return () => {
       cancelled = true;
-      cleanup?.();
-      cleanup = undefined;
     };
-  }, [plugin]);
+  }, [plugin, preloaded]);
 
-  return loaded && loaded.plugin === plugin ? loaded.bundle : null;
+  const activeBundle = preloaded ?? (loaded && loaded.plugin === plugin ? loaded.bundle : null);
+
+  // 单一真相源管理 onMount 与卸载清理，保证每个生效的运行时包精确执行一次挂载与一次清理
+  useLayoutEffect(() => {
+    if (!activeBundle) return;
+    const maybeCleanup = activeBundle.onMount?.();
+    return () => {
+      if (typeof maybeCleanup === "function") maybeCleanup();
+    };
+  }, [plugin, activeBundle]);
+
+  return activeBundle;
 }
