@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, ArrowUpRight, ChevronDown, ShieldAlert, ServerOff, Boxes } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
+import { StatusIndicator } from "../../primitive/status";
 import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../routing";
 
 export interface AttentionAction {
@@ -32,10 +33,7 @@ export function AttentionStrip({ items }: { items: readonly AttentionAction[] })
     <section
       aria-label={t("overview.attention.title")}
       data-overview-attention=""
-      className={clsx(
-        "overflow-hidden rounded-(--card-radius) border bg-(--card-bg) bg-(image:--card-sheen) shadow-(--card-shadow) backdrop-blur-(--surface-blur)",
-        dangerCount > 0 ? "border-state-danger/35" : "border-state-warning/40",
-      )}
+      className="material-rim overflow-hidden rounded-(--card-radius) border border-transparent bg-(--card-bg) bg-(image:--card-sheen) shadow-(--card-shadow) backdrop-blur-(--surface-blur)"
     >
       <button
         type="button"
@@ -44,10 +42,7 @@ export function AttentionStrip({ items }: { items: readonly AttentionAction[] })
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-fast hover:bg-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <AlertTriangle
-            aria-hidden
-            className={clsx("size-4 shrink-0", dangerCount > 0 ? "text-state-danger" : "text-state-warning")}
-          />
+          <StatusIndicator state={dangerCount > 0 ? "critical" : "warning"} size="card" />
           <span className="text-sm font-medium text-fg">{t("overview.attention.title")}</span>
           <span
             className={clsx(

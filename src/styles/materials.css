@@ -701,7 +701,22 @@
     transition: font-variation-settings 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* ─── 1px 光学渐变描边与分层海拔材质系统 ─── */
+  /* ─── 1px 光学渐变描边与分层海拔材质系统（统一 mask-composite 单一原语收口） ─── */
+  .ac-map-stage::before,
+  .ac-host-card::before,
+  .ac-elevated-strip::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
   /* L1：轻氛围星图容腔（退居前景卡片之下） */
   .ac-map-stage {
     position: relative;
@@ -713,16 +728,7 @@
   }
 
   .ac-map-stage::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
     background: var(--border-gradient-subtle);
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
   }
 
   /* L2：齐整主机卡片（1px 光学渐变描边 + L2 多层海拔阴影 + 悬停抬升） */
@@ -740,16 +746,7 @@
   }
 
   .ac-host-card::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
     background: var(--border-gradient-card);
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
     transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
   }
 
@@ -790,16 +787,7 @@
   }
 
   .ac-elevated-strip::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
     background: var(--border-gradient-elevated);
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
   }
 
   [data-material-tier="0"] .ac-map-stage,
