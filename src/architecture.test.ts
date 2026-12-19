@@ -265,9 +265,9 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
     expect(stageFile).not.toContain("AuroraWebGLRenderer");
   });
 
-  it("PerfHud 是纯观测者：不引用 governor 或 render 写入接口，不反向触发降档", () => {
+  it("PerfHud 是纯观测者：不引用 quality 治理或 render 写入接口，不反向触发降档", () => {
     const hudFile = runtime.find((f) => f.rel === "primitive/perf/PerfHud.tsx")?.text ?? "";
-    expect(hudFile).not.toContain("./governor");
+    expect(hudFile).not.toContain("./quality");
     expect(hudFile).not.toContain("restoreAutoTier");
     expect(hudFile).not.toContain("setManualTierOverride");
     expect(hudFile).not.toContain("setAutoDowngrade");

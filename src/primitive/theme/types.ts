@@ -23,7 +23,7 @@ export interface ThemeTransitionGeometry {
 /** 策略决策输入：聚合渲染能力上限、性能降级态、减弱动效与 View Transitions 支持度。 */
 export interface ThemeTransitionPolicyInput {
   readonly reducedMotion?: boolean;
-  readonly perfDegraded?: boolean;
+  readonly auroraSuspended?: boolean;
   readonly capability?: Pick<RenderCapability, "maxMaterialTier">;
   readonly materialTierCeiling?: RenderMaterialTier | null;
   readonly supportsViewTransition?: boolean;

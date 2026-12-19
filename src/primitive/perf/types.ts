@@ -1,5 +1,6 @@
 import type { MaterialTier, SurfaceMode, ThemeName } from "../../theme/types";
 import type { RenderStrategyId } from "../render";
+import type { RenderQualityLevel } from "./quality";
 
 export interface PerfPrefs {
   /** 是否显示实时悬浮性能 HUD（默认关闭，关闭时零采样开销） */
@@ -67,6 +68,10 @@ export interface MaterialPerfState {
   /** 能力探测原因摘要 */
   capabilityReason: string;
   ceiling: MaterialTier | null;
+  /** Layer 2 滞回质量调节器当前档位 */
+  qualityLevel: RenderQualityLevel;
+  /** Layer 3 硬下限挂起：极光着色器已卸载并回落 CSS 兜底层 */
+  shaderSuspended: boolean;
   degraded: boolean;
   degradeReason: string | null;
 }

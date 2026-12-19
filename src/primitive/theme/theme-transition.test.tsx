@@ -57,7 +57,7 @@ afterEach(() => {
   const root = document.documentElement;
   delete root.dataset.theme;
   delete root.dataset.motion;
-  delete root.dataset.perfDegraded;
+  delete root.dataset.auroraSuspended;
   delete root.dataset.themeTransition;
   root.style.cssText = "";
   for (const el of document.querySelectorAll("[data-theme-transition-layer]")) {
@@ -71,7 +71,7 @@ describe("ThemeTransitionOrchestrator 策略决策与几何预计算", () => {
     expect(
       resolveThemeTransitionChannel({
         reducedMotion: true,
-        perfDegraded: false,
+        auroraSuspended: false,
         capability: { maxMaterialTier: 2 },
         supportsViewTransition: true,
       }),
@@ -80,7 +80,7 @@ describe("ThemeTransitionOrchestrator 策略决策与几何预计算", () => {
     expect(
       resolveThemeTransitionChannel({
         reducedMotion: false,
-        perfDegraded: true,
+        auroraSuspended: true,
         capability: { maxMaterialTier: 2 },
         supportsViewTransition: true,
       }),
@@ -89,7 +89,7 @@ describe("ThemeTransitionOrchestrator 策略决策与几何预计算", () => {
     expect(
       resolveThemeTransitionChannel({
         reducedMotion: false,
-        perfDegraded: false,
+        auroraSuspended: false,
         capability: { maxMaterialTier: 0 },
         supportsViewTransition: true,
       }),
@@ -98,7 +98,7 @@ describe("ThemeTransitionOrchestrator 策略决策与几何预计算", () => {
     expect(
       resolveThemeTransitionChannel({
         reducedMotion: false,
-        perfDegraded: false,
+        auroraSuspended: false,
         capability: { maxMaterialTier: 2 },
         materialTierCeiling: 0,
         supportsViewTransition: true,
@@ -108,7 +108,7 @@ describe("ThemeTransitionOrchestrator 策略决策与几何预计算", () => {
     expect(
       resolveThemeTransitionChannel({
         reducedMotion: false,
-        perfDegraded: false,
+        auroraSuspended: false,
         capability: { maxMaterialTier: 2 },
         supportsViewTransition: true,
       }),
@@ -117,7 +117,7 @@ describe("ThemeTransitionOrchestrator 策略决策与几何预计算", () => {
     expect(
       resolveThemeTransitionChannel({
         reducedMotion: false,
-        perfDegraded: false,
+        auroraSuspended: false,
         capability: { maxMaterialTier: 1 },
         supportsViewTransition: false,
       }),
@@ -225,7 +225,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
           document.documentElement.dataset.theme = "light";
         },
       },
-      { reducedMotion: false, perfDegraded: false, capability: { maxMaterialTier: 2 } },
+      { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
     );
 
     // prepare 尚未就绪前绝不能提前触发 startViewTransition 或修改主题
@@ -277,7 +277,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
       },
       {
         reducedMotion: false,
-        perfDegraded: false,
+        auroraSuspended: false,
         capability: { maxMaterialTier: 1 },
         supportsViewTransition: false,
       },
@@ -319,7 +319,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
         prepare: () => slowPrepare.promise,
         commit: staleCommit,
       },
-      { reducedMotion: false, perfDegraded: false, capability: { maxMaterialTier: 2 } },
+      { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
     );
 
     const secondRun = orchestrator.transition(
@@ -331,7 +331,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
           document.documentElement.dataset.theme = "light";
         },
       },
-      { reducedMotion: false, perfDegraded: false, capability: { maxMaterialTier: 2 } },
+      { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
     );
 
     // 释放过期的 prepare：绝不能再执行 staleCommit
@@ -348,7 +348,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
         durationMs: 15,
         commit: latestCommit,
       },
-      { reducedMotion: false, perfDegraded: false, capability: { maxMaterialTier: 2 } },
+      { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
     );
 
     expect(firstVt.skipTransition).toHaveBeenCalledOnce();

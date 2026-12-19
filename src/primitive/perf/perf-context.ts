@@ -5,6 +5,8 @@ import {
   type HydrationSnapshot,
   type HydrationStage,
 } from "./hydration";
+import { INITIAL_RENDER_QUALITY_SNAPSHOT } from "./quality";
+import type { RenderQualitySnapshot } from "./quality";
 import type { PerfPrefs, PerfSnapshot } from "./types";
 
 export interface PerfController {
@@ -12,6 +14,8 @@ export interface PerfController {
   getSnapshot: () => PerfSnapshot;
   subscribeHydration: (listener: () => void) => () => void;
   getHydrationSnapshot: () => HydrationSnapshot;
+  subscribeQuality: (listener: () => void) => () => void;
+  getQualitySnapshot: () => RenderQualitySnapshot;
   setHudEnabled: (enabled: boolean) => void;
   setAutoDowngrade: (enabled: boolean) => void;
   setManualTierOverride: (tier: MaterialTier | null) => void;
@@ -60,6 +64,21 @@ export function useHydrationSnapshot(): HydrationSnapshot {
 export function useHydrationReady(minStage: HydrationStage): boolean {
   return useHydrationSnapshot().stage >= minStage;
 }
+
+/**
+ * 订阅 Layer 2 / Layer 3 运行期渲染质量快照（只读）。
+ * 脱离 PerfProvider 时回落为 full 质量、未挂起。
+ */
+export function useRenderQualitySnapshot(): RenderQualitySnapshot {
+  const controller = useOptionalPerfController();
+  return useSyncExternalStore(
+    controller ? controller.subscribeQuality : NOOP_SUBSCRIBE,
+    controller ? controller.getQualitySnapshot : getStandaloneQuality,
+    controller ? controller.getQualitySnapshot : getStandaloneQuality,
+  );
+}
+
+const getStandaloneQuality = () => INITIAL_RENDER_QUALITY_SNAPSHOT;
 
 export function useRetainPerfSampling(active = true): void {
   const controller = useOptionalPerfController();

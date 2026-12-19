@@ -5,11 +5,14 @@ import type { MaterialTier, SurfaceMode, ThemeName } from "../../theme/types";
 import { isMotionReduced, useMotionReduced } from "../reduced-motion";
 import { defaultRenderRegistry, getRenderCapability, type RenderCapability, type RenderStrategyId } from "../render";
 import {
-  AdaptiveDowngradeRunner,
-  applyPerfDegradedAttribute,
-  PerfGovernor,
-  type GovernorDecision,
-} from "./governor";
+  applyRenderQualityAttributes,
+  clearRenderQualityAttributes,
+  INITIAL_RENDER_QUALITY_SNAPSHOT,
+  QualityMonitorRunner,
+  QualityRegulator,
+  type QualityDecision,
+  type RenderQualitySnapshot,
+} from "./quality";
 import { HydrationScheduler, type HydrationSnapshot } from "./hydration";
 import { updatePerfPrefs, usePerfPrefs } from "./prefs";
 import { PerfTelemetryCollector, persistPerfSnapshot } from "./telemetry";
@@ -17,11 +20,13 @@ import { PerfContext, type PerfController } from "./perf-context";
 import type { MaterialPerfState, PerfPrefs, PerfSnapshot } from "./types";
 
 class PerfEngine {
-  private readonly governor = new PerfGovernor();
+  private readonly regulator = new QualityRegulator();
   private readonly trackARunner: PerfTelemetryCollector;
-  private readonly trackBRunner: AdaptiveDowngradeRunner;
+  private readonly trackBRunner: QualityMonitorRunner;
   private readonly hydration: HydrationScheduler;
   private readonly listeners = new Set<() => void>();
+  private readonly qualityListeners = new Set<() => void>();
+  private quality: RenderQualitySnapshot = INITIAL_RENDER_QUALITY_SNAPSHOT;
   private snapshot: PerfSnapshot;
   private material: MaterialPerfState;
   private prefs: PerfPrefs;
@@ -38,7 +43,7 @@ class PerfEngine {
     this.prefs = initialPrefs;
     this.setMaterialTierCeiling = initialSetCeiling;
 
-    // 首屏分阶段注水调度器（由 RenderCapabilityProbe + PerfGovernor + reducedMotion 联合驱动）
+    // 首屏分阶段注水调度器（由 Layer 1 RenderCapabilityProbe + 用户手动封顶 + reducedMotion 联合驱动）
     this.hydration = new HydrationScheduler({
       capability: initialCapability,
       reducedMotion: initialReducedMotion,
@@ -50,34 +55,40 @@ class PerfEngine {
       onChange: () => this.emit(),
     });
 
-    // 轨 B：独立自适应降档守卫（通过共享能力上限平滑降档 Tier 2 -> 1 -> 0 并暂停非必要动效）
-    this.trackBRunner = new AdaptiveDowngradeRunner({
-      governor: this.governor,
-      getContext: () => ({
-        currentTier: this.material.materialTier,
-        capabilityMaxTier: this.material.capabilityMaxTier,
-      }),
-      onDecision: (decision) => this.applyGovernorDecision(decision),
+    // 轨 B：Layer 2 滞回质量调节 + Layer 3 硬下限挂起与自动恢复（不改写 Layer 1 静态能力与材质档位）
+    this.trackBRunner = new QualityMonitorRunner({
+      regulator: this.regulator,
+      onDecision: (decision) => this.applyQualityDecision(decision),
     });
 
     this.snapshot = this.trackARunner.buildSnapshot({ ...this.material }, this.prefs);
   }
 
-  private applyGovernorDecision(decision: GovernorDecision): void {
-    if (!this.prefs.autoDowngrade || this.prefs.manualTierOverride !== null) return;
-    this.trackARunner.setDroppedWindows(decision.state.droppedWindows);
+  private regulationEnabled(): boolean {
+    return this.prefs.autoDowngrade && this.prefs.manualTierOverride === null;
+  }
+
+  private applyQualityDecision(decision: QualityDecision): void {
+    if (!this.regulationEnabled()) return;
+    this.publishQuality(decision.state);
+  }
+
+  private publishQuality(next: RenderQualitySnapshot): void {
+    this.trackARunner.setDroppedWindows(this.regulator.getStrainStreak());
+    applyRenderQualityAttributes(next);
+    const changed = next !== this.quality;
+    this.quality = next;
     this.material = {
       ...this.material,
-      ceiling: decision.state.autoCeiling,
-      degraded: decision.state.degraded,
-      degradeReason: decision.state.degradeReason,
+      qualityLevel: next.level,
+      shaderSuspended: next.shaderSuspended,
+      degraded: next.reduced,
+      degradeReason: next.reason,
     };
-    this.hydration.updateConstraints({ ceiling: decision.state.autoCeiling });
-    if (decision.state.autoCeiling !== null) {
-      this.setMaterialTierCeiling?.(decision.state.autoCeiling);
-    }
-    applyPerfDegradedAttribute(decision.state.motionPaused);
     this.emit();
+    if (changed) {
+      for (const listener of this.qualityListeners) listener();
+    }
   }
 
   private emit(): void {
@@ -95,15 +106,26 @@ class PerfEngine {
     this.trackARunner.setTelemetryActive(active, queryClient);
   }
 
-  setAdaptiveDowngradeActive(active: boolean): void {
+  setQualityRegulationActive(active: boolean): void {
     this.trackBRunner.setEnabled(active);
   }
+
+  subscribeQuality = (listener: () => void): (() => void) => {
+    this.qualityListeners.add(listener);
+    return () => {
+      this.qualityListeners.delete(listener);
+    };
+  };
+
+  getQualitySnapshot = (): RenderQualitySnapshot => {
+    return this.quality;
+  };
 
   dispose(): void {
     this.hydration.dispose();
     this.trackARunner.dispose();
     this.trackBRunner.dispose();
-    applyPerfDegradedAttribute(false);
+    clearRenderQualityAttributes();
   }
 
   sync(input: {
@@ -119,18 +141,16 @@ class PerfEngine {
     this.prefs = input.prefs;
     this.setMaterialTierCeiling = input.setCeiling;
 
-    const govState = this.governor.getState();
-    const effectiveCeiling: MaterialTier | null =
-      input.prefs.manualTierOverride !== null
-        ? input.prefs.manualTierOverride
-        : input.prefs.autoDowngrade
-          ? govState.autoCeiling
-          : null;
+    // 材质档位封顶只来自用户手动选择；运行期质量治理只缩放视觉复杂度
+    const effectiveCeiling: MaterialTier | null = input.prefs.manualTierOverride;
 
     input.setCeiling?.(effectiveCeiling);
-    applyPerfDegradedAttribute(
-      input.prefs.manualTierOverride === null && input.prefs.autoDowngrade && govState.motionPaused,
-    );
+    const regulating = this.regulationEnabled();
+    if (!regulating) {
+      this.regulator.reset();
+    }
+    const quality = regulating ? this.regulator.getState() : INITIAL_RENDER_QUALITY_SNAPSHOT;
+    applyRenderQualityAttributes(quality);
     this.hydration.updateConstraints({
       capability: input.capability,
       reducedMotion: input.reducedMotion,
@@ -145,10 +165,17 @@ class PerfEngine {
       renderStrategy: input.renderStrategy,
       capabilityReason: input.capability.reason,
       ceiling: effectiveCeiling,
-      degraded: input.prefs.manualTierOverride === null && input.prefs.autoDowngrade && govState.degraded,
-      degradeReason: input.prefs.manualTierOverride === null && input.prefs.autoDowngrade ? govState.degradeReason : null,
+      qualityLevel: quality.level,
+      shaderSuspended: quality.shaderSuspended,
+      degraded: quality.reduced,
+      degradeReason: quality.reason,
     };
+    const qualityChanged = quality !== this.quality;
+    this.quality = quality;
     this.emit();
+    if (qualityChanged) {
+      for (const listener of this.qualityListeners) listener();
+    }
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -170,14 +197,14 @@ class PerfEngine {
     return this.hydration.getSnapshot();
   };
 
-  resetGovernor(): void {
-    this.governor.reset();
+  resetQualityRegulation(): void {
+    this.regulator.reset();
     this.trackARunner.setDroppedWindows(0);
-    applyPerfDegradedAttribute(false);
+    this.publishQuality(INITIAL_RENDER_QUALITY_SNAPSHOT);
   }
 
   restoreAutoTier(): void {
-    this.resetGovernor();
+    this.resetQualityRegulation();
     updatePerfPrefs({ manualTierOverride: null });
     this.setMaterialTierCeiling?.(null);
     this.hydration.updateConstraints({ ceiling: null });
@@ -216,6 +243,8 @@ export function PerfProvider({ children }: { children: ReactNode }) {
           renderStrategy: boundStrategyId,
           capabilityReason: activeCapability.reason,
           ceiling: prefs.manualTierOverride,
+          qualityLevel: "full",
+          shaderSuspended: false,
           degraded: false,
           degradeReason: null,
         },
@@ -252,14 +281,11 @@ export function PerfProvider({ children }: { children: ReactNode }) {
     engine.setTelemetryActive(telemetryActive, queryClient);
   }, [engine, telemetryActive, queryClient]);
 
-  // 轨 B 独立守卫：仅当开启自动降级、无手动封顶且当前档位高于 Tier 0 时运行轻量降档循环
-  const downgradeActive =
-    prefs.autoDowngrade &&
-    prefs.manualTierOverride === null &&
-    Math.min(activeMaterialTier, activeCapability.maxMaterialTier) > 0;
+  // 轨 B 独立治理：仅当开启自动调节且无手动封顶时运行；质量降档与挂起期间持续监测以支持自动恢复
+  const regulationActive = prefs.autoDowngrade && prefs.manualTierOverride === null;
   useEffect(() => {
-    engine.setAdaptiveDowngradeActive(downgradeActive);
-  }, [engine, downgradeActive]);
+    engine.setQualityRegulationActive(regulationActive);
+  }, [engine, regulationActive]);
 
   const setHudEnabled = useCallback((enabled: boolean) => {
     updatePerfPrefs({ hudEnabled: enabled });
@@ -267,7 +293,7 @@ export function PerfProvider({ children }: { children: ReactNode }) {
 
   const setAutoDowngrade = useCallback(
     (enabled: boolean) => {
-      if (!enabled) engine.resetGovernor();
+      if (!enabled) engine.resetQualityRegulation();
       updatePerfPrefs({ autoDowngrade: enabled });
     },
     [engine],
@@ -275,7 +301,7 @@ export function PerfProvider({ children }: { children: ReactNode }) {
 
   const setManualTierOverride = useCallback(
     (tier: MaterialTier | null) => {
-      if (tier !== null) engine.resetGovernor();
+      if (tier !== null) engine.resetQualityRegulation();
       updatePerfPrefs({ manualTierOverride: tier });
     },
     [engine],
@@ -302,6 +328,8 @@ export function PerfProvider({ children }: { children: ReactNode }) {
       getSnapshot: engine.getSnapshot,
       subscribeHydration: engine.subscribeHydration,
       getHydrationSnapshot: engine.getHydrationSnapshot,
+      subscribeQuality: engine.subscribeQuality,
+      getQualitySnapshot: engine.getQualitySnapshot,
       setHudEnabled,
       setAutoDowngrade,
       setManualTierOverride,

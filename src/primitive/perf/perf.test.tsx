@@ -1,18 +1,20 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient } from "@tanstack/react-query";
 import { renderWithProviders } from "../../testing/render-with-providers";
 import { PerformanceSettingsPanel } from "../../settings/PerformanceSettingsPanel";
 import {
-  applyPerfDegradedAttribute,
+  applyRenderQualityAttributes,
+  clearRenderQualityAttributes,
   DEFAULT_PERF_PREFS,
   exportPerfSnapshot,
   loadPerfPrefs,
   loadPersistedPerfSnapshot,
   PERF_PREFS_STORAGE_KEY,
   PERF_SNAPSHOT_STORAGE_KEY,
-  PerfGovernor,
+  QualityMonitorRunner,
+  QualityRegulator,
   PerfTelemetryCollector,
   persistPerfSnapshot,
   resetPerfPrefsCache,
@@ -38,7 +40,7 @@ afterEach(() => {
   localStorage.removeItem(PERF_PREFS_STORAGE_KEY);
   localStorage.removeItem(PERF_SNAPSHOT_STORAGE_KEY);
   resetPerfPrefsCache(localStorage);
-  applyPerfDegradedAttribute(false);
+  clearRenderQualityAttributes();
 });
 
 describe("性能模块本机偏好（prefs）", () => {
@@ -63,61 +65,183 @@ describe("性能模块本机偏好（prefs）", () => {
   });
 });
 
-describe("自适应材质降级守卫（PerfGovernor）", () => {
-  it("连续 3 个窗口低于 42 FPS 时平滑逐级降级（Tier 2 -> Tier 1 -> Tier 0），恢复后清空状态", () => {
-    const gov = new PerfGovernor({ fpsThreshold: 42, consecutiveWindows: 3, longTasksThreshold: 3 });
+const AFTER_GRACE_MS = 6000;
 
-    // 2 个低帧率窗口尚未达到阈值，不降级
-    expect(gov.recordWindow({ fps: 35, longTasksInWindow: 0, currentTier: 2 }).state.degraded).toBe(false);
-    expect(gov.recordWindow({ fps: 38, longTasksInWindow: 0, currentTier: 2 }).state.droppedWindows).toBe(2);
+function feed(reg: QualityRegulator, fps: number, count: number, severeDropsInWindow = 0) {
+  let last = reg.getState();
+  for (let i = 0; i < count; i += 1) {
+    last = reg.recordWindow({ fps, severeDropsInWindow, elapsedSinceStartMs: AFTER_GRACE_MS + i * 1000 }).state;
+  }
+  return last;
+}
 
-    // 第 3 个窗口触发从 Tier 2 -> Tier 1 降级
-    const step1 = gov.recordWindow({ fps: 32, longTasksInWindow: 0, currentTier: 2 });
-    expect(step1.changed).toBe(true);
-    expect(step1.state.degraded).toBe(true);
-    expect(step1.state.autoCeiling).toBe(1);
-
-    // 正常帧率窗口重置连续计数
-    expect(gov.recordWindow({ fps: 58, longTasksInWindow: 0, currentTier: 1 }).state.droppedWindows).toBe(0);
-
-    // 连续 3 个高频 Long Task 窗口触发 Tier 1 -> Tier 0 降级
-    gov.recordWindow({ fps: 55, longTasksInWindow: 4, currentTier: 1 });
-    gov.recordWindow({ fps: 55, longTasksInWindow: 3, currentTier: 1 });
-    const step2 = gov.recordWindow({ fps: 55, longTasksInWindow: 5, currentTier: 1 });
-    expect(step2.state.autoCeiling).toBe(0);
-
-    // 写入与清除 data-perf-degraded 属性
-    applyPerfDegradedAttribute(true);
-    expect(document.documentElement.dataset.perfDegraded).toBe("true");
-    applyPerfDegradedAttribute(false);
-    expect(document.documentElement.dataset.perfDegraded).toBeUndefined();
-
-    // 一键恢复自动档位
-    const restored = gov.reset();
-    expect(restored.changed).toBe(true);
-    expect(restored.state).toEqual({
-      droppedWindows: 0,
-      autoCeiling: null,
-      degraded: false,
-      motionPaused: false,
-      degradeReason: null,
-    });
+describe("三层解耦渲染质量治理（QualityRegulator）", () => {
+  it("Layer 2 冷启动宽限期：启动后前 5 秒内的严重掉帧窗口完全不计入降档决策", () => {
+    const reg = new QualityRegulator();
+    for (let t = 1000; t < 5000; t += 1000) {
+      expect(reg.recordWindow({ fps: 8, severeDropsInWindow: 30, elapsedSinceStartMs: t }).state.level).toBe("full");
+    }
+    // 宽限期结束后才开始累计承压窗口
+    expect(feed(reg, 8, 2).level).toBe("full");
+    expect(feed(reg, 8, 1).level).toBe("balanced");
   });
 
-  it("轨 B 结合共享 RenderCapability.maxMaterialTier 与持续掉帧计数平滑降档并在 Tier 0 置位 motionPaused", () => {
-    const gov = new PerfGovernor({ fpsThreshold: 42, frameDropsThreshold: 8, consecutiveWindows: 2 });
+  it("Layer 2 滞回降档：连续 3 个承压窗口逐级 full -> balanced -> low，且最低档不再继续下降", () => {
+    const reg = new QualityRegulator();
+    expect(feed(reg, 22, 2).level).toBe("full");
+    expect(feed(reg, 22, 1).level).toBe("balanced");
+    expect(feed(reg, 22, 3).level).toBe("low");
+    const lowest = feed(reg, 22, 10);
+    expect(lowest.level).toBe("low");
+    expect(lowest.shaderSuspended).toBe(false);
+  });
 
-    // 能力上限为 Tier 1 时，连续 2 个高频掉帧窗口直接从 Tier 1 降档至 Tier 0 并暂停非必要动效
-    const w1 = gov.recordWindow({ fps: 55, frameDropsInWindow: 10, longTasksInWindow: 0, currentTier: 2, capabilityMaxTier: 1 });
-    expect(w1.state.degraded).toBe(false);
-    expect(w1.state.motionPaused).toBe(false);
+  it("Layer 2 只缩放视觉复杂度：质量档位映射到分辨率倍率、细节与帧率上限，逐级递减", () => {
+    const reg = new QualityRegulator();
+    const full = reg.getState().profile;
+    const balanced = feed(reg, 20, 3).profile;
+    const low = feed(reg, 20, 3).profile;
+    expect(full.renderScale).toBeGreaterThan(balanced.renderScale);
+    expect(balanced.renderScale).toBeGreaterThan(low.renderScale);
+    expect(full.detail).toBeGreaterThan(balanced.detail);
+    expect(balanced.detail).toBeGreaterThan(low.detail);
+    expect(low.maxFps).toBeLessThanOrEqual(balanced.maxFps);
+  });
 
-    const w2 = gov.recordWindow({ fps: 54, frameDropsInWindow: 12, longTasksInWindow: 0, currentTier: 2, capabilityMaxTier: 1 });
-    expect(w2.changed).toBe(true);
-    expect(w2.state.autoCeiling).toBe(0);
-    expect(w2.state.degraded).toBe(true);
-    expect(w2.state.motionPaused).toBe(true);
-    expect(w2.state.degradeReason).toContain("drops>=8");
+  it("Layer 2 滞回升档：降档阈值与恢复阈值分离，需连续 5 个健康窗口才升一档，中性区间不抖动", () => {
+    const reg = new QualityRegulator();
+    feed(reg, 20, 3);
+    expect(reg.getState().level).toBe("balanced");
+    // 中性区间（24–28fps）既不降也不升
+    expect(feed(reg, 26, 10).level).toBe("balanced");
+    expect(feed(reg, 45, 4).level).toBe("balanced");
+    // 健康窗口被一个承压窗口打断后重新计数
+    feed(reg, 20, 1);
+    expect(feed(reg, 45, 4).level).toBe("balanced");
+    expect(feed(reg, 45, 1).level).toBe("full");
+  });
+
+  it("省电 30fps 场景：稳定 30fps 不触发降档，更不会触发 Layer 3 挂起", () => {
+    const reg = new QualityRegulator();
+    const state = feed(reg, 30, 60);
+    expect(state.level).toBe("full");
+    expect(state.shaderSuspended).toBe(false);
+  });
+
+  it("Layer 3 硬下限：只有已处于最低质量档且连续跌破硬下限才挂起着色器", () => {
+    const reg = new QualityRegulator();
+    // 即使帧率极低，未降到 low 之前也只降画质不挂起
+    feed(reg, 10, 3);
+    expect(reg.getState().level).toBe("balanced");
+    expect(reg.getState().shaderSuspended).toBe(false);
+    feed(reg, 10, 3);
+    expect(reg.getState().level).toBe("low");
+    expect(reg.getState().shaderSuspended).toBe(false);
+    // 最低档下仅承压（未跌破硬下限）不挂起
+    expect(feed(reg, 22, 8).shaderSuspended).toBe(false);
+    feed(reg, 12, 3);
+    expect(reg.getState().shaderSuspended).toBe(false);
+    const suspended = feed(reg, 12, 1);
+    expect(suspended.shaderSuspended).toBe(true);
+    expect(suspended.mode).toBe("suspended");
+  });
+
+  it("Layer 3 自动恢复：挂起后连续 5 秒性能恢复达标即重新挂载，并以 low 档恢复调节；中断则重新计时", () => {
+    const reg = new QualityRegulator();
+    feed(reg, 10, 6);
+    feed(reg, 12, 4);
+    expect(reg.getState().shaderSuspended).toBe(true);
+    expect(feed(reg, 50, 4).shaderSuspended).toBe(true);
+    // 恢复过程中出现一次未达标窗口，重新计时
+    feed(reg, 15, 1);
+    expect(feed(reg, 50, 4).shaderSuspended).toBe(true);
+    const recovered = feed(reg, 50, 1);
+    expect(recovered.shaderSuspended).toBe(false);
+    expect(recovered.level).toBe("low");
+    // 之后继续按滞回升档回到 full
+    expect(feed(reg, 50, 5).level).toBe("balanced");
+    expect(feed(reg, 50, 5).level).toBe("full");
+  });
+
+  it("根节点属性：data-render-quality 反映质量档位，data-aurora-suspended 仅在 Layer 3 挂起期间存在", () => {
+    const reg = new QualityRegulator();
+    const root = document.documentElement;
+    feed(reg, 20, 3);
+    applyRenderQualityAttributes(reg.getState());
+    expect(root.dataset.renderQuality).toBe("balanced");
+    expect(root.dataset.auroraSuspended).toBeUndefined();
+    feed(reg, 10, 3);
+    feed(reg, 12, 4);
+    applyRenderQualityAttributes(reg.getState());
+    expect(root.dataset.renderQuality).toBe("low");
+    expect(root.dataset.auroraSuspended).toBe("true");
+    clearRenderQualityAttributes();
+    expect(root.dataset.renderQuality).toBeUndefined();
+    expect(root.dataset.auroraSuspended).toBeUndefined();
+  });
+
+  it("reset 恢复 full 质量并解除挂起", () => {
+    const reg = new QualityRegulator();
+    feed(reg, 10, 6);
+    feed(reg, 12, 4);
+    const restored = reg.reset();
+    expect(restored.changed).toBe(true);
+    expect(restored.state.level).toBe("full");
+    expect(restored.state.shaderSuspended).toBe(false);
+    expect(restored.state.reduced).toBe(false);
+  });
+});
+
+describe("轨 B 监测循环（QualityMonitorRunner）", () => {
+  it("Layer 3 挂起后永不停表：持续监测并在连续 5 秒恢复后自动解除挂起；切后台暂停、回前台继续", () => {
+    const callbacks = new Map<number, FrameRequestCallback>();
+    let nextId = 1;
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      const id = nextId++;
+      callbacks.set(id, cb);
+      return id;
+    });
+    const cancelSpy = vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+      callbacks.delete(id);
+    });
+
+    let now = 0;
+    const step = (dt: number) => {
+      now += dt;
+      const pending = [...callbacks.entries()];
+      callbacks.clear();
+      for (const [, cb] of pending) cb(now);
+    };
+    const runFor = (seconds: number, fps: number) => {
+      const dt = 1000 / fps;
+      for (let i = 0; i < Math.round(seconds * fps); i += 1) step(dt);
+    };
+
+    const reg = new QualityRegulator();
+    const runner = new QualityMonitorRunner({ regulator: reg, onDecision: () => undefined, now: () => now });
+    runner.setEnabled(true);
+    expect(runner.isRunning()).toBe(true);
+
+    runFor(5, 60); // 冷启动宽限期
+    runFor(12, 10); // 持续严重卡顿：降到 low 后触发挂起
+    expect(reg.getState().level).toBe("low");
+    expect(reg.getState().shaderSuspended).toBe(true);
+    expect(runner.isRunning()).toBe(true);
+
+    // 切后台暂停，回前台继续
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(runner.isRunning()).toBe(false);
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(runner.isRunning()).toBe(true);
+
+    runFor(6, 60);
+    expect(reg.getState().shaderSuspended).toBe(false);
+
+    runner.dispose();
+    rafSpy.mockRestore();
+    cancelSpy.mockRestore();
   });
 });
 
@@ -158,6 +282,8 @@ describe("轨 A：默认零开销门控观测采集器（PerfTelemetryCollector�
         renderStrategy: "worker-webgl",
         capabilityReason: "worker-webgl-ready",
         ceiling: null,
+        qualityLevel: "full",
+        shaderSuspended: false,
         degraded: false,
         degradeReason: null,
       },

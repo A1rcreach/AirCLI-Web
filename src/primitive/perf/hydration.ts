@@ -5,7 +5,7 @@ import { getRenderCapability, type RenderCapability } from "../render";
 /**
  * 首屏分阶段注水阶段：
  * - 0：Guaranteed First Frame — 轻壳与 CSS/SVG 静态极光基底立即可绘，零首帧阻塞；
- * - 1：Post-First-Paint — 双 rAF 确认首帧落地后，按能力探测与降级守卫约束平滑升级极光渲染策略；
+ * - 1：Post-First-Paint — 双 rAF 确认首帧落地后，按 Layer 1 静态能力与减弱动效约束平滑升级极光渲染策略；
  * - 2：Idle Defer — requestIdleCallback（及回落定时器）空闲时段释放重型视觉与图表模块（地图、3D 球体、GSAP、ECharts）。
  */
 export type HydrationStage = 0 | 1 | 2;
@@ -14,11 +14,14 @@ export interface HydrationSnapshot {
   readonly stage: HydrationStage;
   /** 当前允许生效的渲染材质档位（Stage 0 为 0；减弱动效激活时始终停留在 0） */
   readonly activeTier: MaterialTier;
-  /** 硬件探测与降级守卫共同允许的目标材质档位 */
+  /** Layer 1 静态能力上限与用户手动封顶共同允许的目标材质档位（不受运行期帧率影响） */
   readonly targetTier: MaterialTier;
   /** 系统 prefers-reduced-motion 或用户减弱动效是否激活 */
   readonly reducedMotion: boolean;
-  /** 交互/WebGL 极光舞台是否允许水合挂载（stage >= 1 && activeTier > 0 && !reducedMotion） */
+  /**
+   * 交互/WebGL 极光舞台是否允许水合挂载（stage >= 1 && activeTier > 0 && !reducedMotion）。
+   * 仅由注水阶段、Layer 1 静态能力、用户手动封顶与减弱动效决定；运行期质量治理不会关闭它。
+   */
   readonly auroraInteractiveReady: boolean;
   /** 空闲重型模块（地图、3D 地球仪、GSAP 编排、ECharts）是否允许水合挂载（stage >= 2） */
   readonly idleModulesReady: boolean;
@@ -118,7 +121,7 @@ function snapshotsEqual(a: HydrationSnapshot, b: HydrationSnapshot): boolean {
 }
 
 /**
- * 首屏分阶段注水调度器（由 RenderCapabilityProbe、PerfGovernor 与 prefers-reduced-motion 联合驱动）：
+ * 首屏分阶段注水调度器（由 Layer 1 RenderCapabilityProbe、用户手动封顶与 prefers-reduced-motion 联合驱动）：
  * - Stage 0 -> Stage 1：双 rAF 确认首帧已绘制后平滑放行交互极光；
  * - Stage 1 -> Stage 2：requestIdleCallback（带 Safari/非浏览器兼容定时器）放行重型视觉与图表；
  * - 支持 AbortSignal 与 dispose()，卸载或中止时零悬挂回调。
@@ -200,7 +203,7 @@ export class HydrationScheduler {
     });
   }
 
-  /** 动态同步硬件能力、减弱动效偏好或 PerfGovernor 降级封顶。 */
+  /** 动态同步硬件能力、减弱动效偏好或用户手动材质封顶。 */
   updateConstraints(next: HydrationConstraints): void {
     if (this.disposed) return;
     if (next.capability !== undefined) this.capability = next.capability;

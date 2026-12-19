@@ -1,3 +1,4 @@
+import type { AuroraQualityParams } from "../render/types";
 import { AuroraWebGLRenderer, STATIC_HERO_FRAME_SEC } from "./auroraRenderer";
 
 export type AuroraWorkerInbound =
@@ -10,7 +11,9 @@ export type AuroraWorkerInbound =
       readonly theme: string;
       readonly reduced: boolean;
       readonly hidden: boolean;
+      readonly quality: AuroraQualityParams;
     }
+  | { readonly type: "quality"; readonly quality: AuroraQualityParams }
   | { readonly type: "resize"; readonly width: number; readonly height: number; readonly dpr: number }
   | { readonly type: "theme"; readonly theme: string }
   | { readonly type: "visibility"; readonly hidden: boolean }
@@ -58,6 +61,7 @@ workerScope.onmessage = (event: MessageEvent<AuroraWorkerInbound>) => {
       }
       isHidden = msg.hidden;
       isReduced = msg.reduced;
+      renderer.setQuality(msg.quality);
       renderer.resize(msg.width, msg.height, msg.dpr);
       renderer.renderFrame(STATIC_HERO_FRAME_SEC);
       syncLoop();
@@ -67,6 +71,14 @@ workerScope.onmessage = (event: MessageEvent<AuroraWorkerInbound>) => {
     case "resize": {
       if (!renderer) return;
       renderer.resize(msg.width, msg.height, msg.dpr);
+      if (!renderer.isRunning()) {
+        renderer.renderFrame();
+      }
+      break;
+    }
+    case "quality": {
+      if (!renderer) return;
+      renderer.setQuality(msg.quality);
       if (!renderer.isRunning()) {
         renderer.renderFrame();
       }

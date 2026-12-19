@@ -1,3 +1,4 @@
+import type { AuroraQualityParams } from "../render/types";
 import { AURORA_FRAGMENT_SHADER, AURORA_VERTEX_SHADER } from "./auroraFragment";
 import { AURORA_PALETTES, resolveAuroraTheme, type AuroraPalette, type AuroraThemeName } from "./auroraPalettes";
 
@@ -9,7 +10,9 @@ const SHADER_RENDER_SCALE = 0.65;
 const MAX_SHADER_DIM = 1024;
 
 /** 目标帧间隔（~48fps 流体背景已丝滑无感，显著降低笔记本功耗） */
-const MIN_FRAME_INTERVAL_MS = 1000 / 48;
+const DEFAULT_MAX_FPS = 48;
+
+const DEFAULT_QUALITY: AuroraQualityParams = { renderScale: 1, detail: 1, maxFps: DEFAULT_MAX_FPS };
 
 interface UniformHandles {
   time: WebGLUniformLocation | null;
@@ -23,6 +26,7 @@ interface UniformHandles {
   c6: WebGLUniformLocation | null;
   lightMode: WebGLUniformLocation | null;
   intensity: WebGLUniformLocation | null;
+  detail: WebGLUniformLocation | null;
 }
 
 export type ShaderCanvasTarget = HTMLCanvasElement | OffscreenCanvas;
@@ -97,6 +101,10 @@ export class AuroraWebGLRenderer {
   private elapsedSec = STATIC_HERO_FRAME_SEC;
   private lastTickMs = 0;
   private lastDrawMs = 0;
+  private quality: AuroraQualityParams = DEFAULT_QUALITY;
+  private cssWidth = 1;
+  private cssHeight = 1;
+  private deviceDpr = 1;
   private rafId: number | null = null;
   private disposed = false;
 
@@ -124,8 +132,10 @@ export class AuroraWebGLRenderer {
       c6: gl.getUniformLocation(program, "u_c6"),
       lightMode: gl.getUniformLocation(program, "u_lightMode"),
       intensity: gl.getUniformLocation(program, "u_intensity"),
+      detail: gl.getUniformLocation(program, "u_detail"),
     };
     this.uploadPalette();
+    if (this.uniforms.detail) gl.uniform1f(this.uniforms.detail, this.quality.detail);
   }
 
   /** 安全工厂：无 WebGL 或编译失败时静默返回 null，上层回落 CSS 极光层 */
@@ -154,11 +164,29 @@ export class AuroraWebGLRenderer {
     return new AuroraWebGLRenderer(canvas, gl, program, buffer, resolveAuroraTheme(theme));
   }
 
+  /**
+   * Layer 2 质量参数：缩放渲染缓冲分辨率、片元细节与帧率上限；不重建上下文、不改变画面构图。
+   */
+  setQuality(quality: AuroraQualityParams): void {
+    if (this.disposed) return;
+    this.quality = {
+      renderScale: Math.min(1, Math.max(0.25, quality.renderScale)),
+      detail: Math.min(1, Math.max(0, quality.detail)),
+      maxFps: Math.min(60, Math.max(15, quality.maxFps)),
+    };
+    this.gl.useProgram(this.program);
+    if (this.uniforms.detail) this.gl.uniform1f(this.uniforms.detail, this.quality.detail);
+    this.resize(this.cssWidth, this.cssHeight, this.deviceDpr);
+  }
+
   resize(cssWidth: number, cssHeight: number, dpr = 1): void {
     if (this.disposed) return;
+    this.cssWidth = cssWidth;
+    this.cssHeight = cssHeight;
+    this.deviceDpr = dpr;
     const safeDpr = Math.min(2, Math.max(1, dpr));
-    const targetW = Math.max(64, Math.min(MAX_SHADER_DIM, Math.round(cssWidth * safeDpr * SHADER_RENDER_SCALE)));
-    const targetH = Math.max(64, Math.min(MAX_SHADER_DIM, Math.round(cssHeight * safeDpr * SHADER_RENDER_SCALE)));
+    const targetW = Math.max(64, Math.min(MAX_SHADER_DIM, Math.round(cssWidth * safeDpr * SHADER_RENDER_SCALE * this.quality.renderScale)));
+    const targetH = Math.max(64, Math.min(MAX_SHADER_DIM, Math.round(cssHeight * safeDpr * SHADER_RENDER_SCALE * this.quality.renderScale)));
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
@@ -216,7 +244,7 @@ export class AuroraWebGLRenderer {
       const dt = Math.min(0.1, Math.max(0, (now - this.lastTickMs) / 1000));
       this.lastTickMs = now;
       this.elapsedSec += dt;
-      if (now - this.lastDrawMs >= MIN_FRAME_INTERVAL_MS) {
+      if (now - this.lastDrawMs >= 1000 / this.quality.maxFps - 0.5) {
         this.lastDrawMs = now;
         this.renderFrame(this.elapsedSec);
       }

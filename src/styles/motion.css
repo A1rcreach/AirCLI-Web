@@ -374,27 +374,27 @@
     display: none;
   }
 
-  /* 性能自适应降级（data-perf-degraded="true"）：暂停非必要背景呼吸与视差，零 !important */
-  :root[data-perf-degraded="true"] [data-stage-backdrop],
-  :root[data-perf-degraded="true"] .ac-stage-aurora-a,
-  :root[data-perf-degraded="true"] .ac-stage-aurora-b,
-  :root[data-perf-degraded="true"] .ac-stage-aurora-svg,
-  :root[data-perf-degraded="true"] .ac-ring-tip-breathe,
-  :root[data-perf-degraded="true"] .ac-brand-mark-star,
-  :root[data-perf-degraded="true"] .ac-meter-shimmer,
-  :root[data-perf-degraded="true"] .ac-meter-tip,
-  :root[data-perf-degraded="true"] .animate-telemetry-pulse,
-  :root[data-perf-degraded="true"] .animate-node-pulse,
-  :root[data-perf-degraded="true"] .animate-breathe {
+  /* 性能自适应降级（data-aurora-suspended="true"）：暂停非必要背景呼吸与视差，零 !important */
+  :root[data-aurora-suspended="true"] [data-stage-backdrop],
+  :root[data-aurora-suspended="true"] .ac-stage-aurora-a,
+  :root[data-aurora-suspended="true"] .ac-stage-aurora-b,
+  :root[data-aurora-suspended="true"] .ac-stage-aurora-svg,
+  :root[data-aurora-suspended="true"] .ac-ring-tip-breathe,
+  :root[data-aurora-suspended="true"] .ac-brand-mark-star,
+  :root[data-aurora-suspended="true"] .ac-meter-shimmer,
+  :root[data-aurora-suspended="true"] .ac-meter-tip,
+  :root[data-aurora-suspended="true"] .animate-telemetry-pulse,
+  :root[data-aurora-suspended="true"] .animate-node-pulse,
+  :root[data-aurora-suspended="true"] .animate-breathe {
     animation: none;
     will-change: auto;
   }
-  :root[data-perf-degraded="true"] [data-stage-backdrop] {
+  :root[data-aurora-suspended="true"] [data-stage-backdrop] {
     transform: none;
     opacity: 0.85;
   }
-  :root[data-perf-degraded="true"] [data-stage-backdrop],
-  :root[data-perf-degraded="true"] [data-head-glow] {
+  :root[data-aurora-suspended="true"] [data-stage-backdrop],
+  :root[data-aurora-suspended="true"] [data-head-glow] {
     translate: none;
   }
 
@@ -603,9 +603,9 @@
   :root[data-motion="reduce"] .ac-status .ac-status-ring,
   :root[data-motion="reduce"] .ac-status .ac-status-core,
   :root[data-motion="reduce"] .ac-map-beacon-breathe,
-  :root[data-perf-degraded="true"] .ac-status .ac-status-halo,
-  :root[data-perf-degraded="true"] .ac-status .ac-status-ring,
-  :root[data-perf-degraded="true"] .ac-status .ac-status-core {
+  :root[data-aurora-suspended="true"] .ac-status .ac-status-halo,
+  :root[data-aurora-suspended="true"] .ac-status .ac-status-ring,
+  :root[data-aurora-suspended="true"] .ac-status .ac-status-core {
     animation: none !important;
     will-change: auto;
   }
@@ -663,7 +663,7 @@
     }
   }
   :root[data-motion="reduce"] .ac-theme-silk-layer,
-  :root[data-perf-degraded="true"] .ac-theme-silk-layer {
+  :root[data-aurora-suspended="true"] .ac-theme-silk-layer {
     display: none;
   }
 }

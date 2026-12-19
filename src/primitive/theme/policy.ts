@@ -20,15 +20,15 @@ export function supportsNativeViewTransition(doc?: DocumentWithViewTransition | 
   return typeof target?.startViewTransition === "function";
 }
 
-/** 检测全局性能守卫是否已置入降级态（<html data-perf-degraded="true">）。 */
-export function isPerfDegradedRoot(doc?: Pick<Document, "documentElement"> | null): boolean {
+/** 检测 Layer 3 硬下限是否已挂起极光着色器（<html data-aurora-suspended="true">）。 */
+export function isAuroraSuspendedRoot(doc?: Pick<Document, "documentElement"> | null): boolean {
   const target = doc ?? (typeof document !== "undefined" ? document : null);
-  return target?.documentElement?.dataset.perfDegraded === "true";
+  return target?.documentElement?.dataset.auroraSuspended === "true";
 }
 
 /**
  * 能力探测驱动的分层通道决策：
- * 1. prefers-reduced-motion / [data-motion="reduce"] / PerfGovernor 降级 / Tier 0 硬件上限 → instant
+ * 1. prefers-reduced-motion / [data-motion="reduce"] / Layer 3 极光硬下限挂起 / Tier 0 硬件上限 → instant
  * 2. 原生 View Transitions API 可用 → view-transition
  * 3. 其余浏览器环境 → silk-fallback
  */
@@ -37,12 +37,12 @@ export function resolveThemeTransitionChannel(
   doc?: DocumentWithViewTransition | null,
 ): ThemeTransitionChannel {
   const reducedMotion = input.reducedMotion ?? isMotionReduced();
-  const perfDegraded = input.perfDegraded ?? isPerfDegradedRoot(doc);
+  const auroraSuspended = input.auroraSuspended ?? isAuroraSuspendedRoot(doc);
   const capability = input.capability ?? getRenderCapability();
   const tier0Degraded =
     capability.maxMaterialTier === 0 || input.materialTierCeiling === 0;
 
-  if (reducedMotion || perfDegraded || tier0Degraded) {
+  if (reducedMotion || auroraSuspended || tier0Degraded) {
     return "instant";
   }
 

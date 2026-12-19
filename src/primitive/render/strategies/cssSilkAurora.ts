@@ -45,6 +45,9 @@ export class CssSilkAuroraStrategy implements AuroraRenderStrategy {
         hidden = nextHidden;
         sync();
       },
+      setQuality() {
+        // CSS/SVG 丝绸层的材质开销由根节点 data-render-quality 驱动的 CSS 变量缩放
+      },
       setReducedMotion(nextReduced) {
         reduced = nextReduced;
         sync();

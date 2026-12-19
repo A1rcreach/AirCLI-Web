@@ -58,6 +58,7 @@ export class MainThreadWebGLStrategy implements AuroraRenderStrategy {
       options.onStateChange("fallback");
       options.onFatalFallback?.();
     } else {
+      renderer.setQuality(options.quality);
       renderer.resize(options.width, options.height, options.dpr);
       renderer.renderFrame(STATIC_HERO_FRAME_SEC);
       syncLoop();
@@ -79,6 +80,13 @@ export class MainThreadWebGLStrategy implements AuroraRenderStrategy {
       setVisibility(nextHidden) {
         hidden = nextHidden;
         syncLoop();
+      },
+      setQuality(quality) {
+        if (!renderer || disposed) return;
+        renderer.setQuality(quality);
+        if (!renderer.isRunning()) {
+          renderer.renderFrame();
+        }
       },
       setReducedMotion(nextReduced) {
         reduced = nextReduced;

@@ -17,15 +17,22 @@ export {
   usePerfPrefs,
 } from "./prefs";
 export {
-  AdaptiveDowngradeRunner,
-  applyPerfDegradedAttribute,
-  PerfGovernor,
-  type AdaptiveDowngradeRunnerOptions,
-  type GovernorDecision,
-  type GovernorOptions,
-  type GovernorSample,
-  type GovernorState,
-} from "./governor";
+  applyRenderQualityAttributes,
+  clearRenderQualityAttributes,
+  FULL_RENDER_QUALITY,
+  INITIAL_RENDER_QUALITY_SNAPSHOT,
+  QualityMonitorRunner,
+  QualityRegulator,
+  RENDER_QUALITY_PROFILES,
+  type QualityDecision,
+  type QualityMonitorRunnerOptions,
+  type QualityRegulatorOptions,
+  type QualityRegulationMode,
+  type QualityWindowSample,
+  type RenderQualityLevel,
+  type RenderQualityProfile,
+  type RenderQualitySnapshot,
+} from "./quality";
 export {
   createStandaloneHydrationSnapshot,
   HydrationScheduler,
@@ -63,6 +70,7 @@ export {
   useOptionalPerfController,
   usePerfController,
   usePerfSnapshot,
+  useRenderQualitySnapshot,
   useRetainPerfSampling,
   type PerfController,
 } from "./perf-context";

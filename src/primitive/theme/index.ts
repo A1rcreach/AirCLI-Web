@@ -14,7 +14,7 @@ export {
   computeTransitionGeometry,
   DEFAULT_THEME_TRANSITION_DURATION_MS,
   extractOriginFromEvent,
-  isPerfDegradedRoot,
+  isAuroraSuspendedRoot,
   resolveThemeTransitionChannel,
   supportsNativeViewTransition,
   THEME_TRANSITION_EASING,

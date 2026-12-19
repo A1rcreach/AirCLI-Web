@@ -13,7 +13,10 @@ import {
   type AuroraRenderMountOptions,
   type AuroraRenderStrategy,
   type AuroraRendererSession,
+  type AuroraQualityParams,
 } from "./index";
+
+const FULL_QUALITY: AuroraQualityParams = { renderScale: 1, detail: 1, maxFps: 48 };
 import { AuroraShaderStage } from "../../components/visual/AuroraShaderStage";
 
 afterEach(() => {
@@ -147,6 +150,7 @@ describe("三套渲染策略（Worker / MainThread WebGL / CSS Silk）", () => {
       width: 1280,
       height: 720,
       dpr: 1,
+      quality: FULL_QUALITY,
       onStateChange: (s) => states.push(s),
       onFatalFallback,
     });
@@ -172,6 +176,7 @@ describe("三套渲染策略（Worker / MainThread WebGL / CSS Silk）", () => {
       width: 800,
       height: 600,
       dpr: 1,
+      quality: FULL_QUALITY,
       onStateChange: (s) => states.push(s),
       onFatalFallback,
     });
@@ -193,6 +198,7 @@ describe("三套渲染策略（Worker / MainThread WebGL / CSS Silk）", () => {
       width: 800,
       height: 600,
       dpr: 1,
+      quality: FULL_QUALITY,
       onStateChange: (s) => states.push(s),
     });
 
@@ -239,6 +245,7 @@ describe("RenderRegistry 轻量 DI 与 AuroraShaderStage 消费边界", () => {
           setTheme: vi.fn(),
           setVisibility: vi.fn(),
           setReducedMotion: vi.fn(),
+          setQuality: vi.fn(),
           dispose: vi.fn(),
         };
       },
@@ -255,6 +262,7 @@ describe("RenderRegistry 轻量 DI 与 AuroraShaderStage 消费边界", () => {
           setTheme: vi.fn(),
           setVisibility: vi.fn(),
           setReducedMotion: vi.fn(),
+          setQuality: vi.fn(),
           dispose: vi.fn(),
         };
       },

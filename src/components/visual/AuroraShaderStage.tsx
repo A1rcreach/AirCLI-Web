@@ -8,7 +8,7 @@ import {
   type RenderStrategyId,
 } from "../../primitive/render";
 import { isMotionReduced } from "../../primitive/reduced-motion";
-import { useHydrationSnapshot, useOptionalPerfController } from "../../primitive/perf";
+import { FULL_RENDER_QUALITY, useHydrationSnapshot, useOptionalPerfController, useRenderQualitySnapshot } from "../../primitive/perf";
 
 export interface AuroraShaderStageProps {
   /** 可选 DI 渲染策略注册表（默认使用启动期全局单例）。 */
@@ -36,6 +36,11 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
   const perfController = useOptionalPerfController();
   const hydration = useHydrationSnapshot();
   const interactiveAllowed = perfController ? hydration.auroraInteractiveReady : true;
+  // Layer 2 质量参数：通过策略会话接口传入，变化时只调参不重挂载会话
+  const qualitySnapshot = useRenderQualitySnapshot();
+  const qualityProfile = perfController ? qualitySnapshot.profile : FULL_RENDER_QUALITY;
+  const qualityRef = useRef(qualityProfile);
+  const sessionRef = useRef<AuroraRendererSession | null>(null);
   const [strategyId, setStrategyId] = useState<RenderStrategyId>(() =>
     !interactiveAllowed || readMaterialTierZero() ? "css-silk" : registry.getBoundStrategy().id,
   );
@@ -73,8 +78,9 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
 
       const dims = getDims();
       setStrategyId(strategy.id);
+      sessionRef.current = null;
 
-      activeSession = strategy.mount({
+      sessionRef.current = activeSession = strategy.mount({
         host,
         canvas: currentCanvas,
         theme: readDocumentTheme(),
@@ -83,6 +89,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
         width: dims.width,
         height: dims.height,
         dpr: dims.dpr,
+        quality: qualityRef.current,
         onStateChange(nextState) {
           if (!disposed) {
             setState(nextState);
@@ -138,8 +145,14 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
       resizeObserver?.disconnect();
       activeSession?.dispose();
       activeSession = null;
+      sessionRef.current = null;
     };
   }, [registry, interactiveAllowed]);
+
+  useEffect(() => {
+    qualityRef.current = qualityProfile;
+    sessionRef.current?.setQuality(qualityProfile);
+  }, [qualityProfile]);
 
   return (
     <div

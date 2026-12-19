@@ -152,7 +152,7 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
     expect(scheduler.getSnapshot().idleModulesReady).toBe(true);
   });
 
-  it("低算力能力探测与 PerfGovernor 封顶下严禁越权升档", () => {
+  it("低算力能力探测与用户手动封顶下严禁越权升档", () => {
     const sched = createFakeSchedulers();
     const tier0Scheduler = new HydrationScheduler({
       capability: LOW_CAP_TIER_0,
@@ -171,7 +171,7 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
     expect(tier0Scheduler.getSnapshot().activeTier).toBe(0);
     expect(tier0Scheduler.getSnapshot().auroraInteractiveReady).toBe(false);
 
-    // 硬件仅允许 Tier 1，且 PerfGovernor 进一步封顶到 0
+    // 硬件仅允许 Tier 1，且用户手动封顶到 0
     const midSched = createFakeSchedulers();
     const tier1Scheduler = new HydrationScheduler({
       capability: MID_CAP_TIER_1,
@@ -187,7 +187,7 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
     expect(tier1Scheduler.getSnapshot().activeTier).toBe(1);
     expect(tier1Scheduler.getSnapshot().auroraInteractiveReady).toBe(true);
 
-    // PerfGovernor 运行期降档封顶至 0
+    // 用户手动封顶至 Tier 0
     tier1Scheduler.updateConstraints({ ceiling: 0 });
     expect(tier1Scheduler.getSnapshot().activeTier).toBe(0);
     expect(tier1Scheduler.getSnapshot().auroraInteractiveReady).toBe(false);

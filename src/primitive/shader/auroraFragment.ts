@@ -35,6 +35,7 @@ uniform vec3 u_c5;
 uniform vec3 u_c6;
 uniform float u_lightMode;
 uniform float u_intensity;
+uniform float u_detail;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -88,11 +89,15 @@ void main() {
     fbm(p * 1.25 + vec2(t * 0.65, -t * 0.35)),
     fbm(p * 1.25 + vec2(-t * 0.42, t * 0.58) + vec2(5.2, 1.3))
   );
-  vec2 r = vec2(
-    fbm(p * 1.75 + 1.85 * q + vec2(1.7, 9.2) + vec2(t * 0.36, -t * 0.22)),
-    fbm(p * 1.75 + 1.85 * q + vec2(8.3, 2.8) + vec2(-t * 0.28, t * 0.34))
-  );
-  float weave = noise(p * 3.2 + 1.4 * r);
+  // Layer 2 质量细节：u_detail < 0.6 时省略二阶域翘曲，< 0.85 时省略织纹噪声（丝带构图不变）
+  vec2 r = q;
+  if (u_detail >= 0.6) {
+    r = vec2(
+      fbm(p * 1.75 + 1.85 * q + vec2(1.7, 9.2) + vec2(t * 0.36, -t * 0.22)),
+      fbm(p * 1.75 + 1.85 * q + vec2(8.3, 2.8) + vec2(-t * 0.28, t * 0.34))
+    );
+  }
+  float weave = u_detail >= 0.85 ? noise(p * 3.2 + 1.4 * r) : 0.55;
 
   // ─── 丝带 1（主丝绸折痕）：自左下偏低斜掠向右上，形成电影主光脊线 ───
   float curve1 =

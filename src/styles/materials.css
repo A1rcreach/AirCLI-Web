@@ -4,10 +4,25 @@
  * 性能边界：backdrop-filter 仅用于关键焦点层（顶栏、浮层、登录玻璃窗、英雄浮层），不用于长列表。
  */
 
+/*
+ * Layer 2 运行期质量调节（<html data-render-quality>）：只缩放毛玻璃模糊半径，不切换材质档位、不卸载组件。
+ * Layer 3 硬下限挂起由 data-aurora-suspended 表达。
+ */
+:root {
+  --perf-blur-scale: 1;
+}
+:root[data-render-quality="balanced"] {
+  --perf-blur-scale: 0.75;
+}
+:root[data-render-quality="low"],
+:root[data-aurora-suspended="true"] {
+  --perf-blur-scale: 0.5;
+}
+
 @utility material-glass {
   background: var(--material-glass-bg);
-  backdrop-filter: blur(var(--material-glass-blur)) saturate(var(--blur-saturate));
-  -webkit-backdrop-filter: blur(var(--material-glass-blur)) saturate(var(--blur-saturate));
+  backdrop-filter: blur(calc(var(--material-glass-blur) * var(--perf-blur-scale, 1))) saturate(var(--blur-saturate));
+  -webkit-backdrop-filter: blur(calc(var(--material-glass-blur) * var(--perf-blur-scale, 1))) saturate(var(--blur-saturate));
   border: 1px solid var(--material-glass-border);
   box-shadow: inset 0 1px 0 0 var(--color-border-highlight), var(--shadow-md);
 }
@@ -245,7 +260,7 @@
   [data-loading-primitive="skeleton"][data-state="reduced"]::before,
   [data-loading-primitive="skeleton"][data-state="reduced"] .ac-skeleton::before,
   :root[data-motion="reduce"] .ac-skeleton::before,
-  :root[data-perf-degraded="true"] .ac-skeleton::before {
+  :root[data-aurora-suspended="true"] .ac-skeleton::before {
     animation: none !important;
     opacity: 0;
     transform: none;
@@ -258,12 +273,12 @@
   :root[data-motion="reduce"] .ac-brand-loader-ring-a,
   :root[data-motion="reduce"] .ac-brand-loader-ring-b,
   :root[data-motion="reduce"] .ac-brand-loader-core,
-  :root[data-perf-degraded="true"] .ac-brand-loader-ribbon,
-  :root[data-perf-degraded="true"] .ac-brand-loader-orbit,
-  :root[data-perf-degraded="true"] .ac-brand-loader-star,
-  :root[data-perf-degraded="true"] .ac-brand-loader-ring-a,
-  :root[data-perf-degraded="true"] .ac-brand-loader-ring-b,
-  :root[data-perf-degraded="true"] .ac-brand-loader-core {
+  :root[data-aurora-suspended="true"] .ac-brand-loader-ribbon,
+  :root[data-aurora-suspended="true"] .ac-brand-loader-orbit,
+  :root[data-aurora-suspended="true"] .ac-brand-loader-star,
+  :root[data-aurora-suspended="true"] .ac-brand-loader-ring-a,
+  :root[data-aurora-suspended="true"] .ac-brand-loader-ring-b,
+  :root[data-aurora-suspended="true"] .ac-brand-loader-core {
     animation: none !important;
   }
 
@@ -306,7 +321,7 @@
     stroke-dashoffset: 0;
   }
   :root[data-motion="reduce"] .ac-topology-flow,
-  :root[data-perf-degraded="true"] .ac-topology-flow,
+  :root[data-aurora-suspended="true"] .ac-topology-flow,
   [data-material-tier="0"] .ac-topology-flow {
     animation: none !important;
     stroke-dasharray: none;
@@ -394,16 +409,16 @@
     background: var(--topbar-bg);
     border-bottom: 1px solid var(--topbar-border);
     box-shadow: var(--topbar-shadow);
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(calc(18px * var(--perf-blur-scale, 1))) saturate(150%);
+    -webkit-backdrop-filter: blur(calc(18px * var(--perf-blur-scale, 1))) saturate(150%);
   }
 
   /* 暗色黑曜石水晶 & 浅色云瓷水晶：真正半透明磨砂玻璃，柔和折射底层流动丝绸极光 */
   [data-stage="aurora"] [data-surface="panel"],
   [data-stage="aurora"] [data-spotlight],
   [data-stage="aurora"] .surface-hero {
-    backdrop-filter: blur(var(--surface-blur)) saturate(172%);
-    -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(172%);
+    backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(172%);
+    -webkit-backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(172%);
   }
 
   /* 顶栏「外观」偏好弹层：4 套主题迷你可视化色板预览（纯 CSS 令牌驱动，零组件字面量色值） */
@@ -517,8 +532,8 @@
 
   /* Frosted 材质管线：超薄通透外壳层（侧栏 / 顶栏 / 底部状态栏） */
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"] {
-    backdrop-filter: blur(36px) saturate(200%);
-    -webkit-backdrop-filter: blur(36px) saturate(200%);
+    backdrop-filter: blur(calc(36px * var(--perf-blur-scale, 1))) saturate(200%);
+    -webkit-backdrop-filter: blur(calc(36px * var(--perf-blur-scale, 1))) saturate(200%);
   }
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="sidebar"] {
@@ -543,8 +558,8 @@
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="statusbar"] {
     background: rgb(255 255 255 / 0.34);
-    backdrop-filter: blur(28px) saturate(190%);
-    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    backdrop-filter: blur(calc(28px * var(--perf-blur-scale, 1))) saturate(190%);
+    -webkit-backdrop-filter: blur(calc(28px * var(--perf-blur-scale, 1))) saturate(190%);
     border-top: 1px solid rgb(255 255 255 / 0.66);
   }
 
@@ -557,8 +572,8 @@
   /* 常规光学玻璃面板：卡片与聚光卡 */
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="panel"],
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-spotlight] {
-    backdrop-filter: blur(32px) saturate(200%);
-    -webkit-backdrop-filter: blur(32px) saturate(200%);
+    backdrop-filter: blur(calc(32px * var(--perf-blur-scale, 1))) saturate(200%);
+    -webkit-backdrop-filter: blur(calc(32px * var(--perf-blur-scale, 1))) saturate(200%);
   }
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-spotlight] {
@@ -568,8 +583,8 @@
   /* 抬升光学表面：英雄焦点面与吸顶工具栏 */
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="elevated"],
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) .surface-hero {
-    backdrop-filter: blur(32px) saturate(200%);
-    -webkit-backdrop-filter: blur(32px) saturate(200%);
+    backdrop-filter: blur(calc(32px * var(--perf-blur-scale, 1))) saturate(200%);
+    -webkit-backdrop-filter: blur(calc(32px * var(--perf-blur-scale, 1))) saturate(200%);
     border-color: rgb(255 255 255 / 0.82);
     box-shadow:
       inset 0 1px 0 0 rgb(255 255 255 / 0.92),
@@ -581,8 +596,8 @@
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) .sticky.top-0 {
     background-color: rgb(255 255 255 / 0.46);
-    backdrop-filter: blur(30px) saturate(200%);
-    -webkit-backdrop-filter: blur(30px) saturate(200%);
+    backdrop-filter: blur(calc(30px * var(--perf-blur-scale, 1))) saturate(200%);
+    -webkit-backdrop-filter: blur(calc(30px * var(--perf-blur-scale, 1))) saturate(200%);
     border-bottom-color: rgb(255 255 255 / 0.70);
     box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.80);
   }
@@ -593,8 +608,8 @@
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="menu"],
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="listbox"],
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="tooltip"] {
-    backdrop-filter: blur(40px) saturate(210%);
-    -webkit-backdrop-filter: blur(40px) saturate(210%);
+    backdrop-filter: blur(calc(40px * var(--perf-blur-scale, 1))) saturate(210%);
+    -webkit-backdrop-filter: blur(calc(40px * var(--perf-blur-scale, 1))) saturate(210%);
   }
 
   /* Tier 0 材质降级：减弱透明或低性能降级时关闭所有表面模糊，退化为高可读实面 */
@@ -694,6 +709,26 @@
     display: none;
   }
 
+  /*
+   * CSS 丝绸兜底极光层的状态驱动显隐：
+   * 仅当 WebGL 极光舞台（worker-webgl / main-webgl）已实际 running 时淡出冗余兜底层，避免重复叠加遮蔽丝带；
+   * Stage 0 首屏、懒加载未就绪、css-silk 回落、减弱动效或 Layer 3 挂起期间，兜底层保持可见，无闪烁无白屏。
+   */
+  .ac-stage-aurora {
+    transition:
+      opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+
+  .ac-shader-stage[data-render-strategy="worker-webgl"][data-render-state="running"] + .ac-stage-aurora,
+  .ac-shader-stage[data-render-strategy="main-webgl"][data-render-state="running"] + .ac-stage-aurora {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 480ms;
+  }
+
   /* ─── 精密可变字体数字滚转（MetricFlow） ─── */
   .ac-metric-flow {
     font-variant-numeric: tabular-nums;
@@ -723,8 +758,8 @@
     border-radius: var(--card-radius);
     background: color-mix(in oklab, var(--card-bg) 52%, transparent);
     box-shadow: var(--elevation-1);
-    backdrop-filter: blur(12px) saturate(130%);
-    -webkit-backdrop-filter: blur(12px) saturate(130%);
+    backdrop-filter: blur(calc(12px * var(--perf-blur-scale, 1))) saturate(130%);
+    -webkit-backdrop-filter: blur(calc(12px * var(--perf-blur-scale, 1))) saturate(130%);
   }
 
   .ac-map-stage::before {
@@ -739,8 +774,8 @@
     background: var(--card-bg);
     background-image: var(--card-sheen);
     box-shadow: var(--elevation-2);
-    backdrop-filter: blur(var(--surface-blur)) saturate(120%);
-    -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(120%);
+    backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(120%);
+    -webkit-backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(120%);
     transition: transform var(--motion-duration-fast) var(--motion-ease-out),
       border-color var(--motion-duration-fast) var(--motion-ease-out);
   }
@@ -782,8 +817,8 @@
     background: var(--surface-hero-bg);
     background-image: var(--card-sheen);
     box-shadow: var(--elevation-3);
-    backdrop-filter: blur(16px) saturate(125%);
-    -webkit-backdrop-filter: blur(16px) saturate(125%);
+    backdrop-filter: blur(calc(16px * var(--perf-blur-scale, 1))) saturate(125%);
+    -webkit-backdrop-filter: blur(calc(16px * var(--perf-blur-scale, 1))) saturate(125%);
   }
 
   .ac-elevated-strip::before {

@@ -38,6 +38,19 @@ export interface RenderProbeEnv {
   readonly now?: () => number;
 }
 
+/**
+ * 策略会话质量参数（Layer 2 质量调节器 → 极光渲染会话）：
+ * 只缩放视觉复杂度，不改变策略、不卸载会话。
+ */
+export interface AuroraQualityParams {
+  /** 相对基础渲染分辨率倍率（1 = 着色器默认分辨率） */
+  readonly renderScale: number;
+  /** 片元细节复杂度（0–1） */
+  readonly detail: number;
+  /** 着色器帧率上限 */
+  readonly maxFps: number;
+}
+
 /** 极光背景策略挂载上下文。 */
 export interface AuroraRenderMountOptions {
   readonly host: HTMLElement;
@@ -48,6 +61,7 @@ export interface AuroraRenderMountOptions {
   readonly width: number;
   readonly height: number;
   readonly dpr: number;
+  readonly quality: AuroraQualityParams;
   readonly onStateChange: (state: RenderRuntimeState) => void;
   readonly onFatalFallback?: () => void;
 }
@@ -59,6 +73,8 @@ export interface AuroraRendererSession {
   setTheme(theme: string): void;
   setVisibility(hidden: boolean): void;
   setReducedMotion(reduced: boolean): void;
+  /** 平滑应用质量参数（重设渲染缓冲分辨率、细节与帧率上限），不重建会话。 */
+  setQuality(quality: AuroraQualityParams): void;
   dispose(): void;
 }
 

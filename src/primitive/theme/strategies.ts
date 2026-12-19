@@ -110,7 +110,7 @@ function runGpuAnimation(
 }
 
 /**
- * 策略 1：瞬时原子令牌切换（Reduced-motion / PerfGovernor 降级 / Tier 0 硬件上限）。
+ * 策略 1：瞬时原子令牌切换（Reduced-motion / Layer 3 极光硬下限挂起 / Tier 0 硬件上限）。
  * 仍完整执行目标主题资源就绪门控（如 glass 懒包），随后零开销原子提交。
  */
 export class InstantTokenSwapStrategy implements ThemeTransitionStrategy {

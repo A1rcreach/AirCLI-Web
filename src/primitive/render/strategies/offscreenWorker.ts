@@ -115,6 +115,7 @@ export class OffscreenCanvasWorkerStrategy implements AuroraRenderStrategy {
         theme: options.theme,
         reduced: options.reduced,
         hidden: options.hidden,
+        quality: options.quality,
       };
       w.postMessage(initMsg, [offscreen]);
     } catch {
@@ -135,6 +136,9 @@ export class OffscreenCanvasWorkerStrategy implements AuroraRenderStrategy {
         if (ready && !disposed) {
           options.onStateChange(computeState(hidden, reduced));
         }
+      },
+      setQuality(quality) {
+        post({ type: "quality", quality });
       },
       setReducedMotion(nextReduced) {
         reduced = nextReduced;
