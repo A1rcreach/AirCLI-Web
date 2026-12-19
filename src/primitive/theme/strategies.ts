@@ -149,7 +149,7 @@ export class InstantTokenSwapStrategy implements ThemeTransitionStrategy {
  * 策略 2：原生 View Transitions API 方向极光丝绸揭幕（首选通道）。
  * 1. 先等待目标主题懒加载包就绪（零 FOUC）；
  * 2. 注入预计算几何令牌并调用 document.startViewTransition 原子更新 data-theme；
- * 3. 在同一条时间轴与缓动曲线上同步执行 ::view-transition-new(root) 裁剪揭幕与极光丝绸前缘光带；
+ * 3. ::view-transition-new(root) 的圆形裁剪揭幕由 CSS 关键帧自第 0 帧驱动，JS 仅在同一时间轴上驱动极光丝绸前缘光带并以 vt.finished 收口；
  * 4. 任何中断或异常均自动 skipTransition 并彻底清理过渡节点与临时变量。
  */
 export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
@@ -205,8 +205,12 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
       };
     }
 
+    const fromBg = readCurrentPageBgToken(root);
+
     removeTransitionLayers(doc);
-    applyGeometryVars(root, context.geometry, context.durationMs);
+    // 几何令牌与旧主题底色必须在 startViewTransition 之前写入 :root：
+    // 视图过渡伪元素一创建，CSS 关键帧即可读取它们，从第 0 帧起就是收起的圆形裁剪。
+    applyGeometryVars(root, context.geometry, context.durationMs, fromBg);
     root.dataset.themeTransition = this.channel;
     this.activeRoot = root;
 
@@ -242,23 +246,8 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
       }
 
       if (readyOk && !context.signal.aborted) {
-        const { originX, originY, maxRadiusPx } = context.geometry;
-        const startClip = `circle(0px at ${originX}px ${originY}px)`;
-        const endClip = `circle(${maxRadiusPx}px at ${originX}px ${originY}px)`;
-
-        const pseudoAnim = runGpuAnimation(
-          root,
-          { clipPath: [startClip, endClip] },
-          {
-            duration: context.durationMs,
-            easing: THEME_TRANSITION_EASING,
-            pseudoElement: "::view-transition-new(root)",
-            fill: "both",
-          },
-          context.signal,
-          context.durationMs,
-        );
-
+        // 新主题快照的圆形揭幕完全由 motion.css 的 ac-theme-vt-reveal 关键帧驱动，
+        // 不再由 JS 在 vt.ready 之后补挂 WAAPI，杜绝首帧整屏裸露新主题的时序空窗。
         const ribbonAnim = runGpuAnimation(
           ribbon,
           [
@@ -275,7 +264,7 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
           context.durationMs,
         );
 
-        await Promise.allSettled([pseudoAnim, ribbonAnim, vt.finished]);
+        await Promise.allSettled([ribbonAnim, vt.finished]);
       } else {
         await vt.finished.catch(() => undefined);
       }

@@ -185,14 +185,30 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
   });
 
   it("View Transitions API 通道按 prepare → startViewTransition → ready → finished 完整执行并在结束时彻底清理", async () => {
+    document.documentElement.dataset.theme = "dark";
+    document.documentElement.style.setProperty("--color-bg-page", "#050711");
     const orchestrator = new ThemeTransitionOrchestrator({
       getViewport: () => ({ width: 1440, height: 900 }),
     });
     const mockVt = createMockViewTransition();
     const callOrder: string[] = [];
 
+    const rootStyleAtStart: Record<string, string> = {};
     const startVT = vi.fn((cb: () => void) => {
       callOrder.push("startViewTransition");
+      // 记录 startViewTransition 被调用瞬间 :root 上的过渡令牌：必须在此刻已全部就绪
+      const style = document.documentElement.style;
+      for (const name of [
+        "--ac-theme-tx",
+        "--ac-theme-ty",
+        "--ac-theme-radius",
+        "--ac-theme-duration",
+        "--ac-theme-from-bg",
+      ]) {
+        rootStyleAtStart[name] = style.getPropertyValue(name);
+      }
+      rootStyleAtStart["data-theme-transition"] =
+        document.documentElement.dataset.themeTransition ?? "";
       cb();
       mockVt.updateCallbackDone.resolve(undefined);
       return mockVt.vt;
@@ -230,7 +246,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
 
     // prepare 尚未就绪前绝不能提前触发 startViewTransition 或修改主题
     expect(startVT).not.toHaveBeenCalled();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("dark");
 
     prepareGate.resolve(undefined);
     await waitFor(() => expect(startVT).toHaveBeenCalledOnce());
@@ -241,12 +257,24 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     expect(document.documentElement.style.getPropertyValue("--ac-theme-ty")).toBe("36px");
     expect(document.querySelector('[data-theme-transition-layer="view-transition"]')).not.toBeNull();
 
-    mockVt.ready.resolve(undefined);
-    await waitFor(() => expect(animateSpy).toHaveBeenCalledOnce());
-    expect(animateSpy.mock.calls[0]?.[1]).toMatchObject({
-      pseudoElement: "::view-transition-new(root)",
-      duration: 320,
+    // CSS 驱动契约：几何令牌、时长、旧主题底色与通道标记在 startViewTransition 之前已写入 :root
+    expect(rootStyleAtStart).toMatchObject({
+      "--ac-theme-tx": "1320px",
+      "--ac-theme-ty": "36px",
+      "--ac-theme-duration": "320ms",
+      "data-theme-transition": "view-transition",
     });
+    expect(rootStyleAtStart["--ac-theme-radius"]).toMatch(/^\d+px$/);
+    expect(["#050711", "var(--color-bg-page)"]).toContain(rootStyleAtStart["--ac-theme-from-bg"]);
+
+    mockVt.ready.resolve(undefined);
+    await Promise.resolve();
+    // 新主题快照揭幕不再由 JS 在 vt.ready 之后补挂 WAAPI（杜绝首帧竞态）
+    expect(
+      animateSpy.mock.calls.some(
+        ([, opts]) => opts?.pseudoElement === "::view-transition-new(root)",
+      ),
+    ).toBe(false);
 
     mockVt.finished.resolve(undefined);
     const result = await pending;
@@ -255,6 +283,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     expect(result.channel).toBe("view-transition");
     expect(document.documentElement.dataset.themeTransition).toBeUndefined();
     expect(document.documentElement.style.getPropertyValue("--ac-theme-tx")).toBe("");
+    expect(document.documentElement.style.getPropertyValue("--ac-theme-from-bg")).toBe("");
     expect(document.querySelector("[data-theme-transition-layer]")).toBeNull();
   });
 
@@ -289,6 +318,73 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(document.documentElement.dataset.themeTransition).toBeUndefined();
     expect(document.querySelector("[data-theme-transition-layer]")).toBeNull();
+  });
+
+  it("View Transition 进行中被中断（skipTransition）后彻底清理过渡标记、令牌与光带层", async () => {
+    const orchestrator = new ThemeTransitionOrchestrator();
+    const mockVt = createMockViewTransition();
+    (document as DocumentWithViewTransition).startViewTransition = vi.fn((cb: () => void) => {
+      cb();
+      mockVt.updateCallbackDone.resolve(undefined);
+      return mockVt.vt;
+    });
+
+    const pending = orchestrator.transition(
+      {
+        fromTheme: "light",
+        toTheme: "dark",
+        durationMs: 300,
+        commit: () => {
+          document.documentElement.dataset.theme = "dark";
+        },
+      },
+      { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
+    );
+    await waitFor(() =>
+      expect(document.documentElement.dataset.themeTransition).toBe("view-transition"),
+    );
+    expect(document.documentElement.style.getPropertyValue("--ac-theme-from-bg")).not.toBe("");
+
+    mockVt.ready.resolve(undefined);
+    orchestrator.cancelActive();
+
+    const result = await pending;
+    expect(mockVt.skipTransition).toHaveBeenCalledOnce();
+    expect(result.status).toBe("aborted");
+    expect(document.documentElement.dataset.themeTransition).toBeUndefined();
+    for (const name of [
+      "--ac-theme-tx",
+      "--ac-theme-ty",
+      "--ac-theme-radius",
+      "--ac-theme-duration",
+      "--ac-theme-from-bg",
+    ]) {
+      expect(document.documentElement.style.getPropertyValue(name)).toBe("");
+    }
+    expect(document.querySelector("[data-theme-transition-layer]")).toBeNull();
+  });
+
+  it("motion.css 以 CSS 关键帧驱动 ::view-transition-new(root) 揭幕，第 0 帧即收起为 0px 并锁定旧主题底衬", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const css = readFileSync(join(process.cwd(), "src/styles/motion.css"), "utf8");
+
+    const newRule = css.match(
+      /:root\[data-theme-transition="view-transition"\]::view-transition-new\(root\)\s*\{([^}]*)\}/,
+    );
+    expect(newRule).not.toBeNull();
+    expect(newRule?.[1]).toMatch(/clip-path:\s*circle\(0px/);
+    expect(newRule?.[1]).toMatch(/animation:\s*ac-theme-vt-reveal[^;]*\bboth\s*;/);
+    expect(newRule?.[1]).not.toMatch(/animation:\s*none/);
+
+    const keyframes = css.match(/@keyframes ac-theme-vt-reveal\s*\{([\s\S]*?)\n {2}\}/);
+    expect(keyframes).not.toBeNull();
+    expect(keyframes?.[1]).toMatch(/from\s*\{\s*clip-path:\s*circle\(0px/);
+    expect(keyframes?.[1]).toMatch(/to\s*\{\s*clip-path:\s*circle\(var\(--ac-theme-radius/);
+
+    expect(css).toMatch(
+      /:root\[data-theme-transition="view-transition"\]::view-transition\s*\{\s*background:\s*var\(--ac-theme-from-bg/,
+    );
   });
 
   it("快速连续切换主题时立即中断上一个在途过渡（skipTransition + 丢弃过期 commit），零残影与竞态", async () => {

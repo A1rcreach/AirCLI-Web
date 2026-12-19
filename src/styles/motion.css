@@ -613,16 +613,35 @@
   /* ── 主题切换极光丝绸揭幕（src/primitive/theme/ThemeTransitionOrchestrator） ──
    * 纯 GPU 合成（clip-path / transform / opacity），零布局跳动、零硬编码色值，
    * 与 BrandLoader 共享同一套 --brand-* 极光丝绸令牌与 --motion-ease-out 缓动语言。 */
-  :root[data-theme-transition="view-transition"]::view-transition-old(root),
-  :root[data-theme-transition="view-transition"]::view-transition-new(root) {
+  /* 过渡底衬锁定旧主题画布底色：跨 color-scheme 暗↔亮切换时，浏览器根画布不会露出默认白/黑。 */
+  :root[data-theme-transition="view-transition"]::view-transition {
+    background: var(--ac-theme-from-bg, var(--color-bg-page));
+  }
+  /* 关闭 UA 默认的 group 形变与 old/new 交叉淡入淡出，揭幕完全由下方 CSS 关键帧驱动。 */
+  :root[data-theme-transition="view-transition"]::view-transition-group(root),
+  :root[data-theme-transition="view-transition"]::view-transition-old(root) {
     animation: none;
     mix-blend-mode: normal;
   }
   :root[data-theme-transition="view-transition"]::view-transition-old(root) {
     z-index: 1;
   }
+  /* 新主题快照由 CSS 关键帧揭幕：伪元素一创建即处于第 0 帧（clip-path 收为 0px），
+   * 不依赖任何 JS 微任务 / WAAPI 挂载，从根上消除首帧整屏裸露新主题的闪烁。
+   * 几何令牌（--ac-theme-tx/ty/radius/duration）由策略在 startViewTransition 之前写入 :root。 */
   :root[data-theme-transition="view-transition"]::view-transition-new(root) {
     z-index: 2;
+    mix-blend-mode: normal;
+    clip-path: circle(0px at var(--ac-theme-tx, 100%) var(--ac-theme-ty, 0%));
+    animation: ac-theme-vt-reveal var(--ac-theme-duration, 520ms) var(--motion-ease-out) both;
+  }
+  @keyframes ac-theme-vt-reveal {
+    from {
+      clip-path: circle(0px at var(--ac-theme-tx, 100%) var(--ac-theme-ty, 0%));
+    }
+    to {
+      clip-path: circle(var(--ac-theme-radius, 150vmax) at var(--ac-theme-tx, 100%) var(--ac-theme-ty, 0%));
+    }
   }
 
   .ac-theme-silk-layer {
