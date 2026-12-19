@@ -23,3 +23,4 @@ export {
   type CinematicRevealOptions,
   type StaggerEntranceOptions,
 } from "./hooks";
+export { SpatialPushPullStage, type SpatialPushPullStageProps } from "./SpatialPushPullStage";

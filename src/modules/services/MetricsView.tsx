@@ -1,3 +1,4 @@
+import { StatusIndicator } from "../../primitive/status";
 import { useState, type ReactNode } from "react";
 import { Activity, BellRing, Cpu, HardDrive, History, Layers, MemoryStick, Network } from "lucide-react";
 import { useAvailability } from "../../access";
@@ -62,7 +63,7 @@ export function MetricsView() {
       <div className="flex flex-col gap-3 p-4 narrow:gap-4 narrow:p-6">
         <div className="flex items-start justify-between gap-3 text-xs text-fg-tertiary">
           <span className="inline-flex min-w-0 items-start gap-2">
-            <span className="mt-1.5 size-1.5 shrink-0 animate-node-pulse rounded-full bg-accent" aria-hidden />
+            <StatusIndicator state="online" size="card" className="mt-1 shrink-0" />
             {t("services.metrics.live", { s: STATS_POLL_MS / 1000, m: STATS_WINDOW_MS / 60_000 })}
           </span>
           <span className="shrink-0 whitespace-nowrap rounded-full bg-inset px-2 py-0.5 font-mono text-2xs">{t("services.metrics.samples", { n: samples.length })}</span>

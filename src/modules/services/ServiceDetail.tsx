@@ -14,6 +14,7 @@ import { useSources } from "../../app/sources-context";
 import { AppLink, useCurrentHostId, useCurrentRoute } from "../../routing";
 import { AutoBadge, PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 import { SharedPiece, SharedSurface } from "../../primitive/shared-element";
+import { SpatialPushPullStage } from "../../motion";
 import { sharedId } from "../../primitive/shared-id";
 import { useOriginLabel } from "./use-labels";
 import { LIST_POLL_MS, isAutoObserved, placementText, takeOverSearch, bootEnabled, frontPanels, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";
@@ -78,8 +79,9 @@ export function ServiceDetail({ name, search, children }: { name: string; search
     <ServiceDetailContext.Provider value={{ detail: data, reload, stats: { ...stats, support: statsSupport } }}>
       <section aria-label={t("services.detail", { name })} className="flex min-h-0 flex-1 flex-col">
         <DetailHeader service={data.info} search={search} />
-        <DetailTabs service={data.info} search={search} />
-        {children}
+        <DetailWorkbench service={data.info} search={search}>
+          {children}
+        </DetailWorkbench>
       </section>
     </ServiceDetailContext.Provider>
   );
@@ -213,7 +215,7 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
           /* 关键事实：宽屏是一排键值；窄屏是一条可横向滑动的事实胶囊 */
           <dl className="-mx-4 mt-3 scroll-strip gap-2 px-4 narrow:mx-0 narrow:mt-4 narrow:flex-wrap narrow:gap-x-8 narrow:gap-y-2 narrow:px-0 narrow:[mask-image:none]">
             {facts.map(([k, v]) => (
-              <div key={k} className="flex max-w-[16rem] flex-col rounded-md border border-line-subtle bg-inset/60 px-3 py-1.5 narrow:max-w-none narrow:border-0 narrow:bg-transparent narrow:p-0">
+              <div key={k} className="material-rim-subtle flex max-w-[16rem] flex-col rounded-md bg-inset/60 px-3 py-1.5 narrow:max-w-none narrow:bg-transparent narrow:p-0 narrow:after:hidden">
                 <dt className="type-overline whitespace-nowrap">{k}</dt>
                 <dd className="truncate font-mono text-sm text-fg narrow:whitespace-normal">{v}</dd>
               </div>
@@ -242,16 +244,14 @@ function TakeOver({ service: s }: { service: Service }) {
   );
 }
 
-function DetailTabs({ service: s, search }: { service: Service; search: ServiceSearch }) {
+function DetailWorkbench({ service: s, search, children }: { service: Service; search: ServiceSearch; children: ReactNode }) {
   const { t } = useI18n();
-  const { pathname } = useCurrentRoute();
   const hostId = useCurrentHostId();
-  const base = `/hosts/${encodeURIComponent(hostId)}/services/${encodeURIComponent(s.name)}`;
+  const { pathname } = useCurrentRoute();
+  const terminalVisible = useAdminVisible("service.ext.docker.exec", s.name);
+  const base = "/hosts/" + encodeURIComponent(hostId) + "/services/" + encodeURIComponent(s.name);
   const params = { hostId, name: s.name };
-  // 容器终端是管理员专属的高危入口：策略不允许时标签整个不出现
   const panels = servicePanels(s);
-  const terminal = panels.find((p) => p.kind === "terminal");
-  const terminalVisible = useAdminVisible(terminal?.readOp ?? "service.show", s.name);
   const tabs = [
     { key: "overview", label: t("services.tab.overview"), to: "/hosts/$hostId/services/$name" as const, params, search: { ...search }, current: pathname === base || pathname === base + "/" },
     { key: "logs", label: t("services.tab.logs"), to: "/hosts/$hostId/services/$name/logs" as const, params, search: { ...search }, current: pathname === base + "/logs" },
@@ -269,11 +269,27 @@ function DetailTabs({ service: s, search }: { service: Service; search: ServiceS
       current: pathname === base + "/x/" + id,
     })),
   ];
+  const activeIdx = tabs.findIndex((tab) => tab.current);
+  const subPath = pathname.startsWith(base) ? pathname.slice(base.length).replace(/^\/+|\/+$/g, "") : "";
+  const activeKey = subPath || "overview";
+
   return (
-    <div className="relative z-1 -mt-3 shrink-0 px-4 pb-2 narrow:px-6">
-      <div className="material-glass inline-flex max-w-full overflow-x-auto rounded-lg px-2 py-1 shadow-raised no-scrollbar">
-        <TabLinks label={t("services.tabs")} tabs={tabs} />
+    <>
+      <div className="relative z-1 -mt-3 shrink-0 px-4 pb-2 narrow:px-6">
+        <div
+          data-surface="workbench-tabs"
+          className="material-glass material-rim inline-flex max-w-full overflow-x-auto rounded-lg border-transparent px-2 py-1 shadow-raised no-scrollbar"
+        >
+          <TabLinks label={t("services.tabs")} tabs={tabs} />
+        </div>
       </div>
-    </div>
+      <SpatialPushPullStage
+        activeIndex={activeIdx}
+        activeKey={activeKey}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {children}
+      </SpatialPushPullStage>
+    </>
   );
 }

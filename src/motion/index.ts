@@ -19,5 +19,7 @@ export {
   useOpticalArcTween,
   type SpringName,
   type CinematicRevealOptions,
+  SpatialPushPullStage,
   type StaggerEntranceOptions,
+  type SpatialPushPullStageProps,
 } from "../primitive/motion";
