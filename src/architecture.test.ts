@@ -265,12 +265,26 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
     expect(stageFile).not.toContain("AuroraWebGLRenderer");
   });
 
-  it("PerfHud 是纯观测者：不引用 quality 治理或 render 写入接口，不反向触发降档", () => {
-    const hudFile = runtime.find((f) => f.rel === "primitive/perf/PerfHud.tsx")?.text ?? "";
-    expect(hudFile).not.toContain("./quality");
-    expect(hudFile).not.toContain("restoreAutoTier");
-    expect(hudFile).not.toContain("setManualTierOverride");
-    expect(hudFile).not.toContain("setAutoDowngrade");
+  it("轨 A 观测浮窗（壳与懒加载主体）是纯观测者：不引用 quality 治理或 render 写入接口，不反向触发降档", () => {
+    const hudFiles = runtime.filter((f) => /^primitive\/perf\/(PerfHud|PerfHudPanel)\.tsx$/.test(f.rel));
+    expect(hudFiles.map((f) => f.rel).sort()).toEqual(["primitive/perf/PerfHud.tsx", "primitive/perf/PerfHudPanel.tsx"]);
+    for (const hudFile of hudFiles) {
+      expect(hudFile.text).not.toContain("./quality");
+      expect(hudFile.text).not.toContain("restoreAutoTier");
+      expect(hudFile.text).not.toContain("setManualTierOverride");
+      expect(hudFile.text).not.toContain("setAutoDowngrade");
+      expect(hudFile.text).not.toContain("setQualityRegulationActive");
+    }
+  });
+
+  it("轨 A 浮窗主体只能经 PerfHud 壳动态 import() 懒加载，且壳在关闭态不静态引入面板代码", () => {
+    const shell = runtime.find((f) => f.rel === "primitive/perf/PerfHud.tsx")?.text ?? "";
+    expect(shell).toMatch(/import\("\.\/PerfHudPanel"\)/);
+    expect(importedModules(shell)).not.toContain("./PerfHudPanel");
+    const staticImporters = runtime
+      .filter((f) => f.rel !== "primitive/perf/PerfHud.tsx")
+      .filter((f) => importedModules(f.text).some((imp) => /PerfHudPanel$/.test(imp)));
+    expect(staticImporters.map((f) => f.rel)).toEqual([]);
   });
 
   it("主题切换编排原语内聚在 src/primitive/theme/，禁止反向依赖业务/布局/设置/主题层且零硬编码色值", () => {

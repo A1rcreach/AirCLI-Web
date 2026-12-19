@@ -7,7 +7,8 @@
  * 3. 旗舰玻璃主题运行时包（packs/glass）必须独立分包产出，且不得进入首屏静态闭包（入口 JS/CSS、index.html 预加载与其同步 import 的全部 chunk）；
  * 4. 懒加载边界守卫：本该按需加载的重型依赖（ECharts 图表、d3-geo/topojson/world-atlas 地图、cobe 3D 地球仪）
  *    不得被静态打进首屏静态闭包——既按 vite.config.ts 的分包组 chunk 名判定，也按库内特征串判定（防止分包组失效后被内联进其它 chunk）；
- * 5. 字体构建管线守卫：禁止旧重复 CJK 字族、Smiley Sans、font-display:block 以及重复 .woff2 声明进入产物。
+ * 5. 轨 A 性能观测浮窗懒加载守卫：PerfHudPanel 主体必须独立成懒加载 chunk，且不得进入首屏静态闭包；
+ * 6. 字体构建管线守卫：禁止旧重复 CJK 字族、Smiley Sans、font-display:block 以及重复 .woff2 声明进入产物。
  *
  * 观测（只打印，不设体积阈值、不阻断构建）：首屏静态闭包、按需懒加载重型包与全部 JS/CSS/字体资源的 raw / gzip 体积清单。
  *
@@ -154,7 +155,33 @@ for (const dep of lazyHeavyDeps) {
   lazyReport.push({ label: dep.label, chunks, ok: leakedChunks.length === 0 && markerLeaks.length === 0 });
 }
 
-// 5. 字体管线去重与产物守卫
+// 5. 轨 A 性能观测浮窗懒加载守卫：浮窗主体（PerfHudPanel）必须独立成懒加载 chunk，且不得进入首屏静态闭包
+const hudPanelChunks = assetNames.filter((n) => /^PerfHudPanel-[\w-]+\.js$/.test(n));
+const hudPanelMarker = /data-perf-hud-panel/;
+let hudPanelOk = true;
+if (hudPanelChunks.length === 0) {
+  fail("轨 A 性能观测浮窗主体未产出独立懒加载 chunk（缺少 PerfHudPanel-*.js）");
+  hudPanelOk = false;
+}
+for (const n of hudPanelChunks) {
+  if (initial.has(n)) {
+    fail("轨 A 性能观测浮窗主体 chunk 进入了首屏静态闭包：" + chainOf(n));
+    hudPanelOk = false;
+  }
+}
+for (const [name, text] of initialText) {
+  if (hudPanelMarker.test(text)) {
+    fail("轨 A 性能观测浮窗主体代码泄漏进了首屏静态闭包：" + name);
+    hudPanelOk = false;
+  }
+}
+if (!hudPanelChunks.some((n) => hudPanelMarker.test(readFileSync(join(assetsDir, n), "utf8")))) {
+  fail("PerfHudPanel-*.js 中未找到浮窗主体特征串 data-perf-hud-panel");
+  hudPanelOk = false;
+}
+lazyReport.push({ label: "轨 A 性能观测浮窗主体（PerfHudPanel）", chunks: hudPanelChunks, ok: hudPanelOk });
+
+// 6. 字体管线去重与产物守卫
 const entryCssText = readFileSync(join(assetsDir, entryCss), "utf8");
 const forbiddenFontMarkers = [/AC CJK Text/, /AC CJK Display/, /AC CJK Mono/, /Smiley Sans/, /font-display:\s*block/];
 for (const marker of forbiddenFontMarkers) {

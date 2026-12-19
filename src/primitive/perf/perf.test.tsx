@@ -48,11 +48,22 @@ describe("性能模块本机偏好（prefs）", () => {
     const store = memoryStorage();
     expect(loadPerfPrefs(store)).toEqual(DEFAULT_PERF_PREFS);
 
-    savePerfPrefs({ hudEnabled: true, autoDowngrade: false, manualTierOverride: 1 }, store);
+    savePerfPrefs(
+      {
+        hudEnabled: true,
+        autoDowngrade: false,
+        manualTierOverride: 1,
+        hudPlacement: { x: 40, y: 80, corner: "top-left" },
+        hudMinimized: true,
+      },
+      store,
+    );
     expect(loadPerfPrefs(store)).toEqual({
       hudEnabled: true,
       autoDowngrade: false,
       manualTierOverride: 1,
+      hudPlacement: { x: 40, y: 80, corner: "top-left" },
+      hudMinimized: true,
     });
 
     // 非法 JSON 或非法档位值自动回落默认
@@ -61,6 +72,15 @@ describe("性能模块本机偏好（prefs）", () => {
       hudEnabled: true,
       autoDowngrade: true,
       manualTierOverride: null,
+      hudPlacement: DEFAULT_PERF_PREFS.hudPlacement,
+      hudMinimized: false,
+    });
+
+    // 非法落位字段逐项回落默认
+    store.setItem(PERF_PREFS_STORAGE_KEY, '{"hudPlacement":{"x":"a","y":12,"corner":"middle"},"hudMinimized":"yes"}');
+    expect(loadPerfPrefs(store)).toEqual({
+      ...DEFAULT_PERF_PREFS,
+      hudPlacement: { ...DEFAULT_PERF_PREFS.hudPlacement, y: 12 },
     });
   });
 });
@@ -371,8 +391,11 @@ describe("性能悬浮 HUD（纯观测者）与设置诊断面板", () => {
     await renderWithProviders(<div />, { theme: "dark" });
 
     expect(document.querySelector("[data-perf-hud]")).not.toBeNull();
-    const collapseBtn = screen.getByRole("button", { name: /折叠性能 HUD/ });
+    const hud = await screen.findByRole("complementary", { name: /实时性能监控 HUD/ });
+    expect(hud).toHaveAttribute("data-hud-mode", "panel");
+    const collapseBtn = screen.getByRole("button", { name: /折叠为迷你徽章/ });
     await user.click(collapseBtn);
-    expect(screen.getByRole("button", { name: /展开性能 HUD/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /展开完整性能面板/ })).toBeInTheDocument();
+    expect(hud).toHaveAttribute("data-hud-mode", "badge");
   });
 });

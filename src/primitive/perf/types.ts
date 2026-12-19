@@ -1,6 +1,7 @@
 import type { MaterialTier, SurfaceMode, ThemeName } from "../../theme/types";
 import type { RenderStrategyId } from "../render";
 import type { RenderQualityLevel } from "./quality";
+import type { PerfHudPlacement } from "./hudPlacement";
 
 export interface PerfPrefs {
   /** 是否显示实时悬浮性能 HUD（默认关闭，关闭时零采样开销） */
@@ -9,6 +10,10 @@ export interface PerfPrefs {
   autoDowngrade: boolean;
   /** 手动材质档位封顶（null 表示遵循自动探测与自适应守卫） */
   manualTierOverride: MaterialTier | null;
+  /** 轨 A 浮窗落位：自由坐标 + 吸附角（吸附角为锚点） */
+  hudPlacement: PerfHudPlacement;
+  /** 轨 A 浮窗是否折叠为迷你徽章 */
+  hudMinimized: boolean;
 }
 
 export interface WebVitalsSnapshot {

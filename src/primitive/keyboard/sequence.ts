@@ -52,6 +52,19 @@ export function findProblems(entries: readonly string[], { targets, taken }: { t
   });
 }
 
+/**
+ * 把 Alt 组合键按物理键码归一成 "alt+<字母>" 或 "alt+shift+<字母>"；
+ * macOS 下 Option 会改写 e.key，故只看 e.code。带 Ctrl/Cmd 或非字母键返回 null。
+ */
+export function altChordOf(e: { code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string | null {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return null;
+  const m = /^Key([A-Z])$/.exec(e.code);
+  if (!m) return null;
+  const letter = m[1];
+  if (!letter) return null;
+  return (e.shiftKey ? "alt+shift+" : "alt+") + letter.toLowerCase();
+}
+
 /** 把键盘事件归一成一个“键”；不可作为快捷键的事件返回 null。 */
 export function keyOf(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string | null {
   if (e.altKey) return null;

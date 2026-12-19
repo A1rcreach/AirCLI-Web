@@ -1,6 +1,7 @@
 import type { MaterialTier } from "../../theme/types";
 import { STORAGE_KEYS, createStorageStore, jsonCodec, useStorageValue, type StorageBackend } from "../storage";
 import type { PerfPrefs } from "./types";
+import { DEFAULT_PERF_HUD_PLACEMENT, isPerfHudCorner, type PerfHudPlacement } from "./hudPlacement";
 
 export const PERF_PREFS_STORAGE_KEY = STORAGE_KEYS.perfPrefs;
 
@@ -8,10 +9,24 @@ export const DEFAULT_PERF_PREFS: PerfPrefs = {
   hudEnabled: false,
   autoDowngrade: true,
   manualTierOverride: null,
+  hudPlacement: DEFAULT_PERF_HUD_PLACEMENT,
+  hudMinimized: false,
 };
 
 function isMaterialTier(v: unknown): v is MaterialTier {
   return v === 0 || v === 1 || v === 2;
+}
+
+function normalizePlacement(v: unknown): PerfHudPlacement {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { ...DEFAULT_PERF_HUD_PLACEMENT };
+  const o = v as Partial<Record<keyof PerfHudPlacement, unknown>>;
+  const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+  const corner = o.corner === null || isPerfHudCorner(o.corner) ? o.corner : DEFAULT_PERF_HUD_PLACEMENT.corner;
+  return {
+    x: finite(o.x) ? o.x : DEFAULT_PERF_HUD_PLACEMENT.x,
+    y: finite(o.y) ? o.y : DEFAULT_PERF_HUD_PLACEMENT.y,
+    corner,
+  };
 }
 
 /** 逐字段容错：非法字段各自回落默认 */
@@ -25,6 +40,8 @@ function normalizePerfPrefs(parsed: unknown): PerfPrefs | undefined {
       obj.manualTierOverride === null || isMaterialTier(obj.manualTierOverride)
         ? obj.manualTierOverride
         : DEFAULT_PERF_PREFS.manualTierOverride,
+    hudPlacement: normalizePlacement(obj.hudPlacement),
+    hudMinimized: typeof obj.hudMinimized === "boolean" ? obj.hudMinimized : DEFAULT_PERF_PREFS.hudMinimized,
   };
 }
 

@@ -11,7 +11,7 @@ const SEQUENCE_TIMEOUT_MS = 1200;
 
 /**
  * 应用里唯一的快捷键分发：一个 keydown 监听，所有快捷键都在这里登记。
- * 无修饰序列在焦点位于输入控件时不触发；组合键随时触发。
+ * 无修饰序列与 Alt 组合键在焦点位于输入控件时不触发；mod 组合键随时触发。
  */
 export class ShortcutDispatcher {
   private bindings = new Map<string, Shortcut>();
@@ -48,6 +48,14 @@ export class ShortcutDispatcher {
 
   /** 返回是否已处理（调用方据此 preventDefault） */
   handle(key: string, { inEditable, now }: { inEditable: boolean; now: number }): boolean {
+    // Alt 组合键视同单字符快捷键：焦点位于输入控件时不触发
+    if (key.startsWith("alt+")) {
+      this.buffer = [];
+      if (inEditable) return false;
+      const hit = this.snapshot.find((b) => b.keys === key);
+      hit?.run();
+      return Boolean(hit);
+    }
     if (key.startsWith("mod+")) {
       this.buffer = [];
       const hit = this.snapshot.find((b) => b.keys === key);
