@@ -280,8 +280,53 @@
   .ac-topology-link[data-tone="success"] {
     stroke: var(--color-success);
   }
+
+  /* 网关拓扑光学流线（纯 SVG stroke-dashoffset 合成，全令牌色，支持减弱动效与降档静态降级） */
+  .ac-topology-track {
+    stroke: var(--color-border-subtle);
+    stroke-opacity: 0.72;
+  }
+  .ac-topology-flow {
+    stroke: var(--brand-highlight);
+    stroke-dasharray: 12 24;
+    stroke-dashoffset: 36;
+    animation: ac-topology-beam 2.4s linear infinite;
+  }
+  .ac-topology-flow[data-tone="success"] {
+    stroke: var(--color-success);
+  }
+  .ac-topology-flow[data-tone="warning"] {
+    stroke: var(--color-warning);
+    animation-duration: 3.6s;
+  }
+  .ac-topology-flow[data-tone="danger"] {
+    stroke: var(--color-danger);
+    animation: none;
+    stroke-dasharray: 3 4;
+    stroke-dashoffset: 0;
+  }
+  :root[data-motion="reduce"] .ac-topology-flow,
+  :root[data-perf-degraded="true"] .ac-topology-flow,
+  [data-material-tier="0"] .ac-topology-flow {
+    animation: none !important;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    stroke-opacity: 0.75;
+  }
 }
 
+@keyframes ac-topology-beam {
+  from { stroke-dashoffset: 36; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-topology-flow {
+    animation: none !important;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    stroke-opacity: 0.75;
+  }
+}
 @keyframes ac-skeleton-sweep {
   0% { transform: translate3d(-100%, 0, 0); opacity: 0.45; }
   50% { opacity: 0.92; }

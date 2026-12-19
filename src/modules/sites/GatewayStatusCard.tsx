@@ -3,6 +3,7 @@ import { Waypoints } from "lucide-react";
 import { Badge } from "../../components/base/Badge";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ABI_BLOCKS_BIND, sandboxAbi } from "./model";
+import { StatusIndicator, type StatusState } from "../../primitive/status";
 import { PhaseBadge } from "./labels";
 import type { GatewayStatus } from "./source";
 
@@ -18,10 +19,11 @@ export function GatewayStatusCard({ status, now }: { status: GatewayStatus | nul
   return (
     <section
       aria-label={label}
-      className="hairline-top flex flex-col gap-2.5 rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) px-4 py-3 shadow-(--card-shadow)"
+      className="material-rim flex flex-col gap-2.5 rounded-(--card-radius) border border-transparent bg-(--card-bg) px-4 py-3 shadow-(--card-shadow)"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
         <div className="flex flex-wrap items-center gap-2.5">
+          <StatusIndicator state={gatewayPhaseToStatus(status.phase)} size="card" />
           <h2 className="text-sm font-medium text-fg">{label}</h2>
           <PhaseBadge phase={status.phase} />
           {status.startedAt ? <span className="text-xs text-fg-tertiary">{t("sites.startedAt", { when: format.relative(status.startedAt, now) })}</span> : null}
@@ -89,4 +91,11 @@ export function GatewayStatusCard({ status, now }: { status: GatewayStatus | nul
       </div>
     </section>
   );
+}
+
+function gatewayPhaseToStatus(phase: GatewayStatus["phase"]): StatusState {
+  if (phase === "running") return "online";
+  if (phase === "backoff") return "warning";
+  if (phase === "stopped") return "offline";
+  return "critical";
 }
