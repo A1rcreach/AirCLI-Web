@@ -1,8 +1,8 @@
 import { useId } from "react";
 
 /**
- * 登录舞台：轻量极光流体背景（纯 CSS 渐变网格 + SVG 丝绸极光丝带 + 星轨弧线 + 地平线微光 + 微噪点）。
- * 颜色全部来自 --login-* / --brand-* 语义令牌，五套主题各自赋值；丝带慢漂只动 transform / opacity。
+ * 登录极光舞台：纯 CSS 渐变网格 + 纯 SVG 丝绸极光丝带 + 星轨弧线与四角星锚点 + 地平线微光 + 光学微噪点。
+ * 颜色全部来自 --login-* / --brand-* 语义令牌，适配五套主题；慢漂仅操作 transform / opacity，支持 tier-0 与 reduced-motion 静态降级。
  */
 
 // 丝绸丝带：上缘曲线 + 下缘回程曲线围成的闭合带
@@ -15,17 +15,23 @@ const RIBBON_FAR =
 const RIBBON_LOW =
   "M-120 880 C 260 820, 520 900, 860 800 S 1300 660, 1560 620 L1560 690 C 1300 730, 1120 866, 860 884 S 260 902, -120 946 Z";
 
+/** 与 BrandMark 同源的纯 SVG 四角星几何，用于星轨远景锚点 */
+const STAR_GLYPH = "M0 -6 L1.4 -1.4 L6 0 L1.4 1.4 L0 6 L-1.4 1.4 L-6 0 L-1.4 -1.4 Z";
+
 export function LoginBackdrop() {
   const id = "lb" + useId().replace(/[^a-zA-Z0-9]/g, "");
 
   return (
     <div aria-hidden data-surface="login-backdrop" className="login-stage pointer-events-none absolute inset-0 overflow-hidden">
-      {/* 渐变网格：大面积柔光，缓慢漂移 */}
-      <div className="login-mesh login-mesh-a" />
-      <div className="login-mesh login-mesh-b" />
-      <div className="login-mesh login-mesh-c" />
+      {/* L0 渐变网格：大面积柔光，缓慢漂移 */}
+      <div data-stage-depth="ambient" className="absolute inset-0">
+        <div className="login-mesh login-mesh-a" />
+        <div className="login-mesh login-mesh-b" />
+        <div className="login-mesh login-mesh-c" />
+      </div>
 
-      <svg className="absolute inset-0 size-full" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      {/* L1 丝绸极光丝带 + L2 星轨弧线与远景星芒锚点 */}
+      <svg data-stage-depth="silk" className="absolute inset-0 size-full" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id={id + "main"} x1="0" y1="700" x2="1440" y2="120" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="var(--login-ribbon-a)" stopOpacity="0" />
@@ -77,8 +83,8 @@ export function LoginBackdrop() {
           <path d={RIBBON_LOW} fill={"url(#" + id + "low)"} filter={"url(#" + id + "softer)"} />
         </g>
 
-        {/* 星轨弧线：倾斜椭圆轨道，给舞台纵深 */}
-        <g fill="none">
+        {/* 星轨弧线与品牌四角星锚点：倾斜椭圆轨道拉开舞台纵深 */}
+        <g data-stage-depth="orbit" fill="none">
           <ellipse cx="720" cy="520" rx="820" ry="300" transform="rotate(-16 720 520)" stroke={"url(#" + id + "orbit)"} strokeWidth="1" />
           <ellipse
             cx="720"
@@ -91,11 +97,15 @@ export function LoginBackdrop() {
             strokeDasharray="2 9"
             strokeWidth="1"
           />
+          <g fill="var(--login-ribbon-edge)" opacity="0.55">
+            <path d={STAR_GLYPH} transform="translate(216 346) scale(0.95)" />
+            <path d={STAR_GLYPH} transform="translate(1248 214) scale(0.75)" opacity="0.7" />
+          </g>
         </g>
       </svg>
 
-      {/* 四周景深压暗，聚焦中心舞台 */}
-      <div className="login-vignette absolute inset-0" />
+      {/* L3 四周景深压暗 + 地平线微光 + 光学微噪点 */}
+      <div data-stage-depth="vignette" className="login-vignette absolute inset-0" />
       <div className="horizon-glow" />
       <div className="absolute inset-0 material-noise" />
     </div>

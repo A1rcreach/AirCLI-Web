@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import * as m from "motion/react-m";
 import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { SPRING_STAGE } from "../../motion";
@@ -9,6 +9,8 @@ import { TextField } from "../../components/base/TextField";
 import { ControlError } from "../../control";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
+import { useMotionReduced } from "../../primitive/reduced-motion";
+import { StatusIndicator } from "../../primitive/status";
 import { safeRedirect, useSession } from "../../session";
 import { LoginBackdrop } from "./LoginBackdrop";
 import { Trail } from "./Trail";
@@ -20,14 +22,19 @@ interface LoginPageProps {
 
 type Failure = { text: string; requestId: string | null };
 
+function stageStep(step: number): CSSProperties {
+  return { "--stage-step": step } as CSSProperties;
+}
+
 /**
  * AirCreach 登录舞台：
- * 左侧为品牌门面舞台（倾斜星轨四角星徽标 BrandOrbitMark + 主机脉搏），
- * 右侧为光学玻璃登录面板（品牌锁组：负空间星芒 A + ΛIRCR≡ΛCH 字标；1px 方向性高光描边 + 分层海拔阴影 + 轨道终点星芒）。
+ * 左侧为阶梯式品牌极光主舞台（BrandOrbitMark + BrandWordmark → 标语 → 导语 → 主机脉搏胶囊），
+ * 右侧为精密切角光学玻璃面板（1px mask-composite 方向性高光描边 + 分层海拔阴影 + 航迹终点星芒 + 两步凭证切换）。
  */
 export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
   const { t } = useI18n();
   const session = useSession();
+  const reduced = useMotionReduced();
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
@@ -90,39 +97,45 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
   };
 
   const host = globalThis.location?.host ?? "";
+  const stepMotion = reduced
+    ? { initial: false as const, animate: { opacity: 1, x: 0 }, exit: { opacity: 1, x: 0 }, transition: { duration: 0 } }
+    : { transition: SPRING_STAGE };
 
   return (
     <div className="relative h-dvh overflow-hidden bg-page text-fg">
       <LoginBackdrop />
       <main className="relative z-10 mx-auto grid h-full w-full max-w-[1260px] grid-cols-1 content-center items-center gap-12 overflow-y-auto px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))] narrow:px-6 compact:grid-cols-[minmax(0,1fr)_432px] compact:px-14">
         {/* 手机端品牌门面：桌面左栏隐藏时，在卡片上方保留倾斜星轨徽标与字标 */}
-        <header className="mx-auto flex animate-rise-in flex-col items-center gap-2 compact:hidden">
+        <header style={stageStep(0)} className="ac-stage-step mx-auto flex flex-col items-center gap-2 compact:hidden">
           <BrandOrbitMark size={60} label="AirCreach" />
           <BrandWordmark size={12} className="text-fg-secondary" />
         </header>
 
-        {/* 左侧品牌极光主舞台 */}
-        <section className="hidden max-w-xl animate-rise-in compact:block">
-          <div className="flex items-center gap-4">
+        {/* 左侧品牌极光主舞台：4 阶递进视觉层级 */}
+        <section data-stage-hierarchy="stepped" className="hidden max-w-xl compact:block">
+          <div style={stageStep(0)} className="ac-stage-step flex items-center gap-4">
             <BrandOrbitMark size={92} label="AirCreach" />
             <BrandWordmark size={15} className="text-fg-secondary" />
           </div>
-          <p className="type-overline mt-8 text-accent-fg">{t("login.overline")}</p>
-          <h1 className="type-brand brand-text mt-4 w-fit whitespace-pre-line">{t("login.tagline")}</h1>
-          <p className="mt-5 max-w-lg text-md leading-relaxed text-fg-secondary">{t("login.lead")}</p>
+          <div style={stageStep(1)} className="ac-stage-step">
+            <p className="type-overline mt-8 text-accent-fg">{t("login.overline")}</p>
+            <h1 className="type-brand brand-text mt-4 w-fit whitespace-pre-line">{t("login.tagline")}</h1>
+          </div>
+          <p style={stageStep(2)} className="ac-stage-step mt-5 max-w-lg text-md leading-relaxed text-fg-secondary">
+            {t("login.lead")}
+          </p>
           {host ? (
-            <p className="mt-10 inline-flex items-center gap-2.5 rounded-full border border-line bg-surface/50 px-3.5 py-1.5 font-mono text-xs text-fg-secondary backdrop-blur-sm">
-              <span
-                aria-hidden
-                className="size-1.5 rounded-full bg-accent-fg shadow-[0_0_10px_var(--brand-star-glow)] animate-node-pulse"
-              />
-              {t("login.host", { host })}
-            </p>
+            <div style={stageStep(3)} className="ac-stage-step mt-10">
+              <p className="material-rim-subtle inline-flex items-center gap-2.5 rounded-full bg-surface/55 px-3.5 py-1.5 font-mono text-xs text-fg-secondary backdrop-blur-sm">
+                <StatusIndicator state="online" size="card" />
+                {t("login.host", { host })}
+              </p>
+            </div>
           ) : null}
         </section>
 
-        {/* 右侧精密切角光学玻璃登录面板 */}
-        <div className="relative mx-auto w-full max-w-[432px] animate-rise-in [animation-delay:120ms]">
+        {/* 右侧精密切角光学玻璃登录面板（L3 焦点浮岛） */}
+        <div style={stageStep(2)} className="ac-stage-step relative mx-auto w-full max-w-[432px]">
           <span className="hidden compact:contents">
             <Trail />
           </span>
@@ -139,126 +152,149 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
 
           <div
             data-surface="login-card"
+            data-login-step={step}
             className="login-card material-glass material-rim material-rim-flagship relative overflow-hidden rounded-2xl border-transparent p-6 narrow:p-9"
           >
             <div aria-hidden className="horizon-glow" />
-            <div className="mb-6 flex items-center justify-between gap-3 narrow:mb-7">
+            <div className="mb-5 flex items-center justify-between gap-3 narrow:mb-6">
               <span className="inline-flex items-center gap-2.5">
                 <BrandMark size={24} />
                 <BrandWordmark size={13} label="AirCreach" />
               </span>
-              <span className="rounded-full border border-line-subtle bg-inset/70 px-2.5 py-0.5 font-mono text-2xs tracking-caps text-fg-tertiary uppercase">
+              <span className="material-rim-subtle rounded-full bg-inset/70 px-2.5 py-0.5 font-mono text-2xs tracking-caps text-fg-tertiary uppercase">
                 {t("app.console")}
               </span>
             </div>
 
-            {step === "credentials" ? (
-              <m.div key="credentials" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_STAGE}>
-                <h2 className="type-headline">{t("login.heading")}</h2>
-                {host ? <p className="mt-1.5 font-mono text-xs text-fg-tertiary compact:hidden">{t("login.host", { host })}</p> : null}
+            {/* 阶梯进度发丝指示条（凭证 -> 两步验证） */}
+            <div aria-hidden className="mb-6 flex items-center gap-1.5">
+              <span className="h-[2px] flex-1 rounded-full bg-accent transition-opacity duration-normal" />
+              <span
+                className={
+                  step === "code"
+                    ? "h-[2px] flex-1 rounded-full bg-accent transition-opacity duration-normal"
+                    : "h-[2px] flex-1 rounded-full bg-line-subtle transition-opacity duration-normal"
+                }
+              />
+            </div>
 
-                <form className="mt-7 flex flex-col gap-4" onSubmit={submit} noValidate aria-label={t("login.title")}>
-                  <TextField
-                    ref={accountRef}
-                    label={t("login.account")}
-                    name="username"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    autoFocus
-                    value={account}
-                    onChange={(e) => setAccount(e.target.value)}
-                    leading={<UserRound aria-hidden className="size-4" />}
-                    error={missing.account ? t("login.required", { field: t("login.account") }) : undefined}
-                    disabled={busy}
-                  />
-                  <TextField
-                    ref={passwordRef}
-                    label={t("login.password")}
-                    name="password"
-                    type={reveal ? "text" : "password"}
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    leading={<KeyRound aria-hidden className="size-4" />}
-                    trailing={
+              {step === "credentials" ? (
+                <m.div
+                  key="credentials"
+                  initial={reduced ? false : { opacity: 0.01, x: -12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={stepMotion.transition}
+                >
+                  <h2 className="type-headline">{t("login.heading")}</h2>
+                  {host ? <p className="mt-1.5 font-mono text-xs text-fg-tertiary compact:hidden">{t("login.host", { host })}</p> : null}
+
+                  <form className="mt-7 flex flex-col gap-4" onSubmit={submit} noValidate aria-label={t("login.title")}>
+                    <TextField
+                      ref={accountRef}
+                      label={t("login.account")}
+                      name="username"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      autoFocus
+                      value={account}
+                      onChange={(e) => setAccount(e.target.value)}
+                      leading={<UserRound aria-hidden className="size-4" />}
+                      error={missing.account ? t("login.required", { field: t("login.account") }) : undefined}
+                      disabled={busy}
+                    />
+                    <TextField
+                      ref={passwordRef}
+                      label={t("login.password")}
+                      name="password"
+                      type={reveal ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      leading={<KeyRound aria-hidden className="size-4" />}
+                      trailing={
+                        <button
+                          type="button"
+                          onClick={() => setReveal(!reveal)}
+                          aria-label={reveal ? t("login.hidePassword") : t("login.showPassword")}
+                          aria-pressed={reveal}
+                          className="inline-flex size-6 items-center justify-center rounded-sm hover:text-fg"
+                        >
+                          {reveal ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
+                        </button>
+                      }
+                      error={missing.password ? t("login.required", { field: t("login.password") }) : undefined}
+                      disabled={busy}
+                    />
+
+                    {failure ? (
+                      <div role="alert" className="rounded-md border border-state-danger/40 bg-state-danger-soft px-3 py-2.5 text-sm text-fg">
+                        <p>{failure.text}</p>
+                        {failure.requestId ? <p className="mt-1 font-mono text-xs text-fg-tertiary">{t("error.requestId", { id: failure.requestId })}</p> : null}
+                      </div>
+                    ) : null}
+
+                    <Button type="submit" variant="primary" size="lg" loading={busy} className="mt-2 w-full">
+                      {t("login.submit")}
+                    </Button>
+
+                    <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-fg-tertiary">
+                      {t("login.refusedHint")}
                       <button
                         type="button"
-                        onClick={() => setReveal(!reveal)}
-                        aria-label={reveal ? t("login.hidePassword") : t("login.showPassword")}
-                        aria-pressed={reveal}
-                        className="inline-flex size-6 items-center justify-center rounded-sm hover:text-fg"
+                        onClick={toCode}
+                        disabled={busy}
+                        className="inline-flex items-center gap-1 rounded-sm font-medium text-accent-fg transition-colors duration-fast hover:text-accent-fg-hover disabled:opacity-50"
                       >
-                        {reveal ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
+                        <ShieldCheck aria-hidden className="size-3.5" />
+                        {t("login.totp.use")}
                       </button>
-                    }
-                    error={missing.password ? t("login.required", { field: t("login.password") }) : undefined}
-                    disabled={busy}
-                  />
-
-                  {failure ? (
-                    <div role="alert" className="rounded-md border border-state-danger/40 bg-state-danger-soft px-3 py-2.5 text-sm text-fg">
-                      <p>{failure.text}</p>
-                      {failure.requestId ? <p className="mt-1 font-mono text-xs text-fg-tertiary">{t("error.requestId", { id: failure.requestId })}</p> : null}
-                    </div>
-                  ) : null}
-
-                  <Button type="submit" variant="primary" size="lg" loading={busy} className="mt-2 w-full">
-                    {t("login.submit")}
-                  </Button>
-
-                  <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-fg-tertiary">
-                    {t("login.refusedHint")}
-                    <button
-                      type="button"
-                      onClick={toCode}
-                      disabled={busy}
-                      className="inline-flex items-center gap-1 rounded-sm font-medium text-accent-fg transition-colors duration-fast hover:text-accent-fg-hover disabled:opacity-50"
-                    >
-                      <ShieldCheck aria-hidden className="size-3.5" />
-                      {t("login.totp.use")}
-                    </button>
-                  </p>
-                </form>
-              </m.div>
-            ) : (
-              <m.div key="code" initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_STAGE}>
-                <button
-                  type="button"
-                  onClick={() => setStep("credentials")}
-                  disabled={busy}
-                  className="-ml-1 mb-5 inline-flex items-center gap-1.5 rounded-sm px-1 text-xs text-fg-tertiary transition-colors duration-fast hover:text-fg"
+                    </p>
+                  </form>
+                </m.div>
+              ) : (
+                <m.div
+                  key="code"
+                  initial={reduced ? false : { opacity: 0.01, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={stepMotion.transition}
                 >
-                  <ArrowLeft aria-hidden className="size-3.5" />
-                  {t("login.totp.back")}
-                </button>
-                <span aria-hidden className="mb-4 grid size-11 place-items-center rounded-lg bg-accent-soft text-accent-fg">
-                  <ShieldCheck className="size-5" />
-                </span>
-                <h2 className="type-headline">{t("login.totp.heading")}</h2>
-                <p className="mt-2 text-sm text-fg-secondary">{t("login.totp.lead", { account: account.trim() })}</p>
-                <form className="mt-6 flex flex-col gap-4" onSubmit={submitCode} noValidate aria-label={t("login.totp.heading")}>
-                  <OtpField
-                    label={t("login.totp")}
-                    value={totp}
-                    onChange={setTotp}
-                    onComplete={(code) => void signIn(account.trim(), code)}
-                    description={t("login.totpHint")}
+                  <button
+                    type="button"
+                    onClick={() => setStep("credentials")}
                     disabled={busy}
-                    autoFocus
-                  />
-                  {failure ? (
-                    <div role="alert" className="rounded-md border border-state-danger/40 bg-state-danger-soft px-3 py-2.5 text-sm text-fg">
-                      <p>{failure.text}</p>
-                      {failure.requestId ? <p className="mt-1 font-mono text-xs text-fg-tertiary">{t("error.requestId", { id: failure.requestId })}</p> : null}
-                    </div>
-                  ) : null}
-                  <Button type="submit" variant="primary" size="lg" loading={busy} disabled={totp.length !== 6} className="mt-2 w-full">
-                    {t("login.totp.verify")}
-                  </Button>
-                </form>
-              </m.div>
-            )}
+                    className="-ml-1 mb-5 inline-flex items-center gap-1.5 rounded-sm px-1 text-xs text-fg-tertiary transition-colors duration-fast hover:text-fg"
+                  >
+                    <ArrowLeft aria-hidden className="size-3.5" />
+                    {t("login.totp.back")}
+                  </button>
+                  <span aria-hidden className="mb-4 grid size-11 place-items-center rounded-lg bg-accent-soft text-accent-fg">
+                    <ShieldCheck className="size-5" />
+                  </span>
+                  <h2 className="type-headline">{t("login.totp.heading")}</h2>
+                  <p className="mt-2 text-sm text-fg-secondary">{t("login.totp.lead", { account: account.trim() })}</p>
+                  <form className="mt-6 flex flex-col gap-4" onSubmit={submitCode} noValidate aria-label={t("login.totp.heading")}>
+                    <OtpField
+                      label={t("login.totp")}
+                      value={totp}
+                      onChange={setTotp}
+                      onComplete={(code) => void signIn(account.trim(), code)}
+                      description={t("login.totpHint")}
+                      disabled={busy}
+                      autoFocus
+                    />
+                    {failure ? (
+                      <div role="alert" className="rounded-md border border-state-danger/40 bg-state-danger-soft px-3 py-2.5 text-sm text-fg">
+                        <p>{failure.text}</p>
+                        {failure.requestId ? <p className="mt-1 font-mono text-xs text-fg-tertiary">{t("error.requestId", { id: failure.requestId })}</p> : null}
+                      </div>
+                    ) : null}
+                    <Button type="submit" variant="primary" size="lg" loading={busy} disabled={totp.length !== 6} className="mt-2 w-full">
+                      {t("login.totp.verify")}
+                    </Button>
+                  </form>
+                </m.div>
+              )}
 
             <p className="mt-6 text-xs leading-relaxed text-fg-tertiary">{t("login.footnote")}</p>
           </div>

@@ -35,15 +35,12 @@ export function BrandLoader({
   className,
 }: BrandLoaderProps) {
   const uid = "bl" + useId().replace(/[^a-zA-Z0-9]/g, "");
-  const [visible, setVisible] = useState(delayMs <= 0);
+  const [revealedDelay, setRevealedDelay] = useState<number | null>(null);
+  const visible = delayMs <= 0 || revealedDelay === delayMs;
 
   useEffect(() => {
-    if (delayMs <= 0) {
-      setVisible(true);
-      return;
-    }
-    setVisible(false);
-    const id = setTimeout(() => setVisible(true), delayMs);
+    if (delayMs <= 0) return;
+    const id = setTimeout(() => setRevealedDelay(delayMs), delayMs);
     return () => clearTimeout(id);
   }, [delayMs]);
 

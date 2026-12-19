@@ -34,9 +34,9 @@ function createDeferred<T>(): Deferred<T> {
 }
 
 function createMockViewTransition() {
-  const ready = createDeferred<void>();
-  const finished = createDeferred<void>();
-  const updateCallbackDone = createDeferred<void>();
+  const ready = createDeferred<undefined>();
+  const finished = createDeferred<undefined>();
+  const updateCallbackDone = createDeferred<undefined>();
   const skipTransition = vi.fn(() => {
     ready.reject(new DOMException("Transition skipped", "AbortError"));
     finished.resolve(undefined);
@@ -199,7 +199,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     });
     (document as DocumentWithViewTransition).startViewTransition = startVT;
 
-    const animateSpy = vi.fn((_kf: Keyframe[] | PropertyIndexedKeyframes, _opts?: KeyframeAnimationOptions) => ({
+    const animateSpy = vi.fn<(kf: Keyframe[] | PropertyIndexedKeyframes, opts?: KeyframeAnimationOptions) => { finished: Promise<void>; cancel: ReturnType<typeof vi.fn> }>(() => ({
       finished: Promise.resolve(),
       cancel: vi.fn(),
     }));
@@ -208,7 +208,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
       value: animateSpy,
     });
 
-    const prepareGate = createDeferred<void>();
+    const prepareGate = createDeferred<undefined>();
     const pending = orchestrator.transition(
       {
         fromTheme: "dark",
@@ -298,13 +298,14 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     const queue = [firstVt, secondVt];
 
     (document as DocumentWithViewTransition).startViewTransition = vi.fn((cb: () => void) => {
-      const current = queue.shift()!;
+      const current = queue.shift();
+      if (!current) throw new Error("unexpected startViewTransition call");
       cb();
       current.updateCallbackDone.resolve(undefined);
       return current.vt;
     });
 
-    const slowPrepare = createDeferred<void>();
+    const slowPrepare = createDeferred<undefined>();
     const staleCommit = vi.fn();
     const latestCommit = vi.fn(() => {
       document.documentElement.dataset.theme = "violet";

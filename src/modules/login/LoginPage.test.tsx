@@ -98,4 +98,17 @@ describe("登录页", () => {
     await userEvent.click(screen.getByRole("button", { name: "显示密码" }));
     expect(input.type).toBe("text");
   });
+
+  it("呈现极光深度舞台、阶梯式视觉层级与 1px 方向性高光描边登录面板", async () => {
+    const { container } = await renderWithProviders(<LoginPage onSignedIn={vi.fn()} />);
+    expect(container.querySelector('[data-surface="login-backdrop"]')).not.toBeNull();
+    expect(container.querySelector('[data-stage-depth="ambient"]')).not.toBeNull();
+    expect(container.querySelector('[data-stage-depth="silk"]')).not.toBeNull();
+    expect(container.querySelector('[data-stage-depth="orbit"]')).not.toBeNull();
+    expect(container.querySelector('[data-stage-hierarchy="stepped"]')).not.toBeNull();
+    const card = container.querySelector('[data-surface="login-card"]');
+    expect(card?.className).toContain("material-rim");
+    expect(card?.className).toContain("material-rim-flagship");
+    expect(card?.getAttribute("data-login-step")).toBe("credentials");
+  });
 });

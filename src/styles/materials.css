@@ -91,6 +91,25 @@
   }
 }
 
+/* 克制版 1px 方向性描边（L1 容腔、徽标胶囊、拓扑底舱）：同一 mask-composite 异或原语，使用 --border-gradient-subtle */
+@utility material-rim-subtle {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--border-gradient-subtle);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 2;
+  }
+}
+
 /* 克制地平线微光（horizon-glow）：一条贴底的发丝光线 + 极淡的地平辉光，静态、纯令牌驱动 */
 @utility horizon-glow {
   position: absolute;
@@ -854,5 +873,35 @@
   :root[data-motion="reduce"] .animate-trail-comet {
     animation: none !important;
     will-change: auto;
+  }
+}
+
+@layer materials {
+  /* 阶梯式视觉入场（Stepped Hierarchy）：由 --stage-step（0..4）驱动错峰上浮，纯 GPU 合成 */
+  .ac-stage-step {
+    animation: rise-in var(--motion-duration-slow) var(--motion-ease-out) both;
+    animation-delay: calc(var(--stage-step, 0) * var(--motion-stagger-step));
+  }
+
+  /* 降档硬件（tier 0）：登录极光舞台静态化，免除持续滤镜与漂移开销 */
+  [data-material-tier="0"] .login-mesh,
+  [data-material-tier="0"] .login-silk,
+  [data-material-tier="0"] .animate-trail-comet {
+    animation: none;
+    will-change: auto;
+  }
+
+  :root[data-motion="reduce"] .ac-stage-step {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-stage-step {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

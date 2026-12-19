@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
 import { patchAppearancePrefs, useAppearancePrefs, type AppearanceThemeChoice } from "./appearance-prefs";
@@ -116,13 +116,11 @@ export function ThemeProvider({
     });
   }, [theme, reducedTransparency, effectiveMaxTier]);
 
-  const orchestratorRef = useRef(transitionOrchestrator);
-  orchestratorRef.current = transitionOrchestrator;
   useEffect(() => {
     return () => {
-      orchestratorRef.current.cancelActive();
+      transitionOrchestrator.cancelActive();
     };
-  }, []);
+  }, [transitionOrchestrator]);
 
   const themeSetting: ThemeSetting = forced ?? (setting === "system" ? "system" : theme);
 
@@ -164,7 +162,7 @@ export function ThemeProvider({
       }
 
       const targetPlugin = resolvePlugin(targetTheme);
-      void orchestratorRef.current.transition(
+      void transitionOrchestrator.transition(
         {
           fromTheme: theme,
           toTheme: targetTheme,
@@ -209,6 +207,7 @@ export function ThemeProvider({
     dark,
     reducedTransparency,
     reducedMotion,
+    transitionOrchestrator,
   ]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
