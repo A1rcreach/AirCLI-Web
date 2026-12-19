@@ -455,7 +455,6 @@ export const en: Record<keyof typeof zhCN, string> = {
   "cert.acme.submit": "Order",
   "cert.acme.incomplete": "Fill in a name and at least one domain first.",
   "cert.acme.done": "Certificate {name} issued",
-  "identity.sections": "Identity sections",
   "identity.accounts": "Accounts",
   "identity.roles": "Roles",
   "identity.credentials": "Credentials",

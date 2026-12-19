@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
@@ -80,7 +80,9 @@ describe("单点登录（SSO）模块", () => {
     await user.click(await screen.findByRole("button", { name: "确认" }));
     await waitFor(() => expect(client.calls).toContainEqual({ op: "sso.session.revoke", params: { id_hash: "sess_hash_abcdef123456" } }));
 
-    await user.click(screen.getByRole("link", { name: "业务用户" }));
+    // 回到「业务用户」Tab：限定在正文 main 内的页内 Tab 导航，避免命中左侧侧栏同名入口。
+    const usersTabs = within(screen.getByRole("main")).getByRole("navigation", { name: "业务用户" });
+    await user.click(within(usersTabs).getByRole("link", { name: "业务用户" }));
     await user.click(screen.getByRole("button", { name: "新建业务用户" }));
 
     const dialog = await screen.findByRole("dialog", { name: "新建业务用户" });
@@ -141,7 +143,10 @@ describe("单点登录（SSO）模块", () => {
       client,
     });
     await waitFor(() => expect(client.calls.some((c) => c.op === "sso.oidc.client.list")).toBe(true));
+    expect(within(screen.getByRole("main")).getByRole("heading", { level: 1, name: "OIDC 应用" })).toBeInTheDocument();
 
+    // 两条独立路由各自单独挂载，避免两次渲染叠在同一文档里。
+    cleanup();
     await renderRoute("/governance/sso/tickets", {
       accessSource: createTestFactSource({
         ops: {
@@ -150,6 +155,6 @@ describe("单点登录（SSO）模块", () => {
       }),
       client,
     });
-    expect(await screen.findByRole("heading", { name: "票据密钥" })).toBeInTheDocument();
+    expect(await within(screen.getByRole("main")).findByRole("heading", { level: 1, name: "票据密钥" })).toBeInTheDocument();
   });
 });

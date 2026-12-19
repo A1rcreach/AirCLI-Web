@@ -453,7 +453,6 @@ export const zhCN = {
   "cert.acme.submit": "申请",
   "cert.acme.incomplete": "先填写名字和至少一个域名。",
   "cert.acme.done": "证书 {name} 已签发",
-  "identity.sections": "身份和角色分区",
   "identity.accounts": "账号",
   "identity.roles": "角色",
   "identity.credentials": "凭据与集成",

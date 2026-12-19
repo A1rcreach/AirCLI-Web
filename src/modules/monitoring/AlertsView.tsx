@@ -2,24 +2,21 @@ import { BellRing } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView, type ResourceState } from "../../components/composite/ResourceView";
 import { useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../routing";
-import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
 import { useMetricLabel } from "./labels";
 import { sortAlerts } from "./model";
 import { ruleText, type FiringAlert } from "./series";
 
 /**
- * 正在触发的告警（发现页的告警视图，service.monitor.alerts）：告警评估与页面读同一个查询层；
- * 规则写在各服务的监视配置里（概况 → 监视配置），这里只列出此刻越线的，点服务进它的资源页看曲线。
+ * 正在触发的告警（服务告警页的告警视图，service.monitor.alerts）：查询由 ServiceAlertsPage 持有，
+ * 页头刷新与出错重试共用同一个查询；规则写在各服务的监视配置里（概况 → 监视配置），
+ * 这里只列出此刻越线的，点服务进它的资源页看曲线。
  * monitor.alert 事件（触发与恢复）由 EventQueryBridge 自动刷新。
  */
-export function AlertsView() {
+export function AlertsView({ alerts }: { alerts: ResourceState<readonly FiringAlert[]> }) {
   const { t } = useI18n();
-  const source = useSources().monitor;
-  const alerts = useHostQuery((n) => queryKeys.host.monitoring.alerts(n), (signal) => source.alerts(signal));
   return (
     <section aria-label={t("monitor.view.alerts")} className="flex flex-col gap-3">
       <ResourceView resource={alerts}>{(all) => <AlertsTable rows={sortAlerts(all)} />}</ResourceView>
