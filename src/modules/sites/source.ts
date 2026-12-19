@@ -1,4 +1,4 @@
-import { ControlError, type ControlTransport } from "../../control";
+import { isUnsupportedError, type ControlTransport } from "../../control";
 
 /** 网关进程（控制服务的子进程）的状态（gateway.status，所有登录账号可读） */
 export interface GatewayStatus {
@@ -89,7 +89,7 @@ export function createControlGatewaySource(transport: ControlTransport): Gateway
           certs: (r.certs ?? []).map((c) => ({ name: c.name, target: c.target, fingerprint: c.fingerprint, previousTarget: c.previous_target ?? "", previousFingerprint: c.previous_fingerprint ?? "" })),
         };
       } catch (err) {
-        if (err instanceof ControlError && err.code === "AIR-UNSUPPORTED") return null;
+        if (isUnsupportedError(err)) return null;
         throw err;
       }
     },

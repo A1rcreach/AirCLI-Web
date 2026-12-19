@@ -37,6 +37,9 @@ export class ControlError extends Error {
   }
 }
 
+/** 判断错误是否为控制面「能力未配置 / 未启用」（HTTP 501 AIR-UNSUPPORTED） */
+export const isUnsupportedError = (err: unknown): boolean => err instanceof ControlError && err.code === "AIR-UNSUPPORTED";
+
 export interface ControlCallOptions {
   signal?: AbortSignal;
   /** 目标节点 ID（用于 Hub → Spoke 跨节点路由，写入 X-AirCreach-Node；空或本机不传） */

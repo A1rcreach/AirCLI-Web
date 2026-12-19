@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { THEMES } from "./theme/theme";
+import { ops } from "./contract/contract";
 
 const src = import.meta.dirname;
 const walk = (d: string): string[] =>
@@ -479,5 +480,43 @@ describe("架构：严格单向分层与公开/鉴权 Provider 边界", () => {
 
     const shellRoute = runtime.find((f) => f.rel === "routing/routes/_shell.tsx")?.text ?? "";
     expect(shellRoute).toContain("<AuthenticatedProviders>");
+  });
+});
+
+describe("架构：契约级 internal 操作守卫", () => {
+  const internalOps = Object.entries(ops)
+    .filter(([, meta]) => meta.class === "internal")
+    .map(([op]) => op);
+
+  it("运行时代码（除 contract.ts 外）绝不调用或引用任何 internal 类 op", () => {
+    expect(internalOps.length).toBeGreaterThan(0);
+    const pattern = new RegExp(`["'](${internalOps.map((op) => op.replace(/\./g, "\\.")).join("|")})["']`);
+    const offenders = runtime
+      .filter((f) => f.rel !== "contract/contract.ts")
+      .flatMap((f) => {
+        const m = pattern.exec(f.text);
+        return m ? [`${f.rel}: ${m[1]}`] : [];
+      });
+    expect(offenders).toEqual([]);
+  });
+
+  it("测试权限快照（createTestFactSource / verdict）不把任何 internal 类 op 标为允许", () => {
+    const testFiles = walk(src)
+      .filter((f) => /\.tsx?$/.test(f))
+      .map((f) => ({ rel: relative(src, f).replace(/\\/g, "/"), text: readFileSync(f, "utf8") }))
+      .filter((f) => isTestOnly(f.rel) && f.rel !== "architecture.test.ts");
+    const internalSet = new Set(internalOps);
+    const offenders: string[] = [];
+    for (const f of testFiles) {
+      if (!f.text.includes("createTestFactSource") && !f.text.includes("verdict(")) continue;
+      // 审计日志用例里的历史记录 op 名不是权限快照，排除 audit 模块的样本数据
+      if (f.rel.startsWith("modules/audit/")) continue;
+      for (const m of f.text.matchAll(/["']([a-z][a-z0-9_.-]+)["']/g)) {
+        if (m[1] && internalSet.has(m[1])) {
+          offenders.push(`${f.rel}: ${m[1]}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

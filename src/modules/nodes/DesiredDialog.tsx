@@ -83,7 +83,7 @@ export function DesiredDialog({ id, open, onOpenChange, offline }: { id: string;
   const submit = useActionMutation({
     mutationFn: submitDesired,
     success: () => t("nodes.desired.submitted"),
-    invalidate: [queryKeys.hub.nodes.desired(id)],
+    invalidate: [queryKeys.hub.nodes.detail(id), queryKeys.hub.nodes.all],
   });
   const toggleRaw = () => {
     if (!showRaw) {

@@ -8,6 +8,8 @@ import { certKindLabel, chainLength, currentChannelCert, expiryTier, filterCerts
 import { parseCertSearch } from "./search";
 import type { SiteCert } from "./source";
 import { createTestCertSource, channelCert, siteCert } from "./testing";
+import { createControlCertSource } from "./source";
+import { ControlError, type ControlTransport } from "../../control";
 
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -155,5 +157,36 @@ describe("证书表的列", () => {
     expect(within(table).getByText("RSA 4096")).toBeTruthy();
     expect(within(table).getAllByText("ECDSA P-256").length).toBeGreaterThan(0);
     expect(within(table).getByText("剩 5 天")).toBeTruthy();
+  });
+});
+describe("内部通道证书：链路 CA 未配置（AIR-UNSUPPORTED 501）", () => {
+  it("真实数据源将 cert.channel.list 的 AIR-UNSUPPORTED 翻译为 configured=false，其余错误继续抛出", async () => {
+    const mkTransport = (err: ControlError): ControlTransport => ({
+      fingerprint: "fp",
+      login: async () => ({ account: "admin", expiresAt: 0 }),
+      logout: async () => undefined,
+      contract: async () => "fp",
+      onResponse: () => () => undefined,
+      call: async () => {
+        throw err;
+      },
+    });
+    const unsupported = createControlCertSource(
+      mkTransport(new ControlError(501, "no link CA", "AIR-UNSUPPORTED", "r-1", null)),
+    );
+    expect(await unsupported.listChannelCerts()).toEqual({ configured: false });
+
+    const internal = createControlCertSource(
+      mkTransport(new ControlError(500, "boom", "AIR-INTERNAL", "r-2", null)),
+    );
+    await expect(internal.listChannelCerts()).rejects.toThrow("boom");
+  });
+
+  it("证书页 ?view=channel 在未配置链路 CA 时渲染未配置空态，不展示错误卡", async () => {
+    const certSource = createTestCertSource([], [], { linkCaConfigured: false });
+    const accessSource = createTestFactSource({ ops: CHANNEL_ADMIN });
+    await renderRoute("/hosts/local/sites/certificates?view=channel", { certSource, accessSource });
+    expect(await screen.findByText("未配置内部链路 CA")).toBeTruthy();
+    expect(screen.queryByText(/渲染或加载时出错/)).toBeNull();
   });
 });

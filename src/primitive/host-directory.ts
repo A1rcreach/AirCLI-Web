@@ -32,8 +32,8 @@ export interface HostDirectoryEntry<R extends HostDirectoryRecord = HostDirector
   /** 前端路由使用的主机 id（单机本机为 localHostId） */
   readonly id: string;
   readonly name: string;
-  /** 后端遥测样本里的 node_id；单机本机没有登记 id 时为 undefined */
-  readonly telemetryNodeId: string | undefined;
+  /** 后端遥测样本里的 node_id（单机本机为 localHostId="local"，集群为登记节点 id） */
+  readonly telemetryNodeId: string;
   /** 是否为当前控制面所在的本机 */
   readonly local: boolean;
   /** 集群里的 Hub 本机 */
@@ -67,7 +67,7 @@ export function resolveHostDirectory<R extends HostDirectoryRecord>(
         {
           id: input.localHostId,
           name: input.localHostName,
-          telemetryNodeId: input.hubNodeId || undefined,
+          telemetryNodeId: input.hubNodeId || input.localHostId,
           local: true,
           hub: false,
           record,
@@ -92,18 +92,11 @@ export function resolveHostDirectory<R extends HostDirectoryRecord>(
 }
 
 /**
- * 目录项对应的真实遥测样本：
- * - 有登记 node_id 时按 id 精确匹配；
- * - 单机本机没有登记 id 时，仅当全集群只有一条样本才认定为本机样本；否则返回 undefined（不猜、不造假）。
+ * 目录项对应的真实遥测样本：按统一契约 node_id（单机为 "local"，集群为节点 id）精确匹配，不猜、不造假。
  */
 export function telemetryForEntry<S extends { readonly node_id: string }>(
-  entry: Pick<HostDirectoryEntry, "telemetryNodeId" | "local">,
+  entry: Pick<HostDirectoryEntry, "telemetryNodeId">,
   samples: readonly S[],
 ): S | undefined {
-  if (entry.telemetryNodeId) {
-    const exact = samples.find((s) => s.node_id === entry.telemetryNodeId);
-    if (exact) return exact;
-  }
-  if (entry.local && entry.telemetryNodeId === undefined && samples.length === 1) return samples[0];
-  return undefined;
+  return samples.find((s) => s.node_id === entry.telemetryNodeId);
 }

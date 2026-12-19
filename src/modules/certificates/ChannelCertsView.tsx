@@ -51,7 +51,11 @@ function ChannelCertsBody() {
   const revokeReason = revoke.state === "unavailable" ? describeCause(revoke.cause, i18n) : undefined;
   return (
     <ResourceView resource={certs}>
-      {(all) => {
+      {(state) => {
+        if (!state.configured) {
+          return <EmptyState size="sm" icon={<Lock aria-hidden className="size-5" />} title={t("cert.linkCa.unconfiguredTitle")} description={t("cert.linkCa.unconfiguredDesc")} />;
+        }
+        const all = state.certs;
         const current = currentChannelCert(all);
         const rows = [...all].reverse();
         const columns: Column<ChannelCert>[] = [

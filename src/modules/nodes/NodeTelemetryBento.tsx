@@ -56,7 +56,7 @@ export interface NodeTelemetryBentoProps {
   now: number;
   windowMinutes: number;
   onWindowMinutesChange: (minutes: number) => void;
-  onEdit: () => void;
+  onEdit?: () => void;
 }
 
 /** 主体非对称 65% : 35% Bento 驾驶舱（左实时遥测大曲线舞台 / 右磨砂水晶系统规格侧栏） */
@@ -77,9 +77,7 @@ export function NodeTelemetryBento({
   const { t, format } = useI18n();
   const telemetry = { series };
   const setWindowMinutes = onWindowMinutesChange;
-  const setEditing = (open: boolean) => {
-    if (open) onEdit();
-  };
+
   return (
             <section
               data-cockpit-stage=""
@@ -187,9 +185,11 @@ export function NodeTelemetryBento({
                       </span>
                     }
                     actions={
-                      <Button size="sm" icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => setEditing(true)}>
-                        {t("nodes.edit.title")}
-                      </Button>
+                      onEdit ? (
+                        <Button size="sm" icon={<Pencil aria-hidden className="size-3.5" />} onClick={onEdit}>
+                          {t("nodes.edit.title")}
+                        </Button>
+                      ) : undefined
                     }
                   />
                   <CardBody className="flex flex-col gap-5">

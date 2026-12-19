@@ -1,6 +1,5 @@
 import type {
   CreatedToken,
-  DesiredView,
   HubStatus,
   JoinToken,
   NodeDetail,
@@ -9,7 +8,8 @@ import type {
   RestoreJob,
   SyncJob,
 } from "./source";
-import type { NodeDesiredEnvelope, NodeRestoreRemap } from "../../contract/contract";
+import type { NodeRestoreRemap } from "../../contract/contract";
+import { LOCAL_HOST_ID } from "../../routing";
 
 export const SAMPLE_HUB: HubStatus = {
   mode: "on",
@@ -51,7 +51,6 @@ export function createTestNodesSource(init?: {
   let tokens = [...(init?.tokens ?? [])];
   let syncs = [...(init?.syncs ?? [])];
   let restores = [...(init?.restores ?? [])];
-  const desired = new Map<string, NodeDesiredEnvelope>();
   const self = {
     calls: [] as string[],
     lastCreatedToken: null as CreatedToken | null,
@@ -68,6 +67,32 @@ export function createTestNodesSource(init?: {
     },
     list: async () => nodes,
     show: async (id: string): Promise<NodeDetail> => {
+      if (id === LOCAL_HOST_ID) {
+        if (hub.mode === "on" && hub.nodeId) {
+          const hubNode = nodes.find((n) => n.id === hub.nodeId);
+          if (hubNode) {
+            return {
+              node: hubNode,
+              inventoryJson: init?.inventory !== undefined ? init.inventory(hubNode.id) : "",
+            };
+          }
+        }
+        return {
+          node: sampleNode({
+            id: LOCAL_HOST_ID,
+            name: "localhost",
+            labels: { role: "standalone", os: "linux", arch: "amd64" },
+            certFp: "",
+            joinedAt: 0,
+            appliedGeneration: 0,
+            pendingGeneration: 0,
+            inventoryAsOf: 0,
+            inventoryStale: false,
+            capabilities: [],
+          }),
+          inventoryJson: init?.inventory !== undefined ? init.inventory(LOCAL_HOST_ID) : "",
+        };
+      }
       const node = nodes.find((n) => n.id === id);
       if (!node) throw new Error("not found");
       return { node, inventoryJson: init?.inventory !== undefined ? init.inventory(id) : JSON.stringify({ services: [{ name: "web", home: "services", runtime: "docker", origin: "managed", installed: true, phase: "running", ports: [8080] }] }) };
@@ -124,24 +149,20 @@ export function createTestNodesSource(init?: {
       self.calls.push("token.revoke " + id);
       tokens = tokens.map((x) => (x.id === id ? { ...x, revokedAt: Math.floor(Date.now() / 1000) } : x));
     },
-    getDesired: async (nodeId: string): Promise<DesiredView> => {
-      const envelope = desired.get(nodeId) ?? null;
-      return { present: envelope !== null, envelope };
-    },
     submitDesired: async (nodeId: string, intentsJson: string, ttlSec: number) => {
       self.calls.push("desired.submit " + nodeId);
       const node = nodes.find((n) => n.id === nodeId);
       if (node?.status === "offline") throw new Error("node offline");
-      const envelope: NodeDesiredEnvelope = {
+      const nextGen = (node ? Math.max(node.pendingGeneration, node.appliedGeneration) : 0) + 1;
+      nodes = nodes.map((n) => (n.id === nodeId ? { ...n, pendingGeneration: nextGen } : n));
+      return {
         node_id: nodeId,
-        generation: (desired.get(nodeId)?.generation ?? 0) + 1,
+        generation: nextGen,
         issued_at: Math.floor(Date.now() / 1000),
         expires_at: Math.floor(Date.now() / 1000) + ttlSec,
         intents_json: intentsJson,
         signature: "sig",
       };
-      desired.set(nodeId, envelope);
-      return envelope;
     },
     listSync: async () => syncs,
     showSync: async (id: string) => {

@@ -100,11 +100,6 @@ export type RestoreJob = {
   targetResults: readonly TargetResult[];
 };
 
-export type DesiredView = {
-  present: boolean;
-  envelope: NodeDesiredEnvelope | null;
-};
-
 export interface NodesSource {
   hubStatus(signal?: AbortSignal): Promise<HubStatus>;
   enableHub(params: { heartbeatSec: number; offlineSec: number; listen: string }): Promise<HubStatus>;
@@ -119,7 +114,6 @@ export interface NodesSource {
   listTokens(signal?: AbortSignal): Promise<readonly JoinToken[]>;
   createToken(params: { kind: "once" | "reusable"; label: string; expiresIn: number; uses: number }): Promise<CreatedToken>;
   revokeToken(id: string): Promise<void>;
-  getDesired(nodeId: string, signal?: AbortSignal): Promise<DesiredView>;
   submitDesired(nodeId: string, intentsJson: string, ttlSec: number): Promise<NodeDesiredEnvelope>;
   listSync(signal?: AbortSignal): Promise<readonly SyncJob[]>;
   showSync(id: string, signal?: AbortSignal): Promise<SyncJob>;
@@ -299,10 +293,6 @@ export function createControlNodesSource(transport: ControlTransport): NodesSour
     },
     async revokeToken(id) {
       await transport.call("node.token.revoke", { id });
-    },
-    async getDesired(nodeId, signal) {
-      const { result } = await transport.call<{ present: boolean; envelope: NodeDesiredEnvelope }>("node.desired.get", { node_id: nodeId }, { signal });
-      return { present: result.present, envelope: result.present ? result.envelope : null };
     },
     async submitDesired(nodeId, intentsJson, ttlSec) {
       const { result } = await transport.call<{ envelope: NodeDesiredEnvelope }>("node.desired.submit", {

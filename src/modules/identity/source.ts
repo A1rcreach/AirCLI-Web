@@ -1,4 +1,4 @@
-import type { ControlTransport, OpName } from "../../control";
+import { isUnsupportedError, type ControlTransport, type OpName } from "../../control";
 import { ChannelRemote, type ChannelCert, type ChannelCertsResult } from "../../contract/contract";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
@@ -67,6 +67,11 @@ export interface RoleDetail {
   current: RoleVersion | null;
 }
 
+/** 远程 CLI 证书列表状态：configured=false 表示控制服务未配置内部链路 CA（AIR-UNSUPPORTED）。 */
+export type RemoteCertsState =
+  | { readonly configured: true; readonly certs: readonly RemoteCert[] }
+  | { readonly configured: false };
+
 export interface RemoteCert {
   name: string;
   generation: number;
@@ -95,7 +100,7 @@ export interface IdentitySource {
   rollback(name: string, to: number, expectVersion: number): Promise<void>;
   reset(name: string, expectVersion: number): Promise<void>;
 
-  remoteCerts(signal?: AbortSignal): Promise<readonly RemoteCert[]>;
+  remoteCerts(signal?: AbortSignal): Promise<RemoteCertsState>;
   /** 吊销 name 的当前证书；理由必填（1–200 字符） */
   revokeRemote(name: string, reason: string): Promise<void>;
 }
@@ -135,7 +140,15 @@ export function createControlIdentitySource(transport: ControlTransport): Identi
     rollback: (name, to, expectVersion) => write("access.role.rollback", { name, to, expect_version: expectVersion }),
     reset: (name, expectVersion) => write("access.role.reset", { name, expect_version: expectVersion }),
 
-    remoteCerts: async (signal) => ((await read<ChannelCertsResult>("cert.remote_cli.list", {}, signal)).certs ?? []).map(toRemote),
+    remoteCerts: async (signal) => {
+      try {
+        const res = await read<ChannelCertsResult>("cert.remote_cli.list", {}, signal);
+        return { configured: true, certs: (res.certs ?? []).map(toRemote) };
+      } catch (err) {
+        if (isUnsupportedError(err)) return { configured: false };
+        throw err;
+      }
+    },
     revokeRemote: (name, reason) => write("cert.remote_cli.revoke", { name, reason }),
   };
 }

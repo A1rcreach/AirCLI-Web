@@ -7,6 +7,8 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { accountState, diffRules, templateState, filterAccounts, parseRoleSearch, parseCredentialSearch } from "./model";
 import { parseAccountSearch } from "./search";
 import { account, createTestIdentitySource, roleVersion, rule } from "./testing";
+import { createControlIdentitySource } from "./source";
+import { ControlError, type ControlTransport } from "../../control";
 import { createTestSessionSource, signInSession } from "../../session/testing";
 
 const ADMIN_OPS = Object.fromEntries(
@@ -174,5 +176,39 @@ describe("账号表的列", () => {
     await renderRoute("/governance/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }), settingSource: createTestSettingSource({ values: { "identity.columns": ["totp", "name", "locked_until"] } }) });
     const table = await screen.findByRole("table", { name: "账号" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["两步验证", "账号", "锁定到"]);
+  });
+});
+describe("凭据与集成：链路 CA 未配置（AIR-UNSUPPORTED 501）", () => {
+  it("真实数据源将 cert.remote_cli.list 的 AIR-UNSUPPORTED 翻译为 configured=false，其余错误继续抛出", async () => {
+    const mkTransport = (err: ControlError): ControlTransport => ({
+      fingerprint: "fp",
+      login: async () => ({ account: "admin", expiresAt: 0 }),
+      logout: async () => undefined,
+      contract: async () => "fp",
+      onResponse: () => () => undefined,
+      call: async () => {
+        throw err;
+      },
+    });
+    const unsupported = createControlIdentitySource(
+      mkTransport(new ControlError(501, "no link CA", "AIR-UNSUPPORTED", "r-1", null)),
+    );
+    expect(await unsupported.remoteCerts()).toEqual({ configured: false });
+
+    const internal = createControlIdentitySource(
+      mkTransport(new ControlError(500, "boom", "AIR-INTERNAL", "r-2", null)),
+    );
+    await expect(internal.remoteCerts()).rejects.toThrow("boom");
+  });
+
+  it("列表页与详情页在未配置链路 CA 时渲染未配置空态，不展示错误卡", async () => {
+    const identitySource = createTestIdentitySource({ linkCaConfigured: false });
+    await renderRoute("/governance/identity/credentials", { identitySource });
+    expect(await screen.findByText("未配置内部链路 CA")).toBeTruthy();
+    expect(screen.queryByText(/渲染或加载时出错/)).toBeNull();
+
+    await renderRoute("/governance/identity/credentials/remote/ops", { identitySource });
+    expect((await screen.findAllByText("未配置内部链路 CA")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/渲染或加载时出错/)).toBeNull();
   });
 });

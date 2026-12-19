@@ -1,4 +1,4 @@
-import type { ControlTransport } from "../../control";
+import { isUnsupportedError, type ControlTransport } from "../../control";
 import { ChannelCTL, type CertChannelRevokeParams, type CertChannelRevokeResult, type ChannelCertsResult, type ChannelCert as WireChannelCert } from "../../contract/contract";
 
 /** 站点证书的公开记录（cert.list / cert.show；私钥只在主机代理） */
@@ -34,6 +34,11 @@ export interface ChannelCert {
 
 export const toChannelCert = (c: WireChannelCert): ChannelCert => ({ channel: c.channel, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
+/** 内部通道证书列表状态：configured=false 表示控制服务未配置内部链路 CA（AIR-UNSUPPORTED）。 */
+export type ChannelCertsState =
+  | { readonly configured: true; readonly certs: readonly ChannelCert[] }
+  | { readonly configured: false };
+
 export interface CertSource {
   list(signal?: AbortSignal): Promise<readonly SiteCert[]>;
   show(name: string, signal?: AbortSignal): Promise<SiteCert>;
@@ -41,7 +46,7 @@ export interface CertSource {
   acme(name: string, domains: readonly string[]): Promise<SiteCert>;
   remove(name: string): Promise<void>;
   /** 控制服务内部通道的全部证书，按签发先后（admin-only） */
-  listChannelCerts(signal?: AbortSignal): Promise<readonly ChannelCert[]>;
+  listChannelCerts(signal?: AbortSignal): Promise<ChannelCertsState>;
   /** 吊销控制服务内部通道的当前证书，主机代理在同一步换发下一张；serial 必须是当前那张 */
   revokeChannelCert(serial: string, reason: string): Promise<{ revoked: ChannelCert; current: ChannelCert }>;
 }
@@ -68,8 +73,13 @@ export function createControlCertSource(transport: ControlTransport): CertSource
       await transport.call("cert.delete", { name });
     },
     async listChannelCerts(signal) {
-      const { result } = await transport.call<ChannelCertsResult>("cert.channel.list", {}, { signal });
-      return (result.certs ?? []).map(toChannelCert);
+      try {
+        const { result } = await transport.call<ChannelCertsResult>("cert.channel.list", {}, { signal });
+        return { configured: true, certs: (result.certs ?? []).map(toChannelCert) };
+      } catch (err) {
+        if (isUnsupportedError(err)) return { configured: false };
+        throw err;
+      }
     },
     async revokeChannelCert(serial, reason) {
       const { result } = await transport.call<CertChannelRevokeResult>("cert.channel.revoke", { channel: ChannelCTL, serial, reason } satisfies CertChannelRevokeParams);

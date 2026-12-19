@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createControlNodesSource } from "./source";
+import type { ControlTransport } from "../../control";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
@@ -25,14 +27,13 @@ const NODE_OPS = Object.fromEntries(
     "node.restore.show",
     "node.restore.create",
     "node.restore.cancel",
-    "node.desired.get",
     "node.desired.submit",
     "service.restore",
   ].map((op) => [
     op,
     verdict(
       true,
-      op.endsWith(".list") || op.endsWith(".show") || op.endsWith(".status") || op.endsWith(".get") ? "read" : "write",
+      op.endsWith(".list") || op.endsWith(".show") || op.endsWith(".status") ? "read" : "write",
       // 测试里令牌创建用 none，避免再点确认气泡；吊销/恢复仍走 critical
       op === "node.token.create" ? "none" : op.includes("revoke") || op === "service.restore" ? "critical" : "standard",
     ),
@@ -379,5 +380,73 @@ describe("单机概览遥测页 Bento 与 KPI 视觉层", () => {
     const btn6h = within(winGroup).getByRole("button", { name: "6h" });
     await user.click(btn6h);
     expect(btn6h).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("单机与集群 /hosts/local 主机详情", () => {
+  it("单机模式（HubOff，node.list=[]）打开 /hosts/local 正常渲染，不报 404 且不展示集群专属卡片", async () => {
+    const nodesSource = createTestNodesSource({
+      hub: { mode: "off", nodeId: "", hubEndpoint: "", heartbeatSec: 30, offlineSec: 90, caFingerprint: "" },
+      nodes: [],
+    });
+    await renderRoute("/hosts/local", { nodesSource, accessSource: access() });
+    expect(await screen.findByRole("heading", { name: "localhost" })).toBeTruthy();
+    expect(screen.queryByText(/渲染或加载时出错/)).toBeNull();
+    expect(screen.queryByText("签名期望")).toBeNull();
+    expect(screen.queryByText("危险操作")).toBeNull();
+  });
+
+  it("集群模式（HubOn）打开 /hosts/local 解析为本机 Hub 节点，并以 node.show 代次展示签名期望", async () => {
+    const hubNode = sampleNode({ id: "hub-1", name: "localhost", labels: { role: "hub" }, appliedGeneration: 2, pendingGeneration: 3 });
+    const nodesSource = createTestNodesSource({
+      hub: SAMPLE_HUB,
+      nodes: [hubNode],
+    });
+    await renderRoute("/hosts/local", { nodesSource, accessSource: access() });
+    expect(await screen.findByRole("heading", { name: "localhost" })).toBeTruthy();
+    expect(screen.queryByText(/渲染或加载时出错/)).toBeNull();
+    expect(screen.getByText("签名期望")).toBeTruthy();
+    expect(screen.getByText("已应用代次")).toBeTruthy();
+    expect(screen.getByText("待应用代次")).toBeTruthy();
+  });
+
+  it("真实数据源 show(\"local\") 调用 node.show { id: \"local\" } 且不暴露任何 internal op 调用", async () => {
+    const called: { op: string; params: unknown }[] = [];
+    const transport: ControlTransport = {
+      fingerprint: "fp",
+      login: async () => ({ account: "admin", expiresAt: 0 }),
+      logout: async () => undefined,
+      contract: async () => "fp",
+      onResponse: () => () => undefined,
+      call: async <T,>(op: string, params?: unknown) => {
+        called.push({ op, params });
+        return {
+          result: {
+            node: {
+              id: "local",
+              name: "box-1",
+              labels: { role: "standalone", os: "linux", arch: "amd64" },
+              status: "online",
+              cert_fp: "",
+              joined_at: 0,
+              last_seen: 1_766_000_000,
+              applied_generation: 0,
+              pending_generation: 0,
+              inventory_as_of: 0,
+              inventory_stale: false,
+              capabilities: [],
+            },
+            inventory_json: "",
+          } as T,
+          authzRevision: 1,
+        };
+      },
+    };
+    const src = createControlNodesSource(transport);
+    const res = await src.show("local");
+    expect(res.node.id).toBe("local");
+    expect(res.node.name).toBe("box-1");
+    expect(called).toEqual([{ op: "node.show", params: { id: "local" } }]);
+    expect("getDesired" in src).toBe(false);
   });
 });

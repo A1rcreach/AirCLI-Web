@@ -17,11 +17,12 @@ interface TestIdentity {
   roles?: Role[];
   versions?: Record<string, RoleVersion[]>;
   remote?: RemoteCert[];
+  linkCaConfigured?: boolean;
 }
 
 /** 身份替身：内存数据；写操作改动它，并记下调用 */
 export function createTestIdentitySource(init: TestIdentity = {}): IdentitySource & { data: Required<TestIdentity>; calls: string[] } {
-  const data: Required<TestIdentity> = { accounts: [], roles: [], versions: {}, remote: [], ...structuredClone(init) };
+  const data: Required<TestIdentity> = { accounts: [], roles: [], versions: {}, remote: [], linkCaConfigured: true, ...structuredClone(init) };
   const calls: string[] = [];
   const edit = (name: string, f: (a: Account) => Account) => (data.accounts = data.accounts.map((a) => (a.name === name ? f(a) : a)));
   const pointer = (name: string) => data.roles.find((r) => r.name === name)?.version ?? 0;
@@ -71,7 +72,7 @@ export function createTestIdentitySource(init: TestIdentity = {}): IdentitySourc
       const f = [...(data.versions[name] ?? [])].reverse().find((x) => x.source === "managed" || x.source === "reset");
       if (f) append(name, { rules: f.rules, digest: f.digest, source: "reset", templateDigest: f.digest });
     },
-    remoteCerts: async () => data.remote,
+    remoteCerts: async () => (data.linkCaConfigured ? { configured: true, certs: data.remote } : { configured: false }),
     revokeRemote: async (name, reason) => {
       calls.push("revoke " + name + " " + reason);
       data.remote = data.remote.map((c) => (c.name === name && !c.revokedAt ? { ...c, revokedAt: 1_766_000_000 } : c));

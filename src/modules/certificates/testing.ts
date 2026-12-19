@@ -1,4 +1,4 @@
-import type { CertSource, ChannelCert, SiteCert } from "./source";
+import type { CertSource, ChannelCert, ChannelCertsState, SiteCert } from "./source";
 
 export function siteCert(p: Partial<SiteCert>): SiteCert {
   return { name: "site", source: "acme", kind: "ecdsa-p256", domains: ["example.com"], issuer: "R11", notBefore: 0, notAfter: 0, fingerprint: "ab".repeat(32), ...p };
@@ -9,12 +9,13 @@ export function channelCert(p: Partial<ChannelCert>): ChannelCert {
 }
 
 /** 证书替身：内存里的列表，acme / remove 会改动它；revokeChannelCert 吊销当前那张并换发下一代，理由记在 revocations */
-export function createTestCertSource(initial: SiteCert[] = [], channelInit: ChannelCert[] = []): CertSource & { certs: SiteCert[]; channelCerts: ChannelCert[]; revocations: string[] } {
+export function createTestCertSource(initial: SiteCert[] = [], channelInit: ChannelCert[] = [], options?: { linkCaConfigured?: boolean }): CertSource & { certs: SiteCert[]; channelCerts: ChannelCert[]; revocations: string[]; linkCaConfigured: boolean } {
   const self = {
     certs: [...initial],
     channelCerts: [...channelInit],
     revocations: [] as string[],
-    listChannelCerts: async () => self.channelCerts,
+    linkCaConfigured: options?.linkCaConfigured ?? true,
+    listChannelCerts: async (): Promise<ChannelCertsState> => (self.linkCaConfigured ? { configured: true, certs: self.channelCerts } : { configured: false }),
     revokeChannelCert: async (serial: string, reason: string) => {
       const cur = [...self.channelCerts].reverse().find((c) => !c.revokedAt);
       if (!cur || cur.serial !== serial) throw new Error("conflict");

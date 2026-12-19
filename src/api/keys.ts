@@ -82,7 +82,6 @@ export const queryKeys = {
       directory: ["hub", "nodes", "directory"] as const,
       hubStatus: ["hub", "nodes", "hub"] as const,
       detail: (id: string) => ["hub", "nodes", "detail", id] as const,
-      desired: (id: string) => ["hub", "nodes", "desired", id] as const,
       tokens: ["hub", "nodes", "tokens"] as const,
       syncJobs: ["hub", "nodes", "sync"] as const,
       syncJob: (id: string) => ["hub", "nodes", "sync", id] as const,

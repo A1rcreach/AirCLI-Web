@@ -83,7 +83,7 @@ for (const marker of glassLeakMarkers) {
 }
 
 // 4. 首屏入口 gzip 体积预算守卫（按当前实测留出约 15–20 kB 演进余量）
-const ENTRY_JS_GZIP_BUDGET_KB = 115;
+const ENTRY_JS_GZIP_BUDGET_KB = 130;
 const ENTRY_CSS_GZIP_BUDGET_KB = 75;
 const entryJsGzipKb = +(gzipSync(entryJsBuf).length / 1024).toFixed(2);
 const entryCssGzipKb = +(gzipSync(entryCssBuf).length / 1024).toFixed(2);

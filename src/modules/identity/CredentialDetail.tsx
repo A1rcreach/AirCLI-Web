@@ -6,6 +6,7 @@ import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
+import { EmptyState } from "../../components/composite/EmptyState";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
@@ -33,8 +34,11 @@ export function CredentialDetail({ id }: { kind: string; id: string }) {
   return (
     <InspectorContent title={id} onClose={close}>
       <ResourceView resource={certs}>
-        {(rows) => {
-          const cert = rows.find((r) => r.name === id);
+        {(state) => {
+          if (!state.configured) {
+            return <EmptyState size="sm" icon={<ShieldOff aria-hidden className="size-5" />} title={t("cert.linkCa.unconfiguredTitle")} description={t("cert.linkCa.unconfiguredDesc")} />;
+          }
+          const cert = state.certs.find((r) => r.name === id);
           if (!cert) return <p className="text-sm text-fg-tertiary">{t("identity.remote.empty")}</p>;
           return (
             <div className="flex flex-col gap-5">

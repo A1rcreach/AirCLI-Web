@@ -47,14 +47,16 @@ export function CredentialsView({ selected, detail }: { selected?: string; detai
         <div className="flex flex-col gap-4">
           <p className="text-sm text-fg-secondary">{t("identity.credentials.remote.desc")}</p>
           <ResourceView resource={certs} skeleton={<Skeleton className="h-48 w-full" />}>
-            {(rows) =>
-              rows.length === 0 ? (
+            {(state) =>
+              !state.configured ? (
+                <EmptyState icon={<Award aria-hidden className="size-5" />} title={t("cert.linkCa.unconfiguredTitle")} description={t("cert.linkCa.unconfiguredDesc")} />
+              ) : state.certs.length === 0 ? (
                 <EmptyState icon={<Award aria-hidden className="size-5" />} title={t("identity.remote.empty")} description={t("identity.credentials.remote.desc")} />
               ) : (
                 <DataTable
                   label={t("identity.credentials.remote")}
                   columns={columns}
-                  rows={rows}
+                  rows={state.certs}
                   rowKey={(r) => r.name}
                   selectedKey={selected}
                   onSelect={(r) => void navigate({ to: "/governance/identity/credentials/$kind/$id", params: { kind: "remote", id: r.name } })}

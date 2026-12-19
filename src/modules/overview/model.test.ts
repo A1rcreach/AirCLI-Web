@@ -58,10 +58,10 @@ describe("统一托管主机目录 → 主机墙", () => {
     expect(attention.map((i) => i.id)).toEqual(["edge-fukuoka", "joining-host"]);
   });
 
-  it("单机模式（hub.mode=off）：目录为本机 local，主机墙渲染在线本机并采用唯一真实遥测样本", () => {
+  it("单机模式（hub.mode=off）：目录为本机 local，主机墙渲染在线本机并按 node_id=local 精确匹配遥测样本", () => {
     const dir = resolveOverviewHostDirectory({ ...local, nodes: [], hubMode: "off", hubNodeId: "" });
     expect(dir.kind).toBe("standalone");
-    const items = buildHostWallItems({ directory: dir, telemetry: [sample("whatever", 12)], favorites: [], hubFailedServices: 0 });
+    const items = buildHostWallItems({ directory: dir, telemetry: [sample("local", 12)], favorites: [], hubFailedServices: 0 });
     expect(items.map((i) => i.id)).toEqual(["local"]);
     expect(items[0]?.name).toBe("本机");
     expect(items[0]?.online).toBe(true);
