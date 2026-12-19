@@ -264,6 +264,14 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
     expect(stageFile).not.toContain("AuroraWebGLRenderer");
   });
 
+  it("PerfHud 是纯观测者：不引用 governor 或 render 写入接口，不反向触发降档", () => {
+    const hudFile = runtime.find((f) => f.rel === "primitive/perf/PerfHud.tsx")?.text ?? "";
+    expect(hudFile).not.toContain("./governor");
+    expect(hudFile).not.toContain("restoreAutoTier");
+    expect(hudFile).not.toContain("setManualTierOverride");
+    expect(hudFile).not.toContain("setAutoDowngrade");
+  });
+
   it("性能监控与降级内核内聚在 src/primitive/perf/，禁止反向依赖 src/modules/", () => {
     const perfFiles = runtime.filter((f) => f.rel.startsWith("primitive/perf/"));
     expect(perfFiles.length).toBeGreaterThanOrEqual(5);

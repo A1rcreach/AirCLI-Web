@@ -17,8 +17,10 @@ export {
   usePerfPrefs,
 } from "./prefs";
 export {
+  AdaptiveDowngradeRunner,
   applyPerfDegradedAttribute,
   PerfGovernor,
+  type AdaptiveDowngradeRunnerOptions,
   type GovernorDecision,
   type GovernorOptions,
   type GovernorSample,

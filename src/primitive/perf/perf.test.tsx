@@ -99,8 +99,25 @@ describe("自适应材质降级守卫（PerfGovernor）", () => {
       droppedWindows: 0,
       autoCeiling: null,
       degraded: false,
+      motionPaused: false,
       degradeReason: null,
     });
+  });
+
+  it("轨 B 结合共享 RenderCapability.maxMaterialTier 与持续掉帧计数平滑降档并在 Tier 0 置位 motionPaused", () => {
+    const gov = new PerfGovernor({ fpsThreshold: 42, frameDropsThreshold: 8, consecutiveWindows: 2 });
+
+    // 能力上限为 Tier 1 时，连续 2 个高频掉帧窗口直接从 Tier 1 降档至 Tier 0 并暂停非必要动效
+    const w1 = gov.recordWindow({ fps: 55, frameDropsInWindow: 10, longTasksInWindow: 0, currentTier: 2, capabilityMaxTier: 1 });
+    expect(w1.state.degraded).toBe(false);
+    expect(w1.state.motionPaused).toBe(false);
+
+    const w2 = gov.recordWindow({ fps: 54, frameDropsInWindow: 12, longTasksInWindow: 0, currentTier: 2, capabilityMaxTier: 1 });
+    expect(w2.changed).toBe(true);
+    expect(w2.state.autoCeiling).toBe(0);
+    expect(w2.state.degraded).toBe(true);
+    expect(w2.state.motionPaused).toBe(true);
+    expect(w2.state.degradeReason).toContain("drops>=8");
   });
 });
 

@@ -3,7 +3,12 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useOptionalTheme } from "../../theme/theme-context";
 import type { MaterialTier, SurfaceMode, ThemeName } from "../../theme/types";
 import { defaultRenderRegistry, getRenderCapability, type RenderCapability, type RenderStrategyId } from "../render";
-import { applyPerfDegradedAttribute, PerfGovernor } from "./governor";
+import {
+  AdaptiveDowngradeRunner,
+  applyPerfDegradedAttribute,
+  PerfGovernor,
+  type GovernorDecision,
+} from "./governor";
 import { updatePerfPrefs, usePerfPrefs } from "./prefs";
 import { PerfTelemetryCollector, persistPerfSnapshot } from "./telemetry";
 import { PerfContext, type PerfController } from "./perf-context";
@@ -11,7 +16,8 @@ import type { MaterialPerfState, PerfPrefs, PerfSnapshot } from "./types";
 
 class PerfEngine {
   private readonly governor = new PerfGovernor();
-  private readonly collector: PerfTelemetryCollector;
+  private readonly trackARunner: PerfTelemetryCollector;
+  private readonly trackBRunner: AdaptiveDowngradeRunner;
   private readonly listeners = new Set<() => void>();
   private snapshot: PerfSnapshot;
   private material: MaterialPerfState;
@@ -26,25 +32,59 @@ class PerfEngine {
     this.material = initialMaterial;
     this.prefs = initialPrefs;
     this.setMaterialTierCeiling = initialSetCeiling;
-    this.collector = new PerfTelemetryCollector({
+
+    // 轨 A：严格纯观测采集器（默认关闭零开销，不驱动降档）
+    this.trackARunner = new PerfTelemetryCollector({
       onChange: () => this.emit(),
     });
-    this.snapshot = this.collector.buildSnapshot({ ...this.material }, this.prefs);
+
+    // 轨 B：独立自适应降档守卫（通过共享能力上限平滑降档 Tier 2 -> 1 -> 0 并暂停非必要动效）
+    this.trackBRunner = new AdaptiveDowngradeRunner({
+      governor: this.governor,
+      getContext: () => ({
+        currentTier: this.material.materialTier,
+        capabilityMaxTier: this.material.capabilityMaxTier,
+      }),
+      onDecision: (decision) => this.applyGovernorDecision(decision),
+    });
+
+    this.snapshot = this.trackARunner.buildSnapshot({ ...this.material }, this.prefs);
+  }
+
+  private applyGovernorDecision(decision: GovernorDecision): void {
+    if (!this.prefs.autoDowngrade || this.prefs.manualTierOverride !== null) return;
+    this.trackARunner.setDroppedWindows(decision.state.droppedWindows);
+    this.material = {
+      ...this.material,
+      ceiling: decision.state.autoCeiling,
+      degraded: decision.state.degraded,
+      degradeReason: decision.state.degradeReason,
+    };
+    if (decision.state.autoCeiling !== null) {
+      this.setMaterialTierCeiling?.(decision.state.autoCeiling);
+    }
+    applyPerfDegradedAttribute(decision.state.motionPaused);
+    this.emit();
   }
 
   private emit(): void {
-    this.snapshot = this.collector.buildSnapshot({ ...this.material }, this.prefs);
+    this.snapshot = this.trackARunner.buildSnapshot({ ...this.material }, this.prefs);
     for (const listener of this.listeners) {
       listener();
     }
   }
 
   setTelemetryActive(active: boolean, queryClient: QueryClient): void {
-    this.collector.setTelemetryActive(active, queryClient);
+    this.trackARunner.setTelemetryActive(active, queryClient);
+  }
+
+  setAdaptiveDowngradeActive(active: boolean): void {
+    this.trackBRunner.setEnabled(active);
   }
 
   dispose(): void {
-    this.collector.dispose();
+    this.trackARunner.dispose();
+    this.trackBRunner.dispose();
     applyPerfDegradedAttribute(false);
   }
 
@@ -70,10 +110,7 @@ class PerfEngine {
 
     input.setCeiling?.(effectiveCeiling);
     applyPerfDegradedAttribute(
-      input.prefs.manualTierOverride === null &&
-        input.prefs.autoDowngrade &&
-        govState.degraded &&
-        govState.autoCeiling === 0,
+      input.prefs.manualTierOverride === null && input.prefs.autoDowngrade && govState.motionPaused,
     );
 
     this.material = {
@@ -103,7 +140,7 @@ class PerfEngine {
 
   resetGovernor(): void {
     this.governor.reset();
-    this.collector.setDroppedWindows(0);
+    this.trackARunner.setDroppedWindows(0);
     applyPerfDegradedAttribute(false);
   }
 
@@ -171,11 +208,20 @@ export function PerfProvider({ children }: { children: ReactNode }) {
     };
   }, [engine]);
 
-  // 轨 A 严格门控：HUD 关闭且无设置诊断页订阅时零 PerformanceObserver / QueryCache / rAF 开销
+  // 轨 A 门控：HUD 关闭且无设置诊断页订阅时零 PerformanceObserver / QueryCache / 观测 rAF 开销
   const telemetryActive = prefs.hudEnabled || liveRetainers > 0;
   useEffect(() => {
     engine.setTelemetryActive(telemetryActive, queryClient);
   }, [engine, telemetryActive, queryClient]);
+
+  // 轨 B 独立守卫：仅当开启自动降级、无手动封顶且当前档位高于 Tier 0 时运行轻量降档循环
+  const downgradeActive =
+    prefs.autoDowngrade &&
+    prefs.manualTierOverride === null &&
+    Math.min(activeMaterialTier, activeCapability.maxMaterialTier) > 0;
+  useEffect(() => {
+    engine.setAdaptiveDowngradeActive(downgradeActive);
+  }, [engine, downgradeActive]);
 
   const setHudEnabled = useCallback((enabled: boolean) => {
     updatePerfPrefs({ hudEnabled: enabled });

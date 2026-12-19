@@ -11,6 +11,7 @@ import type { AuroraRenderStrategy, RenderCapability, RenderStrategyId } from ".
  */
 export class RenderRegistry {
   private readonly strategies: Map<RenderStrategyId, AuroraRenderStrategy>;
+  private readonly fallbackStrategy: AuroraRenderStrategy;
   private readonly probe: RenderCapabilityProbe;
   private boundStrategy: AuroraRenderStrategy | null = null;
   private overriddenStrategy: AuroraRenderStrategy | null = null;
@@ -26,6 +27,7 @@ export class RenderRegistry {
       new CssSilkAuroraStrategy(),
     ];
     this.strategies = new Map(list.map((s) => [s.id, s]));
+    this.fallbackStrategy = this.strategies.get("css-silk") ?? new CssSilkAuroraStrategy();
   }
 
   /** 返回当前不可变能力对象。 */
@@ -42,14 +44,14 @@ export class RenderRegistry {
       const capability = this.probe.getCached();
       this.boundStrategy =
         this.strategies.get(capability.recommendedStrategy) ??
-        this.strategies.get("css-silk")!;
+        this.fallbackStrategy;
     }
     return this.boundStrategy;
   }
 
   /** 按策略 ID 查询注册策略。 */
   getStrategy(id: RenderStrategyId): AuroraRenderStrategy {
-    return this.strategies.get(id) ?? this.strategies.get("css-silk")!;
+    return this.strategies.get(id) ?? this.fallbackStrategy;
   }
 
   /** 运行期致命异常（如 Worker 启动超时或上下文丢失）时的下一级回落策略。 */
