@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { FilePenLine, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useDomainQuery, useNodeTelemetry, queryKeys, useActionMutation } from "../../api";
@@ -26,6 +27,7 @@ import { NodeEditDialog } from "./NodeEditDialog";
 import { DesiredDialog } from "./DesiredDialog";
 import { NodeCockpitHero } from "./NodeCockpitHero";
 import { NodeTelemetryBento } from "./NodeTelemetryBento";
+import type { NodeDetail as NodeDetailData, NodeRecord } from "./source";
 import { pct } from "./node-telemetry-format";
 
 export function NodeDetail({ id }: { id: string }) {
@@ -34,7 +36,23 @@ export function NodeDetail({ id }: { id: string }) {
   const source = useSources().nodes;
   const now = useNow();
   const { navigate } = useNavigation();
-  const detail = useDomainQuery(queryKeys.hub.nodes.detail(id), (signal) => source.show(id, signal));
+  const queryClient = useQueryClient();
+  // 从总览页已拉取的节点列表缓存秒出首帧主机概要，避免点击卡片进入 /hosts/local 时闪出一帧骨架屏
+  const detail = useDomainQuery<NodeDetailData>(
+    queryKeys.hub.nodes.detail(id),
+    (signal) => source.show(id, signal),
+    {
+      placeholderData: (prev) => {
+        if (prev) return prev;
+        const cachedList = queryClient.getQueryData<readonly NodeRecord[]>(queryKeys.hub.nodes.list);
+        if (!cachedList?.length) return undefined;
+        const matched =
+          cachedList.find((item) => item.id === id) ??
+          (id === LOCAL_HOST_ID && cachedList.length === 1 ? cachedList[0] : undefined);
+        return matched ? { node: matched, inventoryJson: "" } : undefined;
+      },
+    },
+  );
   const resolvedNodeId = detail.status === "success" ? detail.data.node.id : id;
   const leaveNode = useActionMutation({
     mutationFn: () => source.leave(resolvedNodeId),

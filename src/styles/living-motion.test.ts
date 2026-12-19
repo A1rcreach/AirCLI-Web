@@ -30,8 +30,8 @@ describe("呼吸感与生命力界面", () => {
 
   it("减弱动态效果时彻底停止微动", () => {
     const blocks = css.split("@media (prefers-reduced-motion: reduce)").slice(1).join("\n");
-    expect(blocks).toContain("[data-app-shell]::before");
+    expect(blocks).toContain("[data-stage-backdrop]");
     expect(blocks).toContain("animation: none !important");
-    expect(css).toContain(':root[data-motion="reduce"] [data-app-shell]::before');
+    expect(css).toContain(':root[data-motion="reduce"] [data-stage-backdrop]');
   });
 });

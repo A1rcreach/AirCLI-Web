@@ -1,7 +1,9 @@
-import { useEffect, useRef, type DependencyList, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type DependencyList, type RefObject } from "react";
 import { useMotionReduced } from "../reduced-motion";
 import { CINEMATIC_DURATION, CINEMATIC_EASE, CINEMATIC_STAGGER } from "./springs";
-import { loadGsap, runCinematicContext } from "./gsap-engine";
+import { getLoadedGsap, loadGsap, runCinematicContext } from "./gsap-engine";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export interface CinematicRevealOptions {
   /** 初始垂直位移（px，默认 14） */
@@ -17,7 +19,7 @@ export interface CinematicRevealOptions {
 }
 
 /**
- * 单个元素的电影感景深入场 Hook（GSAP 驱动，自动响应减弱动态与卸载清理）。
+ * 单个元素的电影感景深入场 Hook（GSAP 驱动，首帧绘制前同步预置初态，杜绝 1→0→1 闪烁）。
  */
 export function useCinematicReveal<T extends Element>(
   ref: RefObject<T | null>,
@@ -32,20 +34,49 @@ export function useCinematicReveal<T extends Element>(
     disabled = false,
   } = options;
 
-  useEffect(() => {
-    if (reduced || disabled || !ref.current) return;
-    const handle = runCinematicContext(ref.current, (gsap) => {
-      gsap.from(ref.current, {
-        opacity: 0,
-        y,
-        scale,
+  useIsomorphicLayoutEffect(() => {
+    const el = ref.current;
+    if (reduced || disabled || !el) return;
+
+    if (getLoadedGsap()) {
+      const handle = runCinematicContext(el, (gsap) => {
+        gsap.from(el, {
+          opacity: 0,
+          y,
+          scale,
+          duration,
+          delay,
+          ease: CINEMATIC_EASE.entrance,
+          clearProps: "transform,opacity",
+        });
+      });
+      return () => handle.revert();
+    }
+
+    // 首次冷启动尚未加载 GSAP：首帧绘制前同步预置初态，加载完后无缝从初态补间至终态
+    const htmlEl = el as unknown as HTMLElement;
+    const prevOpacity = htmlEl.style.opacity;
+    const prevTransform = htmlEl.style.transform;
+    htmlEl.style.opacity = "0";
+    htmlEl.style.transform = `translate3d(0, ${y}px, 0) scale(${scale})`;
+
+    const handle = runCinematicContext(el, (gsap) => {
+      gsap.to(el, {
+        opacity: 1,
+        y: 0,
+        scale: 1,
         duration,
         delay,
         ease: CINEMATIC_EASE.entrance,
         clearProps: "transform,opacity",
       });
     });
-    return () => handle.revert();
+
+    return () => {
+      handle.revert();
+      htmlEl.style.opacity = prevOpacity;
+      htmlEl.style.transform = prevTransform;
+    };
   }, [ref, reduced, disabled, y, scale, duration, delay]);
 }
 
@@ -65,7 +96,7 @@ export interface StaggerEntranceOptions {
 }
 
 /**
- * 容器级错峰景深入场编排 Hook（GSAP Timeline 驱动，适合 Bento 舞台、主机卡片墙、单机驾驶舱）。
+ * 容器级错峰景深入场编排 Hook（GSAP Timeline 驱动，useLayoutEffect 同步首帧预置，杜绝切页后 1→0→1 闪屏）。
  */
 export function useStaggerEntrance<T extends Element>(
   containerRef: RefObject<T | null>,
@@ -82,25 +113,57 @@ export function useStaggerEntrance<T extends Element>(
     disabled = false,
   } = options;
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const container = containerRef.current;
     if (reduced || disabled || !container) return;
-    const targets = container.querySelectorAll(selector);
+    const targets = Array.from(container.querySelectorAll<HTMLElement>(selector));
     if (targets.length === 0) return;
+
+    if (getLoadedGsap()) {
+      const handle = runCinematicContext(container, (gsap) => {
+        const tl = gsap.timeline({ delay });
+        tl.from(targets, {
+          opacity: 0,
+          y,
+          duration,
+          stagger,
+          ease: CINEMATIC_EASE.entrance,
+          clearProps: "transform,opacity",
+        });
+      });
+      return () => handle.revert();
+    }
+
+    // 首次冷启动尚未加载 GSAP：绘制前同步预置初态，避免先以 opacity:1 闪出一帧再被拉回 0
+    const saved = targets.map((el) => ({
+      el,
+      opacity: el.style.opacity,
+      transform: el.style.transform,
+    }));
+    for (const el of targets) {
+      el.style.opacity = "0";
+      el.style.transform = `translate3d(0, ${y}px, 0)`;
+    }
 
     const handle = runCinematicContext(container, (gsap) => {
       const tl = gsap.timeline({ delay });
-      tl.from(targets, {
-        opacity: 0,
-        y,
+      tl.to(targets, {
+        opacity: 1,
+        y: 0,
         duration,
         stagger,
         ease: CINEMATIC_EASE.entrance,
         clearProps: "transform,opacity",
       });
     });
-    return () => handle.revert();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    return () => {
+      handle.revert();
+      for (const s of saved) {
+        s.el.style.opacity = s.opacity;
+        s.el.style.transform = s.transform;
+      }
+    };
   }, [containerRef, reduced, disabled, selector, y, stagger, duration, delay, ...deps]);
 }
 

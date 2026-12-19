@@ -74,14 +74,20 @@ describe("视差景深层次（第 6 条）", () => {
   });
 
   function stage(scrollTop: number) {
+    const backdrop = document.createElement("div");
+    backdrop.setAttribute("data-stage-backdrop", "");
+    document.body.appendChild(backdrop);
     const main = document.createElement("main");
     main.id = "main";
+    const headGlow = document.createElement("div");
+    headGlow.setAttribute("data-head-glow", "");
+    main.appendChild(headGlow);
     const region = document.createElement("div");
     region.setAttribute("data-scroll-region", "");
     Object.defineProperty(region, "scrollTop", { value: scrollTop, writable: true, configurable: true });
     main.appendChild(region);
     document.body.appendChild(main);
-    return { main, region };
+    return { main, region, backdrop, headGlow };
   }
   const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 
@@ -91,24 +97,27 @@ describe("视差景深层次（第 6 条）", () => {
     expect(parallaxOffset(100, 0.07, 26)).toBe(-7);
     expect(parallaxOffset(100000, 0.07, 26)).toBe(-26);
     expect(PARALLAX.back.max).toBeGreaterThan(PARALLAX.mid.max);
-    expect(PARALLAX.mid.max).toBeGreaterThan(PARALLAX.fore.max);
   });
 
-  it("主舞台滚动区滚动时写入三层视差变量", async () => {
-    const { main, region } = stage(200);
+  it("主舞台滚动区滚动时仅写入叶子视觉层，绝不污染 documentElement 触发整树样式重算", async () => {
+    const { main, region, backdrop, headGlow } = stage(200);
     const off = installStageParallax();
     region.dispatchEvent(new Event("scroll"));
-    await waitFor(() => expect(document.documentElement.style.getPropertyValue("--stage-scroll-y")).toBe("200"));
-    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("-14px");
-    expect(document.documentElement.style.getPropertyValue("--stage-parallax-mid")).toBe("-7px");
-    expect(document.documentElement.style.getPropertyValue("--stage-parallax-fore")).toBe("-2.4px");
+    await waitFor(() => expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("-14px"));
+    expect(headGlow.style.getPropertyValue("--stage-parallax-mid")).toBe("-7px");
+    // 防闪守卫：绝不向 <html> 写任何滚动 CSS 变量
+    expect(document.documentElement.style.getPropertyValue("--stage-scroll-y")).toBe("");
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("");
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-mid")).toBe("");
     off();
+    expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
+    expect(headGlow.style.getPropertyValue("--stage-parallax-mid")).toBe("0px");
     main.remove();
-    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
+    backdrop.remove();
   });
 
   it("舞台之外的滚动（如侧栏）不影响视差变量", async () => {
-    const { main } = stage(0);
+    const { main, backdrop } = stage(0);
     const outside = document.createElement("div");
     outside.setAttribute("data-scroll-region", "");
     Object.defineProperty(outside, "scrollTop", { value: 300, configurable: true });
@@ -117,32 +126,33 @@ describe("视差景深层次（第 6 条）", () => {
     outside.dispatchEvent(new Event("scroll"));
     await frame();
     await frame();
-    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
+    expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
     off();
     main.remove();
+    backdrop.remove();
     outside.remove();
   });
 
   it("ui.motion=reduce 时视差归零", async () => {
-    const { main, region } = stage(400);
+    const { main, region, backdrop, headGlow } = stage(400);
     document.documentElement.dataset.motion = "reduce";
     expect(isMotionReduced()).toBe(true);
     const off = installStageParallax();
     region.dispatchEvent(new Event("scroll"));
     await frame();
     await frame();
-    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
-    expect(document.documentElement.style.getPropertyValue("--stage-parallax-mid")).toBe("0px");
-    expect(document.documentElement.style.getPropertyValue("--stage-parallax-fore")).toBe("0px");
+    expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
+    expect(headGlow.style.getPropertyValue("--stage-parallax-mid")).toBe("0px");
     off();
     main.remove();
+    backdrop.remove();
   });
 
-  it("CSS 中三层视差只使用 translate，且减弱动态时归零", () => {
+  it("CSS 中仅背景与页头光晕叶子层使用 translate，绝不对前景滚动容器施加 translate", () => {
     expect(motionCss).toContain("translate: 0 var(--stage-parallax-back, 0px)");
     expect(motionCss).toContain("translate: 0 var(--stage-parallax-mid, 0px)");
-    expect(motionCss).toContain("translate: 0 var(--stage-parallax-fore, 0px)");
-    expect(motionCss).toMatch(/:root\[data-motion="reduce"\][^{]*\[data-stage-fore\][^{]*\{\s*translate: none;/);
+    expect(motionCss).not.toContain("[data-stage-fore]");
+    expect(motionCss).toMatch(/:root\[data-motion="reduce"\][^{]*\[data-head-glow\][^{]*\{\s*translate: none;/);
   });
 });
 

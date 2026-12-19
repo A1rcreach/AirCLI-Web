@@ -121,8 +121,7 @@
     position: relative;
     isolation: isolate;
   }
-  [data-app-shell]::before {
-    content: "";
+  [data-stage-backdrop] {
     position: absolute;
     inset: -6%;
     z-index: -1;
@@ -136,10 +135,10 @@
     will-change: transform, opacity;
   }
   /* 日光舞台画布已直接画在外框背景上：漂移层只做极淡叠加，保持通透度 */
-  [data-stage="daylight"] [data-app-shell]::before {
+  [data-stage="daylight"] [data-stage-backdrop] {
     opacity: 0.35;
   }
-  [data-stage="none"] [data-app-shell]::before {
+  [data-stage="none"] [data-stage-backdrop] {
     display: none;
   }
 
@@ -225,23 +224,18 @@
     animation: shared-dest-settle 520ms var(--motion-ease-out) both;
   }
 
-  /* 视差景深层次 */
-  [data-page-head]::after {
-    content: "";
+  /* 视差景深层次（叶子节点局部驱动，不触碰前景滚动容器） */
+  .ac-page-head-glow {
     position: absolute;
     inset: -16px 0;
     z-index: -1;
     pointer-events: none;
     background-image: var(--page-head-bg);
     opacity: 0.45;
-    translate: 0 var(--stage-parallax-mid, 0px);
   }
   [data-head-glow] {
     inset: -16px 0;
     translate: 0 var(--stage-parallax-mid, 0px);
-  }
-  [data-stage-fore] {
-    translate: 0 var(--stage-parallax-fore, 0px);
   }
 
   /* 光影交互编排（光源令牌统一定义在 tokens.css） */
@@ -319,7 +313,7 @@
 
   /* 减弱动态效果降级 */
   @media (prefers-reduced-motion: reduce) {
-    [data-app-shell]::before,
+    [data-stage-backdrop],
     .ac-stage-aurora-a,
     .ac-stage-aurora-b,
     .ac-stage-aurora-svg,
@@ -333,7 +327,7 @@
       animation: none !important;
       will-change: auto;
     }
-    [data-app-shell]::before {
+    [data-stage-backdrop] {
       transform: none;
       opacity: 0.85;
     }
@@ -341,10 +335,8 @@
       animation: none !important;
       opacity: 0;
     }
-    [data-app-shell]::before,
-    [data-page-head]::after,
-    [data-head-glow],
-    [data-stage-fore] {
+    [data-stage-backdrop],
+    [data-head-glow] {
       translate: none;
     }
     .light-ripple {
@@ -352,7 +344,7 @@
     }
   }
 
-  :root[data-motion="reduce"] [data-app-shell]::before,
+  :root[data-motion="reduce"] [data-stage-backdrop],
   :root[data-motion="reduce"] .ac-stage-aurora-a,
   :root[data-motion="reduce"] .ac-stage-aurora-b,
   :root[data-motion="reduce"] .ac-stage-aurora-svg,
@@ -366,7 +358,7 @@
     animation: none !important;
     will-change: auto;
   }
-  :root[data-motion="reduce"] [data-app-shell]::before {
+  :root[data-motion="reduce"] [data-stage-backdrop] {
     transform: none;
     opacity: 0.85;
   }
@@ -374,10 +366,8 @@
     animation: none !important;
     opacity: 0;
   }
-  :root[data-motion="reduce"] [data-app-shell]::before,
-  :root[data-motion="reduce"] [data-page-head]::after,
-  :root[data-motion="reduce"] [data-head-glow],
-  :root[data-motion="reduce"] [data-stage-fore] {
+  :root[data-motion="reduce"] [data-stage-backdrop],
+  :root[data-motion="reduce"] [data-head-glow] {
     translate: none;
   }
   :root[data-motion="reduce"] .light-ripple {
@@ -385,7 +375,7 @@
   }
 
   /* 性能自适应降级（data-perf-degraded="true"）：暂停非必要背景呼吸与视差，零 !important */
-  :root[data-perf-degraded="true"] [data-app-shell]::before,
+  :root[data-perf-degraded="true"] [data-stage-backdrop],
   :root[data-perf-degraded="true"] .ac-stage-aurora-a,
   :root[data-perf-degraded="true"] .ac-stage-aurora-b,
   :root[data-perf-degraded="true"] .ac-stage-aurora-svg,
@@ -399,14 +389,12 @@
     animation: none;
     will-change: auto;
   }
-  :root[data-perf-degraded="true"] [data-app-shell]::before {
+  :root[data-perf-degraded="true"] [data-stage-backdrop] {
     transform: none;
     opacity: 0.85;
   }
-  :root[data-perf-degraded="true"] [data-app-shell]::before,
-  :root[data-perf-degraded="true"] [data-page-head]::after,
-  :root[data-perf-degraded="true"] [data-head-glow],
-  :root[data-perf-degraded="true"] [data-stage-fore] {
+  :root[data-perf-degraded="true"] [data-stage-backdrop],
+  :root[data-perf-degraded="true"] [data-head-glow] {
     translate: none;
   }
 

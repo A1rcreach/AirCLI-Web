@@ -25,9 +25,15 @@ export function useNavigation() {
   return { navigate: go, navigatePath: goPath, back };
 }
 
-/** 当前路径；href 含查询串与锚点（登录后回跳用）。 */
+/**
+ * 当前与 <Outlet /> 同帧提交的路径；href 含查询串与锚点（登录后回跳用）。
+ * 优先取当前已渲染 matches 的末级 pathname，确保外框（侧栏 / 顶栏 / StageView）与 <Outlet /> 在同一帧原子切换，
+ * 既不因 s.location 抢跑导致新侧栏挤压旧页面，也不因 resolvedLocation 滞后一拍导致目标页二次挂载。
+ */
 export function useCurrentRoute(): { pathname: string; href: string } {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pathname = useRouterState({
+    select: (s) => s.matches[s.matches.length - 1]?.pathname ?? s.location.pathname,
+  });
   const href = useRouterState({ select: (s) => s.location.href });
   return { pathname, href };
 }

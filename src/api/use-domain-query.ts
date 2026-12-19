@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { keepPreviousData, useInfiniteQuery, useQuery, type QueryKey, type UseQueryResult } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, type QueryKey, type UseQueryOptions, type UseQueryResult } from "@tanstack/react-query";
 import { useNodeScope } from "../node-scope";
 
 export type DomainQueryResult<T> = UseQueryResult<T> & {
@@ -23,10 +23,12 @@ export interface PagedDomainResult<T> {
   reload: () => void;
 }
 
-export interface DomainQueryOptions {
+export interface DomainQueryOptions<T = unknown> {
   enabled?: boolean;
   refetchInterval?: number | false;
   staleTime?: number;
+  /** 可选占位数据（如从列表缓存秒出详情首帧，避免切页闪出骨架屏）；未传时默认 keepPreviousData */
+  placeholderData?: UseQueryOptions<T, Error, T>["placeholderData"];
 }
 
 /**
@@ -37,12 +39,12 @@ export interface DomainQueryOptions {
 export function useDomainQuery<T>(
   queryKey: QueryKey,
   queryFn: (signal: AbortSignal) => Promise<T>,
-  options: DomainQueryOptions = {},
+  options: DomainQueryOptions<T> = {},
 ): DomainQueryResult<T> {
   const q = useQuery<T>({
     queryKey,
     queryFn: ({ signal }) => queryFn(signal),
-    placeholderData: keepPreviousData,
+    placeholderData: options.placeholderData ?? keepPreviousData,
     enabled: options.enabled,
     refetchInterval: options.refetchInterval,
     staleTime: options.staleTime,
@@ -63,7 +65,7 @@ export function useDomainQuery<T>(
 export function useHostQuery<T>(
   domainKey: (nodeId: string | null) => QueryKey,
   queryFn: (signal: AbortSignal) => Promise<T>,
-  options: DomainQueryOptions = {},
+  options: DomainQueryOptions<T> = {},
 ): DomainQueryResult<T> {
   const { nodeId } = useNodeScope();
   return useDomainQuery(domainKey(nodeId), queryFn, options);

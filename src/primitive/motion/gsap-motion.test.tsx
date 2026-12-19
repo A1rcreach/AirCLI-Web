@@ -53,6 +53,17 @@ describe("GSAP 自有动效抽象层", () => {
     handle.revert();
   });
 
+  it("首次挂载在绘制前同步预置初态，杜绝 1→0→1 首帧闪烁并在卸载时干净还原", () => {
+    const { container, unmount } = render(<SampleStage />);
+    const items = container.querySelectorAll<HTMLElement>("[data-item]");
+    expect(items.length).toBe(2);
+    // 无论 GSAP 是否已同步就绪，首帧绘制前目标都已被预置为初始入场态（不会以 opacity:1 闪一帧再跳回 0）
+    for (const item of items) {
+      expect(item.style.opacity).toBe("0");
+    }
+    unmount();
+  });
+
   it("减弱动态下各 Hook 正常挂载、立即定位弧环偏移并干净卸载", () => {
     document.documentElement.dataset.motion = "reduce";
     const { container, unmount } = render(<SampleStage />);

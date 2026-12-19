@@ -1,22 +1,23 @@
 import { isMotionReduced } from "./reduced-motion";
 
 /**
- * 视差景深层次（待办第 6 条）：
+ * 视差景深层次（叶子节点局部驱动，零整树样式重算）：
  * 主舞台内的滚动区（#main 内的 [data-scroll-region]，以及 #main 自身）滚动时，用 rAF 节流把滚动量
- * 换算成三个只增不减抖动的位移变量，写到 <html> 上供 CSS 读取：
- * - --stage-parallax-back：背景光场层（最远，位移最大、方向与滚动相反，显得“慢”）；
- * - --stage-parallax-mid：页头氛围光晕层（中景）；
- * - --stage-parallax-fore：前景关键指标 / 状态球（最近，极轻微反向漂移）。
- * 位移都经过上限钳制（BACK_MAX / MID_MAX / FORE_MAX），幅度克制不晕眩；只驱动 translate，零布局重排。
- * 减弱动态效果时全部归零并不再监听滚动。
+ * 换算成两个受限反向位移变量，直接写入各自无子节点的叶子视觉层：
+ * - --stage-parallax-back → [data-stage-backdrop]（背景光场层，最远，位移最大）；
+ * - --stage-parallax-mid → [data-head-glow]（页头氛围光晕层，中景）。
+ *
+ * 架构边界：
+ * - 严禁向 document.documentElement 写滚动 CSS 变量（避免触发全 DOM 树继承样式重算与滚动掉帧闪烁）；
+ * - 严禁对包含 backdrop-filter 玻璃卡与 Canvas 图表的前景滚动内容施加主线程 translate（确保前景 100% 走 GPU 合成器原生滚动）。
+ * - 钳制后值未变化时零 DOM 写操作；减弱动态效果时归零并停止监听。
  */
 
-export const STAGE_PARALLAX_VARS = ["--stage-parallax-back", "--stage-parallax-mid", "--stage-parallax-fore"] as const;
+export const STAGE_PARALLAX_VARS = ["--stage-parallax-back", "--stage-parallax-mid"] as const;
 
 export const PARALLAX = {
   back: { rate: 0.07, max: 26 },
   mid: { rate: 0.035, max: 12 },
-  fore: { rate: 0.012, max: 4 },
 } as const;
 
 /** 滚动量 → 受限的反向视差位移（px，保留两位小数） */
@@ -32,16 +33,13 @@ function isStageScroller(target: EventTarget | null, main: HTMLElement): target 
   return target === main || target.hasAttribute("data-scroll-region");
 }
 
-function write(root: HTMLElement, scrollY: number) {
-  root.style.setProperty("--stage-scroll-y", String(Math.max(0, Math.round(scrollY))));
-  root.style.setProperty("--stage-parallax-back", parallaxOffset(scrollY, PARALLAX.back.rate, PARALLAX.back.max) + "px");
-  root.style.setProperty("--stage-parallax-mid", parallaxOffset(scrollY, PARALLAX.mid.rate, PARALLAX.mid.max) + "px");
-  root.style.setProperty("--stage-parallax-fore", parallaxOffset(scrollY, PARALLAX.fore.rate, PARALLAX.fore.max) + "px");
+function resolveBackLayer(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-stage-backdrop]");
 }
 
-function reset(root: HTMLElement) {
-  root.style.setProperty("--stage-scroll-y", "0");
-  for (const v of STAGE_PARALLAX_VARS) root.style.setProperty(v, "0px");
+function resolveMidLayers(main: HTMLElement | null): HTMLElement[] {
+  const scope = main ?? document;
+  return Array.from(scope.querySelectorAll<HTMLElement>("[data-head-glow]"));
 }
 
 /** 安装主舞台滚动视差；返回卸载函数。 */
@@ -51,6 +49,33 @@ export function installStageParallax(): () => void {
   let frame = 0;
   let pending: HTMLElement | null = null;
   let listening = false;
+  let lastBack = "";
+  let lastMid = "";
+
+  const applyValues = (backValue: string, midValue: string, force = false) => {
+    const main = document.getElementById("main");
+    if (force || backValue !== lastBack) {
+      const backEl = resolveBackLayer();
+      if (backEl) backEl.style.setProperty("--stage-parallax-back", backValue);
+      lastBack = backValue;
+    }
+    if (force || midValue !== lastMid) {
+      for (const midEl of resolveMidLayers(main)) {
+        midEl.style.setProperty("--stage-parallax-mid", midValue);
+      }
+      lastMid = midValue;
+    }
+  };
+
+  const write = (scrollY: number, force = false) => {
+    const back = parallaxOffset(scrollY, PARALLAX.back.rate, PARALLAX.back.max) + "px";
+    const mid = parallaxOffset(scrollY, PARALLAX.mid.rate, PARALLAX.mid.max) + "px";
+    applyValues(back, mid, force);
+  };
+
+  const reset = () => {
+    applyValues("0px", "0px", true);
+  };
 
   const flush = () => {
     frame = 0;
@@ -58,10 +83,10 @@ export function installStageParallax(): () => void {
     pending = null;
     if (!el || !el.isConnected) return;
     if (isMotionReduced()) {
-      reset(root);
+      reset();
       return;
     }
-    write(root, el.scrollTop);
+    write(el.scrollTop);
   };
 
   const onScroll = (event: Event) => {
@@ -77,6 +102,7 @@ export function installStageParallax(): () => void {
     // scroll 不冒泡，用捕获阶段统一接收主舞台内部各滚动区的滚动
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   };
+
   const stop = () => {
     if (!listening) return;
     listening = false;
@@ -89,22 +115,30 @@ export function installStageParallax(): () => void {
   const sync = () => {
     if (isMotionReduced()) {
       stop();
-      reset(root);
+      reset();
     } else {
       start();
       // 视图切换后从当前滚动区位置重新取值（没有滚动区时归零）
       const main = document.getElementById("main");
       const scroller = main?.querySelector<HTMLElement>("[data-scroll-region]") ?? main;
-      write(root, scroller?.scrollTop ?? 0);
+      write(scroller?.scrollTop ?? 0, true);
     }
   };
 
-  // 视图切换会替换滚动区：只在滚动区被加入 / 移除时重新取值，普通内容更新不触发
+  // 视图切换会替换滚动区或页头光晕：只在相关节点加入 / 移除时重新取值
   const viewObserver =
     typeof MutationObserver !== "undefined"
       ? new MutationObserver((records) => {
           const touched = (nodes: NodeList) =>
-            Array.from(nodes).some((n) => n instanceof Element && (n.hasAttribute("data-scroll-region") || n.querySelector("[data-scroll-region]") !== null || n.id === "main"));
+            Array.from(nodes).some(
+              (n) =>
+                n instanceof Element &&
+                (n.hasAttribute("data-scroll-region") ||
+                  n.hasAttribute("data-head-glow") ||
+                  n.hasAttribute("data-stage-backdrop") ||
+                  n.querySelector("[data-scroll-region], [data-head-glow], [data-stage-backdrop]") !== null ||
+                  n.id === "main"),
+            );
           if (records.some((r) => touched(r.addedNodes) || touched(r.removedNodes))) sync();
         })
       : null;
@@ -124,6 +158,6 @@ export function installStageParallax(): () => void {
     mq?.removeEventListener?.("change", sync);
     observer?.disconnect();
     viewObserver?.disconnect();
-    reset(root);
+    reset();
   };
 }

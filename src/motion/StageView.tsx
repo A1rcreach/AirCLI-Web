@@ -6,7 +6,7 @@ import { clearStageDirection, useStageDirection } from "../primitive/stage-direc
 
 /**
  * 页面主舞台切入容器：
- * - 常规切页：弹簧物理驱动的轻微上浮 + 透明度渐显；
+ * - 常规切页：弹簧物理驱动的轻微上浮 + 柔润亮度落位（不归零至 opacity: 0，避免切页首帧露出底层强极光闪屏）；
  * - 单机顶栏 ‹ / › 切主机：沿切换方向做克制的水平空间连续微移；
  * - 减弱动态偏好开启时完全静止。
  */
@@ -21,8 +21,8 @@ export function StageView({ viewKey, className, children }: { viewKey?: string; 
   const initial = reduced
     ? false
     : dir !== 0
-      ? { opacity: 0, x: dir * 18 }
-      : { opacity: 0, y: 6 };
+      ? { opacity: 0.88, x: dir * 14 }
+      : { opacity: 0.92, y: 5 };
 
   return (
     <m.div

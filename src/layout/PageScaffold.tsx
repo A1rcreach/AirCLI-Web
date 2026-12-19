@@ -33,6 +33,7 @@ export function PageScaffold({ title, description, eyebrow, meta, actions, tabs,
     <ScrollRegion label={regionLabel} id="main-scroll" restorationId="main">
       {hideHeader ? null : hero ? (
         <header data-page-head="" className="relative isolate overflow-hidden border-b border-line-subtle bg-(image:--page-head-bg) material-glow material-noise">
+          <div aria-hidden data-head-glow="" className="ac-page-head-glow" />
           <div aria-hidden className="material-contour pointer-events-none absolute inset-0 -z-10 opacity-60 [mask-image:linear-gradient(90deg,transparent,black_70%)]" />
           <div className={clsx(COLUMN, tabs ? "pt-4 pb-1 narrow:pt-5 short:pt-3" : "py-4 narrow:py-5 short:py-3")}>
             {eyebrow ? (
@@ -58,6 +59,7 @@ export function PageScaffold({ title, description, eyebrow, meta, actions, tabs,
         </header>
       ) : (
         <header data-page-head="" className="relative isolate overflow-hidden border-b border-line-subtle bg-(image:--page-head-bg)">
+          <div aria-hidden data-head-glow="" className="ac-page-head-glow" />
           <div className={clsx(COLUMN, tabs ? "pt-3 pb-1 narrow:pt-3.5 short:pt-2.5" : "py-3 narrow:py-3.5 short:py-2.5")}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="min-w-0 flex-1">
@@ -86,7 +88,7 @@ export function PageScaffold({ title, description, eyebrow, meta, actions, tabs,
           <div className={clsx(COLUMN, "py-2.5")}>{toolbar}</div>
         </div>
       ) : null}
-      <div data-stage-fore="" className={clsx(COLUMN, "pb-14 pt-4 narrow:pt-5 short:pt-3")}>{children}</div>
+      <div className={clsx(COLUMN, "pb-14 pt-4 narrow:pt-5 short:pt-3")}>{children}</div>
     </ScrollRegion>
   );
 }
