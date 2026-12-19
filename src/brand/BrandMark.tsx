@@ -3,7 +3,7 @@ import { clsx } from "clsx";
 import { BrandWordmark } from "./BrandWordmark";
 
 export interface BrandMarkProps {
-  /** icon = 官方 FLAT/VECTOR 雕塑感实心丝带几何 A + 中心下方四角星；wordmark = 几何宽字距字标 */
+  /** icon = 扁平负空间星芒 A（实心切面 A + 拱下负空间四角星）；wordmark = ΛIRCR≡ΛCH 定制几何字标 */
   variant?: "icon" | "wordmark";
   /** 图标边长或字标高度（像素） */
   size: number;
@@ -14,18 +14,19 @@ export interface BrandMarkProps {
   label?: string;
 }
 
-// 精确提取自官方 AirCreach FLAT / VECTOR MARK（viewBox="0 0 64 64"）
-const BRAND_A_PATH =
-  "M32.5 13.2 L55.2 46.4 C56.8 48.7 58.3 49.9 60.0 50.8 C55.4 50.9 52.0 49.7 49.3 46.2 L31.6 19.8 L22.3 32.5 C21.7 33.4 22.0 34.4 23.0 35.4 L25.4 37.6 C20.4 38.7 17.5 40.5 14.5 44.8 C11.9 48.7 9.1 50.8 4.0 50.8 C6.3 49.6 8.1 48.1 9.8 45.8 Z";
-
-const BRAND_STAR_PATH =
-  "M30.2 38.8 Q31.0 43.9 35.3 44.65 Q31.0 45.4 30.2 50.5 Q29.4 45.4 25.1 44.65 Q29.4 43.9 30.2 38.8 Z";
+// 扁平切面几何 A（viewBox 0 0 130 108）：外轮廓锐利、内拱为负空间
+const FACETED_A_PATH = "M 65 10 L 107 91 L 96 93 L 86 88 L 65 39 L 44 88 L 34 93 L 23 91 Z";
+// 左侧受光切面
+const FACETED_A_SPECULAR = "M 65 10 L 65 39 L 44 88 L 34 93 L 23 91 Z";
+// 拱下负空间锐利四角星
+const FACETED_A_STAR =
+  "M 0 -13 C 1.1 -2.8, 2.8 -1.1, 13 0 C 2.8 1.1, 1.1 2.8, 0 13 C -1.1 2.8, -2.8 1.1, -13 0 C -2.8 -1.1, -1.1 -2.8, 0 -13 Z";
 
 /**
- * AirCreach 官方 FLAT / VECTOR MARK（BrandMark）：
- * - 1:1 像素级还原官方实心丝带几何 A 与下方中央负空间锐利四角星（✦），零外部椭圆环；
- * - 具备电影级生命力：A 字本体表面周期滑过细腻克制的光学高光扫光（GPU 合成），四角星与全站节拍器同频微呼吸；
- * - 全部渐变与高光读取 --brand-* CSS 变量（mono 读 currentColor），零硬编码色值，严格遵循减弱动效降级。
+ * AirCreach 扁平负空间星芒 A（BrandMark）：
+ * - 实心切面几何 A + 拱下负空间锐利四角星，16px～128px 全尺寸轮廓清晰；
+ * - 渐变读取 --brand-ribbon-* / --brand-highlight 令牌（mono 读 currentColor），零硬编码色值；
+ * - 四角星与全站节拍器同频微呼吸，严格遵循减弱动效降级。
  */
 export function BrandMark({ variant = "icon", size, mono = false, className, label }: BrandMarkProps) {
   const uid = "bm" + useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -45,7 +46,7 @@ export function BrandMark({ variant = "icon", size, mono = false, className, lab
       <svg
         width={size}
         height={size}
-        viewBox="0 0 64 64"
+        viewBox="15 4 100 100"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
@@ -53,53 +54,28 @@ export function BrandMark({ variant = "icon", size, mono = false, className, lab
       >
         {mono ? null : (
           <defs>
-            <linearGradient id={`${uid}-rib`} x1="6" y1="52" x2="58" y2="12" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="var(--brand-ribbon-start)" />
-              <stop offset="52%" stopColor="var(--brand-ribbon-mid)" />
-              <stop offset="100%" stopColor="var(--brand-ribbon-end)" />
+            <linearGradient id={`${uid}-facet`} x1="65" y1="10" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="var(--brand-highlight)" />
+              <stop offset="55%" stopColor="var(--brand-ribbon-mid)" />
+              <stop offset="100%" stopColor="var(--brand-ribbon-start)" />
             </linearGradient>
-            <linearGradient id={`${uid}-sheen`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="var(--brand-highlight)" stopOpacity="0" />
-              <stop offset="50%" stopColor="var(--brand-highlight)" stopOpacity="0.62" />
-              <stop offset="100%" stopColor="var(--brand-highlight)" stopOpacity="0" />
-            </linearGradient>
-            <clipPath id={`${uid}-clip`}>
-              <path d={BRAND_A_PATH} />
-            </clipPath>
           </defs>
         )}
 
-        {/* 官方实心丝带几何 A 本体 */}
-        <path
-          d={BRAND_A_PATH}
-          fill={mono ? "currentColor" : `url(#${uid}-rib)`}
-        />
+        <path d={FACETED_A_PATH} fill={mono ? "currentColor" : `url(#${uid}-facet)`} />
+        {mono ? null : <path d={FACETED_A_SPECULAR} fill="var(--brand-highlight)" fillOpacity="0.22" />}
 
-        {/* 周期滑过的克制光学高光扫光（纯 GPU 合成 transform/opacity，clipPath 严格限定在 A 字内部） */}
-        {mono ? null : (
-          <g clipPath={`url(#${uid}-clip)`}>
-            <rect
-              x="-24"
-              y="6"
-              width="22"
-              height="52"
-              transform="skewX(-22)"
-              fill={`url(#${uid}-sheen)`}
-              className="ac-brand-mark-sheen"
-            />
-          </g>
-        )}
-
-        {/* 下方中央负空间锐利四角星（✦）：同频微呼吸 + 悬停微旋亮起 */}
-        <path
-          d={BRAND_STAR_PATH}
-          fill={mono ? "currentColor" : "var(--brand-highlight)"}
-          className={clsx(
-            "transition-transform duration-normal ease-out group-hover/brand:rotate-45 group-hover/brand:scale-110",
-            !mono && "ac-brand-mark-star",
-          )}
-          style={{ transformBox: "fill-box", transformOrigin: "center" }}
-        />
+        <g transform="translate(65, 76)">
+          <path
+            d={FACETED_A_STAR}
+            fill={mono ? "currentColor" : "var(--brand-highlight)"}
+            className={clsx(
+              "transition-transform duration-normal ease-out group-hover/brand:rotate-45 group-hover/brand:scale-110",
+              !mono && "ac-brand-mark-star",
+            )}
+            style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          />
+        </g>
       </svg>
     </span>
   );

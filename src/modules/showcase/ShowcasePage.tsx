@@ -97,7 +97,7 @@ export function ShowcasePage() {
             <CardBody className="flex items-center gap-5 py-8">
               <BrandMark size={128} />
               <div>
-                <BrandMark variant="wordmark" size={84} label="AirCreach" />
+                <BrandMark variant="wordmark" size={40} label="AirCreach" />
                 <p className="mt-1 font-mono text-sm text-fg-tertiary">airctl · control plane</p>
                 <div className="trail-line mt-4 w-48" />
               </div>

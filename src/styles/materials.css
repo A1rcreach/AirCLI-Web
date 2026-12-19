@@ -59,6 +59,57 @@
   }
 }
 
+/*
+ * 1px 方向性高光描边（material-rim）：
+ * ::after + padding 1px + mask 双层异或（-webkit-mask-composite: xor / mask-composite: exclude）裁出恰好 1px 的圆角渐变描边，
+ * 光从左上入射、向右下衰减；pointer-events: none 不拦截子元素点击，不触碰 backdrop-filter，Safari / Chrome 一致。
+ * 颜色全部来自 --rim-* 令牌；配合 border-color: transparent 使用，避免与实线边框叠成双线。
+ */
+@utility material-rim {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--rim-gradient);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 2;
+  }
+}
+
+/* 旗舰版方向性描边：更亮的入射高光 + 细腻分层海拔阴影，用于登录卡片等品牌门面焦点层 */
+@utility material-rim-flagship {
+  box-shadow: var(--rim-flagship-shadow);
+  &::after {
+    background: var(--rim-gradient-flagship);
+  }
+}
+
+/* 克制地平线微光（horizon-glow）：一条贴底的发丝光线 + 极淡的地平辉光，静态、纯令牌驱动 */
+@utility horizon-glow {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 34%;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 100% at 50% 100%, var(--horizon-glow-color), transparent 72%);
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline: 8%;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, var(--horizon-line-color) 50%, transparent 100%);
+  }
+}
+
 @utility material-glow {
   position: relative;
   &::before {

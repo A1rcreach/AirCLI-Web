@@ -3,7 +3,7 @@ import * as m from "motion/react-m";
 import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { SPRING_STAGE } from "../../motion";
 import { OtpField } from "../../components/base/OtpField";
-import { BrandAuroraMark, BrandWordmark } from "../../brand";
+import { BrandMark, BrandOrbitMark, BrandWordmark } from "../../brand";
 import { Button } from "../../components/base/Button";
 import { TextField } from "../../components/base/TextField";
 import { ControlError } from "../../control";
@@ -22,8 +22,8 @@ type Failure = { text: string; requestId: string | null };
 
 /**
  * AirCreach 登录舞台：
- * 左侧为深空极光展示舞台（BrandAuroraMark 流体光带 + 品牌字标 + 主机脉搏），
- * 右侧为精密切角暗色光学玻璃登录面板（1px 顶部发丝高光 + 轨道终点星芒 + 两步验证平滑过渡 + L3 四角星加载）。
+ * 左侧为品牌门面舞台（倾斜星轨四角星徽标 BrandOrbitMark + 主机脉搏），
+ * 右侧为光学玻璃登录面板（品牌锁组：负空间星芒 A + ΛIRCR≡ΛCH 字标；1px 方向性高光描边 + 分层海拔阴影 + 轨道终点星芒）。
  */
 export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
   const { t } = useI18n();
@@ -98,7 +98,8 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
         {/* 左侧品牌极光主舞台 */}
         <section className="hidden max-w-xl animate-rise-in compact:block">
           <div className="flex items-center gap-4">
-            <BrandAuroraMark size={78} />
+            <BrandOrbitMark size={92} label="AirCreach" />
+            <BrandWordmark size={15} className="text-fg-secondary" />
           </div>
           <p className="type-overline mt-8 text-accent-fg">{t("login.overline")}</p>
           <h1 className="type-brand brand-text mt-4 w-fit whitespace-pre-line">{t("login.tagline")}</h1>
@@ -133,10 +134,13 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
 
           <div
             data-surface="login-card"
-            className="material-glass surface-chamfer hairline-top relative overflow-hidden p-7 shadow-overlay narrow:p-9"
+            className="material-glass material-rim material-rim-flagship relative overflow-hidden rounded-2xl border-transparent p-7 narrow:p-9"
           >
             <div className="mb-7 flex items-center justify-between gap-3">
-              <BrandWordmark size={18} label="AirCreach" />
+              <span className="inline-flex items-center gap-2.5">
+                <BrandMark size={24} />
+                <BrandWordmark size={13} label="AirCreach" />
+              </span>
               <span className="rounded-full border border-line-subtle bg-inset/70 px-2.5 py-0.5 font-mono text-2xs tracking-caps text-fg-tertiary uppercase">
                 {t("app.console")}
               </span>

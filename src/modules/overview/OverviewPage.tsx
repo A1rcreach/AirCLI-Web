@@ -22,6 +22,7 @@ import { HostListView } from "./HostListView";
 import { AttentionStrip, type AttentionAction } from "./AttentionStrip";
 import {
   buildHostWallItems,
+  resolveOverviewHostDirectory,
   filterHostWall,
   type HostFilter,
 } from "./model";
@@ -98,21 +99,39 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
     { enabled: canMonitor },
   );
 
-  // 1 → N 平滑演进：仅 1 台主机且未带 ?view=all 时直达该主机单机工作区
   const rawNodes = nodesQuery.data;
+  const hubMode = hubQuery.data?.mode;
+  const hubNodeId = hubQuery.data?.nodeId;
+
+  // 统一托管主机目录：单机模式（hub.mode === "off"）为本机，集群模式为 node.list
+  const directory = useMemo(
+    () =>
+      resolveOverviewHostDirectory({
+        nodes: rawNodes ?? [],
+        hubMode,
+        hubNodeId,
+        localHostId: LOCAL_HOST_ID,
+        localHostName: t("shell.host.local"),
+      }),
+    [hubMode, hubNodeId, rawNodes, t],
+  );
+
+  // 1 → N 平滑演进：集群仅 1 台主机且未带 ?view=all 时直达该主机单机工作区；
+  // 单机模式首页始终展示本机主机卡片与地图，不做自动跳转
   const shouldAutoEnterSingleHost =
     canNodes &&
-    rawNodes !== undefined &&
-    rawNodes.length === 1 &&
+    directory.kind === "cluster" &&
+    directory.entries.length === 1 &&
+    hubMode !== undefined &&
     search?.view !== "all";
 
   useEffect(() => {
     if (!shouldAutoEnterSingleHost || redirectedRef.current) return;
-    const only = rawNodes?.[0];
+    const only = directory.entries[0];
     if (!only) return;
     redirectedRef.current = true;
     void navigate({ to: "/hosts/$hostId", params: { hostId: only.id }, replace: true });
-  }, [navigate, rawNodes, shouldAutoEnterSingleHost]);
+  }, [directory, navigate, shouldAutoEnterSingleHost]);
 
   const serviceSummary = useMemo(() => {
     const list = servicesQuery.data ?? [];
@@ -145,22 +164,20 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
     return { total: list.length, expired, expiring, attentionCerts };
   }, [certsQuery.data, now]);
 
-  const hubNodeId = hubQuery.data?.nodeId;
   const targetHostId = useMemo(() => {
-    if (hubNodeId && rawNodes?.some((n) => n.id === hubNodeId)) return hubNodeId;
-    return LOCAL_HOST_ID;
-  }, [hubNodeId, rawNodes]);
+    const local = directory.entries.find((e) => e.local);
+    return local ? local.id : LOCAL_HOST_ID;
+  }, [directory]);
 
   const wallItems = useMemo(
     () =>
       buildHostWallItems({
-        nodes: rawNodes ?? [],
+        directory,
         telemetry,
-        hubNodeId,
         favorites,
         hubFailedServices: serviceSummary.failed,
       }),
-    [favorites, hubNodeId, rawNodes, serviceSummary.failed, telemetry],
+    [directory, favorites, serviceSummary.failed, telemetry],
   );
 
   const onlineHosts = useMemo(() => wallItems.filter((i) => i.online).length, [wallItems]);
@@ -302,7 +319,10 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
   }, [certSummary.attentionCerts, format, now, serviceSummary.list, t, targetHostId, wallItems, warningFindings]);
 
   const title = t("module.overview");
-  const isLoadingWall = canNodes && nodesQuery.status === "pending" && wallItems.length === 0;
+  const isLoadingWall =
+    canNodes &&
+    (nodesQuery.status === "pending" || (hubQuery.status === "pending")) &&
+    wallItems.length === 0;
 
   if (shouldAutoEnterSingleHost) {
     return (

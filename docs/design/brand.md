@@ -6,7 +6,7 @@
 
 ## 2. 双态标志与字标（`src/brand/`）
 全部组件为纯 React SVG，100% 消费 `--brand-*` CSS 语义令牌，零硬编码色值，零 `theme/` 与 `settings/` 依赖：
-- **展示态 `BrandAuroraMark`**：流体极光光带 A + 倾斜轨道 + 四角星芒，用于登录舞台、启动页与大尺度空状态。
+- **展示态 BrandOrbitMark**：倾斜星轨椭圆 + 中心细长四角星 + 轨道左缘微星，用于登录舞台与品牌门面。
 - **实用态 `BrandMark`**：极简几何 A + 轨道 + 四角星，16–32px 锐利清晰，支持 `mono` 单色模式。
 - **字标 `BrandWordmark`**：手工矢量重绘的宽字距无衬线大写 `AIRCREACH`，修正 E 字形细节。
 

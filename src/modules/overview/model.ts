@@ -2,6 +2,12 @@ import type { NodeTelemetrySample } from "../../contract/contract";
 import { resolveHostMeta, type ResolvedHostMeta } from "../../primitive/host-meta";
 import type { HairlineMeterTone } from "../../components/visual";
 import { asNodeStatus, type NodeRecord, type NodeStatus } from "../nodes/public";
+import {
+  resolveHostDirectory,
+  telemetryForEntry,
+  type HostDirectory,
+  type HostDirectoryRecord,
+} from "../../primitive/host-directory";
 
 export type HostFilter = "all" | "attention" | "online" | "offline" | "highLoad" | "favorite";
 
@@ -97,24 +103,57 @@ export function meterToneForMetric(
   return baseTone;
 }
 
-export function buildHostWallItems(params: {
+/** 单机本机在目录中的登记记录：控制面正在响应即视为在线，其余字段无后端登记值，保持中性零值 */
+function localHostRecord(id: string, name: string): NodeRecord {
+  return {
+    id,
+    name,
+    labels: {},
+    status: "online",
+    certFp: "",
+    joinedAt: 0,
+    lastSeen: 0,
+    appliedGeneration: 0,
+    pendingGeneration: 0,
+    inventoryAsOf: 0,
+    inventoryStale: false,
+    capabilities: [],
+  };
+}
+
+/** 统一托管主机目录：单机模式为本机，集群模式为 node.list */
+export function resolveOverviewHostDirectory(params: {
   nodes: readonly NodeRecord[];
-  telemetry: readonly NodeTelemetrySample[];
+  hubMode?: string;
   hubNodeId?: string;
+  localHostId: string;
+  localHostName: string;
+}): HostDirectory<NodeRecord & HostDirectoryRecord> {
+  return resolveHostDirectory({
+    hubMode: params.hubMode,
+    hubNodeId: params.hubNodeId,
+    nodes: params.nodes,
+    localHostId: params.localHostId,
+    localHostName: params.localHostName,
+    localRecord: localHostRecord,
+  });
+}
+
+/** 由统一主机目录生成主机墙条目 */
+export function buildHostWallItems(params: {
+  directory: HostDirectory<NodeRecord>;
+  telemetry: readonly NodeTelemetrySample[];
   favorites: readonly string[];
   hubFailedServices: number;
 }): HostWallItem[] {
-  const telemetryById = new Map<string, NodeTelemetrySample>();
-  for (const s of params.telemetry) {
-    telemetryById.set(s.node_id, s);
-  }
   const favSet = new Set(params.favorites);
 
-  const items: HostWallItem[] = params.nodes.map((node) => {
+  const items: HostWallItem[] = params.directory.entries.map((entry) => {
+    const node = entry.record;
     const status = asNodeStatus(node.status);
     const online = status === "online";
-    const sample = online ? telemetryById.get(node.id) : undefined;
-    const isHub = Boolean(params.hubNodeId && node.id === params.hubNodeId);
+    const sample = online ? telemetryForEntry(entry, params.telemetry) : undefined;
+    const isHub = entry.hub || (params.directory.kind === "standalone" && entry.local);
     const cpuPercent = sample ? Math.max(0, Math.min(100, sample.cpu_percent)) : undefined;
     const memPercent = sample ? pct(sample.mem_used_bytes, sample.mem_total_bytes) : undefined;
     const diskPercent = sample ? pct(sample.disk_used_bytes, sample.disk_total_bytes) : undefined;
@@ -135,8 +174,8 @@ export function buildHostWallItems(params: {
     else if (node.pendingGeneration > node.appliedGeneration) attentionReason = "pendingSync";
 
     const meta = resolveHostMeta({
-      id: node.id,
-      name: node.name,
+      id: entry.id,
+      name: entry.name,
       labels: node.labels,
       region: node.labels.region,
       country: node.labels.country,
@@ -150,13 +189,13 @@ export function buildHostWallItems(params: {
     const regionCode = meta.region?.code ?? node.labels.country ?? node.labels.region;
     return {
       node,
-      id: node.id,
-      name: node.name || node.id,
+      id: entry.id,
+      name: entry.name,
       status,
       online,
       telemetry: sample,
       isHub,
-      isFavorite: favSet.has(node.id),
+      isFavorite: favSet.has(entry.id),
       cpuPercent,
       memPercent,
       diskPercent,
@@ -244,3 +283,4 @@ export function filterHostWall(
   });
   return filter === "attention" ? sortHostWall(filtered, "attention") : filtered;
 }
+

@@ -43,7 +43,7 @@ export function DialogContent({ title, description, children, footer, width = "m
   const overlaySkin = useThemeSkin("overlay");
   const isNarrow = narrowViewport();
   const defaultClassName = clsx(
-    "fixed z-(--z-overlay) flex flex-col overflow-hidden border border-(--overlay-border) bg-(--overlay-bg) shadow-(--overlay-shadow) outline-none",
+    "fixed z-(--z-overlay) flex flex-col overflow-hidden border border-transparent material-rim bg-(--overlay-bg) shadow-(--overlay-shadow) outline-none",
     // 手机：底部抽屉
     "inset-x-0 bottom-0 max-h-[min(92dvh,720px)] rounded-t-2xl border-b-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
     // 宽屏：居中卡片

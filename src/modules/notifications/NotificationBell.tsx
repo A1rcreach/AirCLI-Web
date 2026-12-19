@@ -51,7 +51,7 @@ export function NotificationBell() {
         </Popover.Trigger>
       </Tooltip>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} collisionPadding={12} aria-label={t("inbox.title")} className="material-glass z-(--z-popover) flex w-96 flex-col overflow-hidden rounded-lg shadow-overlay animate-pop-in">
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} aria-label={t("inbox.title")} className="material-glass material-rim border-transparent z-(--z-popover) flex w-96 flex-col overflow-hidden rounded-lg shadow-overlay animate-pop-in">
           <div className="flex items-center justify-between border-b border-line-subtle px-4 py-2.5">
             <p className="type-label text-fg">{t("inbox.title")}</p>
             <button type="button" disabled={state.unread === 0} onClick={() => void store.readAll()} className={clsx("text-xs", state.unread === 0 ? "text-fg-disabled" : "text-accent-fg hover:underline")}>

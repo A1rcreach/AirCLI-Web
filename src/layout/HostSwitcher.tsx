@@ -13,6 +13,7 @@ import { sharedId } from "../primitive/shared-id";
 import { setStageDirection } from "../primitive/stage-direction";
 import { Tooltip } from "../components/base/Tooltip";
 import type { NodeInfo } from "../contract/contract";
+import { resolveHostDirectory, type HostDirectoryRecord } from "../primitive/host-directory";
 
 interface HostOption {
   id: string;
@@ -80,19 +81,53 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
   const defaultGroup = t("shell.host.groupDefault");
 
   const options = useMemo<HostOption[]>(() => {
-    const mapped: HostOption[] = nodes.map((n) => ({
-      id: n.id,
-      name: n.name || n.id,
-      online: n.status === "online",
-      status: n.status,
-      address: n.labels?.ip || n.labels?.address || n.labels?.host,
-      region: n.labels?.country || n.labels?.region,
-      os: n.labels?.os,
-      group: n.labels?.group || n.labels?.env || n.labels?.region || defaultGroup,
-    }));
+    // 统一托管主机目录：单机模式（hub.mode === "off"）为本机 local，集群模式为 node.list
+    const directory = resolveHostDirectory<HostDirectoryRecord & { readonly info?: NodeInfo }>({
+      // node.hub.status 与 nodes 模块共用缓存键且形状不同，切换器不另起查询：
+      // 集群模式 node.list 必含本机 Hub，故 node.list 为空即单机模式
+      hubMode: nodes.length === 0 ? "off" : "on",
+      hubNodeId: undefined,
+      nodes: nodes.map((n) => ({
+        id: n.id,
+        name: n.name,
+        labels: n.labels ?? {},
+        status: n.status,
+        inventoryStale: n.inventory_stale,
+        appliedGeneration: n.applied_generation,
+        pendingGeneration: n.pending_generation,
+        capabilities: n.capabilities ?? [],
+        info: n,
+      })),
+      localHostId: LOCAL_HOST_ID,
+      localHostName: t("shell.host.local"),
+      localRecord: (id, name) => ({
+        id,
+        name,
+        labels: {},
+        status: "online",
+        inventoryStale: false,
+        appliedGeneration: 0,
+        pendingGeneration: 0,
+        capabilities: [],
+      }),
+    });
+    const mapped: HostOption[] = directory.entries.map((entry) => {
+      const labels = entry.record.labels;
+      return {
+        id: entry.id,
+        name: entry.name,
+        online: entry.record.status === "online",
+        status: entry.record.status,
+        address: labels.ip || labels.address || labels.host,
+        region: labels.country || labels.region,
+        os: labels.os,
+        group: labels.group || labels.env || labels.region || defaultGroup,
+        ...(entry.local ? { isLocal: true } : {}),
+      };
+    });
 
-    const hasLocal = hostId === LOCAL_HOST_ID || mapped.length === 0;
-    if (hasLocal && !mapped.some((m) => m.id === LOCAL_HOST_ID)) {
+    // 集群里 /hosts/local 是控制面本机的路由别名：当前正位于该路由时把它列为可选项
+    if (hostId === LOCAL_HOST_ID && !mapped.some((m) => m.id === LOCAL_HOST_ID)) {
       mapped.unshift({
         id: LOCAL_HOST_ID,
         name: t("shell.host.local"),

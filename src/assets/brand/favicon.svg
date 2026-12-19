@@ -4,13 +4,18 @@
       <stop offset="0%" stop-color="#050711"/>
       <stop offset="100%" stop-color="#0d1236"/>
     </linearGradient>
-    <linearGradient id="ac-rib" x1="6" y1="52" x2="58" y2="12" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#3b28ff"/>
-      <stop offset="52%" stop-color="#6a4cff"/>
-      <stop offset="100%" stop-color="#9fd8ff"/>
+    <linearGradient id="ac-facet" x1="32" y1="8" x2="48" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9fd8ff"/>
+      <stop offset="55%" stop-color="#6a4cff"/>
+      <stop offset="100%" stop-color="#3b28ff"/>
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="14" fill="url(#ac-bg)"/>
-  <path d="M32.5 13.2 L55.2 46.4 C56.8 48.7 58.3 49.9 60.0 50.8 C55.4 50.9 52.0 49.7 49.3 46.2 L31.6 19.8 L22.3 32.5 C21.7 33.4 22.0 34.4 23.0 35.4 L25.4 37.6 C20.4 38.7 17.5 40.5 14.5 44.8 C11.9 48.7 9.1 50.8 4.0 50.8 C6.3 49.6 8.1 48.1 9.8 45.8 Z" fill="url(#ac-rib)"/>
-  <path d="M30.2 38.8 Q31.0 43.9 35.3 44.65 Q31.0 45.4 30.2 50.5 Q29.4 45.4 25.1 44.65 Q29.4 43.9 30.2 38.8 Z" fill="#9fd8ff"/>
+  <g transform="translate(32 33) scale(0.52) translate(-65 -52)">
+    <path d="M 65 10 L 107 91 L 96 93 L 86 88 L 65 39 L 44 88 L 34 93 L 23 91 Z" fill="url(#ac-facet)"/>
+    <path d="M 65 10 L 65 39 L 44 88 L 34 93 L 23 91 Z" fill="#9fd8ff" fill-opacity="0.28"/>
+    <g transform="translate(65, 76)">
+      <path d="M 0 -13 C 1.1 -2.8, 2.8 -1.1, 13 0 C 2.8 1.1, 1.1 2.8, 0 13 C -1.1 2.8, -2.8 1.1, -13 0 C -2.8 -1.1, -1.1 -2.8, 0 -13 Z" fill="#f6f8ff"/>
+    </g>
+  </g>
 </svg>

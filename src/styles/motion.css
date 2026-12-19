@@ -84,13 +84,6 @@
   65% { opacity: 0.75; }
   100% { transform: translate3d(260%, 0, 0); opacity: 0; }
 }
-@keyframes brand-mark-sheen {
-  0%, 58% { transform: translateX(-18px) skewX(-22deg); opacity: 0; }
-  70% { opacity: 0.92; }
-  88% { transform: translateX(96px) skewX(-22deg); opacity: 0; }
-  100% { transform: translateX(96px) skewX(-22deg); opacity: 0; }
-}
-
 @keyframes brand-mark-star {
   0%, 100% { transform: scale(0.92); opacity: 0.78; }
   50% { transform: scale(1.08); opacity: 1; }
@@ -196,10 +189,6 @@
     pointer-events: none;
     will-change: transform, opacity;
     animation: aurora-ribbon-b 24s var(--motion-ease-in-out) infinite;
-  }
-  .ac-brand-mark-sheen {
-    animation: brand-mark-sheen 7.2s var(--motion-ease-in-out) infinite;
-    will-change: transform, opacity;
   }
   .ac-brand-mark-star {
     transform-box: fill-box;
@@ -335,7 +324,6 @@
     .ac-stage-aurora-b,
     .ac-stage-aurora-svg,
     .ac-ring-tip-breathe,
-    .ac-brand-mark-sheen,
     .ac-brand-mark-star,
     .ac-meter-shimmer,
     .ac-meter-tip,
@@ -369,7 +357,6 @@
   :root[data-motion="reduce"] .ac-stage-aurora-b,
   :root[data-motion="reduce"] .ac-stage-aurora-svg,
   :root[data-motion="reduce"] .ac-ring-tip-breathe,
-  :root[data-motion="reduce"] .ac-brand-mark-sheen,
   :root[data-motion="reduce"] .ac-brand-mark-star,
   :root[data-motion="reduce"] .ac-meter-shimmer,
   :root[data-motion="reduce"] .ac-meter-tip,
@@ -403,7 +390,6 @@
   :root[data-perf-degraded="true"] .ac-stage-aurora-b,
   :root[data-perf-degraded="true"] .ac-stage-aurora-svg,
   :root[data-perf-degraded="true"] .ac-ring-tip-breathe,
-  :root[data-perf-degraded="true"] .ac-brand-mark-sheen,
   :root[data-perf-degraded="true"] .ac-brand-mark-star,
   :root[data-perf-degraded="true"] .ac-meter-shimmer,
   :root[data-perf-degraded="true"] .ac-meter-tip,

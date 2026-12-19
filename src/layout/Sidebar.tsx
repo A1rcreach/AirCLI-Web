@@ -7,7 +7,7 @@ import { useThemeSkin } from "../theme/theme-context";
 import { SPRING_SNAPPY } from "../motion";
 import { Tooltip } from "../components/base/Tooltip";
 import { AppLink } from "../routing";
-import { BrandMark } from "../brand";
+import { BrandMark, BrandWordmark } from "../brand";
 import { useShell } from "./shell-context";
 import type { NavItem } from "./nav-types";
 
@@ -50,9 +50,7 @@ export function Sidebar({ items, eyebrow, ariaLabel = "AirCreach", drawer = fals
         >
           <BrandMark size={26} />
           {!compact ? (
-            <span className="truncate font-display text-md font-semibold tracking-tight text-fg">
-              AirCreach
-            </span>
+            <BrandWordmark size={11} className="text-fg" />
           ) : null}
         </AppLink>
       </div>

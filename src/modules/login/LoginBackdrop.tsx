@@ -6,7 +6,7 @@ const VIEW_H = 900;
 
 /**
  * 登录舞台深空极光背景：
- * 多层极光流光场 + 轨道星环 + 柔光等高线景深 + 微胶片噪点；全部消费 --brand-* / --material-* 令牌。
+ * 多层极光流光场 + 轨道星环 + 柔光等高线景深 + 贴底地平线微光 + 微胶片噪点；全部消费 --brand-* / --material-* 令牌。
  */
 export function LoginBackdrop() {
   const id = useId().replace(/:/g, "");
@@ -80,6 +80,8 @@ export function LoginBackdrop() {
 
       {/* 四角景深压暗 + 胶片微噪 */}
       <div className="absolute inset-0 bg-[radial-gradient(118%_92%_at_58%_45%,transparent_52%,var(--color-bg-page)_100%)] opacity-75" />
+      {/* 克制地平线微光：贴底发丝光线 + 极淡地平辉光 */}
+      <div className="horizon-glow" />
       <div className="absolute inset-0 material-noise" />
     </div>
   );

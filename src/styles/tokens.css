@@ -212,6 +212,13 @@
   --border-gradient-card-hover: linear-gradient(148deg, rgb(194 237 255 / 0.44) 0%, rgb(255 228 237 / 0.26) 44%, rgb(255 255 255 / 0.10) 76%, rgb(159 216 255 / 0.28) 100%);
   --border-gradient-elevated: linear-gradient(135deg, rgb(255 228 237 / 0.34) 0%, rgb(194 237 255 / 0.28) 38%, rgb(255 255 255 / 0.08) 72%, rgb(159 216 255 / 0.20) 100%);
 
+  /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
+  --rim-gradient: linear-gradient(135deg, rgb(255 255 255 / 0.30) 0%, rgb(194 237 255 / 0.16) 32%, rgb(255 255 255 / 0.05) 64%, rgb(255 255 255 / 0.12) 100%);
+  --rim-gradient-flagship: linear-gradient(135deg, rgb(255 255 255 / 0.46) 0%, rgb(194 237 255 / 0.26) 30%, rgb(255 255 255 / 0.06) 62%, rgb(255 228 237 / 0.22) 100%);
+  --rim-flagship-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.30), 0 24px 56px -24px rgb(0 0 0 / 0.70), 0 48px 96px -48px rgb(0 0 0 / 0.60);
+  --horizon-glow-color: rgb(194 237 255 / 0.07);
+  --horizon-line-color: rgb(214 236 255 / 0.22);
+
   /* 4 级分层海拔阴影 + 1px 双发丝倒角（顶内高光 + 底内暗边，绝不对 box-shadow 做过渡动画） */
   --elevation-1:
     inset 0 1px 0 0 rgb(255 255 255 / 0.08),
@@ -456,6 +463,13 @@
   --border-gradient-card: linear-gradient(148deg, rgb(255 255 255 / 0.96) 0%, rgb(194 237 255 / 0.62) 38%, rgb(13 18 54 / 0.08) 72%, rgb(255 210 227 / 0.58) 100%);
   --border-gradient-card-hover: linear-gradient(148deg, rgb(255 255 255 / 1) 0%, rgb(159 216 255 / 0.85) 42%, rgb(76 62 255 / 0.22) 74%, rgb(255 196 220 / 0.72) 100%);
   --border-gradient-elevated: linear-gradient(135deg, rgb(255 255 255 / 0.98) 0%, rgb(255 210 227 / 0.55) 44%, rgb(194 237 255 / 0.65) 100%);
+
+  /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
+  --rim-gradient: linear-gradient(135deg, rgb(255 255 255 / 1) 0%, rgb(194 237 255 / 0.70) 34%, rgb(13 18 54 / 0.07) 66%, rgb(13 18 54 / 0.12) 100%);
+  --rim-gradient-flagship: linear-gradient(135deg, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.92) 30%, rgb(13 18 54 / 0.08) 64%, rgb(255 210 227 / 0.70) 100%);
+  --rim-flagship-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.90), 0 1px 2px rgb(13 18 54 / 0.05), 0 18px 44px -20px rgb(13 18 54 / 0.16), 0 40px 80px -40px rgb(13 18 54 / 0.14);
+  --horizon-glow-color: rgb(194 237 255 / 0.30);
+  --horizon-line-color: rgb(76 62 255 / 0.14);
   --elevation-1: inset 0 1px 0 0 rgb(255 255 255 / 0.88), 0 4px 16px -8px rgb(13 18 54 / 0.06);
   --elevation-2: inset 0 1px 0 0 rgb(255 255 255 / 0.96), 0 1px 2px rgb(13 18 54 / 0.05), 0 10px 24px -10px rgb(13 18 54 / 0.09), 0 22px 42px -20px rgb(13 18 54 / 0.08);
   --elevation-2-hover: inset 0 1px 0 0 #ffffff, 0 2px 6px rgb(13 18 54 / 0.06), 0 16px 32px -10px rgb(13 18 54 / 0.13), 0 28px 54px -20px rgb(76 62 255 / 0.12);
@@ -645,6 +659,13 @@
   --border-gradient-card: linear-gradient(148deg, rgb(255 255 255 / 0.96) 0%, rgb(194 237 255 / 0.72) 40%, rgb(12 74 110 / 0.10) 74%, rgb(255 216 232 / 0.65) 100%);
   --border-gradient-card-hover: linear-gradient(148deg, #ffffff 0%, rgb(159 216 255 / 0.90) 44%, rgb(2 132 199 / 0.24) 76%, rgb(255 204 226 / 0.78) 100%);
   --border-gradient-elevated: linear-gradient(135deg, #ffffff 0%, rgb(194 237 255 / 0.80) 46%, rgb(255 216 232 / 0.70) 100%);
+
+  /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
+  --rim-gradient: linear-gradient(135deg, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.80) 34%, rgb(12 74 110 / 0.08) 66%, rgb(255 255 255 / 0.70) 100%);
+  --rim-gradient-flagship: linear-gradient(135deg, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.90) 32%, rgb(12 74 110 / 0.10) 64%, rgb(194 237 255 / 0.90) 100%);
+  --rim-flagship-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(12 74 110 / 0.06), 0 20px 48px -20px rgb(12 74 110 / 0.24), 0 44px 88px -44px rgb(2 132 199 / 0.22);
+  --horizon-glow-color: rgb(255 255 255 / 0.34);
+  --horizon-line-color: rgb(255 255 255 / 0.70);
   --elevation-1: inset 0 1px 0 0 rgb(255 255 255 / 0.82), 0 6px 20px -10px rgb(12 74 110 / 0.14);
   --elevation-2: inset 0 1px 0 0 rgb(255 255 255 / 0.94), inset 1px 0 0 0 rgb(255 255 255 / 0.50), 0 1px 2px rgb(12 74 110 / 0.06), 0 12px 28px -12px rgb(12 74 110 / 0.22), 0 26px 56px -26px rgb(2 132 199 / 0.24);
   --elevation-2-hover: inset 0 1px 0 0 #ffffff, 0 2px 6px rgb(12 74 110 / 0.08), 0 16px 36px -12px rgb(12 74 110 / 0.28), 0 32px 64px -26px rgb(2 132 199 / 0.28);
@@ -752,6 +773,13 @@
   --color-border-strong: rgb(201 190 255 / 0.28);
   --color-border-highlight: rgb(223 216 255 / 0.14);
 
+  /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
+  --rim-gradient: linear-gradient(135deg, rgb(255 255 255 / 0.30) 0%, rgb(194 237 255 / 0.16) 32%, rgb(255 255 255 / 0.05) 64%, rgb(255 255 255 / 0.12) 100%);
+  --rim-gradient-flagship: linear-gradient(135deg, rgb(255 255 255 / 0.46) 0%, rgb(194 237 255 / 0.26) 30%, rgb(255 255 255 / 0.06) 62%, rgb(255 228 237 / 0.22) 100%);
+  --rim-flagship-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.30), 0 24px 56px -24px rgb(0 0 0 / 0.70), 0 48px 96px -48px rgb(0 0 0 / 0.60);
+  --horizon-glow-color: rgb(194 237 255 / 0.07);
+  --horizon-line-color: rgb(214 236 255 / 0.22);
+
   --color-accent-text: var(--raw-lavender-300);
   --color-accent-text-hover: var(--raw-lavender-200);
   --color-accent-solid: var(--raw-nebula-500);
@@ -844,6 +872,13 @@
   --color-border-default: rgb(159 216 255 / 0.16);
   --color-border-strong: rgb(221 241 255 / 0.28);
   --color-border-highlight: rgb(221 241 255 / 0.14);
+
+  /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
+  --rim-gradient: linear-gradient(135deg, rgb(255 255 255 / 0.30) 0%, rgb(194 237 255 / 0.16) 32%, rgb(255 255 255 / 0.05) 64%, rgb(255 255 255 / 0.12) 100%);
+  --rim-gradient-flagship: linear-gradient(135deg, rgb(255 255 255 / 0.46) 0%, rgb(194 237 255 / 0.26) 30%, rgb(255 255 255 / 0.06) 62%, rgb(255 228 237 / 0.22) 100%);
+  --rim-flagship-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.30), 0 24px 56px -24px rgb(0 0 0 / 0.70), 0 48px 96px -48px rgb(0 0 0 / 0.60);
+  --horizon-glow-color: rgb(194 237 255 / 0.07);
+  --horizon-line-color: rgb(214 236 255 / 0.22);
 
   --color-accent-text: var(--raw-frost-200);
   --color-accent-text-hover: var(--raw-frost-100);

@@ -8,7 +8,7 @@ import { SPRING_SNAPPY } from "../motion";
 import { Kbd } from "../components/base/Kbd";
 import { Tooltip } from "../components/base/Tooltip";
 import { AppLink } from "../routing";
-import { BrandMark } from "../brand";
+import { BrandMark, BrandWordmark } from "../brand";
 import { useShell } from "./shell-context";
 import { HostSwitcher } from "./HostSwitcher";
 import { AppearancePopover } from "./AppearancePopover";
@@ -71,9 +71,7 @@ export function Topbar({
               className="inline-flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <BrandMark size={24} />
-              <span className="hidden font-display text-md font-semibold tracking-tight text-fg narrow:inline">
-                AirCreach
-              </span>
+              <BrandWordmark size={11} className="hidden text-fg narrow:inline-flex" />
             </AppLink>
 
             {globalNav.length > 0 ? (

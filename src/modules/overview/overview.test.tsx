@@ -359,4 +359,16 @@ describe("首页（全局主机态势墙）", () => {
     const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
     expect(await within(wall).findByText("Solo-Host")).toBeInTheDocument();
   });
+  it("单机模式（hub.mode === off 且 node.list 为空）：首页默认渲染本机卡片，不显示「尚未接入主机」，也不自动跳走", async () => {
+    await renderRoute("/overview", {
+      accessSource: fullAccess(),
+      client: makeTelemetryClient([]),
+      nodesSource: createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [] }),
+    });
+    const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
+    await waitFor(() => expect(wall.querySelector('[data-host-card="local"]')).not.toBeNull());
+    expect(within(wall).getByText("本机 (Hub)")).toBeInTheDocument();
+    expect(screen.queryByText("尚未接入主机")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Solo-Host" })).not.toBeInTheDocument();
+  });
 });
