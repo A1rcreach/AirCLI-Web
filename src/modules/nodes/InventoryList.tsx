@@ -1,9 +1,9 @@
 import { AlertTriangle } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
-import { PhaseOrb, RuntimeChip } from "../services/labels";
-import { placementText } from "../services/model";
-import { useOriginLabel, usePhaseLabel } from "../services/use-labels";
+import { PhaseOrb, RuntimeChip } from "../services/public";
+import { placementText } from "../services/public";
+import { useOriginLabel, usePhaseLabel } from "../services/public";
 import { inventoryPhase, parseInventory } from "./inventory";
 
 /**

@@ -1,21 +1,22 @@
 import { createContractGuard, createControlEventStream, createControlSessionChannel, createControlTransport, createTelemetryStream, type ContractGuard, type EventStream, type TelemetryStream } from "../control";
 import { createAppClient, type AppClient } from "../api";
+import { lazyAsyncSource, lazyServicesSource } from "./lazy-source";
 import { createNodeScopeStore, type NodeScopeStore } from "../node-scope";
 import { createAccessStore, createControlFactSource, type AccessStore } from "../access";
 import { createControlSettingSource, type SettingSource } from "../settings";
-import { createControlTemplateSource, type TemplateSource } from "../modules/identity/template";
-import { createControlAuditSource, type AuditSource } from "../modules/audit/source";
-import { createControlCertSource, type CertSource } from "../modules/certificates/source";
-import { createControlIdentitySource, type IdentitySource } from "../modules/identity/source";
-import { createControlMonitorSource, type MonitorSource } from "../modules/monitoring/source";
-import { createControlSystemSource, type SystemSource } from "../modules/system/source";
-import { createControlOverviewSource, type OverviewSource } from "../modules/overview/source";
-import { createControlGatewaySource, type GatewaySource } from "../modules/sites/source";
+import type { TemplateSource } from "../modules/identity/template";
+import type { AuditSource } from "../modules/audit/source";
+import type { CertSource } from "../modules/certificates/source";
+import type { IdentitySource } from "../modules/identity/source";
+import type { MonitorSource } from "../modules/monitoring/source";
+import type { SystemSource } from "../modules/system/source";
+import type { OverviewSource } from "../modules/overview/source";
+import type { GatewaySource } from "../modules/sites/source";
 import { createControlSessionSource, type SessionSource } from "../session";
-import { createControlNotificationSource, type NotificationSource } from "../modules/notifications/source";
-import { createControlServicesSource, type ServicesSource } from "../modules/services/source";
-import { createControlRuntimesSource, type RuntimesSource } from "../modules/runtimes/source";
-import { createControlNodesSource, type NodesSource } from "../modules/nodes/source";
+import type { NotificationSource } from "../modules/notifications/source";
+import type { ServicesSource } from "../modules/services/source";
+import type { RuntimesSource } from "../modules/runtimes/source";
+import type { NodesSource } from "../modules/nodes/source";
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个控制服务传输层。 */
 export interface AppSources {
@@ -54,7 +55,7 @@ export function createControlSources(): AppSources {
   ref.access = access;
   const whoami = () => transport.call("identity.whoami");
   const sessionChannel = createControlSessionChannel({ confirmTier: (op) => access.confirmTier(op), probe: whoami });
-  const telemetry = createTelemetryStream();
+  const telemetry = createTelemetryStream({ probe: whoami });
   const nodeScope = createNodeScopeStore();
   const client = createAppClient(transport, sessionChannel, telemetry);
 
@@ -81,18 +82,18 @@ export function createControlSources(): AppSources {
     events: createControlEventStream({ probe: whoami }),
     access,
     settings: createControlSettingSource(transport),
-    template: createControlTemplateSource(transport),
-    notifications: createControlNotificationSource(transport),
+    template: lazyAsyncSource(async () => (await import("../modules/identity/template")).createControlTemplateSource(transport)),
+    notifications: lazyAsyncSource(async () => (await import("../modules/notifications/source")).createControlNotificationSource(transport)),
     session: createControlSessionSource(transport),
-    audit: createControlAuditSource(transport),
-    certs: createControlCertSource(transport),
-    identity: createControlIdentitySource(transport),
-    monitor: createControlMonitorSource(hostTransport),
-    system: createControlSystemSource(transport),
-    overview: createControlOverviewSource(transport),
-    gateway: createControlGatewaySource(transport),
-    services: createControlServicesSource(hostTransport, hostSessionChannel),
-    runtimes: createControlRuntimesSource(hostTransport),
-    nodes: createControlNodesSource(transport),
+    audit: lazyAsyncSource(async () => (await import("../modules/audit/source")).createControlAuditSource(transport)),
+    certs: lazyAsyncSource(async () => (await import("../modules/certificates/source")).createControlCertSource(transport)),
+    identity: lazyAsyncSource(async () => (await import("../modules/identity/source")).createControlIdentitySource(transport)),
+    monitor: lazyAsyncSource(async () => (await import("../modules/monitoring/source")).createControlMonitorSource(hostTransport)),
+    system: lazyAsyncSource(async () => (await import("../modules/system/source")).createControlSystemSource(transport)),
+    overview: lazyAsyncSource(async () => (await import("../modules/overview/source")).createControlOverviewSource(transport)),
+    gateway: lazyAsyncSource(async () => (await import("../modules/sites/source")).createControlGatewaySource(transport)),
+    services: lazyServicesSource(async () => (await import("../modules/services/source")).createControlServicesSource(hostTransport, hostSessionChannel)),
+    runtimes: lazyAsyncSource(async () => (await import("../modules/runtimes/source")).createControlRuntimesSource(hostTransport)),
+    nodes: lazyAsyncSource(async () => (await import("../modules/nodes/source")).createControlNodesSource(transport)),
   };
 }

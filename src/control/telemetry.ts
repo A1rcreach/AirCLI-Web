@@ -5,6 +5,7 @@
  */
 import type { NodeTelemetrySample } from "../contract/contract";
 import type { EventSourceLike, EventStreamStatus } from "./events";
+import { ControlError } from "./transport";
 
 export interface TelemetrySourceLike extends EventSourceLike {
   addEventListener?(type: string, listener: (e: MessageEvent<string>) => void): void;
@@ -13,6 +14,8 @@ export interface TelemetrySourceLike extends EventSourceLike {
 
 export interface TelemetryStreamOptions {
   base?: string;
+  /** 连接被拒后探一下控制服务（401 或契约不一致时停止继续重连） */
+  probe?: () => Promise<unknown>;
   open?: (url: string) => TelemetrySourceLike;
   backoff?: { initialMs: number; maxMs: number };
   maxPoints?: number;
@@ -40,6 +43,7 @@ const DEFAULT_MAX_POINTS = 450;
 
 export function createTelemetryStream({
   base = "",
+  probe,
   open = (url) => new EventSource(url),
   backoff = { initialMs: 1500, maxMs: 30_000 },
   maxPoints = DEFAULT_MAX_POINTS,
@@ -131,7 +135,14 @@ export function createTelemetryStream({
       es.close();
       source = null;
       failures += 1;
-      timer = setTimeout(connect, Math.min(backoff.initialMs * 2 ** (failures - 1), backoff.maxMs));
+      const pending = setTimeout(connect, Math.min(backoff.initialMs * 2 ** (failures - 1), backoff.maxMs));
+      timer = pending;
+      void probe?.().catch((err: unknown) => {
+        if (err instanceof ControlError && (err.status === 401 || err.contractMismatch) && timer === pending) {
+          clearTimeout(pending);
+          timer = undefined;
+        }
+      });
     };
   };
 

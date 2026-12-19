@@ -6,12 +6,12 @@
 
 | 文档 | 内容范围 |
 | :--- | :--- |
-| [brand.md](./brand.md) | AirCreach 品牌色、视觉母题（航迹线、节点、等高线）、标识规范与字体排印 |
-| [tokens.md](./tokens.md) | 设计令牌体系、色阶、字号与排版工具类、圆角、阴影、动效、断点与层级约定 |
-| [dark-theme.md](./dark-theme.md) | `dark` / `light` / `glass` 三套主题的变量定义、毛玻璃/极光噪点材质参数及 WCAG 对比度基线 |
-| [app-shell.md](./app-shell.md) | 视口级应用外壳布局、`AppShell` 结构、区域内滚动、节点切换器、Inspector 与响应式折叠规则 |
+| [brand.md](./brand.md) | AirCreach 品牌抽象层、展示态/实用态双标志、手绘字标与三级轨道星芒加载器 |
+| [tokens.md](./tokens.md) | 设计令牌体系、`--brand-*` 主题变量、排版工具类、圆角、阴影、动效、断点与层级约定 |
+| [dark-theme.md](./dark-theme.md) | `light` / `dark` / `glass` / `violet` / `slate` 五套主题的变量定义、苹果毛玻璃材质参数及 WCAG 对比度基线 |
+| [app-shell.md](./app-shell.md) | 视口级应用外壳布局、6 域收敛侧栏、顶栏 `layoutId` 子域光轨、节点切换器与右侧 `Inspector` |
 | [components.md](./components.md) | 基础组件（`base`）、复合组件（`composite`）、图表组件（`charts`）及状态机规范 |
-| [pages.md](./pages.md) | 全量路由清单、导航分组及各业务模块页面交互规范 |
+| [pages.md](./pages.md) | 6 个一级域收敛导航、全量路由清单及各业务模块页面层级交互规范 |
 | [access-ui.md](./access-ui.md) | 客户端权限评估模型、离线只读约束、分级确认交互及操作审计反馈 |
 | [platform.md](./platform.md) | 无障碍支持、国际化规范、插件宿主机制、开发代理与构建校验规范 |
 | [decisions.md](./decisions.md) | 关键前端架构与体验设计决策记录 |

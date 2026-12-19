@@ -7,8 +7,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useRunAction } from "../../components/composite/run-action";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { NodesScaffold } from "./NodesScaffold";
 import type { HubStatus } from "./source";
@@ -27,8 +26,8 @@ function isLocalHub(s: HubStatus): boolean {
 export function EnrollPage() {
   const { t } = useI18n();
   const source = useSources().nodes;
-  const run = useRunAction();
-  const hub = useDomainQuery(["nodes", "hub"], (signal) => source.hubStatus(signal));
+
+  const hub = useDomainQuery(queryKeys.hub.nodes.hubStatus, (signal) => source.hubStatus(signal));
   const [endpoint, setEndpoint] = useState("");
   const [caFp, setCaFp] = useState("");
   const [token, setToken] = useState("");
@@ -49,9 +48,12 @@ export function EnrollPage() {
       labels: labelMap,
     });
     setToken("");
-    hub.reload();
   };
-
+  const enrollNode = useActionMutation({
+    mutationFn: enroll,
+    success: () => t("nodes.enroll.done"),
+    invalidate: [queryKeys.hub.nodes.all],
+  });
   return (
     <NodesScaffold section="enroll">
       <ResourceView resource={hub}>
@@ -108,7 +110,7 @@ export function EnrollPage() {
                       op="node.enroll"
                       variant="primary"
                       blocked={!endpoint.trim() || !caFp.trim() || !token.trim() || !name.trim() ? t("nodes.enroll.incomplete") : undefined}
-                      onRun={() => void run(enroll, t("nodes.enroll.done"))}
+                      onRun={() => void enrollNode.run()}
                     >
                       {t("nodes.enroll.submit")}
                     </ActionButton>

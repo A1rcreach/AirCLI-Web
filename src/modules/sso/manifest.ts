@@ -3,7 +3,8 @@ import type { ModuleManifest } from "../module-manifest";
 
 export const ssoModule: ModuleManifest = {
   id: "sso",
-  path: "/sso",
+  scope: "governance",
+  path: "/governance/sso",
   group: "security",
   icon: KeyRound,
   titleKey: "nav.sso",

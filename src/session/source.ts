@@ -34,12 +34,16 @@ export function createControlSessionSource(transport: ControlTransport): Session
   let signedOut = false;
   const listeners = new Set<() => void>();
   transport.onResponse(({ status }) => {
-    if (status !== 401) return;
+    if (status !== 401 || signedOut) return;
     signedOut = true;
     listeners.forEach((l) => l());
   });
   return {
-    login: (params) => transport.login(params),
+    async login(params) {
+      const result = await transport.login(params);
+      signedOut = false;
+      return result;
+    },
     logout: () => transport.logout(),
     async sessions(account, signal) {
       const { result } = await transport.call<{ sessions: WireSession[] | null }>("identity.session.list", account ? { account } : {}, { signal });

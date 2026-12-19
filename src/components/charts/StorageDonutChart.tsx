@@ -18,7 +18,7 @@ export function StorageDonutChart({ slices, height = 220 }: { slices: readonly S
   const theme = useChartTheme();
 
   const option = useMemo<EChartsCoreOption>(() => {
-    const colors = [theme.accent, theme.info, theme.dawn, theme.success];
+    const colors = [theme.accent, theme.info, theme.warm, theme.success];
     return {
       tooltip: {
         trigger: "item",

@@ -7,16 +7,15 @@ import { Fields } from "../../components/composite/Fields";
 import { DangerZone, DetailSection } from "../../components/composite/DetailSection";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Select } from "../../components/base/Select";
 import { Badge } from "../../components/base/Badge";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useAccessState } from "../../access";
-import { SessionList } from "../../session";
+import { SessionList } from "../../session/SessionList";
 import { AccountStateBadge } from "./labels";
 import { accountState, type AccountSearch } from "./model";
 
@@ -24,24 +23,27 @@ import { accountState, type AccountSearch } from "./model";
 export function AccountDetail({ name, search }: { name: string; search: AccountSearch }) {
   const { t, format } = useI18n();
   const source = useSources().identity;
-  const list = useListDetail(name);
+  useListDetail(name);
   const now = useNow();
-  const run = useRunAction();
   const { navigate } = useNavigation();
   // 列表已经有全部字段；详情重读一次全表（没有 show op），写操作后与列表一起刷新
-  const accounts = useDomainQuery(["identity", "accounts"], (signal) => source.accounts(signal));
-  const roles = useDomainQuery(["identity", "roles"], (signal) => source.roles(signal));
+  const accounts = useDomainQuery(queryKeys.hub.identity.accounts, (signal) => source.accounts(signal));
+  const roles = useDomainQuery(queryKeys.hub.identity.roles, (signal) => source.roles(signal));
   const [adding, setAdding] = useState("");
   // 自己的会话只在设置页“我的登录会话”里管理，这里只管别人的
   const self = useAccessState().snapshot?.account === name;
-  const close = useCallback(() => void navigate({ to: "/identity/accounts", search: { ...search } }), [navigate, search]);
-  const act = async (fn: () => Promise<void>, done: string, after?: () => void) => {
-    if (await run(fn, done)) {
-      list.reload();
-      accounts.reload();
-      after?.();
-    }
-  };
+  const close = useCallback(() => void navigate({ to: "/governance/identity/accounts", search: { ...search } }), [navigate, search]);
+  // 账号的各项写操作共用一条管道：成功后精准失效账号列表缓存（列表与详情共用同一查询）
+  const accountAction = useActionMutation<{ ok: true }, { exec: () => Promise<void>; done: string; after?: () => void }>({
+    mutationFn: async ({ exec }) => {
+      await exec();
+      return { ok: true };
+    },
+    success: (_d, { done }) => done,
+    invalidate: [queryKeys.hub.identity.accounts],
+    onSuccess: (_d, { after }) => after?.(),
+  });
+  const act = (exec: () => Promise<void>, done: string, after?: () => void) => accountAction.run({ exec, done, after });
   return (
     <InspectorContent title={name} onClose={close}>
       <ResourceView resource={accounts}>
@@ -82,7 +84,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                 <ul className="flex flex-col gap-1.5">
                   {a.roles.map((r) => (
                     <li key={r} className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-line-subtle bg-inset py-1 pl-3 pr-1">
-                      <AppLink to="/identity/roles/$role" params={{ role: r }} className="min-w-0 truncate font-mono text-sm text-fg hover:underline">
+                      <AppLink to="/governance/identity/roles/$role" params={{ role: r }} className="min-w-0 truncate font-mono text-sm text-fg hover:underline">
                         {r}
                       </AppLink>
                       <ActionButton op="identity.account.role.remove" subject={name} variant="ghost" question={t("identity.role.removeQuestion", { role: r, name })} onRun={() => void act(() => source.removeRole(name, r), t("identity.role.removed", { role: r, name }))}>
@@ -107,7 +109,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                 {self ? (
                   <p className="text-sm text-fg-tertiary">
                     {t("identity.session.selfNote")}{" "}
-                    <AppLink to="/settings/$category" params={{ category: "sessions" }} className="text-accent-fg hover:underline">
+                    <AppLink to="/governance/settings/$category" params={{ category: "sessions" }} className="text-accent-fg hover:underline">
                       {t("identity.session.selfLink")}
                     </AppLink>
                   </p>
@@ -115,7 +117,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                   <SessionList account={name} label={t("identity.session.label", { name })} />
                 )}
               </DetailSection>
-              <AppLink to="/audit" search={{ account: name }} className="flex min-h-11 items-center gap-2 rounded-lg border border-line-subtle px-3.5 text-sm text-fg-secondary transition-colors duration-fast hover:border-line hover:text-fg">
+              <AppLink to="/governance/audit" search={{ account: name }} className="flex min-h-11 items-center gap-2 rounded-lg border border-line-subtle px-3.5 text-sm text-fg-secondary transition-colors duration-fast hover:border-line hover:text-fg">
                 <ScrollText aria-hidden className="size-4 text-accent-fg" />
                 <span className="flex-1">{t("identity.auditLink")}</span>
                 <ChevronRight aria-hidden className="size-4 text-fg-tertiary" />

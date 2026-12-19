@@ -1,87 +1,144 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { parseBinding, useShortcut } from "../primitive/keyboard";
+import { recordRecent, type NavShortcutKind } from "../primitive/nav-memory";
 import { useSettingsState, useSettingValue } from "../settings";
-import { useCurrentRoute, useNavigation } from "../routing";
-import { describeCause, ModuleGate, useAccessState, useAccessStore, type OpName } from "../access";
+import {
+  LOCAL_HOST_ID,
+  parseAppScope,
+  useCurrentRoute,
+  useNavigation,
+  type AppScope,
+} from "../routing";
+import { ModuleGate } from "../access/ui";
+import { describeCause, useAccessState, useAccessStore, type OpName } from "../access";
 import { useI18n } from "../i18n/i18n-context";
-import { useTheme } from "../theme/theme-context";
-import { THEMES } from "../theme/theme";
-import { findModuleByPath, MODULES } from "../modules/registry";
+import { useNodeScope } from "../node-scope";
+import {
+  findModuleByPath,
+  GLOBAL_NAV,
+  GOVERNANCE_NAV,
+  HOST_NAV,
+  MODULES,
+} from "../modules/registry";
+import type { ModuleManifest } from "../modules/module-manifest";
 import { AppShell } from "../layout/AppShell";
 import { Sidebar } from "../layout/Sidebar";
 import { Topbar } from "../layout/Topbar";
+import type { GlobalNavItem, NavItem } from "../layout/nav-types";
 import { NotificationBell } from "../modules/notifications/NotificationBell";
 import { StatusBar } from "../layout/StatusBar";
 import { Inspector } from "../layout/Inspector";
 import { useShell } from "../layout/shell-context";
-import { AccountMenu, useSignedOutRedirect } from "../session";
-import { CommandPalette } from "../components/composite/CommandPalette";
-import type { Command } from "../components/composite/command-filter";
+import { useSignedOutRedirect } from "../session";
+import { AccountMenu } from "../session/AccountMenu";
+import { useAppClient, queryKeys } from "../api";
+import { useRegisteredCommands } from "../primitive/command-bus";
+import type { NodeInfo } from "../contract/contract";
+import { ShellCommands } from "./ShellCommands";
 
-function ShellCommands() {
-  const i18n = useI18n();
-  const { t, locale, setLocale } = i18n;
-  const { theme, setTheme } = useTheme();
-  const { commandOpen, setCommandOpen, inspectorOpen, setInspectorOpen } = useShell();
-  const { navigate } = useNavigation();
-  const access = useAccessStore();
-  const accessState = useAccessState();
-  const commands = useMemo<Command[]>(() => {
-    const navDenial = (op: OpName | null) => {
-      if (op === null) return undefined;
-      const a = access.availability({ op });
-      return a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
-    };
-    return [
-      ...MODULES.map((m) => ({
-        id: `go-${m.id}`,
-        label: t(m.titleKey),
-        group: t("command.group.navigate"),
-        keywords: [m.id, m.path],
-        run: () => void navigate({ to: m.path }),
-        disabledReason: navDenial(m.requires),
-      })),
-      {
-        id: "theme",
-        label: t("command.toggleTheme"),
-        group: t("command.group.actions"),
-        keywords: ["theme", "dark", "light"],
-        run: () => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length] ?? "dark"),
-      },
-      { id: "locale", label: t("command.toggleLanguage"), group: t("command.group.actions"), keywords: ["language", "lang"], run: () => setLocale(locale === "zh-CN" ? "en" : "zh-CN") },
-      { id: "inspector", label: t("command.toggleInspector"), group: t("command.group.actions"), keywords: ["inspector", "panel"], run: () => setInspectorOpen(!inspectorOpen) },
-    ];
-    // accessState 变化时重算导航条目的可用性
-  }, [t, navigate, theme, setTheme, locale, setLocale, inspectorOpen, setInspectorOpen, access, accessState]); // eslint-disable-line react-hooks/exhaustive-deps
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+function describeCurrentEntry(
+  pathname: string,
+  module: ModuleManifest | undefined,
+  moduleTitle: string | undefined,
+): { path: string; label: string; moduleId?: string; kind: NavShortcutKind } | undefined {
+  if (!pathname || pathname === "/") return undefined;
+  const scope = parseAppScope(pathname);
+  if (scope.kind === "host") {
+    const subParts = scope.subpath.split("/").filter(Boolean);
+    if (subParts.length === 0) {
+      return { path: pathname, label: scope.hostId, moduleId: "nodes", kind: "host" };
+    }
+    if (subParts[0] === "services" && subParts[1] && !["new", "adopt", "discovery"].includes(subParts[1])) {
+      return { path: pathname, label: safeDecode(subParts[1]), moduleId: "services", kind: "service" };
+    }
+    if (subParts[0] === "sites" && subParts[1] === "certificates" && subParts[2]) {
+      return { path: pathname, label: safeDecode(subParts[2]), moduleId: "certificates", kind: "cert" };
+    }
+    if (subParts[0] === "sites" && subParts[1] && subParts[1] !== "certificates") {
+      return { path: pathname, label: safeDecode(subParts[1]), moduleId: "sites", kind: "site" };
+    }
+  }
+  if (module && moduleTitle) {
+    return { path: pathname, label: moduleTitle, moduleId: module.id, kind: "module" };
+  }
+  return undefined;
+}
+
+/**
+ * URL 即作用域：进入 /hosts/$hostId/... 自动同步 NodeScope；
+ * $hostId === "local" 或匹配本机 Hub ID 时映射为本地主机；离开单机态恢复安全默认。
+ */
+function useSyncNodeScopeFromRoute(scope: AppScope, nodes: readonly NodeInfo[], hubNodeId?: string) {
+  const { setNode, resetNode } = useNodeScope();
+  const hostId = scope.kind === "host" ? scope.hostId : null;
+  const matchedName = useMemo(() => {
+    if (!hostId) return undefined;
+    return nodes.find((n) => n.id === hostId)?.name;
+  }, [hostId, nodes]);
+
+  useEffect(() => {
+    if (!hostId || hostId === LOCAL_HOST_ID || (hubNodeId && hostId === hubNodeId)) {
+      resetNode();
+      return;
+    }
+    setNode(hostId, matchedName || hostId);
+  }, [hostId, hubNodeId, matchedName, resetNode, setNode]);
+}
+
+// 命令面板按需加载：未打开过之前不进入根壳 chunk
+const LazyCommandPalette = lazy(() =>
+  import("../components/composite/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+
+function CommandPaletteHost() {
+  const { t } = useI18n();
+  const { commandOpen, setCommandOpen } = useShell();
+  const commands = useRegisteredCommands();
+  const [everOpened, setEverOpened] = useState(commandOpen);
+  if (commandOpen && !everOpened) setEverOpened(true);
+  if (!everOpened && !commandOpen) return null;
   return (
-    <CommandPalette
-      open={commandOpen}
-      onOpenChange={setCommandOpen}
-      commands={commands}
-      title={t("command.title")}
-      placeholder={t("command.placeholder")}
-      emptyText={t("command.empty")}
-    />
+    <Suspense fallback={null}>
+      <LazyCommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        commands={commands}
+        title={t("command.title")}
+        placeholder={t("command.placeholder.rich")}
+        emptyText={t("command.empty")}
+      />
+    </Suspense>
   );
 }
 
-/** 用户自配的两键跳转（ui.shortcuts_go_to，默认空）：每条登记到唯一的快捷键分发器。 */
-function GoToShortcut({ entry }: { entry: string }) {
+function GoToShortcut({ entry, hostId }: { entry: string; hostId: string }) {
   const { navigate } = useNavigation();
   const b = parseBinding(entry);
   const module = b ? MODULES.find((m) => m.id === b.target) : undefined;
   useShortcut("goto." + entry, module && b ? b.keys.join(" ") : null, () => {
-    if (module) void navigate({ to: module.path });
+    if (!module) return;
+    void navigate({
+      to: module.path,
+      params: module.path.includes("$hostId") ? { hostId } : undefined,
+    });
   });
   return null;
 }
 
-function GoToShortcuts() {
+function GoToShortcuts({ hostId }: { hostId: string }) {
   const entries = useSettingValue<readonly string[]>("ui.shortcuts_go_to", []);
-  return entries.map((e) => <GoToShortcut key={e} entry={e} />);
+  return entries.map((e) => <GoToShortcut key={e} entry={e} hostId={hostId} />);
 }
 
-/** 侧栏和详情面板的默认状态来自 ui.sidebar_collapsed / ui.inspector_open：设置第一次可用时应用一次，之后用户在本次会话里的开合不再被覆盖；详情面板默认关闭，所以只在配置为打开时才去开它（不然会把刚由详情页打开的面板关掉）。 */
 function LayoutDefaults() {
   const { status } = useSettingsState();
   const collapsed = useSettingValue("ui.sidebar_collapsed", false);
@@ -97,15 +154,148 @@ function LayoutDefaults() {
   return null;
 }
 
-/** 外框布局（由 src/routing/routes/_shell.tsx 装配）：外框只渲染一次，页面切换只替换主区内容。 */
+/**
+ * 双态作用域外框装配（由 src/routing/routes/_shell.tsx 挂载）：
+ * - 全局态（global）：彻底无常驻左侧边栏，顶栏呈现总览 / 大盘 / 平台治理；
+ * - 单机态（host）：顶栏呈现快速切主机锚点，左侧呈现 5 项纯平铺单机侧栏，并自动同步 NodeScope；
+ * - 治理态（governance）：顶栏返回锚点 + 左侧 7 项轻量平铺治理目录。
+ */
 export function AppFrame({ children }: { children: ReactNode }) {
   const i18n = useI18n();
   const { t } = i18n;
   const { pathname } = useCurrentRoute();
+  const scope = useMemo(() => parseAppScope(pathname), [pathname]);
+  const access = useAccessStore();
+  const accessState = useAccessState();
+  const client = useAppClient();
   const module = findModuleByPath(pathname);
   useSignedOutRedirect();
+
+  const canListNodes = Boolean(accessState.snapshot?.ops.get("node.list")?.allow);
+  const { data: directoryNodes = [] } = useQuery<NodeInfo[]>({
+    queryKey: queryKeys.hub.nodes.directory,
+    queryFn: async () => (await client.call("node.list")).nodes ?? [],
+    enabled: scope.kind === "host" && canListNodes,
+    staleTime: 30_000,
+  });
+  const { data: hubStatus } = useQuery({
+    queryKey: queryKeys.hub.nodes.hubStatus,
+    queryFn: () => client.call("node.hub.status"),
+    enabled: scope.kind === "host" && canListNodes,
+    staleTime: 60_000,
+  });
+
+  useSyncNodeScopeFromRoute(scope, directoryNodes, hubStatus?.node_id);
+
+  const currentEntry = useMemo(
+    () => describeCurrentEntry(pathname, module, module ? t(module.titleKey) : undefined),
+    [pathname, module, t],
+  );
+
+  useEffect(() => {
+    if (!currentEntry) return;
+    recordRecent(currentEntry);
+  }, [currentEntry]);
+
+  const denialOf = useCallback(
+    (op: OpName | null) => {
+      void accessState;
+      if (op === null) return undefined;
+      const a = access.availability({ op });
+      return a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
+    },
+    [access, accessState, i18n],
+  );
+
+  const globalNav = useMemo<GlobalNavItem[]>(() => {
+    return GLOBAL_NAV.map((item) => ({
+      id: item.id,
+      path: item.path,
+      title: t(item.titleKey),
+      active:
+        (item.id === "overview" && (pathname === "/" || pathname.startsWith("/overview"))) ||
+        (item.id === "dashboard" && pathname.startsWith("/dashboard")) ||
+        (item.id === "governance" && scope.kind === "governance"),
+      disabledReason: denialOf(item.requires),
+    }));
+  }, [denialOf, pathname, scope.kind, t]);
+
+  const hostNav = useMemo<NavItem[]>(() => {
+    if (scope.kind !== "host") return [];
+    return HOST_NAV.map((item) => ({
+      id: item.id,
+      path: item.path,
+      params: { hostId: scope.hostId },
+      exact: item.id === "overview",
+      title: t(item.titleKey),
+      icon: item.icon,
+      active: scope.section === item.id,
+      disabledReason: denialOf(item.requires),
+    }));
+  }, [denialOf, scope, t]);
+
+  const governanceNav = useMemo<NavItem[]>(() => {
+    if (scope.kind !== "governance") return [];
+    return GOVERNANCE_NAV.map((item) => ({
+      id: item.id,
+      path: item.path,
+      title: t(item.titleKey),
+      icon: item.icon,
+      active: scope.section === item.id,
+      disabledReason: denialOf(item.requires),
+    }));
+  }, [denialOf, scope, t]);
+
+  const hostDisplayName = useMemo(() => {
+    if (scope.kind !== "host") return undefined;
+    if (scope.hostId === LOCAL_HOST_ID) return t("shell.host.local");
+    return directoryNodes.find((n) => n.id === scope.hostId)?.name || scope.hostId;
+  }, [directoryNodes, scope, t]);
+
+  const sidebarNode =
+    scope.kind === "host" ? (
+      <Sidebar items={hostNav} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} />
+    ) : scope.kind === "governance" ? (
+      <Sidebar items={governanceNav} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} />
+    ) : undefined;
+
+  const drawerSidebarNode =
+    scope.kind === "host" ? (
+      <Sidebar items={hostNav} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} drawer />
+    ) : scope.kind === "governance" ? (
+      <Sidebar items={governanceNav} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} drawer />
+    ) : undefined;
+
+  const activeHostId = scope.kind === "host" ? scope.hostId : LOCAL_HOST_ID;
+
   return (
-    <AppShell sidebar={<Sidebar />} topbar={<Topbar notifications={<NotificationBell />} account={<AccountMenu />} />} statusBar={<StatusBar />} inspector={<Inspector />} overlays={<><ShellCommands /><GoToShortcuts /><LayoutDefaults /></>} skipLabel={t("shell.skipToContent")} viewKey={module?.id}>
+    <AppShell
+      scope={scope.kind}
+      sidebar={sidebarNode}
+      drawerSidebar={drawerSidebarNode}
+      topbar={
+        <Topbar
+          scope={scope.kind}
+          globalNav={globalNav}
+          hostId={scope.kind === "host" ? scope.hostId : undefined}
+          hasSidebar={Boolean(sidebarNode)}
+          notifications={<NotificationBell />}
+          account={<AccountMenu />}
+        />
+      }
+      statusBar={<StatusBar />}
+      inspector={<Inspector />}
+      overlays={
+        <>
+          <ShellCommands scope={scope} currentEntry={currentEntry} />
+          <CommandPaletteHost />
+          <GoToShortcuts hostId={activeHostId} />
+          <LayoutDefaults />
+        </>
+      }
+      skipLabel={t("shell.skipToContent")}
+      viewKey={scope.kind === "host" ? `host:${scope.hostId}:${scope.section}` : module?.id}
+    >
       {module ? (
         <ModuleGate requires={module.requires} title={t(module.titleKey)}>
           {children}

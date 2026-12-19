@@ -3,7 +3,8 @@ import type { ModuleManifest } from "../module-manifest";
 
 export const certificatesModule: ModuleManifest = {
   id: "certificates",
-  path: "/certificates",
+  scope: "host",
+  path: "/hosts/$hostId/sites/certificates",
   titleKey: "module.certificates",
   descriptionKey: "module.certificates.desc",
   icon: ShieldCheck,

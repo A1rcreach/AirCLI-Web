@@ -1,4 +1,4 @@
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { RouteErrorBoundary } from "./error-boundary";
 import { routeTree } from "./routeTree.gen";
@@ -19,4 +19,33 @@ export async function createTestAppElement(route: string): Promise<ReactElement>
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [route] }), defaultErrorComponent: RouteErrorBoundary });
   await router.load();
   return <RouterProvider router={router as never} />;
+}
+
+/** 测试用：含 /overview 与 /login 的内存路由器，供鉴权跳转回归测试直接观测 history.location。 */
+export async function createAuthRedirectTestRouter(
+  initialEntry: string,
+  wrap: (outlet: ReactElement) => ReactElement,
+  overviewNode: ReactElement,
+  validateLoginSearch: (raw: Record<string, unknown>) => { redirect?: string },
+) {
+  const history = createMemoryHistory({ initialEntries: [initialEntry] });
+  const rootRoute = createRootRoute({ component: () => wrap(<Outlet />) });
+  const overviewRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/overview",
+    component: () => overviewNode,
+  });
+  const loginRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/login",
+    validateSearch: validateLoginSearch,
+    component: () => <div data-testid="login">login</div>,
+  });
+  const router = createRouter({ routeTree: rootRoute.addChildren([overviewRoute, loginRoute]), history });
+  await router.load();
+  return {
+    element: <RouterProvider router={router as never} />,
+    history,
+    navigateTo: (path: string) => router.navigate({ to: path as never }),
+  };
 }

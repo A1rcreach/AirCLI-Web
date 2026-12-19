@@ -20,7 +20,7 @@ export function AccountMenu() {
   };
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger aria-label={t("shell.account")} className="ml-1 inline-flex size-7 items-center justify-center rounded-full bg-[conic-gradient(from_200deg,var(--brand-contrail),var(--brand-mist),var(--brand-dawn),var(--brand-contrail))] p-px focus-visible:outline-2 focus-visible:outline-focus">
+      <DropdownMenu.Trigger aria-label={t("shell.account")} className="ml-1 inline-flex size-7 items-center justify-center rounded-full bg-[conic-gradient(from_200deg,var(--brand-ribbon-start),var(--brand-ribbon-mid),var(--brand-highlight),var(--brand-ribbon-start))] p-px focus-visible:outline-2 focus-visible:outline-focus">
         <span className="flex size-full items-center justify-center rounded-full bg-raised font-display text-2xs font-semibold text-fg">{(account[0] ?? "·").toUpperCase()}</span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

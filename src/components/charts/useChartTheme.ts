@@ -11,7 +11,7 @@ export interface ChartTheme {
   warning: string;
   danger: string;
   info: string;
-  dawn: string;
+  warm: string;
   tooltipBg: string;
   tooltipBorder: string;
 }
@@ -39,7 +39,7 @@ export function useChartTheme(): ChartTheme {
       warning: cssVar("--color-warning", "currentColor"),
       danger: cssVar("--color-danger", "currentColor"),
       info: cssVar("--color-info", "currentColor"),
-      dawn: cssVar("--color-decor-warm", "currentColor"),
+      warm: cssVar("--color-decor-warm", "currentColor"),
       tooltipBg: cssVar("--color-bg-overlay", "Canvas"),
       tooltipBorder: cssVar("--color-border-default", "CanvasText"),
     };

@@ -1,70 +1,92 @@
 import { useI18n } from "../../i18n/i18n-context";
-
 import { Waypoints } from "lucide-react";
 import { Badge } from "../../components/base/Badge";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { Fields } from "../../components/composite/Fields";
-import { Metric } from "../../components/composite/Metric";
 import { ABI_BLOCKS_BIND, sandboxAbi } from "./model";
 import { PhaseBadge } from "./labels";
 import type { GatewayStatus } from "./source";
 
-/** 网关进程状态卡：进程相位、代次、PID、重启、沙箱。网关是控制服务的子进程，没有安装、重启、卸载这些操作。 */
+/** 网关进程状态条：紧凑横向布局，集中展示相位、代次、PID、重启、沙箱与启动时间。 */
 export function GatewayStatusCard({ status, now }: { status: GatewayStatus | null; now: number }) {
   const { t, format } = useI18n();
   const label = t("sites.status");
   if (!status) {
-    return (
-      <EmptyState size="sm" label={label} icon={<Waypoints className="size-5" />} title={t("sites.notConfigured")} />
-    );
+    return <EmptyState size="sm" label={label} icon={<Waypoints className="size-5" />} title={t("sites.notConfigured")} />;
   }
   const abi = sandboxAbi(status.sandbox);
   const backoff = status.phase === "backoff";
   return (
-    <section aria-label={label} className="material-glass flex flex-col gap-4 rounded-lg p-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex items-center gap-2">
-          <h2 className="text-sm font-medium text-fg-secondary">{label}</h2>
+    <section
+      aria-label={label}
+      className="hairline-top flex flex-col gap-2.5 rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) px-4 py-3 shadow-(--card-shadow)"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-sm font-medium text-fg">{label}</h2>
           <PhaseBadge phase={status.phase} />
-        </span>
-        <span className="text-xs text-fg-tertiary">{status.startedAt ? t("sites.startedAt", { when: format.relative(status.startedAt, now) }) : ""}</span>
-      </header>
-      <div className="grid grid-cols-2 gap-4 compact:grid-cols-4">
-        <Metric value={"#" + status.generation} label={t("sites.generation")} />
-        <Metric value={status.pid || "—"} label="PID" />
-        <Metric value={status.restarts} tone={status.restarts ? "text-state-warning" : undefined} label={t("sites.restarts")} />
-        <Metric value={status.sites} label={t("sites.siteCount")} />
+          {status.startedAt ? <span className="text-xs text-fg-tertiary">{t("sites.startedAt", { when: format.relative(status.startedAt, now) })}</span> : null}
+        </div>
+        <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-xs">
+          <div className="flex items-baseline gap-1.5">
+            <dt className="text-fg-tertiary">{t("sites.generation")}</dt>
+            <dd className="font-semibold text-fg">#{status.generation}</dd>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <dt className="text-fg-tertiary">PID</dt>
+            <dd className="font-semibold text-fg">{status.pid || "—"}</dd>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <dt className="text-fg-tertiary">{t("sites.restarts")}</dt>
+            <dd className={status.restarts ? "font-semibold text-state-warning" : "font-semibold text-fg"}>{status.restarts}</dd>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <dt className="text-fg-tertiary">{t("sites.siteCount")}</dt>
+            <dd className="font-semibold text-fg">{status.sites}</dd>
+          </div>
+        </dl>
       </div>
+
       {backoff ? (
-        <p role="status" className="rounded-md bg-state-warning-soft px-3 py-2 text-sm text-state-warning">
+        <p role="status" className="rounded-md bg-state-warning-soft px-3 py-1.5 text-xs text-state-warning">
           {status.retryAt ? t("sites.backoffAt", { when: format.relative(status.retryAt, now) }) : t("sites.backoff")}
         </p>
       ) : null}
-      <Fields
-        items={[
-          [
-            t("sites.sandbox"),
-            status.sandbox ? (
-              <span key="s" className="flex flex-wrap items-center gap-2">
-                <Badge tone="success" mono>
-                  {abi === null ? status.sandbox : "Landlock ABI " + abi}
-                </Badge>
-                {abi !== null && abi < ABI_BLOCKS_BIND ? <span className="text-xs text-fg-tertiary">{t("sites.sandbox.oldAbi", { min: ABI_BLOCKS_BIND })}</span> : null}
-              </span>
-            ) : (
-              <span key="s" className="flex flex-wrap items-center gap-2">
-                <Badge tone="danger" dot>
-                  {t("sites.sandbox.none")}
-                </Badge>
-                <span className="text-xs text-state-danger">{t("sites.sandbox.noneHint")}</span>
-              </span>
-            ),
-          ],
-          [t("sites.lastExit"), status.lastExit, { mono: true }],
-          [t("sites.startedAtLabel"), status.startedAt ? format.dateTime(status.startedAt, { seconds: true }) : "", { mono: true }],
-          [t("sites.retryAtLabel"), backoff && status.retryAt ? format.dateTime(status.retryAt, { seconds: true }) : "", { mono: true }],
-        ]}
-      />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-subtle pt-2 text-xs">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-fg-tertiary">{t("sites.sandbox")}:</span>
+          {status.sandbox ? (
+            <>
+              <Badge tone="success" mono>
+                {abi === null ? status.sandbox : "Landlock ABI " + abi}
+              </Badge>
+              {abi !== null && abi < ABI_BLOCKS_BIND ? <span className="text-fg-tertiary">{t("sites.sandbox.oldAbi", { min: ABI_BLOCKS_BIND })}</span> : null}
+            </>
+          ) : (
+            <>
+              <Badge tone="danger" dot>
+                {t("sites.sandbox.none")}
+              </Badge>
+              <span className="text-state-danger">{t("sites.sandbox.noneHint")}</span>
+            </>
+          )}
+        </span>
+        {status.lastExit ? (
+          <span className="text-fg-tertiary">
+            {t("sites.lastExit")}: <span className="font-mono text-fg-secondary">{status.lastExit}</span>
+          </span>
+        ) : null}
+        {status.startedAt ? (
+          <span className="text-fg-tertiary">
+            {t("sites.startedAtLabel")}: <span className="font-mono text-fg-secondary">{format.dateTime(status.startedAt, { seconds: true })}</span>
+          </span>
+        ) : null}
+        {backoff && status.retryAt ? (
+          <span className="text-fg-tertiary">
+            {t("sites.retryAtLabel")}: <span className="font-mono text-fg-secondary">{format.dateTime(status.retryAt, { seconds: true })}</span>
+          </span>
+        ) : null}
+      </div>
     </section>
   );
 }

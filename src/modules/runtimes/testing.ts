@@ -1,5 +1,5 @@
 import type { DiskUsage, EnginePreview, EngineShow, RuntimeStatus, RuntimesSource } from "./source";
-import type { ExtArgs } from "../services/ext";
+import type { ExtArgs } from "../services/public";
 import type { DockerInventory, DockerNetwork, DockerVolume, ExtEngineConfig } from "../../contract/contract";
 
 export function runtimeStatus(state: string, p: Partial<RuntimeStatus> = {}): RuntimeStatus {

@@ -7,12 +7,11 @@ import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useRunAction } from "../../components/composite/run-action";
 import { describeCause, useAvailability } from "../../access";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryKeys, queryMatchers, matchHostDomain, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
-import { AppLink } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../routing";
 import { useResolvedSetting, useSetSetting } from "../../settings";
 import { adoptRefOf, sortPending } from "./model";
 import { DISCOVERY_MODES, type DiscoveryMode, type DiscoveryRun, type PendingObject } from "./source";
@@ -28,15 +27,14 @@ const OUTCOMES = ["pending", "skipped", "registered", "ignored"];
  */
 export function DockerDiscovery() {
   const source = useSources().monitor;
-  const pending = useHostQuery(["monitoring", "pending"], (signal) => source.pending(signal));
+  const pending = useHostQuery((n) => queryKeys.host.monitoring.pending(n), (signal) => source.pending(signal));
   const [last, setLast] = useState<DiscoveryRun | null>(null);
   return (
     <div className="flex flex-col gap-4">
       <ModeCard pendingMode={pending.data?.mode ?? ""} ready={pending.data?.ready ?? null} lastRun={pending.data?.lastRun ?? 0} last={last} onRan={(r) => {
         setLast(r);
-        pending.reload();
       }} />
-      <ResourceView resource={pending}>{(data) => <PendingTable rows={sortPending(data.items)} onChanged={pending.reload} />}</ResourceView>
+      <ResourceView resource={pending}>{(data) => <PendingTable rows={sortPending(data.items)} />}</ResourceView>
     </div>
   );
 }
@@ -48,7 +46,6 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
   const { t, format } = i18n;
   const now = useNow();
   const source = useSources().monitor;
-  const run = useRunAction();
   const setSetting = useSetSetting();
   const resolved = useResolvedSetting("discovery.docker.mode");
   const write = useAvailability("setting.system.set", "discovery.docker.mode");
@@ -56,13 +53,24 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
   const mode = isMode(resolved?.value) ? resolved.value : isMode(pendingMode) ? pendingMode : null;
   const shown = draft ?? mode;
   const reason = write.state === "unavailable" ? describeCause(write.cause, i18n) : write.state === "pending" ? t("access.pending") : !resolved ? t("monitor.docker.modeUnknown") : undefined;
+  const saveMode = useActionMutation({
+    mutationFn: (mode: DiscoveryMode) => setSetting("discovery.docker.mode", mode),
+    success: (_d, mode) => t("monitor.docker.modeSaved", { mode: t(("monitor.docker.mode." + mode) as MessageKey) }),
+    invalidate: [queryMatchers.hostDiscoveryPending],
+    onSuccess: () => setDraft(null),
+  });
+  const runDiscovery = useActionMutation({
+    mutationFn: () => source.runDiscovery(),
+    success: () => t("monitor.docker.runDone"),
+    invalidate: [queryMatchers.hostDiscoveryPending, matchHostDomain("services", (k) => k[3] === "candidates")],
+    onSuccess: (result) => onRan(result),
+  });
   const apply = async () => {
     if (!draft) return;
-    if (await run(() => setSetting("discovery.docker.mode", draft), t("monitor.docker.modeSaved", { mode: t(("monitor.docker.mode." + draft) as MessageKey) }))) setDraft(null);
+    await saveMode.run(draft);
   };
   const runNow = async () => {
-    const out: { result?: DiscoveryRun } = {};
-    if (await run(async () => void (out.result = await source.runDiscovery()), t("monitor.docker.runDone")) && out.result) onRan(out.result);
+    await runDiscovery.run();
   };
   return (
     <section aria-label={t("monitor.docker.title")} className="overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) p-4 shadow-(--card-shadow)">
@@ -92,7 +100,7 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
             {t("monitor.docker.modeApply")}
           </ActionButton>
         ) : null}
-        <AppLink to="/settings/$category" params={{ category: "operations" }} search={{ scope: "system" }} className="inline-flex items-center gap-1.5 text-xs text-fg-secondary hover:text-fg">
+        <AppLink to="/governance/settings/$category" params={{ category: "operations" }} search={{ scope: "system" }} className="inline-flex items-center gap-1.5 text-xs text-fg-secondary hover:text-fg">
           <Settings2 aria-hidden className="size-3.5" />
           {t("monitor.docker.settings")}
         </AppLink>
@@ -115,15 +123,19 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
   );
 }
 
-function PendingTable({ rows, onChanged }: { rows: readonly PendingObject[]; onChanged: () => void }) {
+function PendingTable({ rows }: { rows: readonly PendingObject[] }) {
+  const hostId = useCurrentHostId();
   const { t, format } = useI18n();
   const now = useNow();
   const rule = useRuleLabel();
   const source = useSources().monitor;
-  const run = useRunAction();
+  const ignoreObject = useActionMutation({
+    mutationFn: (o: PendingObject) => source.ignore(o.key, o.outcome === "ignored"),
+    success: (_d, o) => t(o.outcome === "ignored" ? "monitor.docker.unignored" : "monitor.docker.ignored", { key: o.key }),
+    invalidate: [queryMatchers.hostDiscoveryPending, matchHostDomain("services", (k) => k[3] === "candidates")],
+  });
   const ignore = async (o: PendingObject) => {
-    const un = o.outcome === "ignored";
-    if (await run(() => source.ignore(o.key, un), t(un ? "monitor.docker.unignored" : "monitor.docker.ignored", { key: o.key }))) onChanged();
+    await ignoreObject.run(o);
   };
   const columns: Column<PendingObject>[] = [
     {
@@ -155,7 +167,7 @@ function PendingTable({ rows, onChanged }: { rows: readonly PendingObject[]; onC
       header: t("monitor.col.service"),
       cell: (o) =>
         o.outcome === "registered" ? (
-          <AppLink to="/services/$name" params={{ name: o.service }} className="font-mono text-xs text-fg hover:text-accent-fg">
+          <AppLink to="/hosts/$hostId/services/$name" params={{ hostId, name: o.service }} className="font-mono text-xs text-fg hover:text-accent-fg">
             {o.service}
           </AppLink>
         ) : (
@@ -202,13 +214,21 @@ function PendingTable({ rows, onChanged }: { rows: readonly PendingObject[]; onC
         return (
           <span className="flex flex-wrap items-center justify-end gap-1.5">
             {adoptable ? (
-              <AppLink to="/services/adopt" search={{ source: ref.source, ref: ref.ref, ...(o.service ? { target: o.service } : {}), step: "service" }} className="inline-flex h-7 items-center gap-1 rounded-md border border-line px-2 text-xs text-fg hover:border-accent hover:text-accent-fg">
+              <AppLink to="/hosts/$hostId/services/adopt" params={{ hostId }} search={{ source: ref.source, ref: ref.ref, ...(o.service ? { target: o.service } : {}), step: "service" }} className="inline-flex h-7 items-center gap-1 rounded-md border border-accent/40 bg-accent-soft/60 px-2.5 text-xs font-medium text-accent-fg transition-colors hover:border-accent hover:bg-accent-soft">
                 <ArrowDownToLine aria-hidden className="size-3.5" />
                 {t(o.outcome === "registered" ? "monitor.docker.takeOver" : "monitor.docker.adopt")}
               </AppLink>
             ) : null}
             {o.status === "gone" ? null : (
-              <ActionButton op="service.discovery.ignore" icon={o.outcome === "ignored" ? <Eye aria-hidden className="size-3.5" /> : <EyeOff aria-hidden className="size-3.5" />} question={t(o.outcome === "ignored" ? "monitor.docker.unignoreQuestion" : "monitor.docker.ignoreQuestion", { key: o.key })} onRun={() => void ignore(o)}>
+              <ActionButton
+                op="service.discovery.ignore"
+                size="sm"
+                variant="ghost"
+                className={o.outcome === "ignored" ? "text-fg-secondary" : "text-fg-tertiary opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100"}
+                icon={o.outcome === "ignored" ? <Eye aria-hidden className="size-3.5" /> : <EyeOff aria-hidden className="size-3.5" />}
+                question={t(o.outcome === "ignored" ? "monitor.docker.unignoreQuestion" : "monitor.docker.ignoreQuestion", { key: o.key })}
+                onRun={() => void ignore(o)}
+              >
                 {t(o.outcome === "ignored" ? "monitor.docker.unignore" : "monitor.docker.ignore")}
               </ActionButton>
             )}

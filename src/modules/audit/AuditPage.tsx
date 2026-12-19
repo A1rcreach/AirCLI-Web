@@ -3,7 +3,10 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
+import * as m from "motion/react-m";
 import { PageScaffold } from "../../layout/PageScaffold";
+import { KpiTile, MetricIcon } from "../../components/visual";
+import { SPRING_SNAPPY } from "../../primitive/motion";
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
@@ -16,7 +19,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { Time } from "../../components/composite/Time";
 import { pickColumns } from "../../components/composite/columns";
-import { useDomainQuery, usePagedDomainQuery, type DomainQueryResult, type PagedDomainResult } from "../../api";
+import { useDomainQuery, usePagedDomainQuery, type DomainQueryResult, type PagedDomainResult, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
@@ -53,11 +56,11 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
     [search, anchor, defaultRange, zone],
   );
   const queryKey = JSON.stringify(query);
-  const chain = useDomainQuery(["audit", "verify", layer], (signal) => source.verify(layer, signal));
+  const chain = useDomainQuery(queryKeys.hub.audit.verify(layer), (signal) => source.verify(layer, signal));
   // 详情子路由挂载时登记选中项，表格据此高亮
   const [selectedKey, setSelected] = useState<string | null>(null);
 
-  const setSearch = useCallback((patch: Partial<AuditSearch>) => void navigate({ to: "/audit", search: { ...search, ...patch }, replace: true }), [navigate, search]);
+  const setSearch = useCallback((patch: Partial<AuditSearch>) => void navigate({ to: "/governance/audit", search: { ...search, ...patch }, replace: true }), [navigate, search]);
   const refresh = () => {
     setAnchor(Math.floor(Date.now() / 1000));
     setTick((n) => n + 1);
@@ -75,80 +78,85 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
       <PageScaffold
         title={title}
         description={t("module.audit.desc")}
-        eyebrow={t("nav.group.security")}
+        eyebrow={t("nav.global.governance")}
         regionLabel={title}
+        meta={<ChainStatus chain={chain} onVerify={chain.reload} />}
         actions={
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
+          <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
             {t("common.refresh")}
           </Button>
         }
+        toolbar={
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <TabLinks
+                label={t("module.audit")}
+                tabs={[
+                  { key: "authz", label: t("audit.layer.authz"), to: "/governance/audit", search: { ...search, layer: undefined }, current: layer === "authz" },
+                  { key: "exec", label: t("audit.layer.exec"), to: "/governance/audit", search: { ...search, layer: "exec", result: search.result === "dry-run" ? undefined : search.result }, current: layer === "exec" },
+                ]}
+              />
+              <span className="hidden text-xs text-fg-tertiary compact:inline">{t(layer === "exec" ? "audit.layer.exec.desc" : "audit.layer.authz.desc")}</span>
+            </div>
+            <FilterBar
+              label={t("common.filter.label")}
+              more={{
+                label: t("common.filter.more"),
+                hint: advancedCount ? t("common.filter.active", { n: advancedCount }) : t("audit.filter.moreHint"),
+                open: advancedCount > 0,
+                content: (
+                  <>
+                    <CommitTextField label={t("audit.filter.account")} value={search.account ?? ""} onCommit={(v) => setSearch({ account: v || undefined })} placeholder="zhu" />
+                    <CommitTextField label={t("audit.filter.op")} mono value={search.op ?? ""} onCommit={(v) => setSearch({ op: v || undefined })} placeholder="service." description={t("audit.filter.opHint")} />
+                    <CommitTextField label={t("audit.filter.target")} mono value={search.target ?? ""} onCommit={(v) => setSearch({ target: v || undefined })} placeholder="service:web" description={t("audit.filter.targetHint")} />
+                    <CommitTextField label={t("audit.filter.request")} mono value={search.request ?? ""} onCommit={(v) => setSearch({ request: v || undefined })} />
+                    <TextField label={t("audit.filter.from")} type="date" value={search.from ?? ""} onChange={(e) => setSearch({ from: e.target.value || undefined })} />
+                    <TextField label={t("audit.filter.to")} type="date" value={search.to ?? ""} onChange={(e) => setSearch({ to: e.target.value || undefined })} />
+                  </>
+                ),
+              }}
+            >
+              <Select
+                variant="filter"
+                label={t("audit.filter.result")}
+                value={search.result ?? ALL}
+                onValueChange={(v) => setSearch({ result: v === ALL ? undefined : (v as AuditResultFilter) })}
+                options={[{ value: ALL, label: t("audit.filter.all") }, ...AUDIT_RESULTS.filter((r) => layer === "authz" || r !== "dry-run").map((r) => ({ value: r, label: t(("audit.result." + r) as "audit.result.ok") }))]}
+              />
+              <Select
+                variant="filter"
+                label={t("audit.filter.range")}
+                value={search.range ?? defaultRange}
+                disabled={Boolean(search.from || search.to)}
+                onValueChange={(v) => setSearch({ range: v as AuditRange })}
+                options={AUDIT_RANGES.map((r) => ({ value: r, label: t(("audit.range." + r) as "audit.range.24h") }))}
+              />
+              <Select
+                variant="filter"
+                label={t("audit.filter.entry")}
+                value={search.entry ?? ALL}
+                onValueChange={(v) => setSearch({ entry: v === ALL ? undefined : v })}
+                options={[
+                  { value: ALL, label: t("audit.filter.all") },
+                  ...[...AUDIT_ENTRIES, ...(search.entry && !(AUDIT_ENTRIES as readonly string[]).includes(search.entry) ? [search.entry] : [])].map((e) => ({ value: e, label: <EntryLabel via={e} /> })),
+                ]}
+              />
+              <Select
+                variant="filter"
+                label={t("audit.filter.limit")}
+                value={String(search.limit ?? 100)}
+                onValueChange={(v) => setSearch({ limit: Number(v) as AuditSearch["limit"] })}
+                options={AUDIT_LIMITS.map((n) => ({ value: String(n), label: t("audit.filter.limitValue", { n }) }))}
+              />
+              {hasFilter(search) ? (
+                <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/governance/audit", search: { layer: search.layer, limit: search.limit }, replace: true })}>
+                  {t("audit.filter.clear")}
+                </Button>
+              ) : null}
+            </FilterBar>
+          </div>
+        }
       >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <TabLinks
-            label={t("module.audit")}
-            tabs={[
-              { key: "authz", label: t("audit.layer.authz"), to: "/audit", search: { ...search, layer: undefined }, current: layer === "authz" },
-              { key: "exec", label: t("audit.layer.exec"), to: "/audit", search: { ...search, layer: "exec", result: search.result === "dry-run" ? undefined : search.result }, current: layer === "exec" },
-            ]}
-          />
-          <ChainStatus chain={chain} onVerify={chain.reload} />
-        </div>
-        <p className="mb-4 text-sm text-fg-tertiary">{t(layer === "exec" ? "audit.layer.exec.desc" : "audit.layer.authz.desc")}</p>
-
-        <div className="mb-4">
-          <FilterBar
-            label={t("common.filter.label")}
-            more={{
-              label: t("common.filter.more"),
-              hint: advancedCount ? t("common.filter.active", { n: advancedCount }) : t("audit.filter.moreHint"),
-              open: advancedCount > 0,
-              content: (
-                <>
-                  <CommitTextField label={t("audit.filter.account")} value={search.account ?? ""} onCommit={(v) => setSearch({ account: v || undefined })} placeholder="zhu" />
-                  <CommitTextField label={t("audit.filter.op")} mono value={search.op ?? ""} onCommit={(v) => setSearch({ op: v || undefined })} placeholder="service." description={t("audit.filter.opHint")} />
-                  <CommitTextField label={t("audit.filter.target")} mono value={search.target ?? ""} onCommit={(v) => setSearch({ target: v || undefined })} placeholder="service:web" description={t("audit.filter.targetHint")} />
-                  <CommitTextField label={t("audit.filter.request")} mono value={search.request ?? ""} onCommit={(v) => setSearch({ request: v || undefined })} />
-                  <TextField label={t("audit.filter.from")} type="date" value={search.from ?? ""} onChange={(e) => setSearch({ from: e.target.value || undefined })} />
-                  <TextField label={t("audit.filter.to")} type="date" value={search.to ?? ""} onChange={(e) => setSearch({ to: e.target.value || undefined })} />
-                </>
-              ),
-            }}
-          >
-            <Select
-            variant="filter"
-            label={t("audit.filter.result")}
-            value={search.result ?? ALL}
-            onValueChange={(v) => setSearch({ result: v === ALL ? undefined : (v as AuditResultFilter) })}
-            options={[{ value: ALL, label: t("audit.filter.all") }, ...AUDIT_RESULTS.filter((r) => layer === "authz" || r !== "dry-run").map((r) => ({ value: r, label: t(("audit.result." + r) as "audit.result.ok") }))]}
-            />
-            <Select
-            variant="filter"
-            label={t("audit.filter.range")}
-            value={search.range ?? defaultRange}
-            disabled={Boolean(search.from || search.to)}
-            onValueChange={(v) => setSearch({ range: v as AuditRange })}
-            options={AUDIT_RANGES.map((r) => ({ value: r, label: t(("audit.range." + r) as "audit.range.24h") }))}
-            />
-            <Select
-            variant="filter"
-            label={t("audit.filter.entry")}
-            value={search.entry ?? ALL}
-            onValueChange={(v) => setSearch({ entry: v === ALL ? undefined : v })}
-            options={[
-            { value: ALL, label: t("audit.filter.all") },
-            ...[...AUDIT_ENTRIES, ...(search.entry && !(AUDIT_ENTRIES as readonly string[]).includes(search.entry) ? [search.entry] : [])].map((e) => ({ value: e, label: <EntryLabel via={e} /> })),
-            ]}
-            />
-            <Select
-            variant="filter" label={t("audit.filter.limit")} value={String(search.limit ?? 100)} onValueChange={(v) => setSearch({ limit: Number(v) as AuditSearch["limit"] })} options={AUDIT_LIMITS.map((n) => ({ value: String(n), label: t("audit.filter.limitValue", { n }) }))} />
-            {hasFilter(search) ? (
-              <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/audit", search: { layer: search.layer, limit: search.limit }, replace: true })}>
-                {t("audit.filter.clear")}
-              </Button>
-            ) : null}
-          </FilterBar>
-        </div>
-
         {layer === "authz" ? <AuthzBody {...body} /> : <ExecBody {...body} />}
       </PageScaffold>
       {detail}
@@ -172,13 +180,13 @@ interface BodyProps {
 /** 当前层的记录在页面层读：表格和详情面板（子路由）共用这一份 */
 function AuthzData({ query, queryKey, tick, children }: DataProps) {
   const source = useSources().audit;
-  const records = usePagedDomainQuery<DecisionRecord>(["audit", "authz", queryKey, tick], (cursor, signal) => source.authz(query, cursor, signal));
+  const records = usePagedDomainQuery<DecisionRecord>(queryKeys.hub.audit.authz(queryKey, tick), (cursor, signal) => source.authz(query, cursor, signal));
   return <AuditDataContext.Provider value={{ layer: "authz", authz: records, exec: null }}>{children}</AuditDataContext.Provider>;
 }
 
 function ExecData({ query, queryKey, tick, children }: DataProps) {
   const source = useSources().audit;
-  const records = usePagedDomainQuery<ExecRecord>(["audit", "exec", queryKey, tick], (cursor, signal) => source.exec(query, cursor, signal));
+  const records = usePagedDomainQuery<ExecRecord>(queryKeys.hub.audit.exec(queryKey, tick), (cursor, signal) => source.exec(query, cursor, signal));
   return <AuditDataContext.Provider value={{ layer: "exec", authz: null, exec: records }}>{children}</AuditDataContext.Provider>;
 }
 
@@ -203,14 +211,40 @@ function AuthzBody({ search, selected }: BodyProps) {
       <ResourceView resource={records}>
         {(rows) => (
           <>
-            <p className="mb-2 font-mono text-xs text-fg-tertiary">{t("audit.summary.authz", { n: rows.length, requests: requests.length })}</p>
+            <m.section
+              aria-label={t("audit.layer.authz")}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_SNAPPY}
+              className="mb-3 grid grid-cols-2 gap-2.5 narrow:grid-cols-3"
+            >
+              <KpiTile label={t("audit.layer.authz")} value={requests.length} icon="audit" iconTinted />
+              <KpiTile
+                label={t("audit.result.denied")}
+                value={requests.filter((r) => requestResult(r) === "denied").length}
+                tone={requests.some((r) => requestResult(r) === "denied") ? "danger" : "success"}
+                icon="alerts"
+                iconTinted
+              />
+              <KpiTile
+                label={t("audit.result.ok")}
+                value={requests.filter((r) => requestResult(r) === "ok").length}
+                tone="success"
+                icon="security"
+                iconTinted
+              />
+            </m.section>
+            <p className="mb-2 flex items-center gap-1.5 font-mono text-xs text-fg-tertiary">
+              <MetricIcon kind="audit" size="xs" />
+              {t("audit.summary.authz", { n: rows.length, requests: requests.length })}
+            </p>
             <DataTable
               label={t("audit.layer.authz")}
               columns={pickColumns(columnIds, all)}
               rows={requests}
               rowKey={(r) => r.key}
               selectedKey={selected && selected.layer === "authz" ? requests.find((r) => r.intent?.seq === selected.seq || r.result?.seq === selected.seq)?.key : null}
-              onSelect={(r) => void navigate({ to: "/audit/$layer/$seq", params: { layer: "authz", seq: String(r.head.seq) }, search: { ...search } })}
+              onSelect={(r) => void navigate({ to: "/governance/audit/$layer/$seq", params: { layer: "authz", seq: String(r.head.seq) }, search: { ...search } })}
               rowTone={(r) => (requestResult(r) === "denied" ? "danger" : undefined)}
               empty={hasFilter(search) ? t("audit.emptyFiltered") : t("audit.empty")}
             />
@@ -250,7 +284,7 @@ function ExecBody({ search, selected }: BodyProps) {
               rows={rows}
               rowKey={(r) => String(r.seq)}
               selectedKey={selected && selected.layer === "exec" ? String(selected.seq) : null}
-              onSelect={(r) => void navigate({ to: "/audit/$layer/$seq", params: { layer: "exec", seq: String(r.seq) }, search: { ...search } })}
+              onSelect={(r) => void navigate({ to: "/governance/audit/$layer/$seq", params: { layer: "exec", seq: String(r.seq) }, search: { ...search } })}
               rowTone={(r) => (r.decision === "deny" ? "danger" : undefined)}
               empty={hasFilter(search) ? t("audit.emptyFiltered") : t("audit.empty")}
             />

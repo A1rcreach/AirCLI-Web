@@ -51,10 +51,45 @@ describe("会话", () => {
     expect(late).toHaveBeenCalledTimes(1);
   });
 
+  it("并发多次 401 只通知一次；重新登录成功后重置失效状态，再次 401 可正常触发", async () => {
+    let authed = false;
+    const fetchImpl = (async (url: string) => {
+      if (url === "/api/login") {
+        authed = true;
+        return new Response(JSON.stringify({ result: { account: "zhu", expires_at: 1700000000 } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify(authed ? { result: { ok: true } } : { error: { message: "not signed in" } }), {
+        status: authed ? 200 : 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+
+    const transport = createControlTransport({ fetchImpl });
+    const session = createControlSessionSource(transport);
+    const onOut = vi.fn();
+    session.onSignedOut(onOut);
+
+    await Promise.allSettled([transport.call("system.status"), transport.call("system.status")]);
+    expect(onOut).toHaveBeenCalledTimes(1);
+
+    await session.login({ account: "zhu", password: "pw" });
+    const afterLogin = vi.fn();
+    session.onSignedOut(afterLogin);
+    expect(afterLogin).not.toHaveBeenCalled();
+
+    authed = false;
+    await expect(transport.call("system.status")).rejects.toMatchObject({ status: 401 });
+    expect(onOut).toHaveBeenCalledTimes(2);
+    expect(afterLogin).toHaveBeenCalledTimes(1);
+  });
+
   it("回跳地址只接受站内路径", () => {
-    expect(safeRedirect("/audit?x=1")).toBe("/audit?x=1");
+    expect(safeRedirect("/governance/audit?x=1")).toBe("/governance/audit?x=1");
     for (const bad of ["//evil.com", "https://evil.com", "/\\evil", "/login", "/login?redirect=/x", undefined, 3]) expect(safeRedirect(bad)).toBe("/overview");
-    expect(parseLoginSearch({ redirect: "/identity/accounts" })).toEqual({ redirect: "/identity/accounts" });
+    expect(parseLoginSearch({ redirect: "/governance/identity/accounts" })).toEqual({ redirect: "/governance/identity/accounts" });
     expect(parseLoginSearch({ redirect: "//evil.com" })).toEqual({});
   });
 });

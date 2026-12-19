@@ -1,146 +1,186 @@
-import { clsx } from "clsx";
+import { createElement, type ReactNode } from "react";
 import * as Motion from "motion/react-m";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { SPRING_SNAPPY } from "../motion";
-import { BrandMark } from "../brand/BrandMark";
+import { clsx } from "clsx";
 import { useI18n } from "../i18n/i18n-context";
-import { describeCause, useAccessState, useAvailability } from "../access";
-import type { ModuleManifest } from "../modules/module-manifest";
-import { findModuleByPath, MODULES, NAV_GROUPS } from "../modules/registry";
+import { useThemeSkin } from "../theme/theme-context";
+import { SPRING_SNAPPY } from "../motion";
 import { Tooltip } from "../components/base/Tooltip";
+import { AppLink } from "../routing";
+import { BrandMark } from "../brand";
 import { useShell } from "./shell-context";
-import { ScrollRegion } from "./ScrollRegion";
-import { AppLink, useCurrentRoute } from "../routing";
+import type { NavItem } from "./nav-types";
 
-/** 侧栏导航：品牌、分组导航（独立滚动）、底部节点上下文与收起按钮。侧栏直接落在画布上，和主区舞台分层；收起时只留图标，名称进提示。 */
-export function Sidebar() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const { sidebarCollapsed: collapsed, setSidebarCollapsed, narrow } = useShell();
-  const compact = collapsed && !narrow;
+export interface SidebarProps {
+  /** 扁平单层导航项（单机 5 项或平台治理 7 项） */
+  items: readonly NavItem[];
+  /** 侧栏顶部区段提示文案（如单机主机名或“平台治理”） */
+  eyebrow?: string;
+  /** 导航地标名称 */
+  ariaLabel?: string;
+  /** 抽屉模式：永远展开，不显示折叠按钮 */
+  drawer?: boolean;
+  /** 可选底部补充区 */
+  footer?: ReactNode;
+}
 
-  return (
-    <nav aria-label={t("app.name")} className="flex h-full flex-col bg-(--sidebar-bg) [--scroll-fade:var(--color-bg-page)]">
-      <div className={clsx("flex h-(--layout-header-height) shrink-0 items-center gap-2.5", compact ? "justify-center" : "px-4")}>
-        <BrandMark size={compact ? 32 : 30} />
-        {compact ? null : (
-          <span className="flex items-baseline gap-2">
-            <BrandMark variant="wordmark" size={30} label={t("app.name")} className="-ml-3 -mr-4" />
-            <span className="font-mono text-2xs text-fg-tertiary">{t("app.console")}</span>
-          </span>
+/**
+ * 极简单层侧栏：仅在单机工作区（5 项）与平台治理（7 项）中出现，全局态不渲染。
+ * 严格遵循零折叠手风琴、零收藏/最近堆叠原则。
+ */
+export function Sidebar({ items, eyebrow, ariaLabel = "AirCreach", drawer = false, footer }: SidebarProps) {
+  const { t } = useI18n();
+  const { sidebarCollapsed, setSidebarCollapsed, setNavOpen, narrow } = useShell();
+  const compact = !drawer && sidebarCollapsed;
+  const sidebarChromeSkin = useThemeSkin("sidebarChrome");
+  const defaultClassName = "flex h-full flex-col bg-page select-none";
+
+  const content = (
+    <>
+      <div
+        className={clsx(
+          "flex h-(--layout-header-height) shrink-0 items-center gap-2.5 px-3",
+          compact && "justify-center px-0",
         )}
+      >
+        <AppLink
+          to="/overview"
+          aria-label="AirCreach"
+          className="inline-flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <BrandMark size={26} />
+          {!compact ? (
+            <span className="truncate font-display text-md font-semibold tracking-tight text-fg">
+              AirCreach
+            </span>
+          ) : null}
+        </AppLink>
       </div>
-      <ScrollRegion className={clsx("pb-4", compact ? "px-2" : "px-3")}>
-        <div className="relative">
-        {NAV_GROUPS.map((group) => {
-          const items = MODULES.filter((m) => m.group === group);
-          if (items.length === 0) return null;
-          return (
-            <div key={group} className="mt-5 first:mt-1">
-              {compact ? <div className="mx-auto mb-2 h-px w-6 bg-line-subtle" /> : <p className="type-overline mb-1.5 px-2.5 text-fg-tertiary/80">{t(`nav.group.${group}` as Parameters<typeof t>[0])}</p>}
-              <ul className="flex flex-col gap-0.5">
-                {items.map((m) => (
-                  <NavItem key={m.id} module={m} compact={compact} />
-                ))}
-              </ul>
-            </div>
-          );
-        })}
+
+      {!compact && eyebrow ? (
+        <div className="px-4 pb-1.5 pt-1 text-2xs font-medium uppercase tracking-wider text-fg-tertiary">
+          <span className="block truncate">{eyebrow}</span>
         </div>
-      </ScrollRegion>
-      <div className={clsx("flex shrink-0 flex-col gap-1.5 p-2", compact ? "items-center" : "")}>
-        <NodeContext compact={compact} />
-        {narrow ? null : (
-          <Tooltip side="right" content={<span>{t("shell.toggleSidebar")} · Ctrl \\</span>}>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5">
+        <ul className="flex flex-col gap-0.5">
+          {items.map((item) => (
+            <FlatNavItem key={item.id} item={item} compact={compact} onNavigate={() => setNavOpen(false)} />
+          ))}
+        </ul>
+      </div>
+
+      {footer ? <div className="shrink-0 px-2 py-2">{footer}</div> : null}
+
+      {!drawer ? (
+        <div className="flex shrink-0 items-center border-t border-line-subtle/60 p-2">
+          <Tooltip content={t("shell.toggleSidebar")} side="right">
             <button
               type="button"
               aria-label={t("shell.toggleSidebar")}
-              aria-pressed={collapsed}
-              onClick={() => setSidebarCollapsed(!collapsed)}
-              className={clsx("rounded-sm p-1.5 text-fg-tertiary transition-colors duration-fast hover:bg-hover hover:text-fg", compact ? "" : "self-end")}
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              className={clsx(
+                "inline-flex h-8 items-center justify-center rounded-md text-fg-tertiary transition-colors duration-fast hover:bg-hover hover:text-fg",
+                compact ? "w-full" : "ml-auto size-8",
+              )}
             >
-              {collapsed ? <PanelLeftOpen aria-hidden className="size-4" /> : <PanelLeftClose aria-hidden className="size-4" />}
+              {compact ? <PanelLeftOpen aria-hidden className="size-4" /> : <PanelLeftClose aria-hidden className="size-4" />}
             </button>
           </Tooltip>
-        )}
-      </div>
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (sidebarChromeSkin) {
+    return createElement(sidebarChromeSkin, {
+      surface: "chrome",
+      part: "sidebar",
+      collapsed: compact,
+      narrow,
+      ariaLabel,
+      defaultClassName,
+      children: content,
+    });
+  }
+
+  return (
+    <nav aria-label={ariaLabel} data-surface="chrome" data-part="sidebar" className={defaultClassName}>
+      {content}
     </nav>
   );
 }
 
-const ITEM = "group relative flex h-8 items-center gap-2.5 rounded-md text-sm transition-[background-color,color,box-shadow] duration-fast ease-out";
+function FlatNavItem({ item, compact, onNavigate }: { item: NavItem; compact: boolean; onNavigate: () => void }) {
+  const Icon = item.icon;
 
-/** 节点上下文：当前连接的控制服务地址与连接状态；收起时只留状态灯。 */
-function NodeContext({ compact }: { compact: boolean }) {
-  const { t } = useI18n();
-  const { online } = useAccessState();
-  const host = globalThis.location?.host ?? "";
-  const lamp = <span aria-hidden className={clsx("size-2 shrink-0 rounded-full", online ? "bg-state-success shadow-[0_0_0_3px_var(--color-success-tint)] animate-node-pulse" : "bg-state-danger")} />;
-  const status = online ? t("status.connected") : t("shell.node.offline");
-  if (compact)
-    return (
-      <Tooltip side="right" content={host + " · " + status}>
-        <span tabIndex={0} aria-label={t("shell.node") + " " + host + " · " + status} className="grid size-8 place-items-center rounded-md outline-none">
-          {lamp}
-        </span>
-      </Tooltip>
-    );
-  return (
-    <div aria-label={t("shell.node")} role="group" className="flex items-center gap-2.5 rounded-lg border border-line-subtle bg-(--stage-bg) px-2.5 py-2 shadow-highlight">
-      {lamp}
-      <span className="flex min-w-0 flex-col">
-        <span className="type-overline leading-tight">{t("shell.node")}</span>
-        <span className="truncate font-mono text-xs text-fg-secondary">{host || "—"}</span>
+  if (item.disabledReason) {
+    const disabledEl = (
+      <span
+        role="link"
+        aria-disabled="true"
+        aria-label={item.title}
+        aria-description={item.disabledReason}
+        tabIndex={0}
+        className={clsx(
+          "flex h-9 cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 text-sm text-fg-disabled outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          compact && "justify-center px-0",
+        )}
+      >
+        <Icon aria-hidden className="size-4 shrink-0" />
+        {!compact ? <span className="truncate">{item.title}</span> : null}
       </span>
-      <span className={clsx("ml-auto shrink-0 text-2xs", online ? "text-state-success" : "text-state-danger")}>{status}</span>
-    </div>
-  );
-}
-
-/** 导航项：始终显示；无权时是可聚焦的 aria-disabled 元素（不是链接），悬停或聚焦显示原因，不用锁图标。 */
-function NavItem({ module: m, compact }: { module: ModuleManifest; compact: boolean }) {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const { pathname } = useCurrentRoute();
-  const label = t(m.titleKey);
-  const a = useAvailability(m.requires ?? "identity.whoami");
-  const denial = m.requires !== null && a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
-  const Icon = m.icon;
-  const isActive = findModuleByPath(pathname)?.id === m.id;
-  if (denial) {
+    );
     return (
       <li>
-        <Tooltip side="right" content={label + " · " + denial}>
-          <span role="link" tabIndex={0} aria-disabled="true" aria-label={label} aria-description={denial} className={clsx(ITEM, compact ? "justify-center" : "px-2", "cursor-not-allowed text-fg-disabled outline-none focus-visible:ring-2 focus-visible:ring-accent")}>
-            <Icon aria-hidden className="size-4 shrink-0 text-fg-disabled" strokeWidth={1.75} />
-            {compact ? null : <span className="truncate">{label}</span>}
-          </span>
+        <Tooltip content={item.disabledReason} side="right">
+          {disabledEl}
         </Tooltip>
       </li>
     );
   }
+
   const link = (
-    <AppLink
-      to={m.path}
-      exact
-      aria-label={compact ? label : undefined}
-      aria-current={isActive ? "page" : undefined}
-      className={clsx(ITEM, compact ? "justify-center" : "px-2", isActive ? "font-medium text-fg" : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg")}
-    >
-      {isActive ? (
-        <Motion.span
-          layoutId="sidebar-active-pill"
-          transition={SPRING_SNAPPY}
-          aria-hidden
-          data-nav-indicator=""
-          className="pointer-events-none absolute inset-0 rounded-md bg-(--sidebar-item-bg-active) shadow-(--sidebar-item-shadow-active)"
-        >
-          <span className={clsx("absolute top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_10px_var(--color-accent-glow)]", compact ? "-left-2" : "-left-3")} />
-        </Motion.span>
-      ) : null}
-      <Icon aria-hidden className={clsx("relative z-1 size-4 shrink-0", isActive ? "text-accent-fg" : "text-fg-tertiary group-hover:text-fg-secondary")} strokeWidth={1.75} />
-      {compact ? null : <span className="relative z-1 truncate">{label}</span>}
-    </AppLink>
+    <div onClick={onNavigate}>
+      <AppLink
+        to={item.path}
+        params={item.params}
+        exact={item.exact}
+        data-sound="switch"
+        aria-current={item.active ? "page" : undefined}
+        data-state={item.active ? "active" : "idle"}
+        className={clsx(
+          "relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-[background-color,color,box-shadow] duration-fast ease-out outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          compact && "justify-center px-0",
+          item.active
+            ? "bg-(image:--sidebar-item-bg-active) font-medium text-fg shadow-(--sidebar-item-shadow-active)"
+            : "text-fg-secondary hover:bg-(--sidebar-item-bg-hover) hover:text-fg",
+        )}
+      >
+        {item.active ? (
+          <Motion.span
+            layoutId="sidebar-active-pill"
+            transition={SPRING_SNAPPY}
+            aria-hidden
+            className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent-fg shadow-[0_0_10px_var(--brand-star-glow)]"
+          />
+        ) : null}
+        <Icon aria-hidden className={clsx("size-4 shrink-0", item.active ? "text-accent-fg" : "text-fg-tertiary")} />
+        {!compact ? <span className="truncate">{item.title}</span> : null}
+      </AppLink>
+    </div>
   );
-  return <li>{compact ? <Tooltip side="right" content={label}>{link}</Tooltip> : link}</li>;
+
+  return (
+    <li>
+      {compact ? (
+        <Tooltip content={item.title} side="right">
+          {link}
+        </Tooltip>
+      ) : (
+        link
+      )}
+    </li>
+  );
 }

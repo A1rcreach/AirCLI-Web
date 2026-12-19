@@ -1,5 +1,6 @@
-import { useRef, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
+import { createElement, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import { clsx } from "clsx";
+import { useThemeSkin } from "../theme/theme-context";
 
 interface SpotlightCardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
@@ -12,30 +13,25 @@ interface SpotlightCardProps extends HTMLAttributes<HTMLDivElement> {
  * 零 React 重渲染，全 GPU 合成。
  */
 export function SpotlightCard({ children, className, glow = "subtle", onPointerMove, ...rest }: SpotlightCardProps) {
-  const ref = useRef<HTMLDivElement>(null);
+  const cardSkin = useThemeSkin("card");
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
     onPointerMove?.(e);
     if (glow === "none") return;
-    const el = ref.current;
-    if (!el) return;
+    const el = e.currentTarget;
     const rect = el.getBoundingClientRect();
     el.style.setProperty("--spot-x", `${e.clientX - rect.left}px`);
     el.style.setProperty("--spot-y", `${e.clientY - rect.top}px`);
   };
 
-  return (
-    <div
-      ref={ref}
-      onPointerMove={handlePointerMove}
-      data-spotlight={glow}
-      className={clsx(
-        "group/spot relative overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) shadow-(--card-shadow) transition-[border-color,box-shadow] duration-fast",
-        glow !== "none" && "hover:border-line-strong",
-        className,
-      )}
-      {...rest}
-    >
+  const defaultClassName = clsx(
+    "group/spot relative overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) bg-(image:--card-sheen) shadow-(--card-shadow) transition-[border-color,box-shadow,transform] duration-fast",
+    glow !== "none" && "hover:border-(--card-border-hover) hover:shadow-(--card-shadow-hover)",
+    className,
+  );
+
+  const content = (
+    <>
       {glow !== "none" ? (
         <span
           aria-hidden
@@ -43,12 +39,47 @@ export function SpotlightCard({ children, className, glow = "subtle", onPointerM
           style={{
             background:
               glow === "accent"
-                ? "radial-gradient(280px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--color-accent-solid) 14%, transparent), transparent 70%)"
-                : "radial-gradient(240px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--color-text-primary) 6%, transparent), transparent 70%)",
+                ? "radial-gradient(300px circle at var(--spot-x, 50%) var(--spot-y, 50%), var(--spotlight-accent), transparent 72%)"
+                : "radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, 50%), var(--spotlight-subtle), transparent 72%)",
           }}
         />
       ) : null}
+      <span aria-hidden data-light-layer="" />
       <div className="relative z-1">{children}</div>
+    </>
+  );
+
+  if (cardSkin) {
+    return createElement(
+      cardSkin,
+      {
+        ...rest,
+        surface: "panel",
+        part: "spotlight-card",
+        as: "div",
+        interactive: glow !== "none",
+        defaultClassName,
+        onPointerMove: handlePointerMove,
+        "data-surface": "panel",
+        "data-part": "spotlight-card",
+        "data-spotlight": glow,
+        "data-light": "card",
+      },
+      content,
+    );
+  }
+
+  return (
+    <div
+      onPointerMove={handlePointerMove}
+      data-surface="panel"
+      data-part="spotlight-card"
+      data-spotlight={glow}
+      data-light="card"
+      className={defaultClassName}
+      {...rest}
+    >
+      {content}
     </div>
   );
 }

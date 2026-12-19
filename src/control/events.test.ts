@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createControlEventStream, type ControlEvent, type EventSourceLike } from "./events";
+import { ControlError } from "./transport";
 
 class FakeSource implements EventSourceLike {
   readyState = 0;
@@ -127,6 +128,26 @@ describe("事件流封装", () => {
     vi.advanceTimersByTime(1000);
     expect(sources).toHaveLength(6);
     expect(stream.status()).toBe("reconnecting");
+  });
+
+  it("probe 返回 401 或 AIR-CONTRACT 时立即停止重连，避免未登录/契约失配风暴", async () => {
+    const probe401 = vi.fn(() => Promise.reject(new ControlError(401, "unauthorized", null, null, null)));
+    const { stream, sources } = harness({ probe: probe401 });
+    stream.subscribe(() => undefined);
+    nth(sources, 0).fail(2);
+    await Promise.resolve();
+    await Promise.resolve();
+    vi.advanceTimersByTime(60_000);
+    expect(sources).toHaveLength(1);
+
+    const probeContract = vi.fn(() => Promise.reject(new ControlError(409, "mismatch", "AIR-CONTRACT", null, null)));
+    const h2 = harness({ probe: probeContract });
+    h2.stream.subscribe(() => undefined);
+    nth(h2.sources, 0).fail(2);
+    await Promise.resolve();
+    await Promise.resolve();
+    vi.advanceTimersByTime(60_000);
+    expect(h2.sources).toHaveLength(1);
   });
 
   it("重连补发的旧事件（seq 不大于已收到的）被去掉；取消订阅会取消待定的重连", () => {

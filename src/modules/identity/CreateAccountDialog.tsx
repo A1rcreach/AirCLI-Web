@@ -6,8 +6,7 @@ import { Button } from "../../components/base/Button";
 import { Disclosure } from "../../components/base/Disclosure";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useRunAction } from "../../components/composite/run-action";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useI18n } from "../../i18n/i18n-context";
 
@@ -15,20 +14,25 @@ import { useI18n } from "../../i18n/i18n-context";
 export function CreateAccountDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
   const source = useSources().identity;
-  const run = useRunAction();
-  const roles = useDomainQuery(["identity", "roles"], (signal) => source.roles(signal), { enabled: open });
-  const [name, setName] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [host, setHost] = useState("");
-  const [note, setNote] = useState("");
-  const submit = async () => {
-    if (await run(() => source.createAccount({ name, roles: picked, host: host || undefined, note: note || undefined }), t("identity.create.done", { name }))) {
+  const createAccount = useActionMutation({
+    mutationFn: () => source.createAccount({ name, roles: picked, host: host || undefined, note: note || undefined }),
+    success: () => t("identity.create.done", { name }),
+    invalidate: [queryKeys.hub.identity.accounts],
+    onSuccess: () => {
       onDone(name);
       setName("");
       setPicked([]);
       setHost("");
       setNote("");
-    }
+    },
+  });
+  const roles = useDomainQuery(queryKeys.hub.identity.roles, (signal) => source.roles(signal), { enabled: open });
+  const [name, setName] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [host, setHost] = useState("");
+  const [note, setNote] = useState("");
+  const submit = async () => {
+    await createAccount.run();
   };
   const optionalCount = [host, note].filter(Boolean).length;
   return (

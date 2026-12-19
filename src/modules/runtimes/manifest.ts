@@ -3,7 +3,8 @@ import type { ModuleManifest } from "../module-manifest";
 
 export const runtimesModule: ModuleManifest = {
   id: "runtimes",
-  path: "/runtimes",
+  scope: "host",
+  path: "/hosts/$hostId/runtimes",
   titleKey: "module.runtimes",
   descriptionKey: "module.runtimes.desc",
   icon: Cpu,

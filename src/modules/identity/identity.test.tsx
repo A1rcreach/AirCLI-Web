@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestSettingSource } from "../../settings/testing";
 import { createTestFactSource, verdict } from "../../access/testing";
-import { accountState, diffRules, templateState, filterAccounts, parseAccountSearch, parseRoleSearch, parseCredentialSearch } from "./model";
+import { accountState, diffRules, templateState, filterAccounts, parseRoleSearch, parseCredentialSearch } from "./model";
+import { parseAccountSearch } from "./search";
 import { account, createTestIdentitySource, roleVersion, rule } from "./testing";
 import { createTestSessionSource, signInSession } from "../../session/testing";
 
@@ -76,7 +77,7 @@ describe("身份模型", () => {
 
 describe("身份页", () => {
   it("/identity 进账号表；按角色过滤", async () => {
-    await renderRoute("/identity?x=1", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    await renderRoute("/governance/identity?x=1", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     const table = await screen.findByRole("table", { name: "账号" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(4));
     expect(within(table).getByText("未设密码")).toBeTruthy();
@@ -85,7 +86,7 @@ describe("身份页", () => {
 
   it("账号详情：添加角色、停用", async () => {
     const src = identity();
-    await renderRoute("/identity/accounts/li", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    await renderRoute("/governance/identity/accounts/li", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     await screen.findByText("多个角色取并集；改角色立即生效，正在进行的会话下一次请求就按新权限判定。");
     await userEvent.click(await screen.findByRole("button", { name: "添加" }));
     await waitFor(() => expect(src.calls).toContain("role+ li admin"));
@@ -96,7 +97,7 @@ describe("身份页", () => {
 
   it("角色详情：与预置模板的值比较，回滚到旧版本", async () => {
     const src = identity();
-    await renderRoute("/identity/roles/member?diff=template", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    await renderRoute("/governance/identity/roles/member?diff=template", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     expect(await screen.findByText("已偏离预置模板")).toBeTruthy();
     expect(screen.getByText("v1 → v3：新增 1 条规则，移除 1 条")).toBeTruthy();
     expect(screen.getByText("+service.restart")).toBeTruthy();
@@ -108,13 +109,13 @@ describe("身份页", () => {
   });
 
   it("admin 角色锁死，没有版本", async () => {
-    await renderRoute("/identity/roles/admin", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    await renderRoute("/governance/identity/roles/admin", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     expect(await screen.findByText("admin 拥有全部权限，规则锁死，没有版本，不能编辑。")).toBeTruthy();
   });
 
   it("凭据与集成：远程命令行客户端证书详情与吊销；类别和地址保持一致", async () => {
     const src = identity();
-    await renderRoute("/identity/credentials/remote/laptop", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    await renderRoute("/governance/identity/credentials/remote/laptop", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     const table = await screen.findByRole("table", { name: "远程命令行客户端证书" });
     expect(within(table).getByText("laptop")).toBeTruthy();
     expect((await screen.findByRole("button", { name: /^吊销证书/ })).getAttribute("aria-disabled")).toBe("true");
@@ -126,7 +127,7 @@ describe("身份页", () => {
 
   it("账号详情里管理别人的登录会话：只列这个账号的，结束后重读", async () => {
     const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", account: "li", via: "web", createdAt: 1_766_000_300 }), signInSession({ id: "b", account: "li", via: "remote-cli", createdAt: 1_766_000_200 }), signInSession({ id: "c", account: "zhu", current: true })]);
-    await renderRoute("/identity/accounts/li", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke": verdict(true, "write", "standard") } }) });
+    await renderRoute("/governance/identity/accounts/li", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke": verdict(true, "write", "standard") } }) });
     const list = await screen.findByRole("list", { name: "li 的登录会话" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(sessionSource.sessionCalls).toEqual(["list li"]);
@@ -140,7 +141,7 @@ describe("身份页", () => {
   it("账号详情的“结束全部会话”是管理员的 hold 档：输入账号名确认后结束这个账号的全部会话", async () => {
     const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "a", account: "li", via: "web", createdAt: 1_766_000_300 }), signInSession({ id: "b", account: "li", via: "remote-cli", createdAt: 1_766_000_200 }), signInSession({ id: "c", account: "zhu", current: true })]);
     const settingSource = createTestSettingSource({ values: { "ui.confirm_method": "type" } });
-    await renderRoute("/identity/accounts/li", { identitySource: identity(), sessionSource, settingSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke_all": verdict(true, "write", "critical") } }) });
+    await renderRoute("/governance/identity/accounts/li", { identitySource: identity(), sessionSource, settingSource, accessSource: createTestFactSource({ ops: { ...ADMIN_OPS, "identity.session.list": verdict(true), "identity.session.revoke_all": verdict(true, "write", "critical") } }) });
     await screen.findByRole("list", { name: "li 的登录会话" });
     const button = screen.getByRole("button", { name: "结束全部会话" });
     await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
@@ -154,15 +155,15 @@ describe("身份页", () => {
 
   it("账号详情打开自己的账号：不列会话，指向设置页", async () => {
     const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "c", account: "zhu", current: true })]);
-    await renderRoute("/identity/accounts/zhu", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ account: "zhu", ops: ADMIN_OPS }) });
+    await renderRoute("/governance/identity/accounts/zhu", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ account: "zhu", ops: ADMIN_OPS }) });
     const link = await screen.findByRole("link", { name: "前往“我的登录会话”" });
-    expect(link.getAttribute("href")).toBe("/settings/sessions");
+    expect(link.getAttribute("href")).toBe("/governance/settings/sessions");
     expect(sessionSource.sessionCalls).toEqual([]);
     expect(screen.queryByRole("button", { name: "结束全部会话" })).toBeNull();
   });
 
   it("身份页没有单独的会话分区", async () => {
-    await renderRoute("/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    await renderRoute("/governance/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
     const tabs = await screen.findByRole("navigation", { name: "身份和角色分区" });
     expect(within(tabs).getAllByRole("link").map((l) => l.textContent)).toEqual(["账号", "角色", "API 令牌", "凭据与集成"]);
   });
@@ -170,7 +171,7 @@ describe("身份页", () => {
 
 describe("账号表的列", () => {
   it("按 identity.columns 的选择和顺序显示", async () => {
-    await renderRoute("/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }), settingSource: createTestSettingSource({ values: { "identity.columns": ["totp", "name", "locked_until"] } }) });
+    await renderRoute("/governance/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }), settingSource: createTestSettingSource({ values: { "identity.columns": ["totp", "name", "locked_until"] } }) });
     const table = await screen.findByRole("table", { name: "账号" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["两步验证", "账号", "锁定到"]);
   });

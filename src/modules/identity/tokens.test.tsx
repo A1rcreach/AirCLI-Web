@@ -48,7 +48,7 @@ describe("作用域 API 令牌管理", () => {
   it("签发带作用域约束的令牌后单次展示明文，关闭横幅后不再保留明文", async () => {
     const client = tokensClient();
     const user = userEvent.setup();
-    await renderRoute("/identity/tokens", {
+    await renderRoute("/governance/identity/tokens", {
       accessSource: createTestFactSource({
         ops: {
           "identity.account.list": verdict(true),
@@ -66,7 +66,7 @@ describe("作用域 API 令牌管理", () => {
     const dialog = await screen.findByRole("dialog", { name: "签发 API 令牌" });
     await user.type(within(dialog).getByLabelText("令牌名称"), "github-actions");
     await user.type(within(dialog).getByLabelText("允许的操作（逗号分隔，留空不限）"), "service.restart, service.show");
-    await user.type(within(dialog).getByLabelText("允许的节点（逗号分隔，留空不限）"), "hk-01");
+    await user.type(within(dialog).getByLabelText("允许的主机（逗号分隔，留空不限）"), "hk-01");
     await user.type(within(dialog).getByLabelText("允许的服务（逗号分隔，留空不限）"), "nginx");
     await user.click(within(dialog).getByRole("button", { name: "创建" }));
 
@@ -90,7 +90,7 @@ describe("作用域 API 令牌管理", () => {
   it("吊销现有令牌需确认并在完成后隐藏操作按钮", async () => {
     const client = tokensClient();
     const user = userEvent.setup();
-    await renderRoute("/identity/tokens", {
+    await renderRoute("/governance/identity/tokens", {
       accessSource: createTestFactSource({
         ops: {
           "identity.account.list": verdict(true),

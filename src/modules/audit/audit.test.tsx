@@ -85,7 +85,7 @@ const pretty = (json: string) => JSON.stringify(JSON.parse(json), null, 2);
 describe("审计页", () => {
   it("过滤条件交给服务端：列出请求，哈希链状态来自服务端校验", async () => {
     const auditSource = createTestAuditSource({ authz: sample(), chain: { records: 4, ok: false, badSeq: 4, head: "h4", message: "chain broken at seq 4" } });
-    await renderRoute("/audit?account=zhu&range=all", { auditSource });
+    await renderRoute("/governance/audit?account=zhu&range=all", { auditSource });
     const table = await screen.findByRole("table", { name: "授权审计" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).getByText("service.restart")).toBeTruthy();
@@ -97,7 +97,7 @@ describe("审计页", () => {
   it("没写范围时用配置项 audit.default_range", async () => {
     const auditSource = createTestAuditSource({ authz: sample() });
     const before = Math.floor(Date.now() / 1000);
-    await renderRoute("/audit", { auditSource, settingSource: createTestSettingSource({ values: { "audit.default_range": "7d" } }) });
+    await renderRoute("/governance/audit", { auditSource, settingSource: createTestSettingSource({ values: { "audit.default_range": "7d" } }) });
     await waitFor(() => expect(auditSource.queries.length).toBeGreaterThan(0));
     const q = auditSource.queries.at(-1)?.query;
     expect(q?.since).toBeGreaterThanOrEqual(before - 7 * 86400);
@@ -106,7 +106,7 @@ describe("审计页", () => {
 
   it("结果过滤变成服务端的 outcome：拒绝 → deny", async () => {
     const auditSource = createTestAuditSource({ authz: sample() });
-    await renderRoute("/audit?result=denied&range=all", { auditSource });
+    await renderRoute("/governance/audit?result=denied&range=all", { auditSource });
     const table = await screen.findByRole("table", { name: "授权审计" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(2));
     expect(within(table).getByText("identity.account.delete")).toBeTruthy();
@@ -115,7 +115,7 @@ describe("审计页", () => {
 
   it("加载更多：按游标读下一页，条件不变", async () => {
     const auditSource = createTestAuditSource({ authz: many(130) });
-    await renderRoute("/audit?range=all&op=cert.list", { auditSource });
+    await renderRoute("/governance/audit?range=all&op=cert.list", { auditSource });
     const table = await screen.findByRole("table", { name: "授权审计" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(101));
     await userEvent.click(screen.getByRole("button", { name: "加载更多" }));
@@ -129,7 +129,7 @@ describe("审计页", () => {
 
   it("文本过滤按回车提交一次，换条件从第一页重读", async () => {
     const auditSource = createTestAuditSource({ authz: sample() });
-    await renderRoute("/audit?range=all", { auditSource });
+    await renderRoute("/governance/audit?range=all", { auditSource });
     const table = await screen.findByRole("table", { name: "授权审计" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(4));
     await userEvent.type(screen.getByLabelText("操作"), "service.");
@@ -145,7 +145,7 @@ describe("审计页", () => {
 
   it("列按配置项 audit.columns 的选择和顺序显示，对象列是记录的 kind:name，无对象写破折号", async () => {
     const auditSource = createTestAuditSource({ authz: [decision({ requestId: "t1", op: "service.restart", target: "service:web" }), decision({ requestId: "t2", op: "system.health" })] });
-    await renderRoute("/audit?range=all", { auditSource, settingSource: createTestSettingSource({ values: { "audit.columns": ["result", "target", "op"] } }) });
+    await renderRoute("/governance/audit?range=all", { auditSource, settingSource: createTestSettingSource({ values: { "audit.columns": ["result", "target", "op"] } }) });
     const table = await screen.findByRole("table", { name: "授权审计" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["结果", "对象", "操作"]);
@@ -160,7 +160,7 @@ describe("审计页", () => {
       decision({ requestId: "c", op: "service.restart", target: "service:db", via: "cli" }),
     ];
     const auditSource = createTestAuditSource({ authz });
-    await renderRoute("/audit?range=all&target=service:web&entry=web", { auditSource });
+    await renderRoute("/governance/audit?range=all&target=service:web&entry=web", { auditSource });
     const table = await screen.findByRole("table", { name: "授权审计" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(auditSource.queries[0]?.query).toEqual({ limit: 100, target: "service:web", via: "web" });
@@ -173,7 +173,7 @@ describe("审计页", () => {
   it("执行审计带对象、入口和代办账号；详情显示它们", async () => {
     const rec = execRecord({ op: "plan.apply", target: "service:web", via: "web", delegate: "airctl-ctl", opId: "op-7" });
     const auditSource = createTestAuditSource({ exec: [rec] });
-    await renderRoute("/audit/exec/" + rec.seq + "?layer=exec&range=all", { auditSource });
+    await renderRoute("/governance/audit/exec/" + rec.seq + "?layer=exec&range=all", { auditSource });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText("service:web")).toBeTruthy();
     expect(within(panel).getByText("airctl-ctl")).toBeTruthy();
@@ -186,7 +186,7 @@ describe("审计页", () => {
     const rec = execRecord({ op: "service.register", account: "system:discovery", target: "service:shop", via: "cli", reasonCode: "auto-discover" });
     const other = execRecord({ seq: 2, op: "cert.renew", account: "system:nightly", target: "", via: "cli" });
     const auditSource = createTestAuditSource({ exec: [rec, other] });
-    await renderRoute("/audit/exec/" + rec.seq + "?layer=exec&range=all", { auditSource });
+    await renderRoute("/governance/audit/exec/" + rec.seq + "?layer=exec&range=all", { auditSource });
     const table = await screen.findByRole("table", { name: "执行审计" });
     expect(within(table).getByText("Docker 自动发现")).toBeTruthy();
     expect(within(table).getByText("系统任务")).toBeTruthy();
@@ -199,7 +199,7 @@ describe("审计页", () => {
     const body = JSON.stringify({ op: "identity.login", params: { account: "alice" } });
     const record = decision({ op: "identity.login", requestId: "login-1", account: "", body });
     const auditSource = createTestAuditSource({ authz: [record] });
-    await renderRoute("/audit/authz/" + record.seq + "?range=all", { auditSource });
+    await renderRoute("/governance/audit/authz/" + record.seq + "?range=all", { auditSource });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText("敏感字段不会写入审计，因此不能从此处查看。")).toBeTruthy();
     expect(within(panel).getByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(body))).toBeTruthy();
@@ -214,7 +214,7 @@ describe("审计页", () => {
     const intent = execRecord({ op: "plan.apply", requestId: "plan-1", phase: "intent", body: projection });
     const result = execRecord({ op: "plan.apply", requestId: "plan-1", phase: "result", body: status });
     const auditSource = createTestAuditSource({ exec: [intent, result] });
-    await renderRoute("/audit/exec/" + result.seq + "?layer=exec&range=all", { auditSource });
+    await renderRoute("/governance/audit/exec/" + result.seq + "?layer=exec&range=all", { auditSource });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(projection))).toBeTruthy();
     expect(within(panel).queryByText(status)).toBeNull();
@@ -224,7 +224,7 @@ describe("审计页", () => {
     const status = JSON.stringify({ state: "applied", plan_id: "p-2" });
     const result = execRecord({ op: "plan.apply", requestId: "plan-2", phase: "result", body: status });
     const auditSource = createTestAuditSource({ exec: [result] });
-    await renderRoute("/audit/exec/" + result.seq + "?layer=exec&range=all", { auditSource });
+    await renderRoute("/governance/audit/exec/" + result.seq + "?layer=exec&range=all", { auditSource });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText("敏感字段不会写入审计，因此不能从此处查看。")).toBeTruthy();
     expect(within(panel).queryByText(status)).toBeNull();
@@ -235,7 +235,7 @@ describe("审计页", () => {
     const intent = decision({ op: "identity.login", requestId: "login-2", body: projection });
     const result = decision({ op: "identity.login", requestId: "login-2", phase: "result", outcome: "ok", body: "" });
     const auditSource = createTestAuditSource({ authz: [intent, result] });
-    await renderRoute("/audit/authz/" + result.seq + "?range=all", { auditSource });
+    await renderRoute("/governance/audit/authz/" + result.seq + "?range=all", { auditSource });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(projection))).toBeTruthy();
   });
@@ -243,7 +243,7 @@ describe("审计页", () => {
   it("点一行进详情面板：配对的两段、执行审计链接、按现在的规则重新判定", async () => {
     const records = sample();
     const auditSource = createTestAuditSource({ authz: records });
-    await renderRoute("/audit?range=all", { auditSource });
+    await renderRoute("/governance/audit?range=all", { auditSource });
     await userEvent.click(await screen.findByText("service.restart"));
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText("意图")).toBeTruthy();
@@ -257,7 +257,7 @@ describe("审计页", () => {
     const records = many(130);
     const auditSource = createTestAuditSource({ authz: records });
     const target = records[3] as (typeof records)[number];
-    await renderRoute("/audit/authz/" + target.seq + "?range=all", { auditSource });
+    await renderRoute("/governance/audit/authz/" + target.seq + "?range=all", { auditSource });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText("cert.list")).toBeTruthy();
     expect(auditSource.queries).toHaveLength(2);
@@ -265,7 +265,7 @@ describe("审计页", () => {
 
   it("执行审计层：翻完也没有的条目给出说明", async () => {
     const auditSource = createTestAuditSource({ exec: [execRecord({ op: "plan.apply", opId: "op-9" })] });
-    await renderRoute("/audit/exec/99999?range=all", { auditSource });
+    await renderRoute("/governance/audit/exec/99999?range=all", { auditSource });
     expect(await screen.findByRole("table", { name: "执行审计" })).toBeTruthy();
     expect(await screen.findByText(/当前过滤条件下读到的记录里没有第 99999 条（已读到 1 条）/)).toBeTruthy();
   });

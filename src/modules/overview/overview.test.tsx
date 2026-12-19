@@ -1,58 +1,362 @@
-import { describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
+import { createTestNodesSource, sampleNode, SAMPLE_HUB } from "../nodes/testing";
 import { createTestCertSource, siteCert } from "../certificates/testing";
-import { createTestMonitorSource, finding } from "../monitoring/testing";
-import { createTestAuditSource, decision } from "../audit/testing";
-import { createTestGatewaySource, gatewayStatus, gatewaySite } from "../sites/testing";
-import { createTestOverviewSource } from "./testing";
-import { renderBackendText } from "../../i18n/backend-text";
 import { createTestServicesSource, service } from "../services/testing";
+import { createTestMonitorSource, finding } from "../monitoring/testing";
+import { createTestGatewaySource, gatewaySite, gatewayStatus } from "../sites/testing";
+import { createTestNotificationSource, notification } from "../notifications/testing";
+import { resetFavoriteHosts } from "../../primitive/host-favorites";
+import { resetOverviewHostView } from "./prefs";
+import { STORAGE_KEYS } from "../../primitive/storage";
+import type { AppClient } from "../../api";
+import type { NodeTelemetrySample } from "../../contract/contract";
 
 const now = () => Math.floor(Date.now() / 1000);
 
-describe("总览", () => {
-  it("每张卡读自己的数据源；没有权限的卡写原因", async () => {
-    await renderRoute("/overview", {
-      accessSource: createTestFactSource({ ops: { "system.health": verdict(true), "gateway.status": verdict(true), "cert.list": verdict(true), "service.monitor.findings": verdict(false, "read", "none", "admin-required"), "audit.authz.list": verdict(true), "service.list": verdict(true) } }),
-      servicesSource: createTestServicesSource({ services: [service({ name: "web" }), service({ name: "worker", phase: "failed" })] }),
-      overviewSource: createTestOverviewSource({ operations: 42, failed: 2, unfinished: 1, auditRecords: 42, auditChain: "broken at seq 9" }),
-      certSource: createTestCertSource([siteCert({ name: "api", notAfter: now() + 3 * 86400 }), siteCert({ name: "web", notAfter: now() + 90 * 86400 })]),
-      monitorSource: createTestMonitorSource({ findings: [finding({})] }),
-      auditSource: createTestAuditSource({ authz: [decision({ requestId: "r1", op: "service.restart", account: "zhu" })] }),
-      gatewaySource: createTestGatewaySource({ status: gatewayStatus({ generation: 5, sandbox: "landlock ABI 6", sites: 3 }), sites: [gatewaySite({})] }),
-    });
-    const health = await screen.findByRole("region", { name: "主机代理" });
-    expect(await within(health).findByText("执行审计哈希链异常：broken at seq 9")).toBeTruthy();
-    const certs = screen.getByRole("region", { name: "证书" });
-    expect(await within(certs).findByText(/最近到期：api/)).toBeTruthy();
-    const monitor = screen.getByRole("region", { name: "主机发现" });
-    expect(within(monitor).queryByText("未解决的警告")).toBeNull();
-    expect(monitor.textContent).toContain(renderBackendText("zh-CN", { key: "reason.admin-required" }));
-    const audit = screen.getByRole("region", { name: "最近的请求" });
-    expect(await within(audit).findByText("service.restart")).toBeTruthy();
-    const services = screen.getByRole("region", { name: "服务" });
-    expect(await within(services).findByText("worker")).toBeTruthy();
-    expect(within(services).getByText("需要处理")).toBeTruthy();
-    expect(screen.queryByText(/等后端/)).toBeNull();
-    const gateway = screen.getByRole("region", { name: "网关" });
-    expect(await within(gateway).findByText("#5")).toBeTruthy();
-    expect(within(gateway).getByText("运行中")).toBeTruthy();
-    expect(within(gateway).getByText("Landlock ABI 6 · 3 个站点")).toBeTruthy();
+const EMPTY_SERIES: readonly NodeTelemetrySample[] = [];
+
+function makeTelemetryClient(samples: readonly NodeTelemetrySample[]): AppClient {
+  const seriesById = new Map<string, readonly NodeTelemetrySample[]>(
+    samples.map((s) => [s.node_id, [s]]),
+  );
+  return {
+    async call(op: string) {
+      if (op === "node.telemetry.latest") return samples;
+      if (op === "node.telemetry.series") return EMPTY_SERIES;
+      if (op === "node.list") return { nodes: [] };
+      return {};
+    },
+    forNode() {
+      return this;
+    },
+    telemetry: {
+      seed() {},
+      latestAll: () => samples,
+      subscribeAll: () => () => {},
+      series: (id: string) => seriesById.get(id) ?? EMPTY_SERIES,
+      subscribeNode: () => () => {},
+    },
+  } as unknown as AppClient;
+}
+
+const fullAccess = () =>
+  createTestFactSource({
+    ops: {
+      "system.health": verdict(true),
+      "node.list": verdict(true),
+      "cert.list": verdict(true),
+      "gateway.status": verdict(true),
+      "gateway.site.list": verdict(true),
+      "service.list": verdict(true),
+      "service.monitor.findings": verdict(true),
+    },
   });
 
-  it("网关卡：退避中写下次重试；沙箱不可用写原因；没有配置网关时写明", async () => {
-    const backoff = gatewayStatus({ phase: "backoff", pid: 0, retryAt: now() + 20, restarts: 2 });
-    const { unmount } = await renderRoute("/overview", { gatewaySource: createTestGatewaySource({ status: backoff }) });
-    const gateway = await screen.findByRole("region", { name: "网关" });
-    expect(await within(gateway).findByText("等待重试")).toBeTruthy();
-    expect(within(gateway).getByText(/后自动重启|秒后自动重启/)).toBeTruthy();
-    unmount();
-    const none = await renderRoute("/overview", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ phase: "stopped", pid: 0, sandbox: "" }) }) });
-    expect(await within(await screen.findByRole("region", { name: "网关" })).findByText(/网关不会启动/)).toBeTruthy();
-    none.unmount();
-    await renderRoute("/overview", { gatewaySource: createTestGatewaySource({ status: null }) });
-    expect(await within(await screen.findByRole("region", { name: "网关" })).findByText(/没有配置网关/)).toBeTruthy();
+describe("首页（全局主机态势墙）", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetFavoriteHosts();
+    resetOverviewHostView();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    resetFavoriteHosts();
+    resetOverviewHostView();
+  });
+
+  it("渲染旗舰 Bento 首屏（2×3 KPI + 世界小地图联动筛选）、全部主机态势卡、高密度列表双视图与底部待处理事项", async () => {
+    const user = userEvent.setup();
+    const t = now();
+    const nodesSource = createTestNodesSource({
+      hub: { ...SAMPLE_HUB, nodeId: "hub-tokyo" },
+      nodes: [
+        sampleNode({
+          id: "hub-tokyo",
+          name: "Tokyo-Hub",
+          status: "online",
+          labels: { country: "JP", os: "Ubuntu 24.04", ip: "10.0.0.1" },
+          capabilities: ["docker", "systemd"],
+        }),
+        sampleNode({
+          id: "edge-sg",
+          name: "Singapore-Edge",
+          status: "online",
+          labels: { country: "SG", os: "Debian 12", ip: "10.0.0.2" },
+          capabilities: ["docker"],
+        }),
+        sampleNode({
+          id: "edge-de",
+          name: "Frankfurt-Edge",
+          status: "offline",
+          labels: { country: "DE", ip: "10.0.0.3" },
+        }),
+      ],
+    });
+
+    const samples: NodeTelemetrySample[] = [
+      {
+        node_id: "hub-tokyo",
+        ts: t,
+        cpu_percent: 32.5,
+        load1: 0.85,
+        load5: 0.7,
+        load15: 0.6,
+        mem_used_bytes: 4 * 1024 ** 3,
+        mem_total_bytes: 16 * 1024 ** 3,
+        swap_used_bytes: 0,
+        swap_total_bytes: 0,
+        disk_used_bytes: 40 * 1024 ** 3,
+        disk_total_bytes: 100 * 1024 ** 3,
+        net_rx_bps: 1024 * 512,
+        net_tx_bps: 1024 * 256,
+        net_rx_total_bytes: 12 * 1024 ** 3,
+        net_tx_total_bytes: 8 * 1024 ** 3,
+        uptime_sec: 86_400 * 14 + 3600 * 5,
+      },
+      {
+        node_id: "edge-sg",
+        ts: t,
+        cpu_percent: 88.2,
+        load1: 4.12,
+        load5: 3.9,
+        load15: 3.5,
+        mem_used_bytes: 6 * 1024 ** 3,
+        mem_total_bytes: 8 * 1024 ** 3,
+        swap_used_bytes: 0,
+        swap_total_bytes: 0,
+        disk_used_bytes: 30 * 1024 ** 3,
+        disk_total_bytes: 80 * 1024 ** 3,
+        net_rx_bps: 1024 * 1024 * 2,
+        net_tx_bps: 1024 * 1024,
+        net_rx_total_bytes: 5 * 1024 ** 3,
+        net_tx_total_bytes: 4 * 1024 ** 3,
+        uptime_sec: 86_400 * 3,
+      },
+    ];
+
+    await renderRoute("/overview", {
+      accessSource: fullAccess(),
+      client: makeTelemetryClient(samples),
+      nodesSource,
+      certSource: createTestCertSource([
+        siteCert({ name: "soon.example", notAfter: t + 5 * 86_400 }),
+        siteCert({ name: "ok.example", notAfter: t + 60 * 86_400 }),
+      ]),
+      servicesSource: createTestServicesSource({
+        services: [
+          service({ name: "api", phase: "running" }),
+          service({ name: "worker", phase: "failed" }),
+        ],
+      }),
+      gatewaySource: createTestGatewaySource({
+        status: gatewayStatus({ phase: "running", sites: 2 }),
+        sites: [gatewaySite({ name: "a" }), gatewaySite({ name: "b" })],
+      }),
+      monitorSource: createTestMonitorSource({
+        findings: [finding({ id: 1, subject: "worker", severity: "warning", detail: "退出码 1" })],
+      }),
+      notificationSource: createTestNotificationSource([notification(1, { read: false })]),
+    });
+
+    // 1. 顶部 5 枚通透玻璃摘要胶囊
+    const summary = await screen.findByRole("region", { name: "全局态势摘要" });
+    await waitFor(() => {
+      expect(summary.textContent).toContain("在线主机");
+      expect(summary.textContent).toContain("2");
+      expect(summary.textContent).toContain("/ 3");
+      expect(summary.textContent).toContain("1 异常");
+      expect(summary.textContent).toContain("1 张临期");
+      expect(summary.textContent).toContain("点亮 3 个地区");
+      expect(summary.textContent).toContain("实时下行");
+      expect(summary.textContent).toContain("实时上行");
+      expect(summary.textContent).toContain("累计 29.0 GiB");
+      expect(summary.textContent).toContain("全球主机拓扑");
+    });
+
+    // 2. 主机卡片墙：全部 3 台主机出现，展示真实遥测与控制面上下文
+    const wall = screen.getByRole("region", { name: "全部主机态势墙" });
+    expect(within(wall).getByText("Tokyo-Hub")).toBeInTheDocument();
+    expect(within(wall).getByText("Singapore-Edge")).toBeInTheDocument();
+    expect(within(wall).getByText("Frankfurt-Edge")).toBeInTheDocument();
+    expect(within(wall).getByText("1 / 2 服务")).toBeInTheDocument();
+    expect(within(wall).getByText("2 站点")).toBeInTheDocument();
+    expect(within(wall).getByText("14d 5h")).toBeInTheDocument();
+
+    // 3. 筛选芯片：高负载只保留 Singapore-Edge
+    await user.click(within(wall).getByRole("button", { name: /高负载/ }));
+    expect(within(wall).getByText("Singapore-Edge")).toBeInTheDocument();
+    expect(within(wall).queryByText("Tokyo-Hub")).not.toBeInTheDocument();
+
+    // 回到全部并切换为高密度列表视图，偏好写入 aircli.overview.host-view
+    await user.click(within(wall).getByRole("button", { name: /全部/ }));
+    await user.click(within(wall).getByRole("button", { name: "高密度列表视图" }));
+    expect(localStorage.getItem(STORAGE_KEYS.overviewHostView)).toBe("list");
+    expect(wall.querySelector("[data-host-list]")).toBeTruthy();
+
+    // 4. 收藏主机并按收藏筛选
+    const [firstFav] = within(wall).getAllByRole("button", { name: "收藏主机" });
+    expect(firstFav).toBeDefined();
+    if (firstFav) await user.click(firstFav);
+    const filterGroup = within(wall).getByRole("group", { name: "主机状态筛选" });
+    await user.click(within(filterGroup).getByRole("button", { name: /收藏/ }));
+    expect(wall.querySelectorAll("[data-host-row]").length).toBe(1);
+
+    // 5. 底部待处理事项带出现且可折叠
+    const attention = screen.getByRole("region", { name: "待处理事项" });
+    expect(within(attention).getByText("主机离线：Frankfurt-Edge")).toBeInTheDocument();
+    expect(within(attention).getByText("服务异常：worker")).toBeInTheDocument();
+    expect(within(attention).getByText("证书即将到期：soon.example")).toBeInTheDocument();
+    const toggle = within(attention).getByRole("button", { name: /待处理事项/ });
+    await user.click(toggle);
+    expect(within(attention).queryByText("主机离线：Frankfurt-Edge")).not.toBeInTheDocument();
+  });
+
+  it("世界小地图点击地区信标可联动筛选主机墙，且离线主机绝不显示陈旧伪遥测百分比", async () => {
+    const user = userEvent.setup();
+    const t = now();
+    const nodesSource = createTestNodesSource({
+      hub: { ...SAMPLE_HUB, nodeId: "hub-tokyo" },
+      nodes: [
+        sampleNode({
+          id: "hub-tokyo",
+          name: "Tokyo-Hub",
+          status: "online",
+          labels: { country: "JP", os: "Ubuntu 24.04" },
+        }),
+        sampleNode({
+          id: "edge-fukuoka",
+          name: "Fukuoka-Edge",
+          status: "offline",
+          labels: { region: "fukuoka", os: "Debian 12" },
+        }),
+        sampleNode({
+          id: "edge-sg",
+          name: "Singapore-Edge",
+          status: "online",
+          labels: { country: "SG", os: "Alpine 3.20" },
+        }),
+      ],
+    });
+
+    // 故意给离线主机也塞一条陈旧遥测样本，验证卡片绝不误显示 9.9%
+    const samples: NodeTelemetrySample[] = [
+      {
+        node_id: "hub-tokyo",
+        ts: t,
+        cpu_percent: 42.3,
+        load1: 1.51,
+        load5: 1.4,
+        load15: 1.3,
+        mem_used_bytes: 8 * 1024 ** 3,
+        mem_total_bytes: 16 * 1024 ** 3,
+        swap_used_bytes: 0,
+        swap_total_bytes: 0,
+        disk_used_bytes: 120 * 1024 ** 3,
+        disk_total_bytes: 250 * 1024 ** 3,
+        net_rx_bps: 1024 * 1024 * 2,
+        net_tx_bps: 1024 * 1024,
+        net_rx_total_bytes: 8 * 1024 ** 3,
+        net_tx_total_bytes: 4 * 1024 ** 3,
+        uptime_sec: 86_400 * 14,
+      },
+      {
+        node_id: "edge-fukuoka",
+        ts: t - 3600,
+        cpu_percent: 9.9,
+        load1: 0.36,
+        load5: 0.3,
+        load15: 0.2,
+        mem_used_bytes: 6 * 1024 ** 3,
+        mem_total_bytes: 16 * 1024 ** 3,
+        swap_used_bytes: 0,
+        swap_total_bytes: 0,
+        disk_used_bytes: 178 * 1024 ** 3,
+        disk_total_bytes: 250 * 1024 ** 3,
+        net_rx_bps: 1024 * 1024 * 4,
+        net_tx_bps: 1024 * 1024 * 2,
+        net_rx_total_bytes: 20 * 1024 ** 3,
+        net_tx_total_bytes: 6 * 1024 ** 3,
+        uptime_sec: 86_400 * 2,
+      },
+    ];
+
+    await renderRoute("/overview", {
+      accessSource: fullAccess(),
+      client: makeTelemetryClient(samples),
+      nodesSource,
+    });
+
+    const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
+    await waitFor(() => {
+      expect(within(wall).getByText("Fukuoka-Edge")).toBeInTheDocument();
+    });
+    // 离线主机不显示陈旧 9.9%
+    expect(wall.textContent).not.toContain("9.9%");
+    expect(wall.textContent).toContain("42.3%");
+
+    // 点击世界小地图上的新加坡信标，只保留新加坡主机并显示地区筛选芯片
+    const sgPin = await screen.findByRole("button", { name: /新加坡/ });
+    await user.click(sgPin);
+    await waitFor(() => {
+      expect(within(wall).getByText("Singapore-Edge")).toBeInTheDocument();
+      expect(within(wall).queryByText("Tokyo-Hub")).not.toBeInTheDocument();
+      expect(within(wall).getByRole("button", { name: "清除地区筛选" })).toBeInTheDocument();
+    });
+
+    // 一键清除地区筛选恢复全部主机
+    await user.click(within(wall).getByRole("button", { name: "清除地区筛选" }));
+    await waitFor(() => {
+      expect(within(wall).getByText("Tokyo-Hub")).toBeInTheDocument();
+    });
+  });
+
+  it("所有指标健康时底部不渲染待处理事项占位卡", async () => {
+    const t = now();
+    await renderRoute("/overview", {
+      accessSource: fullAccess(),
+      client: makeTelemetryClient([]),
+      nodesSource: createTestNodesSource({
+        nodes: [
+          sampleNode({ id: "n1", name: "alpha", status: "online" }),
+          sampleNode({ id: "n2", name: "beta", status: "online" }),
+        ],
+      }),
+      certSource: createTestCertSource([siteCert({ name: "ok.example", notAfter: t + 90 * 86_400 })]),
+      servicesSource: createTestServicesSource({ services: [service({ name: "api", phase: "running" })] }),
+      monitorSource: createTestMonitorSource({ findings: [] }),
+      notificationSource: createTestNotificationSource([]),
+    });
+
+    await screen.findByText("alpha");
+    expect(screen.queryByRole("region", { name: "待处理事项" })).not.toBeInTheDocument();
+  });
+
+  it("1 → N 平滑演进：单主机无 ?view=all 时自动直达单机工作区；携带 ?view=all 时停留在全局态势墙", async () => {
+    const singleNodeSource = createTestNodesSource({
+      nodes: [sampleNode({ id: "only-host", name: "Solo-Host", status: "online" })],
+    });
+
+    // 无 ?view=all -> 自动跳转到 /hosts/only-host（渲染单机详情）
+    const r1 = await renderRoute("/overview", {
+      accessSource: fullAccess(),
+      client: makeTelemetryClient([]),
+      nodesSource: singleNodeSource,
+    });
+    expect(await screen.findByRole("heading", { name: "Solo-Host" })).toBeInTheDocument();
+    r1.unmount();
+
+    // 携带 ?view=all -> 停留在全局态势墙并展示该主机卡片
+    await renderRoute("/overview?view=all", {
+      accessSource: fullAccess(),
+      client: makeTelemetryClient([]),
+      nodesSource: singleNodeSource,
+    });
+    const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
+    expect(await within(wall).findByText("Solo-Host")).toBeInTheDocument();
   });
 });

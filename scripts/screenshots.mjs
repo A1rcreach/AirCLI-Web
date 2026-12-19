@@ -560,7 +560,7 @@ for (const [theme, cmd, expect] of [["dark", "vim", "AirCreach 示例"], ["glass
     await context.route("**/api/contract", createContractFixture(stale));
     await context.route("**/api/events**", createEventsFixture());
     // 上次登录留下的设置缓存：应用没起来时，说明页按它的主题显示
-    await context.addInitScript((th) => localStorage.setItem("aircreach.settings", JSON.stringify({ catalog: { items: [] }, snapshot: { account: "zhu", values: { "ui.theme": th } } })), theme);
+    await context.addInitScript((th) => localStorage.setItem("aircli.settings.cache", JSON.stringify({ catalog: { items: [] }, snapshot: { account: "zhu", values: { "ui.theme": th } } })), theme);
     let ops = 0;
     await context.route("**/api/op/**", (route) => ((ops += 1), createControlFixtures({ theme })(route)));
     const page = await context.newPage();

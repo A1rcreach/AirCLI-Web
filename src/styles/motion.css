@@ -1,5 +1,5 @@
 /*
- * 动效原语：时长与缓动只来自 tokens.css 的 --motion-*，这里只定义关键帧与可复用的过渡工具类。
+ * 动效原语：时长、缓动与光源令牌均来自 tokens.css，这里只定义关键帧、过渡工具类与舞台动效管线。
  * 组件只用这些类（animate-view-in、stagger、animate-disclosure-in 等），不在业务代码里写关键帧或时长。
  * 减少动效时 tokens.css 把时长归零、theme.css 把动画时长强制为 0，这里的一切随之静止。
  */
@@ -28,13 +28,82 @@
 }
 /* 状态呼吸灯：光晕缓慢明暗 */
 @keyframes breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.9); }
 }
 /* 底部抽屉：从下方带弹性升起 */
 @keyframes sheet-up {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
+}
+/* 手机导航抽屉：自左侧滑入 */
+@keyframes nav-drawer-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
+}
+/* 背景光场缓慢漂移（仅合成层 transform / opacity） */
+@keyframes ambient-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.72; }
+  35% { transform: translate3d(2.4%, -1.6%, 0) scale(1.03); opacity: 0.95; }
+  70% { transform: translate3d(-1.8%, 1.4%, 0) scale(1.015); opacity: 0.8; }
+}
+/* 活跃状态指示点脉冲（仅合成层 transform / opacity） */
+@keyframes node-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.86); }
+}
+/* 共享元素落位淡出 */
+@keyframes shared-dest-settle {
+  0% { opacity: 0.9; }
+  45% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+/* 触点高光水波纹 */
+@keyframes light-ripple {
+  0% { transform: translate3d(var(--ripple-x, 0px), var(--ripple-y, 0px), 0) scale(0.2); opacity: 0.85; }
+  60% { opacity: 0.32; }
+  100% { transform: translate3d(var(--ripple-x, 0px), var(--ripple-y, 0px), 0) scale(12); opacity: 0; }
+}
+
+
+/* 主画布顶部丝绸极光呼吸光带（仅合成层 transform / opacity） */
+@keyframes aurora-ribbon-a {
+  0%, 100% { transform: translate3d(-2.5%, -2%, 0) scale(1) rotate(-1.2deg); opacity: 0.78; }
+  40% { transform: translate3d(3%, 1.5%, 0) scale(1.045) rotate(1.1deg); opacity: 1; }
+  75% { transform: translate3d(-1%, 2.5%, 0) scale(1.02) rotate(-0.4deg); opacity: 0.86; }
+}
+@keyframes aurora-ribbon-b {
+  0%, 100% { transform: translate3d(2%, 1%, 0) scale(1.02) rotate(0.8deg); opacity: 0.65; }
+  45% { transform: translate3d(-3%, -1.8%, 0) scale(1.055) rotate(-1.4deg); opacity: 0.94; }
+  80% { transform: translate3d(1.2%, -0.6%, 0) scale(1) rotate(0.4deg); opacity: 0.74; }
+}
+/* 极细活跃进度条流光扫过与末端星芒微光点（仅合成层 transform / opacity） */
+@keyframes meter-shimmer {
+  0% { transform: translate3d(-120%, 0, 0); opacity: 0; }
+  20% { opacity: 0.9; }
+  65% { opacity: 0.75; }
+  100% { transform: translate3d(260%, 0, 0); opacity: 0; }
+}
+@keyframes brand-mark-sheen {
+  0%, 58% { transform: translateX(-18px) skewX(-22deg); opacity: 0; }
+  70% { opacity: 0.92; }
+  88% { transform: translateX(96px) skewX(-22deg); opacity: 0; }
+  100% { transform: translateX(96px) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes brand-mark-star {
+  0%, 100% { transform: scale(0.92); opacity: 0.78; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes meter-tip-pulse {
+  0%, 100% { transform: translate(50%, -50%) scale(1); opacity: 0.95; }
+  50% { transform: translate(50%, -50%) scale(1.32); opacity: 0.68; }
+}
+/* 实时网络 RX/TX 微呼吸脉动（仅合成层 transform / opacity） */
+@keyframes telemetry-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(0.82); opacity: 0.45; }
 }
 
 /* 交错入场：直接子元素依次上浮淡入，步长 --motion-stagger-step，前 8 个之后不再加延迟 */
@@ -51,8 +120,307 @@
   & > :nth-child(n + 8) { animation-delay: calc(var(--motion-stagger-step) * 7); }
 }
 
-/* 手机导航抽屉：自左侧滑入 */
-@keyframes nav-drawer-in {
-  from { opacity: 0; transform: translateX(-12px); }
-  to { opacity: 1; transform: none; }
+@layer materials {
+  /* ==========================================================================
+   * 呼吸感与生命力界面（由 data-stage 舞台预设驱动，零具体主题特判）
+   * ========================================================================== */
+  [data-app-shell] {
+    position: relative;
+    isolation: isolate;
+  }
+  [data-app-shell]::before {
+    content: "";
+    position: absolute;
+    inset: -6%;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--app-backdrop);
+    background-repeat: no-repeat;
+    opacity: 0.85;
+    transform: translate3d(0, 0, 0) scale(1);
+    translate: 0 var(--stage-parallax-back, 0px);
+    animation: ambient-drift 22s var(--motion-ease-in-out) infinite;
+    will-change: transform, opacity;
+  }
+  /* 日光舞台画布已直接画在外框背景上：漂移层只做极淡叠加，保持通透度 */
+  [data-stage="daylight"] [data-app-shell]::before {
+    opacity: 0.35;
+  }
+  [data-stage="none"] [data-app-shell]::before {
+    display: none;
+  }
+
+  .animate-node-pulse,
+  .animate-breathe {
+    animation-timing-function: var(--motion-ease-in-out);
+    will-change: transform, opacity;
+  }
+
+
+  /* 主画布全屏方向性丝绸极光光场（仅 aurora 舞台显示，透过磨砂水晶玻璃折射出流动电影光影） */
+  .ac-stage-aurora {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+    display: none;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.88) 46%, rgb(0 0 0 / 0.42) 82%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.88) 46%, rgb(0 0 0 / 0.42) 82%, transparent 100%);
+  }
+  [data-stage="aurora"] .ac-stage-aurora {
+    display: block;
+  }
+  .ac-stage-aurora-a,
+  .ac-stage-aurora-b {
+    position: absolute;
+    inset: -14% -10%;
+    pointer-events: none;
+    background-repeat: no-repeat;
+    will-change: transform, opacity;
+  }
+  .ac-stage-aurora-a {
+    background-image: var(--stage-aurora-ribbon-a);
+    animation: aurora-ribbon-a 20s var(--motion-ease-in-out) infinite;
+  }
+  .ac-stage-aurora-b {
+    background-image: var(--stage-aurora-ribbon-b);
+    animation: aurora-ribbon-b 26s var(--motion-ease-in-out) infinite;
+  }
+  .ac-stage-aurora-svg {
+    position: absolute;
+    inset: -6% -4%;
+    width: 108%;
+    height: 112%;
+    opacity: var(--stage-aurora-svg-opacity, 0.45);
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: aurora-ribbon-b 24s var(--motion-ease-in-out) infinite;
+  }
+  .ac-brand-mark-sheen {
+    animation: brand-mark-sheen 7.2s var(--motion-ease-in-out) infinite;
+    will-change: transform, opacity;
+  }
+  .ac-brand-mark-star {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: brand-mark-star 3.2s var(--motion-ease-in-out) infinite;
+    will-change: transform, opacity;
+  }
+  .ac-ring-tip-breathe {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: meter-tip-pulse 2.6s var(--motion-ease-in-out) infinite;
+    will-change: transform, opacity;
+  }
+
+  .ac-meter-shimmer {
+    animation: meter-shimmer 3.2s var(--motion-ease-in-out) infinite;
+    will-change: transform, opacity;
+  }
+  .ac-meter-tip {
+    animation: meter-tip-pulse 2.4s var(--motion-ease-in-out) infinite;
+    will-change: transform, opacity;
+  }
+  .animate-telemetry-pulse {
+    animation: telemetry-pulse 2.2s var(--motion-ease-in-out) infinite;
+    will-change: transform, opacity;
+  }
+
+
+  /* 共享元素无缝变形 */
+  [data-shared-dest] {
+    opacity: 0;
+  }
+  [data-shared-dest][data-shared-motion="on"] {
+    animation: shared-dest-settle 520ms var(--motion-ease-out) both;
+  }
+
+  /* 视差景深层次 */
+  [data-page-head]::after {
+    content: "";
+    position: absolute;
+    inset: -16px 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--page-head-bg);
+    opacity: 0.45;
+    translate: 0 var(--stage-parallax-mid, 0px);
+  }
+  [data-head-glow] {
+    inset: -16px 0;
+    translate: 0 var(--stage-parallax-mid, 0px);
+  }
+  [data-stage-fore] {
+    translate: 0 var(--stage-parallax-fore, 0px);
+  }
+
+  /* 光影交互编排（光源令牌统一定义在 tokens.css） */
+  [data-light] {
+    --light-follow-color: var(--light-follow);
+    --light-ripple-color: var(--light-ripple-core);
+    --light-ripple-outer: var(--light-ripple-edge);
+  }
+  [data-light="primary"],
+  [data-light="danger"] {
+    --light-follow-color: var(--light-follow-on-solid);
+    --light-ripple-color: var(--light-ripple-on-solid);
+    --light-ripple-outer: transparent;
+  }
+
+  [data-light-layer] {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  button[data-light] > :not([data-light-layer]) {
+    position: relative;
+    z-index: 1;
+  }
+
+  [data-light-layer]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 220px;
+    height: 220px;
+    margin: -110px 0 0 -110px;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, var(--light-follow-color), transparent 100%);
+    opacity: 0;
+    transform: translate3d(var(--pointer-x, 50%), var(--pointer-y, 50%), 0);
+    transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
+    will-change: transform, opacity;
+  }
+  [data-light="card"] > [data-light-layer]::before {
+    content: none;
+  }
+  [data-light]:hover > [data-light-layer]::before,
+  [data-light]:focus-visible > [data-light-layer]::before {
+    opacity: 1;
+  }
+  [data-light]:is(:disabled, [aria-disabled="true"]) > [data-light-layer]::before {
+    opacity: 0;
+  }
+
+  .light-ripple {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    border-radius: 9999px;
+    pointer-events: none;
+    background: radial-gradient(closest-side, var(--light-ripple-color), var(--light-ripple-outer) 60%, transparent 100%);
+    transform: translate3d(var(--ripple-x, 0px), var(--ripple-y, 0px), 0) scale(0.2);
+    opacity: 0;
+    animation: light-ripple 640ms var(--motion-ease-out) both;
+    will-change: transform, opacity;
+  }
+  [data-light="card"] .light-ripple {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+  }
+
+  /* 减弱动态效果降级 */
+  @media (prefers-reduced-motion: reduce) {
+    [data-app-shell]::before,
+    .ac-stage-aurora-a,
+    .ac-stage-aurora-b,
+    .ac-stage-aurora-svg,
+    .ac-ring-tip-breathe,
+    .ac-brand-mark-sheen,
+    .ac-brand-mark-star,
+    .ac-meter-shimmer,
+    .ac-meter-tip,
+    .animate-telemetry-pulse,
+    .animate-node-pulse,
+    .animate-breathe {
+      animation: none !important;
+      will-change: auto;
+    }
+    [data-app-shell]::before {
+      transform: none;
+      opacity: 0.85;
+    }
+    [data-shared-dest][data-shared-motion="on"] {
+      animation: none !important;
+      opacity: 0;
+    }
+    [data-app-shell]::before,
+    [data-page-head]::after,
+    [data-head-glow],
+    [data-stage-fore] {
+      translate: none;
+    }
+    .light-ripple {
+      display: none;
+    }
+  }
+
+  :root[data-motion="reduce"] [data-app-shell]::before,
+  :root[data-motion="reduce"] .ac-stage-aurora-a,
+  :root[data-motion="reduce"] .ac-stage-aurora-b,
+  :root[data-motion="reduce"] .ac-stage-aurora-svg,
+  :root[data-motion="reduce"] .ac-ring-tip-breathe,
+  :root[data-motion="reduce"] .ac-brand-mark-sheen,
+  :root[data-motion="reduce"] .ac-brand-mark-star,
+  :root[data-motion="reduce"] .ac-meter-shimmer,
+  :root[data-motion="reduce"] .ac-meter-tip,
+  :root[data-motion="reduce"] .animate-telemetry-pulse,
+  :root[data-motion="reduce"] .animate-node-pulse,
+  :root[data-motion="reduce"] .animate-breathe {
+    animation: none !important;
+    will-change: auto;
+  }
+  :root[data-motion="reduce"] [data-app-shell]::before {
+    transform: none;
+    opacity: 0.85;
+  }
+  :root[data-motion="reduce"] [data-shared-dest] {
+    animation: none !important;
+    opacity: 0;
+  }
+  :root[data-motion="reduce"] [data-app-shell]::before,
+  :root[data-motion="reduce"] [data-page-head]::after,
+  :root[data-motion="reduce"] [data-head-glow],
+  :root[data-motion="reduce"] [data-stage-fore] {
+    translate: none;
+  }
+  :root[data-motion="reduce"] .light-ripple {
+    display: none;
+  }
+
+  /* 性能自适应降级（data-perf-degraded="true"）：暂停非必要背景呼吸与视差，零 !important */
+  :root[data-perf-degraded="true"] [data-app-shell]::before,
+  :root[data-perf-degraded="true"] .ac-stage-aurora-a,
+  :root[data-perf-degraded="true"] .ac-stage-aurora-b,
+  :root[data-perf-degraded="true"] .ac-stage-aurora-svg,
+  :root[data-perf-degraded="true"] .ac-ring-tip-breathe,
+  :root[data-perf-degraded="true"] .ac-brand-mark-sheen,
+  :root[data-perf-degraded="true"] .ac-brand-mark-star,
+  :root[data-perf-degraded="true"] .ac-meter-shimmer,
+  :root[data-perf-degraded="true"] .ac-meter-tip,
+  :root[data-perf-degraded="true"] .animate-telemetry-pulse,
+  :root[data-perf-degraded="true"] .animate-node-pulse,
+  :root[data-perf-degraded="true"] .animate-breathe {
+    animation: none;
+    will-change: auto;
+  }
+  :root[data-perf-degraded="true"] [data-app-shell]::before {
+    transform: none;
+    opacity: 0.85;
+  }
+  :root[data-perf-degraded="true"] [data-app-shell]::before,
+  :root[data-perf-degraded="true"] [data-page-head]::after,
+  :root[data-perf-degraded="true"] [data-head-glow],
+  :root[data-perf-degraded="true"] [data-stage-fore] {
+    translate: none;
+  }
 }

@@ -13,8 +13,16 @@ export interface TabLink {
   current: boolean;
 }
 
-/** 分段导航：带弹簧滑动胶囊的高质感分段轨道。 */
-export function TabLinks({ label, tabs }: { label: string; tabs: readonly TabLink[] }) {
+/** 分段导航：pill（高质感分段胶囊轨道）或 underline（页头底缘轻盈下划线分区标签）。 */
+export function TabLinks({
+  label,
+  tabs,
+  variant = "pill",
+}: {
+  label: string;
+  tabs: readonly TabLink[];
+  variant?: "pill" | "underline";
+}) {
   const rail = useRef<HTMLElement>(null);
   const layoutKey = useId();
   const current = tabs.find((tab) => tab.current)?.key;
@@ -29,6 +37,42 @@ export function TabLinks({ label, tabs }: { label: string; tabs: readonly TabLin
     }
   }, [current]);
 
+  if (variant === "underline") {
+    return (
+      <nav
+        ref={rail}
+        aria-label={label}
+        className="-ml-3 flex max-w-full items-center gap-1 overflow-x-auto"
+      >
+        {tabs.map((tab) => (
+          <AppLink
+            key={tab.key}
+            to={tab.to}
+            data-sound="switch"
+            params={tab.params}
+            search={tab.search}
+            exact
+            aria-current={tab.current ? "page" : undefined}
+            className={clsx(
+              "relative shrink-0 px-3 py-2 text-sm transition-colors duration-fast ease-out",
+              tab.current ? "font-medium text-fg" : "text-fg-tertiary hover:text-fg",
+            )}
+          >
+            <span className="relative z-1">{tab.label}</span>
+            {tab.current ? (
+              <m.span
+                layoutId={`tab-underline-${layoutKey}`}
+                transition={SPRING_SNAPPY}
+                aria-hidden
+                className="pointer-events-none absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-accent"
+              />
+            ) : null}
+          </AppLink>
+        ))}
+      </nav>
+    );
+  }
+
   return (
     <nav
       ref={rail}
@@ -39,6 +83,7 @@ export function TabLinks({ label, tabs }: { label: string; tabs: readonly TabLin
         <AppLink
           key={tab.key}
           to={tab.to}
+          data-sound="switch"
           params={tab.params}
           search={tab.search}
           exact

@@ -58,7 +58,7 @@ describe("单点登录（SSO）模块", () => {
   it("展示业务用户与活跃会话并支持标签页切换与创建业务用户", async () => {
     const client = ssoClient();
     const user = userEvent.setup();
-    await renderRoute("/sso", {
+    await renderRoute("/governance/sso", {
       accessSource: createTestFactSource({
         ops: {
           "sso.account.list": verdict(true),
@@ -112,7 +112,7 @@ describe("单点登录（SSO）模块", () => {
   it("删除业务用户需经二次确认并传递目标用户名", async () => {
     const client = ssoClient();
     const user = userEvent.setup();
-    await renderRoute("/sso", {
+    await renderRoute("/governance/sso", {
       accessSource: createTestFactSource({
         ops: {
           "sso.account.list": verdict(true),

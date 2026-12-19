@@ -22,7 +22,7 @@ const docker = (p: Parameters<typeof runtimeStatus>[1] = {}) => ({ systemd: runt
 describe("运行时页", () => {
   it("引擎配置：先预演（逐项改动 + 后端的重启警告），只能应用刚预演过的那一份，应用要输入对象名确认", async () => {
     const runtimesSource = createTestRuntimesSource({ runtimes: docker() });
-    await renderRoute("/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }), settingSource: typed() });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }), settingSource: typed() });
     const engine = await screen.findByRole("region", { name: zh("panel.docker.engine") });
     const apply = () => within(engine).getByRole("button", { name: /应用并重启 Docker/ });
     await waitFor(() => expect(apply().getAttribute("aria-disabled")).toBe("true"));
@@ -48,7 +48,7 @@ describe("运行时页", () => {
   it("开着 live-restore 时警告换成后端的另一句", async () => {
     const runtimesSource = createTestRuntimesSource({ runtimes: docker() });
     runtimesSource.engineNow = { ...runtimesSource.engineNow, config: { live_restore: true, log_driver: "json-file" } };
-    await renderRoute("/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const engine = await screen.findByRole("region", { name: zh("panel.docker.engine") });
     await userEvent.click(await within(engine).findByRole("switch", { name: param("debug") }));
     await userEvent.click(within(engine).getByRole("button", { name: /预演改动/ }));
@@ -62,19 +62,20 @@ describe("运行时页", () => {
     runtimesSource.engine = async () => {
       throw new Error("engine.show must not be read on Podman");
     };
-    await renderRoute("/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const notice = await screen.findByRole("region", { name: zh("runtimes.podman") });
     expect(notice.textContent).toContain(why);
     const engine = screen.getByRole("region", { name: zh("panel.docker.engine") });
     expect(within(engine).getByText(why)).toBeTruthy();
     expect(within(engine).queryByRole("button", { name: /预演改动/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /清理镜像/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /镜像 · 更多操作/ }));
+    expect(screen.getByRole("menuitem", { name: /清理镜像/ })).toBeTruthy();
   });
 
   it("非管理员：引擎配置、网络与卷的清单（含删除）、删镜像整个不出现", async () => {
     const deny = verdict(false, "write", "critical", "admin-required");
     const ops = { ...READS, ...WRITES, "runtime.ext.docker.engine.show": verdict(false, "read", "none", "admin-required"), "runtime.docker.inventory": verdict(false, "read", "none", "admin-required"), "runtime.ext.docker.volume.remove": deny, "runtime.ext.docker.network.remove": deny, "runtime.ext.docker.image.remove": deny, "runtime.ext.docker.engine.set": deny };
-    await renderRoute("/runtimes/docker", { runtimesSource: createTestRuntimesSource({ runtimes: docker() }), accessSource: createTestFactSource({ ops }) });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource: createTestRuntimesSource({ runtimes: docker() }), accessSource: createTestFactSource({ ops }) });
     expect(await screen.findByRole("button", { name: /新建卷/ })).toBeTruthy();
     expect(screen.queryByRole("region", { name: zh("panel.docker.engine") })).toBeNull();
     expect(screen.queryByRole("region", { name: zh("runtimes.inventory") })).toBeNull();
@@ -82,7 +83,7 @@ describe("运行时页", () => {
   });
 
   it("网络与卷的清单：每项带驱动、子网和正在用它的容器；引擎自带的网络不能删", async () => {
-    await renderRoute("/runtimes/docker", { runtimesSource: createTestRuntimesSource({ runtimes: docker(), inventory: dockerInventory() }), accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource: createTestRuntimesSource({ runtimes: docker(), inventory: dockerInventory() }), accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const inventory = await screen.findByRole("region", { name: zh("runtimes.inventory") });
     const networks = await within(inventory).findByRole("region", { name: zh("runtimes.inventory.networks") });
     const volumes = within(inventory).getByRole("region", { name: zh("runtimes.inventory.volumes") });
@@ -98,7 +99,7 @@ describe("运行时页", () => {
 
   it("删除网络：名字来自清单，不手输；还有容器连着的点名列出、确认置灰；没人用的确认后删掉并刷新清单", async () => {
     const runtimesSource = createTestRuntimesSource({ runtimes: docker(), inventory: dockerInventory() });
-    await renderRoute("/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const networks = await screen.findByRole("region", { name: zh("runtimes.inventory.networks") });
     await userEvent.click(await within(networks).findByRole("button", { name: "删除网络 shop_default" }));
     const busy = await screen.findByRole("dialog", { name: "删除网络 shop_default" });
@@ -119,7 +120,7 @@ describe("运行时页", () => {
 
   it("删除卷：挂着的卷（含已停止的容器）不让删；没人用的输入卷名确认，连数据一起删", async () => {
     const runtimesSource = createTestRuntimesSource({ runtimes: docker(), inventory: dockerInventory() });
-    await renderRoute("/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }), settingSource: typed() });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }), settingSource: typed() });
     const volumes = await screen.findByRole("region", { name: zh("runtimes.inventory.volumes") });
     await userEvent.click(await within(volumes).findByRole("button", { name: "删除卷 grafana-storage" }));
     const busy = await screen.findByRole("dialog", { name: "删除卷 grafana-storage" });
@@ -138,7 +139,7 @@ describe("运行时页", () => {
   it("Podman 不提供的删除：对应的按钮置灰并写后端给的原因", async () => {
     const why = "podman cannot remove networks here";
     const runtimesSource = createTestRuntimesSource({ runtimes: docker({ flavor: "podman", unsupported: { "network.remove": why } }), inventory: dockerInventory() });
-    await renderRoute("/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const button = await screen.findByRole("button", { name: "删除网络 scratch-net" });
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.textContent).toContain(why);
@@ -146,7 +147,7 @@ describe("运行时页", () => {
 
   it("卷的新建：参数按契约填，确认后写运行时扩展", async () => {
     const runtimesSource = createTestRuntimesSource({ runtimes: docker() });
-    await renderRoute("/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     await userEvent.click(await screen.findByRole("button", { name: /新建卷/ }));
     const dialog = await screen.findByRole("dialog", { name: "新建卷" });
     await userEvent.type(within(dialog).getAllByRole("textbox")[0] as HTMLElement, "pgdata");

@@ -1,57 +1,637 @@
-/* 材质工具类：玻璃、光晕、噪点、等高线、航迹线。参数见 dark-theme.md 第 2、3 节与 brand.md 第 3、6 节 */
+/*
+ * 光学材质、精密切角与品牌表面工具类。
+ * 选择器扁平、克制：状态与变体统一走 data-state / data-tone / data-surface。
+ * 性能边界：backdrop-filter 仅用于关键焦点层（顶栏、浮层、登录玻璃窗、英雄浮层），不用于长列表。
+ */
+
 @utility material-glass {
   background: var(--material-glass-bg);
-  -webkit-backdrop-filter: blur(var(--material-glass-blur)) saturate(var(--blur-saturate));
   backdrop-filter: blur(var(--material-glass-blur)) saturate(var(--blur-saturate));
+  -webkit-backdrop-filter: blur(var(--material-glass-blur)) saturate(var(--blur-saturate));
   border: 1px solid var(--material-glass-border);
-  box-shadow: var(--shadow-inset-highlight);
+  box-shadow: inset 0 1px 0 0 var(--color-border-highlight), var(--shadow-md);
 }
-@utility glow-hero {
-  background:
-    radial-gradient(60% 55% at 30% 0%, var(--material-glow-color), transparent 70%),
-    radial-gradient(40% 45% at 92% 8%, var(--material-glow-secondary), transparent 70%);
+
+@utility surface-stage {
+  background-color: var(--stage-bg);
+  background-image: var(--brand-aurora-field);
 }
-/* 外框背后的环境光：各主题经 --app-backdrop 定义（玻璃主题是品牌色极光） */
-@utility glow-ambient {
-  background: var(--app-backdrop);
+
+@utility surface-hero {
+  position: relative;
+  background: var(--surface-hero-bg);
+  border: 1px solid var(--brand-edge-glow);
+  box-shadow: inset 0 1px 0 0 var(--color-border-highlight), var(--shadow-md);
 }
-@utility noise {
+
+@utility surface-chamfer {
+  clip-path: polygon(
+    var(--chamfer-md) 0,
+    100% 0,
+    100% calc(100% - var(--chamfer-md)),
+    calc(100% - var(--chamfer-md)) 100%,
+    0 100%,
+    0 var(--chamfer-md)
+  );
+}
+
+@utility surface-chamfer-sm {
+  clip-path: polygon(
+    var(--chamfer-sm) 0,
+    100% 0,
+    100% calc(100% - var(--chamfer-sm)),
+    calc(100% - var(--chamfer-sm)) 100%,
+    0 100%,
+    0 var(--chamfer-sm)
+  );
+}
+
+@utility hairline-top {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline: 12%;
+    top: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, var(--brand-edge-glow) 50%, transparent 100%);
+  }
+}
+
+@utility material-glow {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -32% -16%;
+    pointer-events: none;
+    background:
+      radial-gradient(45% 40% at 24% 24%, var(--material-glow-color), transparent 70%),
+      radial-gradient(40% 35% at 80% 72%, var(--material-glow-secondary), transparent 70%);
+    z-index: 0;
+  }
+}
+
+@utility material-noise {
   position: relative;
   &::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-size: 160px 160px;
     opacity: var(--material-noise-opacity);
     mix-blend-mode: var(--material-noise-blend);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+    z-index: 0;
   }
 }
-@utility contour {
-  background-image: repeating-radial-gradient(circle at 85% 120%, transparent 0 calc(var(--brand-contour-gap) - 1px), rgb(127 127 127 / var(--brand-contour-opacity)) calc(var(--brand-contour-gap) - 1px) var(--brand-contour-gap));
+
+@utility material-contour {
+  background-image: repeating-radial-gradient(
+    ellipse 115% 75% at 105% -15%,
+    transparent 0,
+    transparent calc(var(--brand-contour-gap) - 1px),
+    color-mix(in oklab, var(--brand-contour-color) calc(var(--brand-contour-opacity) * 100%), transparent) var(--brand-contour-gap)
+  );
 }
-@utility trail-line {
-  height: var(--brand-trail-width);
-  background: var(--brand-trail);
-  border-radius: var(--radius-full);
-}
-@utility text-brand-gradient {
+
+@utility brand-text {
   background: var(--brand-gradient-text);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-/* 横向滑动条：窄屏把一排胶囊、事实或按钮收成一行，可横向滑动；右缘淡出提示还有内容，末尾留白让最后一项能滑出淡出区 */
-@utility scroll-strip {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
+@utility trail-line {
+  height: var(--brand-trail-width);
+  background: var(--brand-trail);
+  border-radius: var(--radius-full);
+}
+
+@utility scroll-fade {
+  background:
+    linear-gradient(var(--scroll-fade, var(--color-bg-stage)) 30%, transparent) top / 100% 24px local,
+    linear-gradient(transparent, var(--scroll-fade, var(--color-bg-stage)) 70%) bottom / 100% 24px local,
+    linear-gradient(rgb(0 0 0 / 0.22), transparent) top / 100% 10px scroll,
+    linear-gradient(transparent, rgb(0 0 0 / 0.22)) bottom / 100% 10px scroll;
+  background-repeat: no-repeat;
+}
+
+@utility no-scrollbar {
   scrollbar-width: none;
-  padding-right: 1.5rem;
-  mask-image: linear-gradient(90deg, black calc(100% - 1.5rem), transparent);
-  & > * { flex-shrink: 0; }
   &::-webkit-scrollbar { display: none; }
+}
+
+@layer components {
+  .ac-brand-orbit-a {
+    transform-origin: 32px 32px;
+    animation: ac-orbit-spin 2.4s linear infinite;
+  }
+  .ac-brand-orbit-b {
+    transform-origin: 32px 32px;
+    animation: ac-orbit-rev 3.6s linear infinite;
+  }
+  .ac-brand-star-breathe {
+    transform-origin: 32px 32px;
+    transform-box: view-box;
+    animation: ac-star-breathe 2s var(--motion-ease-in-out) infinite;
+  }
+  .ac-brand-spark {
+    transform-origin: center;
+    animation: ac-spark-spin 1.6s var(--motion-ease-in-out) infinite;
+  }
+  .ac-boot-ribbon {
+    transform-origin: 120px 68px;
+    animation: ac-boot-ribbon 2.8s var(--motion-ease-out) infinite;
+  }
+  .ac-boot-orbit {
+    animation: ac-boot-draw 2.8s var(--motion-ease-in-out) infinite;
+  }
+  .ac-boot-star {
+    transform-origin: 120px 64px;
+    transform-box: view-box;
+    animation: ac-boot-star 2.8s var(--motion-ease-out) infinite;
+  }
+
+  [data-brand-loader][data-state="reduced"] * {
+    animation: none !important;
+  }
+
+  .ac-topology-link {
+    stroke: var(--brand-edge-glow);
+    transition: stroke var(--motion-duration-fast) var(--motion-ease-out);
+  }
+  .ac-topology-link[data-tone="warning"] {
+    stroke: var(--color-warning);
+  }
+  .ac-topology-link[data-tone="danger"] {
+    stroke: var(--color-danger);
+  }
+  .ac-topology-link[data-tone="success"] {
+    stroke: var(--color-success);
+  }
+}
+
+@keyframes ac-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes ac-orbit-rev {
+  to { transform: rotate(-360deg); }
+}
+@keyframes ac-star-breathe {
+  0%, 100% { opacity: 0.62; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+@keyframes ac-spark-spin {
+  0% { transform: rotate(0deg) scale(0.84); opacity: 0.72; }
+  50% { transform: rotate(180deg) scale(1.08); opacity: 1; }
+  100% { transform: rotate(360deg) scale(0.84); opacity: 0.72; }
+}
+@keyframes ac-boot-ribbon {
+  0% { opacity: 0.15; transform: translateY(8px) scale(0.92); }
+  40% { opacity: 1; transform: none; }
+  80% { opacity: 0.55; transform: none; }
+  100% { opacity: 0.15; transform: translateY(8px) scale(0.92); }
+}
+@keyframes ac-boot-draw {
+  0% { stroke-dashoffset: 260; opacity: 0.2; }
+  45% { stroke-dashoffset: 0; opacity: 1; }
+  85% { stroke-dashoffset: 0; opacity: 0.35; }
+  100% { stroke-dashoffset: 260; opacity: 0.2; }
+}
+@keyframes ac-boot-star {
+  0%, 35% { opacity: 0.35; transform: scale(0.75); }
+  65% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 0.35; transform: scale(0.75); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-brand-orbit-a,
+  .ac-brand-orbit-b,
+  .ac-brand-star-breathe,
+  .ac-brand-spark,
+  .ac-boot-ribbon,
+  .ac-boot-orbit,
+  .ac-boot-star {
+    animation: none !important;
+  }
+}
+
+
+/* ==========================================================================
+ * 语义表面材质管线（@layer materials）
+ * 彻底消除散落主题特判：由主题引擎写入的 data-surface-mode / data-stage / data-material-tier
+ * 驱动全站语义表面角色（chrome / canvas / panel / elevated / overlay）。
+ * 位于 utilities 之后，无需 !important 即可覆盖壳层默认工具类，且零未分层硬覆盖。
+ * ========================================================================== */
+@layer materials {
+  /* Obsidian Aurora / Studio Porcelain 实面主题：画布极光氛围场与磨砂顶栏 */
+  [data-stage="aurora"] [data-surface="canvas"] {
+    background-color: var(--stage-bg);
+    background-image: var(--stage-backdrop);
+  }
+
+  [data-surface-mode="solid"] [data-surface="chrome"][data-part="topbar"] {
+    background: var(--topbar-bg);
+    border-bottom: 1px solid var(--topbar-border);
+    box-shadow: var(--topbar-shadow);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+  }
+
+  /* 暗色黑曜石水晶 & 浅色云瓷水晶：真正半透明磨砂玻璃，柔和折射底层流动丝绸极光 */
+  [data-stage="aurora"] [data-surface="panel"],
+  [data-stage="aurora"] [data-spotlight],
+  [data-stage="aurora"] .surface-hero {
+    backdrop-filter: blur(var(--surface-blur)) saturate(172%);
+    -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(172%);
+  }
+
+  /* 顶栏「外观」偏好弹层：4 套主题迷你可视化色板预览（纯 CSS 令牌驱动，零组件字面量色值） */
+  .ac-theme-swatch {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    height: 44px;
+    border: 1px solid var(--color-border-subtle);
+  }
+  .ac-theme-swatch[data-swatch="dark"] {
+    background:
+      radial-gradient(80% 70% at 18% 0%, rgb(59 40 255 / 0.44), transparent 72%),
+      radial-gradient(70% 60% at 86% 12%, rgb(106 76 255 / 0.36), transparent 70%),
+      radial-gradient(50% 45% at 72% 85%, rgb(159 216 255 / 0.22), transparent 68%),
+      #070918;
+  }
+  .ac-theme-swatch[data-swatch="dark"] .ac-swatch-card {
+    background: linear-gradient(180deg, rgb(159 216 255 / 0.09) 0%, rgb(13 17 38 / 0.95) 100%);
+    border: 1px solid rgb(159 216 255 / 0.18);
+    box-shadow: inset 0 1px 0 0 rgb(246 248 255 / 0.16);
+  }
+  .ac-theme-swatch[data-swatch="dark"] .ac-swatch-accent {
+    background: linear-gradient(90deg, #3b28ff 0%, #6a4cff 52%, #9fd8ff 100%);
+  }
+
+  /* 异常/警告卡片克制顶部 1px 发光棱线（零脏色晕染、告别生硬全边框） */
+  .ac-card-alert-hairline {
+    position: absolute;
+    inset-inline: 14%;
+    top: 0;
+    height: 1px;
+    pointer-events: none;
+    z-index: 2;
+    background: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--color-warning) 70%, transparent) 50%, transparent 100%);
+    opacity: 0.78;
+  }
+
+  /* KPI 磁贴顶部 1px 镜面发丝高光（纯粹光学材质，零彩色污渍晕染） */
+  .ac-kpi-specular {
+    position: absolute;
+    inset-inline: 16%;
+    top: 0;
+    height: 1px;
+    pointer-events: none;
+    z-index: 1;
+    background: linear-gradient(90deg, transparent 0%, var(--color-border-highlight) 50%, transparent 100%);
+    opacity: 0.75;
+  }
+  .ac-theme-swatch[data-swatch="dark"] .ac-swatch-line {
+    background: rgb(186 218 255 / 0.28);
+  }
+
+  .ac-theme-swatch[data-swatch="light"] {
+    background:
+      radial-gradient(78% 72% at 14% 0%, rgb(230 227 255 / 0.90), transparent 68%),
+      radial-gradient(70% 66% at 84% 6%, rgb(194 237 255 / 0.85), transparent 66%),
+      radial-gradient(50% 45% at 62% 85%, rgb(255 228 237 / 0.55), transparent 70%),
+      #f8f9fd;
+  }
+  .ac-theme-swatch[data-swatch="light"] .ac-swatch-card {
+    background: #ffffff;
+    border: 1px solid rgb(13 18 54 / 0.09);
+    box-shadow: inset 0 1px 0 0 #ffffff, 0 2px 8px -2px rgb(13 18 54 / 0.12);
+  }
+  .ac-theme-swatch[data-swatch="light"] .ac-swatch-accent {
+    background: linear-gradient(90deg, #3828ff 0%, #5076ff 60%, #c2edff 100%);
+  }
+  .ac-theme-swatch[data-swatch="light"] .ac-swatch-line {
+    background: rgb(13 18 54 / 0.22);
+  }
+
+  .ac-theme-swatch[data-swatch="glass"] {
+    background:
+      radial-gradient(75% 75% at 15% 10%, rgb(56 189 248 / 0.65), transparent 70%),
+      radial-gradient(70% 70% at 90% 85%, rgb(45 212 191 / 0.60), transparent 70%),
+      linear-gradient(145deg, #d9f0ff 0%, #c8f3ee 100%);
+  }
+  .ac-theme-swatch[data-swatch="glass"] .ac-swatch-card {
+    background: rgb(255 255 255 / 0.56);
+    border: 1px solid rgb(255 255 255 / 0.88);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.95);
+  }
+  .ac-theme-swatch[data-swatch="glass"] .ac-swatch-accent {
+    background: linear-gradient(90deg, #0284c7 0%, #14b8a6 100%);
+  }
+  .ac-theme-swatch[data-swatch="glass"] .ac-swatch-line {
+    background: rgb(15 23 42 / 0.22);
+  }
+
+  .ac-theme-swatch[data-swatch="system"] {
+    background: linear-gradient(112deg, #080b1d 0%, #0d1236 49.5%, #e6e3ff 50.5%, #f8f9fd 100%);
+  }
+  .ac-theme-swatch[data-swatch="system"] .ac-swatch-card {
+    background: linear-gradient(112deg, rgb(22 26 44 / 0.92) 0%, rgb(22 26 44 / 0.92) 49.5%, rgb(255 255 255 / 0.94) 50.5%, rgb(255 255 255 / 0.94) 100%);
+    border: 1px solid rgb(148 163 184 / 0.28);
+  }
+  .ac-theme-swatch[data-swatch="system"] .ac-swatch-accent {
+    background: linear-gradient(90deg, #6a4cff 0%, #38bdf8 100%);
+  }
+  .ac-theme-swatch[data-swatch="system"] .ac-swatch-line {
+    background: rgb(148 163 184 / 0.42);
+  }
+
+  /* 明亮日光光场舞台：铺在外框底色之上，供上层通透玻璃表面透出并模糊底层色斑 */
+  [data-stage="daylight"] [data-app-shell] {
+    background-color: var(--color-bg-page);
+    background-image: var(--app-backdrop);
+    background-attachment: fixed;
+  }
+
+  /* Frosted 材质管线：超薄通透外壳层（侧栏 / 顶栏 / 底部状态栏） */
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"] {
+    backdrop-filter: blur(36px) saturate(200%);
+    -webkit-backdrop-filter: blur(36px) saturate(200%);
+  }
+
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="sidebar"] {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.06) 28%, rgb(255 255 255 / 0) 60%),
+      rgb(255 255 255 / 0.36);
+    border-right: 1px solid rgb(255 255 255 / 0.70);
+    box-shadow:
+      inset -1px 0 0 0 rgb(255 255 255 / 0.45),
+      8px 0 28px -18px rgb(12 74 110 / 0.28);
+  }
+
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="topbar"] {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.42) 0%, rgb(255 255 255 / 0.08) 100%),
+      rgb(255 255 255 / 0.38);
+    border-bottom: 1px solid rgb(255 255 255 / 0.72);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.85),
+      0 8px 24px -18px rgb(12 74 110 / 0.30);
+  }
+
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="statusbar"] {
+    background: rgb(255 255 255 / 0.34);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border-top: 1px solid rgb(255 255 255 / 0.66);
+  }
+
+  /* 主舞台画布：保持通透，不叠加 backdrop-filter，避免成为子元素的 backdrop root 阻断卡片采样画布色光 */
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="canvas"] {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* 常规光学玻璃面板：卡片与聚光卡 */
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="panel"],
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-spotlight] {
+    backdrop-filter: blur(32px) saturate(200%);
+    -webkit-backdrop-filter: blur(32px) saturate(200%);
+  }
+
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-spotlight] {
+    background-image: var(--card-sheen);
+  }
+
+  /* 抬升光学表面：英雄焦点面与吸顶工具栏 */
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="elevated"],
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) .surface-hero {
+    backdrop-filter: blur(32px) saturate(200%);
+    -webkit-backdrop-filter: blur(32px) saturate(200%);
+    border-color: rgb(255 255 255 / 0.82);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.92),
+      inset 1px 0 0 0 rgb(255 255 255 / 0.55),
+      inset 0 -1px 0 0 rgb(255 255 255 / 0.35),
+      0 10px 28px -12px rgb(12 74 110 / 0.26),
+      0 28px 60px -30px rgb(2 132 199 / 0.30);
+  }
+
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) .sticky.top-0 {
+    background-color: rgb(255 255 255 / 0.46);
+    backdrop-filter: blur(30px) saturate(200%);
+    -webkit-backdrop-filter: blur(30px) saturate(200%);
+    border-bottom-color: rgb(255 255 255 / 0.70);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.80);
+  }
+
+  /* 厚光学玻璃浮层：弹层、下拉菜单、选择器、提示框与命令面板 */
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="overlay"],
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="dialog"],
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="menu"],
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="listbox"],
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="tooltip"] {
+    backdrop-filter: blur(40px) saturate(210%);
+    -webkit-backdrop-filter: blur(40px) saturate(210%);
+  }
+
+  /* Tier 0 材质降级：减弱透明或低性能降级时关闭所有表面模糊，退化为高可读实面 */
+  [data-material-tier="0"] [data-surface="chrome"],
+  [data-material-tier="0"] [data-surface="panel"],
+  [data-material-tier="0"] [data-surface="elevated"],
+  [data-material-tier="0"] [data-surface="overlay"],
+  [data-material-tier="0"] [data-spotlight],
+  [data-material-tier="0"] .surface-hero,
+  [data-material-tier="0"] .sticky.top-0,
+  [data-material-tier="0"] [role="dialog"],
+  [data-material-tier="0"] [role="menu"],
+  [data-material-tier="0"] [role="listbox"],
+  [data-material-tier="0"] [role="tooltip"] {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"],
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="panel"],
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="elevated"],
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="overlay"],
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-spotlight],
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) .surface-hero,
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) .sticky.top-0,
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="dialog"],
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="menu"],
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="listbox"],
+    :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="tooltip"] {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+
+  /* ─── 电影级胶片噪点与镜头暗角调色层（Film Grain + Vignette） ─── */
+  .ac-film-grade {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .ac-film-grain {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: var(--ac-grain-opacity, 0.03);
+    mix-blend-mode: var(--ac-grain-blend, overlay);
+  }
+
+  .ac-film-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse at 50% 46%,
+      transparent var(--ac-vignette-spread, 64%),
+      var(--ac-vignette-edge, rgb(2 4 14 / 0.36)) 100%
+    );
+  }
+
+  [data-material-tier="0"] .ac-film-grade {
+    display: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .ac-film-grade {
+      display: none;
+    }
+  }
+
+  /* ─── 原生 WebGL + GLSL 实时流体极光舞台层 ─── */
+  .ac-shader-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ac-shader-stage[data-shader-mode="worker"],
+  .ac-shader-stage[data-shader-mode="main"] {
+    opacity: 1;
+  }
+
+  .ac-shader-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  [data-material-tier="0"] .ac-shader-stage {
+    display: none;
+  }
+
+  /* ─── 精密可变字体数字滚转（MetricFlow） ─── */
+  .ac-metric-flow {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "zero" 1;
+    transition: font-variation-settings 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ─── 1px 光学渐变描边与分层海拔材质系统 ─── */
+  /* L1：轻氛围星图容腔（退居前景卡片之下） */
+  .ac-map-stage {
+    position: relative;
+    border-radius: var(--card-radius);
+    background: color-mix(in oklab, var(--card-bg) 52%, transparent);
+    box-shadow: var(--elevation-1);
+    backdrop-filter: blur(12px) saturate(130%);
+    -webkit-backdrop-filter: blur(12px) saturate(130%);
+  }
+
+  .ac-map-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--border-gradient-subtle);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* L2：齐整主机卡片（1px 光学渐变描边 + L2 多层海拔阴影 + 悬停抬升） */
+  .ac-host-card {
+    position: relative;
+    border-radius: var(--card-radius);
+    border: none;
+    background: var(--card-bg);
+    background-image: var(--card-sheen);
+    box-shadow: var(--elevation-2);
+    backdrop-filter: blur(var(--surface-blur)) saturate(120%);
+    -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(120%);
+    transition: transform var(--motion-duration-fast) var(--motion-ease-out),
+      border-color var(--motion-duration-fast) var(--motion-ease-out);
+  }
+
+  .ac-host-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--border-gradient-card);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
+  }
+
+  .ac-host-card:hover {
+    transform: translateY(-1px);
+  }
+
+  .ac-host-card:hover::before {
+    background: var(--border-gradient-card-hover);
+  }
+
+  /* L3：顶部全局状态条（最高海拔浮岛，清晰凌驾于星图与主机墙之上） */
+  .ac-elevated-strip {
+    position: relative;
+    border-radius: var(--card-radius);
+    background: var(--surface-hero-bg);
+    background-image: var(--card-sheen);
+    box-shadow: var(--elevation-3);
+    backdrop-filter: blur(16px) saturate(125%);
+    -webkit-backdrop-filter: blur(16px) saturate(125%);
+  }
+
+  .ac-elevated-strip::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--border-gradient-elevated);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  [data-material-tier="0"] .ac-map-stage,
+  [data-material-tier="0"] .ac-host-card,
+  [data-material-tier="0"] .ac-elevated-strip {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
 }

@@ -104,7 +104,7 @@ export function ShowcasePage() {
             </CardBody>
           </Card>
           <div className="grid grid-cols-3 gap-3">
-            {[["航迹青", "#3dd6e6", "--brand-contrail"], ["深青", "#0a7584", "--brand-contrail-deep"], ["暖桃", "#ffc9a8", "--brand-dawn"]].map(([name, hex, v]) => (
+            {[["极光靛蓝", "Aurora", "--brand-ribbon-start"], ["星云紫光", "Nebula", "--brand-ribbon-mid"], ["冷霜高光", "Frost", "--brand-highlight"]].map(([name, hex, v]) => (
               <div key={v} className="flex flex-col overflow-hidden rounded-lg border border-line-subtle bg-surface">
                 <div className="h-20" style={{ background: `var(${v})` }} />
                 <div className="p-2.5">

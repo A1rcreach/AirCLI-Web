@@ -9,7 +9,7 @@ import { HashText } from "../../components/composite/HashText";
 import { Sparkline } from "../../components/composite/Sparkline";
 import { Time } from "../../components/composite/Time";
 import { useNow } from "../../primitive/time";
-import { AppLink } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../routing";
 import { PhaseText } from "./labels";
 import { useBytes, useOriginLabel } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, bootEnabled, cpuPercent, dockerPort, dockerStarted, placementText } from "./model";
@@ -198,6 +198,7 @@ function DesiredVsActual() {
 /** 实时资源的迷你版：CPU 与内存两条趋势，点进资源页看全 */
 function LiveResources() {
   const { t, locale } = useI18n();
+  const hostId = useCurrentHostId();
   const { detail, stats } = useServiceDetail();
   const bytes = useBytes();
   const cpu = stats.samples.map((s, i) => cpuPercent(stats.samples[i - 1], s));
@@ -210,7 +211,7 @@ function LiveResources() {
       title={t("services.overview.live")}
       className="wide:col-span-2"
       action={
-        <AppLink to="/services/$name/metrics" params={{ name: detail.info.name }} className="inline-flex items-center gap-1 text-xs text-accent-fg hover:text-accent-fg-hover">
+        <AppLink to="/hosts/$hostId/services/$name/metrics" params={{ hostId, name: detail.info.name }} className="inline-flex items-center gap-1 text-xs text-accent-fg hover:text-accent-fg-hover">
           {t("services.tab.metrics")}
           <ArrowRight aria-hidden className="size-3" />
         </AppLink>

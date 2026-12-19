@@ -1,5 +1,5 @@
 import { useAvailability } from "../../access";
-import { useHostQuery, type DomainQueryResult } from "../../api";
+import { useHostQuery, type DomainQueryResult, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import type { MonitorCatalog } from "./series";
 
@@ -11,6 +11,6 @@ export function useMonitorCatalog(): { catalog: MonitorCatalog | null; allowed: 
   const a = useAvailability("service.monitor.catalog");
   const source = useSources().monitor;
   const allowed = a.state === "available";
-  const resource = useHostQuery(["monitoring", "catalog", allowed], (signal) => (allowed ? source.catalog(signal) : Promise.resolve(null)));
+  const resource = useHostQuery((n) => queryKeys.host.monitoring.catalogIfAllowed(n, allowed), (signal) => (allowed ? source.catalog(signal) : Promise.resolve(null)));
   return { catalog: resource.data ?? null, allowed, resource };
 }

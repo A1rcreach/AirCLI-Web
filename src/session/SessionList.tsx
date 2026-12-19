@@ -5,8 +5,7 @@ import { ActionButton } from "../components/composite/ActionButton";
 import { EntryLabel } from "../components/composite/EntryLabel";
 import { ResourceView } from "../components/composite/ResourceView";
 import { Time } from "../components/composite/Time";
-import { useRunAction } from "../components/composite/run-action";
-import { useDomainQuery } from "../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../api";
 import { useNow } from "../primitive/time";
 import { useSession } from "./session-context";
 
@@ -19,13 +18,23 @@ export function SessionList({ account, label }: { account?: string; label: strin
   const { t } = useI18n();
   const source = useSession();
   const now = useNow();
-  const run = useRunAction();
-  const sessions = useDomainQuery(["session", "list", account ?? "self"], (signal) => source.sessions(account, signal));
+  const sessionKey = queryKeys.hub.session.list(account ?? "self");
+  const revokeAllSessions = useActionMutation({
+    mutationFn: () => source.revokeAll(account ?? ""),
+    success: () => t("session.revokedAll", { account: account ?? "" }),
+    invalidate: [sessionKey],
+  });
+  const revokeSession = useActionMutation({
+    mutationFn: (id: string) => source.revoke(id),
+    success: () => t("session.revoked"),
+    invalidate: [sessionKey],
+  });
+  const sessions = useDomainQuery(sessionKey, (signal) => source.sessions(account, signal));
   const time = (ts: number) => <Time ts={ts} now={now} className="font-mono" />;
   const revokeAll =
     account && sessions.data && sessions.data.length > 0 ? (
       <div className="flex justify-end">
-        <ActionButton op="identity.session.revoke_all" resource={account} variant="danger" icon={<LogOut aria-hidden className="size-3.5" />} onRun={() => void run(() => source.revokeAll(account), t("session.revokedAll", { account })).then((ok) => ok && sessions.reload())}>
+        <ActionButton op="identity.session.revoke_all" resource={account} variant="danger" icon={<LogOut aria-hidden className="size-3.5" />} onRun={() => void revokeAllSessions.run()}>
           {t("session.revokeAll")}
         </ActionButton>
       </div>
@@ -65,7 +74,7 @@ export function SessionList({ account, label }: { account?: string; label: strin
                   op="identity.session.revoke"
                   icon={<LogOut aria-hidden className="size-3.5" />}
                   question={s.current ? t("session.revokeCurrentQuestion") : account ? t("session.revokeQuestion", { account }) : t("session.revokeOwnQuestion")}
-                  onRun={() => void run(() => source.revoke(s.id), t("session.revoked")).then((ok) => ok && sessions.reload())}
+                  onRun={() => void revokeSession.run(s.id)}
                 >
                   {t("session.revoke")}
                 </ActionButton>

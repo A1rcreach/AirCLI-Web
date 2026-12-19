@@ -13,7 +13,7 @@ export function Inspector() {
       label={t("shell.inspector.title")}
       className="h-full min-h-0 flex-1"
       actions={
-        <button type="button" aria-label={t("dialog.close")} onClick={() => (inspectorMeta ? inspectorMeta.onClose() : setInspectorOpen(false))} className="-mr-1.5 grid size-9 place-items-center rounded-md text-fg-tertiary hover:bg-hover hover:text-fg narrow:mr-0 narrow:size-7 narrow:rounded-sm">
+        <button type="button" aria-label={t("dialog.close")} data-sound="close" onClick={() => (inspectorMeta ? inspectorMeta.onClose() : setInspectorOpen(false))} className="-mr-1.5 grid size-9 place-items-center rounded-md text-fg-tertiary hover:bg-hover hover:text-fg narrow:mr-0 narrow:size-7 narrow:rounded-sm">
           <X aria-hidden className="size-4" />
         </button>
       }

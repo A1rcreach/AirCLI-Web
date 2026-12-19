@@ -5,15 +5,14 @@ import { describeCause, useAvailability } from "../../access";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Skeleton } from "../../components/base/Skeleton";
-import { useToast } from "../../components/base/toast-context";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { extensionOf, type ExtArgs, type ExtParam } from "../services/ext";
-import { ExtFields } from "../services/ExtForm";
-import { useExtForm } from "../services/ext-form";
+import { extensionOf, type ExtArgs, type ExtParam } from "../services/public";
+import { ExtFields } from "../services/public";
+import { useExtForm } from "../services/public";
 import { unsupportedReason } from "./model";
 import type { EnginePreview, EngineShow, RuntimeStatus } from "./source";
 import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
@@ -64,19 +63,18 @@ export function EngineConfig({ status }: { status: RuntimeStatus }) {
 /** 读现在的配置（engine.show）再画表单；引擎不提供时（Podman）上面直接写原因，不读 */
 function EngineLoader({ status }: { status: RuntimeStatus }) {
   const { runtimes: source } = useSources();
-  const engine = useHostQuery(["runtimes", "engine"], (signal) => source.engine(signal));
+  const engine = useHostQuery((n) => queryKeys.host.runtimes.engine(n), (signal) => source.engine(signal));
   return (
     <ResourceView resource={engine} skeleton={<Skeleton className="m-5 h-48" />}>
-      {(e) => <EngineForm key={JSON.stringify(e.config)} engine={e} status={status} onApplied={engine.reload} />}
+      {(e) => <EngineForm key={JSON.stringify(e.config)} engine={e} status={status} />}
     </ResourceView>
   );
 }
 
-function EngineForm({ engine, status, onApplied }: { engine: EngineShow; status: RuntimeStatus; onApplied: () => void }) {
+function EngineForm({ engine, status }: { engine: EngineShow; status: RuntimeStatus }) {
   const i18n = useI18n();
   const { t, tOr } = i18n;
   const { runtimes: source } = useSources();
-  const toast = useToast();
   const form = useExtForm(PARAMS, { ...engine.config });
   const [preview, setPreview] = useState<{ args: string; result: EnginePreview } | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -98,17 +96,18 @@ function EngineForm({ engine, status, onApplied }: { engine: EngineShow; status:
       setBusy(false);
     }
   };
+  const applyEngine = useActionMutation({
+    mutationFn: () => source.ext("runtime.ext.docker.engine.set", form.args),
+    success: () => t("runtimes.engine.applied"),
+    errorToast: false,
+    invalidate: [queryMatchers.hostRuntimes],
+    onSuccess: () => setPreview(null),
+    onError: (err) => setError(err.cause),
+  });
   const apply = async () => {
     setError(null);
-    try {
-      await source.ext("runtime.ext.docker.engine.set", form.args);
-    } catch (err) {
-      setError(err);
-      return;
-    }
-    toast({ title: t("runtimes.engine.applied"), tone: "success" });
-    setPreview(null);
-    onApplied();
+    applyEngine.reset();
+    await applyEngine.run();
   };
   const applyBlocked = blockedSet ?? (!current ? t("runtimes.engine.previewFirst") : current.changes.length === 0 ? t("runtimes.engine.noChange") : undefined);
   return (

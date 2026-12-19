@@ -2,7 +2,9 @@ import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { Lock, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
+import { getThemeManifest, isThemeName, THEMES } from "../theme/theme";
 
+import { OrbitalLoader } from "../brand";
 import { AppLink } from "../routing";
 import { ScrollRegion } from "../layout/ScrollRegion";
 import { Tooltip } from "../components/base/Tooltip";
@@ -10,11 +12,13 @@ import { Badge } from "../components/base/Badge";
 import { HoldToConfirmButton } from "../components/base/HoldToConfirmButton";
 import { useToast } from "../components/base/toast-context";
 import type { SettingDesc, SettingScope, SettingValue } from "./catalog";
-import { AccessFieldset, useFieldsetReason } from "../access";
+import { AccessFieldset } from "../access/ui";
+import { useFieldsetReason } from "../access/ui";
 import { controlFor, type SettingFormat, type SettingHint } from "./hints";
 import { PatternListControl } from "./PatternListControl";
 import { SequenceListControl } from "./SequenceListControl";
 import { OrderedListControl } from "./OrderedListControl";
+import { SoundscapePreference } from "./SoundscapePreference";
 import type { Resolved } from "./resolve";
 import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore } from "./settings-context";
 
@@ -34,7 +38,7 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
   const { t, locale } = useI18n();
   const state = useSettingsState();
   const catalog = state.catalog;
-  if (!catalog) return <p className="p-8 text-sm text-fg-tertiary">{t("settings.loading")}</p>;
+  if (!catalog) return <div className="flex min-h-56 items-center justify-center p-8"><OrbitalLoader size={44} label={t("settings.loading")} /></div>;
   const groups: [SettingScope, string[]][] = (["account", "system"] as const).map((s) => [s, [...new Set(catalog.items.filter((d) => d.scope === s).sort((a, b) => a.order - b.order).map((d) => d.category))]]);
   const items = catalog.items.filter((d) => d.scope === scope && d.category === category).sort((a, b) => a.order - b.order);
   const publicItems = scope === "account" ? catalog.items.filter((d) => d.scope === "system" && d.public && d.category === category) : [];
@@ -45,7 +49,7 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
   return (
     <div className="flex min-h-0 flex-1 flex-col compact:flex-row">
       {/* 窄屏：类别导航收成顶部一条可横滑的分段栏；宽屏：左侧分组列表 */}
-      <nav aria-label={t("module.settings")} className="flex shrink-0 flex-col border-b border-line-subtle compact:w-56 compact:border-b-0 compact:border-r">
+      <nav aria-label={t("module.settings")} className="flex shrink-0 flex-col border-b border-line-subtle bg-surface/35 compact:w-56 compact:border-b-0 compact:border-r">
         <ScrollRegion axis="both" className="flex gap-5 px-4 py-2.5 compact:block compact:p-3" restorationId="settings.categories">
           {groups.map(([s, cats]) => (
             <div key={s} className="flex shrink-0 items-center gap-2 compact:mb-5 compact:block">
@@ -73,6 +77,7 @@ export function SettingsPanel({ category, scope, pages = [] }: { category: strin
           ) : (
             <SettingList items={items} offline={offline} />
           )}
+          {scope === "account" && category === "interaction" && !page ? <SoundscapePreference /> : null}
           {publicItems.length > 0 ? (
             <section className="mt-8">
               <p className="type-label mb-2 text-fg-secondary">{t("settings.publicNote")}</p>
@@ -93,7 +98,7 @@ function CategoryLink({ id, scope, active, label }: { id: string; scope: Setting
   return (
     <li>
       <AppLink
-        to="/settings/$category"
+        to="/governance/settings/$category"
         params={{ category: id }}
         search={scope === "system" ? { scope: "system" } : undefined}
         exact
@@ -112,7 +117,7 @@ function CategoryLink({ id, scope, active, label }: { id: string; scope: Setting
 
 function SettingList({ items, offline }: { items: readonly SettingDesc[]; offline: boolean }) {
   return (
-    <div className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface shadow-highlight">
+    <div className="hairline-top flex flex-col divide-y divide-line-subtle overflow-hidden rounded-xl border border-line-subtle bg-surface/90 shadow-highlight">
       {items.map((d) => (
         <SettingRow key={d.key} desc={d} offline={offline} />
       ))}
@@ -175,17 +180,22 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
                 </span>
               </Tooltip>
             ) : null}
-            {desc.security ? <Badge tone="warning">{locale === "zh-CN" ? "安全相关" : "Security"}</Badge> : null}
+            {desc.security ? <Badge tone="warning">{t("settings.security")}</Badge> : null}
           </div>
           {text.help ? <p className="mt-0.5 text-xs text-fg-tertiary">{text.help}</p> : null}
           <p className="mt-1 font-mono text-2xs text-fg-disabled">
             {desc.key} · {t(`settings.origin.${resolved.origin}`)} · {t("settings.default", { value: fmt(desc.default) })}
           </p>
         </div>
-        <div className="shrink-0">
-          <Control desc={desc} hint={hint} control={controlFor(desc, hint)} value={shown} resolved={resolved} disabled={disabled} reason={reason} labelId={`${id}-label`} onChange={onChange} format={fmt} />
-        </div>
+        {desc.key === "ui.theme" ? null : (
+          <div className="shrink-0">
+            <Control desc={desc} hint={hint} control={controlFor(desc, hint)} value={shown} resolved={resolved} disabled={disabled} reason={reason} labelId={`${id}-label`} onChange={onChange} format={fmt} />
+          </div>
+        )}
       </div>
+      {desc.key === "ui.theme" ? (
+        <ThemeSwatchPicker desc={desc} value={String(shown)} disabled={disabled} reason={reason} labelId={`${id}-label`} onChange={onChange} />
+      ) : null}
       {resolved.floor !== undefined && !resolved.raisedFrom ? <p className="text-xs text-fg-tertiary">{t("settings.floor", { value: fmt(resolved.floor) })}</p> : null}
       {resolved.raisedFrom !== undefined ? <p className="text-xs text-state-warning">{t("settings.raised", { from: fmt(resolved.raisedFrom), value: fmt(resolved.value) })}</p> : null}
       <div className="flex items-center gap-2 empty:hidden">
@@ -206,6 +216,120 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
           </button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+const THEME_ORDER: readonly string[] = ["system", ...THEMES];
+
+function ThemeSwatchPicker({
+  desc,
+  value,
+  disabled,
+  reason,
+  labelId,
+  onChange,
+}: {
+  desc: SettingDesc;
+  value: string;
+  disabled: boolean;
+  reason?: string;
+  labelId: string;
+  onChange: (value: SettingValue) => void;
+}) {
+  const { t, locale } = useI18n();
+  const rawValues = desc.values ?? [];
+  const values = [
+    ...THEME_ORDER.filter((v) => rawValues.includes(v)),
+    ...rawValues.filter((v) => !THEME_ORDER.includes(v)),
+  ];
+  const label = (v: string) => {
+    const fromCatalog = desc.text[locale].values?.[v];
+    if (fromCatalog) return fromCatalog;
+    if ((THEMES as readonly string[]).includes(v)) return t(`shell.theme.${v}` as Parameters<typeof t>[0]);
+    return v;
+  };
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={labelId}
+      aria-disabled={disabled || undefined}
+      aria-description={reason}
+      className="grid grid-cols-2 gap-2.5 pt-1 narrow:grid-cols-3 wide:grid-cols-6"
+    >
+      {values.map((v) => {
+        const selected = value === v;
+        const previewTheme = v === "system" ? undefined : v;
+        const previewManifest = isThemeName(v) ? getThemeManifest(v) : undefined;
+        const isFrosted = previewManifest?.surfaceMode === "frosted" || previewManifest?.surfaceMode === "refractive";
+        return (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-disabled={disabled || undefined}
+            data-state={selected ? "active" : "idle"}
+            onClick={() => !disabled && onChange(v)}
+            className={clsx(
+              "group flex flex-col gap-2 rounded-lg border p-2 text-left transition-[border-color,box-shadow,transform] duration-fast",
+              selected
+                ? "border-accent bg-accent-soft/25 shadow-[0_0_16px_-4px_var(--color-accent-glow)]"
+                : "border-line-subtle bg-inset/60 hover:border-line hover:-translate-y-0.5",
+              disabled && "cursor-not-allowed opacity-50",
+            )}
+          >
+            <div
+              data-theme={previewTheme}
+              data-color-scheme={previewManifest?.colorScheme}
+              aria-hidden
+              className="relative h-12 w-full overflow-hidden rounded-md border border-line-subtle"
+              style={{
+                backgroundColor: "var(--color-bg-page)",
+                backgroundImage: "var(--brand-aurora-field)",
+              }}
+            >
+              {isFrosted ? (
+                <>
+                  <span
+                    className="absolute -left-1 -top-1 size-7 rounded-full blur-[6px]"
+                    style={{ background: "rgb(56 189 248 / 0.90)" }}
+                  />
+                  <span
+                    className="absolute -bottom-1 right-1 size-7 rounded-full blur-[6px]"
+                    style={{ background: "rgb(45 212 191 / 0.80)" }}
+                  />
+                  <span
+                    className="absolute inset-x-1.5 bottom-1.5 top-2 rounded-sm border"
+                    style={{
+                      background: "rgb(255 255 255 / 0.48)",
+                      backdropFilter: "blur(8px) saturate(200%)",
+                      WebkitBackdropFilter: "blur(8px) saturate(200%)",
+                      borderColor: "rgb(255 255 255 / 0.82)",
+                      boxShadow: "inset 0 1px 0 0 rgb(255 255 255 / 0.92), 0 4px 10px -4px rgb(12 74 110 / 0.25)",
+                    }}
+                  />
+                </>
+              ) : null}
+              <span
+                className="absolute inset-x-2 top-2 h-1.5 rounded-full"
+                style={{ background: "linear-gradient(90deg, var(--brand-ribbon-start), var(--brand-ribbon-mid), var(--brand-ribbon-end))" }}
+              />
+              <span
+                className="absolute bottom-2 left-2 h-2.5 w-8 rounded-xs border"
+                style={{ backgroundColor: "var(--color-bg-surface)", borderColor: "var(--brand-edge-glow)" }}
+              />
+              <svg className="absolute bottom-2 right-2 size-3" viewBox="0 0 16 16" fill="none">
+                <path d="M8 1 L9.7 6.3 L15 8 L9.7 9.7 L8 15 L6.3 9.7 L1 8 L6.3 6.3 Z" fill="var(--brand-highlight)" />
+              </svg>
+            </div>
+            <div className="flex items-center justify-between gap-1 px-0.5">
+              <span className={clsx("truncate text-xs", selected ? "font-medium text-fg" : "text-fg-secondary")}>{label(v)}</span>
+              {selected ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" /> : null}
+            </div>
+          </button>
+        );
+      })}
     </div>
   );
 }

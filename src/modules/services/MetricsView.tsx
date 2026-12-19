@@ -8,16 +8,16 @@ import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Sparkline } from "../../components/composite/Sparkline";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";
 import { useServiceDetail } from "./service-detail-context";
-import { useMonitorCatalog } from "../monitoring/use-monitor-catalog";
-import { useMeasure, useMetricLabel } from "../monitoring/labels";
-import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../monitoring/series";
+import { useMonitorCatalog } from "../monitoring/public";
+import { useMeasure, useMetricLabel } from "../monitoring/public";
+import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../monitoring/public";
 
 const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
 
@@ -140,7 +140,7 @@ function FiringAlerts({ name }: { name: string }) {
   const { monitor: source } = useSources();
   const metricLabel = useMetricLabel();
   const now = useNow();
-  const alerts = useHostQuery(["monitoring", "alerts"], (signal) => source.alerts(signal));
+  const alerts = useHostQuery((n) => queryKeys.host.monitoring.alerts(n), (signal) => source.alerts(signal));
   const mine = (alerts.data ?? []).filter((a) => a.service === name);
   if (!mine.length) return null;
   return (
@@ -168,7 +168,7 @@ function SeriesGrid({ name, collect, catalog, range }: { name: string; collect: 
   const metrics = effectiveCollect(collect, catalog).metrics;
   const span = SERIES_RANGES.find((r) => r.key === range) ?? SERIES_RANGES[0];
   const series = useHostQuery(
-    ["monitoring", "series", name, range, metrics.join(",")],
+    (n) => queryKeys.host.monitoring.series(n, name, range, metrics.join(",")),
     async (signal) => mergeSeries(await Promise.all(seriesQueries(metrics, catalog.metrics, range).map((q) => source.query(name, q, signal))), catalog.metrics),
   );
   return (

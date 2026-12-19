@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  regionCodeToFlag,
+  resolveCapabilities,
+  resolveHostMeta,
+  resolveOsMeta,
+  resolveRegionMeta,
+} from "./host-meta";
+
+describe("host-meta: regionCodeToFlag", () => {
+  it("将合法 2 位国家码转为国旗 emoji，非法输入返回 null", () => {
+    expect(regionCodeToFlag("JP")).toBe("🇯🇵");
+    expect(regionCodeToFlag("sg")).toBe("🇸🇬");
+    expect(regionCodeToFlag("us")).toBe("🇺🇸");
+    expect(regionCodeToFlag("")).toBeNull();
+    expect(regionCodeToFlag("JPN")).toBeNull();
+    expect(regionCodeToFlag("12")).toBeNull();
+  });
+});
+
+describe("host-meta: resolveRegionMeta", () => {
+  it("支持常见地区别名与主机名关键词自动推导", () => {
+    expect(resolveRegionMeta({ name: "Aircreach-Tokyo-Server" })).toMatchObject({
+      key: "jp-tokyo",
+      code: "JP",
+      nameZh: "东京",
+      nameEn: "Tokyo",
+      continent: "as",
+      flag: "🇯🇵",
+    });
+    expect(resolveRegionMeta({ region: "osaka" })).toMatchObject({ key: "jp-osaka", code: "JP", nameZh: "大阪" });
+    expect(resolveRegionMeta({ region: "fukuoka" })).toMatchObject({ key: "jp-fukuoka", code: "JP", nameZh: "福冈" });
+    expect(resolveRegionMeta({ name: "edge-sg-01" })).toMatchObject({ key: "sg", code: "SG", nameZh: "新加坡" });
+    expect(resolveRegionMeta({ labels: { region: "hk" } })).toMatchObject({ key: "hk", code: "HK", nameZh: "香港" });
+    expect(resolveRegionMeta({ labels: { region: "frankfurt" } })).toMatchObject({ key: "de-frankfurt", code: "DE", continent: "eu" });
+    expect(resolveRegionMeta({ labels: { country: "uk" } })).toMatchObject({ key: "gb-london", code: "GB", continent: "eu" });
+    expect(resolveRegionMeta({ region: "us-west" })).toMatchObject({ key: "us-west", code: "US", nameZh: "美西", continent: "na" });
+    expect(resolveRegionMeta({ region: "ny" })).toMatchObject({ key: "us-east", code: "US", nameZh: "美东", continent: "na" });
+    expect(resolveRegionMeta({ name: "kr-seoul-node" })).toMatchObject({ key: "kr-seoul", code: "KR", nameZh: "首尔" });
+    expect(resolveRegionMeta({ region: "sydney" })).toMatchObject({ key: "au-sydney", code: "AU", nameZh: "悉尼", continent: "oc" });
+  });
+
+  it("严格防止短地区码在主机名中子串误匹配，未标注时优雅返回 null", () => {
+    expect(resolveRegionMeta({ name: "gitlab-runner-01" })).toBeNull();
+    expect(resolveRegionMeta({ name: "node-cache-prod" })).toBeNull();
+    expect(resolveRegionMeta({ name: "backend-worker-02" })).toBeNull();
+    expect(resolveRegionMeta({})).toBeNull();
+  });
+
+  it("显式 region 优先级高于 country 与 name", () => {
+    const resolved = resolveRegionMeta({
+      region: "osaka",
+      country: "SG",
+      name: "Aircreach-Tokyo-Server",
+    });
+    expect(resolved?.key).toBe("jp-osaka");
+  });
+});
+
+describe("host-meta: resolveOsMeta", () => {
+  it("准确识别常见发行版、版本号与架构", () => {
+    expect(resolveOsMeta({ os: "Ubuntu 24.04.5 LTS", arch: "arm64" })).toEqual({
+      distro: "ubuntu",
+      label: "Ubuntu 24.04.5 LTS",
+      version: "24.04.5 LTS",
+      arch: "arm64",
+    });
+    expect(resolveOsMeta({ labels: { os: "Debian GNU/Linux 12" } })).toMatchObject({
+      distro: "debian",
+      label: "Debian 12",
+    });
+    expect(resolveOsMeta({ os: "Alpine Linux 3.20" })).toMatchObject({ distro: "alpine" });
+    expect(resolveOsMeta({ os: "Arch Linux" })).toMatchObject({ distro: "arch", label: "Arch Linux" });
+    expect(resolveOsMeta({ os: "macOS 15.2" })).toMatchObject({ distro: "macos" });
+    expect(resolveOsMeta({})).toEqual({ distro: "unknown", label: "Linux", arch: undefined });
+  });
+});
+
+describe("host-meta: resolveCapabilities & resolveHostMeta", () => {
+  it("去重并提取 Hub / Edge / Docker / Restore 等能力微徽章", () => {
+    const caps = resolveCapabilities({
+      isHub: true,
+      capabilities: ["docker", "container-runtime", "restore", "gateway", "custom-gpu"],
+    });
+    expect(caps.map((c) => c.kind)).toEqual(["hub", "docker", "restore", "gateway", "other"]);
+    expect(caps[4]?.label).toBe("custom-gpu");
+  });
+
+  it("resolveHostMeta 一次聚合地区、OS、角色与能力", () => {
+    const meta = resolveHostMeta({
+      name: "Aircreach-Tokyo-Hub",
+      labels: { os: "Ubuntu 24.04", arch: "arm64" },
+      capabilities: ["docker", "restore"],
+      isHub: true,
+    });
+    expect(meta.role).toBe("hub");
+    expect(meta.region?.key).toBe("jp-tokyo");
+    expect(meta.os.distro).toBe("ubuntu");
+    expect(meta.capabilities.map((c) => c.kind)).toEqual(["hub", "docker", "restore"]);
+  });
+});

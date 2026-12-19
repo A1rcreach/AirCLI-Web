@@ -1,18 +1,16 @@
-import { useContext, useState } from "react";
+import { useState} from "react";
 import { ShieldOff } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { InspectorContent } from "../../layout/InspectorContent";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
-import { ListDetailContext } from "../../components/composite/list-detail";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { DetailSection, DangerZone } from "../../components/composite/DetailSection";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { TextField } from "../../components/base/TextField";
 import { Time } from "../../components/composite/Time";
 
@@ -22,12 +20,15 @@ export function CredentialDetail({ id }: { kind: string; id: string }) {
   const source = useSources().identity;
   const { navigate } = useNavigation();
   const now = useNow();
-  const list = useContext(ListDetailContext);
-  const run = useRunAction();
   const [reason, setReason] = useState("");
-  const certs = useDomainQuery(["identity", "remoteCerts"], (signal) => source.remoteCerts(signal));
+  const revokeRemote = useActionMutation({
+    mutationFn: () => source.revokeRemote(id, reason.trim()),
+    success: () => t("identity.remote.revokedDone", { name: id }),
+    invalidate: [queryKeys.hub.identity.remoteCerts],
+  });
+  const certs = useDomainQuery(queryKeys.hub.identity.remoteCerts, (signal) => source.remoteCerts(signal));
 
-  const close = () => void navigate({ to: "/identity/credentials" });
+  const close = () => void navigate({ to: "/governance/identity/credentials" });
 
   return (
     <InspectorContent title={id} onClose={close}>
@@ -65,12 +66,7 @@ export function CredentialDetail({ id }: { kind: string; id: string }) {
                       blocked={!reason.trim() ? t("cert.revoke.reasonEmpty") : undefined}
                       question={t("identity.remote.revokeQuestion", { name: cert.name })}
                       onRun={() =>
-                        void run(() => source.revokeRemote(cert.name, reason.trim()), t("identity.remote.revokedDone", { name: cert.name })).then((ok) => {
-                          if (ok) {
-                            list?.reload();
-                            certs.reload();
-                          }
-                        })
+                        void revokeRemote.run()
                       }
                     >
                       {t("identity.remote.revoke")}

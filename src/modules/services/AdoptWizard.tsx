@@ -1,4 +1,4 @@
-import { useContext, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Eye, Link2, Lock, PackagePlus } from "lucide-react";
 import { EmptyState } from "../../components/composite/EmptyState";
@@ -14,20 +14,19 @@ import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { InlineError } from "../../components/composite/InlineError";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
-import { ListDetailContext } from "../../components/composite/list-detail";
 import { SearchInput } from "../../components/composite/SearchInput";
-import { useRunAction } from "../../components/composite/run-action";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
-import { useNavigation } from "../../routing";
+import { useCurrentHostId, useNavigation } from "../../routing";
 import { NewServiceButton } from "./CreateService";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import type { AdoptRequest, AdoptResult, Candidate, ProcessInfo, Service } from "./source";
 import { PlacementFields } from "./PlacementFields";
-import { useServiceRoots } from "../monitoring/use-service-roots";
-import { defaultHome, placementProblem } from "../monitoring/roots";
-import { ADOPT_STEPS, ADOPT_INTENTS, adoptTargets, candidateBlock, candidateMatches, isAutoObserved, placementText, candidateObject, commandLine, refName, serviceNameProblem, suggestedName, suggestedProcessName, type AdoptSearch, type AdoptStep } from "./model";
+import { useServiceRoots } from "../monitoring/public";
+import { defaultHome, placementProblem } from "../monitoring/public";
+import { ADOPT_STEPS } from "./search";
+import { ADOPT_INTENTS, adoptTargets, candidateBlock, candidateMatches, isAutoObserved, placementText, candidateObject, commandLine, refName, serviceNameProblem, suggestedName, suggestedProcessName, type AdoptSearch, type AdoptStep } from "./model";
 
 /**
  * 收养向导（对话框，头和底部按钮固定、中间滚动）：选对象（systemd unit、Docker 容器或 compose 项目、工作负载、进程）→ 选目标服务（unit）或命名服务（其余）→ 预览 → 确认。
@@ -40,8 +39,9 @@ export function AdoptWizard({ search }: { search: AdoptSearch }) {
   const i18n = useI18n();
   const { t } = i18n;
   const { navigate } = useNavigation();
+  const hostId = useCurrentHostId();
   const a = useAvailability("service.candidates");
-  const close = () => void navigate({ to: "/services" });
+  const close = () => void navigate({ to: "/hosts/$hostId/services", params: { hostId } });
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
       {a.state === "available" ? (
@@ -60,15 +60,14 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   const { t } = i18n;
   const { services: source } = useSources();
   const { navigate } = useNavigation();
-  const run = useRunAction();
-  const list = useContext(ListDetailContext);
-  const candidates = useHostQuery(["services", "candidates"], (signal) => source.candidates(signal));
-  const services = useHostQuery(["services", "list"], (signal) => source.list(signal));
+  const hostId = useCurrentHostId();
+  const candidates = useHostQuery((n) => queryKeys.host.services.candidates(n), (signal) => source.candidates(signal));
+  const services = useHostQuery((n) => queryKeys.host.services.list(n), (signal) => source.list(signal));
   const [preview, setPreview] = useState<{ key: string; result: AdoptResult } | null>(null);
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const step = search.step ?? "object";
-  const go = (patch: AdoptSearch, replace = false) => void navigate({ to: "/services/adopt", search: { ...search, ...patch }, replace });
+  const go = (patch: AdoptSearch, replace = false) => void navigate({ to: "/hosts/$hostId/services/adopt", params: { hostId }, search: { ...search, ...patch }, replace });
 
   const all = services.data ?? [];
   const roots = useServiceRoots();
@@ -126,11 +125,18 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
       setBusy(false);
     }
   };
+  const adopt = useActionMutation({
+    mutationFn: () => {
+      if (!request || !current) return Promise.reject(new Error("adopt: missing request"));
+      return source.adopt(request, current.preview);
+    },
+    success: () => t("services.adopt.done", { object: objectLabel, name: request?.name ?? "" }),
+    invalidate: [queryMatchers.hostServices, queryMatchers.hostDiscoveryPending],
+  });
   const confirm = async () => {
     if (!request || !current) return;
-    if (await run(() => source.adopt(request, current.preview), t("services.adopt.done", { object: objectLabel, name: request.name }))) {
-      list?.reload();
-      void navigate({ to: "/services/$name", params: { name: request.name } });
+    if (await adopt.run()) {
+      void navigate({ to: "/hosts/$hostId/services/$name", params: { hostId, name: request.name } });
     }
   };
 
@@ -468,7 +474,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
   return (
     <div className="flex flex-col gap-4">
       <div className="relative overflow-hidden rounded-lg border border-line-subtle bg-inset p-4">
-        <div aria-hidden className="glow-hero pointer-events-none absolute inset-0 opacity-60" />
+        <div aria-hidden className="material-glow pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative flex items-center gap-3">
           {proc ? <RuntimeChip runtime="process" /> : <RuntimeChip runtime={request.ref.kind} />}
           <span className="truncate font-mono text-sm text-fg">{proc ? "pid " + proc.pid : refName(request.ref)}</span>

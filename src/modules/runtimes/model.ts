@@ -1,6 +1,6 @@
 import type { BadgeTone } from "../../components/base/Badge";
 import type { ExtDiskUse } from "../../contract/contract";
-import { writeExtensions, type ExtAction } from "../services/ext";
+import { writeExtensions, type ExtAction } from "../services/public";
 import type { RuntimeStatus } from "./source";
 
 /** 运行时页认得的运行时（/runtimes/$kind 的取值，systemd 在前） */

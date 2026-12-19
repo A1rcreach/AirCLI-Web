@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Award } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
@@ -21,7 +21,7 @@ export function CredentialsView({ selected, detail }: { selected?: string; detai
   const source = useSources().identity;
   const { navigate } = useNavigation();
   const now = useNow();
-  const certs = useDomainQuery(["identity", "remoteCerts"], (signal) => source.remoteCerts(signal));
+  const certs = useDomainQuery(queryKeys.hub.identity.remoteCerts, (signal) => source.remoteCerts(signal));
 
   const columns: Column<RemoteCert>[] = [
     { key: "name", header: t("identity.remote.name"), cell: (r) => <span className="font-mono font-medium">{r.name}</span> },
@@ -57,7 +57,7 @@ export function CredentialsView({ selected, detail }: { selected?: string; detai
                   rows={rows}
                   rowKey={(r) => r.name}
                   selectedKey={selected}
-                  onSelect={(r) => void navigate({ to: "/identity/credentials/$kind/$id", params: { kind: "remote", id: r.name } })}
+                  onSelect={(r) => void navigate({ to: "/governance/identity/credentials/$kind/$id", params: { kind: "remote", id: r.name } })}
                   empty={t("identity.remote.empty")}
                 />
               )

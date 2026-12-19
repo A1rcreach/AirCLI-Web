@@ -50,7 +50,7 @@ export function TemplateNotice({ placement }: { placement: "roles" | "inbox" }) 
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {placement === "inbox" ? (
-          <AppLink to="/identity/roles/$role" params={{ role: pending.role }} search={{ diff: "template" }} className="text-sm text-accent-fg underline-offset-4 hover:underline">
+          <AppLink to="/governance/identity/roles/$role" params={{ role: pending.role }} search={{ diff: "template" }} className="text-sm text-accent-fg underline-offset-4 hover:underline">
             {t("template.review")}
           </AppLink>
         ) : null}

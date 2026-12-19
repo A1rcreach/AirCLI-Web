@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { Database, Globe, Package, PackageCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
@@ -7,19 +7,17 @@ import { Button } from "../../components/base/Button";
 import { DialogContent } from "../../components/base/Dialog";
 import { Skeleton } from "../../components/base/Skeleton";
 import { TextField } from "../../components/base/TextField";
-import { useToast } from "../../components/base/toast-context";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { InlineError } from "../../components/composite/InlineError";
-import { ListDetailContext } from "../../components/composite/list-detail";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNavigation } from "../../routing";
+import { useCurrentHostId, useNavigation } from "../../routing";
 import { PlacementFields } from "./PlacementFields";
-import { useServiceRoots } from "../monitoring/use-service-roots";
-import { defaultHome, placementProblem } from "../monitoring/roots";
+import { useServiceRoots } from "../monitoring/public";
+import { defaultHome, placementProblem } from "../monitoring/public";
 import { serviceNameProblem, templateSpec, validPort, type TemplateEdit } from "./model";
-import type { ServiceTemplate } from "../../contract/contract";
+import type { ServiceTemplate, ServiceCreateParams } from "../../contract/contract";
 
 const ICON: Record<string, typeof Package> = { nginx: Globe, redis: Database, registry: PackageCheck };
 
@@ -27,7 +25,7 @@ const ICON: Record<string, typeof Package> = { nginx: Globe, redis: Database, re
 export function TemplatePicker({ picked, onPick }: { picked: string | null; onPick: (t: ServiceTemplate) => void }) {
   const { t, tOr } = useI18n();
   const { services: source } = useSources();
-  const templates = useHostQuery(["services", "templates"], (signal) => source.templates(signal));
+  const templates = useHostQuery((n) => queryKeys.host.services.templates(n), (signal) => source.templates(signal));
   const list = templates.data;
   if (!list) return templates.isError ? <ErrorCallout error={templates.error} onRetry={templates.reload} /> : <Skeleton className="h-28 w-full" />;
   return (
@@ -68,10 +66,9 @@ export function TemplatePicker({ picked, onPick }: { picked: string | null; onPi
 export function TemplateCreate({ modes, onClose }: { modes: ReactNode; onClose: () => void }) {
   const { t } = useI18n();
   const { services: source } = useSources();
-  const toast = useToast();
-  const list = useContext(ListDetailContext);
   const { navigate } = useNavigation();
-  const services = useHostQuery(["services", "list"], (signal) => source.list(signal));
+  const hostId = useCurrentHostId();
+  const services = useHostQuery((n) => queryKeys.host.services.list(n), (signal) => source.list(signal));
   const [template, setTemplate] = useState<ServiceTemplate | null>(null);
   const [edit, setEdit] = useState<TemplateEdit | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -88,18 +85,18 @@ export function TemplateCreate({ modes, onClose }: { modes: ReactNode; onClose: 
     setEdit({ name: tpl.id, home: tpl.spec.home ?? "", group: tpl.spec.group ?? "", ports: (tpl.spec.runtime.docker?.ports ?? []).map((p) => String(p.host)), mounts: (tpl.spec.runtime.docker?.mounts ?? []).map((m) => m.source) });
     setError(null);
   };
+  const createService = useActionMutation({
+    mutationFn: (spec: ServiceCreateParams) => source.create(spec),
+    success: (_d, spec) => t("services.create.done", { name: spec.name }),
+    errorToast: false,
+    invalidate: [queryMatchers.hostServices, queryMatchers.hostDashboardServices],
+    onSuccess: (_d, spec) => void navigate({ to: "/hosts/$hostId/services/$name", params: { hostId, name: spec.name } }),
+    onError: (err) => setError(err.cause),
+  });
   const create = async () => {
     if (!spec) return;
     setError(null);
-    try {
-      await source.create(spec);
-    } catch (err) {
-      setError(err);
-      return;
-    }
-    toast({ title: t("services.create.done", { name: spec.name }), tone: "success" });
-    list?.reload();
-    void navigate({ to: "/services/$name", params: { name: spec.name } });
+    await createService.run(spec);
   };
   return (
     <DialogContent

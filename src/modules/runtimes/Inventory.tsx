@@ -6,7 +6,6 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Skeleton } from "../../components/base/Skeleton";
-import { useToast } from "../../components/base/toast-context";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields, type Field } from "../../components/composite/Fields";
 import { InlineError } from "../../components/composite/InlineError";
@@ -14,8 +13,8 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
 import type { DockerImage, DockerNetwork, DockerVolume } from "../../contract/contract";
 import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
-import { useBytes } from "../services/use-labels";
-import { useHostQuery } from "../../api";
+import { useBytes } from "../services/public";
+import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { unsupportedReason } from "./model";
@@ -27,10 +26,10 @@ type InventoryKind = "image" | "network" | "volume";
  * 镜像、网络与卷的清单。宽屏：镜像一整行，网络与卷并排两列；
  * 手机：顶部一条带计数的分段切换，一次只看一类（不再把三张长列表首尾相接地叠下去）。
  */
-export function Inventory({ status, rev, onChanged }: { status: RuntimeStatus; rev: number; onChanged: () => void }) {
+export function Inventory({ status }: { status: RuntimeStatus }) {
   const { t } = useI18n();
   const { runtimes: source } = useSources();
-  const inventory = useHostQuery(["runtimes", "inventory", rev], (signal) => source.inventory(signal));
+  const inventory = useHostQuery((n) => queryKeys.host.runtimes.inventory(n), (signal) => source.inventory(signal));
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
   const [tab, setTab] = useState<InventoryKind>("image");
   return (
@@ -51,14 +50,14 @@ export function Inventory({ status, rev, onChanged }: { status: RuntimeStatus; r
             network: (
               <InventoryList kind="network" icon={<Network aria-hidden className="size-4" />} count={inv.networks.length}>
                 {inv.networks.map((n) => (
-                  <NetworkRow key={n.id} network={n} status={status} onRemoved={onChanged} />
+                  <NetworkRow key={n.id} network={n} status={status} />
                 ))}
               </InventoryList>
             ),
             volume: (
               <InventoryList kind="volume" icon={<Database aria-hidden className="size-4" />} count={inv.volumes.length}>
                 {inv.volumes.map((v) => (
-                  <VolumeRow key={v.name} volume={v} status={status} onRemoved={onChanged} />
+                  <VolumeRow key={v.name} volume={v} status={status} />
                 ))}
               </InventoryList>
             ),
@@ -219,7 +218,7 @@ const labelsText = (labels: Readonly<Record<string, string>>) =>
     .map(([k, v]) => k + "=" + v)
     .join("\n");
 
-function NetworkRow({ network: n, status, onRemoved }: { network: DockerNetwork; status: RuntimeStatus; onRemoved: () => void }) {
+function NetworkRow({ network: n, status }: { network: DockerNetwork; status: RuntimeStatus }) {
   const { t } = useI18n();
   const now = useNow();
   const subnets = n.subnets.map((s) => s.subnet + (s.gateway ? " → " + s.gateway : ""));
@@ -239,7 +238,7 @@ function NetworkRow({ network: n, status, onRemoved }: { network: DockerNetwork;
       users={n.users}
       blocked={blocked}
       details={details}
-      onRemoved={onRemoved}
+     
       row={{
         badges: (
           <>
@@ -254,7 +253,7 @@ function NetworkRow({ network: n, status, onRemoved }: { network: DockerNetwork;
   );
 }
 
-function VolumeRow({ volume: v, status, onRemoved }: { volume: DockerVolume; status: RuntimeStatus; onRemoved: () => void }) {
+function VolumeRow({ volume: v, status }: { volume: DockerVolume; status: RuntimeStatus }) {
   const { t } = useI18n();
   const now = useNow();
   const details: Field[] = [
@@ -272,7 +271,7 @@ function VolumeRow({ volume: v, status, onRemoved }: { volume: DockerVolume; sta
       users={v.users}
       blocked={unsupportedReason(status, "volume.remove")}
       details={details}
-      onRemoved={onRemoved}
+     
       row={{ badges: <Badge>{v.driver}</Badge>, meta: v.mountpoint || v.scope }}
     />
   );
@@ -282,26 +281,25 @@ function VolumeRow({ volume: v, status, onRemoved }: { volume: DockerVolume; sta
  * 清单里的一行和它的“删除”。引擎自带的（blocked）按钮置灰写原因；被容器用着的照常能打开对话框，里面点名列出容器、确认按钮置灰；
  * 没人用的在对话框里确认（网络普通确认，卷按住确认）。
  */
-function RemoveRow({ kind, name, users, blocked, details, row, onRemoved }: { kind: "network" | "volume"; name: string; users: readonly string[]; blocked?: string; details: readonly Field[]; row: { badges: ReactNode; meta: ReactNode }; onRemoved: () => void }) {
+function RemoveRow({ kind, name, users, blocked, details, row, }: { kind: "network" | "volume"; name: string; users: readonly string[]; blocked?: string; details: readonly Field[]; row: { badges: ReactNode; meta: ReactNode } }) {
   const { t } = useI18n();
   const { runtimes: source } = useSources();
-  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const op = kind === "network" ? ("runtime.ext.docker.network.remove" as const) : ("runtime.ext.docker.volume.remove" as const);
   const label = t(kind === "network" ? "runtimes.ext.docker.network.remove" : "runtimes.ext.docker.volume.remove");
   const inUse = users.length > 0 ? t(kind === "network" ? "runtimes.inventory.networkInUse" : "runtimes.inventory.volumeInUse", { n: users.length, names: users.join("、") }) : undefined;
+  const removeObject = useActionMutation({
+    mutationFn: () => source.ext(op, kind === "network" ? { network: name } : { volume: name }),
+    success: () => t(kind === "network" ? "runtimes.ext.done.docker.network.remove" : "runtimes.ext.done.docker.volume.remove", { name }),
+    errorToast: false,
+    invalidate: [queryMatchers.hostRuntimes],
+    onSuccess: () => setOpen(false),
+    onError: (err) => setError(err.cause),
+  });
   const remove = async () => {
     setError(null);
-    try {
-      await source.ext(op, kind === "network" ? { network: name } : { volume: name });
-    } catch (err) {
-      setError(err);
-      return;
-    }
-    toast({ title: t(kind === "network" ? "runtimes.ext.done.docker.network.remove" : "runtimes.ext.done.docker.volume.remove", { name }), tone: "success" });
-    setOpen(false);
-    onRemoved();
+    await removeObject.run();
   };
   return (
     <RowShell

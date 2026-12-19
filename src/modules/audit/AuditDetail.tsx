@@ -10,7 +10,8 @@ import { FingerprintText } from "../../components/composite/FingerprintText";
 import { DetailSection } from "../../components/composite/DetailSection";
 import { Disclosure } from "../../components/base/Disclosure";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { ExplainCard, reasonText, ruleLabel, type OpName } from "../../access";
+import { ExplainCard } from "../../access/ui";
+import { reasonText, ruleLabel, type OpName } from "../../access";
 import { useListDetail } from "../../components/composite/list-detail";
 import { AppLink, useNavigation } from "../../routing";
 import { useAuditData } from "./audit-data";
@@ -31,7 +32,7 @@ export function AuditDetail({ layer, seq, search }: { layer: "authz" | "exec"; s
   const data = useAuditData();
   const { navigate } = useNavigation();
   useListDetail(auditKey(layer, seq));
-  const close = useCallback(() => void navigate({ to: "/audit", search: { ...search } }), [navigate, search]);
+  const close = useCallback(() => void navigate({ to: "/governance/audit", search: { ...search } }), [navigate, search]);
   const title = t("audit.detail.title", { layer: t(layer === "exec" ? "audit.layer.exec" : "audit.layer.authz"), seq });
   return (
     <InspectorContent title={title} onClose={close}>
@@ -132,7 +133,7 @@ function AuthzDetail({ record, records, search }: { record: DecisionRecord; reco
             [t("audit.col.request"), record.requestId, { mono: true }],
             [t("audit.detail.outcome"), result?.outcome, { mono: true }],
             [t("audit.detail.code"), result?.code, { mono: true }],
-            [t("audit.detail.exec"), result?.execSeq ? <AppLink to="/audit/$layer/$seq" params={{ layer: "exec", seq: String(result.execSeq) }} search={{ layer: "exec", range: "all" }} className="text-accent-fg hover:underline">{t("audit.detail.execLink", { seq: result.execSeq })}</AppLink> : null],
+            [t("audit.detail.exec"), result?.execSeq ? <AppLink to="/governance/audit/$layer/$seq" params={{ layer: "exec", seq: String(result.execSeq) }} search={{ layer: "exec", range: "all" }} className="text-accent-fg hover:underline">{t("audit.detail.execLink", { seq: result.execSeq })}</AppLink> : null],
             [t("audit.detail.requestSha"), <FingerprintText key="sha" value={record.requestSha} />],
           ]}
         />
@@ -167,7 +168,7 @@ function Phases({ intent, result, current, search }: { intent?: DecisionRecord; 
       </div>
     );
     return r && r.seq !== current ? (
-      <AppLink to="/audit/$layer/$seq" params={{ layer: "authz", seq: String(r.seq) }} search={{ ...search }} className="block min-w-0 rounded-md hover:opacity-90">
+      <AppLink to="/governance/audit/$layer/$seq" params={{ layer: "authz", seq: String(r.seq) }} search={{ ...search }} className="block min-w-0 rounded-md hover:opacity-90">
         {box}
       </AppLink>
     ) : (
@@ -261,7 +262,7 @@ function Chain<T extends { seq: number; prevHash: string; hash: string }>({ reco
       defaultOpen={state === "broken"}
       label={t("audit.detail.chain")}
     >
-      <ol className="relative flex flex-col gap-3 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-[linear-gradient(var(--brand-contrail),transparent)] before:opacity-50">
+      <ol className="relative flex flex-col gap-3 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-[linear-gradient(var(--brand-ribbon-start),transparent)] before:opacity-50">
         <ChainNode label={t("audit.detail.prevHash")} hash={record.prevHash} tone={state === "broken" ? "danger" : "muted"} />
         <ChainNode label={"#" + record.seq + " · " + t("audit.detail.hash")} hash={record.hash} tone="current" />
         {next ? <ChainNode label={"#" + next.seq} hash={next.hash} tone={nextState === "broken" ? "danger" : "muted"} /> : null}
@@ -273,7 +274,7 @@ function Chain<T extends { seq: number; prevHash: string; hash: string }>({ reco
 function ChainNode({ label, hash, tone }: { label: string; hash: string; tone: "current" | "muted" | "danger" }) {
   return (
     <li className="relative">
-      <span aria-hidden className={clsx("absolute -left-5 top-1.5 size-2.5 rounded-full border-2", tone === "current" ? "border-fg bg-[var(--brand-contrail)] shadow-[0_0_8px_var(--brand-contrail)]" : tone === "danger" ? "border-state-danger bg-page" : "border-line-strong bg-page")} />
+      <span aria-hidden className={clsx("absolute -left-5 top-1.5 size-2.5 rounded-full border-2", tone === "current" ? "border-fg bg-accent shadow-[0_0_8px_var(--color-accent-glow)]" : tone === "danger" ? "border-state-danger bg-page" : "border-line-strong bg-page")} />
       <p className={clsx("mb-1 text-xs", tone === "danger" ? "text-state-danger" : tone === "current" ? "text-fg-secondary" : "text-fg-tertiary")}>{label}</p>
       <FingerprintText value={hash} />
     </li>

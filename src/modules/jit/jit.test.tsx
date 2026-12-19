@@ -61,7 +61,7 @@ function jitClient(hasNodes: boolean): AppClient & { calls: Array<{ op: string; 
 
 describe("临时提权（JIT）模块", () => {
   it("无可用托管节点时渲染空状态指引", async () => {
-    await renderRoute("/jit", {
+    await renderRoute("/governance/jit", {
       accessSource: createTestFactSource({
         ops: {
           "node.list": verdict(true),
@@ -72,13 +72,13 @@ describe("临时提权（JIT）模块", () => {
       client: jitClient(false),
     });
 
-    expect(await screen.findByText("暂无可用节点")).toBeInTheDocument();
+    expect(await screen.findByText("暂无可用主机")).toBeInTheDocument();
   });
 
   it("选中节点后可按指定用户、原因与有效期签发临时提权并立即回收授权", async () => {
     const client = jitClient(true);
     const user = userEvent.setup();
-    await renderRoute("/jit", {
+    await renderRoute("/governance/jit", {
       accessSource: createTestFactSource({
         ops: {
           "node.list": verdict(true),

@@ -46,7 +46,7 @@ function access() {
 describe("节点名录", () => {
   it("展示 Hub 状态与节点；离线节点标明快照可能过期", async () => {
     const nodesSource = createTestNodesSource();
-    await renderRoute("/nodes", { nodesSource, accessSource: access() });
+    await renderRoute("/governance/enroll", { nodesSource, accessSource: access() });
     expect(await screen.findByText("已启用")).toBeTruthy();
     expect(screen.getByText("edge-a")).toBeTruthy();
     expect(screen.getByText("edge-b")).toBeTruthy();
@@ -58,7 +58,7 @@ describe("加入令牌", () => {
   it("创建后明文只出现一次，列表不含密钥", async () => {
     const user = userEvent.setup();
     const nodesSource = createTestNodesSource();
-    await renderRoute("/nodes/tokens", { nodesSource, accessSource: access() });
+    await renderRoute("/governance/enroll/tokens", { nodesSource, accessSource: access() });
     await user.click(await screen.findByRole("button", { name: "签发令牌" }));
     const dlg = await screen.findByRole("dialog");
     await user.click(within(dlg).getByRole("button", { name: "签发令牌" }));
@@ -95,7 +95,7 @@ describe("同步成功判定", () => {
         },
       ],
     });
-    await renderRoute("/nodes/sync/sync-1", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/system/sync/sync-1", { nodesSource, accessSource: access() });
     expect(await screen.findByText("未全部应用")).toBeTruthy();
     expect(screen.getByText(/不以 Hub 单方记账为准/)).toBeTruthy();
   });
@@ -119,7 +119,7 @@ describe("异地恢复确认", () => {
       targetResults: [{ nodeId: "hub-1", phase: "staged", error: "", updatedAt: 2 }],
     };
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
-    await renderRoute("/nodes/restore/rst-1", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/system/restore/rst-1", { nodesSource, accessSource: access() });
     expect(await screen.findByRole("button", { name: /确认恢复（本机即目标）/ })).toBeTruthy();
     expect(screen.getByText(/服务保持停止/)).toBeTruthy();
   });
@@ -141,8 +141,8 @@ describe("异地恢复确认", () => {
       targetResults: [{ nodeId: "n2", phase: "staged", error: "", updatedAt: 2 }],
     };
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job], nodes: [sampleNode({ id: "n2", name: "edge-b" })] });
-    await renderRoute("/nodes/restore/rst-2", { nodesSource, accessSource: access() });
-    expect(await screen.findByText("请在目标节点确认")).toBeTruthy();
+    await renderRoute("/hosts/local/system/restore/rst-2", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("请在目标主机确认")).toBeTruthy();
     expect(screen.getByText(/airctl service restore api/)).toBeTruthy();
   });
 });
@@ -167,7 +167,7 @@ describe("异地恢复状态语义", () => {
     expect(restoreReadyToConfirm(job.phase, job.targetResults)).toBe(true);
     expect(jobReallySucceeded(job.phase, job.targetResults)).toBe(false);
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
-    await renderRoute("/nodes/restore/rst-commit", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/system/restore/rst-commit", { nodesSource, accessSource: access() });
     expect(await screen.findByText("等待目标确认")).toBeTruthy();
     expect(screen.getAllByText(/归档已在目标暂存/).length).toBeGreaterThan(0);
     expect(screen.queryByText("已确认恢复")).toBeNull();
@@ -191,7 +191,7 @@ describe("异地恢复状态语义", () => {
       targetResults: [{ nodeId: "hub-1", phase: "staged", error: "confirm refused", updatedAt: 2 }],
     };
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
-    await renderRoute("/nodes/restore/rst-retry", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/system/restore/rst-retry", { nodesSource, accessSource: access() });
     expect(await screen.findByText("confirm refused")).toBeTruthy();
     expect(screen.getAllByText(/可以重试/).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /确认恢复（本机即目标）/ })).toBeTruthy();
@@ -214,7 +214,7 @@ describe("异地恢复状态语义", () => {
       targetResults: [{ nodeId: "n2", phase: "staged", error: "", updatedAt: 2 }],
     };
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB, restores: [job] });
-    await renderRoute("/nodes/restore/rst-cancel", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/system/restore/rst-cancel", { nodesSource, accessSource: access() });
     expect(await screen.findByText("已取消")).toBeTruthy();
     expect(screen.getByText("任务已取消")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /确认恢复/ })).toBeNull();
@@ -224,7 +224,7 @@ describe("异地恢复状态语义", () => {
 describe("Desired 步骤表单", () => {
   it("默认不是提交即失败的 example JSON，而是步骤表单", async () => {
     const nodesSource = createTestNodesSource();
-    await renderRoute("/nodes/n1", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/n1", { nodesSource, accessSource: access() });
     expect(await screen.findByText("签名期望")).toBeTruthy();
     expect(screen.queryByText("意图步骤")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "编辑期望" }));
@@ -256,21 +256,21 @@ function localTargetJob(target: string): RestoreJob {
 describe("本机即目标的判定", () => {
   it("Hub 状态的本机节点编号不是 hub-1 时，仍按编号相等识别本机目标", async () => {
     const nodesSource = createTestNodesSource({ hub: { ...SAMPLE_HUB, nodeId: "node-7f3a" }, restores: [localTargetJob("node-7f3a")] });
-    await renderRoute("/nodes/restore/rst-local", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/local/system/restore/rst-local", { nodesSource, accessSource: access() });
     expect(await screen.findByRole("button", { name: /确认恢复（本机即目标）/ })).toBeTruthy();
   });
 
   it("Hub 状态的本机节点编号不是 hub-1 且目标是别的节点时，只给在目标确认的说明", async () => {
     const nodesSource = createTestNodesSource({ hub: { ...SAMPLE_HUB, nodeId: "node-7f3a" }, restores: [localTargetJob("hub-1")] });
-    await renderRoute("/nodes/restore/rst-local", { nodesSource, accessSource: access() });
-    expect(await screen.findByText("请在目标节点确认")).toBeTruthy();
+    await renderRoute("/hosts/local/system/restore/rst-local", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("请在目标主机确认")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /确认恢复（本机即目标）/ })).toBeNull();
   });
 
   it("本机已登记到别的 Hub（Hub 未启用）时，即便编号相同也不算本机 Hub 目标", async () => {
     const nodesSource = createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "node-7f3a" }, restores: [localTargetJob("node-7f3a")] });
-    await renderRoute("/nodes/restore/rst-local", { nodesSource, accessSource: access() });
-    expect(await screen.findByText("请在目标节点确认")).toBeTruthy();
+    await renderRoute("/hosts/local/system/restore/rst-local", { nodesSource, accessSource: access() });
+    expect(await screen.findByText("请在目标主机确认")).toBeTruthy();
   });
 });
 
@@ -285,7 +285,7 @@ describe("节点库存快照", () => {
           ],
         }),
     });
-    await renderRoute("/nodes/n1", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/n1", { nodesSource, accessSource: access() });
     expect(await screen.findByText("web")).toBeTruthy();
     expect(screen.getByText("运行中")).toBeTruthy();
     expect(screen.getByText(":8080")).toBeTruthy();
@@ -298,20 +298,20 @@ describe("节点库存快照", () => {
 
   it("快照不是合法 JSON 时给出无法解析提示", async () => {
     const nodesSource = createTestNodesSource({ inventory: () => "{not json" });
-    await renderRoute("/nodes/n1", { nodesSource, accessSource: access() });
-    expect(await screen.findByText(/无法解析这台节点上报的库存快照/)).toBeTruthy();
+    await renderRoute("/hosts/n1", { nodesSource, accessSource: access() });
+    expect(await screen.findByText(/无法解析这台主机上报的库存快照/)).toBeTruthy();
     expect(screen.getByText("签名期望")).toBeTruthy();
   });
 
   it("旧格式（services 为字符串数组）视为格式不符", async () => {
     const nodesSource = createTestNodesSource({ inventory: () => JSON.stringify({ services: ["web", "api"], runtime: "docker" }) });
-    await renderRoute("/nodes/n1", { nodesSource, accessSource: access() });
-    expect(await screen.findByText(/无法解析这台节点上报的库存快照/)).toBeTruthy();
+    await renderRoute("/hosts/n1", { nodesSource, accessSource: access() });
+    expect(await screen.findByText(/无法解析这台主机上报的库存快照/)).toBeTruthy();
   });
 
   it("从未上报时显示尚无库存报告", async () => {
     const nodesSource = createTestNodesSource({ nodes: [sampleNode({ id: "n1", name: "edge-a", inventoryAsOf: 0 })], inventory: () => "" });
-    await renderRoute("/nodes/n1", { nodesSource, accessSource: access() });
+    await renderRoute("/hosts/n1", { nodesSource, accessSource: access() });
     expect(await screen.findByText("尚无库存报告")).toBeTruthy();
     expect(screen.queryByText(/无法解析/)).toBeNull();
   });
@@ -320,7 +320,7 @@ describe("节点库存快照", () => {
 describe("加入 Hub 页状态", () => {
   it("本机是 Hub 时说明需先关闭 Hub，不显示登记表单，也不显示本机已登记", async () => {
     const nodesSource = createTestNodesSource({ hub: SAMPLE_HUB });
-    await renderRoute("/nodes/enroll", { nodesSource, accessSource: access() });
+    await renderRoute("/governance/enroll/setup", { nodesSource, accessSource: access() });
     expect(await screen.findByText("本机正在作为 Hub 运行")).toBeTruthy();
     expect(screen.getByText(/需先在名录页关闭本机 Hub/)).toBeTruthy();
     expect(screen.queryByText("本机已登记")).toBeNull();
@@ -331,7 +331,7 @@ describe("加入 Hub 页状态", () => {
     const nodesSource = createTestNodesSource({
       hub: { mode: "off", nodeId: "spoke-9", hubEndpoint: "192.0.2.1:7443", heartbeatSec: 30, offlineSec: 90, caFingerprint: "ab".repeat(32) },
     });
-    await renderRoute("/nodes/enroll", { nodesSource, accessSource: access() });
+    await renderRoute("/governance/enroll/setup", { nodesSource, accessSource: access() });
     expect(await screen.findByText("本机已登记")).toBeTruthy();
     expect(screen.getByText("spoke-9")).toBeTruthy();
     expect(screen.getByText(/退出当前登记/)).toBeTruthy();
@@ -343,10 +343,41 @@ describe("加入 Hub 页状态", () => {
     const nodesSource = createTestNodesSource({
       hub: { mode: "off", nodeId: "", hubEndpoint: "", heartbeatSec: 30, offlineSec: 90, caFingerprint: "" },
     });
-    await renderRoute("/nodes/enroll", { nodesSource, accessSource: access() });
+    await renderRoute("/governance/enroll/setup", { nodesSource, accessSource: access() });
     expect(await screen.findByRole("button", { name: /登记/ })).toBeTruthy();
-    expect(screen.getByText("用 Hub 的地址、平台 CA 指纹与加入令牌把本机登记为节点。")).toBeTruthy();
+    expect(screen.getByText("用 Hub 的地址、平台 CA 指纹与加入令牌把本机登记为主机。")).toBeTruthy();
     expect(screen.queryByText("本机已登记")).toBeNull();
     expect(screen.queryByText("本机正在作为 Hub 运行")).toBeNull();
+  });
+});
+
+describe("单机概览遥测页 Bento 与 KPI 视觉层", () => {
+  it("展示顶部四联 KPI 磁贴、硬件/网络 Bento 规格卡与遥测时间窗切换器", async () => {
+    const user = userEvent.setup();
+    const nodesSource = createTestNodesSource({
+      nodes: [
+        sampleNode({
+          id: "n-tokyo",
+          name: "Tokyo-Hub",
+          status: "online",
+          labels: { country: "JP", os: "Ubuntu 24.04", arch: "arm64", cpu: "Neoverse-N1 (4 vCPU)" },
+          capabilities: ["docker", "systemd"],
+        }),
+      ],
+    });
+    await renderRoute("/hosts/n-tokyo", { nodesSource, accessSource: access() });
+    expect(await screen.findByRole("heading", { name: "Tokyo-Hub" })).toBeTruthy();
+    expect(screen.getByText("CPU 与负载")).toBeTruthy();
+    expect(screen.getByText("内存占用")).toBeTruthy();
+    expect(screen.getByText("磁盘使用")).toBeTruthy();
+    expect(screen.getByText("运行时长与网速")).toBeTruthy();
+    expect(screen.getByText("硬件与系统规格")).toBeTruthy();
+    expect(screen.getByText("网络、能力与控制面")).toBeTruthy();
+    expect(screen.getByText("Neoverse-N1 (4 vCPU)")).toBeTruthy();
+
+    const winGroup = screen.getByRole("group", { name: "选择遥测时间窗" });
+    const btn6h = within(winGroup).getByRole("button", { name: "6h" });
+    await user.click(btn6h);
+    expect(btn6h).toHaveAttribute("aria-pressed", "true");
   });
 });

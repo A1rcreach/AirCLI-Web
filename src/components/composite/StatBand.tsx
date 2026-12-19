@@ -26,9 +26,9 @@ export interface Stat {
   tone?: string;
 }
 
-export function StatBand({ label, stats }: { label: string; stats: readonly Stat[] }) {
+export function StatBand({ label, stats, className }: { label: string; stats: readonly Stat[]; className?: string }) {
   return (
-    <BandSurface aria-label={label}>
+    <BandSurface aria-label={label} className={className}>
       {stats.map((s, i) => (
         <div key={s.key} className={clsx("flex flex-col gap-1.5 px-4 py-3.5 narrow:px-5 narrow:py-4", bandCellEdges(i))}>
           <p className="flex items-center gap-2 text-xs text-fg-tertiary">

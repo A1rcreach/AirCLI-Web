@@ -1,8 +1,8 @@
 import { FilterBar } from "../../components/composite/FilterBar";
 import { SearchInput } from "../../components/composite/SearchInput";
-import { StatBand } from "../../components/composite/StatBand";
 import { useState } from "react";
 import { Eye, RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
+import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -15,13 +15,14 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
-import { useHostQuery } from "../../api";
+import { KpiTile, MetricIcon } from "../../components/visual";
+import { SPRING_SNAPPY } from "../../primitive/motion";
+import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
-import { useNavigation } from "../../routing";
+import { useCurrentHostId, useNavigation } from "../../routing";
 import { FINDING_KINDS, categoryCounts, filterFindings, type DiscoveryView, type MonitorSearch } from "./model";
-import { managedScope, type CheckResult, type Finding, type MonitorItems, type ObserveResult } from "./source";
+import { managedScope, type CheckResult, type Finding, type ObserveResult } from "./source";
 import { ItemsView } from "./ItemsView";
 import { DockerDiscovery } from "./DockerDiscovery";
 import { RootsView } from "./RootsView";
@@ -31,7 +32,7 @@ import { useFindingKindLabel } from "./labels";
 
 const ALL = "all";
 const CHECK_TONE: Record<string, BadgeTone> = { pass: "success", warning: "warning", fail: "danger" };
-const DISCOVERY_PATH = "/discovery" as const;
+const DISCOVERY_PATH = "/hosts/$hostId/services/discovery" as const;
 
 /**
  * /services/discovery：服务域下的平台级发现与监控。五个视图：
@@ -40,21 +41,28 @@ const DISCOVERY_PATH = "/discovery" as const;
  * 正在触发的指标告警（service.monitor.alerts）与服务根（service.discovery.config）。
  * 页头的“立即扫描”扫受管根（默认范围）；按范围扫描、路径观察、检查单个服务跟着发现与归属两个视图。
  */
+
 export function MonitoringPage({ search }: { search: MonitorSearch }) {
-  const { t } = useI18n();
+  const { t, format } = useI18n();
   const source = useSources().monitor;
   const { navigate } = useNavigation();
+  const hostId = useCurrentHostId();
+  const now = useNow();
   const openOnly = search.state !== "all";
-  const items = useHostQuery(["monitoring", "items"], (signal) => source.items(signal));
-  const findings = useHostQuery(["monitoring", "findings", openOnly], (signal) => source.findings(openOnly, signal));
-  const run = useRunAction();
-  const setSearch = (patch: Partial<MonitorSearch>) => void navigate({ to: DISCOVERY_PATH, search: { ...search, ...patch }, replace: true });
+  const items = useHostQuery((n) => queryKeys.host.monitoring.items(n), (signal) => source.items(signal));
+  const findings = useHostQuery((n) => queryKeys.host.monitoring.findings(n, openOnly), (signal) => source.findings(openOnly, signal));
+  const scanManaged = useActionMutation({
+    mutationFn: () => source.scan(managedScope()),
+    success: () => t("monitor.scanDone"),
+    invalidate: [queryMatchers.hostMonitoring],
+  });
+  const setSearch = (patch: Partial<MonitorSearch>) => void navigate({ to: DISCOVERY_PATH, params: { hostId }, search: { ...search, ...patch }, replace: true });
   const refresh = () => {
     items.reload();
     findings.reload();
   };
   const scan = async () => {
-    if (await run(() => source.scan(managedScope()), t("monitor.scanDone"))) refresh();
+    await scanManaged.run();
   };
   const title = t("module.discovery");
   const view: DiscoveryView = search.view ?? "findings";
@@ -62,19 +70,45 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
     key,
     label: t(("monitor.view." + key) as MessageKey),
     to: DISCOVERY_PATH,
+    params: { hostId },
     search: key === "findings" ? { state: search.state, severity: search.severity, kind: search.kind, q: search.q } : key === "items" ? { view: key, category: search.category, root: search.root, q: search.q } : { view: key },
     current: view === key,
   });
+
+  const open = findings.data?.filter((f) => !f.resolvedAt) ?? [];
+  const counts = items.data ? categoryCounts(items.data.items, undefined) : null;
+  const scanInfo = items.data?.lastScan;
+
   return (
     <PageScaffold
       title={title}
       description={t("module.discovery.desc")}
-      eyebrow={t("nav.group.operate")}
+      eyebrow={t("nav.host.services")}
       regionLabel={title}
-      hero
+      tabs={
+        <TabLinks
+          variant="underline"
+          label={t("nav.host.services")}
+          tabs={[
+            { key: "services", label: t("host.tab.servicesList"), to: "/hosts/$hostId/services", params: { hostId }, current: false },
+            { key: "discovery", label: t("host.tab.discovery"), to: "/hosts/$hostId/services/discovery", params: { hostId }, current: true },
+          ]}
+        />
+      }
+      meta={
+        scanInfo ? (
+          <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-2xs text-fg-tertiary">
+            <span>{t("monitor.lastScan", { when: format.relative(scanInfo.finishedAt || scanInfo.startedAt, now), at: format.dateTime(scanInfo.startedAt) })}</span>
+            {!scanInfo.complete ? <Badge tone="warning">{t("monitor.scanIncomplete")}</Badge> : null}
+            {scanInfo.error ? <span className="text-state-danger">{scanInfo.error}</span> : null}
+          </span>
+        ) : items.data ? (
+          <span className="text-2xs text-fg-tertiary">{t("monitor.noScan")}</span>
+        ) : null
+      }
       actions={
         <>
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
+          <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
             {t("common.refresh")}
           </Button>
           <ActionButton op="service.monitor.scan" variant="primary" icon={<ScanSearch aria-hidden className="size-3.5" />} question={t("monitor.scanQuestion")} onRun={() => void scan()}>
@@ -82,25 +116,125 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
           </ActionButton>
         </>
       }
+      toolbar={
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("alerts"), tab("roots")]} />
+          <div aria-label={t("module.discovery")} className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+            <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-inset/60 px-2 py-0.5 text-fg-secondary">
+              <span aria-hidden className="size-1.5 rounded-full bg-state-warning" />
+              {t("monitor.stat.warning")} <strong className="text-state-warning">{findings.data ? open.filter((f) => f.severity === "warning").length : "—"}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-inset/60 px-2 py-0.5 text-fg-secondary">
+              <span aria-hidden className="size-1.5 rounded-full bg-state-info" />
+              {t("monitor.stat.info")} <strong className="text-state-info">{findings.data ? open.filter((f) => f.severity !== "warning").length : "—"}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-inset/60 px-2 py-0.5 text-fg-secondary">
+              {t("monitor.stat.items")} <strong className="text-fg">{counts ? counts.service : "—"}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-inset/60 px-2 py-0.5 text-fg-secondary">
+              {t("monitor.stat.unregistered")}{" "}
+              <strong className={counts?.unregistered ? "text-state-warning" : "text-fg"}>{counts ? counts.unregistered : "—"}</strong>
+            </span>
+          </div>
+        </div>
+      }
     >
-      <div className="mb-4">
-        <NodeScopeBanner />
-      </div>
-      <Summary items={items.data ?? null} findings={findings.data ?? null} openOnly={openOnly} />
-      <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-3">
-        <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("alerts"), tab("roots")]} />
-      </div>
+      <NodeScopeBanner />
+      <m.section
+        aria-label={t("module.discovery")}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={SPRING_SNAPPY}
+        className="mb-3.5 grid grid-cols-2 gap-2.5 narrow:grid-cols-4"
+      >
+        <KpiTile
+          label={t("monitor.state.open")}
+          value={open.length}
+          tone={open.length > 0 ? "warning" : "success"}
+          icon="alerts"
+          iconTinted
+          active={view === "findings" && openOnly}
+          onClick={() => void navigate({ to: DISCOVERY_PATH, params: { hostId }, search: { state: undefined } })}
+        />
+        <KpiTile
+          label={t("monitor.view.findings")}
+          value={findings.data?.length ?? 0}
+          icon="audit"
+          iconTinted
+          active={view === "findings" && !openOnly}
+          onClick={() => void navigate({ to: DISCOVERY_PATH, params: { hostId }, search: { state: "all" } })}
+        />
+        <KpiTile
+          label={t("monitor.view.items")}
+          value={items.data?.items.length ?? 0}
+          icon="services"
+          iconTinted
+          active={view === "items"}
+          onClick={() => void navigate({ to: DISCOVERY_PATH, params: { hostId }, search: { view: "items" } })}
+        />
+        <KpiTile
+          label={t("monitor.view.roots")}
+          value={counts ? counts.service : 0}
+          tone="accent"
+          icon="security"
+          iconTinted
+          active={view === "roots"}
+          onClick={() => void navigate({ to: DISCOVERY_PATH, params: { hostId }, search: { view: "roots" } })}
+        />
+      </m.section>
       {view === "findings" ? (
-        <>
-          <div className="mb-3">
-            <FilterBar label={t("common.filter.label")} search={<SearchInput label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={(q) => setSearch({ q: q || undefined })} placeholder={t("monitor.filter.qPlaceholder")} />}>
-              <Select variant="filter" label={t("monitor.filter.state")} value={search.state ?? "open"} onValueChange={(v) => setSearch({ state: v === "all" ? "all" : undefined })} options={[{ value: "open", label: t("monitor.state.open") }, { value: "all", label: t("monitor.state.all") }]} />
-              <Select variant="filter" label={t("monitor.filter.severity")} value={search.severity ?? ALL} onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : (v as MonitorSearch["severity"]) })} options={[{ value: ALL, label: t("audit.filter.all") }, { value: "warning", label: t("monitor.severity.warning") }, { value: "info", label: t("monitor.severity.info") }]} />
-              <Select variant="filter" label={t("monitor.filter.kind")} value={search.kind ?? ALL} onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...FINDING_KINDS.map((k) => ({ value: k, label: t(("monitor.kind." + k) as MessageKey) }))]} />
-            </FilterBar>
+        <div className="flex flex-col gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <FilterBar
+                label={t("common.filter.label")}
+                search={
+                  <SearchInput
+                    label={t("common.search")}
+                    clearLabel={t("common.search.clear")}
+                    value={search.q ?? ""}
+                    onChange={(q) => setSearch({ q: q || undefined })}
+                    placeholder={t("monitor.filter.qPlaceholder")}
+                  />
+                }
+              >
+                <Select
+                  variant="filter"
+                  label={t("monitor.filter.state")}
+                  value={openOnly ? "open" : "all"}
+                  onValueChange={(v) => setSearch({ state: v === "all" ? "all" : undefined })}
+                  options={[
+                    { value: "open", label: t("monitor.state.open") },
+                    { value: "all", label: t("monitor.state.all") },
+                  ]}
+                />
+                <Select
+                  variant="filter"
+                  label={t("monitor.filter.severity")}
+                  value={search.severity ?? ALL}
+                  onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : (v as "warning" | "info") })}
+                  options={[
+                    { value: ALL, label: t("audit.filter.all") },
+                    { value: "warning", label: t("monitor.severity.warning") },
+                    { value: "info", label: t("monitor.severity.info") },
+                  ]}
+                />
+                <Select
+                  variant="filter"
+                  label={t("monitor.filter.kind")}
+                  value={search.kind ?? ALL}
+                  onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })}
+                  options={[
+                    { value: ALL, label: t("audit.filter.all") },
+                    ...FINDING_KINDS.map((k) => ({ value: k, label: t(("monitor.kind." + k) as MessageKey) })),
+                  ]}
+                />
+              </FilterBar>
+            </div>
+            {openOnly ? <span className="text-2xs text-fg-tertiary">{t("monitor.openOnlyHint")}</span> : null}
           </div>
           <ResourceView resource={findings}>{(all) => <FindingsTable rows={filterFindings(all, search)} total={all.length} />}</ResourceView>
-        </>
+        </div>
       ) : view === "items" ? (
         <ResourceView resource={items}>{(data) => <ItemsView data={data} search={search} setSearch={setSearch} />}</ResourceView>
       ) : view === "docker" ? (
@@ -111,48 +245,16 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
         <RootsView onSaved={items.reload} />
       )}
       {view === "findings" || view === "items" ? (
-        <>
-          {items.data ? <ScanPanel roots={items.data.roots} onDone={refresh} /> : null}
+        <div className="mt-6 grid grid-cols-1 gap-4 compact:grid-cols-2">
+          {items.data ? <div className="compact:col-span-2"><ScanPanel roots={items.data.roots} onDone={refresh} /></div> : null}
           <PathObserve />
           <ServiceCheck />
-        </>
+        </div>
       ) : null}
     </PageScaffold>
   );
 }
 
-function Summary({ items, findings, openOnly }: { items: MonitorItems | null; findings: readonly Finding[] | null; openOnly: boolean }) {
-  const { t, format } = useI18n();
-  const now = useNow();
-  const open = findings?.filter((f) => !f.resolvedAt) ?? [];
-  const scan = items?.lastScan;
-  const counts = items ? categoryCounts(items.items, undefined) : null;
-  const tiles = [
-    { key: "warning", label: t("monitor.stat.warning"), value: findings ? String(open.filter((f) => f.severity === "warning").length) : "—", tone: "text-state-warning" },
-    { key: "info", label: t("monitor.stat.info"), value: findings ? String(open.filter((f) => f.severity !== "warning").length) : "—", tone: "text-state-info" },
-    { key: "items", label: t("monitor.stat.items"), value: counts ? String(counts.service) : "—", tone: "text-fg" },
-    { key: "unregistered", label: t("monitor.stat.unregistered"), value: counts ? String(counts.unregistered) : "—", tone: counts?.unregistered ? "text-state-warning" : "text-fg" },
-  ];
-  return (
-    <div className="flex flex-col gap-3">
-      <StatBand label={t("module.discovery")} stats={tiles} />
-      <p className="flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
-        {scan ? (
-          <>
-            <span>{t("monitor.lastScan", { when: format.relative(scan.finishedAt || scan.startedAt, now), at: format.dateTime(scan.startedAt) })}</span>
-            <span>·</span>
-            <span>{t("monitor.scanStats", { entries: scan.entries, findings: scan.findings, mode: scan.mode })}</span>
-            {scan.complete ? null : <Badge tone="warning">{t("monitor.scanIncomplete")}</Badge>}
-            {scan.error ? <span className="text-state-danger">{scan.error}</span> : null}
-          </>
-        ) : items ? (
-          <span>{t("monitor.noScan")}</span>
-        ) : null}
-        {!openOnly ? null : <span className="ml-auto">{t("monitor.openOnlyHint")}</span>}
-      </p>
-    </div>
-  );
-}
 
 function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: number }) {
   const { t, format } = useI18n();
@@ -199,7 +301,7 @@ function PathObserve() {
     }
   };
   return (
-    <section aria-label={t("monitor.observe.title")} className="mt-8 rounded-lg border border-line-subtle bg-surface p-4">
+    <section aria-label={t("monitor.observe.title")} className="rounded-lg border border-line-subtle bg-surface p-4">
       <p className="type-label text-fg">{t("monitor.observe.title")}</p>
       <p className="mt-1 text-xs text-fg-tertiary">{t("monitor.observe.desc")}</p>
       <form
@@ -259,8 +361,11 @@ function ServiceCheck() {
     }
   };
   return (
-    <section aria-label={t("monitor.check.title")} className="mt-8 rounded-lg border border-line-subtle bg-surface p-4">
-      <p className="type-label text-fg">{t("monitor.check.title")}</p>
+    <section aria-label={t("monitor.check.title")} className="hairline-top rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) p-4 shadow-(--card-shadow) backdrop-blur-(--surface-blur)">
+      <div className="flex items-center gap-2">
+        <MetricIcon kind="security" tinted size="sm" />
+        <p className="type-label text-fg">{t("monitor.check.title")}</p>
+      </div>
       <p className="mt-1 text-xs text-fg-tertiary">{t("monitor.check.desc")}</p>
       <form
         className="mt-3 flex items-end gap-2"

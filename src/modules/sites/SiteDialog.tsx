@@ -5,10 +5,9 @@ import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
 import { Button } from "../../components/base/Button";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { draftIssue, draftOf, parseHosts, siteOf, type DraftIssue, type SiteDraft } from "./model";
 import type { GatewaySite } from "./source";
@@ -28,8 +27,13 @@ const ISSUE_KEY: Record<DraftIssue, MessageKey> = {
 export function SiteDialog({ site, onClose, onDone }: { site?: GatewaySite; onClose: () => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
   const { gateway: source, certs: certSource } = useSources();
-  const run = useRunAction();
-  const certs = useDomainQuery(["certs", "list"], (signal) => certSource.list(signal));
+  const saveSite = useActionMutation({
+    mutationFn: () => source.setSite(siteOf(draft)),
+    success: () => t("sites.saved", { name: draft.name }),
+    invalidate: [queryKeys.hub.sites.all],
+    onSuccess: () => onDone(draft.name),
+  });
+  const certs = useDomainQuery(queryKeys.hub.certs.list, (signal) => certSource.list(signal));
   const [draft, setDraft] = useState<SiteDraft>(() => draftOf(site));
   const editing = site !== undefined;
   const issue = draftIssue(draft);
@@ -40,7 +44,7 @@ export function SiteDialog({ site, onClose, onDone }: { site?: GatewaySite; onCl
   if (draft.cert) names.add(draft.cert);
   const issueText = issue ? t(ISSUE_KEY[issue.issue], { value: issue.value ?? "" }) : "";
   const submit = async () => {
-    if (await run(() => source.setSite(siteOf(draft)), t("sites.saved", { name: draft.name }))) onDone(draft.name);
+    await saveSite.run();
   };
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>

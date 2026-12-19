@@ -3,7 +3,8 @@ import type { ModuleManifest } from "../module-manifest";
 
 export const sitesModule: ModuleManifest = {
   id: "sites",
-  path: "/sites",
+  scope: "host",
+  path: "/hosts/$hostId/sites",
   titleKey: "module.sites",
   descriptionKey: "module.sites.desc",
   icon: Waypoints,

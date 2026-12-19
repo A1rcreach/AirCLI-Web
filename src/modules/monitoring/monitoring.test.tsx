@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
@@ -109,7 +109,7 @@ describe("发现模型", () => {
 describe("发现页", () => {
   it("默认只看未解决的发现；新的发现类别有中文名；统计与扫描信息", async () => {
     const src = sample();
-    await renderRoute("/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "发现" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(4));
     expect(within(table).getByText("所有人可写")).toBeTruthy();
@@ -121,7 +121,7 @@ describe("发现页", () => {
 
   it("含已解决；按严重程度过滤", async () => {
     const src = sample();
-    await renderRoute("/discovery?state=all&severity=warning", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?state=all&severity=warning", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "发现" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).getByText(TEST_ROOT + "/services/api/data")).toBeTruthy();
@@ -129,7 +129,7 @@ describe("发现页", () => {
   });
 
   it("目录归属：默认看受管条目，共同覆盖写出全部服务；切到未登记看到无人登记的目录", async () => {
-    await renderRoute("/discovery?view=items", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=items", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "目录归属" });
     expect(within(table).getByText(TEST_ROOT + "/services/shared")).toBeTruthy();
     expect(within(table).getByText("2 个服务共同覆盖")).toBeTruthy();
@@ -139,7 +139,7 @@ describe("发现页", () => {
   });
 
   it("目录归属：未登记分类与根过滤", async () => {
-    await renderRoute("/discovery?view=items&category=unregistered", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=items&category=unregistered", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "目录归属" });
     expect(within(table).getByText(TEST_ROOT + "/services/stray")).toBeTruthy();
     expect(within(table).getByText("0777 drwxrwxrwx")).toBeTruthy();
@@ -148,7 +148,7 @@ describe("发现页", () => {
 
   it("立即扫描与检查服务", async () => {
     const src = sample();
-    await renderRoute("/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     await userEvent.click(await screen.findByRole("button", { name: "立即扫描" }));
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
     await waitFor(() => expect(src.calls).toContain("scan"));
@@ -162,7 +162,7 @@ describe("发现页", () => {
 
 describe("Docker 自动发现", () => {
   it("列出发现的对象与处理结果：未登记的可收编，已自动登记的可接管，消失的不能操作", async () => {
-    await renderRoute("/discovery?view=docker", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=docker", { monitorSource: sample(), accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "发现的 Docker 对象" });
     const row = (key: string) => {
       const cell = within(table).getByText(key).closest("tr");
@@ -180,7 +180,7 @@ describe("Docker 自动发现", () => {
 
   it("忽略与立即发现：调后端、显示结果与错误", async () => {
     const src = sample();
-    await renderRoute("/discovery?view=docker", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=docker", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "发现的 Docker 对象" });
     const tr = within(table).getByText("container/grafana").closest("tr");
     if (!tr) throw new Error("no row");
@@ -202,7 +202,7 @@ describe("Docker 自动发现", () => {
       writes.push([key, value]);
       return setSystem(key, value);
     };
-    await renderRoute("/discovery?view=docker", { monitorSource: sample(), settingSource, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=docker", { monitorSource: sample(), settingSource, accessSource: createTestFactSource({ ops: OPS }) });
     const group = await screen.findByRole("radiogroup", { name: "自动发现模式" });
     await waitFor(() => expect(within(group).getByRole("radio", { name: "仅建议" }).getAttribute("aria-checked")).toBe("true"));
     await userEvent.click(within(group).getByRole("radio", { name: "自动登记" }));
@@ -216,7 +216,7 @@ describe("Docker 自动发现", () => {
 describe("服务根", () => {
   it("内建根只读位置与布局；新增观察根并保存", async () => {
     const src = sample();
-    await renderRoute("/discovery?view=roots", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=roots", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const builtin = await screen.findByRole("article", { name: /services/ });
     expect(within(builtin).getByText("内建")).toBeTruthy();
     expect(within(builtin).queryByRole("textbox", { name: "名字" })).toBeNull();
@@ -306,7 +306,7 @@ describe("指标采集与告警模型", () => {
 describe("按范围扫描、告警视图与默认根", () => {
   it("自定义范围：选根与运行时后扫描；全部是完整扫描", async () => {
     const src = sample();
-    await renderRoute("/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const panel = await screen.findByRole("region", { name: "按范围扫描" });
     await userEvent.click(within(panel).getByRole("radio", { name: "自定义" }));
     await userEvent.click(within(panel).getByRole("checkbox", { name: /legacy/ }));
@@ -321,14 +321,14 @@ describe("按范围扫描、告警视图与默认根", () => {
   });
   it("告警视图列出正在触发的规则，服务链到它的资源页", async () => {
     const src = createTestMonitorSource({ alerts: [{ service: "web", rule: { metric: "cpu", op: ">", threshold: 0.9, forSeconds: 300 }, measure: 1.25, since: 1_765_000_000 }] });
-    await renderRoute("/discovery?view=alerts", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=alerts", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: "告警" });
     expect(within(table).getByText("cpu > 0.9 for 300s")).toBeTruthy();
-    expect(within(table).getByRole("link", { name: /web/ }).getAttribute("href")).toBe("/services/web/metrics");
+    expect(within(table).getByRole("link", { name: /web/ }).getAttribute("href")).toBe("/hosts/local/services/web/metrics");
   });
   it("Docker 发现写出对象所在的服务根与来源；不在任何根里的照样列出", async () => {
     const src = createTestMonitorSource({ pending: { items: [pendingObject({ roots: ["services"] }), pendingObject({ key: "container/x", name: "x", service: "x" })] } });
-    await renderRoute("/discovery?view=docker", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=docker", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const table = await screen.findByRole("table", { name: /对象/ });
     expect(within(table).getAllByText("services").length).toBeGreaterThan(0);
     expect(within(table).getByText("不在任何服务根里")).toBeTruthy();
@@ -336,7 +336,7 @@ describe("按范围扫描、告警视图与默认根", () => {
   });
   it("把新的受管根设为默认：默认根不能移除，保存时只有它是默认", async () => {
     const src = sample();
-    await renderRoute("/discovery?view=roots", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
+    await renderRoute("/hosts/local/services/discovery?view=roots", { monitorSource: src, accessSource: createTestFactSource({ ops: OPS }) });
     const builtin = await screen.findByRole("article", { name: /services/ });
     expect(within(builtin).getByText("默认")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /新增服务根/ }));

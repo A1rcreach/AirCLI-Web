@@ -1,11 +1,12 @@
-import { KeyRound } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import type { ModuleManifest } from "../module-manifest";
 
 export const jitModule: ModuleManifest = {
   id: "jit",
-  path: "/jit",
+  scope: "governance",
+  path: "/governance/jit",
   group: "security",
-  icon: KeyRound,
+  icon: ShieldAlert,
   titleKey: "nav.jit",
   descriptionKey: "module.jit.desc",
   requires: "jit.grant.request",

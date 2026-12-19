@@ -1,14 +1,7 @@
-export interface Command {
-  id: string;
-  label: string;
-  group: string;
-  keywords?: readonly string[];
-  run: () => void;
-  /** 有值时条目仍列出但不可执行，选中（悬停或键盘移到）时显示原因 */
-  disabledReason?: string;
-}
+import type { Command } from "../../primitive/command-bus";
 
-/** 纯函数：按标签和关键字做不区分大小写的子序列匹配，前缀命中排在前面。 */
+
+/** 纯函数：按标签、副标题和关键字做不区分大小写的子序列匹配，前缀命中排在前面。 */
 export function filterCommands(commands: readonly Command[], query: string): Command[] {
   const q = query.trim().toLowerCase();
   if (!q) return [...commands];
@@ -21,7 +14,10 @@ export function filterCommands(commands: readonly Command[], query: string): Com
     return i === q.length ? 1 : 0;
   };
   return commands
-    .map((c) => ({ c, s: Math.max(score(c.label), ...(c.keywords ?? []).map(score)) }))
+    .map((c) => ({
+      c,
+      s: Math.max(score(c.label), c.subtitle ? score(c.subtitle) : 0, ...(c.keywords ?? []).map(score)),
+    }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
     .map((x) => x.c);

@@ -1,6 +1,6 @@
 import type { ControlTransport, OpName } from "../../control";
 import type { DockerInventory, ExtDFResult, ExtEnginePreviewResult, ExtEngineShowResult, RuntimeListResult } from "../../contract/contract";
-import type { ExtArgs } from "../services/ext";
+import type { ExtArgs } from "../services/public";
 
 /**
  * 运行时的探测结果（runtime.list，每次现探测）：not_installed 的运行时整类不显示。

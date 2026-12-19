@@ -8,7 +8,7 @@ import { FilterBar } from "../../components/composite/FilterBar";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { Time } from "../../components/composite/Time";
 import { useNow } from "../../primitive/time";
-import { AppLink } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../routing";
 import { ITEM_CATEGORIES, categoryCounts, filterItems, modeText, sortObjects, type MonitorSearch } from "./model";
 import type { DiscoveryObject, ItemCategory, MonitorItem, MonitorItems } from "./source";
 import { useRuleLabel } from "./labels";
@@ -80,12 +80,13 @@ function ItemsTable({ rows }: { rows: readonly MonitorItem[] }) {
 /** 归属：覆盖它的服务（可能不止一个），或解释它的运行时对象；都没有时写“无人登记” */
 function Attribution({ item: i }: { item: MonitorItem }) {
   const { t } = useI18n();
+  const hostId = useCurrentHostId();
   if (i.services.length) {
     return (
       <span className="flex flex-col gap-1">
         <span className="flex flex-wrap gap-1">
           {i.services.map((s) => (
-            <AppLink key={s} to="/services/$name" params={{ name: s }} className="rounded-sm bg-inset px-1.5 font-mono text-xs text-fg hover:text-accent-fg">
+            <AppLink key={s} to="/hosts/$hostId/services/$name" params={{ hostId, name: s }} className="rounded-sm bg-inset px-1.5 font-mono text-xs text-fg hover:text-accent-fg">
               {s}
             </AppLink>
           ))}
@@ -101,6 +102,7 @@ function Attribution({ item: i }: { item: MonitorItem }) {
 /** 扫描看到的运行时对象：还没被认领的（待确认）在前；它们锚定的目录归为关联目录，不再重复报告 */
 function ObjectsSection({ objects }: { objects: readonly DiscoveryObject[] }) {
   const { t } = useI18n();
+  const hostId = useCurrentHostId();
   const rule = useRuleLabel();
   if (!objects.length) return null;
   const columns: Column<DiscoveryObject>[] = [
@@ -124,7 +126,7 @@ function ObjectsSection({ objects }: { objects: readonly DiscoveryObject[] }) {
       header: t("monitor.col.attribution"),
       cell: (o) =>
         o.service ? (
-          <AppLink to="/services/$name" params={{ name: o.service }} className="font-mono text-xs text-fg hover:text-accent-fg">
+          <AppLink to="/hosts/$hostId/services/$name" params={{ hostId, name: o.service }} className="font-mono text-xs text-fg hover:text-accent-fg">
             {o.service}
           </AppLink>
         ) : (

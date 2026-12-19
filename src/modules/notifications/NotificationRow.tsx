@@ -14,8 +14,8 @@ export function NotificationRow({ n, now, compact, onRead }: { n: Notification; 
     <li
       className={clsx(
         "group flex gap-3 rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) shadow-(--card-shadow) transition-colors duration-fast",
-        compact ? "px-2.5 py-2" : "px-4 py-3.5",
-        n.read ? "opacity-75" : "border-accent/20 bg-[color-mix(in_oklab,var(--color-accent)_7%,var(--card-bg))]",
+        compact ? "px-2.5 py-2" : "px-3.5 py-2.5",
+        n.read ? "opacity-75" : "hairline-top border-accent/30 bg-[color-mix(in_oklab,var(--color-accent)_8%,var(--card-bg))]",
       )}
     >
       <span aria-hidden className={clsx("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-line" : clsx(TONE[n.severity], "animate-breathe shadow-[0_0_10px_currentColor]"))} />

@@ -1,3 +1,6 @@
+import { DISCOVERY_VIEWS, type DiscoveryView, type MonitorSearch } from "./search";
+
+export type { DiscoveryView, MonitorSearch };
 import { ITEM_CATEGORIES, managedScope, type DiscoveryObject, type Finding, type ItemCategory, type MonitorItem, type PendingObject, type ScanScope } from "./source";
 import { ruleText, type FiringAlert } from "./series";
 
@@ -7,23 +10,6 @@ import { ruleText, type FiringAlert } from "./series";
  * external_dep 的对象是“<条目> -> <依赖路径>”。
  */
 export const FINDING_KINDS = ["unregistered", "layout", "stray_listener", "external_dep", "symlink_escape", "world_writable", "owner_mismatch", "path_missing", "external_unit"] as const;
-
-/** 发现页的视图：默认看发现；items = 目录归属，docker = Docker 自动发现，alerts = 正在触发的指标告警，roots = 服务根 */
-export const DISCOVERY_VIEWS = ["findings", "items", "docker", "alerts", "roots"] as const;
-export type DiscoveryView = (typeof DISCOVERY_VIEWS)[number];
-
-export interface MonitorSearch {
-  view?: Exclude<DiscoveryView, "findings">;
-  /** 默认只看未解决；all = 含已解决 */
-  state?: "all";
-  severity?: "warning" | "info";
-  kind?: string;
-  /** 条目分类，默认 service */
-  category?: Exclude<ItemCategory, "service">;
-  /** 只看一个服务根 */
-  root?: string;
-  q?: string;
-}
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 

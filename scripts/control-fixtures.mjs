@@ -14,7 +14,7 @@ const CATALOG = {
   unchanged: false,
   categories: { appearance: { "zh-CN": "外观", en: "Appearance" }, interaction: { "zh-CN": "确认与交互", en: "Confirmation & interaction" }, plugins: { "zh-CN": "插件", en: "Plugins" } },
   items: [
-    { key: "ui.theme", scope: "account", kind: "enum", default: "dark", values: ["system", "dark", "light", "glass"], category: "appearance", order: 10, security: false, lockable: false, floor: false, public: false, text: text("主题", "Theme", { zh: { system: "跟随系统", dark: "深色", light: "浅色", glass: "玻璃" }, en: { system: "System", dark: "Dark", light: "Light", glass: "Glass" } }) },
+    { key: "ui.theme", scope: "account", kind: "enum", default: "dark", values: ["system", "light", "dark", "glass", "violet", "slate"], category: "appearance", order: 10, security: false, lockable: false, floor: false, public: false, text: text("主题", "Theme", { zh: { system: "跟随系统", light: "浅色", dark: "深色", glass: "玻璃", violet: "紫暗", slate: "冷灰暗" }, en: { system: "System", light: "Light", dark: "Dark", glass: "Glass", violet: "Violet", slate: "Slate" } }) },
     { key: "ui.density", scope: "account", kind: "enum", default: "comfortable", values: ["comfortable", "compact"], category: "appearance", order: 20, security: false, lockable: false, floor: false, public: false, text: text("密度", "Density", { zh: { comfortable: "舒适", compact: "紧凑" }, en: { comfortable: "Comfortable", compact: "Compact" } }) },
     { key: "ui.confirm_hold_ms", scope: "account", kind: "int", default: 1200, min: 800, max: 3000, step: 100, category: "interaction", order: 10, security: true, lockable: true, floor: true, public: false, text: text("按住确认时长", "Hold-to-confirm duration") },
   ],
@@ -502,6 +502,46 @@ const LOG_TEXT = [
 const logLine = (i) => ({ at: (Math.floor(Date.now() / 1000) - (600 - i) * 2) * 1e6 + (i * 7919) % 1e6, text: LOG_TEXT[(i * 5) % LOG_TEXT.length] });
 
 
+const makeNodeTelemetrySeries = (nodeId, sinceSec = 0) => {
+  const now = Math.floor(Date.now() / 1000);
+  const span = sinceSec > 0 ? Math.max(900, now - sinceSec) : 900;
+  const count = 36;
+  const step = Math.max(15, Math.floor(span / count));
+  const seed = nodeId === "hub-1" ? 0 : nodeId === "n-edge-a" ? 1.7 : 3.2;
+  const baseCpu = nodeId === "hub-1" ? 34 : nodeId === "n-edge-a" ? 56 : 18;
+  const baseMem = nodeId === "hub-1" ? 54 : nodeId === "n-edge-a" ? 68 : 41;
+  const baseDisk = nodeId === "hub-1" ? 48 : nodeId === "n-edge-a" ? 62 : 71;
+  const memTotal = 16 * 1024 ** 3;
+  const diskTotal = 250 * 1024 ** 3;
+  return Array.from({ length: count }, (_, i) => {
+    const ts = now - (count - 1 - i) * step;
+    const wave = Math.sin(i / 4 + seed) * 11 + Math.cos(i / 7 + seed) * 5;
+    const cpu = Math.max(6, Math.min(92, baseCpu + wave));
+    const memPct = Math.max(20, Math.min(90, baseMem + Math.sin(i / 6 + seed) * 4));
+    const rx = Math.round((2.4 + Math.max(0, Math.sin(i / 3 + seed)) * 3.2) * 1024 * 1024);
+    const tx = Math.round((1.1 + Math.max(0, Math.cos(i / 4 + seed)) * 1.9) * 1024 * 1024);
+    return {
+      node_id: nodeId,
+      ts,
+      cpu_percent: Number(cpu.toFixed(1)),
+      load1: Number((cpu / 28).toFixed(2)),
+      load5: Number((cpu / 30).toFixed(2)),
+      load15: Number((cpu / 32).toFixed(2)),
+      mem_used_bytes: Math.round((memPct / 100) * memTotal),
+      mem_total_bytes: memTotal,
+      swap_used_bytes: 0,
+      swap_total_bytes: 2 * 1024 ** 3,
+      disk_used_bytes: Math.round((baseDisk / 100) * diskTotal),
+      disk_total_bytes: diskTotal,
+      net_rx_bps: rx,
+      net_tx_bps: tx,
+      net_rx_total_bytes: rx * 3600,
+      net_tx_total_bytes: tx * 3600,
+      uptime_sec: 86400 * 14 + i * step,
+    };
+  });
+};
+
 const NODE_FIXTURE_NODES = () => {
   const now = Math.floor(Date.now() / 1000);
   return [
@@ -644,7 +684,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       caller: { account: "zhu", roles: ["member", "ops"] },
       web_read_only: false,
       ops: {
-        "system.status": allow(), "system.health": allow(), "node.list": allow(), "node.show": allow(), "node.hub.status": allow(), "node.hub.enable": allow("write", "standard"), "node.hub.disable": allow("write", "critical"), "node.token.list": allow(), "node.token.create": allow("write", "standard"), "node.token.revoke": allow("write", "critical"), "node.enroll": allow("write", "standard"), "node.rename": allow("write", "standard"), "node.labels.set": allow("write", "standard"), "node.leave": allow("write", "critical"), "node.revoke": allow("write", "critical"), "node.desired.get": allow(), "node.desired.submit": allow("write", "standard"), "node.sync.list": allow(), "node.sync.show": allow(), "node.sync.create": allow("write", "standard"), "node.sync.cancel": allow("write", "standard"), "node.restore.list": allow(), "node.restore.show": allow(), "node.restore.create": allow("write", "standard"), "node.restore.cancel": allow("write", "standard"), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
+        "system.status": allow(), "system.health": allow(), "node.list": allow(), "node.show": allow(), "node.telemetry.latest": allow(), "node.telemetry.series": allow(), "node.hub.status": allow(), "node.hub.enable": allow("write", "standard"), "node.hub.disable": allow("write", "critical"), "node.token.list": allow(), "node.token.create": allow("write", "standard"), "node.token.revoke": allow("write", "critical"), "node.enroll": allow("write", "standard"), "node.rename": allow("write", "standard"), "node.labels.set": allow("write", "standard"), "node.leave": allow("write", "critical"), "node.revoke": allow("write", "critical"), "node.desired.get": allow(), "node.desired.submit": allow("write", "standard"), "node.sync.list": allow(), "node.sync.show": allow(), "node.sync.create": allow("write", "standard"), "node.sync.cancel": allow("write", "standard"), "node.restore.list": allow(), "node.restore.show": allow(), "node.restore.create": allow("write", "standard"), "node.restore.cancel": allow("write", "standard"), "service.list": allow(), "service.show": allow(), "service.status": allow(), "service.logs": allow(), "service.stats": allow(),
         "service.ext.docker.top": allow(), "service.ext.docker.logs.export": allow(), ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "recreate"].map((n) => ["service.ext.docker." + n, allow("write", "standard")])), "service.ext.docker.purge": admin ? allow("write", "critical") : deny("admin-required", "write"),
         ...Object.fromEntries(["pods", "related", "hpa", "history"].map((n) => ["service.ext.kube." + n, allow()])), "service.ext.kube.scale": allow("write", "standard"), "service.ext.kube.rollout.undo": admin ? allow("write", "critical") : deny("admin-required", "write"),
         "service.ext.docker.network.connect": allow("write", "standard"), "service.ext.docker.network.disconnect": allow("write", "standard"), "service.ext.docker.compose.show": allow(), "service.ext.docker.compose.files": allow(), "service.ext.docker.compose.rebuild": allow("write", "standard"),
@@ -700,7 +740,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "service.status": (p) => SERVICES.find((s) => s.name === p.name),
     "service.show": (p) => {
       const info = SERVICES.find((s) => s.name === p.name);
-      return { info, spec: { name: info.name, kind: info.kind, description: { web: "公司官网与下单前端", api: "订单与客户 API", nginx: "入口反向代理（发行版 unit）", postgres: "主数据库", worker: "后台任务队列", redis: "会话与缓存", metrics: "主机指标采集", backup: "夜间备份任务", grafana: "监控看板", "uptime-kuma": "外部可用性探测（compose 项目 monitoring）", minio: "对象存储", storefront: "商城前端（Deployment）", "orders-api": "订单 API（Deployment，HPA 管副本）", ledger: "总账数据库（StatefulSet，Argo CD 管着）", "log-shipper": "节点日志采集（DaemonSet）" }[info.name] ?? "", runtime: { kind: info.runtime }, monitor: { paths: [], ports: info.ports ?? [], external_deps: [] }, desired: info.desired, depends_on: info.depends_on }, monitor: { enabled: true, paths: ["/srv/airctl/services/" + info.name], external_deps: [], history: { enabled: true, interval: "30s", raw_retention: "7d" } }, plain: true, grants: info.privileged ? ["privileged"] : [], artifact_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", stale: info.name === "api", expected: { installed_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", exec_start: info.native?.systemd?.exec_start ?? [], uid: 1001, gid: 1001 } };
+      return { info, spec: { name: info.name, kind: info.kind, description: { web: "公司官网与下单前端", api: "订单与客户 API", nginx: "入口反向代理（发行版 unit）", postgres: "主数据库", worker: "后台任务队列", redis: "会话与缓存", metrics: "主机指标采集", backup: "夜间备份任务", grafana: "监控看板", "uptime-kuma": "外部可用性探测（compose 项目 monitoring）", minio: "对象存储", storefront: "商城前端（Deployment）", "orders-api": "订单 API（Deployment，HPA 管副本）", ledger: "总账数据库（StatefulSet，Argo CD 管着）", "log-shipper": "节点日志采集（DaemonSet）" }[info.name] ?? "", runtime: { kind: info.runtime }, monitor: { paths: [], ports: info.ports ?? [], external_deps: [] }, desired: info.desired, depends_on: info.depends_on }, monitor: { enabled: true, paths: ["/srv/airctl/services/" + info.name], external_deps: [], collect: { enabled: true, interval_seconds: 30, metrics: ["cpu", "memory"], retention_days: 7 }, alerts: [] }, plain: true, grants: info.privileged ? ["privileged"] : [], artifact_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", stale: info.name === "api", expected: { installed_digest: "7c41e09a5b2d8f1e3a6c9b0d2e4f7a8c1b3d5e7f9a0c2e4b6d8f0a1c3e5b7d9f", exec_start: info.native?.systemd?.exec_start ?? [], uid: 1001, gid: 1001 } };
     },
     "service.logs": (p) => {
       const total = 600 + Math.floor((Date.now() / 1000) % 100000 / 3);
@@ -888,6 +928,8 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "node.hub.enable": (p) => ({ mode: "on", node_id: "hub-1", hub_endpoint: p.listen || ":7443", heartbeat_sec: p.heartbeat_sec || 30, offline_sec: p.offline_sec || 90, ca_fingerprint: CONTRACT_FINGERPRINT }),
     "node.hub.disable": () => ({ mode: "off", node_id: "", hub_endpoint: "", heartbeat_sec: 30, offline_sec: 90, ca_fingerprint: "" }),
     "node.list": () => ({ nodes: NODE_FIXTURE_NODES() }),
+    "node.telemetry.latest": () => ["hub-1", "n-edge-a", "n-edge-b"].map((id) => { const s = makeNodeTelemetrySeries(id); return s[s.length - 1]; }),
+    "node.telemetry.series": (p) => makeNodeTelemetrySeries(p.node_id || "hub-1", p.since || 0),
     "node.show": (p) => ({ node: NODE_FIXTURE_NODES().find((n) => n.id === p.id) || NODE_FIXTURE_NODES()[0], inventory_json: p.id === "n-join" ? "" : JSON.stringify({ services: [{ name: "web", kind: "server", runtime: "docker", origin: "managed", installed: true, phase: "running", ports: [8080, 8443] }, { name: "api", kind: "server", runtime: "docker", origin: "adopted", installed: true, phase: "stopped", ports: [9000] }, { name: "worker", kind: "server", runtime: "systemd", origin: "managed", installed: true, phase: "running" }, { name: "cron-report", kind: "oneshot", runtime: "systemd", origin: "registered", installed: false }] }) }),
     "node.rename": () => ({}),
     "node.labels.set": () => ({}),

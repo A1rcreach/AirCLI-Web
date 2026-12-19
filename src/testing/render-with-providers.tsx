@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import type { ComponentProps, ReactElement } from "react";
 import { QueryClient } from "@tanstack/react-query";
 import { AppProviders } from "../app/AppProviders";
+import { AuthenticatedProviders } from "../app/AuthenticatedProviders";
 import { createTestAppElement, createTestRouterElement } from "../routing/testing";
 import type { SettingSource } from "../settings";
 import { createAccessStore, type FactSource } from "../access";
@@ -66,7 +67,7 @@ export interface TestSources {
 
 /** 组件测试统一入口：与线上相同的 Provider 组合，数据源全部是测试替身；固定中文与深色；路由用内存 history。 */
 export async function renderWithProviders(ui: ReactElement, { route = "/", ...sources }: { route?: string } & TestSources = {}) {
-  return renderRouted(await createTestRouterElement(ui, route), sources);
+  return renderRouted(await createTestRouterElement(<AuthenticatedProviders>{ui}</AuthenticatedProviders>, route), sources);
 }
 
 /** 页面级集成测试：整棵真实路由树停在 route（外框、搜索参数、子路由都和线上一样），数据源同样是替身。 */

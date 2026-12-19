@@ -10,8 +10,7 @@ import { Select } from "../../components/base/Select";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { NodesScaffold } from "./NodesScaffold";
@@ -22,8 +21,7 @@ export function TokensPage() {
   const { t, format } = useI18n();
   const source = useSources().nodes;
   const now = useNow();
-  const run = useRunAction();
-  const tokens = useDomainQuery(["nodes", "tokens"], (signal) => source.listTokens(signal));
+  const tokens = useDomainQuery(queryKeys.hub.nodes.tokens, (signal) => source.listTokens(signal));
   const [createOpen, setCreateOpen] = useState(false);
   const [kind, setKind] = useState<"once" | "reusable">("once");
   const [label, setLabel] = useState("");
@@ -61,7 +59,7 @@ export function TokensPage() {
             resource={x.id}
             variant="danger"
             question={t("nodes.token.revokeQuestion")}
-            onRun={() => void run(() => source.revokeToken(x.id).then(tokens.reload), t("nodes.token.revokedDone"))}
+            onRun={() => void revokeToken.run(x.id)}
           >
             {t("nodes.token.revoke")}
           </ActionButton>
@@ -79,8 +77,17 @@ export function TokensPage() {
     setCreated(result);
     setCreateOpen(false);
     setLabel("");
-    tokens.reload();
   };
+  const createToken = useActionMutation({
+    mutationFn: submitCreate,
+    success: () => t("nodes.token.created"),
+    invalidate: [queryKeys.hub.nodes.tokens],
+  });
+  const revokeToken = useActionMutation({
+    mutationFn: (tokenId: string) => source.revokeToken(tokenId),
+    success: () => t("nodes.token.revokedDone"),
+    invalidate: [queryKeys.hub.nodes.tokens],
+  });
 
   return (
     <NodesScaffold
@@ -127,7 +134,7 @@ export function TokensPage() {
               <Button variant="ghost" onClick={() => setCreateOpen(false)}>
                 {t("dialog.cancel")}
               </Button>
-              <ActionButton op="node.token.create" variant="primary" onRun={() => void run(submitCreate, t("nodes.token.created"))}>
+              <ActionButton op="node.token.create" variant="primary" onRun={() => void createToken.run()}>
                 {t("nodes.token.create")}
               </ActionButton>
             </>

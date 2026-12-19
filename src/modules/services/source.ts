@@ -3,13 +3,14 @@ import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/termin
 import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, MonitorAlertRule } from "../../contract/contract";
 import { panelOf, pickOptions, type ExtArgs, type ParamFrom } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
-import { toRule, wireRule, type AlertRule, type CollectConfig } from "../monitoring/series";
+import { toRule, wireRule, type AlertRule, type CollectConfig } from "../monitoring/public";
 
 export type { PanelData } from "./panels";
 
 /** 统一相位（后端 domain/machine/phase.go 由各运行时的原生状态映射而来） */
-export const PHASES = ["running", "starting", "degraded", "paused", "stopping", "stopped", "failed", "absent", "unknown"] as const;
-export type Phase = (typeof PHASES)[number];
+import { PHASES, type Phase } from "./search";
+
+export type { Phase } from "./search";
 
 /** 通用生命周期动作：每个都是一个 service.* 写 op */
 export const ACTIONS = ["start", "stop", "restart", "reload", "enable", "disable"] as const;

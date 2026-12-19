@@ -1,7 +1,7 @@
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
 import { useServiceDetail } from "./service-detail-context";
@@ -32,7 +32,7 @@ function UnitText({ name }: { name: string }) {
   const i18n = useI18n();
   const { t } = i18n;
   const { services: source } = useSources();
-  const unit = useHostQuery(["services", "detail", name, "unit"], (signal) => source.unit(name, signal));
+  const unit = useHostQuery((n) => queryKeys.host.services.unit(n, name), (signal) => source.unit(name, signal));
   return (
     <ResourceView resource={unit}>
       {(u) => (

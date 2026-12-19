@@ -3,7 +3,8 @@ import type { ModuleManifest } from "../module-manifest";
 
 export const servicesModule: ModuleManifest = {
   id: "services",
-  path: "/services",
+  scope: "host",
+  path: "/hosts/$hostId/services",
   titleKey: "module.services",
   descriptionKey: "module.services.desc",
   icon: Boxes,

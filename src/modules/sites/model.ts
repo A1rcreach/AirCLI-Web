@@ -1,3 +1,4 @@
+import type { SiteSearch } from "./search";
 import type { GatewaySite } from "./source";
 
 /** 网关状态自动重读的间隔（毫秒）：进程崩溃、退避、升级交接都在这个节奏里看到 */
@@ -17,15 +18,6 @@ export function sandboxAbi(sandbox: string): number | null {
 
 /** ABI 低于 4 的内核挡不住 TCP bind（监听都由控制服务传入，bind 只是多余的能力） */
 export const ABI_BLOCKS_BIND = 4;
-
-export interface SiteSearch {
-  q?: string;
-}
-
-export function parseSiteSearch(raw: Record<string, unknown>): SiteSearch {
-  const q = typeof raw.q === "string" ? raw.q.trim() : "";
-  return q ? { q } : {};
-}
 
 export function filterSites(sites: readonly GatewaySite[], search: SiteSearch): GatewaySite[] {
   const q = search.q?.toLowerCase();
@@ -79,3 +71,4 @@ export function draftIssue(d: SiteDraft): { issue: DraftIssue; value?: string } 
 export function siteOf(d: SiteDraft): GatewaySite {
   return { name: d.name, hosts: parseHosts(d.hosts), cert: d.cert, routes: d.routes.map((r) => ({ path: r.path, upstream: r.upstream.trim() })) };
 }
+export type { SiteSearch } from "./search";

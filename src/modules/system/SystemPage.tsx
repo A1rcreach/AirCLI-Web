@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { formatDuration } from "../../i18n/format";
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -7,9 +8,12 @@ import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { AppLink } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../routing";
+import { TabLinks } from "../../components/composite/TabLinks";
+import { KpiTile, MetricIcon } from "../../components/visual";
+import { SPRING_SNAPPY } from "../../primitive/motion";
 
 /**
  * /system：系统信息（只读，system.config.show）。主机代理与控制服务的配置文件设置、内部通道证书代次。
@@ -17,18 +21,30 @@ import { AppLink } from "../../routing";
  */
 export function SystemPage() {
   const { t, locale } = useI18n();
+  const hostId = useCurrentHostId();
   const source = useSources().system;
-  const info = useDomainQuery(["system", "config"], (signal) => source.show(signal));
+  const info = useDomainQuery(queryKeys.hub.system.config, (signal) => source.show(signal));
   const title = t("module.system");
   const none = <span className="text-fg-tertiary">{t("system.none")}</span>;
   return (
     <PageScaffold
       title={title}
       description={t("module.system.desc")}
-      eyebrow={t("nav.group.system")}
+      eyebrow={t("nav.host.system")}
       regionLabel={title}
+      tabs={
+        <TabLinks
+          variant="underline"
+          label={t("nav.host.system")}
+          tabs={[
+            { key: "info", label: t("host.tab.systemInfo"), to: "/hosts/$hostId/system", params: { hostId }, current: true },
+            { key: "sync", label: t("host.tab.sync"), to: "/hosts/$hostId/system/sync", params: { hostId }, current: false },
+            { key: "restore", label: t("host.tab.restore"), to: "/hosts/$hostId/system/restore", params: { hostId }, current: false },
+          ]}
+        />
+      }
       actions={
-        <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={info.reload}>
+        <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={info.reload}>
           {t("common.refresh")}
         </Button>
       }
@@ -36,9 +52,43 @@ export function SystemPage() {
       <ResourceView resource={info}>
         {(s) => (
           <div className="flex flex-col gap-5">
+            <m.section
+              aria-label={title}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_SNAPPY}
+              className="grid grid-cols-2 gap-2.5 narrow:grid-cols-4"
+            >
+              <KpiTile
+                label={t("system.agent")}
+                value={s.agent.controlUnit || "aircli"}
+                icon="hosts"
+                iconTinted
+              />
+              <KpiTile
+                label={t("system.control.readOnly")}
+                value={s.control.configured ? (s.control.readOnly ? t("system.control.readOnlyOn") : t("system.control.readOnlyOff")) : "—"}
+                tone={s.control.readOnly ? "warning" : "success"}
+                icon="security"
+                iconTinted
+              />
+              <KpiTile
+                label={t("system.control.channel")}
+                value={s.control.configured ? s.control.channelMode.toUpperCase() : "—"}
+                icon="network"
+                iconTinted
+              />
+              <KpiTile
+                label={t("system.channels")}
+                value={s.channels.length}
+                tone="accent"
+                icon="certificates"
+                iconTinted
+              />
+            </m.section>
             <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
-              <Card as="section">
-                <CardHeader title={t("system.agent")} />
+              <Card as="section" className="surface-hero surface-chamfer-sm hairline-top">
+                <CardHeader title={<span className="inline-flex items-center gap-2"><MetricIcon kind="hosts" tinted size="sm" />{t("system.agent")}</span>} />
                 <CardBody>
                   <Fields
                     items={[
@@ -51,8 +101,8 @@ export function SystemPage() {
                   />
                 </CardBody>
               </Card>
-              <Card as="section">
-                <CardHeader title={t("system.control")} />
+              <Card as="section" className="surface-hero surface-chamfer-sm hairline-top">
+                <CardHeader title={<span className="inline-flex items-center gap-2"><MetricIcon kind="hub" tinted size="sm" />{t("system.control")}</span>} />
                 <CardBody>
                   {s.control.configured ? (
                     <Fields
@@ -70,8 +120,8 @@ export function SystemPage() {
                 </CardBody>
               </Card>
             </div>
-            <Card as="section">
-              <CardHeader title={t("system.channels")} />
+            <Card as="section" className="hairline-top">
+              <CardHeader title={<span className="inline-flex items-center gap-2"><MetricIcon kind="certificates" tinted size="sm" />{t("system.channels")}</span>} />
               <CardBody className="flex flex-col gap-3">
                 <p className="text-xs text-fg-tertiary">{t("system.channels.desc")}</p>
                 {s.channels.length ? (
@@ -91,7 +141,7 @@ export function SystemPage() {
             </Card>
             <p className="text-xs text-fg-tertiary">
               {t("system.runtime.desc")}{" "}
-              <AppLink to="/settings" className="text-accent-fg hover:underline">
+              <AppLink to="/governance/settings" className="text-accent-fg hover:underline">
                 {t("system.runtime.settingsLink")}
               </AppLink>
             </p>

@@ -1,25 +1,184 @@
-/**
- * 统一的 TanStack Query Key 工厂：
- * - host(nodeId, ...)：宿主机域数据，严格绑定当前目标节点（local | node_id），切节点自动隔离缓存；
- * - hub(...)：控制面全局数据，始终来自 Hub 视角。
- */
-export const queryKeys = {
-  host: (nodeId: string | null) => ["host", nodeId ?? "local"] as const,
-  services: (nodeId: string | null) => ["host", nodeId ?? "local", "services"] as const,
-  serviceDetail: (nodeId: string | null, name: string) => ["host", nodeId ?? "local", "services", name] as const,
-  runtimes: (nodeId: string | null) => ["host", nodeId ?? "local", "runtimes"] as const,
-  discovery: (nodeId: string | null) => ["host", nodeId ?? "local", "discovery"] as const,
+import type { QueryKey } from "@tanstack/react-query";
 
-  hub: ["hub"] as const,
-  overview: ["hub", "overview"] as const,
-  nodes: ["hub", "nodes"] as const,
-  nodeDetail: (id: string) => ["hub", "nodes", id] as const,
-  nodeTelemetryTraffic: (month?: string) => ["hub", "nodes", "telemetry-traffic", month ?? "current"] as const,
-  jit: (nodeId?: string) => ["hub", "jit", nodeId ?? "all"] as const,
-  sites: ["hub", "sites"] as const,
-  certs: ["hub", "certs"] as const,
-  identity: ["hub", "identity"] as const,
-  sso: ["hub", "sso"] as const,
-  audit: ["hub", "audit"] as const,
-  system: ["hub", "system"] as const,
-};
+/**
+ * 全站唯一的 TanStack Query Key 工厂与匹配器（单一真相源）。
+ *
+ * 层级约定：
+ * - host(nodeId, 域, ...)：宿主机域数据，严格绑定目标节点（null = 本机 local），切节点自动隔离缓存；
+ * - hub(域, ...)：控制面全局数据，始终来自 Hub 视角。
+ *
+ * 业务模块、页面与 SSE 桥接器只能从这里取 key / 匹配器，禁止手写裸数组字面量（由 architecture.test.ts 守卫）。
+ */
+
+export type NodeId = string | null;
+
+const scope = (nodeId: NodeId): string => nodeId ?? "local";
+
+export const queryKeys = {
+  host: {
+    /** 某节点的全部宿主机域缓存（仅用于节点级整体清理，SSE 不使用） */
+    all: (nodeId: NodeId) => ["host", scope(nodeId)] as const,
+    services: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "services"] as const,
+      list: (nodeId: NodeId) => ["host", scope(nodeId), "services", "list"] as const,
+      candidates: (nodeId: NodeId) => ["host", scope(nodeId), "services", "candidates"] as const,
+      templates: (nodeId: NodeId) => ["host", scope(nodeId), "services", "templates"] as const,
+      detail: (nodeId: NodeId, name: string) => ["host", scope(nodeId), "services", "detail", name] as const,
+      unit: (nodeId: NodeId, name: string) => ["host", scope(nodeId), "services", "detail", name, "unit"] as const,
+      panel: (nodeId: NodeId, name: string, panel: string) =>
+        ["host", scope(nodeId), "services", "detail", name, "panel", panel] as const,
+      backups: (nodeId: NodeId, name: string) => ["host", scope(nodeId), "services", "detail", name, "backups"] as const,
+      composeHistory: (nodeId: NodeId, name: string) =>
+        ["host", scope(nodeId), "services", "detail", name, "compose", "history"] as const,
+      composeFiles: (nodeId: NodeId, name: string) =>
+        ["host", scope(nodeId), "services", "detail", name, "compose", "files"] as const,
+      composeVersion: (nodeId: NodeId, name: string, version: number) =>
+        ["host", scope(nodeId), "services", "detail", name, "compose", "version", version] as const,
+    },
+    runtimes: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "runtimes"] as const,
+      list: (nodeId: NodeId) => ["host", scope(nodeId), "runtimes", "list"] as const,
+      engine: (nodeId: NodeId) => ["host", scope(nodeId), "runtimes", "engine"] as const,
+      inventory: (nodeId: NodeId) => ["host", scope(nodeId), "runtimes", "inventory"] as const,
+      disk: (nodeId: NodeId) => ["host", scope(nodeId), "runtimes", "disk"] as const,
+    },
+    monitoring: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring"] as const,
+      items: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring", "items"] as const,
+      findings: (nodeId: NodeId, openOnly: boolean) => ["host", scope(nodeId), "monitoring", "findings", openOnly] as const,
+      alerts: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring", "alerts"] as const,
+      pending: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring", "pending"] as const,
+      roots: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring", "roots"] as const,
+      rootsIfAllowed: (nodeId: NodeId, allowed: boolean) =>
+        ["host", scope(nodeId), "monitoring", "roots", allowed] as const,
+      catalogIfAllowed: (nodeId: NodeId, allowed: boolean) =>
+        ["host", scope(nodeId), "monitoring", "catalog", allowed] as const,
+      series: (nodeId: NodeId, name: string, range: string, metrics: string) =>
+        ["host", scope(nodeId), "monitoring", "series", name, range, metrics] as const,
+    },
+    dashboard: {
+      services: (nodeId: NodeId) => ["host", scope(nodeId), "dashboard", "services"] as const,
+    },
+  },
+  hub: {
+    all: ["hub"] as const,
+    overview: {
+      all: ["hub", "overview"] as const,
+      health: ["hub", "overview", "health"] as const,
+      telemetrySeries: (nodeIds: readonly string[]) => ["hub", "overview", "telemetry-series", nodeIds] as const,
+    },
+    dashboard: {
+      all: ["hub", "dashboard"] as const,
+      nodes: ["hub", "dashboard", "nodes"] as const,
+      certs: ["hub", "dashboard", "certs"] as const,
+      findings: ["hub", "dashboard", "findings"] as const,
+      audit: ["hub", "dashboard", "audit"] as const,
+    },
+    nodes: {
+      all: ["hub", "nodes"] as const,
+      /** 节点名录（nodes 模块的 NodeRecord[]，经 sources.nodes.list） */
+      list: ["hub", "nodes", "list"] as const,
+      /** 节点目录（控制面原始 NodeInfo[]，经 client.call("node.list")；与 list 形状不同，必须分开缓存） */
+      directory: ["hub", "nodes", "directory"] as const,
+      hubStatus: ["hub", "nodes", "hub"] as const,
+      detail: (id: string) => ["hub", "nodes", "detail", id] as const,
+      desired: (id: string) => ["hub", "nodes", "desired", id] as const,
+      tokens: ["hub", "nodes", "tokens"] as const,
+      syncJobs: ["hub", "nodes", "sync"] as const,
+      syncJob: (id: string) => ["hub", "nodes", "sync", id] as const,
+      restoreJobs: ["hub", "nodes", "restore"] as const,
+      restoreJob: (id: string) => ["hub", "nodes", "restore", id] as const,
+      telemetryTraffic: (month?: string) => ["hub", "nodes", "telemetry-traffic", month ?? "current"] as const,
+      telemetryLatest: ["hub", "nodes", "telemetry-latest"] as const,
+      telemetrySeries: (id: string, windowMinutes: number) =>
+        ["hub", "nodes", "detail", id, "telemetry-series", windowMinutes] as const,
+      dashboardSeries: (windowMinutes: number, nodeIds: string) =>
+        ["hub", "nodes", "dashboard-series", windowMinutes, nodeIds] as const,
+    },
+    certs: {
+      all: ["hub", "certs"] as const,
+      list: ["hub", "certs", "list"] as const,
+      detail: (name: string) => ["hub", "certs", "detail", name] as const,
+      channel: ["hub", "certs", "channel"] as const,
+      caFingerprint: (ca: string) => ["hub", "certs", "ca-fp", ca] as const,
+    },
+    sites: {
+      all: ["hub", "sites"] as const,
+      list: ["hub", "sites", "list"] as const,
+      status: ["hub", "sites", "status"] as const,
+    },
+    identity: {
+      all: ["hub", "identity"] as const,
+      accounts: ["hub", "identity", "accounts"] as const,
+      roles: ["hub", "identity", "roles"] as const,
+      role: (name: string) => ["hub", "identity", "role", name] as const,
+      remoteCerts: ["hub", "identity", "remoteCerts"] as const,
+      tokens: ["hub", "identity", "tokens"] as const,
+    },
+    sso: {
+      all: ["hub", "sso"] as const,
+      accounts: ["hub", "sso", "accounts"] as const,
+      sessions: ["hub", "sso", "sessions"] as const,
+      oidcClients: ["hub", "sso", "oidc-clients"] as const,
+      oidcKeys: ["hub", "sso", "oidc-keys"] as const,
+    },
+    jit: {
+      all: ["hub", "jit"] as const,
+      grants: (nodeId?: string) => ["hub", "jit", nodeId ?? "all"] as const,
+    },
+    audit: {
+      all: ["hub", "audit"] as const,
+      verify: (layer: string) => ["hub", "audit", "verify", layer] as const,
+      authz: (filter: unknown, tick?: number) =>
+        tick === undefined ? (["hub", "audit", "authz", filter] as const) : (["hub", "audit", "authz", filter, tick] as const),
+      exec: (filter: unknown, tick: number) => ["hub", "audit", "exec", filter, tick] as const,
+    },
+    system: {
+      all: ["hub", "system"] as const,
+      config: ["hub", "system", "config"] as const,
+    },
+    session: {
+      all: ["hub", "session"] as const,
+      list: (account: string) => ["hub", "session", "list", account] as const,
+    },
+  },
+} as const;
+
+/** 查询匹配器：只读 queryKey，可直接作为 invalidateQueries / refetchQueries 的 predicate。 */
+export type QueryMatcher = (query: { readonly queryKey: QueryKey }) => boolean;
+
+/** 前缀匹配（与 TanStack 默认的 partial 匹配语义一致，但限定在同一命名空间内）。 */
+export function matchKey(prefix: QueryKey): QueryMatcher {
+  return ({ queryKey }) => prefix.every((part, i) => queryKey[i] === part);
+}
+
+/** 任一匹配器命中即命中。 */
+export function matchAny(...matchers: readonly QueryMatcher[]): QueryMatcher {
+  return (query) => matchers.some((m) => m(query));
+}
+
+/** 宿主机域：任意节点下的某个域（domain 为 key 的第 3 段，如 services / runtimes / monitoring）。 */
+export function matchHostDomain(domain: string, sub?: (queryKey: QueryKey) => boolean): QueryMatcher {
+  return ({ queryKey }) => queryKey[0] === "host" && queryKey[2] === domain && (sub ? sub(queryKey) : true);
+}
+
+export const queryMatchers = {
+  /** 任意节点的服务清单类查询（列表、候选、模板），不含任何服务详情 */
+  hostServiceLists: matchHostDomain("services", (k) => k[3] !== "detail"),
+  /** 任意节点下某个服务的详情及其子资源（unit / panel / backups / compose） */
+  hostServiceDetail: (name: string): QueryMatcher =>
+    matchHostDomain("services", (k) => k[3] === "detail" && k[4] === name),
+  hostServices: matchHostDomain("services"),
+  hostRuntimes: matchHostDomain("runtimes"),
+  hostMonitoring: matchHostDomain("monitoring"),
+  /** 任意节点的待确认发现对象 */
+  hostDiscoveryPending: matchHostDomain("monitoring", (k) => k[3] === "pending"),
+  hostDashboardServices: matchHostDomain("dashboard", (k) => k[3] === "services"),
+  hubDomain: (domain: string): QueryMatcher => ({ queryKey }) => queryKey[0] === "hub" && queryKey[1] === domain,
+  /** 大盘手动刷新：大盘自身查询 + 大盘遥测序列 + 集群最新遥测 */
+  dashboardRefresh: (({ queryKey }) =>
+    (queryKey[0] === "hub" && queryKey[1] === "dashboard") ||
+    (queryKey[0] === "host" && queryKey[2] === "dashboard") ||
+    queryKey.includes("dashboard-series") ||
+    queryKey.includes("telemetry-latest")) as QueryMatcher,
+} as const;

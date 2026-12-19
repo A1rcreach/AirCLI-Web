@@ -1,4 +1,5 @@
-import { PHASES, type Phase } from "../services/source";
+import { PHASES } from "../services/public";
+import type { Phase } from "../services/public";
 
 /** 节点上报的库存摘要里的一个服务（后端 inventory_json.services[]） */
 export type InventoryService = {

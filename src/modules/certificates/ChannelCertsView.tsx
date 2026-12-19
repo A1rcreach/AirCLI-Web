@@ -11,7 +11,7 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
@@ -45,7 +45,7 @@ function ChannelCertsBody() {
   const { t, format } = i18n;
   const source = useSources().certs;
   const now = useNow();
-  const certs = useDomainQuery(["certs", "channel"], (signal) => source.listChannelCerts(signal));
+  const certs = useDomainQuery(queryKeys.hub.certs.channel, (signal) => source.listChannelCerts(signal));
   const [revoking, setRevoking] = useState<ChannelCert | null>(null);
   const revoke = useAvailability("cert.channel.revoke");
   const revokeReason = revoke.state === "unavailable" ? describeCause(revoke.cause, i18n) : undefined;
@@ -88,26 +88,26 @@ function ChannelCertsBody() {
         ];
         return (
           <div className="flex flex-col gap-5">
-            <CaCard current={current ?? all.at(-1)} />
+            <CaCard
+              current={current ?? all.at(-1)}
+              activeCurrent={current}
+              revokeReason={revokeReason}
+              onRevoke={() => current && setRevoking(current)}
+            />
             <section aria-label={t("cert.channel.title")} className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-medium text-fg-secondary">{t("cert.channel.title")}</h2>
                   <p className="max-w-3xl text-xs text-fg-tertiary">{t("cert.channel.desc")}</p>
                 </div>
-                <div className="flex gap-2">
-                  <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
-                    {t("common.refresh")}
-                  </Button>
-                  <Button variant="danger" icon={<Ban aria-hidden className="size-3.5" />} unavailableReason={revokeReason ?? (current ? undefined : t("cert.channel.noCurrent"))} onClick={() => current && setRevoking(current)}>
-                    {t("cert.channel.revoke")}
-                  </Button>
-                </div>
+                <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
+                  {t("common.refresh")}
+                </Button>
               </div>
               <DataTable label={t("cert.channel.table")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={current?.serial ?? null} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} empty={t("cert.channel.empty")} />
               <p className="text-xs text-fg-tertiary">
                 {t("cert.channel.remoteNote")}{" "}
-                <AppLink to="/identity/credentials" search={{ kind: "remote" }} className="text-accent-fg hover:underline">
+                <AppLink to="/governance/identity/credentials" search={{ kind: "remote" }} className="text-accent-fg hover:underline">
                   {t("cert.channel.remoteLink")}
                 </AppLink>
               </p>
@@ -130,11 +130,21 @@ function ChannelCertsBody() {
 }
 
 /** 内部通道 CA：没有单独的 op，CA 证书就是每张内部通道证书 PEM 里的第二张；指纹在浏览器里算。 */
-function CaCard({ current }: { current: ChannelCert | undefined }) {
+function CaCard({
+  current,
+  activeCurrent,
+  revokeReason,
+  onRevoke,
+}: {
+  current: ChannelCert | undefined;
+  activeCurrent: ChannelCert | undefined;
+  revokeReason: string | undefined;
+  onRevoke: () => void;
+}) {
   const i18n = useI18n();
   const { t } = i18n;
   const ca = current ? pemBlocks(current.certificate)[1] : undefined;
-  const fp = useDomainQuery(["certs", "ca-fp", ca ?? ""], () => (ca ? pemFingerprint(ca) : Promise.resolve(null)));
+  const fp = useDomainQuery(queryKeys.hub.certs.caFingerprint(ca ?? ""), () => (ca ? pemFingerprint(ca) : Promise.resolve(null)));
   const [copied, setCopied] = useState(false);
   const title = t("cert.ca.title");
   return (
@@ -161,6 +171,21 @@ function CaCard({ current }: { current: ChannelCert | undefined }) {
       ) : (
         <p className="text-xs text-fg-tertiary">{t("cert.ca.none")}</p>
       )}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-3 rounded-md border border-state-danger/25 bg-(image:--danger-zone-bg) px-3.5 py-2.5">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-state-danger">{t("cert.channel.dangerTitle")}</p>
+          <p className="mt-0.5 text-2xs text-fg-tertiary">{t("cert.channel.dangerDesc")}</p>
+        </div>
+        <Button
+          size="sm"
+          variant="danger"
+          icon={<Ban aria-hidden className="size-3.5" />}
+          unavailableReason={revokeReason ?? (activeCurrent ? undefined : t("cert.channel.noCurrent"))}
+          onClick={onRevoke}
+        >
+          {t("cert.channel.revoke")}
+        </Button>
+      </div>
     </section>
   );
 }

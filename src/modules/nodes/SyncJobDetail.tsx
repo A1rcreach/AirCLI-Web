@@ -5,10 +5,9 @@ import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useRunAction } from "../../components/composite/run-action";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { AppLink } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
 import { jobReallySucceeded } from "./model";
@@ -16,21 +15,26 @@ import { jobReallySucceeded } from "./model";
 /** /nodes/sync/$id：同步任务详情；成功仅当各目标 applied。 */
 export function SyncJobDetail({ id }: { id: string }) {
   const { t, format } = useI18n();
+  const hostId = useCurrentHostId();
   const source = useSources().nodes;
-  const run = useRunAction();
-  const job = useDomainQuery(["nodes", "sync", id], (signal) => source.showSync(id, signal), { refetchInterval: 3000 });
+  const cancelSync = useActionMutation({
+    mutationFn: () => source.cancelSync(id),
+    success: () => t("nodes.job.cancelled"),
+    invalidate: [queryKeys.hub.nodes.syncJob(id), queryKeys.hub.nodes.syncJobs],
+  });
+  const job = useDomainQuery(queryKeys.hub.nodes.syncJob(id), (signal) => source.showSync(id, signal), { refetchInterval: 3000 });
 
   return (
     <PageScaffold
       title={t("nodes.sync.detailTitle")}
       description={t("nodes.sync.detailDesc")}
-      eyebrow={t("module.nodes")}
+      eyebrow={t("nav.host.system")}
       regionLabel={t("nodes.sync.detailTitle")}
       actions={
         <div className="flex items-center gap-2">
-          <AppLink to="/nodes/sync" className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
+          <AppLink to="/hosts/$hostId/system/sync" params={{ hostId }} className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
             <ArrowLeft aria-hidden className="size-3.5" />
-            {t("nodes.back")}
+            {t("nodes.sync.back")}
           </AppLink>
           <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={job.reload}>
             {t("common.refresh")}
@@ -59,7 +63,7 @@ export function SyncJobDetail({ id }: { id: string }) {
                         resource={j.id}
                         variant="danger"
                         question={t("nodes.job.cancelQuestion")}
-                        onRun={() => void run(() => source.cancelSync(j.id).then(job.reload), t("nodes.job.cancelled"))}
+                        onRun={() => void cancelSync.run()}
                       >
                         {t("nodes.job.cancel")}
                       </ActionButton>

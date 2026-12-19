@@ -25,7 +25,7 @@ async function open(path, theme = "dark") {
   await context.route("**/api/events**", createEventsFixture());
   await context.route("**/api/op/**", createControlFixtures({ theme, admin: true }));
   await context.routeWebSocket("**/api/session/channel", createTerminalSocketFixture());
-  await context.addInitScript((th) => localStorage.setItem("aircreach.settings", JSON.stringify({ catalog: { items: [] }, snapshot: { account: "zhu", values: { "ui.theme": th } } })), theme);
+  await context.addInitScript((th) => localStorage.setItem("aircli.settings.cache", JSON.stringify({ catalog: { items: [] }, snapshot: { account: "zhu", values: { "ui.theme": th } } })), theme);
   const page = await context.newPage();
   page.setDefaultTimeout(120000);
   await page.goto(base + path);

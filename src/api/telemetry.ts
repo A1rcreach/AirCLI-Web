@@ -10,7 +10,7 @@ import { queryKeys } from "./keys";
 export function useTelemetryCluster(enabled = true): readonly NodeTelemetrySample[] {
   const client = useAppClient();
   const { data: initial } = useQuery({
-    queryKey: [...queryKeys.nodes, "telemetry-latest"],
+    queryKey: queryKeys.hub.nodes.telemetryLatest,
     queryFn: () => client.call("node.telemetry.latest"),
     enabled,
     staleTime: 10_000,
@@ -37,7 +37,7 @@ export function useNodeTelemetry(nodeId: string, windowMinutes = 15): {
 } {
   const client = useAppClient();
   const { data: historical, isLoading } = useQuery({
-    queryKey: [...queryKeys.nodeDetail(nodeId), "telemetry-series", windowMinutes],
+    queryKey: queryKeys.hub.nodes.telemetrySeries(nodeId, windowMinutes),
     queryFn: () => {
       const since = windowMinutes > 15 ? Math.floor(Date.now() / 1000) - windowMinutes * 60 : 0;
       return client.call("node.telemetry.series", since > 0 ? { node_id: nodeId, since } : { node_id: nodeId });

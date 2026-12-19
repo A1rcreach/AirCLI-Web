@@ -44,7 +44,7 @@
   --color-state-info-soft: var(--color-info-tint);
 
   --color-focus-ring: var(--color-focus);
-  --color-decor-dawn: var(--color-decor-warm);
+  --color-decor-warm: var(--color-decor-warm);
   --color-transparent: transparent;
   --color-current: currentColor;
 
@@ -110,7 +110,7 @@
   font-family: var(--font-brand);
   font-size: clamp(2rem, 1.2rem + 1.6vw, 2.75rem);
   line-height: 1.15;
-  font-weight: var(--font-weight-regular);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-display);
 }
 @utility type-headline {

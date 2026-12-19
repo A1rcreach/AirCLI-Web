@@ -8,7 +8,7 @@ import { applyTheme, themeFromSetting, type ThemeName } from "../theme/theme";
 
 /** 应用还没起来时（核对中、打开时就对不上、连不上）的外观：按上次缓存的 ui.theme / ui.locale，没有缓存按默认与浏览器语言 */
 function standaloneLook(): { theme: ThemeName; locale: Locale } {
-  const values = readSettingsCache(globalThis.localStorage)?.snapshot.values ?? {};
+  const values = readSettingsCache()?.snapshot.values ?? {};
   const locale = values["ui.locale"];
   return {
     theme: themeFromSetting(String(values["ui.theme"] ?? "dark"), globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true),
@@ -81,7 +81,7 @@ function Screen({ tone, overlay = false, t, state, onRetry }: { tone: "mismatch"
       aria-modal="true"
       aria-labelledby="contract-title"
       aria-describedby="contract-desc"
-      className={overlay ? "fixed inset-0 z-(--z-toast) grid place-items-center bg-scrim p-6 backdrop-blur-md" : "glow-hero noise relative grid h-dvh place-items-center overflow-hidden bg-page text-fg p-6"}
+      className={overlay ? "fixed inset-0 z-(--z-toast) grid place-items-center bg-scrim p-6 backdrop-blur-md" : "material-glow material-noise relative grid h-dvh place-items-center overflow-hidden bg-page text-fg p-6"}
     >
       <section className="material-glass relative w-full max-w-lg overflow-hidden rounded-xl p-7 shadow-xl">
         <div aria-hidden className={"pointer-events-none absolute inset-x-0 top-0 h-px " + (tone === "mismatch" ? "bg-state-warning" : "bg-state-danger")} />

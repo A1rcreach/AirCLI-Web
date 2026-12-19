@@ -1,439 +1,435 @@
-import type { ReactNode } from "react";
-import { Activity, ArrowUpRight, Bell, Boxes, Globe, ShieldCheck, ScrollText, ServerCog, Zap } from "lucide-react";
-import { clsx } from "clsx";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, RotateCcw, Server } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
-import type { ModuleManifest } from "../module-manifest";
-import { servicesModule } from "../services/manifest";
-import { sitesModule } from "../sites/manifest";
-import { certificatesModule } from "../certificates/manifest";
-import { identityModule } from "../identity/manifest";
-import { auditModule } from "../audit/manifest";
-import { usePhaseLabel } from "../services/use-labels";
-import { PHASES } from "../services/source";
-
-import { PageScaffold } from "../../layout/PageScaffold";
-import { Badge } from "../../components/base/Badge";
-import { Skeleton } from "../../components/base/Skeleton";
-import { HashText } from "../../components/composite/HashText";
-import { Metric } from "../../components/composite/Metric";
-import { BandSurface } from "../../components/composite/StatBand";
-import { bandCellEdges } from "../../components/composite/band";
-import { useDomainQuery, useHostQuery, type DomainQueryResult } from "../../api";
+import { useAccessState } from "../../access";
+import { queryKeys, useDomainQuery, useTelemetryCluster } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useInbox } from "../notifications/public";
+import { PageScaffold } from "../../layout/PageScaffold";
+import { AppLink, LOCAL_HOST_ID, useNavigation } from "../../routing";
 import { useNow } from "../../primitive/time";
-import { describeCause, useAccessState, useAvailability, type OpName } from "../../access";
-import { AppLink, type RoutePath, type RouteSearch } from "../../routing";
-import { expiryTier } from "../certificates/model";
-import { pairRequests, requestResult } from "../audit/model";
-import { ResultBadge } from "../audit/labels";
-import { useInbox } from "../notifications/inbox-context";
-import { PhaseBadge } from "../sites/labels";
-import { STATUS_POLL_MS, sandboxAbi } from "../sites/model";
-import { PhaseText } from "../services/labels";
-import { LIST_POLL_MS, phaseColor, phaseCounts } from "../services/model";
+import { useFavoriteHosts } from "../../primitive/host-favorites";
+import { OrbitalLoader } from "../../brand";
+import { useStaggerEntrance } from "../../motion";
+import { EmptyState } from "../../components/composite/EmptyState";
+import { expiryTier } from "../certificates/public";
+import { LIST_POLL_MS, phaseCounts } from "../services/public";
+import { STATUS_POLL_MS } from "../sites/public";
+import { OverviewBentoHero } from "./OverviewBentoHero";
+import { HostWallToolbar } from "./HostWallToolbar";
+import { HostCard, type HubControlContext } from "./HostCard";
+import { HostListView } from "./HostListView";
+import { AttentionStrip, type AttentionAction } from "./AttentionStrip";
+import {
+  buildHostWallItems,
+  filterHostWall,
+  type HostFilter,
+} from "./model";
+import { setOverviewHostView, useOverviewHostView } from "./prefs";
+import type { OverviewSearch } from "./search";
 
 /**
- * /overview：一屏看全局。每张卡只读自己模块的真实数据源，没有权限的卡写明原因而不是隐藏；
+ * 旗舰全局主机态势墙（/overview）：
+ * - 顶部 Bento 首屏：左侧 2×3 高质感 KPI 磁贴 + 右侧轻量内联 SVG 世界主机拓扑小地图（支持地区联动筛选与直达主机）；
+ * - 主视口：全部主机实时态势墙（Komari 级精致卡片网格 / 高密度列表双视图，偏好持久化）；
+ * - 底部：按需折叠的「待处理事项」带（无异常时不渲染占位）；
+ * - 1 → N 平滑演进：仅 1 台主机且未携带 ?view=all 时直达该主机单机工作区，返回时带 ?view=all 防死循环。
  */
-export function OverviewPage() {
-  const i18n = useI18n();
-  const { t } = i18n;
+export function OverviewPage({ search }: { search?: OverviewSearch }) {
+  const { t, format, locale } = useI18n();
+  const { snapshot } = useAccessState();
+  const sources = useSources();
+  const { navigate } = useNavigation();
+  const now = useNow();
+  const favorites = useFavoriteHosts();
+  const view = useOverviewHostView();
+  const { state: notifState } = useInbox();
+
+  const [filter, setFilter] = useState<HostFilter>("all");
+  const [query, setQuery] = useState("");
+  const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
+  const redirectedRef = useRef(false);
+  const attentionRef = useRef<HTMLDivElement>(null);
+  const hostGridRef = useRef<HTMLDivElement>(null);
+
+  const can = (op: string) => Boolean(snapshot?.ops.get(op)?.allow);
+  const canNodes = can("node.list");
+  const canServices = can("service.list");
+  const canCerts = can("cert.list");
+  const canGateway = can("gateway.status");
+  const canSites = can("gateway.site.list");
+  const canMonitor = can("service.monitor.findings");
+
+  const nodesQuery = useDomainQuery(
+    queryKeys.hub.nodes.list,
+    (signal) => sources.nodes.list(signal),
+    { enabled: canNodes },
+  );
+  const hubQuery = useDomainQuery(
+    queryKeys.hub.nodes.hubStatus,
+    (signal) => sources.nodes.hubStatus(signal),
+    { enabled: canNodes },
+  );
+  const telemetry = useTelemetryCluster(canNodes);
+
+  const servicesQuery = useDomainQuery(
+    queryKeys.host.services.list(null),
+    (signal) => sources.services.list(signal),
+    { enabled: canServices, refetchInterval: LIST_POLL_MS },
+  );
+  const certsQuery = useDomainQuery(
+    queryKeys.hub.certs.list,
+    (signal) => sources.certs.list(signal),
+    { enabled: canCerts },
+  );
+  const gatewayQuery = useDomainQuery(
+    queryKeys.hub.sites.status,
+    (signal) => sources.gateway.status(signal),
+    { enabled: canGateway, refetchInterval: STATUS_POLL_MS },
+  );
+  const sitesQuery = useDomainQuery(
+    queryKeys.hub.sites.list,
+    (signal) => sources.gateway.sites(signal),
+    { enabled: canSites },
+  );
+  const findingsQuery = useDomainQuery(
+    queryKeys.host.monitoring.findings(null, true),
+    (signal) => sources.monitor.findings(true, signal),
+    { enabled: canMonitor },
+  );
+
+  // 1 → N 平滑演进：仅 1 台主机且未带 ?view=all 时直达该主机单机工作区
+  const rawNodes = nodesQuery.data;
+  const shouldAutoEnterSingleHost =
+    canNodes &&
+    rawNodes !== undefined &&
+    rawNodes.length === 1 &&
+    search?.view !== "all";
+
+  useEffect(() => {
+    if (!shouldAutoEnterSingleHost || redirectedRef.current) return;
+    const only = rawNodes?.[0];
+    if (!only) return;
+    redirectedRef.current = true;
+    void navigate({ to: "/hosts/$hostId", params: { hostId: only.id }, replace: true });
+  }, [navigate, rawNodes, shouldAutoEnterSingleHost]);
+
+  const serviceSummary = useMemo(() => {
+    const list = servicesQuery.data ?? [];
+    const counts = phaseCounts(list);
+    const failed = (counts.get("failed") ?? 0) + (counts.get("degraded") ?? 0);
+    return {
+      list,
+      total: list.length,
+      running: counts.get("running") ?? 0,
+      failed,
+    };
+  }, [servicesQuery.data]);
+
+  const certSummary = useMemo(() => {
+    const list = certsQuery.data ?? [];
+    let expired = 0;
+    let expiring = 0;
+    const attentionCerts: { name: string; notAfter: number; expired: boolean }[] = [];
+    for (const c of list) {
+      const tier = expiryTier(c.notAfter, now);
+      if (tier === "expired") {
+        expired += 1;
+        attentionCerts.push({ name: c.name, notAfter: c.notAfter, expired: true });
+      } else if (tier === "d7" || tier === "d14" || tier === "d30") {
+        expiring += 1;
+        attentionCerts.push({ name: c.name, notAfter: c.notAfter, expired: false });
+      }
+    }
+    attentionCerts.sort((a, b) => a.notAfter - b.notAfter);
+    return { total: list.length, expired, expiring, attentionCerts };
+  }, [certsQuery.data, now]);
+
+  const hubNodeId = hubQuery.data?.nodeId;
+  const targetHostId = useMemo(() => {
+    if (hubNodeId && rawNodes?.some((n) => n.id === hubNodeId)) return hubNodeId;
+    return LOCAL_HOST_ID;
+  }, [hubNodeId, rawNodes]);
+
+  const wallItems = useMemo(
+    () =>
+      buildHostWallItems({
+        nodes: rawNodes ?? [],
+        telemetry,
+        hubNodeId,
+        favorites,
+        hubFailedServices: serviceSummary.failed,
+      }),
+    [favorites, hubNodeId, rawNodes, serviceSummary.failed, telemetry],
+  );
+
+  const onlineHosts = useMemo(() => wallItems.filter((i) => i.online).length, [wallItems]);
+
+  const { totalRxBps, totalTxBps, totalTrafficBytes } = useMemo(() => {
+    let rx = 0;
+    let tx = 0;
+    let total = 0;
+    for (const item of wallItems) {
+      if (!item.online || !item.telemetry) continue;
+      rx += item.telemetry.net_rx_bps;
+      tx += item.telemetry.net_tx_bps;
+      total += item.telemetry.net_rx_total_bytes + item.telemetry.net_tx_total_bytes;
+    }
+    return { totalRxBps: rx, totalTxBps: tx, totalTrafficBytes: total };
+  }, [wallItems]);
+
+  const counts = useMemo(
+    () => ({
+      all: wallItems.length,
+      attention: wallItems.filter((i) => i.needsAttention || i.isHighLoad).length,
+      online: onlineHosts,
+      offline: wallItems.length - onlineHosts,
+      highLoad: wallItems.filter((i) => i.isHighLoad).length,
+      favorite: wallItems.filter((i) => i.isFavorite).length,
+    }),
+    [onlineHosts, wallItems],
+  );
+
+  const selectedRegionLabel = useMemo(() => {
+    if (!selectedRegion) return null;
+    const match = wallItems.find((i) => i.meta.region?.key === selectedRegion)?.meta.region;
+    if (!match) return selectedRegion;
+    const name = locale === "en" ? match.nameEn : match.nameZh;
+    return match.flag ? `${match.flag} ${name}` : name;
+  }, [locale, selectedRegion, wallItems]);
+
+  const visibleItems = useMemo(
+    () => filterHostWall(wallItems, filter, query, selectedRegion),
+    [filter, query, selectedRegion, wallItems],
+  );
+  useStaggerEntrance(
+    hostGridRef,
+    {
+      selector: "[data-host-card]",
+      y: 12,
+      stagger: 0.045,
+      disabled: view !== "grid" || visibleItems.length === 0,
+    },
+    [view, filter, selectedRegion, visibleItems.length],
+  );
+
+  const hubContext: HubControlContext | undefined = useMemo(() => {
+    if (!canServices && !canSites && !canGateway) return undefined;
+    const sitesTotal = sitesQuery.data?.length ?? gatewayQuery.data?.sites ?? 0;
+    return {
+      servicesRunning: serviceSummary.running,
+      servicesTotal: serviceSummary.total,
+      servicesFailed: serviceSummary.failed,
+      sitesTotal,
+    };
+  }, [canGateway, canServices, canSites, gatewayQuery.data?.sites, serviceSummary, sitesQuery.data?.length]);
+
+  const warningFindings = useMemo(
+    () => (findingsQuery.data ?? []).filter((f) => f.severity === "warning"),
+    [findingsQuery.data],
+  );
+  const alertCount = (findingsQuery.data?.length ?? 0) + notifState.unread;
+
+  const attentionActions = useMemo<AttentionAction[]>(() => {
+    const actions: AttentionAction[] = [];
+
+    for (const host of wallItems) {
+      if (!host.online) {
+        actions.push({
+          id: `host-off:${host.id}`,
+          kind: "host",
+          severity: "danger",
+          title: t("overview.attention.hostOffline", { name: host.name }),
+          detail: host.address || host.id,
+          to: "/hosts/$hostId",
+          params: { hostId: host.id },
+        });
+      } else if (host.node.inventoryStale) {
+        actions.push({
+          id: `host-stale:${host.id}`,
+          kind: "host",
+          severity: "warning",
+          title: t("overview.attention.hostStale", { name: host.name }),
+          detail: t("nodes.inventory.stale"),
+          to: "/hosts/$hostId",
+          params: { hostId: host.id },
+        });
+      }
+    }
+
+    for (const svc of serviceSummary.list) {
+      if (svc.phase === "failed" || svc.phase === "degraded") {
+        actions.push({
+          id: `svc:${svc.name}`,
+          kind: "service",
+          severity: svc.phase === "failed" ? "danger" : "warning",
+          title: t("overview.attention.serviceIssue", { name: svc.name }),
+          detail: svc.phase,
+          to: "/hosts/$hostId/services/$name",
+          params: { hostId: targetHostId, name: svc.name },
+        });
+      }
+    }
+
+    for (const cert of certSummary.attentionCerts) {
+      actions.push({
+        id: `cert:${cert.name}`,
+        kind: "cert",
+        severity: cert.expired ? "danger" : "warning",
+        title: cert.expired
+          ? t("overview.attention.certExpired", { name: cert.name })
+          : t("overview.attention.certExpiring", { name: cert.name }),
+        detail: format.relative(cert.notAfter, now),
+        to: "/hosts/$hostId/sites/certificates",
+        params: { hostId: targetHostId },
+        search: { expiring: 30 },
+      });
+    }
+
+    for (const finding of warningFindings) {
+      actions.push({
+        id: `finding:${finding.id}`,
+        kind: "alert",
+        severity: "warning",
+        title: finding.subject,
+        detail: finding.detail,
+        to: "/hosts/$hostId/services",
+        params: { hostId: targetHostId },
+      });
+    }
+
+    return actions;
+  }, [certSummary.attentionCerts, format, now, serviceSummary.list, t, targetHostId, wallItems, warningFindings]);
+
   const title = t("module.overview");
-  return (
-    <PageScaffold title={title} description={t("module.overview.desc")} eyebrow={t("nav.group.operate")} meta={<LiveMeta />} regionLabel={title} hero>
-      {/* 信号带：四路关键信号收进同一块仪表面，用发丝线分段，而不是四个雷同的方块 */}
-      <BandSurface aria-label={t("overview.signals")}>
-        <Gated op="system.health" title={t("overview.health")} icon={<ServerCog aria-hidden className="size-4" />} to="/audit" search={{ layer: "exec" }} place={0}>
-          <HealthTile />
-        </Gated>
-        <Gated op="cert.list" title={t("module.certificates")} icon={<ShieldCheck aria-hidden className="size-4" />} to="/certificates" search={{ expiring: 30 }} place={1}>
-          <CertTile />
-        </Gated>
-        <Gated op="service.monitor.findings" title={t("module.discovery")} icon={<Activity aria-hidden className="size-4" />} to="/discovery" place={2}>
-          <MonitorTile />
-        </Gated>
-        <Segment title={t("module.notifications")} icon={<Bell aria-hidden className="size-4" />} link={{ to: "/notifications" }} place={3}>
-          <InboxTile />
-        </Segment>
-      </BandSurface>
-      {/* 主次分栏：左侧主工作区（服务健康、最近请求），右侧网关焦点与快捷入口 */}
-      <div className="mt-6 grid grid-cols-1 gap-6 inspector:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="stagger flex min-w-0 flex-col gap-6">
-          <Gated op="service.list" title={t("module.services")} icon={<Boxes aria-hidden className="size-4" />} to="/services">
-            <ServicesTile />
-          </Gated>
-          <Gated op="audit.authz.list" title={t("overview.recentAudit")} icon={<ScrollText aria-hidden className="size-4" />} to="/audit">
-            <RecentAudit />
-          </Gated>
+  const isLoadingWall = canNodes && nodesQuery.status === "pending" && wallItems.length === 0;
+
+  if (shouldAutoEnterSingleHost) {
+    return (
+      <PageScaffold hideHeader regionLabel={title}>
+        <div className="flex min-h-56 items-center justify-center">
+          <OrbitalLoader size={42} label={t("common.loading")} />
         </div>
-        <div className="stagger flex min-w-0 flex-col gap-6 [--motion-stagger-step:90ms]">
-          <Gated op="gateway.status" title={t("overview.gateway")} icon={<Globe aria-hidden className="size-4" />} to="/sites" accent>
-            <GatewayTile />
-          </Gated>
-          <QuickLinks />
+      </PageScaffold>
+    );
+  }
+
+  const handleFocusAlerts = () => {
+    if (attentionRef.current) {
+      attentionRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else {
+      void navigate({ to: "/dashboard" });
+    }
+  };
+
+  return (
+    <PageScaffold hideHeader regionLabel={title}>
+      <div className="flex flex-col gap-4">
+        {/* 顶部 Bento 首屏：2×3 KPI 磁贴 + 世界主机拓扑小地图 */}
+        <OverviewBentoHero
+          items={wallItems}
+          onlineHosts={onlineHosts}
+          totalHosts={wallItems.length}
+          servicesRunning={serviceSummary.running}
+          servicesTotal={serviceSummary.total}
+          servicesFailed={serviceSummary.failed}
+          certsTotal={certSummary.total}
+          certsExpiring={certSummary.expiring}
+          certsExpired={certSummary.expired}
+          alertCount={alertCount}
+          totalRxBps={totalRxBps}
+          totalTxBps={totalTxBps}
+          totalTrafficBytes={totalTrafficBytes}
+          selectedRegion={selectedRegion}
+          onSelectRegion={setSelectedRegion}
+          onSelectHost={(hostId) => void navigate({ to: "/hosts/$hostId", params: { hostId } })}
+          onFocusOnline={() => setFilter((prev) => (prev === "online" ? "all" : "online"))}
+          onFocusAlerts={handleFocusAlerts}
+          onOpenServices={() =>
+            void navigate({ to: "/hosts/$hostId/services", params: { hostId: targetHostId } })
+          }
+          onOpenCerts={() =>
+            void navigate({ to: "/hosts/$hostId/sites/certificates", params: { hostId: targetHostId } })
+          }
+        />
+
+        {/* 主视口：全局主机态势墙 */}
+        <section aria-label={t("overview.wall.aria")} className="flex flex-col gap-4">
+          <HostWallToolbar
+            filter={filter}
+            onFilterChange={setFilter}
+            query={query}
+            onQueryChange={setQuery}
+            view={view}
+            onViewChange={setOverviewHostView}
+            counts={counts}
+            selectedRegionLabel={selectedRegionLabel}
+            onClearRegion={() => setSelectedRegion(null)}
+          />
+
+          {isLoadingWall ? (
+            <div className="flex min-h-56 items-center justify-center rounded-(--card-radius) border border-line-subtle bg-(--card-bg)/40">
+              <OrbitalLoader size={44} label={t("common.loading")} />
+            </div>
+          ) : wallItems.length === 0 ? (
+            <EmptyState
+              icon={<Server className="size-6" />}
+              title={t("overview.wall.emptyTitle")}
+              description={t("overview.wall.emptyDesc")}
+              actions={
+                <AppLink
+                  to="/governance/enroll"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-medium text-fg-on-accent transition-opacity hover:opacity-90"
+                >
+                  <Plus aria-hidden className="size-3.5" />
+                  <span>{t("overview.wall.enrollCta")}</span>
+                </AppLink>
+              }
+            />
+          ) : visibleItems.length === 0 ? (
+            <EmptyState
+              icon={<Server className="size-6" />}
+              title={t("overview.wall.noMatchTitle")}
+              description={t("overview.wall.noMatchDesc")}
+              actions={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilter("all");
+                    setQuery("");
+                    setSelectedRegion(null);
+                  }}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line-default bg-(--card-bg) px-3 text-xs font-medium text-fg transition-colors hover:border-line-strong"
+                >
+                  <RotateCcw aria-hidden strokeWidth={1.75} className="size-3.5 text-fg-tertiary" />
+                  <span>{t("overview.wall.resetFilter")}</span>
+                </button>
+              }
+            />
+          ) : view === "list" ? (
+            <HostListView items={visibleItems} hubContext={hubContext} />
+          ) : (
+            <div
+              ref={hostGridRef}
+              data-host-grid=""
+              className="grid grid-cols-1 gap-4 narrow:[grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]"
+            >
+              {visibleItems.map((item) => (
+                <HostCard
+                  key={item.id}
+                  item={item}
+                  hubContext={item.isHub ? hubContext : undefined}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* 底部按需折叠的「待处理事项」带（无异常时不渲染） */}
+        <div ref={attentionRef}>
+          <AttentionStrip items={attentionActions} />
         </div>
       </div>
     </PageScaffold>
-  );
-}
-
-/** 页头状态摘要：控制服务连接状态与当前节点 */
-function LiveMeta() {
-  const { t } = useI18n();
-  const { online } = useAccessState();
-  const host = globalThis.location?.host ?? "";
-  return (
-    <>
-      <Badge tone={online ? "success" : "danger"} dot live={online}>
-        {t("status.control")} · {online ? t("status.connected") : t("shell.node.offline")}
-      </Badge>
-      {host ? <Badge mono>{host}</Badge> : null}
-    </>
-  );
-}
-
-interface TileLink {
-  to: RoutePath;
-  search?: RouteSearch;
-}
-
-/** 打开对应页面的角标链接（link 为空时不给链接） */
-function OpenLink({ title, link }: { title: string; link?: TileLink }) {
-  const { t } = useI18n();
-  if (!link) return null;
-  return (
-    <AppLink to={link.to} search={link.search} aria-label={t("overview.open", { page: title })} className="rounded-sm p-1 text-fg-tertiary transition-colors duration-fast hover:bg-hover hover:text-fg">
-      <ArrowUpRight aria-hidden className="size-4" />
-    </AppLink>
-  );
-}
-
-/** 信号带里的一段：小号标签、大数字、一行注脚 */
-function Segment({ title, icon, link, place, children }: { title: string; icon: ReactNode; link?: TileLink; place: number; children: ReactNode }) {
-  return (
-    <section aria-label={title} className={clsx("flex min-w-0 flex-col p-4 narrow:min-h-36 narrow:p-5", bandCellEdges(place))}>
-      <header className="mb-4 flex items-center justify-between gap-2">
-        <span className="type-overline flex items-center gap-2">
-          <span className="text-accent-fg">{icon}</span>
-          {title}
-        </span>
-        <OpenLink title={title} link={link} />
-      </header>
-      {children}
-    </section>
-  );
-}
-
-/** 独立面板：头带 + 正文；accent 时顶边有一道品牌航迹光（右栏焦点卡） */
-function Pane({ title, icon, link, accent, children }: { title: string; icon: ReactNode; link?: TileLink; accent?: boolean; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="relative flex flex-col overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) bg-(image:--card-sheen) shadow-(--card-shadow) backdrop-blur-(--surface-blur)">
-      {accent ? <div aria-hidden className="trail-line absolute inset-x-0 top-0 opacity-80" /> : null}
-      <header className="flex items-center justify-between gap-2 border-b border-line-subtle bg-(image:--card-head-bg) px-5 py-3">
-        <span className="type-section flex items-center gap-2 text-fg">
-          <span className="text-accent-fg">{icon}</span>
-          {title}
-        </span>
-        <OpenLink title={title} link={link} />
-      </header>
-      <div className="flex flex-1 flex-col p-5">{children}</div>
-    </section>
-  );
-}
-
-/** 需要读 op 的卡：不可用时写原因，可用时才挂载内容（内容才去读数据）。给了 place 时是信号带的一段，否则是独立面板。 */
-function Gated({ op, title, icon, to, search, place, accent, children }: { op: OpName; title: string; icon: ReactNode; to: RoutePath; search?: RouteSearch; place?: number; accent?: boolean; children: ReactNode }) {
-  const i18n = useI18n();
-  const a = useAvailability(op);
-  const link = a.state === "available" ? { to, search } : undefined;
-  const body = a.state === "available" ? children : a.state === "pending" ? <Skeleton className="h-10 w-2/3" /> : <p className="text-xs text-fg-tertiary">{describeCause(a.cause, i18n)}</p>;
-  if (place !== undefined)
-    return (
-      <Segment title={title} icon={icon} link={link} place={place}>
-        {body}
-      </Segment>
-    );
-  return (
-    <Pane title={title} icon={icon} link={link} accent={accent}>
-      {body}
-    </Pane>
-  );
-}
-
-const QUICK: readonly { module: ModuleManifest; to: RoutePath; label?: MessageKey; desc: MessageKey }[] = [
-  { module: servicesModule, to: "/services/new", label: "overview.quick.newService", desc: "overview.quick.newServiceDesc" },
-  { module: sitesModule, to: "/sites", desc: "overview.quick.sitesDesc" },
-  { module: certificatesModule, to: "/certificates", desc: "overview.quick.certsDesc" },
-  { module: identityModule, to: "/identity/accounts", desc: "overview.quick.accountsDesc" },
-  { module: auditModule, to: "/audit", desc: "overview.quick.auditDesc" },
-];
-
-/** 快捷入口：只列当前账号能用的模块 */
-function QuickLinks() {
-  const { t } = useI18n();
-  return (
-    <Pane title={t("overview.quick")} icon={<Zap aria-hidden className="size-4" />}>
-      <ul className="-mx-2 -my-1 flex flex-col">
-        {QUICK.map((q) => (
-          <QuickLink key={q.to} to={q.to} module={q.module} label={t(q.label ?? q.module.titleKey)} desc={t(q.desc)} />
-        ))}
-      </ul>
-    </Pane>
-  );
-}
-
-function QuickLink({ to, module, label, desc }: { to: RoutePath; module: ModuleManifest; label: string; desc: string }) {
-  const a = useAvailability(module.requires ?? "identity.whoami");
-  if (module.requires !== null && a.state === "unavailable") return null;
-  const Icon = module.icon;
-  return (
-    <li>
-      <AppLink to={to} className="group flex items-center gap-3 rounded-md px-2 py-2 transition-colors duration-fast hover:bg-hover">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md border border-line-subtle bg-inset text-fg-secondary transition-colors duration-fast group-hover:border-accent/40 group-hover:text-accent-fg">
-          <Icon aria-hidden className="size-4" strokeWidth={1.75} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium text-fg">{label}</span>
-          <span className="truncate text-xs text-fg-tertiary">{desc}</span>
-        </span>
-        <ArrowUpRight aria-hidden className="size-4 shrink-0 text-fg-disabled transition-[color,transform] duration-fast group-hover:-translate-y-px group-hover:translate-x-px group-hover:text-fg-secondary" />
-      </AppLink>
-    </li>
-  );
-}
-
-function Loaded<T>({ resource, children }: { resource: DomainQueryResult<T>; children: (data: T) => ReactNode }) {
-  const i18n = useI18n();
-  const { t } = i18n;
-  if (resource.isPending) return <Skeleton className="h-10 w-2/3" />;
-  if (resource.isError && resource.data === undefined)
-    return (
-      <p className="text-xs text-state-danger">
-        {t("overview.loadFailed")}{" "}
-        <button type="button" onClick={resource.reload} className="underline">
-          {t("page.error.retry")}
-        </button>
-      </p>
-    );
-  return <>{resource.data === undefined ? null : children(resource.data)}</>;
-}
-
-function HealthTile() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const source = useSources().overview;
-  const health = useDomainQuery(["overview", "health"], (signal) => source.health(signal));
-  return (
-    <Loaded resource={health}>
-      {(h) => (
-        <div className="flex flex-1 flex-col justify-between gap-3">
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <Metric value={h.operations} label={t("overview.health.operations")} />
-            <Metric value={h.failed} tone={h.failed ? "text-state-warning" : undefined} label={t("overview.health.failed")} />
-            <Metric value={h.unfinished} tone={h.unfinished ? "text-state-danger" : undefined} label={t("overview.health.unfinished")} />
-            {h.rollbackFailed ? (
-              <Metric value={h.rollbackFailed} tone="text-state-danger" label={t("overview.health.rollbackFailed")} />
-            ) : null}
-          </div>
-          {/* 链状态是一句完整的话：窄格里允许折成两行，而不是被胶囊截断 */}
-          <p className={clsx("flex items-start gap-1.5 text-xs leading-4", h.auditChain === "ok" ? "text-state-success" : "text-state-danger")}>
-            <span aria-hidden className={clsx("mt-1 size-1.5 shrink-0 rounded-full bg-current", h.auditChain === "ok" && "animate-node-pulse")} />
-            <span className="line-clamp-2">{h.auditChain === "ok" ? t("overview.health.chainOk", { n: h.auditRecords }) : t("overview.health.chainBroken", { detail: h.auditChain })}</span>
-          </p>
-        </div>
-      )}
-    </Loaded>
-  );
-}
-
-function CertTile() {
-  const i18n = useI18n();
-  const { t, format } = i18n;
-  const source = useSources().certs;
-  const now = useNow();
-  const certs = useDomainQuery(["certs", "list"], (signal) => source.list(signal));
-  return (
-    <Loaded resource={certs}>
-      {(all) => {
-        const soon = all.filter((c) => expiryTier(c.notAfter, now) !== "ok").sort((a, b) => a.notAfter - b.notAfter);
-        const urgent = soon.filter((c) => ["d7", "expired"].includes(expiryTier(c.notAfter, now))).length;
-        const next = soon[0];
-        return (
-          <div className="flex flex-1 flex-col justify-between gap-3">
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <Metric value={soon.length} tone={soon.length ? "text-state-info" : undefined} label={t("cert.stat.d30")} />
-              <Metric value={urgent} tone={urgent ? "text-state-danger" : undefined} label={t("cert.stat.d7")} />
-            </div>
-            <p className="truncate text-xs text-fg-tertiary">{next ? t("overview.cert.next", { name: next.name, when: format.relative(next.notAfter, now) }) : t("overview.cert.allGood", { n: all.length })}</p>
-          </div>
-        );
-      }}
-    </Loaded>
-  );
-}
-
-function MonitorTile() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const source = useSources().monitor;
-  const findings = useHostQuery(["monitoring", "findings", true], (signal) => source.findings(true, signal));
-  return (
-    <Loaded resource={findings}>
-      {(open) => {
-        const warn = open.filter((f) => f.severity === "warning").length;
-        return (
-          <div className="flex flex-1 flex-col justify-between gap-3">
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <Metric value={warn} tone={warn ? "text-state-warning" : undefined} label={t("monitor.stat.warning")} />
-              <Metric value={open.length - warn} label={t("monitor.stat.info")} />
-            </div>
-            <p className="truncate font-mono text-xs text-fg-tertiary">{open.find((f) => f.severity === "warning")?.subject ?? t("overview.monitor.clean")}</p>
-          </div>
-        );
-      }}
-    </Loaded>
-  );
-}
-
-function GatewayTile() {
-  const i18n = useI18n();
-  const { t, format } = i18n;
-  const source = useSources().gateway;
-  const now = useNow(STATUS_POLL_MS);
-  const status = useDomainQuery(["sites", "status"], (signal) => source.status(signal), { refetchInterval: STATUS_POLL_MS });
-  return (
-    <Loaded resource={status}>
-      {(s) =>
-        s === null ? (
-          <p className="text-xs text-fg-tertiary">{t("sites.notConfigured")}</p>
-        ) : (
-          <div className="flex flex-1 flex-col justify-between gap-3">
-            <div className="flex items-end justify-between gap-4">
-              <Metric value={"#" + s.generation} label={t("sites.generation")} />
-              <PhaseBadge phase={s.phase} />
-            </div>
-            <p className="truncate text-xs text-fg-tertiary">
-              {s.phase === "backoff" && s.retryAt
-                ? t("sites.backoffAt", { when: format.relative(s.retryAt, now) })
-                : s.sandbox
-                  ? t("overview.gateway.line", { sandbox: sandboxText(s.sandbox), n: s.sites })
-                  : t("sites.sandbox.noneHint")}
-            </p>
-          </div>
-        )
-      }
-    </Loaded>
-  );
-}
-
-/** "landlock ABI 6" → "Landlock ABI 6" */
-function sandboxText(sandbox: string): string {
-  const abi = sandboxAbi(sandbox);
-  return abi === null ? sandbox : "Landlock ABI " + abi;
-}
-
-function InboxTile() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const { state } = useInbox();
-  if (!state.loaded) return <Skeleton className="h-10 w-2/3" />;
-  const latest = state.items.find((n) => !n.read);
-  return (
-    <div className="flex flex-1 flex-col justify-between gap-3">
-      <Metric value={state.unread} tone={state.unread ? "text-accent-fg" : undefined} label={t("overview.inbox.unread")} />
-      <p className="truncate text-xs text-fg-tertiary">{latest ? i18n.text(latest.title) : t("overview.inbox.none")}</p>
-    </div>
-  );
-}
-
-function RecentAudit() {
-  const i18n = useI18n();
-  const { t, format } = i18n;
-  const source = useSources().audit;
-  const now = useNow();
-  const records = useDomainQuery(["audit", "authz", { limit: 100 }], (signal) => source.authz({ limit: 100 }, null, signal).then((page) => page.items));
-  return (
-    <Loaded resource={records}>
-      {(all) => {
-        const rows = pairRequests(all).slice(0, 8);
-        if (!rows.length) return <p className="text-sm text-fg-tertiary">{t("overview.audit.empty")}</p>;
-        return (
-          <ol className="-mx-2 -my-1 flex flex-col divide-y divide-line-subtle">
-            {rows.map((r) => (
-              <li key={r.key}>
-                <AppLink to="/audit/$layer/$seq" params={{ layer: "authz", seq: String(r.head.seq) }} search={{ range: "all" }} className="flex items-center gap-3 rounded-sm px-2 py-2.5 transition-colors duration-fast hover:bg-hover">
-                  <span className="w-20 shrink-0 text-xs text-fg-tertiary">{format.relative(r.head.ts, now)}</span>
-                  <span className="w-20 shrink-0 truncate text-sm text-fg">{r.head.account || "—"}</span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-secondary">{r.head.op}</span>
-                  <ResultBadge result={requestResult(r)} />
-                  <span className="hidden compact:inline">
-                    <HashText value={r.head.requestId} size={8} />
-                  </span>
-                </AppLink>
-              </li>
-            ))}
-          </ol>
-        );
-      }}
-    </Loaded>
-  );
-}
-
-/** 服务：相位分布条与计数，失败、降级、状态不明的逐行列出 */
-function ServicesTile() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const label = usePhaseLabel();
-  const source = useSources().services;
-  const services = useHostQuery(["services", "list"], (signal) => source.list(signal), { refetchInterval: LIST_POLL_MS });
-  return (
-    <Loaded resource={services}>
-      {(all) => {
-        const counts = phaseCounts(all);
-        const attention = all.filter((s) => s.phase === "failed" || s.phase === "degraded" || s.phase === "unknown");
-        const present = PHASES.filter((ph) => (counts.get(ph) ?? 0) > 0);
-        return (
-          <div className="flex flex-1 flex-col gap-5">
-            <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-              <Metric value={counts.get("running") ?? 0} tone="text-state-success" label={t("overview.services.running")} />
-              <Metric value={all.length} label={t("overview.services.total")} />
-              <Metric value={attention.length} tone={attention.length ? "text-state-danger" : undefined} label={t("overview.services.attention")} />
-            </div>
-            {all.length ? (
-              <div>
-                <div role="img" aria-label={present.map((ph) => label(ph) + " " + (counts.get(ph) ?? 0)).join(" · ")} className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-inset">
-                  {present.map((ph) => (
-                    <span key={ph} className="h-full first:rounded-l-full last:rounded-r-full" style={{ flexGrow: counts.get(ph) ?? 0, background: phaseColor(ph) }} />
-                  ))}
-                </div>
-                <ul aria-hidden className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-tertiary">
-                  {present.map((ph) => (
-                    <li key={ph} className="flex items-center gap-1.5">
-                      <span className="size-1.5 rounded-full" style={{ background: phaseColor(ph) }} />
-                      {label(ph)} <span className="font-mono text-fg-secondary">{counts.get(ph)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {attention.length ? (
-              <ul className="-mx-2 flex flex-col divide-y divide-line-subtle border-t border-line-subtle">
-                {attention.slice(0, 5).map((s) => (
-                  <li key={s.name}>
-                    <AppLink to="/services/$name" params={{ name: s.name }} className="flex items-center justify-between gap-3 rounded-sm px-2 py-2.5 text-sm transition-colors duration-fast hover:bg-hover">
-                      <span className="truncate font-mono text-fg">{s.name}</span>
-                      <PhaseText phase={s.phase} className="text-xs" />
-                    </AppLink>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-fg-tertiary">{all.length ? t("overview.services.allGood") : t("services.empty")}</p>
-            )}
-          </div>
-        );
-      }}
-    </Loaded>
   );
 }

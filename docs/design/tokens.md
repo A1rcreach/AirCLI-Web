@@ -6,7 +6,7 @@
 
 设计令牌分为三层，组件实现仅引用语义变量或组件变量，不得直接硬编码调色板十六进制值：
 
-1. **原始调色板（`--raw-*` / `--palette-*` / `--brand-*`）**：包含航迹青（`contrail`）、破晓杏（`dawn`）与中性灰（`neutral`）色阶，以及各主题基础色板。
+1. **原始调色板与品牌令牌（`--raw-*` / `--palette-*` / `--brand-*`）**：覆盖 `light` / `dark` / `glass` / `violet` / `slate` 五套主题，每套主题完整定义 `--brand-ribbon-start/mid/end`、`--brand-highlight`、`--brand-orbit-line`、`--brand-star-glow`、`--brand-aurora-field`、`--brand-edge-glow`（由 `src/architecture.test.ts` 自动校验）。
 2. **语义令牌（`--color-*` / `--shadow-*` / `--material-*`）**：表达明确界面语义（页面画布、主舞台、卡片、文字层级、状态反馈、聚焦环、材质）。切换主题时仅替换语义令牌取值。
 3. **组件令牌（`--button-*` / `--card-*` / `--stage-*` / `--overlay-*` / `--sidebar-*`）**：在语义令牌基础上微调组件视觉细节。
 
@@ -18,10 +18,10 @@
 
 | 令牌 | 字体栈 | 用途 |
 | :--- | :--- | :--- |
-| `--font-display` | `"Sora Variable", "AC CJK Display", sans-serif` | 页面标题与数字指标 |
-| `--font-brand` | `"Sora Variable", "Smiley Sans", "AC CJK Display", sans-serif` | 登录页主标语与品牌展示 |
-| `--font-sans` | `"IBM Plex Sans Variable", "AC CJK Text", sans-serif` | 正文、表单标签与控件文案 |
-| `--font-mono` | `"JetBrains Mono Variable", "AC CJK Mono", monospace` | 代码、指纹、日志与终端输出 |
+| `--font-display` | `"Sora Variable", "AC CJK", sans-serif` | 页面标题与数字指标 |
+| `--font-brand` | `"Sora Variable", "AC CJK", sans-serif` | 登录页主标语与品牌展示 |
+| `--font-sans` | `"IBM Plex Sans Variable", "AC CJK", sans-serif` | 正文、表单标签与控件文案 |
+| `--font-mono` | `"JetBrains Mono Variable", "AC CJK", monospace` | 代码、指纹、日志与终端输出 |
 
 ### 2.2 字号与行高变量
 

@@ -1,11 +1,24 @@
-import { Play, Power, PowerOff, RefreshCcw, RotateCw, Square } from "lucide-react";
-import type { ReactNode } from "react";
-import { clsx } from "clsx";
+import { queryMatchers, useActionMutation } from "../../api";
+import { Cable, Download, Eraser, Hammer, MoreHorizontal, Pause, Play, Power, PowerOff, RefreshCcw, RotateCw, Skull, Square, Trash2, Unplug, Zap } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
+import { describeCause, useAvailability } from "../../access";
+import { Button } from "../../components/base/Button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/base/DropdownMenu";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
+import { ActionConfirmDialog, type PendingMenuAction } from "../../components/composite/ActionConfirmDialog";
 import { actionSupport, bootEnabled } from "./model";
+import { extActions, type ExtAction } from "./ext";
+import { ParamExtDialog } from "./ExtActions";
 import type { Action, Service } from "./source";
 import { useSources } from "../../app/sources-context";
 
@@ -18,41 +31,373 @@ const ICONS: Record<Action, ReactNode> = {
   disable: <PowerOff aria-hidden className="size-3.5" />,
 };
 
+const EXT_ICONS: Record<string, ReactNode> = {
+  "docker.pause": <Pause aria-hidden className="size-3.5" />,
+  "docker.unpause": <Play aria-hidden className="size-3.5" />,
+  "docker.kill": <Zap aria-hidden className="size-3.5" />,
+  "docker.logs.clear": <Eraser aria-hidden className="size-3.5" />,
+  "docker.remove": <Trash2 aria-hidden className="size-3.5" />,
+  "docker.purge": <Skull aria-hidden className="size-3.5" />,
+  "docker.recreate": <RefreshCcw aria-hidden className="size-3.5" />,
+  "docker.compose.up": <Play aria-hidden className="size-3.5" />,
+  "docker.compose.down": <Square aria-hidden className="size-3.5" />,
+  "docker.compose.pull": <Download aria-hidden className="size-3.5" />,
+  "docker.compose.rebuild": <Hammer aria-hidden className="size-3.5" />,
+  "docker.network.connect": <Cable aria-hidden className="size-3.5" />,
+  "docker.network.disconnect": <Unplug aria-hidden className="size-3.5" />,
+};
+
+const CONTAINER_KEYS = new Set(["docker.recreate", "docker.network.connect", "docker.network.disconnect"]);
+const COMPOSE_KEYS = new Set(["docker.compose.up", "docker.compose.pull", "docker.compose.rebuild"]);
+const DANGER_KEYS = new Set(["docker.kill", "docker.logs.clear", "docker.remove", "docker.purge", "docker.compose.down"]);
+
 /**
- * 生命周期按钮：能不能点只看两样后端事实（决定 30，不另做约束层）：
- * 能力描述符（这个服务现在能不能做，不能时后端给原因）与权限快照（你能不能做、确认档位）。
- * 开机启动按 unit 文件状态只显示该做的那一个；状态说不清（static 等）时两个都显示，由能力描述符决定。
+ * 服务详情页头操作区（状态感知主控胶囊 + 意图分组“更多操作”菜单）：
+ * 严格遵循决定 30：所有操作能否执行只读后端 capabilities 与权限快照；
+ * 收进菜单的高危与普通写操作继续走 ActionConfirmDialog（标准确认 / 长按确认 / 输入对象名确认），不绕过任何安全保护。
  */
-export function ServiceActions({ service: s, onDone, strip }: { service: Service; onDone: () => void; /** 窄屏按钮带：不折行，分组线收窄 */ strip?: boolean }) {
-  const { t } = useI18n();
+export function ServiceActions({ service: s }: { service: Service }) {
+  const { t, tOr } = useI18n();
   const { services: source } = useSources();
-  const run = useRunAction();
-  const boot = bootEnabled(s);
+  const lifecycle = useActionMutation({
+    mutationFn: (a: Action) => source.act(s.name, a),
+    success: (_d, a) => t(("services.done." + a) as MessageKey, { name: s.name }),
+    invalidate: [queryMatchers.hostServices, queryMatchers.hostDashboardServices],
+  });
+  const extAction = useActionMutation({
+    mutationFn: ({ action }: { action: ExtAction; done: string }) => source.ext(s.name, action.op, {}),
+    success: (_d, { done }) => done,
+    invalidate: [queryMatchers.hostServices, queryMatchers.hostDashboardServices],
+  });
+  const [confirming, setConfirming] = useState<PendingMenuAction | null>(null);
+  const [paramAction, setParamAction] = useState<ExtAction | null>(null);
+
   const noCaps = t("services.noCaps");
-  const actions: Action[] = ["start", "stop", "restart", "reload", ...(boot === true ? ["disable" as const] : boot === false ? ["enable" as const] : ["enable" as const, "disable" as const])];
+  const boot = bootEnabled(s);
+  const allExt = extActions(s);
+
+  const unpauseExt = allExt.find((a) => a.key === "docker.unpause");
+  const pauseExt = allExt.find((a) => a.key === "docker.pause");
+  const isPaused = Boolean(unpauseExt && s.capabilities?.ext[unpauseExt.name]?.ok && !(pauseExt && s.capabilities?.ext[pauseExt.name]?.ok));
+  const isActive = s.phase === "running" || s.phase === "degraded" || s.phase === "starting";
+
   const act = async (a: Action) => {
-    if (await run(() => source.act(s.name, a), t(("services.done." + a) as MessageKey, { name: s.name }))) onDone();
+    await lifecycle.run(a);
   };
+
+  const runExt = async (action: ExtAction) => {
+    const label = tOr("services.ext." + action.key, action.name);
+    const done = tOr("services.ext.done." + action.key, label + " " + s.name, { name: s.name });
+    await extAction.run({ action, done });
+  };
+
+  // 次级生命周期操作：重载、开机启动（与未露出的基础生命周期互补）
+  const lifecycleSecondary: Action[] = [
+    "reload",
+    ...(boot === true ? (["disable"] as const) : boot === false ? (["enable"] as const) : (["enable", "disable"] as const)),
+  ];
+
+  // 运行控制里的扩展项：暂停 / 恢复（已提升到主控胶囊的恢复不再重复）
+  const lifecycleExt = allExt.filter((a) => a.key === "docker.pause" || (a.key === "docker.unpause" && !isPaused));
+  const containerExt = allExt.filter((a) => CONTAINER_KEYS.has(a.key));
+  const composeExt = allExt.filter((a) => COMPOSE_KEYS.has(a.key));
+  const dangerExt = allExt.filter(
+    (a) =>
+      DANGER_KEYS.has(a.key) ||
+      (!CONTAINER_KEYS.has(a.key) && !COMPOSE_KEYS.has(a.key) && a.key !== "docker.pause" && a.key !== "docker.unpause" && (a.danger === "high" || a.undo === "final")),
+  );
+  const placed = new Set([
+    ...lifecycleExt.map((a) => a.key),
+    ...containerExt.map((a) => a.key),
+    ...composeExt.map((a) => a.key),
+    ...dangerExt.map((a) => a.key),
+    ...(isPaused && unpauseExt ? [unpauseExt.key] : []),
+  ]);
+  const otherExt = allExt.filter((a) => !placed.has(a.key));
+
+  const hasMore = lifecycleSecondary.length > 0 || lifecycleExt.length > 0 || containerExt.length > 0 || composeExt.length > 0 || otherExt.length > 0 || dangerExt.length > 0;
+
   return (
-    <div role="group" aria-label={t("services.actions")} className={clsx("flex items-center gap-1.5", strip ? "shrink-0 flex-nowrap" : "flex-wrap")}>
-      {actions.map((a, i) => {
-        const sup = actionSupport(s, a, noCaps);
-        return (
-          <span key={a} className={clsx("shrink-0", i === 4 && (strip ? "ml-1 border-l border-line-subtle pl-2.5" : "ml-2 border-l border-line-subtle pl-3.5"))}>
-            <ActionButton
-              op={`service.${a}` as const}
-              resource={s.name}
-              icon={ICONS[a]}
-              variant={a === "start" && sup.ok ? "primary" : "secondary"}
-              blocked={sup.ok ? undefined : sup.reason || noCaps}
-              question={t(("services.confirm." + a) as MessageKey, { name: s.name })}
-              onRun={() => void act(a)}
-            >
-              {t(("services.action." + a) as MessageKey)}
-            </ActionButton>
-          </span>
-        );
-      })}
-    </div>
+    <>
+      <div role="group" aria-label={t("services.actions")} className="flex flex-wrap items-center gap-2">
+        {/* 状态感知主控胶囊 */}
+        <div
+          data-testid="service-primary-capsule"
+          className="inline-flex items-center gap-1 rounded-lg border border-line-subtle bg-(--card-bg)/75 p-1 shadow-xs backdrop-blur-xs transition-all duration-fast"
+        >
+          {isPaused && unpauseExt ? (
+            <>
+              <ExtPrimaryButton action={unpauseExt} service={s} onRun={() => void runExt(unpauseExt)} />
+              <LifecyclePrimaryButton action="stop" service={s} noCaps={noCaps} onRun={() => void act("stop")} />
+            </>
+          ) : isActive ? (
+            <>
+              <LifecyclePrimaryButton action="restart" service={s} noCaps={noCaps} onRun={() => void act("restart")} />
+              <LifecyclePrimaryButton action="stop" service={s} noCaps={noCaps} onRun={() => void act("stop")} />
+            </>
+          ) : (
+            <LifecyclePrimaryButton action="start" service={s} noCaps={noCaps} variant="primary" onRun={() => void act("start")} />
+          )}
+        </div>
+
+        {/* 意图分组“更多操作”下拉菜单 */}
+        {hasMore ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="secondary" icon={<MoreHorizontal aria-hidden className="size-4" />} aria-label={t("services.actions.more")}>
+                {t("services.actions.more")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+              {lifecycleSecondary.length > 0 || lifecycleExt.length > 0 ? (
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{t("services.actions.group.lifecycle")}</DropdownMenuLabel>
+                  {lifecycleSecondary.map((a) => (
+                    <LifecycleMenuItem
+                      key={a}
+                      action={a}
+                      service={s}
+                      noCaps={noCaps}
+                      onTrigger={(pending) => (pending ? setConfirming(pending) : void act(a))}
+                      onExec={() => void act(a)}
+                    />
+                  ))}
+                  {lifecycleExt.map((a) => (
+                    <ExtMenuItem
+                      key={a.key}
+                      action={a}
+                      service={s}
+                      onOpenParams={() => setParamAction(a)}
+                      onConfirm={(pending) => setConfirming(pending)}
+                      onExec={() => void runExt(a)}
+                    />
+                  ))}
+                </DropdownMenuGroup>
+              ) : null}
+
+              {containerExt.length > 0 ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("services.actions.group.container")}</DropdownMenuLabel>
+                    {containerExt.map((a) => (
+                      <ExtMenuItem
+                        key={a.key}
+                        action={a}
+                        service={s}
+                        onOpenParams={() => setParamAction(a)}
+                        onConfirm={(pending) => setConfirming(pending)}
+                        onExec={() => void runExt(a)}
+                      />
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              ) : null}
+
+              {composeExt.length > 0 ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("services.actions.group.compose")}</DropdownMenuLabel>
+                    {composeExt.map((a) => (
+                      <ExtMenuItem
+                        key={a.key}
+                        action={a}
+                        service={s}
+                        onOpenParams={() => setParamAction(a)}
+                        onConfirm={(pending) => setConfirming(pending)}
+                        onExec={() => void runExt(a)}
+                      />
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              ) : null}
+
+              {otherExt.length > 0 ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("services.actions.group.runtime")}</DropdownMenuLabel>
+                    {otherExt.map((a) => (
+                      <ExtMenuItem
+                        key={a.key}
+                        action={a}
+                        service={s}
+                        onOpenParams={() => setParamAction(a)}
+                        onConfirm={(pending) => setConfirming(pending)}
+                        onExec={() => void runExt(a)}
+                      />
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              ) : null}
+
+              {dangerExt.length > 0 ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel tone="danger">{t("services.actions.group.danger")}</DropdownMenuLabel>
+                    {dangerExt.map((a) => (
+                      <ExtMenuItem
+                        key={a.key}
+                        action={a}
+                        service={s}
+                        danger
+                        onOpenParams={() => setParamAction(a)}
+                        onConfirm={(pending) => setConfirming(pending)}
+                        onExec={() => void runExt(a)}
+                      />
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+
+      <ActionConfirmDialog action={confirming} onClose={() => setConfirming(null)} />
+      {paramAction ? <ParamExtDialog action={paramAction} service={s} onClose={() => setParamAction(null)} /> : null}
+    </>
+  );
+}
+
+function LifecyclePrimaryButton({
+  action,
+  service: s,
+  noCaps,
+  variant,
+  onRun,
+}: {
+  action: Action;
+  service: Service;
+  noCaps: string;
+  variant?: "primary" | "secondary";
+  onRun: () => void;
+}) {
+  const { t } = useI18n();
+  const sup = actionSupport(s, action, noCaps);
+  return (
+    <ActionButton
+      op={`service.${action}` as const}
+      resource={s.name}
+      size="sm"
+      icon={ICONS[action]}
+      variant={variant ?? (action === "start" && sup.ok ? "primary" : "secondary")}
+      blocked={sup.ok ? undefined : sup.reason || noCaps}
+      question={t(("services.confirm." + action) as MessageKey, { name: s.name })}
+      onRun={onRun}
+    >
+      {t(("services.action." + action) as MessageKey)}
+    </ActionButton>
+  );
+}
+
+function ExtPrimaryButton({ action, service: s, onRun }: { action: ExtAction; service: Service; onRun: () => void }) {
+  const { t, tOr } = useI18n();
+  const label = tOr("services.ext." + action.key, action.name);
+  const question = tOr("services.ext.confirm." + action.key, label + " " + s.name + "？", { name: s.name });
+  const sup = s.capabilities?.ext[action.name];
+  const blocked = sup?.ok ? undefined : sup?.reason || t("services.noCaps");
+  return (
+    <ActionButton op={action.op} resource={s.name} size="sm" variant="primary" icon={EXT_ICONS[action.key]} blocked={blocked} question={question} onRun={onRun}>
+      {label}
+    </ActionButton>
+  );
+}
+
+function LifecycleMenuItem({
+  action,
+  service: s,
+  noCaps,
+  onTrigger,
+  onExec,
+}: {
+  action: Action;
+  service: Service;
+  noCaps: string;
+  onTrigger: (pending: PendingMenuAction | null) => void;
+  onExec: () => void;
+}) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const op = `service.${action}` as const;
+  const a = useAvailability(op, s.name);
+  const sup = actionSupport(s, action, noCaps);
+  const blocked = sup.ok ? undefined : sup.reason || noCaps;
+  const reason = blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
+  const tier = a.state === "available" ? a.confirm : "none";
+  const label = t(("services.action." + action) as MessageKey);
+  const question = t(("services.confirm." + action) as MessageKey, { name: s.name });
+
+  return (
+    <DropdownMenuItem
+      icon={ICONS[action]}
+      unavailableReason={reason}
+      onSelect={() => {
+        if (tier === "none") {
+          onTrigger(null);
+        } else {
+          onTrigger({ op, resource: s.name, label, question, onRun: onExec });
+        }
+      }}
+    >
+      {label}
+    </DropdownMenuItem>
+  );
+}
+
+function ExtMenuItem({
+  action,
+  service: s,
+  danger,
+  onOpenParams,
+  onConfirm,
+  onExec,
+}: {
+  action: ExtAction;
+  service: Service;
+  danger?: boolean;
+  onOpenParams: () => void;
+  onConfirm: (pending: PendingMenuAction) => void;
+  onExec: () => void;
+}) {
+  const i18n = useI18n();
+  const { t, tOr } = i18n;
+  const a = useAvailability(action.op, s.name);
+  const label = tOr("services.ext." + action.key, action.name);
+  const question = tOr("services.ext.confirm." + action.key, label + " " + s.name + "？", { name: s.name });
+  const sup = s.capabilities?.ext[action.name];
+  const blocked = sup?.ok ? undefined : sup?.reason || t("services.noCaps");
+  const reason = blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
+  const tier = a.state === "available" ? a.confirm : "none";
+  const isDanger = Boolean(danger || action.danger === "high");
+
+  return (
+    <DropdownMenuItem
+      icon={EXT_ICONS[action.key]}
+      tone={isDanger ? "danger" : "default"}
+      unavailableReason={reason}
+      onSelect={() => {
+        if (action.params.length > 0) {
+          onOpenParams();
+          return;
+        }
+        if (tier === "none") {
+          onExec();
+        } else {
+          onConfirm({
+            op: action.op,
+            resource: s.name,
+            label,
+            question,
+            danger: isDanger,
+            onRun: onExec,
+          });
+        }
+      }}
+    >
+      {label}
+    </DropdownMenuItem>
   );
 }

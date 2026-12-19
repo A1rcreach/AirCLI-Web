@@ -1,3 +1,4 @@
+import { queryMatchers, useActionMutation } from "../../api";
 import { useState } from "react";
 import { Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "../../components/base/Button";
@@ -6,19 +7,19 @@ import { Checkbox } from "../../components/base/Checkbox";
 import { Select } from "../../components/base/Select";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
-import { AccessFieldset, useFieldsetReason } from "../../access";
+import { AccessFieldset } from "../../access/ui";
+import { useFieldsetReason } from "../../access/ui";
 import { Switch } from "../../components/base/Switch";
 import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
-import { useToast } from "../../components/base/toast-context";
 import { ControlError } from "../../control";
 import { useSources } from "../../app/sources-context";
 import { useServiceDetail } from "./service-detail-context";
 import { toWireMonitor, type ServiceDetail } from "./source";
-import { ALERT_OPS, alertsProblem, collectProblem, ruleText, sameAlerts, sameCollect, type AlertRule, type MonitorCatalog } from "../monitoring/series";
-import { useMonitorCatalog } from "../monitoring/use-monitor-catalog";
-import { useMetricLabel, useUnitLabel } from "../monitoring/labels";
+import { ALERT_OPS, alertsProblem, collectProblem, ruleText, sameAlerts, sameCollect, type AlertRule, type MonitorCatalog } from "../monitoring/public";
+import { useMonitorCatalog } from "../monitoring/public";
+import { useMetricLabel, useUnitLabel } from "../monitoring/public";
 
 type MonitorDraft = ServiceDetail["monitor"];
 
@@ -77,12 +78,10 @@ export function MonitorConfigPanel() {
   const { t } = useI18n();
   const { detail, reload } = useServiceDetail();
   const { services: source } = useSources();
-  const toast = useToast();
   const { catalog } = useMonitorCatalog();
   const [draft, setDraft] = useState<MonitorDraft>(detail.monitor);
   const [text, setText] = useState<FormText>(() => textOf(detail.monitor));
   const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   // 外部 revision / monitor 变化时重置草稿（等同原 effect 依赖，避免 effect 内同步 setState）
   const [synced, setSynced] = useState(() => ({ revision: detail.info.revision, monitor: detail.monitor }));
@@ -97,25 +96,27 @@ export function MonitorConfigPanel() {
   const name = detail.info.name;
   const revision = detail.info.revision;
 
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await source.update({
+  const saveMonitor = useActionMutation({
+    mutationFn: () =>
+      source.update({
         spec: detail.spec,
         monitor: toWireMonitor(parsed),
         revision,
-      });
-      toast({ title: t("services.monitor.saved", { name }), tone: "success" });
-      setEditing(false);
-      reload();
-    } catch (err) {
-      setError(err);
-      if (err instanceof ControlError && err.code === "AIR-CONFLICT") reload();
-    } finally {
-      setBusy(false);
-    }
+      }),
+    success: () => t("services.monitor.saved", { name }),
+    errorToast: false,
+    invalidate: [queryMatchers.hostServiceDetail(name)],
+    onSuccess: () => setEditing(false),
+    onError: (err) => {
+      setError(err.cause);
+      if (err.code === "AIR-CONFLICT") reload();
+    },
+  });
+  const save = async () => {
+    setError(null);
+    await saveMonitor.run();
   };
+  const busy = saveMonitor.isPending;
 
   const cancel = () => {
     setEditing(false);

@@ -1,133 +1,42 @@
-# 暗色、亮色与玻璃主题视觉规范
+# 五套主题与光学材质规范
 
-本文档定义 `AirCLI-Web` 三套主题（`dark`、`light`、`glass`）的色彩、材质、对比度与表面层次规范，并与 [`src/styles/tokens.css`](../../src/styles/tokens.css) 及 [`scripts/contrast.py`](../../scripts/contrast.py) 保持严格同步。品牌标识与字体排印参见 [brand.md](./brand.md)，完整令牌见 [tokens.md](./tokens.md)。
+本文档定义 `AirCLI-Web` 五套界面主题（`light`、`dark`、`glass`、`violet`、`slate`）的色彩层次、光学材质与对比度基线，并与 [`src/styles/tokens.css`](../../src/styles/tokens.css) 及 [`src/styles/materials.css`](../../src/styles/materials.css) 保持唯一真相源同步。
 
-## 1. 暗色视觉系统基准与取舍
+## 1. 主题矩阵（零向后兼容旧主题）
 
-结合精密效率类暗色工程界面（Linear、Vercel Geist、Raycast）的共性实践，控制台界面确立以下核心设计原则：
+| 顺序 | 主题 ID | 名称 | 定位与氛围 | 深浅色归属 |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `light` | 浅色（Light） | 柔和云白与浅靛灰底面 + 高对比度主色，面向高亮度办公环境 | 浅色 |
+| 2 | `dark`（默认） | 深色（Dark） | 深空黑曜石底面 + 蓝紫极光光带 + 冰蓝高光，精密运维主战场 | 深色 |
+| 3 | `glass` | 玻璃（Glass） | 亮色 Apple Liquid Glass / visionOS 风格通透光学玻璃：日光天蓝 / 薄荷青 / 冰川白 / 暖日光光斑画布（零紫色）+ 高通透亮白玻璃 + 深墨文字 | 浅色 |
+| 4 | `violet` | 紫暗（Violet） | 微紫黑曜石底面与薰衣草高光（保留供对比预览） | 深色 |
+| 5 | `slate` | 冷灰暗（Slate） | 偏蓝灰暗底与冰川冷光发丝边（保留供对比预览） | 深色 |
 
-| 视觉维度 | 业界共性实践 | AirCreach 规范取舍 |
-| :--- | :--- | :--- |
-| **页面画布** | 避开纯黑 `#000000`，采用极低明度冷调近黑（`#07080a` – `#0a0a0a`） | 暗色主题画布底色采用 `#07080a`，舞台层为 `#0c0d10` |
-| **表面层级** | 相邻表面阶梯差控制在 2%–4% 明度差，层级主要依赖明度与极细微光感而非重投影 | 划分四层表面：画布 (`page`) → 舞台 (`stage`) → 卡片 (`surface`) → 抬升/浮层 (`raised` / `overlay`) |
-| **文字阶梯** | 避免刺眼纯白，主文字偏柔和微冷，次级文字明显拉开灰度差 | 暗色主文字 `#f1f2f4`、次文字 `#a3a7b0`、三级辅助文字 `#868b95` |
-| **边界刻画** | 1px 半透明白色描边，坚持「每条分割线只绘制一次」防止交叠发亮 | 采用 1px 网格间隙或单边边框（暗色 `6.5% / 10% / 16%` 透明白） |
-| **品牌强调色** | 区分实心按钮底色与文字强调色，避免过高饱和度刺眼 | 以 AirCreach 自有的「航迹青」`#3dd6e6` 为标识主色（深底配墨色字 `#041417`），与主流产品的靛蓝/蓝/红明显区分 |
-| **状态色系** | 低于全饱和度、偏明亮可读，搭配约 12% 透明度同色浅底 | 成功使用黄绿 `#57d67f`，信息使用蓝色 `#7ab0ff`，均与航迹青保持 ≥30° 色相间隔 |
-| **聚焦环** | 双环结构：内圈使用当前表面/画布底色隔开，外圈使用高对比焦点色 | 采用 `0 0 0 2px var(--color-bg-page), 0 0 0 4px var(--color-focus)` |
+`ui.theme = "system"` 跟随系统 `prefers-color-scheme`：深色映射至 `dark`，浅色映射至 `light`。
 
-## 2. 毛玻璃材质与退化策略
+## 2. 色彩与对比度基线
 
-| 参数项 | 规范取值 | 说明 |
-| :--- | :--- | :--- |
-| **模糊半径** | 浮层/菜单 `16px`（`--blur-md`）；玻璃主题主面板 `--surface-blur: 18px`，毛玻璃容器 `--material-glass-blur: 22px` | 严禁在大批量表格行或重复卡片上滥用模糊；仅用于固定外壳、顶栏与浮层 |
-| **饱和度补偿** | `saturate(1.6)`（`--blur-saturate`） | 防止高频背景模糊后色彩发灰失真 |
-| **顶部内高光** | `inset 0 1px 0 0 var(--color-border-highlight)` | 模拟顶部环境光边缘折射，赋予面板物理厚度感 |
-| **兼容性与辅助退化** | `@supports not (backdrop-filter: ...)` 与 `@media (prefers-reduced-transparency: reduce)` | 自动关闭模糊并将半透明底色回退为高不透明度实色深蓝灰（`#0b1a1e` / `rgb(22 23 27 / 0.96+)`），保证无模糊下的文本对比度 |
+- **90% 中性阶 + 10% 品牌焦边**：正文与长表格保持高对比度中性暗灰/浅灰；`--brand-ribbon-start` / `--brand-ribbon-mid` / `--brand-highlight` 精准用于主操作、焦点光边、选中态与品牌加载器。
+- **状态语义色**：成功（`--color-success`）、告警（`--color-warning`）、危险（`--color-danger`）、信息（`--color-info`）与品牌蓝紫保持清晰色相隔离，确保排障信号一秒可辨。
+- **WCAG 对比度**：主文本 `--color-text-primary` ≥ 11:1，次文本 `--color-text-secondary` ≥ 6:1，按钮实心主色与 `--color-text-on-accent` ≥ 4.5:1。
 
-```css
-.glass {
-  background: var(--material-glass-bg);
-  -webkit-backdrop-filter: blur(var(--material-glass-blur)) saturate(var(--blur-saturate));
-  backdrop-filter: blur(var(--material-glass-blur)) saturate(var(--blur-saturate));
-  border: 1px solid var(--material-glass-border);
-  box-shadow: var(--shadow-inset-highlight);
-}
-```
+## 3. 光学材质与玻璃层级（`src/styles/materials.css`）
 
-## 3. 渐变光晕与防色带噪点
+选择器保持扁平，状态与变体统一使用 `data-state` / `data-tone` / `data-theme`：
 
-- **光晕氛围**：冷调航迹青主光晕（左上）与暖调破晓杏副光晕（对角）构成环境基底，用于登录页、概览 Hero 及大型浮层后方；信息密集型表格、日志流与表单内部禁止叠加光晕以免干扰阅读。
-- **SVG 细颗粒噪点**：通过内联 `data:image/svg+xml`（`feTurbulence`，`fractalNoise`，`baseFrequency="0.8"`，`numOctaves="3"`，160×160 无缝平铺）在底层叠加坡度极低的颗粒层（暗色 `2.5%` `overlay`、玻璃 `4.5%` `soft-light`、浅色关闭为 `0`），配合 `oklab` 色彩空间渐变插值消除 8-bit 显示器下的暗部色带（banding）。
-
-## 4. 三套主题核心令牌对照（对应 `src/styles/tokens.css`）
-
-### 4.1 暗色主题（`[data-theme="dark"]`，默认主推）
-
-| 令牌 | 取值 | 用途 |
-| :--- | :--- | :--- |
-| `--color-bg-page` | `#07080a` | 最底层页面画布、侧栏背景 |
-| `--color-bg-stage` | `#0c0d10` | 主内容舞台容器背景 |
-| `--color-bg-surface` | `#121317` | 卡片、输入框与表格面板 |
-| `--color-bg-raised` | `#18191e` | 次级按钮、抬升分组卡片 |
-| `--color-bg-overlay` | `#1e2025` | 弹窗、下拉菜单、提示气泡浮层 |
-| `--color-text-primary` / `-secondary` / `-tertiary` / `-disabled` | `#f1f2f4` / `#a3a7b0` / `#868b95` / `#4d5159` | 四级文本明度阶梯 |
-| `--color-accent-text` / `--color-accent-solid` | `#3dd6e6` / `#3dd6e6`（配 `--brand-ink: #041417`） | 强调文字与主按钮 |
-| `--color-success` / `--color-warning` / `--color-danger` / `--color-info` | `#57d67f` / `#f2b544` / `#ff6b6e` / `#7ab0ff` | 四类状态色 |
-| `--color-focus` | `#7ce8f2` | 键盘焦点外环颜色 |
-
-### 4.2 亮色主题（`[data-theme="light"]`）
-
-| 令牌 | 取值 | 用途 |
-| :--- | :--- | :--- |
-| `--color-bg-page` / `-stage` / `-surface` | `#f1f2f4` / `#fafafb` / `#ffffff` | 浅灰画布衬托纯白卡片与舞台层级 |
-| `--color-text-primary` / `-secondary` / `-tertiary` / `-disabled` | `#16171a` / `#555a63` / `#646973` / `#a8acb3` | 高可读性深灰阶梯 |
-| `--color-accent-text` / `--color-accent-solid` | `#086a78` / `#0a7584`（配纯白 `#ffffff`） | 白底加深青以保证 AA 对比度 |
-| `--color-success` / `--color-warning` / `--color-danger` / `--color-info` | `#187a3c` / `#8a5a00` / `#c4252c` / `#2a5fcc` | 浅底四类状态色 |
-| `--color-focus` | `#0a7584` | 深青焦点外环 |
-
-### 4.3 玻璃主题（`[data-theme="glass"]`）
-
-| 令牌 | 取值 | 用途 |
-| :--- | :--- | :--- |
-| `--color-bg-page` | `#031015` | 深海青基底与多层 `radial-gradient` 极光背景 |
-| `--color-bg-stage` / `-surface` / `-raised` / `-overlay` | `rgb(2 14 18 / 0.42)` / `rgb(168 240 232 / 0.055)` / `rgb(168 240 232 / 0.085)` / `rgb(8 30 36 / 0.78)` | 通透半透明表面体系 |
-| `--color-text-primary` / `-secondary` / `-tertiary` / `-disabled` | `#f3fbfb` / `#c3d6d8` / `#9fb6b9` / `#5a6e72` | 极光亮区仍保持清晰对比的冷白阶梯 |
-| `--color-accent-text` / `--color-accent-solid` | `#6fe6f0` / `#3dd6e6`（配 `--brand-ink: #041417`） | 亮青强调文字与航迹青实心按钮 |
-| `--color-success` / `--color-warning` / `--color-danger` / `--color-info` | `#62e08a` / `#ffc9a8` / `#ff8f8f` / `#8bbcff` | 玻璃主题状态色 |
-| `--color-focus` | `#a8f0e8` | 云雾亮青焦点环 |
-
-## 5. WCAG 2.2 AA 对比度基线（`scripts/contrast.py` 实测）
-
-要求：所有可阅读正文与状态文字对比度 **≥ 4.5:1**，非文字焦点环与边界控件 **≥ 3.0:1**；`text-disabled` 仅用于不可用/占位状态，不承载必读信息。调整任何背景或前景令牌后，须运行 `python scripts/contrast.py` 重新校验并更新下表。
-
-### dark
-
-| 文字变量 | 色值 | page `#07080a` | stage `#0c0d10` | surface `#121317` | overlay `#1e2025` |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `text-primary` | `#f1f2f4` | 17.89 | 17.35 | 16.57 | 14.55 |
-| `text-secondary` | `#a3a7b0` | 8.31 | 8.06 | 7.70 | 6.76 |
-| `text-tertiary` | `#868b95` | 5.86 | 5.68 | 5.43 | 4.77 |
-| `text-disabled` | `#4d5159` | 2.52 | 2.44 | 2.33 | 2.05 |
-| `accent-text` | `#3dd6e6` | 11.41 | 11.07 | 10.57 | 9.28 |
-| `success` | `#57d67f` | 10.81 | 10.48 | 10.02 | 8.79 |
-| `warning` | `#f2b544` | 10.94 | 10.61 | 10.14 | 8.90 |
-| `danger` | `#ff6b6e` | 7.23 | 7.01 | 6.70 | 5.88 |
-| `info` | `#7ab0ff` | 9.05 | 8.77 | 8.38 | 7.36 |
-
-- `accent-solid` 按钮：`#041417` on `#3dd6e6` = **10.70**
-- 焦点色 `#7ce8f2`（≥ 3.0）：page **14.01**，stage **13.59**，surface **12.98**，overlay **11.39**
-
-### light
-
-| 文字变量 | 色值 | page `#f1f2f4` | stage `#fafafb` | surface `#ffffff` | overlay `#ffffff` |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `text-primary` | `#16171a` | 16.00 | 17.18 | 17.92 | 17.92 |
-| `text-secondary` | `#555a63` | 6.19 | 6.65 | 6.93 | 6.93 |
-| `text-tertiary` | `#646973` | 4.92 | 5.28 | 5.51 | 5.51 |
-| `text-disabled` | `#a8acb3` | 2.03 | 2.18 | 2.28 | 2.28 |
-| `accent-text` | `#086a78` | 5.61 | 6.02 | 6.28 | 6.28 |
-| `success` | `#187a3c` | 4.82 | 5.18 | 5.40 | 5.40 |
-| `warning` | `#8a5a00` | 5.29 | 5.68 | 5.93 | 5.93 |
-| `danger` | `#c4252c` | 5.14 | 5.52 | 5.76 | 5.76 |
-| `info` | `#2a5fcc` | 5.20 | 5.58 | 5.82 | 5.82 |
-
-- `accent-solid` 按钮：`#ffffff` on `#0a7584` = **5.40**
-- 焦点色 `#0a7584`（≥ 3.0）：page **4.82**，stage **5.17**，surface **5.40**，overlay **5.40**
-
-### glass
-
-| 文字变量 | 色值 | page `#031015` | surface `#0c1c21` | surface-on-glow `#12343a` | overlay `#092127` |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `text-primary` | `#f3fbfb` | 18.37 | 16.62 | 12.68 | 15.89 |
-| `text-secondary` | `#c3d6d8` | 12.79 | 11.57 | 8.83 | 11.07 |
-| `text-tertiary` | `#9fb6b9` | 9.06 | 8.20 | 6.25 | 7.84 |
-| `text-disabled` | `#5a6e72` | 3.59 | 3.25 | 2.48 | 3.11 |
-| `accent-text` | `#6fe6f0` | 13.09 | 11.84 | 9.03 | 11.33 |
-| `success` | `#62e08a` | 11.52 | 10.43 | 7.95 | 9.97 |
-| `warning` | `#ffc9a8` | 13.02 | 11.77 | 8.98 | 11.26 |
-| `danger` | `#ff8f8f` | 8.80 | 7.96 | 6.07 | 7.61 |
-| `info` | `#8bbcff` | 9.86 | 8.92 | 6.80 | 8.53 |
-
-- `accent-solid` 按钮：`#041417` on `#3dd6e6` = **10.70**
-- 焦点色 `#a8f0e8`（≥ 3.0）：page **14.97**，surface **13.54**，surface-on-glow **10.33**，overlay **12.95**
+- `[data-theme="glass"]` 亮色分层光学玻璃体系（纯 CSS，零新增依赖；`glass` 归入亮色语义：`color-scheme: light`，不在 `@custom-variant dark` 与 `isDarkTheme()` 中）：
+  - **底层固定明亮光场画布**（`[data-app-shell]`）：日光天蓝、薄荷青、冰川白与暖日光高光组成的多层径向光斑，固定于视口底层，为上层半透明玻璃提供可透出的色彩；
+  - **超薄外壳层**（侧边栏 / 顶栏 / 状态栏）：亮白 `rgb(255 255 255 / 0.34–0.38)` + `backdrop-filter: blur(28px–36px) saturate(190%–200%)` + 半透明亮白描边；
+  - **主舞台**（`#main`）：极淡亮白 `rgb(255 255 255 / 0.10)`，不叠加 `backdrop-filter`，避免成为卡片的 backdrop root；
+  - **常规光学玻璃层**（卡片 / 聚光卡 / 英雄面板）：亮白 `rgb(255 255 255 / 0.40–0.44)` + `backdrop-filter: blur(32px) saturate(200%)` + 顶部 / 左侧 1px 镜面高光边、斜向光学光泽层与柔和冷蓝弥散阴影；
+  - **吸顶工具栏**：亮白 `rgb(255 255 255 / 0.46)` + `blur(30px) saturate(200%)`；
+  - **厚光学玻璃浮层**（弹层 / 下拉菜单 / 抽屉）：亮白 `rgb(255 255 255 / 0.74)` + `backdrop-filter: blur(40px) saturate(210%)`；
+  - 文字为深墨色（`#0f172a` / `#334155` / `#475569`），状态色采用亮底加深值，保证通透玻璃上 WCAG AA；
+  - 选型说明：`backdrop-filter: url(#SVG feDisplacementMap)` 边缘折射仅 Chromium 可用（Safari 长期缺陷、Firefox 不绘制），`liquid-glass-react` 等组件库同样受此限制且需包裹改造现有组件，故采用三引擎一致的纯 CSS 多层光学方案；
+  - 在 `@supports not (backdrop-filter: blur(1px))` 与 `@media (prefers-reduced-transparency: reduce)` 下自动退化为高不透明度实色。
+- `surface-stage`：主舞台画布底面（`--stage-bg` + `--brand-aurora-field`）。
+- `surface-hero`：主焦点舞台卡片（`--surface-hero-bg` + `--brand-edge-glow` 边框 + 顶部高光内影）。
+- `surface-chamfer` / `surface-chamfer-sm`：精密切角多边形裁剪，用于边缘网关、Hub 控制器、焦点面板等关键舞台。
+- `hairline-top`：顶部居中渐变 1px 发丝线。
+- `material-glass`：带 `backdrop-filter` 的焦点磨砂层。
+- `material-glow` / `material-noise` / `material-contour`：页头光晕、微粒噪点与等高线纹理。

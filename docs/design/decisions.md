@@ -6,7 +6,7 @@
 
 1. **Tailwind v4 令牌驱动与零字面色值**：清空默认调色板并将工具类完全映射至 `tokens.css` 语义变量，`src/components/` 与 `src/layout/` 严禁编写字面 `#hex` 或 `rgb()`，由自动化测试强制校验，从而保证 `dark` / `light` / `glass` 三套主题无缝切换且不产生对比度漂移。
 2. **终端区固定暗色冷调面板**：终端调色板 `--term-bg` 与 `--term-0..15` 在三套主题下均保持深色基底，避免亮色页面主题下命令行 ANSI 色彩对比度不足。
-3. **内置离线字体包与度量对齐**：全套西文与 Noto Sans SC / Smiley Sans 字体通过本地打包内嵌，不发外网 CDN 请求；针对中文与拉丁混排的高度差通过 CSS `ascent-override` / `descent-override` 统一对齐，消除混排行高跳动。
+3. **内置离线字体包与度量对齐**：全套西文与统一分片 Noto Sans SC（`AC CJK`）字体通过本地打包内嵌，不发外网 CDN 请求；针对中文与拉丁混排的高度差通过 CSS `ascent-override` / `descent-override` 统一对齐，消除混排行高跳动。
 4. **自研轻量 `i18n` 与单一 `formatDuration`**：以 `zh-CN.ts` 键集约束英文词条的编译期完整性；全站耗时与运行时长统一经 `src/i18n/format.ts` 的 `formatDuration` 格式化为最多两个非零单位。
 
 ## 2. 路由与契约边界

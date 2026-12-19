@@ -6,7 +6,7 @@ type Row = [key: SettingKey, scope: "account" | "system", kind: SettingDesc["kin
 
 // 测试替身：只给测试用，运行时代码不得引用（架构测试检查）。键与 platform.md 第 6.6 节键名表一致。flags：s 安全相关、l 可锁定、f 可设下限、p Public
 const ROWS: readonly Row[] = [
-  ["ui.theme", "account", "enum", "dark", { values: ["system", "dark", "light", "glass"] }, "appearance", 10, "", "主题", "Theme", "玻璃主题在浏览器不支持背景模糊或系统要求减少透明度时退化为实色。", "Glass falls back to solid surfaces without backdrop blur or with reduced transparency."],
+  ["ui.theme", "account", "enum", "dark", { values: ["system", "light", "dark", "glass", "violet", "slate"] }, "appearance", 10, "", "主题", "Theme", "五套界面主题：浅色、深色、玻璃、紫暗、冷灰暗。", "Five interface themes: Light, Dark, Glass, Violet, and Slate."],
   ["ui.density", "account", "enum", "comfortable", { values: ["comfortable", "compact"] }, "appearance", 20, "", "密度", "Density", "紧凑模式缩小行高与间距，适合长列表。", "Compact reduces row height and spacing for long lists."],
   ["ui.font_scale", "account", "int", 100, { min: 90, max: 125, step: 5 }, "appearance", 30, "", "字号", "Font size", "按比例缩放界面文字，外框尺寸不变。", "Scales text; the frame keeps its size."],
   ["ui.motion", "account", "enum", "system", { values: ["system", "reduce"] }, "appearance", 40, "", "动效", "Motion", "减少动效不影响按住确认的时长。", "Reduced motion does not change hold duration."],

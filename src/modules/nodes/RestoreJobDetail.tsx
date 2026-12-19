@@ -6,10 +6,9 @@ import { Badge } from "../../components/base/Badge";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useRunAction } from "../../components/composite/run-action";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { AppLink } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
 import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
@@ -17,22 +16,32 @@ import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
 /** /nodes/restore/$id：恢复任务详情；本机即目标（Hub 已启用且 Hub 状态的本机节点编号等于目标节点编号）且目标已暂存时可在本机确认恢复（成功后保持停止）。 */
 export function RestoreJobDetail({ id }: { id: string }) {
   const { t, format } = useI18n();
+  const hostId = useCurrentHostId();
   const { nodes: source, services } = useSources();
-  const run = useRunAction();
-  const job = useDomainQuery(["nodes", "restore", id], (signal) => source.showRestore(id, signal), { refetchInterval: 3000 });
-  const hub = useDomainQuery(["nodes", "hub"], (signal) => source.hubStatus(signal));
+  const cancelRestore = useActionMutation({
+    mutationFn: () => source.cancelRestore(id),
+    success: () => t("nodes.job.cancelled"),
+    invalidate: [queryKeys.hub.nodes.restoreJob(id), queryKeys.hub.nodes.restoreJobs],
+  });
+  const confirmRestore = useActionMutation({
+    mutationFn: (j: { serviceName: string; archive: string }) => services.restore(j.serviceName, j.archive, []),
+    success: () => t("nodes.restore.confirmed"),
+    invalidate: [queryKeys.hub.nodes.restoreJob(id), queryKeys.hub.nodes.restoreJobs],
+  });
+  const job = useDomainQuery(queryKeys.hub.nodes.restoreJob(id), (signal) => source.showRestore(id, signal), { refetchInterval: 3000 });
+  const hub = useDomainQuery(queryKeys.hub.nodes.hubStatus, (signal) => source.hubStatus(signal));
 
   return (
     <PageScaffold
       title={t("nodes.restore.detailTitle")}
       description={t("nodes.restore.detailDesc")}
-      eyebrow={t("module.nodes")}
+      eyebrow={t("nav.host.system")}
       regionLabel={t("nodes.restore.detailTitle")}
       actions={
         <div className="flex items-center gap-2">
-          <AppLink to="/nodes/restore" className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
+          <AppLink to="/hosts/$hostId/system/restore" params={{ hostId }} className="inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg">
             <ArrowLeft aria-hidden className="size-3.5" />
-            {t("nodes.back")}
+            {t("nodes.restore.back")}
           </AppLink>
           <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={job.reload}>
             {t("common.refresh")}
@@ -72,7 +81,7 @@ export function RestoreJobDetail({ id }: { id: string }) {
                         resource={j.id}
                         variant="danger"
                         question={t("nodes.job.cancelQuestion")}
-                        onRun={() => void run(() => source.cancelRestore(j.id).then(job.reload), t("nodes.job.cancelled"))}
+                        onRun={() => void cancelRestore.run()}
                       >
                         {t("nodes.job.cancel")}
                       </ActionButton>
@@ -174,10 +183,7 @@ export function RestoreJobDetail({ id }: { id: string }) {
                               subject={j.serviceName}
                               question={t("nodes.restore.confirmQuestion", { name: j.serviceName, archive: j.archive })}
                               onRun={() =>
-                                void run(async () => {
-                                  await services.restore(j.serviceName, j.archive, []);
-                                  job.reload();
-                                }, t("nodes.restore.confirmed"))
+                                void confirmRestore.run(j)
                               }
                             >
                               {t("nodes.restore.confirm")}

@@ -6,7 +6,7 @@ import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { panelOf, panelRead, servicePanels, type PanelKind } from "./ext";
 import { PANEL_POLL_MS } from "./model";
@@ -55,7 +55,7 @@ function PanelBody({ name, panel, kind, title }: { name: string; panel: string; 
   const i18n = useI18n();
   const { t } = i18n;
   const { services: source } = useSources();
-  const data = useHostQuery(["services", "detail", name, "panel", panel], (signal) => source.panel(name, panel, signal), {
+  const data = useHostQuery((n) => queryKeys.host.services.panel(n, name, panel), (signal) => source.panel(name, panel, signal), {
     refetchInterval: kind === "logs" ? false : PANEL_POLL_MS,
   });
   return (

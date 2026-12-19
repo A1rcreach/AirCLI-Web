@@ -4,8 +4,8 @@ import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useNow } from "../../primitive/time";
-import { AppLink } from "../../routing";
-import { useHostQuery } from "../../api";
+import { AppLink, useCurrentHostId } from "../../routing";
+import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useMetricLabel } from "./labels";
 import { sortAlerts } from "./model";
@@ -19,7 +19,7 @@ import { ruleText, type FiringAlert } from "./series";
 export function AlertsView() {
   const { t } = useI18n();
   const source = useSources().monitor;
-  const alerts = useHostQuery(["monitoring", "alerts"], (signal) => source.alerts(signal));
+  const alerts = useHostQuery((n) => queryKeys.host.monitoring.alerts(n), (signal) => source.alerts(signal));
   return (
     <section aria-label={t("monitor.view.alerts")} className="flex flex-col gap-3">
       <p className="max-w-3xl text-sm text-fg-tertiary">{t("monitor.alerts.desc")}</p>
@@ -30,6 +30,7 @@ export function AlertsView() {
 
 function AlertsTable({ rows }: { rows: readonly FiringAlert[] }) {
   const { t, format } = useI18n();
+  const hostId = useCurrentHostId();
   const now = useNow();
   const metricLabel = useMetricLabel();
   const columns: Column<FiringAlert>[] = [
@@ -38,7 +39,7 @@ function AlertsTable({ rows }: { rows: readonly FiringAlert[] }) {
       header: t("monitor.col.service"),
       priority: "primary",
       cell: (a) => (
-        <AppLink to="/services/$name/metrics" params={{ name: a.service }} className="inline-flex items-center gap-2 font-mono text-xs text-fg hover:text-accent-fg">
+        <AppLink to="/hosts/$hostId/services/$name/metrics" params={{ hostId, name: a.service }} className="inline-flex items-center gap-2 font-mono text-xs text-fg hover:text-accent-fg">
           <BellRing aria-hidden className="size-3.5 shrink-0 text-state-warning" />
           {a.service}
         </AppLink>

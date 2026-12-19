@@ -1,6 +1,0 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { NodesPage } from "../../../../modules/nodes/NodesPage";
-
-export const Route = createFileRoute("/_shell/nodes/")({
-  component: NodesPage,
-});

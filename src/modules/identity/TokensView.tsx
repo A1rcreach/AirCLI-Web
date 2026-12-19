@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
-import { useAppClient, queryKeys } from "../../api";
+import { useAppClient, queryKeys, useActionMutation } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -14,7 +14,6 @@ import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { Time } from "../../components/composite/Time";
 import { useNow } from "../../primitive/time";
-import { useRunAction } from "../../components/composite/run-action";
 import { IdentityScaffold } from "./IdentityScaffold";
 import type { APITokenCreated, APITokenInfo } from "../../contract/contract";
 
@@ -28,12 +27,10 @@ const EXPIRY_OPTIONS = [
 export function TokensView() {
   const { t } = useI18n();
   const client = useAppClient();
-  const qc = useQueryClient();
-  const runAction = useRunAction();
   const now = useNow();
 
   const { data: tokens = [], isLoading, error, refetch } = useQuery<APITokenInfo[]>({
-    queryKey: [...queryKeys.identity, "tokens"],
+    queryKey: queryKeys.hub.identity.tokens,
     queryFn: () => client.call("identity.token.list", {}),
   });
 
@@ -52,31 +49,38 @@ export function TokensView() {
       .map((s) => s.trim())
       .filter(Boolean);
 
-  const handleCreate = async () => {
-    const ops = splitCSV(opsText);
-    const nodes = splitCSV(nodesText);
-    const services = splitCSV(servicesText);
-    const expSec = Number(expiry);
-    const ok = await runAction(async () => {
-      const res = await client.call("identity.token.create", {
+  const createToken = useActionMutation({
+    mutationFn: () => {
+      const ops = splitCSV(opsText);
+      const nodes = splitCSV(nodesText);
+      const services = splitCSV(servicesText);
+      const expSec = Number(expiry);
+      return client.call("identity.token.create", {
         name: name.trim(),
         ...(ops.length ? { ops } : {}),
         ...(nodes.length ? { nodes } : {}),
         ...(services.length ? { services } : {}),
         ...(expSec > 0 ? { expires_in_seconds: expSec } : {}),
       });
+    },
+    success: () => t("tokens.created"),
+    invalidate: [queryKeys.hub.identity.tokens],
+    onSuccess: (res) => {
       setCreatedToken(res);
-      return res;
-    }, t("tokens.created"));
-    if (ok) {
       setCreateOpen(false);
       setName("");
       setOpsText("");
       setNodesText("");
       setServicesText("");
-      void qc.invalidateQueries({ queryKey: [...queryKeys.identity, "tokens"] });
-    }
-  };
+    },
+  });
+  const revokeToken = useActionMutation({
+    mutationFn: (id: string) => client.call("identity.token.revoke", { id }),
+    success: () => t("tokens.revoked"),
+    invalidate: [queryKeys.hub.identity.tokens],
+  });
+
+  const handleCreate = () => createToken.run();
 
   return (
     <IdentityScaffold
@@ -164,9 +168,7 @@ export function TokensView() {
                         icon={<Trash2 aria-hidden className="size-3.5" />}
                         question={t("tokens.confirmRevoke", { name: tok.name })}
                         onRun={() =>
-                          void runAction(() => client.call("identity.token.revoke", { id: tok.id }), t("tokens.revoked")).then((ok) => {
-                            if (ok) void qc.invalidateQueries({ queryKey: [...queryKeys.identity, "tokens"] });
-                          })
+                          void revokeToken.run(tok.id)
                         }
                       >
                         {t("action.revoke")}

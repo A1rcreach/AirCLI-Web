@@ -5,7 +5,8 @@ import { renderRoute } from "../../testing/render-with-providers";
 import { createTestSettingSource } from "../../settings/testing";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestCertSource, siteCert } from "../certificates/testing";
-import { draftIssue, draftOf, filterSites, parseHosts, parseSiteSearch, phaseOf, sandboxAbi } from "./model";
+import { draftIssue, draftOf, filterSites, parseHosts, phaseOf, sandboxAbi } from "./model";
+import { parseSiteSearch } from "./search";
 import { createTestGatewaySource, gatewaySite, gatewayStatus } from "./testing";
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -54,7 +55,7 @@ describe("网关与站点模型", () => {
 
 describe("网关与站点页", () => {
   it("状态卡显示相位、代次、PID、沙箱；说明升级方式；没有安装、重启、卸载", async () => {
-    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ startedAt: now() - 120 }), sites: sample() }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ startedAt: now() - 120 }), sites: sample() }) });
     const card = await screen.findByRole("region", { name: "网关进程" });
     expect(within(card).getByText("运行中")).toBeTruthy();
     expect(within(card).getByText("#3")).toBeTruthy();
@@ -73,7 +74,7 @@ describe("网关与站点页", () => {
 
   it("退避中：写明下次重试与最近一次退出", async () => {
     const status = gatewayStatus({ phase: "backoff", pid: 0, restarts: 3, retryAt: now() + 30, lastExit: "exit status 1" });
-    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ status }) });
     const card = await screen.findByRole("region", { name: "网关进程" });
     expect(within(card).getByText("等待重试")).toBeTruthy();
     expect(within(card).getByRole("status").textContent).toMatch(/自动重启/);
@@ -82,27 +83,30 @@ describe("网关与站点页", () => {
   });
 
   it("沙箱不可用：写明网关不会启动", async () => {
-    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ phase: "stopped", pid: 0, sandbox: "" }) }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ phase: "stopped", pid: 0, sandbox: "" }) }) });
     const card = await screen.findByRole("region", { name: "网关进程" });
     expect(within(card).getByText("不可用")).toBeTruthy();
     expect(within(card).getByText(/网关不会启动/)).toBeTruthy();
   });
 
   it("旧内核（ABI 3）提示挡不住 TCP bind", async () => {
-    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ sandbox: "landlock ABI 3" }) }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ status: gatewayStatus({ sandbox: "landlock ABI 3" }) }) });
     const card = await screen.findByRole("region", { name: "网关进程" });
     expect(within(card).getByText(/挡不住 TCP bind/)).toBeTruthy();
   });
 
   it("控制服务没有配置网关", async () => {
-    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ status: null }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ status: null }) });
     expect((await screen.findByRole("region", { name: "网关进程" })).textContent).toMatch(/没有配置网关/);
     expect(screen.queryByRole("table", { name: "证书落位" })).toBeNull();
   });
 
   it("站点表按地址过滤；点一行进详情，删除后回到列表", async () => {
     const gatewaySource = createTestGatewaySource({ sites: sample() });
-    await renderRoute("/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }) });
+    // 默认呈现拓扑流视图且不重复渲染站点表
+    expect(screen.queryByRole("table", { name: "站点列表" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "站点列表" }));
     const table = await screen.findByRole("table", { name: "站点列表" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     await userEvent.click(within(table).getByText(/^example\.com, www/));
@@ -118,15 +122,15 @@ describe("网关与站点页", () => {
   });
 
   it("无证书的站点在详情里写明只响应 ACME 验证", async () => {
-    await renderRoute("/sites/acme-only", { gatewaySource: createTestGatewaySource({ sites: sample() }) });
+    await renderRoute("/hosts/local/sites/acme-only", { gatewaySource: createTestGatewaySource({ sites: sample() }) });
     const panel = await screen.findByRole("region", { name: "详情" });
     expect(await within(panel).findByText(/只响应 80 端口上的 ACME 验证/)).toBeTruthy();
-    expect(within(panel).getByRole("link", { name: "查看这个站点的审计" }).getAttribute("href")).toBe("/audit?target=site%3Aacme-only");
+    expect(within(panel).getByRole("link", { name: "查看这个站点的审计" }).getAttribute("href")).toBe("/governance/audit?target=site%3Aacme-only");
   });
 
   it("新建站点：表单不合规时按钮写原因，合规后保存并进详情", async () => {
     const gatewaySource = createTestGatewaySource();
-    await renderRoute("/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }), certSource: createTestCertSource([siteCert({ name: "blog" })]) });
+    await renderRoute("/hosts/local/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }), certSource: createTestCertSource([siteCert({ name: "blog" })]) });
     await userEvent.click(await screen.findByRole("button", { name: "新建站点" }));
     const dialog = await screen.findByRole("dialog");
     const save = within(dialog).getByRole("button", { name: /^保存站点/ });
@@ -145,13 +149,13 @@ describe("网关与站点页", () => {
 
   it("应用到网关", async () => {
     const gatewaySource = createTestGatewaySource({ sites: sample() });
-    await renderRoute("/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }) });
     await userEvent.click(await screen.findByRole("button", { name: "应用到网关" }));
     await waitFor(() => expect(gatewaySource.calls).toEqual(["apply"]));
   });
 
   it("没有写权限：按钮仍在，写明原因", async () => {
-    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), accessSource: createTestFactSource({ ops: { "gateway.status": verdict(true), "gateway.site.set": verdict(false, "write", "none", "admin-required"), "gateway.apply": verdict(false, "write", "none", "admin-required") } }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), accessSource: createTestFactSource({ ops: { "gateway.status": verdict(true), "gateway.site.set": verdict(false, "write", "none", "admin-required"), "gateway.apply": verdict(false, "write", "none", "admin-required") } }) });
     expect((await screen.findByRole("button", { name: /^新建站点/ })).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("button", { name: /^应用到网关/ }).getAttribute("aria-disabled")).toBe("true");
   });
@@ -159,7 +163,8 @@ describe("网关与站点页", () => {
 
 describe("站点表的列", () => {
   it("按 gateway.columns 的选择和顺序显示", async () => {
-    await renderRoute("/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), settingSource: createTestSettingSource({ values: { "gateway.columns": ["upstream", "name"] } }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), settingSource: createTestSettingSource({ values: { "gateway.columns": ["upstream", "name"] } }) });
+    await userEvent.click(await screen.findByRole("button", { name: "站点列表" }));
     const table = await screen.findByRole("table", { name: "站点列表" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["上游", "站点"]);
     expect(within(table).getByText("/grafana → 127.0.0.1:3000")).toBeTruthy();

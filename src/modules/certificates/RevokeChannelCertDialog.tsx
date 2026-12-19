@@ -4,9 +4,9 @@ import { TextField } from "../../components/base/TextField";
 import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { useI18n } from "../../i18n/i18n-context";
 
+import { queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { REASON_ISSUE_KEY, revokeReasonIssue } from "./model";
 import type { ChannelCert } from "./source";
@@ -15,11 +15,16 @@ import type { ChannelCert } from "./source";
 export function RevokeChannelCertDialog({ cert, onClose, onDone }: { cert: ChannelCert; onClose: () => void; onDone: () => void }) {
   const { t, format } = useI18n();
   const source = useSources().certs;
-  const run = useRunAction();
+
   const [reason, setReason] = useState("");
-  const issue = revokeReasonIssue(reason);
+  const revokeChannelCert = useActionMutation({
+    mutationFn: () => source.revokeChannelCert(cert.serial, reason.trim()),
+    success: () => t("cert.channel.revokedDone", { n: cert.generation }),
+    invalidate: [queryKeys.hub.certs.all],
+    onSuccess: () => onDone(),
+  });  const issue = revokeReasonIssue(reason);
   const submit = async () => {
-    if (await run(() => source.revokeChannelCert(cert.serial, reason.trim()), t("cert.channel.revokedDone", { n: cert.generation }))) onDone();
+    await revokeChannelCert.run();
   };
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>

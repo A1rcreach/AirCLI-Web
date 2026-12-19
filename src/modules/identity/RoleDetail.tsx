@@ -10,11 +10,10 @@ import { DangerZone, DetailSection } from "../../components/composite/DetailSect
 import { Disclosure } from "../../components/base/Disclosure";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Select } from "../../components/base/Select";
 import { Badge } from "../../components/base/Badge";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { AppLink, useNavigation } from "../../routing";
 import { RuleRow, VersionSourceBadge } from "./labels";
@@ -34,12 +33,12 @@ export function RoleDetail({ name, search }: { name: string; search: RoleSearch 
   const source = useSources().identity;
   const list = useListDetail(name);
   const { navigate } = useNavigation();
-  const data = useDomainQuery(["identity", "role", name], async (signal): Promise<{ detail: RoleDetailData; history: readonly RoleVersion[] }> => {
+  const data = useDomainQuery(queryKeys.hub.identity.role(name), async (signal): Promise<{ detail: RoleDetailData; history: readonly RoleVersion[] }> => {
     const [detail, history] = await Promise.all([source.role(name, signal), source.history(name, signal)]);
     return { detail, history };
   });
-  const close = useCallback(() => void navigate({ to: "/identity/roles" }), [navigate]);
-  const setSearch = (patch: Partial<RoleSearch>) => void navigate({ to: "/identity/roles/$role", params: { role: name }, search: { ...search, ...patch }, replace: true });
+  const close = useCallback(() => void navigate({ to: "/governance/identity/roles" }), [navigate]);
+  const setSearch = (patch: Partial<RoleSearch>) => void navigate({ to: "/governance/identity/roles/$role", params: { role: name }, search: { ...search, ...patch }, replace: true });
   return (
     <InspectorContent title={name} onClose={close}>
       <ResourceView resource={data}>
@@ -71,7 +70,18 @@ export function RoleDetail({ name, search }: { name: string; search: RoleSearch 
 function VersionedRole({ current, history, search, setSearch, onChanged }: { current: RoleVersion; history: readonly RoleVersion[]; search: RoleSearch; setSearch: (p: Partial<RoleSearch>) => void; onChanged: () => void }) {
   const { t, format } = useI18n();
   const source = useSources().identity;
-  const run = useRunAction();
+  const rollback = useActionMutation({
+    mutationFn: () => source.rollback(current.role, viewed.version, current.version),
+    success: () => t("identity.rolledBack", { role: current.role, v: viewed.version }),
+    invalidate: [queryKeys.hub.identity.roles, queryKeys.hub.identity.role(current.role)],
+    onSuccess: () => onChanged(),
+  });
+  const resetRole = useActionMutation({
+    mutationFn: () => source.reset(current.role, current.version),
+    success: () => t("identity.wasReset", { role: current.role }),
+    invalidate: [queryKeys.hub.identity.roles, queryKeys.hub.identity.role(current.role)],
+    onSuccess: () => onChanged(),
+  });
   const viewed = history.find((v) => v.version === search.version) ?? current;
   const template = templateState(current, history);
   const against = search.diff === "template" ? template?.baseline : search.diff ? history.find((v) => v.version === search.diff) : undefined;
@@ -147,12 +157,12 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
       {rewrite ? (
       <DangerZone title={t("identity.role.changeTitle")} description={t("identity.role.changeHint")}>
         {viewed.version !== current.version ? (
-          <ActionButton op="access.role.rollback" subject={current.role} icon={<History aria-hidden className="size-3.5" />} question={t("identity.rollbackQuestion", { role: current.role, v: viewed.version })} onRun={() => void run(() => source.rollback(current.role, viewed.version, current.version), t("identity.rolledBack", { role: current.role, v: viewed.version })).then((ok) => ok && onChanged())}>
+          <ActionButton op="access.role.rollback" subject={current.role} icon={<History aria-hidden className="size-3.5" />} question={t("identity.rollbackQuestion", { role: current.role, v: viewed.version })} onRun={() => void rollback.run()}>
             {t("identity.rollback", { v: viewed.version })}
           </ActionButton>
         ) : null}
         {template && (!template.matches || template.templateChanged) ? (
-          <ActionButton op="access.role.reset" subject={current.role} icon={<RotateCcw aria-hidden className="size-3.5" />} question={t("identity.resetQuestion", { role: current.role })} onRun={() => void run(() => source.reset(current.role, current.version), t("identity.wasReset", { role: current.role })).then((ok) => ok && onChanged())}>
+          <ActionButton op="access.role.reset" subject={current.role} icon={<RotateCcw aria-hidden className="size-3.5" />} question={t("identity.resetQuestion", { role: current.role })} onRun={() => void resetRole.run()}>
             {t("identity.reset")}
           </ActionButton>
         ) : null}
@@ -164,7 +174,7 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
           {[...history].reverse().map((v) => (
             <li key={v.version}>
               <AppLink
-                to="/identity/roles/$role"
+                to="/governance/identity/roles/$role"
                 params={{ role: current.role }}
                 search={v.version === current.version ? {} : { version: v.version }}
                 aria-current={v.version === viewed.version ? "true" : undefined}
@@ -179,7 +189,7 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
           ))}
         </ol>
       </Disclosure>
-      <AppLink to="/audit" search={{ op: "access.role." }} className="flex min-h-11 items-center gap-2 rounded-lg border border-line-subtle px-3.5 text-sm text-fg-secondary transition-colors duration-fast hover:border-line hover:text-fg">
+      <AppLink to="/governance/audit" search={{ op: "access.role." }} className="flex min-h-11 items-center gap-2 rounded-lg border border-line-subtle px-3.5 text-sm text-fg-secondary transition-colors duration-fast hover:border-line hover:text-fg">
         <ScrollText aria-hidden className="size-4 text-accent-fg" />
         <span className="flex-1">{t("identity.role.auditLink")}</span>
         <ChevronRight aria-hidden className="size-4 text-fg-tertiary" />

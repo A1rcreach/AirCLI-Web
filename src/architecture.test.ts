@@ -1,21 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { THEMES } from "./theme/theme";
 
 const src = import.meta.dirname;
-const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
-const isTestOnly = (rel: string) => /\.test\.tsx?$/.test(rel) || rel.startsWith("testing/") || /(^|\/)testing\.tsx?$/.test(rel);
+const walk = (d: string): string[] =>
+  readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+const isTestOnly = (rel: string) =>
+  /\.test\.tsx?$/.test(rel) || rel.startsWith("testing/") || /(^|\/)testing\.tsx?$/.test(rel);
 const runtime = walk(src)
   .filter((f) => /\.tsx?$/.test(f))
   .map((f) => ({ rel: relative(src, f).replace(/\\/g, "/"), text: readFileSync(f, "utf8") }))
   .filter((f) => !isTestOnly(f.rel) && f.rel !== "routing/routeTree.gen.ts");
+
+function importedModules(text: string): string[] {
+  const out: string[] = [];
+  const re = /from\s+["']([^"']+)["']/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m[1]) out.push(m[1]);
+  }
+  return out;
+}
 
 describe("架构：运行时没有假实现", () => {
   it("运行时代码不引用任何测试替身模块（*/testing）", () => {
     expect(runtime.filter((f) => /from\s+["'][^"']*\/testing["']/.test(f.text)).map((f) => f.rel)).toEqual([]);
   });
   it("运行时代码里没有 fake / mock / demo 数据源", () => {
-    expect(runtime.filter((f) => /fake|mock|demo[-_A-Z]/i.test(f.rel + "\n" + f.text.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, ""))).map((f) => f.rel)).toEqual([]);
+    expect(
+      runtime
+        .filter((f) => /fake|mock|demo[-_A-Z]/i.test(f.rel + "\n" + f.text.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "")))
+        .map((f) => f.rel),
+    ).toEqual([]);
   });
   it("数据源只在应用装配点用控制服务实现创建", () => {
     const call = /(?<!function )create(Ctl[A-Za-z]*Source|ControlTransport)\(/;
@@ -26,6 +43,425 @@ describe("架构：运行时没有假实现", () => {
 
 describe("架构：唯一的快捷键分发", () => {
   it("只有 primitive/keyboard/ShortcutProvider 监听 keydown（全局）", () => {
-    expect(runtime.filter((f) => /(window|document)\.addEventListener\(\s*["']keydown/.test(f.text)).map((f) => f.rel)).toEqual(["primitive/keyboard/ShortcutProvider.tsx"]);
+    expect(
+      runtime
+        .filter((f) => /(window|document)\.addEventListener\(\s*["']keydown/.test(f.text))
+        .map((f) => f.rel),
+    ).toEqual(["primitive/keyboard/ShortcutProvider.tsx"]);
+  });
+});
+
+describe("架构：严格分层、品牌抽取与多主题守卫", () => {
+  it("禁止 common / utils / helpers / misc / shared 杂物目录", () => {
+    const allRel = walk(src).map((f) => relative(src, f).replace(/\\/g, "/"));
+    expect(allRel.filter((r) => /(^|\/)(common|utils|helpers|misc|shared)\//.test(r))).toEqual([]);
+  });
+
+  it("src/brand 完全独立：不反向依赖 theme / settings / layout / modules，且零硬编码色值", () => {
+    const brandFiles = runtime.filter((f) => f.rel.startsWith("brand/"));
+    expect(brandFiles.length).toBeGreaterThan(0);
+
+    const badImports = brandFiles.filter((f) =>
+      importedModules(f.text).some((imp) => /\.\.\/(theme|settings|layout|modules|app|routing)/.test(imp)),
+    );
+    expect(badImports.map((f) => f.rel)).toEqual([]);
+
+    const hardcodedColors = brandFiles.filter((f) => /#[0-9a-fA-F]{3,8}\b|\brgba?\(\s*\d/.test(f.text));
+    expect(hardcodedColors.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("src/layout 不反向依赖 src/modules（导航与面包屑由 app 装配注入）", () => {
+    const layoutFiles = runtime.filter((f) => f.rel.startsWith("layout/"));
+    const offenders = layoutFiles.filter((f) =>
+      importedModules(f.text).some((imp) => /\.\.\/modules/.test(imp)),
+    );
+    expect(offenders.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("每套主题在 tokens.css 中均完整定义必需的 --brand-* 令牌", () => {
+    const tokens = readFileSync(join(src, "styles/tokens.css"), "utf8");
+    const requiredTokens = [
+      "--brand-ribbon-start",
+      "--brand-ribbon-mid",
+      "--brand-ribbon-end",
+      "--brand-highlight",
+      "--brand-orbit-line",
+      "--brand-star-glow",
+      "--brand-aurora-field",
+      "--brand-edge-glow",
+    ];
+    for (const theme of THEMES) {
+      const marker = `[data-theme="${theme}"]`;
+      const idx = tokens.indexOf(marker);
+      expect(idx, `缺少主题块 ${marker}`).toBeGreaterThan(-1);
+      const blockEnd = tokens.indexOf("}", idx);
+      const block = tokens.slice(idx, blockEnd);
+      for (const tok of requiredTokens) {
+        expect(block, `主题 ${theme} 缺少令牌 ${tok}`).toContain(tok);
+      }
+    }
+  });
+});
+
+type RGBA = { r: number; g: number; b: number; a: number };
+
+function extractCssVars(block: string): Record<string, string> {
+  const vars: Record<string, string> = {};
+  const re = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(block)) !== null) {
+    if (m[1] && m[2]) vars[m[1]] = m[2].trim();
+  }
+  return vars;
+}
+
+function parseCssColor(raw: string): RGBA {
+  const s = raw.trim();
+  if (s.startsWith("#")) {
+    const hex = s.slice(1);
+    if (hex.length === 3) {
+      return {
+        r: parseInt(hex.slice(0, 1).repeat(2), 16),
+        g: parseInt(hex.slice(1, 2).repeat(2), 16),
+        b: parseInt(hex.slice(2, 3).repeat(2), 16),
+        a: 1,
+      };
+    }
+    if (hex.length === 6) {
+      return {
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16),
+        a: 1,
+      };
+    }
+  }
+  const m = s.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[/,]\s*([\d.]+%?))?\s*\)$/i);
+  if (m) {
+    let a = 1;
+    if (m[4]) a = m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a };
+  }
+  throw new Error(`无法解析颜色值: ${raw}`);
+}
+
+function compositeOver(fg: RGBA, bg: RGBA): RGBA {
+  const a = fg.a;
+  return {
+    r: fg.r * a + bg.r * (1 - a),
+    g: fg.g * a + bg.g * (1 - a),
+    b: fg.b * a + bg.b * (1 - a),
+    a: 1,
+  };
+}
+
+function relativeLuminance(c: RGBA): number {
+  const channel = (v: number) => {
+    const s = v / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+}
+
+function contrastRatio(c1: RGBA, c2: RGBA): number {
+  const l1 = relativeLuminance(c1);
+  const l2 = relativeLuminance(c2);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
+  it("每套主题核心前景/背景色对均满足 WCAG AA 对比度下限（含半透明画布合成）", () => {
+    const tokens = readFileSync(join(src, "styles/tokens.css"), "utf8");
+    const rootIdx = tokens.indexOf(":root {");
+    const rootVars = extractCssVars(tokens.slice(rootIdx, tokens.indexOf("\n}", rootIdx)));
+
+    const themeBlocks: Record<string, Record<string, string>> = {};
+    for (const theme of THEMES) {
+      const marker = `[data-theme="${theme}"] {`;
+      const idx = tokens.indexOf(marker);
+      expect(idx, `缺少主题块 ${marker}`).toBeGreaterThan(-1);
+      themeBlocks[theme] = extractCssVars(tokens.slice(idx, tokens.indexOf("\n}", idx)));
+    }
+
+    const resolve = (theme: string, name: string, depth = 0): string => {
+      if (depth > 8) throw new Error(`循环变量引用: ${name}`);
+      const raw = themeBlocks[theme]?.[name] ?? themeBlocks.dark?.[name] ?? rootVars[name];
+      if (!raw) throw new Error(`主题 ${theme} 缺少颜色令牌 ${name}`);
+      const m = raw.match(/^var\((--[a-z0-9-]+)(?:\s*,\s*([^)]+))?\)$/);
+      if (m?.[1]) return resolve(theme, m[1], depth + 1);
+      return raw;
+    };
+
+    for (const theme of THEMES) {
+      const page = parseCssColor(resolve(theme, "--color-bg-page"));
+      const stage = compositeOver(parseCssColor(resolve(theme, "--color-bg-stage")), page);
+      const surface = compositeOver(parseCssColor(resolve(theme, "--color-bg-surface")), page);
+      const overlay = compositeOver(parseCssColor(resolve(theme, "--color-bg-overlay")), page);
+      const accentSolid = compositeOver(parseCssColor(resolve(theme, "--color-accent-solid")), surface);
+
+      const textPrimary = parseCssColor(resolve(theme, "--color-text-primary"));
+      const textSecondary = parseCssColor(resolve(theme, "--color-text-secondary"));
+      const textTertiary = parseCssColor(resolve(theme, "--color-text-tertiary"));
+      const textOnAccent = parseCssColor(resolve(theme, "--color-text-on-accent"));
+      const accentText = parseCssColor(resolve(theme, "--color-accent-text"));
+
+      expect(contrastRatio(textPrimary, stage), `${theme}: text-primary on bg-stage`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(textPrimary, surface), `${theme}: text-primary on bg-surface`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(textPrimary, overlay), `${theme}: text-primary on bg-overlay`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(textSecondary, surface), `${theme}: text-secondary on bg-surface`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(textTertiary, surface), `${theme}: text-tertiary on bg-surface`).toBeGreaterThanOrEqual(3.0);
+      expect(contrastRatio(textOnAccent, accentSolid), `${theme}: text-on-accent on accent-solid`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(accentText, surface), `${theme}: accent-text on bg-surface`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("样式入口显式声明 @layer 优先级，materials.css 与 motion.css 零散落 [data-theme] 硬特判", () => {
+    const appCss = readFileSync(join(src, "styles/app.css"), "utf8");
+    expect(appCss).toContain("@layer theme, base, tokens, components, utilities, materials, theme-override;");
+
+    const materialsCss = readFileSync(join(src, "styles/materials.css"), "utf8");
+    const motionCss = readFileSync(join(src, "styles/motion.css"), "utf8");
+    expect(materialsCss).not.toMatch(/\[data-theme=/);
+    expect(motionCss).not.toMatch(/\[data-theme=/);
+  });
+
+  it("业务模块 src/modules 禁止对具体主题名做条件分支判断", () => {
+    const moduleFiles = runtime.filter((f) => f.rel.startsWith("modules/"));
+    const themeBranchRe = /\btheme\s*[!=]==?\s*["'](?:light|dark|glass|violet|slate)["']/;
+    const offenders = moduleFiles.filter((f) => themeBranchRe.test(f.text));
+    expect(offenders.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("Tier C 皮肤注册与懒加载边界只在 src/theme/ 定义，src/modules 禁止直接引用具体主题皮肤包", () => {
+    const nonThemeRuntime = runtime.filter((f) => !f.rel.startsWith("theme/"));
+    const skinRegistryLeak = nonThemeRuntime.filter((f) =>
+      /\bloadRuntime\s*:|THEME_PLUGINS\b/.test(f.text),
+    );
+    expect(skinRegistryLeak.map((f) => f.rel)).toEqual([]);
+
+    const moduleFiles = runtime.filter((f) => f.rel.startsWith("modules/"));
+    const moduleSkinOffenders = moduleFiles.filter(
+      (f) =>
+        importedModules(f.text).some(
+          (imp) => /theme\/(?:skins|packs)\//.test(imp) || /theme\/runtime-loader/.test(imp),
+        ) ||
+        /\buseThemeSkin\b|\buseThemeStage\b/.test(f.text),
+    );
+    expect(moduleSkinOffenders.map((f) => f.rel)).toEqual([]);
+
+    // 复杂主题运行时包（src/theme/packs/*）只能由 registry.ts 经动态 import() 加载，其他运行时文件禁止静态导入
+    const packStaticImporters = runtime
+      .filter((f) => f.rel !== "theme/registry.ts" && !f.rel.startsWith("theme/packs/"))
+      .filter((f) => importedModules(f.text).some((imp) => /packs\//.test(imp)));
+    expect(packStaticImporters.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("性能监控与降级内核内聚在 src/primitive/perf/，禁止反向依赖 src/modules/", () => {
+    const perfFiles = runtime.filter((f) => f.rel.startsWith("primitive/perf/"));
+    expect(perfFiles.length).toBeGreaterThanOrEqual(5);
+    const offenders = perfFiles.filter((f) =>
+      importedModules(f.text).some((imp) => /(?:^|\/)modules\//.test(imp)),
+    );
+    expect(offenders.map((f) => f.rel)).toEqual([]);
+  });
+});
+
+describe("架构：Query Key 单一真相源", () => {
+  it("业务模块与页面不得手写裸 queryKey 数组字面量（只能经 src/api/keys.ts 工厂）", () => {
+    const bare = /queryKey\s*:\s*\[|\buse(?:Host|Domain|PagedDomain)Query\s*(?:<[^>]*>)?\(\s*\[/;
+    const offenders = runtime.filter((f) => f.rel !== "api/keys.ts" && bare.test(f.text)).map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("业务模块与页面不得直接调用 invalidateQueries（写操作统一经 useActionMutation 精准失效）", () => {
+    const allowed = new Set(["api/action-mutation.ts", "events/query-bridge.ts", "app/AppFrame.tsx", "app/ShellCommands.tsx", "modules/dashboard/use-dashboard-data.ts"]);
+    const offenders = runtime
+      .filter((f) => /\.(invalidateQueries|setQueryData|removeQueries|setQueriesData)\(/.test(f.text) && !allowed.has(f.rel))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("查询 Hook 不再隐式补 hub 前缀", () => {
+    const hook = runtime.find((f) => f.rel === "api/use-domain-query.ts");
+    expect(hook?.text).not.toMatch(/\[\s*"hub"\s*,\s*\.\.\./);
+  });
+});
+
+describe("架构：统一本机存储原语", () => {
+  const stripComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+  it("只有 src/primitive/storage/ 可以直接访问 localStorage", () => {
+    const all = walk(src)
+      .filter((f) => /\.tsx?$/.test(f))
+      .map((f) => ({ rel: relative(src, f).replace(/\\/g, "/"), text: readFileSync(f, "utf8") }))
+      .filter((f) => !isTestOnly(f.rel) && !f.rel.startsWith("primitive/storage/"));
+    const offenders = all.filter((f) => /\blocalStorage\b/.test(stripComments(f.text))).map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("本机存储键名只在 src/primitive/storage/keys.ts 登记，且统一 aircli. 前缀", () => {
+    const literal = /["'`](?:aircli|aircreach)\.[a-zA-Z]/;
+    const offenders = runtime
+      .filter((f) => !f.rel.startsWith("primitive/storage/") && literal.test(stripComments(f.text)))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+    const keys = runtime.find((f) => f.rel === "primitive/storage/keys.ts");
+    expect(keys).toBeDefined();
+    const declared = [...(keys?.text ?? "").matchAll(/"([a-z]+)\.[^"]*"/g)].map((m) => m[1]);
+    expect(declared.length).toBeGreaterThan(0);
+    expect(declared.filter((p) => p !== "aircli")).toEqual([]);
+  });
+
+  it("src/primitive/storage 与 src/primitive/form 不反向依赖业务层", () => {
+    const offenders = runtime
+      .filter((f) => f.rel.startsWith("primitive/storage/") || f.rel.startsWith("primitive/form/"))
+      .filter((f) => importedModules(f.text).some((imp) => /(?:^|\/)(modules|settings|app|layout|api)\//.test(imp)));
+    expect(offenders.map((f) => f.rel)).toEqual([]);
+  });
+});
+
+describe("架构：跨模块只经 public.ts 边界引用", () => {
+  const MODULE_ENTRY = /^(public|manifest|settings)$/;
+  const resolveImport = (fromRel: string, spec: string): string | null => {
+    if (!spec.startsWith(".")) return null;
+    const parts = fromRel.split("/").slice(0, -1);
+    for (const seg of spec.split("/")) {
+      if (seg === "." || seg === "") continue;
+      if (seg === "..") parts.pop();
+      else parts.push(seg);
+    }
+    return parts.join("/").replace(/\.(tsx?|jsx?)$/, "");
+  };
+  const specifiers = (text: string): string[] => {
+    const out: string[] = [];
+    const re = /(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) if (m[1]) out.push(m[1]);
+    return out;
+  };
+  const moduleFiles = runtime.filter((f) => /^modules\/[^/]+\//.test(f.rel));
+
+  it("模块之间（含 registry 以外的装配外模块）只能引用对方的 public / manifest / settings 或共享的 module-manifest", () => {
+    const offenders: string[] = [];
+    for (const f of moduleFiles) {
+      const own = f.rel.split("/")[1];
+      for (const spec of specifiers(f.text)) {
+        const target = resolveImport(f.rel, spec);
+        const tm = target ? /^modules\/([^/]+)(?:\/(.*))?$/.exec(target) : null;
+        if (!tm || tm[1] === own) continue;
+        const sub = tm[2];
+        if (sub === undefined || MODULE_ENTRY.test(sub) || target === "modules/module-manifest") continue;
+        offenders.push(`${f.rel} -> ${target}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("public.ts 只做转发导出，且不反向依赖 app / routing / layout", () => {
+    const publics = runtime.filter((f) => /^modules\/[^/]+\/public\.ts$/.test(f.rel));
+    expect(publics.length).toBeGreaterThanOrEqual(10);
+    const bad = publics.filter(
+      (f) =>
+        importedModules(f.text).some((imp) => /\.\.\/\.\.\/(app|routing|layout)\//.test(imp)) ||
+        f.text
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .split("\n")
+          .some((l) => l.trim() !== "" && !/^(?:export\b|type\b|\/\/|[A-Za-z_$][\w$]*,?$|\}\s*from\b)/.test(l.trim())),
+    );
+    expect(bad.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("public.ts 之间不存在循环引用", () => {
+    const publics = runtime.filter((f) => /^modules\/[^/]+\/public\.ts$/.test(f.rel));
+    const graph = new Map<string, string[]>();
+    for (const f of publics) {
+      graph.set(
+        f.rel,
+        importedModules(f.text)
+          .map((spec) => resolveImport(f.rel, spec))
+          .filter((t): t is string => Boolean(t))
+          .map((t) => t + ".ts")
+          .filter((t) => publics.some((p) => p.rel === t)),
+      );
+    }
+    const cycles: string[] = [];
+    const visit = (n: string, stack: string[]) => {
+      if (stack.includes(n)) {
+        cycles.push([...stack.slice(stack.indexOf(n)), n].join(" -> "));
+        return;
+      }
+      for (const next of graph.get(n) ?? []) visit(next, [...stack, n]);
+    };
+    for (const n of graph.keys()) visit(n, []);
+    expect(cycles).toEqual([]);
+  });
+});
+
+describe("架构：命令面板按需加载与命令总线", () => {
+  it("根壳不静态导入 CommandPalette，只经动态 import 按需加载", () => {
+    const frame = runtime.find((f) => f.rel === "app/AppFrame.tsx");
+    expect(frame).toBeDefined();
+    expect(frame?.text).not.toMatch(/import\s+\{[^}]*CommandPalette[^}]*\}\s+from/);
+    expect(frame?.text).toMatch(/import\(\s*["'][^"']*\/CommandPalette["']\s*\)/);
+  });
+
+  it("命令总线挂在应用 Provider 组合处，壳命令经总线登记", () => {
+    const providers = runtime.find((f) => f.rel === "app/AppProviders.tsx");
+    expect(providers?.text).toContain("<CommandBusProvider>");
+    const shellCmds = runtime.find((f) => f.rel === "app/ShellCommands.tsx");
+    expect(shellCmds?.text).toMatch(/useRegisterCommands\(\s*["']shell["']/);
+    const frame = runtime.find((f) => f.rel === "app/AppFrame.tsx");
+    expect(frame?.text).toContain("useRegisteredCommands()");
+  });
+
+  it("src/primitive/command-bus 不反向依赖业务层与组件层", () => {
+    const offenders = runtime
+      .filter((f) => f.rel.startsWith("primitive/command-bus/"))
+      .filter((f) => importedModules(f.text).some((imp) => /(?:^|\/)(modules|settings|app|layout|api|components)\//.test(imp)));
+    expect(offenders.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("应用装配点不以静态值导入方式引入各域数据源实现（只允许 type 导入或动态 import）", () => {
+    const sources = runtime.find((f) => f.rel === "app/sources.ts");
+    const statics = [...(sources?.text ?? "").matchAll(/^import\s+(?!type\b)[^;]*?from\s+["'](\.\.\/modules\/[^"']+)["']/gm)].map((m) => m[1]);
+    expect(statics).toEqual([]);
+  });
+});
+
+describe("架构：严格单向分层与公开/鉴权 Provider 边界", () => {
+  it("src/primitive（除 perf 内核）不反向依赖 theme / app / modules / layout / session / control / settings / components", () => {
+    const offenders = runtime
+      .filter((f) => f.rel.startsWith("primitive/") && !f.rel.startsWith("primitive/perf/"))
+      .filter((f) =>
+        importedModules(f.text).some((imp) =>
+          /\.\.\/(?:theme|app|modules|layout|session|control|settings|components|routing)(?:\/|$)/.test(imp),
+        ),
+      );
+    expect(offenders.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("src/components 不反向依赖 src/modules 或 src/app", () => {
+    const offenders = runtime
+      .filter((f) => f.rel.startsWith("components/"))
+      .filter((f) =>
+        importedModules(f.text).some((imp) => /\.\.\/(?:modules|app)(?:\/|$)/.test(imp)),
+      );
+    expect(offenders.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("全局 AppProviders 严禁挂载任何触发已认证请求的同步器，全部收口到 /_shell 的 AuthenticatedProviders", () => {
+    const providers = runtime.find((f) => f.rel === "app/AppProviders.tsx")?.text ?? "";
+    expect(providers).toContain("sync={false}");
+    for (const forbidden of ["AccessProvider", "InboxProvider", "TemplateNoticeProvider", "EventQueryBridge", "SettingsSync"]) {
+      expect(providers, `AppProviders 不得包含 ${forbidden}`).not.toContain(forbidden);
+    }
+
+    const authProviders = runtime.find((f) => f.rel === "app/AuthenticatedProviders.tsx")?.text ?? "";
+    for (const required of ["SettingsSync", "AccessProvider", "TemplateNoticeProvider", "InboxProvider", "EventQueryBridge"]) {
+      expect(authProviders, `AuthenticatedProviders 必须收口 ${required}`).toContain(required);
+    }
+
+    const shellRoute = runtime.find((f) => f.rel === "routing/routes/_shell.tsx")?.text ?? "";
+    expect(shellRoute).toContain("<AuthenticatedProviders>");
   });
 });

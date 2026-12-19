@@ -4,7 +4,7 @@
 
 ## 1. 导航分组与路由总览
 
-侧栏严格按照 `src/modules/registry.ts` 与 `src/i18n/messages/zh-CN.ts` 定义的五大分组渲染；缺乏模块读权限时，对应导航项保持可见并呈 `aria-disabled="true"` 非链接状态，聚焦或悬停提示原因（直达 URL 进入时外框保留，主区展示无权说明与 `access.explain` 详情）：
+侧栏按 `src/modules/registry.ts` 的 `NAV_DOMAINS` 收敛为 **6 个一级域**（总览、服务器、服务、边缘网关、安全与访问、观测与系统），同域子模块由顶栏 `layoutId` 光轨标签切换，通知移入顶栏 `NotificationBell`；所有原路由均保持直达；缺乏模块读权限时，对应导航项保持可见并呈 `aria-disabled="true"` 非链接状态，聚焦或悬停提示原因（直达 URL 进入时外框保留，主区展示无权说明与 `access.explain` 详情）：
 
 | 导航分组 | 模块名称 | 一级路由 | 入口读权限 (`requires`) | 核心职责 |
 | :--- | :--- | :--- | :--- | :--- |

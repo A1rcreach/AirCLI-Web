@@ -15,15 +15,16 @@ interface ConfirmButtonProps {
   size?: ButtonSize;
   icon?: ReactNode;
   unavailableReason?: string;
+  className?: string;
 }
 
 /** 普通写操作的确认：点一下弹出确认气泡，再点“确认”才执行。只用于网页。 */
-export function ConfirmButton({ children, question, detail, onConfirm, confirmLabel, variant = "secondary", size = "md", icon, unavailableReason }: ConfirmButtonProps) {
+export function ConfirmButton({ children, question, detail, onConfirm, confirmLabel, variant = "secondary", size = "md", icon, unavailableReason, className }: ConfirmButtonProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   if (unavailableReason) {
     return (
-      <Button variant={variant} size={size} icon={icon} unavailableReason={unavailableReason}>
+      <Button variant={variant} size={size} icon={icon} unavailableReason={unavailableReason} className={className}>
         {children}
       </Button>
     );
@@ -31,7 +32,7 @@ export function ConfirmButton({ children, question, detail, onConfirm, confirmLa
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <Button variant={variant} size={size} icon={icon}>
+        <Button variant={variant} size={size} icon={icon} className={className}>
           {children}
         </Button>
       </Popover.Trigger>

@@ -1,6 +1,10 @@
+import type { AdoptStep, ServiceSearch } from "./search";
+
+export type { AdoptSearch, AdoptStep, ServiceSearch } from "./search";
 import type { BadgeTone } from "../../components/base/Badge";
 import type { ServiceCreateParams, ServiceTemplate } from "../../contract/contract";
-import { PHASES, type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type Sample, type Service, type Support } from "./source";
+import { type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type Sample, type Service, type Support } from "./source";
+import { PHASES } from "./search";
 
 /** 列表自动重读的间隔（毫秒）：相位变化在这个节奏里看到 */
 export const LIST_POLL_MS = 5_000;
@@ -13,25 +17,6 @@ export const STATS_WINDOW_MS = 5 * 60_000;
 export const PANEL_POLL_MS = 5_000;
 /** service.logs 单次最多返回的行数（后端上限） */
 export const LOG_MAX_LINES = 2000;
-
-export interface ServiceSearch {
-  q?: string;
-  phase?: Phase[];
-  runtime?: string[];
-}
-
-const list = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []).filter((x): x is string => typeof x === "string" && x !== "");
-
-export function parseServiceSearch(raw: Record<string, unknown>): ServiceSearch {
-  const out: ServiceSearch = {};
-  const q = typeof raw.q === "string" ? raw.q.trim() : "";
-  if (q) out.q = q;
-  const phase = list(raw.phase).filter((p): p is Phase => (PHASES as readonly string[]).includes(p));
-  if (phase.length) out.phase = [...new Set(phase)];
-  const runtime = list(raw.runtime);
-  if (runtime.length) out.runtime = [...new Set(runtime)];
-  return out;
-}
 
 export function filterServices(services: readonly Service[], search: ServiceSearch): Service[] {
   const q = search.q?.toLowerCase();
@@ -276,46 +261,9 @@ export function logMatcher(pattern: string): ((text: string) => boolean) | null 
   }
 }
 
-/** 日志页的搜索参数：since（Unix 秒）是深链用的起点（CLI、通知里的“从这一刻看日志”） */
-export function parseLogSearch(raw: Record<string, unknown>): { since?: number } {
-  const since = typeof raw.since === "number" ? raw.since : typeof raw.since === "string" ? Number(raw.since) : NaN;
-  return Number.isInteger(since) && since > 0 ? { since } : {};
-}
-
 /** 时间范围（日志工具条）：秒 */
 export const LOG_RANGES = [["10m", 600], ["1h", 3600], ["4h", 14_400], ["1d", 86_400]] as const;
 export type LogRange = (typeof LOG_RANGES)[number][0];
-
-export type AdoptStep = "object" | "service" | "preview";
-export const ADOPT_STEPS: readonly AdoptStep[] = ["object", "service", "preview"];
-
-/** /services/adopt 的搜索参数：候选来源（unit / container / compose / workload / process）与对象名（进程是 PID）、目标服务名、服务根与分组（只有进程收养新建服务时选）、环境变量名（进程）、步骤（刷新、后退都回到同一步） */
-export interface AdoptSearch {
-  source?: string;
-  ref?: string;
-  target?: string;
-  home?: string;
-  group?: string;
-  /** 进程收养要带进服务契约的环境变量名 */
-  env?: string[];
-  step?: AdoptStep;
-}
-
-export function parseAdoptSearch(raw: Record<string, unknown>): AdoptSearch {
-  const out: AdoptSearch = {};
-  // 地址里的 4242 会被路由当成数字解析回来：PID、纯数字的服务名都要认
-  const str = (v: unknown) => (typeof v === "number" ? String(v) : typeof v === "string" && v.trim() ? v.trim() : undefined);
-  out.source = str(raw.source);
-  out.ref = str(raw.ref);
-  out.target = str(raw.target);
-  out.home = str(raw.home);
-  out.group = str(raw.group);
-  const env = list(raw.env);
-  if (env.length) out.env = [...new Set(env)];
-  const step = str(raw.step);
-  if (step && (ADOPT_STEPS as readonly string[]).includes(step)) out.step = step as AdoptStep;
-  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as AdoptSearch;
-}
 
 /** 收养 unit 的目标：已创建、还没安装的 managed 服务（后端要求，名字和服务目录取自它）；容器不需要先创建 */
 export const adoptTargets = (services: readonly Service[]) => services.filter((s) => s.origin === "managed" && !s.installed);

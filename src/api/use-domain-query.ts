@@ -31,6 +31,7 @@ export interface DomainQueryOptions {
 
 /**
  * 统一的控制面（Hub）查询 Hook：
+ * queryKey 必须来自 src/api/keys.ts 的工厂（完整 key，不再隐式补前缀）。
  * 默认开启 keepPreviousData 避免刷新或筛选切换时闪烁骨架屏，并提供便捷 reload()。
  */
 export function useDomainQuery<T>(
@@ -38,9 +39,8 @@ export function useDomainQuery<T>(
   queryFn: (signal: AbortSignal) => Promise<T>,
   options: DomainQueryOptions = {},
 ): DomainQueryResult<T> {
-  const fullKey: QueryKey = queryKey[0] === "host" || queryKey[0] === "hub" ? queryKey : ["hub", ...queryKey];
   const q = useQuery<T>({
-    queryKey: fullKey,
+    queryKey,
     queryFn: ({ signal }) => queryFn(signal),
     placeholderData: keepPreviousData,
     enabled: options.enabled,
@@ -57,16 +57,16 @@ export function useDomainQuery<T>(
 
 /**
  * 统一的宿主机域查询 Hook：
- * 自动将全局选中的 nodeId 注入 QueryKey 前缀 ["host", nodeId ?? "local", ...]，
+ * domainKey 是 src/api/keys.ts 中的宿主机域工厂函数，由本 Hook 注入全局选中的 nodeId，
  * 确保切换远端 Spoke 时缓存自动隔离且不串数据。
  */
 export function useHostQuery<T>(
-  domainKey: QueryKey,
+  domainKey: (nodeId: string | null) => QueryKey,
   queryFn: (signal: AbortSignal) => Promise<T>,
   options: DomainQueryOptions = {},
 ): DomainQueryResult<T> {
   const { nodeId } = useNodeScope();
-  return useDomainQuery(["host", nodeId ?? "local", ...domainKey], queryFn, options);
+  return useDomainQuery(domainKey(nodeId), queryFn, options);
 }
 
 /**
@@ -77,9 +77,8 @@ export function usePagedDomainQuery<T>(
   queryKey: QueryKey,
   fetchPage: (cursor: string | null, signal: AbortSignal) => Promise<{ items: readonly T[]; next: string | null }>,
 ): PagedDomainResult<T> {
-  const fullKey: QueryKey = queryKey[0] === "host" || queryKey[0] === "hub" ? queryKey : ["hub", ...queryKey];
   const q = useInfiniteQuery({
-    queryKey: fullKey,
+    queryKey,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => fetchPage(pageParam, signal),
     getNextPageParam: (lastPage) => lastPage.next ?? undefined,

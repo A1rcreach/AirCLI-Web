@@ -7,6 +7,7 @@
  * 流在第一个订阅者出现时打开，最后一个订阅者走了就关。
  */
 import { fingerprint as contractFingerprint } from "../contract/contract";
+import { ControlError } from "./transport";
 
 /** api.Event：运行时事件（subject 是对象名，例如服务名；data 是 kind 自己约定的 JSON 文本） */
 export interface ControlEvent {
@@ -67,6 +68,8 @@ export function createControlEventStream({ base = "", fingerprint = contractFing
   };
   const url = () => base + "/api/events?contract=" + encodeURIComponent(fingerprint) + (lastSeq > 0 ? "&since=" + lastSeq : "");
 
+  const isFatalProbeError = (err: unknown) => err instanceof ControlError && (err.status === 401 || err.contractMismatch);
+
   const connect = () => {
     timer = undefined;
     const es = open(url());
@@ -93,8 +96,14 @@ export function createControlEventStream({ base = "", fingerprint = contractFing
       es.close();
       source = null;
       failures += 1;
-      void probe?.().catch(() => undefined);
-      timer = setTimeout(connect, Math.min(backoff.initialMs * 2 ** (failures - 1), backoff.maxMs));
+      const pending = setTimeout(connect, Math.min(backoff.initialMs * 2 ** (failures - 1), backoff.maxMs));
+      timer = pending;
+      void probe?.().catch((err: unknown) => {
+        if (isFatalProbeError(err) && timer === pending) {
+          clearTimeout(pending);
+          timer = undefined;
+        }
+      });
     };
   };
 

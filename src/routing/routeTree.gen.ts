@@ -12,48 +12,51 @@ import { Route as rootRouteImport } from "./routes/__root"
 import { Route as IndexRouteImport } from "./routes/index"
 import { Route as ShellRouteImport } from "./routes/_shell"
 import { Route as LoginRouteImport } from "./routes/login"
-import { Route as ShellAuditRouteImport } from "./routes/_shell/audit"
-import { Route as ShellCertificatesRouteImport } from "./routes/_shell/certificates"
-import { Route as ShellDiscoveryRouteImport } from "./routes/_shell/discovery"
-import { Route as ShellJitRouteImport } from "./routes/_shell/jit"
+import { Route as ShellDashboardRouteImport } from "./routes/_shell/dashboard"
 import { Route as ShellNotificationsRouteImport } from "./routes/_shell/notifications"
 import { Route as ShellOverviewRouteImport } from "./routes/_shell/overview"
-import { Route as ShellServicesRouteImport } from "./routes/_shell/services"
-import { Route as ShellSitesRouteImport } from "./routes/_shell/sites"
-import { Route as ShellSsoRouteImport } from "./routes/_shell/sso"
-import { Route as ShellSystemRouteImport } from "./routes/_shell/system"
-import { Route as ShellCertificatesNameRouteImport } from "./routes/_shell/certificates/$name"
-import { Route as ShellIdentityIndexRouteImport } from "./routes/_shell/identity/index"
-import { Route as ShellIdentityAccountsRouteImport } from "./routes/_shell/identity/accounts"
-import { Route as ShellIdentityCredentialsRouteImport } from "./routes/_shell/identity/credentials"
-import { Route as ShellIdentityRolesRouteImport } from "./routes/_shell/identity/roles"
-import { Route as ShellIdentityTokensRouteImport } from "./routes/_shell/identity/tokens"
-import { Route as ShellNodesIndexRouteImport } from "./routes/_shell/nodes/index"
-import { Route as ShellNodesIdRouteImport } from "./routes/_shell/nodes/$id"
-import { Route as ShellNodesEnrollRouteImport } from "./routes/_shell/nodes/enroll"
-import { Route as ShellNodesTokensRouteImport } from "./routes/_shell/nodes/tokens"
-import { Route as ShellRuntimesIndexRouteImport } from "./routes/_shell/runtimes/index"
-import { Route as ShellRuntimesKindRouteImport } from "./routes/_shell/runtimes/$kind"
-import { Route as ShellServicesIndexRouteImport } from "./routes/_shell/services/index"
-import { Route as ShellServicesNameRouteImport } from "./routes/_shell/services/$name"
-import { Route as ShellServicesAdoptRouteImport } from "./routes/_shell/services/adopt"
-import { Route as ShellServicesNewRouteImport } from "./routes/_shell/services/new"
-import { Route as ShellSettingsIndexRouteImport } from "./routes/_shell/settings/index"
-import { Route as ShellSettingsCategoryRouteImport } from "./routes/_shell/settings/$category"
-import { Route as ShellSitesNameRouteImport } from "./routes/_shell/sites/$name"
-import { Route as ShellAuditLayerSeqRouteImport } from "./routes/_shell/audit/$layer/$seq"
-import { Route as ShellIdentityAccountsAccountRouteImport } from "./routes/_shell/identity/accounts/$account"
-import { Route as ShellIdentityRolesRoleRouteImport } from "./routes/_shell/identity/roles/$role"
-import { Route as ShellNodesRestoreIndexRouteImport } from "./routes/_shell/nodes/restore/index"
-import { Route as ShellNodesRestoreIdRouteImport } from "./routes/_shell/nodes/restore/$id"
-import { Route as ShellNodesSyncIndexRouteImport } from "./routes/_shell/nodes/sync/index"
-import { Route as ShellNodesSyncIdRouteImport } from "./routes/_shell/nodes/sync/$id"
-import { Route as ShellServicesNameIndexRouteImport } from "./routes/_shell/services/$name/index"
-import { Route as ShellServicesNameLogsRouteImport } from "./routes/_shell/services/$name/logs"
-import { Route as ShellServicesNameMetricsRouteImport } from "./routes/_shell/services/$name/metrics"
-import { Route as ShellServicesNameMonitoringRouteImport } from "./routes/_shell/services/$name/monitoring"
-import { Route as ShellIdentityCredentialsKindIdRouteImport } from "./routes/_shell/identity/credentials/$kind/$id"
-import { Route as ShellServicesNameXPanelRouteImport } from "./routes/_shell/services/$name/x/$panel"
+import { Route as ShellGovernanceIndexRouteImport } from "./routes/_shell/governance/index"
+import { Route as ShellGovernanceAuditRouteImport } from "./routes/_shell/governance/audit"
+import { Route as ShellGovernanceJitRouteImport } from "./routes/_shell/governance/jit"
+import { Route as ShellGovernanceNotificationsRouteImport } from "./routes/_shell/governance/notifications"
+import { Route as ShellGovernanceSsoRouteImport } from "./routes/_shell/governance/sso"
+import { Route as ShellGovernanceEnrollIndexRouteImport } from "./routes/_shell/governance/enroll/index"
+import { Route as ShellGovernanceEnrollSetupRouteImport } from "./routes/_shell/governance/enroll/setup"
+import { Route as ShellGovernanceEnrollTokensRouteImport } from "./routes/_shell/governance/enroll/tokens"
+import { Route as ShellGovernanceIdentityIndexRouteImport } from "./routes/_shell/governance/identity/index"
+import { Route as ShellGovernanceIdentityAccountsRouteImport } from "./routes/_shell/governance/identity/accounts"
+import { Route as ShellGovernanceIdentityCredentialsRouteImport } from "./routes/_shell/governance/identity/credentials"
+import { Route as ShellGovernanceIdentityRolesRouteImport } from "./routes/_shell/governance/identity/roles"
+import { Route as ShellGovernanceIdentityTokensRouteImport } from "./routes/_shell/governance/identity/tokens"
+import { Route as ShellGovernanceSettingsIndexRouteImport } from "./routes/_shell/governance/settings/index"
+import { Route as ShellGovernanceSettingsCategoryRouteImport } from "./routes/_shell/governance/settings/$category"
+import { Route as ShellHostsHostIdIndexRouteImport } from "./routes/_shell/hosts/$hostId/index"
+import { Route as ShellHostsHostIdServicesRouteImport } from "./routes/_shell/hosts/$hostId/services"
+import { Route as ShellHostsHostIdSitesRouteImport } from "./routes/_shell/hosts/$hostId/sites"
+import { Route as ShellGovernanceAuditLayerSeqRouteImport } from "./routes/_shell/governance/audit/$layer/$seq"
+import { Route as ShellGovernanceIdentityAccountsAccountRouteImport } from "./routes/_shell/governance/identity/accounts/$account"
+import { Route as ShellGovernanceIdentityRolesRoleRouteImport } from "./routes/_shell/governance/identity/roles/$role"
+import { Route as ShellHostsHostIdRuntimesIndexRouteImport } from "./routes/_shell/hosts/$hostId/runtimes/index"
+import { Route as ShellHostsHostIdRuntimesKindRouteImport } from "./routes/_shell/hosts/$hostId/runtimes/$kind"
+import { Route as ShellHostsHostIdServicesIndexRouteImport } from "./routes/_shell/hosts/$hostId/services/index"
+import { Route as ShellHostsHostIdServicesNameRouteImport } from "./routes/_shell/hosts/$hostId/services/$name"
+import { Route as ShellHostsHostIdServicesAdoptRouteImport } from "./routes/_shell/hosts/$hostId/services/adopt"
+import { Route as ShellHostsHostIdServicesNewRouteImport } from "./routes/_shell/hosts/$hostId/services/new"
+import { Route as ShellHostsHostIdServicesDiscoveryRouteImport } from "./routes/_shell/hosts/$hostId/services_.discovery"
+import { Route as ShellHostsHostIdSitesNameRouteImport } from "./routes/_shell/hosts/$hostId/sites/$name"
+import { Route as ShellHostsHostIdSitesCertificatesRouteImport } from "./routes/_shell/hosts/$hostId/sites_.certificates"
+import { Route as ShellHostsHostIdSystemIndexRouteImport } from "./routes/_shell/hosts/$hostId/system/index"
+import { Route as ShellGovernanceIdentityCredentialsKindIdRouteImport } from "./routes/_shell/governance/identity/credentials/$kind/$id"
+import { Route as ShellHostsHostIdServicesNameIndexRouteImport } from "./routes/_shell/hosts/$hostId/services/$name/index"
+import { Route as ShellHostsHostIdServicesNameLogsRouteImport } from "./routes/_shell/hosts/$hostId/services/$name/logs"
+import { Route as ShellHostsHostIdServicesNameMetricsRouteImport } from "./routes/_shell/hosts/$hostId/services/$name/metrics"
+import { Route as ShellHostsHostIdServicesNameMonitoringRouteImport } from "./routes/_shell/hosts/$hostId/services/$name/monitoring"
+import { Route as ShellHostsHostIdSitesCertificatesNameRouteImport } from "./routes/_shell/hosts/$hostId/sites_.certificates/$name"
+import { Route as ShellHostsHostIdSystemRestoreIndexRouteImport } from "./routes/_shell/hosts/$hostId/system/restore/index"
+import { Route as ShellHostsHostIdSystemRestoreIdRouteImport } from "./routes/_shell/hosts/$hostId/system/restore/$id"
+import { Route as ShellHostsHostIdSystemSyncIndexRouteImport } from "./routes/_shell/hosts/$hostId/system/sync/index"
+import { Route as ShellHostsHostIdSystemSyncIdRouteImport } from "./routes/_shell/hosts/$hostId/system/sync/$id"
+import { Route as ShellHostsHostIdServicesNameXPanelRouteImport } from "./routes/_shell/hosts/$hostId/services/$name/x/$panel"
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -69,24 +72,9 @@ const LoginRoute = LoginRouteImport.update({
   path: "/login",
   getParentRoute: () => rootRouteImport,
 } as any)
-const ShellAuditRoute = ShellAuditRouteImport.update({
-  id: "/audit",
-  path: "/audit",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellCertificatesRoute = ShellCertificatesRouteImport.update({
-  id: "/certificates",
-  path: "/certificates",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellDiscoveryRoute = ShellDiscoveryRouteImport.update({
-  id: "/discovery",
-  path: "/discovery",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellJitRoute = ShellJitRouteImport.update({
-  id: "/jit",
-  path: "/jit",
+const ShellDashboardRoute = ShellDashboardRouteImport.update({
+  id: "/dashboard",
+  path: "/dashboard",
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellNotificationsRoute = ShellNotificationsRouteImport.update({
@@ -99,468 +87,547 @@ const ShellOverviewRoute = ShellOverviewRouteImport.update({
   path: "/overview",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellServicesRoute = ShellServicesRouteImport.update({
-  id: "/services",
-  path: "/services",
+const ShellGovernanceIndexRoute = ShellGovernanceIndexRouteImport.update({
+  id: "/governance/",
+  path: "/governance/",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellSitesRoute = ShellSitesRouteImport.update({
-  id: "/sites",
-  path: "/sites",
+const ShellGovernanceAuditRoute = ShellGovernanceAuditRouteImport.update({
+  id: "/governance/audit",
+  path: "/governance/audit",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellSsoRoute = ShellSsoRouteImport.update({
-  id: "/sso",
-  path: "/sso",
+const ShellGovernanceJitRoute = ShellGovernanceJitRouteImport.update({
+  id: "/governance/jit",
+  path: "/governance/jit",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellSystemRoute = ShellSystemRouteImport.update({
-  id: "/system",
-  path: "/system",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellCertificatesNameRoute = ShellCertificatesNameRouteImport.update({
-  id: "/$name",
-  path: "/$name",
-  getParentRoute: () => ShellCertificatesRoute,
-} as any)
-const ShellIdentityIndexRoute = ShellIdentityIndexRouteImport.update({
-  id: "/identity/",
-  path: "/identity/",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellIdentityAccountsRoute = ShellIdentityAccountsRouteImport.update({
-  id: "/identity/accounts",
-  path: "/identity/accounts",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellIdentityCredentialsRoute =
-  ShellIdentityCredentialsRouteImport.update({
-    id: "/identity/credentials",
-    path: "/identity/credentials",
+const ShellGovernanceNotificationsRoute =
+  ShellGovernanceNotificationsRouteImport.update({
+    id: "/governance/notifications",
+    path: "/governance/notifications",
     getParentRoute: () => ShellRoute,
   } as any)
-const ShellIdentityRolesRoute = ShellIdentityRolesRouteImport.update({
-  id: "/identity/roles",
-  path: "/identity/roles",
+const ShellGovernanceSsoRoute = ShellGovernanceSsoRouteImport.update({
+  id: "/governance/sso",
+  path: "/governance/sso",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellIdentityTokensRoute = ShellIdentityTokensRouteImport.update({
-  id: "/identity/tokens",
-  path: "/identity/tokens",
+const ShellGovernanceEnrollIndexRoute =
+  ShellGovernanceEnrollIndexRouteImport.update({
+    id: "/governance/enroll/",
+    path: "/governance/enroll/",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceEnrollSetupRoute =
+  ShellGovernanceEnrollSetupRouteImport.update({
+    id: "/governance/enroll/setup",
+    path: "/governance/enroll/setup",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceEnrollTokensRoute =
+  ShellGovernanceEnrollTokensRouteImport.update({
+    id: "/governance/enroll/tokens",
+    path: "/governance/enroll/tokens",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceIdentityIndexRoute =
+  ShellGovernanceIdentityIndexRouteImport.update({
+    id: "/governance/identity/",
+    path: "/governance/identity/",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceIdentityAccountsRoute =
+  ShellGovernanceIdentityAccountsRouteImport.update({
+    id: "/governance/identity/accounts",
+    path: "/governance/identity/accounts",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceIdentityCredentialsRoute =
+  ShellGovernanceIdentityCredentialsRouteImport.update({
+    id: "/governance/identity/credentials",
+    path: "/governance/identity/credentials",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceIdentityRolesRoute =
+  ShellGovernanceIdentityRolesRouteImport.update({
+    id: "/governance/identity/roles",
+    path: "/governance/identity/roles",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceIdentityTokensRoute =
+  ShellGovernanceIdentityTokensRouteImport.update({
+    id: "/governance/identity/tokens",
+    path: "/governance/identity/tokens",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceSettingsIndexRoute =
+  ShellGovernanceSettingsIndexRouteImport.update({
+    id: "/governance/settings/",
+    path: "/governance/settings/",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceSettingsCategoryRoute =
+  ShellGovernanceSettingsCategoryRouteImport.update({
+    id: "/governance/settings/$category",
+    path: "/governance/settings/$category",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdIndexRoute = ShellHostsHostIdIndexRouteImport.update({
+  id: "/hosts/$hostId/",
+  path: "/hosts/$hostId/",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellNodesIndexRoute = ShellNodesIndexRouteImport.update({
-  id: "/nodes/",
-  path: "/nodes/",
+const ShellHostsHostIdServicesRoute =
+  ShellHostsHostIdServicesRouteImport.update({
+    id: "/hosts/$hostId/services",
+    path: "/hosts/$hostId/services",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdSitesRoute = ShellHostsHostIdSitesRouteImport.update({
+  id: "/hosts/$hostId/sites",
+  path: "/hosts/$hostId/sites",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellNodesIdRoute = ShellNodesIdRouteImport.update({
-  id: "/nodes/$id",
-  path: "/nodes/$id",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellNodesEnrollRoute = ShellNodesEnrollRouteImport.update({
-  id: "/nodes/enroll",
-  path: "/nodes/enroll",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellNodesTokensRoute = ShellNodesTokensRouteImport.update({
-  id: "/nodes/tokens",
-  path: "/nodes/tokens",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellRuntimesIndexRoute = ShellRuntimesIndexRouteImport.update({
-  id: "/runtimes/",
-  path: "/runtimes/",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellRuntimesKindRoute = ShellRuntimesKindRouteImport.update({
-  id: "/runtimes/$kind",
-  path: "/runtimes/$kind",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellServicesIndexRoute = ShellServicesIndexRouteImport.update({
-  id: "/",
-  path: "/",
-  getParentRoute: () => ShellServicesRoute,
-} as any)
-const ShellServicesNameRoute = ShellServicesNameRouteImport.update({
-  id: "/$name",
-  path: "/$name",
-  getParentRoute: () => ShellServicesRoute,
-} as any)
-const ShellServicesAdoptRoute = ShellServicesAdoptRouteImport.update({
-  id: "/adopt",
-  path: "/adopt",
-  getParentRoute: () => ShellServicesRoute,
-} as any)
-const ShellServicesNewRoute = ShellServicesNewRouteImport.update({
-  id: "/new",
-  path: "/new",
-  getParentRoute: () => ShellServicesRoute,
-} as any)
-const ShellSettingsIndexRoute = ShellSettingsIndexRouteImport.update({
-  id: "/settings/",
-  path: "/settings/",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellSettingsCategoryRoute = ShellSettingsCategoryRouteImport.update({
-  id: "/settings/$category",
-  path: "/settings/$category",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellSitesNameRoute = ShellSitesNameRouteImport.update({
-  id: "/$name",
-  path: "/$name",
-  getParentRoute: () => ShellSitesRoute,
-} as any)
-const ShellAuditLayerSeqRoute = ShellAuditLayerSeqRouteImport.update({
-  id: "/$layer/$seq",
-  path: "/$layer/$seq",
-  getParentRoute: () => ShellAuditRoute,
-} as any)
-const ShellIdentityAccountsAccountRoute =
-  ShellIdentityAccountsAccountRouteImport.update({
+const ShellGovernanceAuditLayerSeqRoute =
+  ShellGovernanceAuditLayerSeqRouteImport.update({
+    id: "/$layer/$seq",
+    path: "/$layer/$seq",
+    getParentRoute: () => ShellGovernanceAuditRoute,
+  } as any)
+const ShellGovernanceIdentityAccountsAccountRoute =
+  ShellGovernanceIdentityAccountsAccountRouteImport.update({
     id: "/$account",
     path: "/$account",
-    getParentRoute: () => ShellIdentityAccountsRoute,
+    getParentRoute: () => ShellGovernanceIdentityAccountsRoute,
   } as any)
-const ShellIdentityRolesRoleRoute = ShellIdentityRolesRoleRouteImport.update({
-  id: "/$role",
-  path: "/$role",
-  getParentRoute: () => ShellIdentityRolesRoute,
-} as any)
-const ShellNodesRestoreIndexRoute = ShellNodesRestoreIndexRouteImport.update({
-  id: "/nodes/restore/",
-  path: "/nodes/restore/",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellNodesRestoreIdRoute = ShellNodesRestoreIdRouteImport.update({
-  id: "/nodes/restore/$id",
-  path: "/nodes/restore/$id",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellNodesSyncIndexRoute = ShellNodesSyncIndexRouteImport.update({
-  id: "/nodes/sync/",
-  path: "/nodes/sync/",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellNodesSyncIdRoute = ShellNodesSyncIdRouteImport.update({
-  id: "/nodes/sync/$id",
-  path: "/nodes/sync/$id",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellServicesNameIndexRoute = ShellServicesNameIndexRouteImport.update({
-  id: "/",
-  path: "/",
-  getParentRoute: () => ShellServicesNameRoute,
-} as any)
-const ShellServicesNameLogsRoute = ShellServicesNameLogsRouteImport.update({
-  id: "/logs",
-  path: "/logs",
-  getParentRoute: () => ShellServicesNameRoute,
-} as any)
-const ShellServicesNameMetricsRoute =
-  ShellServicesNameMetricsRouteImport.update({
-    id: "/metrics",
-    path: "/metrics",
-    getParentRoute: () => ShellServicesNameRoute,
+const ShellGovernanceIdentityRolesRoleRoute =
+  ShellGovernanceIdentityRolesRoleRouteImport.update({
+    id: "/$role",
+    path: "/$role",
+    getParentRoute: () => ShellGovernanceIdentityRolesRoute,
   } as any)
-const ShellServicesNameMonitoringRoute =
-  ShellServicesNameMonitoringRouteImport.update({
-    id: "/monitoring",
-    path: "/monitoring",
-    getParentRoute: () => ShellServicesNameRoute,
+const ShellHostsHostIdRuntimesIndexRoute =
+  ShellHostsHostIdRuntimesIndexRouteImport.update({
+    id: "/hosts/$hostId/runtimes/",
+    path: "/hosts/$hostId/runtimes/",
+    getParentRoute: () => ShellRoute,
   } as any)
-const ShellIdentityCredentialsKindIdRoute =
-  ShellIdentityCredentialsKindIdRouteImport.update({
+const ShellHostsHostIdRuntimesKindRoute =
+  ShellHostsHostIdRuntimesKindRouteImport.update({
+    id: "/hosts/$hostId/runtimes/$kind",
+    path: "/hosts/$hostId/runtimes/$kind",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdServicesIndexRoute =
+  ShellHostsHostIdServicesIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => ShellHostsHostIdServicesRoute,
+  } as any)
+const ShellHostsHostIdServicesNameRoute =
+  ShellHostsHostIdServicesNameRouteImport.update({
+    id: "/$name",
+    path: "/$name",
+    getParentRoute: () => ShellHostsHostIdServicesRoute,
+  } as any)
+const ShellHostsHostIdServicesAdoptRoute =
+  ShellHostsHostIdServicesAdoptRouteImport.update({
+    id: "/adopt",
+    path: "/adopt",
+    getParentRoute: () => ShellHostsHostIdServicesRoute,
+  } as any)
+const ShellHostsHostIdServicesNewRoute =
+  ShellHostsHostIdServicesNewRouteImport.update({
+    id: "/new",
+    path: "/new",
+    getParentRoute: () => ShellHostsHostIdServicesRoute,
+  } as any)
+const ShellHostsHostIdServicesDiscoveryRoute =
+  ShellHostsHostIdServicesDiscoveryRouteImport.update({
+    id: "/hosts/$hostId/services_/discovery",
+    path: "/hosts/$hostId/services/discovery",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdSitesNameRoute =
+  ShellHostsHostIdSitesNameRouteImport.update({
+    id: "/$name",
+    path: "/$name",
+    getParentRoute: () => ShellHostsHostIdSitesRoute,
+  } as any)
+const ShellHostsHostIdSitesCertificatesRoute =
+  ShellHostsHostIdSitesCertificatesRouteImport.update({
+    id: "/hosts/$hostId/sites_/certificates",
+    path: "/hosts/$hostId/sites/certificates",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdSystemIndexRoute =
+  ShellHostsHostIdSystemIndexRouteImport.update({
+    id: "/hosts/$hostId/system/",
+    path: "/hosts/$hostId/system/",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellGovernanceIdentityCredentialsKindIdRoute =
+  ShellGovernanceIdentityCredentialsKindIdRouteImport.update({
     id: "/$kind/$id",
     path: "/$kind/$id",
-    getParentRoute: () => ShellIdentityCredentialsRoute,
+    getParentRoute: () => ShellGovernanceIdentityCredentialsRoute,
   } as any)
-const ShellServicesNameXPanelRoute = ShellServicesNameXPanelRouteImport.update({
-  id: "/x/$panel",
-  path: "/x/$panel",
-  getParentRoute: () => ShellServicesNameRoute,
-} as any)
+const ShellHostsHostIdServicesNameIndexRoute =
+  ShellHostsHostIdServicesNameIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => ShellHostsHostIdServicesNameRoute,
+  } as any)
+const ShellHostsHostIdServicesNameLogsRoute =
+  ShellHostsHostIdServicesNameLogsRouteImport.update({
+    id: "/logs",
+    path: "/logs",
+    getParentRoute: () => ShellHostsHostIdServicesNameRoute,
+  } as any)
+const ShellHostsHostIdServicesNameMetricsRoute =
+  ShellHostsHostIdServicesNameMetricsRouteImport.update({
+    id: "/metrics",
+    path: "/metrics",
+    getParentRoute: () => ShellHostsHostIdServicesNameRoute,
+  } as any)
+const ShellHostsHostIdServicesNameMonitoringRoute =
+  ShellHostsHostIdServicesNameMonitoringRouteImport.update({
+    id: "/monitoring",
+    path: "/monitoring",
+    getParentRoute: () => ShellHostsHostIdServicesNameRoute,
+  } as any)
+const ShellHostsHostIdSitesCertificatesNameRoute =
+  ShellHostsHostIdSitesCertificatesNameRouteImport.update({
+    id: "/$name",
+    path: "/$name",
+    getParentRoute: () => ShellHostsHostIdSitesCertificatesRoute,
+  } as any)
+const ShellHostsHostIdSystemRestoreIndexRoute =
+  ShellHostsHostIdSystemRestoreIndexRouteImport.update({
+    id: "/hosts/$hostId/system/restore/",
+    path: "/hosts/$hostId/system/restore/",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdSystemRestoreIdRoute =
+  ShellHostsHostIdSystemRestoreIdRouteImport.update({
+    id: "/hosts/$hostId/system/restore/$id",
+    path: "/hosts/$hostId/system/restore/$id",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdSystemSyncIndexRoute =
+  ShellHostsHostIdSystemSyncIndexRouteImport.update({
+    id: "/hosts/$hostId/system/sync/",
+    path: "/hosts/$hostId/system/sync/",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdSystemSyncIdRoute =
+  ShellHostsHostIdSystemSyncIdRouteImport.update({
+    id: "/hosts/$hostId/system/sync/$id",
+    path: "/hosts/$hostId/system/sync/$id",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdServicesNameXPanelRoute =
+  ShellHostsHostIdServicesNameXPanelRouteImport.update({
+    id: "/x/$panel",
+    path: "/x/$panel",
+    getParentRoute: () => ShellHostsHostIdServicesNameRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/login": typeof LoginRoute
-  "/audit": typeof ShellAuditRouteWithChildren
-  "/certificates": typeof ShellCertificatesRouteWithChildren
-  "/discovery": typeof ShellDiscoveryRoute
-  "/jit": typeof ShellJitRoute
+  "/dashboard": typeof ShellDashboardRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
-  "/services": typeof ShellServicesRouteWithChildren
-  "/sites": typeof ShellSitesRouteWithChildren
-  "/sso": typeof ShellSsoRoute
-  "/system": typeof ShellSystemRoute
-  "/certificates/$name": typeof ShellCertificatesNameRoute
-  "/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
-  "/identity/credentials": typeof ShellIdentityCredentialsRouteWithChildren
-  "/identity/roles": typeof ShellIdentityRolesRouteWithChildren
-  "/identity/tokens": typeof ShellIdentityTokensRoute
-  "/nodes/$id": typeof ShellNodesIdRoute
-  "/nodes/enroll": typeof ShellNodesEnrollRoute
-  "/nodes/tokens": typeof ShellNodesTokensRoute
-  "/runtimes/$kind": typeof ShellRuntimesKindRoute
-  "/services/$name": typeof ShellServicesNameRouteWithChildren
-  "/services/adopt": typeof ShellServicesAdoptRoute
-  "/services/new": typeof ShellServicesNewRoute
-  "/settings/$category": typeof ShellSettingsCategoryRoute
-  "/sites/$name": typeof ShellSitesNameRoute
-  "/identity/": typeof ShellIdentityIndexRoute
-  "/nodes/": typeof ShellNodesIndexRoute
-  "/runtimes/": typeof ShellRuntimesIndexRoute
-  "/services/": typeof ShellServicesIndexRoute
-  "/settings/": typeof ShellSettingsIndexRoute
-  "/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
-  "/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
-  "/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
-  "/nodes/restore/$id": typeof ShellNodesRestoreIdRoute
-  "/nodes/sync/$id": typeof ShellNodesSyncIdRoute
-  "/services/$name/logs": typeof ShellServicesNameLogsRoute
-  "/services/$name/metrics": typeof ShellServicesNameMetricsRoute
-  "/services/$name/monitoring": typeof ShellServicesNameMonitoringRoute
-  "/nodes/restore/": typeof ShellNodesRestoreIndexRoute
-  "/nodes/sync/": typeof ShellNodesSyncIndexRoute
-  "/services/$name/": typeof ShellServicesNameIndexRoute
-  "/identity/credentials/$kind/$id": typeof ShellIdentityCredentialsKindIdRoute
-  "/services/$name/x/$panel": typeof ShellServicesNameXPanelRoute
+  "/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
+  "/governance/jit": typeof ShellGovernanceJitRoute
+  "/governance/notifications": typeof ShellGovernanceNotificationsRoute
+  "/governance/sso": typeof ShellGovernanceSsoRoute
+  "/governance/": typeof ShellGovernanceIndexRoute
+  "/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
+  "/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
+  "/governance/identity/accounts": typeof ShellGovernanceIdentityAccountsRouteWithChildren
+  "/governance/identity/credentials": typeof ShellGovernanceIdentityCredentialsRouteWithChildren
+  "/governance/identity/roles": typeof ShellGovernanceIdentityRolesRouteWithChildren
+  "/governance/identity/tokens": typeof ShellGovernanceIdentityTokensRoute
+  "/governance/settings/$category": typeof ShellGovernanceSettingsCategoryRoute
+  "/hosts/$hostId/services": typeof ShellHostsHostIdServicesRouteWithChildren
+  "/hosts/$hostId/sites": typeof ShellHostsHostIdSitesRouteWithChildren
+  "/governance/enroll/": typeof ShellGovernanceEnrollIndexRoute
+  "/governance/identity/": typeof ShellGovernanceIdentityIndexRoute
+  "/governance/settings/": typeof ShellGovernanceSettingsIndexRoute
+  "/hosts/$hostId/": typeof ShellHostsHostIdIndexRoute
+  "/governance/audit/$layer/$seq": typeof ShellGovernanceAuditLayerSeqRoute
+  "/governance/identity/accounts/$account": typeof ShellGovernanceIdentityAccountsAccountRoute
+  "/governance/identity/roles/$role": typeof ShellGovernanceIdentityRolesRoleRoute
+  "/hosts/$hostId/runtimes/$kind": typeof ShellHostsHostIdRuntimesKindRoute
+  "/hosts/$hostId/services/$name": typeof ShellHostsHostIdServicesNameRouteWithChildren
+  "/hosts/$hostId/services/adopt": typeof ShellHostsHostIdServicesAdoptRoute
+  "/hosts/$hostId/services/new": typeof ShellHostsHostIdServicesNewRoute
+  "/hosts/$hostId/services/discovery": typeof ShellHostsHostIdServicesDiscoveryRoute
+  "/hosts/$hostId/sites/$name": typeof ShellHostsHostIdSitesNameRoute
+  "/hosts/$hostId/sites/certificates": typeof ShellHostsHostIdSitesCertificatesRouteWithChildren
+  "/hosts/$hostId/runtimes/": typeof ShellHostsHostIdRuntimesIndexRoute
+  "/hosts/$hostId/services/": typeof ShellHostsHostIdServicesIndexRoute
+  "/hosts/$hostId/system/": typeof ShellHostsHostIdSystemIndexRoute
+  "/governance/identity/credentials/$kind/$id": typeof ShellGovernanceIdentityCredentialsKindIdRoute
+  "/hosts/$hostId/services/$name/logs": typeof ShellHostsHostIdServicesNameLogsRoute
+  "/hosts/$hostId/services/$name/metrics": typeof ShellHostsHostIdServicesNameMetricsRoute
+  "/hosts/$hostId/services/$name/monitoring": typeof ShellHostsHostIdServicesNameMonitoringRoute
+  "/hosts/$hostId/sites/certificates/$name": typeof ShellHostsHostIdSitesCertificatesNameRoute
+  "/hosts/$hostId/system/restore/$id": typeof ShellHostsHostIdSystemRestoreIdRoute
+  "/hosts/$hostId/system/sync/$id": typeof ShellHostsHostIdSystemSyncIdRoute
+  "/hosts/$hostId/services/$name/": typeof ShellHostsHostIdServicesNameIndexRoute
+  "/hosts/$hostId/system/restore/": typeof ShellHostsHostIdSystemRestoreIndexRoute
+  "/hosts/$hostId/system/sync/": typeof ShellHostsHostIdSystemSyncIndexRoute
+  "/hosts/$hostId/services/$name/x/$panel": typeof ShellHostsHostIdServicesNameXPanelRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/login": typeof LoginRoute
-  "/audit": typeof ShellAuditRouteWithChildren
-  "/certificates": typeof ShellCertificatesRouteWithChildren
-  "/discovery": typeof ShellDiscoveryRoute
-  "/jit": typeof ShellJitRoute
+  "/dashboard": typeof ShellDashboardRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
-  "/sites": typeof ShellSitesRouteWithChildren
-  "/sso": typeof ShellSsoRoute
-  "/system": typeof ShellSystemRoute
-  "/certificates/$name": typeof ShellCertificatesNameRoute
-  "/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
-  "/identity/credentials": typeof ShellIdentityCredentialsRouteWithChildren
-  "/identity/roles": typeof ShellIdentityRolesRouteWithChildren
-  "/identity/tokens": typeof ShellIdentityTokensRoute
-  "/nodes/$id": typeof ShellNodesIdRoute
-  "/nodes/enroll": typeof ShellNodesEnrollRoute
-  "/nodes/tokens": typeof ShellNodesTokensRoute
-  "/runtimes/$kind": typeof ShellRuntimesKindRoute
-  "/services/adopt": typeof ShellServicesAdoptRoute
-  "/services/new": typeof ShellServicesNewRoute
-  "/settings/$category": typeof ShellSettingsCategoryRoute
-  "/sites/$name": typeof ShellSitesNameRoute
-  "/identity": typeof ShellIdentityIndexRoute
-  "/nodes": typeof ShellNodesIndexRoute
-  "/runtimes": typeof ShellRuntimesIndexRoute
-  "/services": typeof ShellServicesIndexRoute
-  "/settings": typeof ShellSettingsIndexRoute
-  "/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
-  "/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
-  "/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
-  "/nodes/restore/$id": typeof ShellNodesRestoreIdRoute
-  "/nodes/sync/$id": typeof ShellNodesSyncIdRoute
-  "/services/$name/logs": typeof ShellServicesNameLogsRoute
-  "/services/$name/metrics": typeof ShellServicesNameMetricsRoute
-  "/services/$name/monitoring": typeof ShellServicesNameMonitoringRoute
-  "/nodes/restore": typeof ShellNodesRestoreIndexRoute
-  "/nodes/sync": typeof ShellNodesSyncIndexRoute
-  "/services/$name": typeof ShellServicesNameIndexRoute
-  "/identity/credentials/$kind/$id": typeof ShellIdentityCredentialsKindIdRoute
-  "/services/$name/x/$panel": typeof ShellServicesNameXPanelRoute
+  "/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
+  "/governance/jit": typeof ShellGovernanceJitRoute
+  "/governance/notifications": typeof ShellGovernanceNotificationsRoute
+  "/governance/sso": typeof ShellGovernanceSsoRoute
+  "/governance": typeof ShellGovernanceIndexRoute
+  "/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
+  "/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
+  "/governance/identity/accounts": typeof ShellGovernanceIdentityAccountsRouteWithChildren
+  "/governance/identity/credentials": typeof ShellGovernanceIdentityCredentialsRouteWithChildren
+  "/governance/identity/roles": typeof ShellGovernanceIdentityRolesRouteWithChildren
+  "/governance/identity/tokens": typeof ShellGovernanceIdentityTokensRoute
+  "/governance/settings/$category": typeof ShellGovernanceSettingsCategoryRoute
+  "/hosts/$hostId/sites": typeof ShellHostsHostIdSitesRouteWithChildren
+  "/governance/enroll": typeof ShellGovernanceEnrollIndexRoute
+  "/governance/identity": typeof ShellGovernanceIdentityIndexRoute
+  "/governance/settings": typeof ShellGovernanceSettingsIndexRoute
+  "/hosts/$hostId": typeof ShellHostsHostIdIndexRoute
+  "/governance/audit/$layer/$seq": typeof ShellGovernanceAuditLayerSeqRoute
+  "/governance/identity/accounts/$account": typeof ShellGovernanceIdentityAccountsAccountRoute
+  "/governance/identity/roles/$role": typeof ShellGovernanceIdentityRolesRoleRoute
+  "/hosts/$hostId/runtimes/$kind": typeof ShellHostsHostIdRuntimesKindRoute
+  "/hosts/$hostId/services/adopt": typeof ShellHostsHostIdServicesAdoptRoute
+  "/hosts/$hostId/services/new": typeof ShellHostsHostIdServicesNewRoute
+  "/hosts/$hostId/services/discovery": typeof ShellHostsHostIdServicesDiscoveryRoute
+  "/hosts/$hostId/sites/$name": typeof ShellHostsHostIdSitesNameRoute
+  "/hosts/$hostId/sites/certificates": typeof ShellHostsHostIdSitesCertificatesRouteWithChildren
+  "/hosts/$hostId/runtimes": typeof ShellHostsHostIdRuntimesIndexRoute
+  "/hosts/$hostId/services": typeof ShellHostsHostIdServicesIndexRoute
+  "/hosts/$hostId/system": typeof ShellHostsHostIdSystemIndexRoute
+  "/governance/identity/credentials/$kind/$id": typeof ShellGovernanceIdentityCredentialsKindIdRoute
+  "/hosts/$hostId/services/$name/logs": typeof ShellHostsHostIdServicesNameLogsRoute
+  "/hosts/$hostId/services/$name/metrics": typeof ShellHostsHostIdServicesNameMetricsRoute
+  "/hosts/$hostId/services/$name/monitoring": typeof ShellHostsHostIdServicesNameMonitoringRoute
+  "/hosts/$hostId/sites/certificates/$name": typeof ShellHostsHostIdSitesCertificatesNameRoute
+  "/hosts/$hostId/system/restore/$id": typeof ShellHostsHostIdSystemRestoreIdRoute
+  "/hosts/$hostId/system/sync/$id": typeof ShellHostsHostIdSystemSyncIdRoute
+  "/hosts/$hostId/services/$name": typeof ShellHostsHostIdServicesNameIndexRoute
+  "/hosts/$hostId/system/restore": typeof ShellHostsHostIdSystemRestoreIndexRoute
+  "/hosts/$hostId/system/sync": typeof ShellHostsHostIdSystemSyncIndexRoute
+  "/hosts/$hostId/services/$name/x/$panel": typeof ShellHostsHostIdServicesNameXPanelRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/": typeof IndexRoute
   "/_shell": typeof ShellRouteWithChildren
   "/login": typeof LoginRoute
-  "/_shell/audit": typeof ShellAuditRouteWithChildren
-  "/_shell/certificates": typeof ShellCertificatesRouteWithChildren
-  "/_shell/discovery": typeof ShellDiscoveryRoute
-  "/_shell/jit": typeof ShellJitRoute
+  "/_shell/dashboard": typeof ShellDashboardRoute
   "/_shell/notifications": typeof ShellNotificationsRoute
   "/_shell/overview": typeof ShellOverviewRoute
-  "/_shell/services": typeof ShellServicesRouteWithChildren
-  "/_shell/sites": typeof ShellSitesRouteWithChildren
-  "/_shell/sso": typeof ShellSsoRoute
-  "/_shell/system": typeof ShellSystemRoute
-  "/_shell/certificates/$name": typeof ShellCertificatesNameRoute
-  "/_shell/identity/accounts": typeof ShellIdentityAccountsRouteWithChildren
-  "/_shell/identity/credentials": typeof ShellIdentityCredentialsRouteWithChildren
-  "/_shell/identity/roles": typeof ShellIdentityRolesRouteWithChildren
-  "/_shell/identity/tokens": typeof ShellIdentityTokensRoute
-  "/_shell/nodes/$id": typeof ShellNodesIdRoute
-  "/_shell/nodes/enroll": typeof ShellNodesEnrollRoute
-  "/_shell/nodes/tokens": typeof ShellNodesTokensRoute
-  "/_shell/runtimes/$kind": typeof ShellRuntimesKindRoute
-  "/_shell/services/$name": typeof ShellServicesNameRouteWithChildren
-  "/_shell/services/adopt": typeof ShellServicesAdoptRoute
-  "/_shell/services/new": typeof ShellServicesNewRoute
-  "/_shell/settings/$category": typeof ShellSettingsCategoryRoute
-  "/_shell/sites/$name": typeof ShellSitesNameRoute
-  "/_shell/identity/": typeof ShellIdentityIndexRoute
-  "/_shell/nodes/": typeof ShellNodesIndexRoute
-  "/_shell/runtimes/": typeof ShellRuntimesIndexRoute
-  "/_shell/services/": typeof ShellServicesIndexRoute
-  "/_shell/settings/": typeof ShellSettingsIndexRoute
-  "/_shell/audit/$layer/$seq": typeof ShellAuditLayerSeqRoute
-  "/_shell/identity/accounts/$account": typeof ShellIdentityAccountsAccountRoute
-  "/_shell/identity/roles/$role": typeof ShellIdentityRolesRoleRoute
-  "/_shell/nodes/restore/$id": typeof ShellNodesRestoreIdRoute
-  "/_shell/nodes/sync/$id": typeof ShellNodesSyncIdRoute
-  "/_shell/services/$name/logs": typeof ShellServicesNameLogsRoute
-  "/_shell/services/$name/metrics": typeof ShellServicesNameMetricsRoute
-  "/_shell/services/$name/monitoring": typeof ShellServicesNameMonitoringRoute
-  "/_shell/nodes/restore/": typeof ShellNodesRestoreIndexRoute
-  "/_shell/nodes/sync/": typeof ShellNodesSyncIndexRoute
-  "/_shell/services/$name/": typeof ShellServicesNameIndexRoute
-  "/_shell/identity/credentials/$kind/$id": typeof ShellIdentityCredentialsKindIdRoute
-  "/_shell/services/$name/x/$panel": typeof ShellServicesNameXPanelRoute
+  "/_shell/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
+  "/_shell/governance/jit": typeof ShellGovernanceJitRoute
+  "/_shell/governance/notifications": typeof ShellGovernanceNotificationsRoute
+  "/_shell/governance/sso": typeof ShellGovernanceSsoRoute
+  "/_shell/governance/": typeof ShellGovernanceIndexRoute
+  "/_shell/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
+  "/_shell/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
+  "/_shell/governance/identity/accounts": typeof ShellGovernanceIdentityAccountsRouteWithChildren
+  "/_shell/governance/identity/credentials": typeof ShellGovernanceIdentityCredentialsRouteWithChildren
+  "/_shell/governance/identity/roles": typeof ShellGovernanceIdentityRolesRouteWithChildren
+  "/_shell/governance/identity/tokens": typeof ShellGovernanceIdentityTokensRoute
+  "/_shell/governance/settings/$category": typeof ShellGovernanceSettingsCategoryRoute
+  "/_shell/hosts/$hostId/services": typeof ShellHostsHostIdServicesRouteWithChildren
+  "/_shell/hosts/$hostId/sites": typeof ShellHostsHostIdSitesRouteWithChildren
+  "/_shell/governance/enroll/": typeof ShellGovernanceEnrollIndexRoute
+  "/_shell/governance/identity/": typeof ShellGovernanceIdentityIndexRoute
+  "/_shell/governance/settings/": typeof ShellGovernanceSettingsIndexRoute
+  "/_shell/hosts/$hostId/": typeof ShellHostsHostIdIndexRoute
+  "/_shell/governance/audit/$layer/$seq": typeof ShellGovernanceAuditLayerSeqRoute
+  "/_shell/governance/identity/accounts/$account": typeof ShellGovernanceIdentityAccountsAccountRoute
+  "/_shell/governance/identity/roles/$role": typeof ShellGovernanceIdentityRolesRoleRoute
+  "/_shell/hosts/$hostId/runtimes/$kind": typeof ShellHostsHostIdRuntimesKindRoute
+  "/_shell/hosts/$hostId/services/$name": typeof ShellHostsHostIdServicesNameRouteWithChildren
+  "/_shell/hosts/$hostId/services/adopt": typeof ShellHostsHostIdServicesAdoptRoute
+  "/_shell/hosts/$hostId/services/new": typeof ShellHostsHostIdServicesNewRoute
+  "/_shell/hosts/$hostId/services_/discovery": typeof ShellHostsHostIdServicesDiscoveryRoute
+  "/_shell/hosts/$hostId/sites/$name": typeof ShellHostsHostIdSitesNameRoute
+  "/_shell/hosts/$hostId/sites_/certificates": typeof ShellHostsHostIdSitesCertificatesRouteWithChildren
+  "/_shell/hosts/$hostId/runtimes/": typeof ShellHostsHostIdRuntimesIndexRoute
+  "/_shell/hosts/$hostId/services/": typeof ShellHostsHostIdServicesIndexRoute
+  "/_shell/hosts/$hostId/system/": typeof ShellHostsHostIdSystemIndexRoute
+  "/_shell/governance/identity/credentials/$kind/$id": typeof ShellGovernanceIdentityCredentialsKindIdRoute
+  "/_shell/hosts/$hostId/services/$name/logs": typeof ShellHostsHostIdServicesNameLogsRoute
+  "/_shell/hosts/$hostId/services/$name/metrics": typeof ShellHostsHostIdServicesNameMetricsRoute
+  "/_shell/hosts/$hostId/services/$name/monitoring": typeof ShellHostsHostIdServicesNameMonitoringRoute
+  "/_shell/hosts/$hostId/sites_/certificates/$name": typeof ShellHostsHostIdSitesCertificatesNameRoute
+  "/_shell/hosts/$hostId/system/restore/$id": typeof ShellHostsHostIdSystemRestoreIdRoute
+  "/_shell/hosts/$hostId/system/sync/$id": typeof ShellHostsHostIdSystemSyncIdRoute
+  "/_shell/hosts/$hostId/services/$name/": typeof ShellHostsHostIdServicesNameIndexRoute
+  "/_shell/hosts/$hostId/system/restore/": typeof ShellHostsHostIdSystemRestoreIndexRoute
+  "/_shell/hosts/$hostId/system/sync/": typeof ShellHostsHostIdSystemSyncIndexRoute
+  "/_shell/hosts/$hostId/services/$name/x/$panel": typeof ShellHostsHostIdServicesNameXPanelRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | "/"
     | "/login"
-    | "/audit"
-    | "/certificates"
-    | "/discovery"
-    | "/jit"
+    | "/dashboard"
     | "/notifications"
     | "/overview"
-    | "/services"
-    | "/sites"
-    | "/sso"
-    | "/system"
-    | "/certificates/$name"
-    | "/identity/accounts"
-    | "/identity/credentials"
-    | "/identity/roles"
-    | "/identity/tokens"
-    | "/nodes/$id"
-    | "/nodes/enroll"
-    | "/nodes/tokens"
-    | "/runtimes/$kind"
-    | "/services/$name"
-    | "/services/adopt"
-    | "/services/new"
-    | "/settings/$category"
-    | "/sites/$name"
-    | "/identity/"
-    | "/nodes/"
-    | "/runtimes/"
-    | "/services/"
-    | "/settings/"
-    | "/audit/$layer/$seq"
-    | "/identity/accounts/$account"
-    | "/identity/roles/$role"
-    | "/nodes/restore/$id"
-    | "/nodes/sync/$id"
-    | "/services/$name/logs"
-    | "/services/$name/metrics"
-    | "/services/$name/monitoring"
-    | "/nodes/restore/"
-    | "/nodes/sync/"
-    | "/services/$name/"
-    | "/identity/credentials/$kind/$id"
-    | "/services/$name/x/$panel"
+    | "/governance/audit"
+    | "/governance/jit"
+    | "/governance/notifications"
+    | "/governance/sso"
+    | "/governance/"
+    | "/governance/enroll/setup"
+    | "/governance/enroll/tokens"
+    | "/governance/identity/accounts"
+    | "/governance/identity/credentials"
+    | "/governance/identity/roles"
+    | "/governance/identity/tokens"
+    | "/governance/settings/$category"
+    | "/hosts/$hostId/services"
+    | "/hosts/$hostId/sites"
+    | "/governance/enroll/"
+    | "/governance/identity/"
+    | "/governance/settings/"
+    | "/hosts/$hostId/"
+    | "/governance/audit/$layer/$seq"
+    | "/governance/identity/accounts/$account"
+    | "/governance/identity/roles/$role"
+    | "/hosts/$hostId/runtimes/$kind"
+    | "/hosts/$hostId/services/$name"
+    | "/hosts/$hostId/services/adopt"
+    | "/hosts/$hostId/services/new"
+    | "/hosts/$hostId/services/discovery"
+    | "/hosts/$hostId/sites/$name"
+    | "/hosts/$hostId/sites/certificates"
+    | "/hosts/$hostId/runtimes/"
+    | "/hosts/$hostId/services/"
+    | "/hosts/$hostId/system/"
+    | "/governance/identity/credentials/$kind/$id"
+    | "/hosts/$hostId/services/$name/logs"
+    | "/hosts/$hostId/services/$name/metrics"
+    | "/hosts/$hostId/services/$name/monitoring"
+    | "/hosts/$hostId/sites/certificates/$name"
+    | "/hosts/$hostId/system/restore/$id"
+    | "/hosts/$hostId/system/sync/$id"
+    | "/hosts/$hostId/services/$name/"
+    | "/hosts/$hostId/system/restore/"
+    | "/hosts/$hostId/system/sync/"
+    | "/hosts/$hostId/services/$name/x/$panel"
   fileRoutesByTo: FileRoutesByTo
   to:
     | "/"
     | "/login"
-    | "/audit"
-    | "/certificates"
-    | "/discovery"
-    | "/jit"
+    | "/dashboard"
     | "/notifications"
     | "/overview"
-    | "/sites"
-    | "/sso"
-    | "/system"
-    | "/certificates/$name"
-    | "/identity/accounts"
-    | "/identity/credentials"
-    | "/identity/roles"
-    | "/identity/tokens"
-    | "/nodes/$id"
-    | "/nodes/enroll"
-    | "/nodes/tokens"
-    | "/runtimes/$kind"
-    | "/services/adopt"
-    | "/services/new"
-    | "/settings/$category"
-    | "/sites/$name"
-    | "/identity"
-    | "/nodes"
-    | "/runtimes"
-    | "/services"
-    | "/settings"
-    | "/audit/$layer/$seq"
-    | "/identity/accounts/$account"
-    | "/identity/roles/$role"
-    | "/nodes/restore/$id"
-    | "/nodes/sync/$id"
-    | "/services/$name/logs"
-    | "/services/$name/metrics"
-    | "/services/$name/monitoring"
-    | "/nodes/restore"
-    | "/nodes/sync"
-    | "/services/$name"
-    | "/identity/credentials/$kind/$id"
-    | "/services/$name/x/$panel"
+    | "/governance/audit"
+    | "/governance/jit"
+    | "/governance/notifications"
+    | "/governance/sso"
+    | "/governance"
+    | "/governance/enroll/setup"
+    | "/governance/enroll/tokens"
+    | "/governance/identity/accounts"
+    | "/governance/identity/credentials"
+    | "/governance/identity/roles"
+    | "/governance/identity/tokens"
+    | "/governance/settings/$category"
+    | "/hosts/$hostId/sites"
+    | "/governance/enroll"
+    | "/governance/identity"
+    | "/governance/settings"
+    | "/hosts/$hostId"
+    | "/governance/audit/$layer/$seq"
+    | "/governance/identity/accounts/$account"
+    | "/governance/identity/roles/$role"
+    | "/hosts/$hostId/runtimes/$kind"
+    | "/hosts/$hostId/services/adopt"
+    | "/hosts/$hostId/services/new"
+    | "/hosts/$hostId/services/discovery"
+    | "/hosts/$hostId/sites/$name"
+    | "/hosts/$hostId/sites/certificates"
+    | "/hosts/$hostId/runtimes"
+    | "/hosts/$hostId/services"
+    | "/hosts/$hostId/system"
+    | "/governance/identity/credentials/$kind/$id"
+    | "/hosts/$hostId/services/$name/logs"
+    | "/hosts/$hostId/services/$name/metrics"
+    | "/hosts/$hostId/services/$name/monitoring"
+    | "/hosts/$hostId/sites/certificates/$name"
+    | "/hosts/$hostId/system/restore/$id"
+    | "/hosts/$hostId/system/sync/$id"
+    | "/hosts/$hostId/services/$name"
+    | "/hosts/$hostId/system/restore"
+    | "/hosts/$hostId/system/sync"
+    | "/hosts/$hostId/services/$name/x/$panel"
   id:
     | "__root__"
     | "/"
     | "/_shell"
     | "/login"
-    | "/_shell/audit"
-    | "/_shell/certificates"
-    | "/_shell/discovery"
-    | "/_shell/jit"
+    | "/_shell/dashboard"
     | "/_shell/notifications"
     | "/_shell/overview"
-    | "/_shell/services"
-    | "/_shell/sites"
-    | "/_shell/sso"
-    | "/_shell/system"
-    | "/_shell/certificates/$name"
-    | "/_shell/identity/accounts"
-    | "/_shell/identity/credentials"
-    | "/_shell/identity/roles"
-    | "/_shell/identity/tokens"
-    | "/_shell/nodes/$id"
-    | "/_shell/nodes/enroll"
-    | "/_shell/nodes/tokens"
-    | "/_shell/runtimes/$kind"
-    | "/_shell/services/$name"
-    | "/_shell/services/adopt"
-    | "/_shell/services/new"
-    | "/_shell/settings/$category"
-    | "/_shell/sites/$name"
-    | "/_shell/identity/"
-    | "/_shell/nodes/"
-    | "/_shell/runtimes/"
-    | "/_shell/services/"
-    | "/_shell/settings/"
-    | "/_shell/audit/$layer/$seq"
-    | "/_shell/identity/accounts/$account"
-    | "/_shell/identity/roles/$role"
-    | "/_shell/nodes/restore/$id"
-    | "/_shell/nodes/sync/$id"
-    | "/_shell/services/$name/logs"
-    | "/_shell/services/$name/metrics"
-    | "/_shell/services/$name/monitoring"
-    | "/_shell/nodes/restore/"
-    | "/_shell/nodes/sync/"
-    | "/_shell/services/$name/"
-    | "/_shell/identity/credentials/$kind/$id"
-    | "/_shell/services/$name/x/$panel"
+    | "/_shell/governance/audit"
+    | "/_shell/governance/jit"
+    | "/_shell/governance/notifications"
+    | "/_shell/governance/sso"
+    | "/_shell/governance/"
+    | "/_shell/governance/enroll/setup"
+    | "/_shell/governance/enroll/tokens"
+    | "/_shell/governance/identity/accounts"
+    | "/_shell/governance/identity/credentials"
+    | "/_shell/governance/identity/roles"
+    | "/_shell/governance/identity/tokens"
+    | "/_shell/governance/settings/$category"
+    | "/_shell/hosts/$hostId/services"
+    | "/_shell/hosts/$hostId/sites"
+    | "/_shell/governance/enroll/"
+    | "/_shell/governance/identity/"
+    | "/_shell/governance/settings/"
+    | "/_shell/hosts/$hostId/"
+    | "/_shell/governance/audit/$layer/$seq"
+    | "/_shell/governance/identity/accounts/$account"
+    | "/_shell/governance/identity/roles/$role"
+    | "/_shell/hosts/$hostId/runtimes/$kind"
+    | "/_shell/hosts/$hostId/services/$name"
+    | "/_shell/hosts/$hostId/services/adopt"
+    | "/_shell/hosts/$hostId/services/new"
+    | "/_shell/hosts/$hostId/services_/discovery"
+    | "/_shell/hosts/$hostId/sites/$name"
+    | "/_shell/hosts/$hostId/sites_/certificates"
+    | "/_shell/hosts/$hostId/runtimes/"
+    | "/_shell/hosts/$hostId/services/"
+    | "/_shell/hosts/$hostId/system/"
+    | "/_shell/governance/identity/credentials/$kind/$id"
+    | "/_shell/hosts/$hostId/services/$name/logs"
+    | "/_shell/hosts/$hostId/services/$name/metrics"
+    | "/_shell/hosts/$hostId/services/$name/monitoring"
+    | "/_shell/hosts/$hostId/sites_/certificates/$name"
+    | "/_shell/hosts/$hostId/system/restore/$id"
+    | "/_shell/hosts/$hostId/system/sync/$id"
+    | "/_shell/hosts/$hostId/services/$name/"
+    | "/_shell/hosts/$hostId/system/restore/"
+    | "/_shell/hosts/$hostId/system/sync/"
+    | "/_shell/hosts/$hostId/services/$name/x/$panel"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -592,32 +659,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/_shell/audit": {
-      id: "/_shell/audit"
-      path: "/audit"
-      fullPath: "/audit"
-      preLoaderRoute: typeof ShellAuditRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/certificates": {
-      id: "/_shell/certificates"
-      path: "/certificates"
-      fullPath: "/certificates"
-      preLoaderRoute: typeof ShellCertificatesRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/discovery": {
-      id: "/_shell/discovery"
-      path: "/discovery"
-      fullPath: "/discovery"
-      preLoaderRoute: typeof ShellDiscoveryRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/jit": {
-      id: "/_shell/jit"
-      path: "/jit"
-      fullPath: "/jit"
-      preLoaderRoute: typeof ShellJitRouteImport
+    "/_shell/dashboard": {
+      id: "/_shell/dashboard"
+      path: "/dashboard"
+      fullPath: "/dashboard"
+      preLoaderRoute: typeof ShellDashboardRouteImport
       parentRoute: typeof ShellRoute
     }
     "/_shell/notifications": {
@@ -634,429 +680,505 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellOverviewRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/services": {
-      id: "/_shell/services"
-      path: "/services"
-      fullPath: "/services"
-      preLoaderRoute: typeof ShellServicesRouteImport
+    "/_shell/governance/": {
+      id: "/_shell/governance/"
+      path: "/governance"
+      fullPath: "/governance/"
+      preLoaderRoute: typeof ShellGovernanceIndexRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/sites": {
-      id: "/_shell/sites"
-      path: "/sites"
-      fullPath: "/sites"
-      preLoaderRoute: typeof ShellSitesRouteImport
+    "/_shell/governance/audit": {
+      id: "/_shell/governance/audit"
+      path: "/governance/audit"
+      fullPath: "/governance/audit"
+      preLoaderRoute: typeof ShellGovernanceAuditRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/sso": {
-      id: "/_shell/sso"
-      path: "/sso"
-      fullPath: "/sso"
-      preLoaderRoute: typeof ShellSsoRouteImport
+    "/_shell/governance/jit": {
+      id: "/_shell/governance/jit"
+      path: "/governance/jit"
+      fullPath: "/governance/jit"
+      preLoaderRoute: typeof ShellGovernanceJitRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/system": {
-      id: "/_shell/system"
-      path: "/system"
-      fullPath: "/system"
-      preLoaderRoute: typeof ShellSystemRouteImport
+    "/_shell/governance/notifications": {
+      id: "/_shell/governance/notifications"
+      path: "/governance/notifications"
+      fullPath: "/governance/notifications"
+      preLoaderRoute: typeof ShellGovernanceNotificationsRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/certificates/$name": {
-      id: "/_shell/certificates/$name"
-      path: "/$name"
-      fullPath: "/certificates/$name"
-      preLoaderRoute: typeof ShellCertificatesNameRouteImport
-      parentRoute: typeof ShellCertificatesRoute
-    }
-    "/_shell/identity/": {
-      id: "/_shell/identity/"
-      path: "/identity"
-      fullPath: "/identity/"
-      preLoaderRoute: typeof ShellIdentityIndexRouteImport
+    "/_shell/governance/sso": {
+      id: "/_shell/governance/sso"
+      path: "/governance/sso"
+      fullPath: "/governance/sso"
+      preLoaderRoute: typeof ShellGovernanceSsoRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/identity/accounts": {
-      id: "/_shell/identity/accounts"
-      path: "/identity/accounts"
-      fullPath: "/identity/accounts"
-      preLoaderRoute: typeof ShellIdentityAccountsRouteImport
+    "/_shell/governance/enroll/": {
+      id: "/_shell/governance/enroll/"
+      path: "/governance/enroll"
+      fullPath: "/governance/enroll/"
+      preLoaderRoute: typeof ShellGovernanceEnrollIndexRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/identity/credentials": {
-      id: "/_shell/identity/credentials"
-      path: "/identity/credentials"
-      fullPath: "/identity/credentials"
-      preLoaderRoute: typeof ShellIdentityCredentialsRouteImport
+    "/_shell/governance/enroll/setup": {
+      id: "/_shell/governance/enroll/setup"
+      path: "/governance/enroll/setup"
+      fullPath: "/governance/enroll/setup"
+      preLoaderRoute: typeof ShellGovernanceEnrollSetupRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/identity/roles": {
-      id: "/_shell/identity/roles"
-      path: "/identity/roles"
-      fullPath: "/identity/roles"
-      preLoaderRoute: typeof ShellIdentityRolesRouteImport
+    "/_shell/governance/enroll/tokens": {
+      id: "/_shell/governance/enroll/tokens"
+      path: "/governance/enroll/tokens"
+      fullPath: "/governance/enroll/tokens"
+      preLoaderRoute: typeof ShellGovernanceEnrollTokensRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/identity/tokens": {
-      id: "/_shell/identity/tokens"
-      path: "/identity/tokens"
-      fullPath: "/identity/tokens"
-      preLoaderRoute: typeof ShellIdentityTokensRouteImport
+    "/_shell/governance/identity/": {
+      id: "/_shell/governance/identity/"
+      path: "/governance/identity"
+      fullPath: "/governance/identity/"
+      preLoaderRoute: typeof ShellGovernanceIdentityIndexRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/nodes/": {
-      id: "/_shell/nodes/"
-      path: "/nodes"
-      fullPath: "/nodes/"
-      preLoaderRoute: typeof ShellNodesIndexRouteImport
+    "/_shell/governance/identity/accounts": {
+      id: "/_shell/governance/identity/accounts"
+      path: "/governance/identity/accounts"
+      fullPath: "/governance/identity/accounts"
+      preLoaderRoute: typeof ShellGovernanceIdentityAccountsRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/nodes/$id": {
-      id: "/_shell/nodes/$id"
-      path: "/nodes/$id"
-      fullPath: "/nodes/$id"
-      preLoaderRoute: typeof ShellNodesIdRouteImport
+    "/_shell/governance/identity/credentials": {
+      id: "/_shell/governance/identity/credentials"
+      path: "/governance/identity/credentials"
+      fullPath: "/governance/identity/credentials"
+      preLoaderRoute: typeof ShellGovernanceIdentityCredentialsRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/nodes/enroll": {
-      id: "/_shell/nodes/enroll"
-      path: "/nodes/enroll"
-      fullPath: "/nodes/enroll"
-      preLoaderRoute: typeof ShellNodesEnrollRouteImport
+    "/_shell/governance/identity/roles": {
+      id: "/_shell/governance/identity/roles"
+      path: "/governance/identity/roles"
+      fullPath: "/governance/identity/roles"
+      preLoaderRoute: typeof ShellGovernanceIdentityRolesRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/nodes/tokens": {
-      id: "/_shell/nodes/tokens"
-      path: "/nodes/tokens"
-      fullPath: "/nodes/tokens"
-      preLoaderRoute: typeof ShellNodesTokensRouteImport
+    "/_shell/governance/identity/tokens": {
+      id: "/_shell/governance/identity/tokens"
+      path: "/governance/identity/tokens"
+      fullPath: "/governance/identity/tokens"
+      preLoaderRoute: typeof ShellGovernanceIdentityTokensRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/runtimes/": {
-      id: "/_shell/runtimes/"
-      path: "/runtimes"
-      fullPath: "/runtimes/"
-      preLoaderRoute: typeof ShellRuntimesIndexRouteImport
+    "/_shell/governance/settings/": {
+      id: "/_shell/governance/settings/"
+      path: "/governance/settings"
+      fullPath: "/governance/settings/"
+      preLoaderRoute: typeof ShellGovernanceSettingsIndexRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/runtimes/$kind": {
-      id: "/_shell/runtimes/$kind"
-      path: "/runtimes/$kind"
-      fullPath: "/runtimes/$kind"
-      preLoaderRoute: typeof ShellRuntimesKindRouteImport
+    "/_shell/governance/settings/$category": {
+      id: "/_shell/governance/settings/$category"
+      path: "/governance/settings/$category"
+      fullPath: "/governance/settings/$category"
+      preLoaderRoute: typeof ShellGovernanceSettingsCategoryRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/services/": {
-      id: "/_shell/services/"
-      path: "/"
-      fullPath: "/services/"
-      preLoaderRoute: typeof ShellServicesIndexRouteImport
-      parentRoute: typeof ShellServicesRoute
-    }
-    "/_shell/services/$name": {
-      id: "/_shell/services/$name"
-      path: "/$name"
-      fullPath: "/services/$name"
-      preLoaderRoute: typeof ShellServicesNameRouteImport
-      parentRoute: typeof ShellServicesRoute
-    }
-    "/_shell/services/adopt": {
-      id: "/_shell/services/adopt"
-      path: "/adopt"
-      fullPath: "/services/adopt"
-      preLoaderRoute: typeof ShellServicesAdoptRouteImport
-      parentRoute: typeof ShellServicesRoute
-    }
-    "/_shell/services/new": {
-      id: "/_shell/services/new"
-      path: "/new"
-      fullPath: "/services/new"
-      preLoaderRoute: typeof ShellServicesNewRouteImport
-      parentRoute: typeof ShellServicesRoute
-    }
-    "/_shell/settings/": {
-      id: "/_shell/settings/"
-      path: "/settings"
-      fullPath: "/settings/"
-      preLoaderRoute: typeof ShellSettingsIndexRouteImport
+    "/_shell/hosts/$hostId/": {
+      id: "/_shell/hosts/$hostId/"
+      path: "/hosts/$hostId"
+      fullPath: "/hosts/$hostId/"
+      preLoaderRoute: typeof ShellHostsHostIdIndexRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/settings/$category": {
-      id: "/_shell/settings/$category"
-      path: "/settings/$category"
-      fullPath: "/settings/$category"
-      preLoaderRoute: typeof ShellSettingsCategoryRouteImport
+    "/_shell/hosts/$hostId/services": {
+      id: "/_shell/hosts/$hostId/services"
+      path: "/hosts/$hostId/services"
+      fullPath: "/hosts/$hostId/services"
+      preLoaderRoute: typeof ShellHostsHostIdServicesRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/sites/$name": {
-      id: "/_shell/sites/$name"
-      path: "/$name"
-      fullPath: "/sites/$name"
-      preLoaderRoute: typeof ShellSitesNameRouteImport
-      parentRoute: typeof ShellSitesRoute
+    "/_shell/hosts/$hostId/sites": {
+      id: "/_shell/hosts/$hostId/sites"
+      path: "/hosts/$hostId/sites"
+      fullPath: "/hosts/$hostId/sites"
+      preLoaderRoute: typeof ShellHostsHostIdSitesRouteImport
+      parentRoute: typeof ShellRoute
     }
-    "/_shell/audit/$layer/$seq": {
-      id: "/_shell/audit/$layer/$seq"
+    "/_shell/governance/audit/$layer/$seq": {
+      id: "/_shell/governance/audit/$layer/$seq"
       path: "/$layer/$seq"
-      fullPath: "/audit/$layer/$seq"
-      preLoaderRoute: typeof ShellAuditLayerSeqRouteImport
-      parentRoute: typeof ShellAuditRoute
+      fullPath: "/governance/audit/$layer/$seq"
+      preLoaderRoute: typeof ShellGovernanceAuditLayerSeqRouteImport
+      parentRoute: typeof ShellGovernanceAuditRoute
     }
-    "/_shell/identity/accounts/$account": {
-      id: "/_shell/identity/accounts/$account"
+    "/_shell/governance/identity/accounts/$account": {
+      id: "/_shell/governance/identity/accounts/$account"
       path: "/$account"
-      fullPath: "/identity/accounts/$account"
-      preLoaderRoute: typeof ShellIdentityAccountsAccountRouteImport
-      parentRoute: typeof ShellIdentityAccountsRoute
+      fullPath: "/governance/identity/accounts/$account"
+      preLoaderRoute: typeof ShellGovernanceIdentityAccountsAccountRouteImport
+      parentRoute: typeof ShellGovernanceIdentityAccountsRoute
     }
-    "/_shell/identity/roles/$role": {
-      id: "/_shell/identity/roles/$role"
+    "/_shell/governance/identity/roles/$role": {
+      id: "/_shell/governance/identity/roles/$role"
       path: "/$role"
-      fullPath: "/identity/roles/$role"
-      preLoaderRoute: typeof ShellIdentityRolesRoleRouteImport
-      parentRoute: typeof ShellIdentityRolesRoute
+      fullPath: "/governance/identity/roles/$role"
+      preLoaderRoute: typeof ShellGovernanceIdentityRolesRoleRouteImport
+      parentRoute: typeof ShellGovernanceIdentityRolesRoute
     }
-    "/_shell/nodes/restore/": {
-      id: "/_shell/nodes/restore/"
-      path: "/nodes/restore"
-      fullPath: "/nodes/restore/"
-      preLoaderRoute: typeof ShellNodesRestoreIndexRouteImport
+    "/_shell/hosts/$hostId/runtimes/": {
+      id: "/_shell/hosts/$hostId/runtimes/"
+      path: "/hosts/$hostId/runtimes"
+      fullPath: "/hosts/$hostId/runtimes/"
+      preLoaderRoute: typeof ShellHostsHostIdRuntimesIndexRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/nodes/restore/$id": {
-      id: "/_shell/nodes/restore/$id"
-      path: "/nodes/restore/$id"
-      fullPath: "/nodes/restore/$id"
-      preLoaderRoute: typeof ShellNodesRestoreIdRouteImport
+    "/_shell/hosts/$hostId/runtimes/$kind": {
+      id: "/_shell/hosts/$hostId/runtimes/$kind"
+      path: "/hosts/$hostId/runtimes/$kind"
+      fullPath: "/hosts/$hostId/runtimes/$kind"
+      preLoaderRoute: typeof ShellHostsHostIdRuntimesKindRouteImport
       parentRoute: typeof ShellRoute
     }
-    "/_shell/nodes/sync/": {
-      id: "/_shell/nodes/sync/"
-      path: "/nodes/sync"
-      fullPath: "/nodes/sync/"
-      preLoaderRoute: typeof ShellNodesSyncIndexRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/nodes/sync/$id": {
-      id: "/_shell/nodes/sync/$id"
-      path: "/nodes/sync/$id"
-      fullPath: "/nodes/sync/$id"
-      preLoaderRoute: typeof ShellNodesSyncIdRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/services/$name/": {
-      id: "/_shell/services/$name/"
+    "/_shell/hosts/$hostId/services/": {
+      id: "/_shell/hosts/$hostId/services/"
       path: "/"
-      fullPath: "/services/$name/"
-      preLoaderRoute: typeof ShellServicesNameIndexRouteImport
-      parentRoute: typeof ShellServicesNameRoute
+      fullPath: "/hosts/$hostId/services/"
+      preLoaderRoute: typeof ShellHostsHostIdServicesIndexRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesRoute
     }
-    "/_shell/services/$name/logs": {
-      id: "/_shell/services/$name/logs"
-      path: "/logs"
-      fullPath: "/services/$name/logs"
-      preLoaderRoute: typeof ShellServicesNameLogsRouteImport
-      parentRoute: typeof ShellServicesNameRoute
+    "/_shell/hosts/$hostId/services/$name": {
+      id: "/_shell/hosts/$hostId/services/$name"
+      path: "/$name"
+      fullPath: "/hosts/$hostId/services/$name"
+      preLoaderRoute: typeof ShellHostsHostIdServicesNameRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesRoute
     }
-    "/_shell/services/$name/metrics": {
-      id: "/_shell/services/$name/metrics"
-      path: "/metrics"
-      fullPath: "/services/$name/metrics"
-      preLoaderRoute: typeof ShellServicesNameMetricsRouteImport
-      parentRoute: typeof ShellServicesNameRoute
+    "/_shell/hosts/$hostId/services/adopt": {
+      id: "/_shell/hosts/$hostId/services/adopt"
+      path: "/adopt"
+      fullPath: "/hosts/$hostId/services/adopt"
+      preLoaderRoute: typeof ShellHostsHostIdServicesAdoptRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesRoute
     }
-    "/_shell/services/$name/monitoring": {
-      id: "/_shell/services/$name/monitoring"
-      path: "/monitoring"
-      fullPath: "/services/$name/monitoring"
-      preLoaderRoute: typeof ShellServicesNameMonitoringRouteImport
-      parentRoute: typeof ShellServicesNameRoute
+    "/_shell/hosts/$hostId/services/new": {
+      id: "/_shell/hosts/$hostId/services/new"
+      path: "/new"
+      fullPath: "/hosts/$hostId/services/new"
+      preLoaderRoute: typeof ShellHostsHostIdServicesNewRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesRoute
     }
-    "/_shell/identity/credentials/$kind/$id": {
-      id: "/_shell/identity/credentials/$kind/$id"
+    "/_shell/hosts/$hostId/services_/discovery": {
+      id: "/_shell/hosts/$hostId/services_/discovery"
+      path: "/hosts/$hostId/services/discovery"
+      fullPath: "/hosts/$hostId/services/discovery"
+      preLoaderRoute: typeof ShellHostsHostIdServicesDiscoveryRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/hosts/$hostId/sites/$name": {
+      id: "/_shell/hosts/$hostId/sites/$name"
+      path: "/$name"
+      fullPath: "/hosts/$hostId/sites/$name"
+      preLoaderRoute: typeof ShellHostsHostIdSitesNameRouteImport
+      parentRoute: typeof ShellHostsHostIdSitesRoute
+    }
+    "/_shell/hosts/$hostId/sites_/certificates": {
+      id: "/_shell/hosts/$hostId/sites_/certificates"
+      path: "/hosts/$hostId/sites/certificates"
+      fullPath: "/hosts/$hostId/sites/certificates"
+      preLoaderRoute: typeof ShellHostsHostIdSitesCertificatesRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/hosts/$hostId/system/": {
+      id: "/_shell/hosts/$hostId/system/"
+      path: "/hosts/$hostId/system"
+      fullPath: "/hosts/$hostId/system/"
+      preLoaderRoute: typeof ShellHostsHostIdSystemIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/governance/identity/credentials/$kind/$id": {
+      id: "/_shell/governance/identity/credentials/$kind/$id"
       path: "/$kind/$id"
-      fullPath: "/identity/credentials/$kind/$id"
-      preLoaderRoute: typeof ShellIdentityCredentialsKindIdRouteImport
-      parentRoute: typeof ShellIdentityCredentialsRoute
+      fullPath: "/governance/identity/credentials/$kind/$id"
+      preLoaderRoute: typeof ShellGovernanceIdentityCredentialsKindIdRouteImport
+      parentRoute: typeof ShellGovernanceIdentityCredentialsRoute
     }
-    "/_shell/services/$name/x/$panel": {
-      id: "/_shell/services/$name/x/$panel"
+    "/_shell/hosts/$hostId/services/$name/": {
+      id: "/_shell/hosts/$hostId/services/$name/"
+      path: "/"
+      fullPath: "/hosts/$hostId/services/$name/"
+      preLoaderRoute: typeof ShellHostsHostIdServicesNameIndexRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesNameRoute
+    }
+    "/_shell/hosts/$hostId/services/$name/logs": {
+      id: "/_shell/hosts/$hostId/services/$name/logs"
+      path: "/logs"
+      fullPath: "/hosts/$hostId/services/$name/logs"
+      preLoaderRoute: typeof ShellHostsHostIdServicesNameLogsRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesNameRoute
+    }
+    "/_shell/hosts/$hostId/services/$name/metrics": {
+      id: "/_shell/hosts/$hostId/services/$name/metrics"
+      path: "/metrics"
+      fullPath: "/hosts/$hostId/services/$name/metrics"
+      preLoaderRoute: typeof ShellHostsHostIdServicesNameMetricsRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesNameRoute
+    }
+    "/_shell/hosts/$hostId/services/$name/monitoring": {
+      id: "/_shell/hosts/$hostId/services/$name/monitoring"
+      path: "/monitoring"
+      fullPath: "/hosts/$hostId/services/$name/monitoring"
+      preLoaderRoute: typeof ShellHostsHostIdServicesNameMonitoringRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesNameRoute
+    }
+    "/_shell/hosts/$hostId/sites_/certificates/$name": {
+      id: "/_shell/hosts/$hostId/sites_/certificates/$name"
+      path: "/$name"
+      fullPath: "/hosts/$hostId/sites/certificates/$name"
+      preLoaderRoute: typeof ShellHostsHostIdSitesCertificatesNameRouteImport
+      parentRoute: typeof ShellHostsHostIdSitesCertificatesRoute
+    }
+    "/_shell/hosts/$hostId/system/restore/": {
+      id: "/_shell/hosts/$hostId/system/restore/"
+      path: "/hosts/$hostId/system/restore"
+      fullPath: "/hosts/$hostId/system/restore/"
+      preLoaderRoute: typeof ShellHostsHostIdSystemRestoreIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/hosts/$hostId/system/restore/$id": {
+      id: "/_shell/hosts/$hostId/system/restore/$id"
+      path: "/hosts/$hostId/system/restore/$id"
+      fullPath: "/hosts/$hostId/system/restore/$id"
+      preLoaderRoute: typeof ShellHostsHostIdSystemRestoreIdRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/hosts/$hostId/system/sync/": {
+      id: "/_shell/hosts/$hostId/system/sync/"
+      path: "/hosts/$hostId/system/sync"
+      fullPath: "/hosts/$hostId/system/sync/"
+      preLoaderRoute: typeof ShellHostsHostIdSystemSyncIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/hosts/$hostId/system/sync/$id": {
+      id: "/_shell/hosts/$hostId/system/sync/$id"
+      path: "/hosts/$hostId/system/sync/$id"
+      fullPath: "/hosts/$hostId/system/sync/$id"
+      preLoaderRoute: typeof ShellHostsHostIdSystemSyncIdRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/hosts/$hostId/services/$name/x/$panel": {
+      id: "/_shell/hosts/$hostId/services/$name/x/$panel"
       path: "/x/$panel"
-      fullPath: "/services/$name/x/$panel"
-      preLoaderRoute: typeof ShellServicesNameXPanelRouteImport
-      parentRoute: typeof ShellServicesNameRoute
+      fullPath: "/hosts/$hostId/services/$name/x/$panel"
+      preLoaderRoute: typeof ShellHostsHostIdServicesNameXPanelRouteImport
+      parentRoute: typeof ShellHostsHostIdServicesNameRoute
     }
   }
 }
 
-interface ShellAuditRouteChildren {
-  ShellAuditLayerSeqRoute: typeof ShellAuditLayerSeqRoute
+interface ShellGovernanceAuditRouteChildren {
+  ShellGovernanceAuditLayerSeqRoute: typeof ShellGovernanceAuditLayerSeqRoute
 }
 
-const ShellAuditRouteChildren: ShellAuditRouteChildren = {
-  ShellAuditLayerSeqRoute: ShellAuditLayerSeqRoute,
+const ShellGovernanceAuditRouteChildren: ShellGovernanceAuditRouteChildren = {
+  ShellGovernanceAuditLayerSeqRoute: ShellGovernanceAuditLayerSeqRoute,
 }
 
-const ShellAuditRouteWithChildren = ShellAuditRoute._addFileChildren(
-  ShellAuditRouteChildren,
-)
+const ShellGovernanceAuditRouteWithChildren =
+  ShellGovernanceAuditRoute._addFileChildren(ShellGovernanceAuditRouteChildren)
 
-interface ShellCertificatesRouteChildren {
-  ShellCertificatesNameRoute: typeof ShellCertificatesNameRoute
+interface ShellGovernanceIdentityAccountsRouteChildren {
+  ShellGovernanceIdentityAccountsAccountRoute: typeof ShellGovernanceIdentityAccountsAccountRoute
 }
 
-const ShellCertificatesRouteChildren: ShellCertificatesRouteChildren = {
-  ShellCertificatesNameRoute: ShellCertificatesNameRoute,
-}
-
-const ShellCertificatesRouteWithChildren =
-  ShellCertificatesRoute._addFileChildren(ShellCertificatesRouteChildren)
-
-interface ShellServicesNameRouteChildren {
-  ShellServicesNameLogsRoute: typeof ShellServicesNameLogsRoute
-  ShellServicesNameMetricsRoute: typeof ShellServicesNameMetricsRoute
-  ShellServicesNameMonitoringRoute: typeof ShellServicesNameMonitoringRoute
-  ShellServicesNameIndexRoute: typeof ShellServicesNameIndexRoute
-  ShellServicesNameXPanelRoute: typeof ShellServicesNameXPanelRoute
-}
-
-const ShellServicesNameRouteChildren: ShellServicesNameRouteChildren = {
-  ShellServicesNameLogsRoute: ShellServicesNameLogsRoute,
-  ShellServicesNameMetricsRoute: ShellServicesNameMetricsRoute,
-  ShellServicesNameMonitoringRoute: ShellServicesNameMonitoringRoute,
-  ShellServicesNameIndexRoute: ShellServicesNameIndexRoute,
-  ShellServicesNameXPanelRoute: ShellServicesNameXPanelRoute,
-}
-
-const ShellServicesNameRouteWithChildren =
-  ShellServicesNameRoute._addFileChildren(ShellServicesNameRouteChildren)
-
-interface ShellServicesRouteChildren {
-  ShellServicesNameRoute: typeof ShellServicesNameRouteWithChildren
-  ShellServicesAdoptRoute: typeof ShellServicesAdoptRoute
-  ShellServicesNewRoute: typeof ShellServicesNewRoute
-  ShellServicesIndexRoute: typeof ShellServicesIndexRoute
-}
-
-const ShellServicesRouteChildren: ShellServicesRouteChildren = {
-  ShellServicesNameRoute: ShellServicesNameRouteWithChildren,
-  ShellServicesAdoptRoute: ShellServicesAdoptRoute,
-  ShellServicesNewRoute: ShellServicesNewRoute,
-  ShellServicesIndexRoute: ShellServicesIndexRoute,
-}
-
-const ShellServicesRouteWithChildren = ShellServicesRoute._addFileChildren(
-  ShellServicesRouteChildren,
-)
-
-interface ShellSitesRouteChildren {
-  ShellSitesNameRoute: typeof ShellSitesNameRoute
-}
-
-const ShellSitesRouteChildren: ShellSitesRouteChildren = {
-  ShellSitesNameRoute: ShellSitesNameRoute,
-}
-
-const ShellSitesRouteWithChildren = ShellSitesRoute._addFileChildren(
-  ShellSitesRouteChildren,
-)
-
-interface ShellIdentityAccountsRouteChildren {
-  ShellIdentityAccountsAccountRoute: typeof ShellIdentityAccountsAccountRoute
-}
-
-const ShellIdentityAccountsRouteChildren: ShellIdentityAccountsRouteChildren = {
-  ShellIdentityAccountsAccountRoute: ShellIdentityAccountsAccountRoute,
-}
-
-const ShellIdentityAccountsRouteWithChildren =
-  ShellIdentityAccountsRoute._addFileChildren(
-    ShellIdentityAccountsRouteChildren,
-  )
-
-interface ShellIdentityCredentialsRouteChildren {
-  ShellIdentityCredentialsKindIdRoute: typeof ShellIdentityCredentialsKindIdRoute
-}
-
-const ShellIdentityCredentialsRouteChildren: ShellIdentityCredentialsRouteChildren =
+const ShellGovernanceIdentityAccountsRouteChildren: ShellGovernanceIdentityAccountsRouteChildren =
   {
-    ShellIdentityCredentialsKindIdRoute: ShellIdentityCredentialsKindIdRoute,
+    ShellGovernanceIdentityAccountsAccountRoute:
+      ShellGovernanceIdentityAccountsAccountRoute,
   }
 
-const ShellIdentityCredentialsRouteWithChildren =
-  ShellIdentityCredentialsRoute._addFileChildren(
-    ShellIdentityCredentialsRouteChildren,
+const ShellGovernanceIdentityAccountsRouteWithChildren =
+  ShellGovernanceIdentityAccountsRoute._addFileChildren(
+    ShellGovernanceIdentityAccountsRouteChildren,
   )
 
-interface ShellIdentityRolesRouteChildren {
-  ShellIdentityRolesRoleRoute: typeof ShellIdentityRolesRoleRoute
+interface ShellGovernanceIdentityCredentialsRouteChildren {
+  ShellGovernanceIdentityCredentialsKindIdRoute: typeof ShellGovernanceIdentityCredentialsKindIdRoute
 }
 
-const ShellIdentityRolesRouteChildren: ShellIdentityRolesRouteChildren = {
-  ShellIdentityRolesRoleRoute: ShellIdentityRolesRoleRoute,
+const ShellGovernanceIdentityCredentialsRouteChildren: ShellGovernanceIdentityCredentialsRouteChildren =
+  {
+    ShellGovernanceIdentityCredentialsKindIdRoute:
+      ShellGovernanceIdentityCredentialsKindIdRoute,
+  }
+
+const ShellGovernanceIdentityCredentialsRouteWithChildren =
+  ShellGovernanceIdentityCredentialsRoute._addFileChildren(
+    ShellGovernanceIdentityCredentialsRouteChildren,
+  )
+
+interface ShellGovernanceIdentityRolesRouteChildren {
+  ShellGovernanceIdentityRolesRoleRoute: typeof ShellGovernanceIdentityRolesRoleRoute
 }
 
-const ShellIdentityRolesRouteWithChildren =
-  ShellIdentityRolesRoute._addFileChildren(ShellIdentityRolesRouteChildren)
+const ShellGovernanceIdentityRolesRouteChildren: ShellGovernanceIdentityRolesRouteChildren =
+  {
+    ShellGovernanceIdentityRolesRoleRoute:
+      ShellGovernanceIdentityRolesRoleRoute,
+  }
+
+const ShellGovernanceIdentityRolesRouteWithChildren =
+  ShellGovernanceIdentityRolesRoute._addFileChildren(
+    ShellGovernanceIdentityRolesRouteChildren,
+  )
+
+interface ShellHostsHostIdServicesNameRouteChildren {
+  ShellHostsHostIdServicesNameLogsRoute: typeof ShellHostsHostIdServicesNameLogsRoute
+  ShellHostsHostIdServicesNameMetricsRoute: typeof ShellHostsHostIdServicesNameMetricsRoute
+  ShellHostsHostIdServicesNameMonitoringRoute: typeof ShellHostsHostIdServicesNameMonitoringRoute
+  ShellHostsHostIdServicesNameIndexRoute: typeof ShellHostsHostIdServicesNameIndexRoute
+  ShellHostsHostIdServicesNameXPanelRoute: typeof ShellHostsHostIdServicesNameXPanelRoute
+}
+
+const ShellHostsHostIdServicesNameRouteChildren: ShellHostsHostIdServicesNameRouteChildren =
+  {
+    ShellHostsHostIdServicesNameLogsRoute:
+      ShellHostsHostIdServicesNameLogsRoute,
+    ShellHostsHostIdServicesNameMetricsRoute:
+      ShellHostsHostIdServicesNameMetricsRoute,
+    ShellHostsHostIdServicesNameMonitoringRoute:
+      ShellHostsHostIdServicesNameMonitoringRoute,
+    ShellHostsHostIdServicesNameIndexRoute:
+      ShellHostsHostIdServicesNameIndexRoute,
+    ShellHostsHostIdServicesNameXPanelRoute:
+      ShellHostsHostIdServicesNameXPanelRoute,
+  }
+
+const ShellHostsHostIdServicesNameRouteWithChildren =
+  ShellHostsHostIdServicesNameRoute._addFileChildren(
+    ShellHostsHostIdServicesNameRouteChildren,
+  )
+
+interface ShellHostsHostIdServicesRouteChildren {
+  ShellHostsHostIdServicesNameRoute: typeof ShellHostsHostIdServicesNameRouteWithChildren
+  ShellHostsHostIdServicesAdoptRoute: typeof ShellHostsHostIdServicesAdoptRoute
+  ShellHostsHostIdServicesNewRoute: typeof ShellHostsHostIdServicesNewRoute
+  ShellHostsHostIdServicesIndexRoute: typeof ShellHostsHostIdServicesIndexRoute
+}
+
+const ShellHostsHostIdServicesRouteChildren: ShellHostsHostIdServicesRouteChildren =
+  {
+    ShellHostsHostIdServicesNameRoute:
+      ShellHostsHostIdServicesNameRouteWithChildren,
+    ShellHostsHostIdServicesAdoptRoute: ShellHostsHostIdServicesAdoptRoute,
+    ShellHostsHostIdServicesNewRoute: ShellHostsHostIdServicesNewRoute,
+    ShellHostsHostIdServicesIndexRoute: ShellHostsHostIdServicesIndexRoute,
+  }
+
+const ShellHostsHostIdServicesRouteWithChildren =
+  ShellHostsHostIdServicesRoute._addFileChildren(
+    ShellHostsHostIdServicesRouteChildren,
+  )
+
+interface ShellHostsHostIdSitesRouteChildren {
+  ShellHostsHostIdSitesNameRoute: typeof ShellHostsHostIdSitesNameRoute
+}
+
+const ShellHostsHostIdSitesRouteChildren: ShellHostsHostIdSitesRouteChildren = {
+  ShellHostsHostIdSitesNameRoute: ShellHostsHostIdSitesNameRoute,
+}
+
+const ShellHostsHostIdSitesRouteWithChildren =
+  ShellHostsHostIdSitesRoute._addFileChildren(
+    ShellHostsHostIdSitesRouteChildren,
+  )
+
+interface ShellHostsHostIdSitesCertificatesRouteChildren {
+  ShellHostsHostIdSitesCertificatesNameRoute: typeof ShellHostsHostIdSitesCertificatesNameRoute
+}
+
+const ShellHostsHostIdSitesCertificatesRouteChildren: ShellHostsHostIdSitesCertificatesRouteChildren =
+  {
+    ShellHostsHostIdSitesCertificatesNameRoute:
+      ShellHostsHostIdSitesCertificatesNameRoute,
+  }
+
+const ShellHostsHostIdSitesCertificatesRouteWithChildren =
+  ShellHostsHostIdSitesCertificatesRoute._addFileChildren(
+    ShellHostsHostIdSitesCertificatesRouteChildren,
+  )
 
 interface ShellRouteChildren {
-  ShellAuditRoute: typeof ShellAuditRouteWithChildren
-  ShellCertificatesRoute: typeof ShellCertificatesRouteWithChildren
-  ShellDiscoveryRoute: typeof ShellDiscoveryRoute
-  ShellJitRoute: typeof ShellJitRoute
+  ShellDashboardRoute: typeof ShellDashboardRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
   ShellOverviewRoute: typeof ShellOverviewRoute
-  ShellServicesRoute: typeof ShellServicesRouteWithChildren
-  ShellSitesRoute: typeof ShellSitesRouteWithChildren
-  ShellSsoRoute: typeof ShellSsoRoute
-  ShellSystemRoute: typeof ShellSystemRoute
-  ShellIdentityAccountsRoute: typeof ShellIdentityAccountsRouteWithChildren
-  ShellIdentityCredentialsRoute: typeof ShellIdentityCredentialsRouteWithChildren
-  ShellIdentityRolesRoute: typeof ShellIdentityRolesRouteWithChildren
-  ShellIdentityTokensRoute: typeof ShellIdentityTokensRoute
-  ShellNodesIdRoute: typeof ShellNodesIdRoute
-  ShellNodesEnrollRoute: typeof ShellNodesEnrollRoute
-  ShellNodesTokensRoute: typeof ShellNodesTokensRoute
-  ShellRuntimesKindRoute: typeof ShellRuntimesKindRoute
-  ShellSettingsCategoryRoute: typeof ShellSettingsCategoryRoute
-  ShellIdentityIndexRoute: typeof ShellIdentityIndexRoute
-  ShellNodesIndexRoute: typeof ShellNodesIndexRoute
-  ShellRuntimesIndexRoute: typeof ShellRuntimesIndexRoute
-  ShellSettingsIndexRoute: typeof ShellSettingsIndexRoute
-  ShellNodesRestoreIdRoute: typeof ShellNodesRestoreIdRoute
-  ShellNodesSyncIdRoute: typeof ShellNodesSyncIdRoute
-  ShellNodesRestoreIndexRoute: typeof ShellNodesRestoreIndexRoute
-  ShellNodesSyncIndexRoute: typeof ShellNodesSyncIndexRoute
+  ShellGovernanceAuditRoute: typeof ShellGovernanceAuditRouteWithChildren
+  ShellGovernanceJitRoute: typeof ShellGovernanceJitRoute
+  ShellGovernanceNotificationsRoute: typeof ShellGovernanceNotificationsRoute
+  ShellGovernanceSsoRoute: typeof ShellGovernanceSsoRoute
+  ShellGovernanceIndexRoute: typeof ShellGovernanceIndexRoute
+  ShellGovernanceEnrollSetupRoute: typeof ShellGovernanceEnrollSetupRoute
+  ShellGovernanceEnrollTokensRoute: typeof ShellGovernanceEnrollTokensRoute
+  ShellGovernanceIdentityAccountsRoute: typeof ShellGovernanceIdentityAccountsRouteWithChildren
+  ShellGovernanceIdentityCredentialsRoute: typeof ShellGovernanceIdentityCredentialsRouteWithChildren
+  ShellGovernanceIdentityRolesRoute: typeof ShellGovernanceIdentityRolesRouteWithChildren
+  ShellGovernanceIdentityTokensRoute: typeof ShellGovernanceIdentityTokensRoute
+  ShellGovernanceSettingsCategoryRoute: typeof ShellGovernanceSettingsCategoryRoute
+  ShellHostsHostIdServicesRoute: typeof ShellHostsHostIdServicesRouteWithChildren
+  ShellHostsHostIdSitesRoute: typeof ShellHostsHostIdSitesRouteWithChildren
+  ShellGovernanceEnrollIndexRoute: typeof ShellGovernanceEnrollIndexRoute
+  ShellGovernanceIdentityIndexRoute: typeof ShellGovernanceIdentityIndexRoute
+  ShellGovernanceSettingsIndexRoute: typeof ShellGovernanceSettingsIndexRoute
+  ShellHostsHostIdIndexRoute: typeof ShellHostsHostIdIndexRoute
+  ShellHostsHostIdRuntimesKindRoute: typeof ShellHostsHostIdRuntimesKindRoute
+  ShellHostsHostIdServicesDiscoveryRoute: typeof ShellHostsHostIdServicesDiscoveryRoute
+  ShellHostsHostIdSitesCertificatesRoute: typeof ShellHostsHostIdSitesCertificatesRouteWithChildren
+  ShellHostsHostIdRuntimesIndexRoute: typeof ShellHostsHostIdRuntimesIndexRoute
+  ShellHostsHostIdSystemIndexRoute: typeof ShellHostsHostIdSystemIndexRoute
+  ShellHostsHostIdSystemRestoreIdRoute: typeof ShellHostsHostIdSystemRestoreIdRoute
+  ShellHostsHostIdSystemSyncIdRoute: typeof ShellHostsHostIdSystemSyncIdRoute
+  ShellHostsHostIdSystemRestoreIndexRoute: typeof ShellHostsHostIdSystemRestoreIndexRoute
+  ShellHostsHostIdSystemSyncIndexRoute: typeof ShellHostsHostIdSystemSyncIndexRoute
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
-  ShellAuditRoute: ShellAuditRouteWithChildren,
-  ShellCertificatesRoute: ShellCertificatesRouteWithChildren,
-  ShellDiscoveryRoute: ShellDiscoveryRoute,
-  ShellJitRoute: ShellJitRoute,
+  ShellDashboardRoute: ShellDashboardRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,
   ShellOverviewRoute: ShellOverviewRoute,
-  ShellServicesRoute: ShellServicesRouteWithChildren,
-  ShellSitesRoute: ShellSitesRouteWithChildren,
-  ShellSsoRoute: ShellSsoRoute,
-  ShellSystemRoute: ShellSystemRoute,
-  ShellIdentityAccountsRoute: ShellIdentityAccountsRouteWithChildren,
-  ShellIdentityCredentialsRoute: ShellIdentityCredentialsRouteWithChildren,
-  ShellIdentityRolesRoute: ShellIdentityRolesRouteWithChildren,
-  ShellIdentityTokensRoute: ShellIdentityTokensRoute,
-  ShellNodesIdRoute: ShellNodesIdRoute,
-  ShellNodesEnrollRoute: ShellNodesEnrollRoute,
-  ShellNodesTokensRoute: ShellNodesTokensRoute,
-  ShellRuntimesKindRoute: ShellRuntimesKindRoute,
-  ShellSettingsCategoryRoute: ShellSettingsCategoryRoute,
-  ShellIdentityIndexRoute: ShellIdentityIndexRoute,
-  ShellNodesIndexRoute: ShellNodesIndexRoute,
-  ShellRuntimesIndexRoute: ShellRuntimesIndexRoute,
-  ShellSettingsIndexRoute: ShellSettingsIndexRoute,
-  ShellNodesRestoreIdRoute: ShellNodesRestoreIdRoute,
-  ShellNodesSyncIdRoute: ShellNodesSyncIdRoute,
-  ShellNodesRestoreIndexRoute: ShellNodesRestoreIndexRoute,
-  ShellNodesSyncIndexRoute: ShellNodesSyncIndexRoute,
+  ShellGovernanceAuditRoute: ShellGovernanceAuditRouteWithChildren,
+  ShellGovernanceJitRoute: ShellGovernanceJitRoute,
+  ShellGovernanceNotificationsRoute: ShellGovernanceNotificationsRoute,
+  ShellGovernanceSsoRoute: ShellGovernanceSsoRoute,
+  ShellGovernanceIndexRoute: ShellGovernanceIndexRoute,
+  ShellGovernanceEnrollSetupRoute: ShellGovernanceEnrollSetupRoute,
+  ShellGovernanceEnrollTokensRoute: ShellGovernanceEnrollTokensRoute,
+  ShellGovernanceIdentityAccountsRoute:
+    ShellGovernanceIdentityAccountsRouteWithChildren,
+  ShellGovernanceIdentityCredentialsRoute:
+    ShellGovernanceIdentityCredentialsRouteWithChildren,
+  ShellGovernanceIdentityRolesRoute:
+    ShellGovernanceIdentityRolesRouteWithChildren,
+  ShellGovernanceIdentityTokensRoute: ShellGovernanceIdentityTokensRoute,
+  ShellGovernanceSettingsCategoryRoute: ShellGovernanceSettingsCategoryRoute,
+  ShellHostsHostIdServicesRoute: ShellHostsHostIdServicesRouteWithChildren,
+  ShellHostsHostIdSitesRoute: ShellHostsHostIdSitesRouteWithChildren,
+  ShellGovernanceEnrollIndexRoute: ShellGovernanceEnrollIndexRoute,
+  ShellGovernanceIdentityIndexRoute: ShellGovernanceIdentityIndexRoute,
+  ShellGovernanceSettingsIndexRoute: ShellGovernanceSettingsIndexRoute,
+  ShellHostsHostIdIndexRoute: ShellHostsHostIdIndexRoute,
+  ShellHostsHostIdRuntimesKindRoute: ShellHostsHostIdRuntimesKindRoute,
+  ShellHostsHostIdServicesDiscoveryRoute:
+    ShellHostsHostIdServicesDiscoveryRoute,
+  ShellHostsHostIdSitesCertificatesRoute:
+    ShellHostsHostIdSitesCertificatesRouteWithChildren,
+  ShellHostsHostIdRuntimesIndexRoute: ShellHostsHostIdRuntimesIndexRoute,
+  ShellHostsHostIdSystemIndexRoute: ShellHostsHostIdSystemIndexRoute,
+  ShellHostsHostIdSystemRestoreIdRoute: ShellHostsHostIdSystemRestoreIdRoute,
+  ShellHostsHostIdSystemSyncIdRoute: ShellHostsHostIdSystemSyncIdRoute,
+  ShellHostsHostIdSystemRestoreIndexRoute:
+    ShellHostsHostIdSystemRestoreIndexRoute,
+  ShellHostsHostIdSystemSyncIndexRoute: ShellHostsHostIdSystemSyncIndexRoute,
 }
 
 const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)

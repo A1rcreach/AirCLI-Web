@@ -3,7 +3,8 @@ import type { ModuleManifest } from "../module-manifest";
 
 export const identityModule: ModuleManifest = {
   id: "identity",
-  path: "/identity",
+  scope: "governance",
+  path: "/governance/identity",
   titleKey: "module.identity",
   descriptionKey: "module.identity.desc",
   icon: Users,

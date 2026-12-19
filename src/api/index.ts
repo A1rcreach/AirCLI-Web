@@ -1,5 +1,6 @@
 export { createAppQueryClient } from "./query-client";
-export { queryKeys } from "./keys";
+export { useActionMutation, normalizeActionError, type ActionError, type ActionMutationOptions, type ActionMutationResult, type InvalidationTarget, type ActionSuccessMessage } from "./action-mutation";
+export { queryKeys, queryMatchers, matchKey, matchAny, matchHostDomain, type QueryMatcher, type NodeId } from "./keys";
 export { AppClientProvider } from "./client";
 export { createAppClient, useAppClient, useHostCall, type AppClient } from "./client-context";
 export {

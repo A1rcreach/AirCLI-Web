@@ -5,17 +5,18 @@ import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../layout/viewport";
 import { Badge } from "../../components/base/Badge";
-import { Skeleton } from "../../components/base/Skeleton";
+import { OrbitalLoader } from "../../brand";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { AppLink, useCurrentRoute } from "../../routing";
+import { AppLink, useCurrentHostId, useCurrentRoute } from "../../routing";
 import { AutoBadge, PhaseOrb, PhaseText, RuntimeChip } from "./labels";
+import { SharedPiece, SharedSurface } from "../../primitive/shared-element";
+import { sharedId } from "../../primitive/shared-id";
 import { useOriginLabel } from "./use-labels";
 import { LIST_POLL_MS, isAutoObserved, placementText, takeOverSearch, bootEnabled, frontPanels, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";
-import { ExtActions } from "./ExtActions";
 import { ImageFact } from "./ImageCheck";
 import { useAdminVisible } from "../../access";
 import { ServiceActions } from "./ServiceActions";
@@ -32,7 +33,7 @@ export function ServiceDetail({ name, search, children }: { name: string; search
   const { t } = useI18n();
   const { services: source } = useSources();
   const list = useContext(ListDetailContext);
-  const detail = useHostQuery(["services", "detail", name], (signal) => source.show(name, signal), { refetchInterval: LIST_POLL_MS });
+  const detail = useHostQuery((n) => queryKeys.host.services.detail(n, name), (signal) => source.show(name, signal), { refetchInterval: LIST_POLL_MS });
   const data = detail.data;
   const info = data?.info;
   const statsSupport = info ? readSupport(info, "stats", t("services.noCaps")) : { ok: false, reason: "" };
@@ -43,10 +44,24 @@ export function ServiceDetail({ name, search, children }: { name: string; search
   };
   if (detail.isPending) {
     return (
-      <div className="flex flex-col gap-3 p-6" role="status" aria-label={t("common.loading")}>
-        <Skeleton className="h-8 w-60" />
-        <Skeleton className="h-5 w-96" />
-        <Skeleton className="mt-6 h-64 w-full" />
+      <div className="flex min-h-0 flex-1 flex-col">
+        {/* 详情尚未返回时先用路由参数里的名字接住列表卡的共享身份，卡片 → 页头的变形不必等数据 */}
+        <header className="relative isolate shrink-0 overflow-hidden border-b border-line-subtle px-4 pb-3.5 pt-3 narrow:px-6 narrow:pb-4 narrow:pt-5">
+          <SharedSurface
+            aria-hidden
+            id={sharedId("service", name, "surface")}
+            data-shared-dest="" className="pointer-events-none absolute inset-0 -z-10 rounded-none bg-(--card-bg)"
+          />
+          <BackLink search={search} />
+          <h2 className="type-headline flex items-center gap-3 font-mono text-fg">
+            <SharedPiece id={sharedId("service", name, "title")} className="min-w-0">
+              <span className="truncate">{name}</span>
+            </SharedPiece>
+          </h2>
+        </header>
+        <div className="flex min-h-72 flex-1 items-center justify-center p-8">
+          <OrbitalLoader size={52} label={t("common.loading")} />
+        </div>
       </div>
     );
   }
@@ -61,7 +76,7 @@ export function ServiceDetail({ name, search, children }: { name: string; search
   return (
     <ServiceDetailContext.Provider value={{ detail: data, reload, stats: { ...stats, support: statsSupport } }}>
       <section aria-label={t("services.detail", { name })} className="flex min-h-0 flex-1 flex-col">
-        <DetailHeader service={data.info} search={search} onDone={reload} />
+        <DetailHeader service={data.info} search={search} />
         <DetailTabs service={data.info} search={search} />
         {children}
       </section>
@@ -71,15 +86,16 @@ export function ServiceDetail({ name, search, children }: { name: string; search
 
 function BackLink({ search, tight }: { search: ServiceSearch; tight?: boolean }) {
   const { t } = useI18n();
+  const hostId = useCurrentHostId();
   return (
-    <AppLink to="/services" search={{ ...search }} className={clsx("inline-flex items-center gap-1.5 rounded-sm text-xs text-fg-tertiary transition-colors hover:text-fg", tight ? "mb-1.5" : "mb-3")}>
+    <AppLink to="/hosts/$hostId/services" params={{ hostId }} search={{ ...search }} className={clsx("inline-flex items-center gap-1.5 rounded-sm text-xs text-fg-tertiary transition-colors hover:text-fg", tight ? "mb-1.5" : "mb-3")}>
       <ArrowLeft aria-hidden className="size-3.5" />
       {t("services.back")}
     </AppLink>
   );
 }
 
-function DetailHeader({ service: s, search, onDone }: { service: Service; search: ServiceSearch; onDone: () => void }) {
+function DetailHeader({ service: s, search }: { service: Service; search: ServiceSearch }) {
   const { t, format } = useI18n();
   const origin = useOriginLabel();
   const color = phaseColor(s.phase);
@@ -116,8 +132,14 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
     [t("services.fact.boot"), boot === null ? s.systemd?.unitFileState || "—" : boot ? t("services.boot.on") : t("services.boot.off")],
       ];
   return (
-    <header className={clsx("relative shrink-0 overflow-hidden border-b border-line-subtle px-4 narrow:px-6", condensed ? "pb-3 pt-2.5" : "pb-3.5 pt-3 narrow:pb-4 narrow:pt-5")}>
-      <div aria-hidden className="pointer-events-none absolute inset-0 transition-[background] duration-slow" style={{ background: `radial-gradient(60% 140% at 0% 0%, color-mix(in srgb, ${color} 16%, transparent), transparent 70%), radial-gradient(40% 120% at 100% 0%, var(--material-glow-secondary), transparent 70%)` }} />
+    <header className={clsx("relative isolate shrink-0 overflow-hidden border-b border-line-subtle px-4 narrow:px-6", condensed ? "pb-3 pt-2.5" : "pb-3.5 pt-3 narrow:pb-4 narrow:pt-5")}>
+      {/* 共享容器：列表卡表面变形到这里，落位后透明，只留下页头自身的氛围光 */}
+      <SharedSurface
+        aria-hidden
+        id={sharedId("service", s.name, "surface")}
+        data-shared-dest="" className="pointer-events-none absolute inset-0 -z-10 rounded-none bg-(--card-bg)"
+      />
+      <div aria-hidden data-head-glow="" className="pointer-events-none absolute inset-0 transition-[background] duration-slow" style={{ background: `radial-gradient(60% 140% at 0% 0%, color-mix(in srgb, ${color} 16%, transparent), transparent 70%), radial-gradient(40% 120% at 100% 0%, var(--material-glow-secondary), transparent 70%)` }} />
       <div className="relative">
         {short ? null : <BackLink search={search} tight={condensed} />}
         <div className={clsx("flex flex-wrap items-start justify-between gap-x-6", condensed ? "gap-y-2.5" : "gap-y-3 narrow:gap-y-4")}>
@@ -138,8 +160,12 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
               </div>
             )}
             <h2 className={clsx("flex items-center gap-3 font-mono text-fg", condensed ? "type-title" : "type-headline")}>
-              <PhaseOrb phase={s.phase} size={condensed ? "md" : "lg"} />
-              <span className="truncate">{s.name}</span>
+              <SharedPiece id={sharedId("service", s.name, "orb")} className="shrink-0">
+                <PhaseOrb phase={s.phase} size={condensed ? "md" : "lg"} />
+              </SharedPiece>
+              <SharedPiece id={sharedId("service", s.name, "title")} className="min-w-0">
+                <span className="truncate">{s.name}</span>
+              </SharedPiece>
               {condensed ? <PhaseText phase={s.phase} className="ml-auto shrink-0 font-sans text-xs font-medium" /> : null}
             </h2>
             {condensed ? null : (
@@ -169,18 +195,9 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
             {s.reason && s.capabilities ? <p className="mt-1 text-xs text-state-warning">{s.reason}</p> : null}
             {isAutoObserved(s) && !condensed ? <TakeOver service={s} /> : null}
           </div>
-          {narrow || short ? (
-            /* 窄屏与矮视口：生命周期与容器操作并成一条可横向滑动的按钮带，不再折成参差的多行 */
-            <div className="-mx-4 w-[calc(100%+2rem)] scroll-strip items-center gap-3 px-4 narrow:-mx-6 narrow:w-[calc(100%+3rem)] narrow:px-6">
-              <ServiceActions service={s} onDone={onDone} strip />
-              <ExtActions service={s} onDone={onDone} strip />
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2 sm:items-end">
-              <ServiceActions service={s} onDone={onDone} />
-              <ExtActions service={s} onDone={onDone} />
-            </div>
-          )}
+          <div className="flex shrink-0 items-center sm:justify-end">
+            <ServiceActions service={s} />
+          </div>
         </div>
         {!s.capabilities ? (
           <div role="status" className="mt-4 flex items-start gap-2 rounded-md border border-state-warning/40 bg-state-warning-soft px-3 py-2 text-sm text-state-warning">
@@ -210,12 +227,13 @@ function DetailHeader({ service: s, search, onDone }: { service: Service; search
 /** 自动发现登记的服务：只观察、会被回收；有收养权限时给接管入口（用它的名字重新收养，转为收养并固定） */
 function TakeOver({ service: s }: { service: Service }) {
   const { t } = useI18n();
+  const hostId = useCurrentHostId();
   const can = useAdminVisible("service.adopt", s.name);
   return (
     <p className="mt-2 flex max-w-prose flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-tertiary">
       <span>{t("services.auto.hint")}</span>
       {can ? (
-        <AppLink to="/services/adopt" search={takeOverSearch(s)} className="font-medium text-accent-fg hover:underline">
+        <AppLink to="/hosts/$hostId/services/adopt" params={{ hostId }} search={takeOverSearch(s)} className="font-medium text-accent-fg hover:underline">
           {t("services.auto.takeOver")}
         </AppLink>
       ) : null}
@@ -226,32 +244,35 @@ function TakeOver({ service: s }: { service: Service }) {
 function DetailTabs({ service: s, search }: { service: Service; search: ServiceSearch }) {
   const { t } = useI18n();
   const { pathname } = useCurrentRoute();
-  const base = "/services/" + encodeURIComponent(s.name);
-  const params = { name: s.name };
+  const hostId = useCurrentHostId();
+  const base = `/hosts/${encodeURIComponent(hostId)}/services/${encodeURIComponent(s.name)}`;
+  const params = { hostId, name: s.name };
   // 容器终端是管理员专属的高危入口：策略不允许时标签整个不出现
   const panels = servicePanels(s);
   const terminal = panels.find((p) => p.kind === "terminal");
   const terminalVisible = useAdminVisible(terminal?.readOp ?? "service.show", s.name);
   const tabs = [
-    { key: "overview", label: t("services.tab.overview"), to: "/services/$name" as const, params, search: { ...search }, current: pathname === base || pathname === base + "/" },
-    { key: "logs", label: t("services.tab.logs"), to: "/services/$name/logs" as const, params, search: { ...search }, current: pathname === base + "/logs" },
-    { key: "metrics", label: t("services.tab.metrics"), to: "/services/$name/metrics" as const, params, search: { ...search }, current: pathname === base + "/metrics" },
-    { key: "monitoring", label: t("services.tab.monitoring"), to: "/services/$name/monitoring" as const, params, search: { ...search }, current: pathname === base + "/monitoring" },
+    { key: "overview", label: t("services.tab.overview"), to: "/hosts/$hostId/services/$name" as const, params, search: { ...search }, current: pathname === base || pathname === base + "/" },
+    { key: "logs", label: t("services.tab.logs"), to: "/hosts/$hostId/services/$name/logs" as const, params, search: { ...search }, current: pathname === base + "/logs" },
+    { key: "metrics", label: t("services.tab.metrics"), to: "/hosts/$hostId/services/$name/metrics" as const, params, search: { ...search }, current: pathname === base + "/metrics" },
+    { key: "monitoring", label: t("services.tab.monitoring"), to: "/hosts/$hostId/services/$name/monitoring" as const, params, search: { ...search }, current: pathname === base + "/monitoring" },
     ...[
       ...frontPanels(s).map((id) => ({ id, label: t(("services.tab." + id) as MessageKey) })),
       ...panels.filter((p) => p.kind !== "terminal" || terminalVisible).map((p) => ({ id: p.id, label: t(p.title as MessageKey) })),
     ].map(({ id, label }) => ({
       key: id,
       label,
-      to: "/services/$name/x/$panel" as const,
-      params: { name: s.name, panel: id },
+      to: "/hosts/$hostId/services/$name/x/$panel" as const,
+      params: { hostId, name: s.name, panel: id },
       search: { ...search },
       current: pathname === base + "/x/" + id,
     })),
   ];
   return (
-    <div className="shrink-0 border-b border-line-subtle px-4 py-2 narrow:px-6">
-      <TabLinks label={t("services.tabs")} tabs={tabs} />
+    <div className="relative z-1 -mt-3 shrink-0 px-4 pb-2 narrow:px-6">
+      <div className="material-glass inline-flex max-w-full overflow-x-auto rounded-lg px-2 py-1 shadow-raised no-scrollbar">
+        <TabLinks label={t("services.tabs")} tabs={tabs} />
+      </div>
     </div>
   );
 }

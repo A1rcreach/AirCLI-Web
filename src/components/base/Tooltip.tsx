@@ -16,6 +16,7 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal>
         <T.Content
+          data-surface="overlay"
           side={side}
           sideOffset={6}
           collisionPadding={8}

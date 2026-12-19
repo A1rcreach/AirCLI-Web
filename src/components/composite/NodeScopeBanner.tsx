@@ -19,11 +19,11 @@ export function NodeScopeBanner() {
       <div className="flex items-center gap-2">
         <Globe aria-hidden className="size-3.5 shrink-0 text-accent-fg" />
         <span>
-          {t("shell.node.remoteBanner", { node: label || nodeId || "" })}
+          {t("shell.host.remoteBanner", { host: label || nodeId || "" })}
         </span>
       </div>
       <Button size="sm" variant="ghost" icon={<Undo2 aria-hidden className="size-3.5" />} onClick={resetNode}>
-        {t("shell.node.backToLocal")}
+        {t("shell.host.backToLocal")}
       </Button>
     </div>
   );

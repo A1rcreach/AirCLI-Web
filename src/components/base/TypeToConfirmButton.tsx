@@ -12,17 +12,18 @@ interface TypeToConfirmButtonProps {
   size?: ButtonSize;
   icon?: ReactNode;
   unavailableReason?: string;
+  className?: string;
 }
 
 /** 高危操作的另一种确认方式（ui.confirm_method = type）：输入操作对象的名字后才能确认。与按住确认等价，不依赖长按。 */
-export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", icon, unavailableReason }: TypeToConfirmButtonProps) {
+export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", icon, unavailableReason, className }: TypeToConfirmButtonProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const inputId = useId();
   if (unavailableReason) {
     return (
-      <Button variant="danger" size={size} icon={icon} unavailableReason={unavailableReason}>
+      <Button variant="danger" size={size} icon={icon} unavailableReason={unavailableReason} className={className}>
         {children}
       </Button>
     );
@@ -37,7 +38,7 @@ export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", 
       }}
     >
       <Popover.Trigger asChild>
-        <Button variant="danger" size={size} icon={icon}>
+        <Button variant="danger" size={size} icon={icon} className={className}>
           {children}
         </Button>
       </Popover.Trigger>

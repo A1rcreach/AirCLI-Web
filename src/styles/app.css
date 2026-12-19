@@ -1,4 +1,10 @@
-/* 样式入口：顺序固定。Tailwind → 设计变量 → Tailwind 主题映射 → 全局基础样式 → 材质工具类 */
+/* 样式入口：显式声明 @layer 优先级顺序，彻底避免未分层硬覆盖与 !important 滥用。
+ * 顺序：theme → base → tokens → components → utilities → materials → theme-override
+ * materials 位于 utilities 之后，使语义表面管线（data-surface-mode × data-surface）无需 !important 即可覆盖壳层默认工具类；
+ * theme-override 为阶段 2/3 预留的最高层受控主题皮肤覆盖边界。
+ */
+@layer theme, base, tokens, components, utilities, materials, theme-override;
+
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./theme.css";
@@ -6,9 +12,8 @@
 @import "./materials.css";
 @import "./motion.css";
 
-/* 主题切换走 data-theme 属性，而不是系统偏好；dark: 变体跟随它 */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="glass"], [data-theme="glass"] *));
+/* 主题切换走主题引擎写入的 data-color-scheme（同时兼容孤立预览色卡上的 data-theme）；glass 为亮色玻璃，归入亮色语义 */
+@custom-variant dark (&:where([data-color-scheme="dark"], [data-color-scheme="dark"] *, [data-theme="dark"], [data-theme="dark"] *, [data-theme="violet"], [data-theme="violet"] *, [data-theme="slate"], [data-theme="slate"] *));
 
 /* 矮视口（手机横屏等，高度不足 560px）：页头与外壳收紧，让首屏留给内容 */
 @custom-variant short (@media (max-height: 560px));
-

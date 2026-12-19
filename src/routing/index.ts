@@ -5,6 +5,21 @@
 export type { RoutePath, RouteParams, RouteSearch } from "./paths";
 export { AppLink } from "./AppLink";
 export { useNavigation, useCurrentRoute, useIsActive, isPathActive, type NavigateTarget } from "./navigation";
+export {
+  LOCAL_HOST_ID,
+  parseAppScope,
+  buildHostPath,
+  switchHostPath,
+  useAppScope,
+  useCurrentHostId,
+  type AppScope,
+  type AppScopeKind,
+  type GlobalScope,
+  type HostScope,
+  type HostSection,
+  type GovernanceScope,
+  type GovernanceSection,
+} from "./scope";
 export { buildHref } from "./deep-link";
 export { hardNavigate } from "./hard-navigate";
 export { scrollRestorationProps } from "./scroll";

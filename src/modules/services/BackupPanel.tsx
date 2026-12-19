@@ -2,19 +2,19 @@ import { useState } from "react";
 import { Archive, ArchiveRestore, HardDriveDownload, Info, RefreshCw } from "lucide-react";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useI18n } from "../../i18n/i18n-context";
-import { AdminOnly, describeCause, useAvailability } from "../../access";
+import { AdminOnly } from "../../access/ui";
+import { describeCause, useAvailability } from "../../access";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Checkbox } from "../../components/base/Checkbox";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Skeleton } from "../../components/base/Skeleton";
-import { useToast } from "../../components/base/toast-context";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import type { BackupArchive } from "../../contract/contract";
@@ -36,7 +36,7 @@ export function BackupPanel() {
   const { services: source } = useSources();
   const list = s.capabilities?.ext["backup.list"] ?? { ok: false, reason: t("services.noCaps") };
   const read = useAvailability("service.ext.docker.backup.list", s.name);
-  const archives = useHostQuery(["services", "detail", s.name, "backups"], (signal) => source.backups(s.name, signal), {
+  const archives = useHostQuery((n) => queryKeys.host.services.backups(n, s.name), (signal) => source.backups(s.name, signal), {
     enabled: list.ok && read.state === "available",
   });
   return (
@@ -54,7 +54,7 @@ export function BackupPanel() {
             <Button variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={archives.reload}>
               {t("common.refresh")}
             </Button>
-            <BackupNow service={s} onDone={archives.reload} />
+            <BackupNow service={s} />
           </div>
         </header>
         {!list.ok ? (
@@ -74,28 +74,27 @@ export function BackupPanel() {
 /** 容器现在的 bind / volume 挂载点（备份只取这两种） */
 const mountPoints = (s: Service) => (s.docker?.mounts ?? []).filter((m) => m.type === "bind" || m.type === "volume");
 
-function BackupNow({ service: s, onDone }: { service: Service; onDone: () => void }) {
+function BackupNow({ service: s }: { service: Service }) {
   const i18n = useI18n();
   const { t } = i18n;
   const { services: source } = useSources();
-  const toast = useToast();
   const a = useAvailability("service.backup", s.name);
   const mounts = mountPoints(s);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<unknown>(null);
   const all = picked.size === mounts.length;
+  const backup = useActionMutation({
+    mutationFn: () => source.backup(s.name, all ? [] : [...picked]),
+    success: (archive) => ({ title: t("services.backup.done", { name: s.name }), description: archive || undefined }),
+    errorToast: false,
+    invalidate: [queryMatchers.hostServiceDetail(s.name)],
+    onSuccess: () => setOpen(false),
+    onError: (err) => setError(err.cause),
+  });
   const run = async () => {
     setError(null);
-    try {
-      const archive = await source.backup(s.name, all ? [] : [...picked]);
-      toast({ title: t("services.backup.done", { name: s.name }), description: archive || undefined, tone: "success" });
-    } catch (err) {
-      setError(err);
-      return;
-    }
-    setOpen(false);
-    onDone();
+    await backup.run();
   };
   const reason = a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : !s.docker ? t("services.noCaps") : undefined;
   return (
@@ -189,23 +188,23 @@ function ArchiveList({ service: s, archives }: { service: Service; archives: rea
 function Restore({ service: s, archive: a }: { service: Service; archive: BackupArchive }) {
   const { t } = useI18n();
   const { services: source } = useSources();
-  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(a.mounts));
   const [error, setError] = useState<unknown>(null);
   const running = s.docker?.status === "running";
   const blocked = s.origin === "registered" ? t("services.backup.registered") : s.docker && a.image !== s.docker.image ? t("services.backup.imageDiffers", { image: a.image }) : undefined;
   const all = picked.size === a.mounts.length;
+  const restore = useActionMutation({
+    mutationFn: () => source.restore(s.name, a.archive, all ? [] : [...picked]),
+    success: () => t("services.backup.restored", { name: s.name, archive: a.archive }),
+    errorToast: false,
+    invalidate: [queryMatchers.hostServiceDetail(s.name)],
+    onSuccess: () => setOpen(false),
+    onError: (err) => setError(err.cause),
+  });
   const run = async () => {
     setError(null);
-    try {
-      await source.restore(s.name, a.archive, all ? [] : [...picked]);
-    } catch (err) {
-      setError(err);
-      return;
-    }
-    toast({ title: t("services.backup.restored", { name: s.name, archive: a.archive }), tone: "success" });
-    setOpen(false);
+    await restore.run();
   };
   return (
     <>

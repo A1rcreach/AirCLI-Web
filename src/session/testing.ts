@@ -8,6 +8,7 @@ export function signInSession(p: Partial<SignInSession>): SignInSession {
 
 /** 会话替身：login 的行为由测试给出；signOut() 模拟一次 401；登录会话是内存数据，结束会话改动它并记下调用。 */
 export function createTestSessionSource(login: (p: LoginParams) => Promise<LoginResult> = async (p) => ({ account: p.account, expiresAt: 0 }), sessions: SignInSession[] = []) {
+  let signedOut = false;
   const listeners = new Set<() => void>();
   const calls: LoginParams[] = [];
   const data = { sessions: [...sessions] };
@@ -16,9 +17,11 @@ export function createTestSessionSource(login: (p: LoginParams) => Promise<Login
     calls,
     sessionCalls,
     data,
-    login: (p) => {
+    async login(p) {
       calls.push(p);
-      return login(p);
+      const result = await login(p);
+      signedOut = false;
+      return result;
     },
     logout: async () => undefined,
     sessions: async (account) => {
@@ -36,9 +39,14 @@ export function createTestSessionSource(login: (p: LoginParams) => Promise<Login
     },
     onSignedOut(l) {
       listeners.add(l);
+      if (signedOut) l();
       return () => listeners.delete(l);
     },
-    signOut: () => listeners.forEach((l) => l()),
+    signOut() {
+      if (signedOut) return;
+      signedOut = true;
+      listeners.forEach((l) => l());
+    },
   };
   return source;
 }

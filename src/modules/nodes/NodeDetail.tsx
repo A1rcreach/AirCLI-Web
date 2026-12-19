@@ -1,12 +1,11 @@
-import { useState } from "react";
-import { ArrowLeft, FilePenLine, Globe, Pencil, RefreshCw } from "lucide-react";
+import { useRef, useState } from "react";
+import { FilePenLine, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { useDomainQuery, useNodeTelemetry } from "../../api";
+import { useDomainQuery, useNodeTelemetry, queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNodeScope } from "../../node-scope";
-import { TelemetryChartGroup } from "../../components/charts";
-import { JitNodePanel } from "../jit/JitNodePanel";
-import { AnimatedNumber } from "../../motion";
+import { JitNodePanel } from "../jit/public";
+import { OrbitalLoader } from "../../brand";
+import { useStaggerEntrance } from "../../motion";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";
@@ -14,33 +13,45 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useRunAction } from "../../components/composite/run-action";
+import { OsBadge, RegionBadge } from "../../components/visual";
+import { resolveHostMeta } from "../../primitive/host-meta";
 import { useNow } from "../../primitive/time";
-import { AppLink, useNavigation } from "../../routing";
+import { useNavigation } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { InventoryList } from "./InventoryList";
 import { NodeStatusBadge } from "./labels";
 import { asNodeStatus, staleHint } from "./model";
 import { NodeEditDialog } from "./NodeEditDialog";
 import { DesiredDialog } from "./DesiredDialog";
+import { NodeCockpitHero } from "./NodeCockpitHero";
+import { NodeTelemetryBento } from "./NodeTelemetryBento";
+import { pct } from "./node-telemetry-format";
 
-/**
- * /nodes/$id：主视图只做态势——身份与属性、库存快照（左栏主区），当前签名期望摘要与危险操作（右栏）。
- * 改名与标签、编辑并提交期望是低频写操作，从各自卡片的按钮打开对话框。
- */
 export function NodeDetail({ id }: { id: string }) {
-  const { t, format } = useI18n();
+  const { t, format, locale } = useI18n();
+  const mapLocale = locale === "en" ? "en" : "zh";
   const source = useSources().nodes;
   const now = useNow();
-  const run = useRunAction();
+  const leaveNode = useActionMutation({
+    mutationFn: () => source.leave(id),
+    success: () => t("nodes.danger.left"),
+    invalidate: [queryKeys.hub.nodes.all],
+    onSuccess: () => void navigate({ to: "/overview" }),
+  });
+  const revokeNode = useActionMutation({
+    mutationFn: () => source.revoke(id),
+    success: () => t("nodes.danger.revoked"),
+    invalidate: [queryKeys.hub.nodes.all],
+  });
   const { navigate } = useNavigation();
-  const detail = useDomainQuery(["nodes", "detail", id], (signal) => source.show(id, signal));
-  const desired = useDomainQuery(["nodes", "desired", id], (signal) => source.getDesired(id, signal));
+  const detail = useDomainQuery(queryKeys.hub.nodes.detail(id), (signal) => source.show(id, signal));
+  const desired = useDomainQuery(queryKeys.hub.nodes.desired(id), (signal) => source.getDesired(id, signal));
   const [editing, setEditing] = useState(false);
   const [desiredOpen, setDesiredOpen] = useState(false);
   const [windowMinutes, setWindowMinutes] = useState(15);
-  const { nodeId: activeScopeId, setNode } = useNodeScope();
   const telemetry = useNodeTelemetry(id, windowMinutes);
+  const cockpitRef = useRef<HTMLDivElement>(null);
+  useStaggerEntrance(cockpitRef, { selector: "[data-cockpit-stage]", y: 14, stagger: 0.08 }, [id, detail.status]);
 
   const reload = () => {
     detail.reload();
@@ -48,109 +59,110 @@ export function NodeDetail({ id }: { id: string }) {
   };
 
   return (
-    <ResourceView resource={detail} skeleton={
-      <PageScaffold title={t("nodes.detail.title")} description={t("nodes.detail.desc")} eyebrow={t("module.nodes")} regionLabel={t("nodes.detail.title")}>
-        <div className="h-40 animate-pulse rounded-(--card-radius) bg-hover" />
-      </PageScaffold>
-    }>
+    <ResourceView
+      resource={detail}
+      skeleton={
+        <PageScaffold
+          title={t("nodes.detail.title")}
+          description={t("nodes.detail.desc")}
+          eyebrow={t("nav.host.overview")}
+          regionLabel={t("nodes.detail.title")}
+        >
+          <div className="flex min-h-56 items-center justify-center rounded-xl border border-line-subtle bg-surface/40">
+            <OrbitalLoader size={48} label={t("common.loading")} />
+          </div>
+        </PageScaffold>
+      }
+    >
       {(d) => {
         const n = d.node;
-        const offline = asNodeStatus(n.status) === "offline";
+        const status = asNodeStatus(n.status);
+        const online = status === "online";
+        const offline = status === "offline";
         const title = n.name || n.id;
+
+        const latest = online ? telemetry.latest : undefined;
+        const cpuPct = latest ? Math.max(0, Math.min(100, latest.cpu_percent)) : undefined;
+        const memPct = latest ? pct(latest.mem_used_bytes, latest.mem_total_bytes) : undefined;
+        const diskPct = latest ? pct(latest.disk_used_bytes, latest.disk_total_bytes) : undefined;
+        const totalTraffic = latest
+          ? latest.net_rx_total_bytes + latest.net_tx_total_bytes
+          : undefined;
+
+        const meta = resolveHostMeta({
+          id: n.id,
+          name: n.name,
+          labels: n.labels,
+          region: n.labels.region,
+          country: n.labels.country,
+          os: n.labels.os,
+          arch: n.labels.arch,
+          capabilities: n.capabilities,
+          role: n.labels.role,
+        });
+
+        const cpuModelText =
+          n.labels.cpu || n.labels.model || n.labels.arch || meta.os.arch || t("nodes.spec.unknown");
+
         return (
           <PageScaffold
             title={title}
             description={t("nodes.detail.desc")}
-            eyebrow={t("module.nodes")}
+            eyebrow={t("nav.host.overview")}
             regionLabel={title}
-            meta={<NodeStatusBadge status={n.status} />}
+            meta={
+              <div className="flex flex-wrap items-center gap-1.5">
+                <NodeStatusBadge status={n.status} />
+                {meta.region ? <RegionBadge region={meta.region} locale={mapLocale} /> : null}
+                <OsBadge os={meta.os} />
+              </div>
+            }
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                <AppLink to="/nodes" className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm text-fg-secondary hover:bg-hover hover:text-fg narrow:h-8">
-                  <ArrowLeft aria-hidden className="size-3.5" />
-                  {t("nodes.back")}
-                </AppLink>
-                {activeScopeId !== id ? (
-                  <Button
-                    variant="secondary"
-                    icon={<Globe aria-hidden className="size-3.5" />}
-                    onClick={() => {
-                      setNode(id, title);
-                      void navigate({ to: "/services" });
-                    }}
-                  >
-                    {t("nodes.detail.operateHere")}
-                  </Button>
-                ) : null}
-                <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
+                <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
                   {t("common.refresh")}
                 </Button>
               </div>
             }
           >
-            <div className="mb-6 flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-4 text-xs">
-                  {telemetry.latest ? (
-                    <>
-                      <span className="font-mono text-fg">
-                        CPU <AnimatedNumber value={telemetry.latest.cpu_percent} decimals={1} />%
-                      </span>
-                      <span className="font-mono text-fg-secondary">
-                        Load {telemetry.latest.load1.toFixed(2)} / {telemetry.latest.load5.toFixed(2)} / {telemetry.latest.load15.toFixed(2)}
-                      </span>
-                      <span className="font-mono text-fg-secondary">
-                        Mem {telemetry.latest.mem_total_bytes > 0 ? ((telemetry.latest.mem_used_bytes / telemetry.latest.mem_total_bytes) * 100).toFixed(1) : "0"}%
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-fg-tertiary">{t("nodes.telemetry.waiting")}</span>
-                  )}
-                </div>
-                <div className="inline-flex rounded-lg border border-line-subtle bg-inset p-0.5">
-                  {([15, 60, 360, 1440] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setWindowMinutes(m)}
-                      className={`rounded-md px-2.5 py-1 font-mono text-xs transition-colors ${
-                        windowMinutes === m ? "bg-(--card-bg) font-medium text-fg shadow-(--card-shadow)" : "text-fg-tertiary hover:text-fg"
-                      }`}
-                    >
-                      {m < 60 ? `${m}m` : `${m / 60}h`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {telemetry.series.length > 0 ? (
-                <TelemetryChartGroup
-                  samples={telemetry.series}
-                  labels={{
-                    cpu: t("nodes.telemetry.cpu"),
-                    memory: t("nodes.telemetry.memory"),
-                    disk: t("nodes.telemetry.disk"),
-                    network: t("nodes.telemetry.net"),
-                    rx: t("nodes.telemetry.rx"),
-                    tx: t("nodes.telemetry.tx"),
-                    threshold: "95%",
-                  }}
-                />
-              ) : null}
-            </div>
+            <div ref={cockpitRef}>
+            <NodeCockpitHero
+              node={n}
+              meta={meta}
+              online={online}
+              latest={latest}
+              cpuPct={cpuPct}
+              memPct={memPct}
+              diskPct={diskPct}
+              totalTraffic={totalTraffic}
+              now={now}
+            />
+
+            <NodeTelemetryBento
+              node={n}
+              meta={meta}
+              mapLocale={mapLocale}
+              online={online}
+              latest={latest}
+              series={telemetry.series}
+              totalTraffic={totalTraffic}
+              cpuModelText={cpuModelText}
+              now={now}
+              windowMinutes={windowMinutes}
+              onWindowMinutesChange={setWindowMinutes}
+              onEdit={() => setEditing(true)}
+            />
+
+            {/* 3. 身份凭据、库存快照、JIT 与期望/危险区 */}
             <div className="grid grid-cols-1 gap-6 inspector:grid-cols-[minmax(0,1fr)_340px]">
               <div className="stagger flex min-w-0 flex-col gap-6">
                 <Card as="section">
                   <CardHeader
                     title={
                       <span className="flex flex-wrap items-center gap-3">
-                        <span className="font-medium font-mono text-sm text-fg-secondary">{n.id}</span>
+                        <span className="font-mono text-sm font-medium text-fg-secondary">{n.id}</span>
                         {staleHint(n.status, n.inventoryStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
                       </span>
-                    }
-                    actions={
-                      <Button size="sm" icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => setEditing(true)}>
-                        {t("nodes.edit.title")}
-                      </Button>
                     }
                   />
                   <CardBody>
@@ -159,26 +171,43 @@ export function NodeDetail({ id }: { id: string }) {
                         [t("nodes.col.id"), n.id, { mono: true }],
                         [t("nodes.col.cert"), <FingerprintText key="fp" value={n.certFp} />],
                         [t("nodes.col.joined"), n.joinedAt ? format.dateTime(n.joinedAt) : "—"],
-                        [t("nodes.col.lastSeen"), n.lastSeen ? format.dateTime(n.lastSeen) + " · " + format.relative(n.lastSeen, now) : "—"],
-                        [t("nodes.col.generation"), String(n.appliedGeneration) + (n.pendingGeneration > n.appliedGeneration ? " → " + n.pendingGeneration : "")],
-                        [t("nodes.col.capabilities"), n.capabilities.length ? (
-                          <span key="caps" className="flex flex-wrap gap-1.5">
-                            {n.capabilities.map((c) => (
-                              <Badge key={c} tone="neutral">{c}</Badge>
-                            ))}
-                          </span>
-                        ) : (
-                          "—"
-                        )],
-                        [t("nodes.edit.labels"), Object.keys(n.labels).length ? (
-                          <span key="labels" className="flex flex-wrap gap-1.5">
-                            {Object.entries(n.labels).map(([k, v]) => (
-                              <Badge key={k} mono>{k}={v}</Badge>
-                            ))}
-                          </span>
-                        ) : (
-                          "—"
-                        )],
+                        [
+                          t("nodes.col.lastSeen"),
+                          n.lastSeen ? format.dateTime(n.lastSeen) + " · " + format.relative(n.lastSeen, now) : "—",
+                        ],
+                        [
+                          t("nodes.col.generation"),
+                          String(n.appliedGeneration) +
+                            (n.pendingGeneration > n.appliedGeneration ? " → " + n.pendingGeneration : ""),
+                        ],
+                        [
+                          t("nodes.col.capabilities"),
+                          n.capabilities.length ? (
+                            <span key="caps" className="flex flex-wrap gap-1.5">
+                              {n.capabilities.map((c) => (
+                                <Badge key={c} tone="neutral">
+                                  {c}
+                                </Badge>
+                              ))}
+                            </span>
+                          ) : (
+                            "—"
+                          ),
+                        ],
+                        [
+                          t("nodes.edit.labels"),
+                          Object.keys(n.labels).length ? (
+                            <span key="labels" className="flex flex-wrap gap-1.5">
+                              {Object.entries(n.labels).map(([k, v]) => (
+                                <Badge key={k} mono>
+                                  {k}={v}
+                                </Badge>
+                              ))}
+                            </span>
+                          ) : (
+                            "—"
+                          ),
+                        ],
                       ]}
                     />
                   </CardBody>
@@ -186,11 +215,19 @@ export function NodeDetail({ id }: { id: string }) {
                 <Card as="section">
                   <CardHeader title={t("nodes.inventory.title")} />
                   <CardBody className="flex flex-col gap-2">
-                    {staleHint(n.status, n.inventoryStale) ? <p className="text-sm text-state-warning">{t("nodes.inventory.staleHint")}</p> : null}
+                    {staleHint(n.status, n.inventoryStale) ? (
+                      <p className="text-sm text-state-warning">{t("nodes.inventory.staleHint")}</p>
+                    ) : null}
                     <p className="text-xs text-fg-tertiary">
-                      {n.inventoryAsOf ? t("nodes.inventory.asOf", { when: format.dateTime(n.inventoryAsOf) }) : t("nodes.inventory.none")}
+                      {n.inventoryAsOf
+                        ? t("nodes.inventory.asOf", { when: format.dateTime(n.inventoryAsOf) })
+                        : t("nodes.inventory.none")}
                     </p>
-                    {d.inventoryJson ? <InventoryList json={d.inventoryJson} /> : n.inventoryAsOf ? <InventoryUnreadable /> : null}
+                    {d.inventoryJson ? (
+                      <InventoryList json={d.inventoryJson} />
+                    ) : n.inventoryAsOf ? (
+                      <InventoryUnreadable />
+                    ) : null}
                   </CardBody>
                 </Card>
                 <JitNodePanel nodeId={id} />
@@ -213,7 +250,12 @@ export function NodeDetail({ id }: { id: string }) {
                             items={[
                               [t("nodes.desired.generation"), String(dv.envelope.generation)],
                               [t("nodes.desired.expires"), format.dateTime(dv.envelope.expires_at)],
-                              [t("nodes.desired.intents"), <pre key="i" className="max-h-40 overflow-auto font-mono text-2xs">{dv.envelope.intents_json}</pre>],
+                              [
+                                t("nodes.desired.intents"),
+                                <pre key="i" className="max-h-40 overflow-auto font-mono text-2xs">
+                                  {dv.envelope.intents_json}
+                                </pre>,
+                              ],
                             ]}
                           />
                         ) : (
@@ -224,42 +266,47 @@ export function NodeDetail({ id }: { id: string }) {
                   </CardBody>
                 </Card>
                 <Card as="section" className="border-state-danger/25 bg-(image:--danger-zone-bg)">
-                  <CardHeader title={<span className="text-state-danger">{t("nodes.danger.title")}</span>} description={t("nodes.danger.hint")} />
-                  <CardBody className="flex flex-wrap gap-3">
-                    <ActionButton
-                      op="node.leave"
-                      resource={id}
-                      variant="danger"
-                      question={t("nodes.danger.leaveQuestion", { name: n.name || n.id })}
-                      onRun={() =>
-                        void run(async () => {
-                          await source.leave(id);
-                          void navigate({ to: "/nodes" });
-                        }, t("nodes.danger.left"))
-                      }
-                    >
-                      {t("nodes.danger.leave")}
-                    </ActionButton>
-                    <ActionButton
-                      op="node.revoke"
-                      resource={id}
-                      variant="danger"
-                      subject={n.name || n.id}
-                      question={t("nodes.danger.revokeQuestion", { name: n.name || n.id })}
-                      onRun={() =>
-                        void run(async () => {
-                          await source.revoke(id);
-                          detail.reload();
-                        }, t("nodes.danger.revoked"))
-                      }
-                    >
-                      {t("nodes.danger.revoke")}
-                    </ActionButton>
+                  <CardHeader title={t("nodes.danger.title")} />
+                  <CardBody className="flex flex-col divide-y divide-line-subtle p-0">
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-fg">{t("nodes.danger.leave")}</p>
+                        <p className="mt-0.5 text-xs text-fg-tertiary">{t("nodes.danger.leaveDesc")}</p>
+                      </div>
+                      <ActionButton
+                        op="node.leave"
+                        resource={id}
+                        size="sm"
+                        variant="danger"
+                        question={t("nodes.danger.leaveQuestion", { name: n.name || n.id })}
+                        onRun={() => void leaveNode.run()}
+                      >
+                        {t("nodes.danger.leave")}
+                      </ActionButton>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-fg">{t("nodes.danger.revoke")}</p>
+                        <p className="mt-0.5 text-xs text-fg-tertiary">{t("nodes.danger.revokeDesc")}</p>
+                      </div>
+                      <ActionButton
+                        op="node.revoke"
+                        resource={id}
+                        size="sm"
+                        variant="danger"
+                        subject={n.name || n.id}
+                        question={t("nodes.danger.revokeQuestion", { name: n.name || n.id })}
+                        onRun={() => void revokeNode.run()}
+                      >
+                        {t("nodes.danger.revoke")}
+                      </ActionButton>
+                    </div>
                   </CardBody>
                 </Card>
               </div>
-              <NodeEditDialog node={n} open={editing} onOpenChange={setEditing} onSaved={detail.reload} />
-              <DesiredDialog id={id} open={desiredOpen} onOpenChange={setDesiredOpen} offline={offline} onSubmitted={desired.reload} />
+              <NodeEditDialog node={n} open={editing} onOpenChange={setEditing} />
+              <DesiredDialog id={id} open={desiredOpen} onOpenChange={setDesiredOpen} offline={offline} />
+            </div>
             </div>
           </PageScaffold>
         );
@@ -271,5 +318,10 @@ export function NodeDetail({ id }: { id: string }) {
 /** 有快照时间却没有快照内容：同样明确提示无法解析，不留空白 */
 function InventoryUnreadable() {
   const { t } = useI18n();
-  return <p role="alert" className="text-sm text-state-danger">{t("nodes.inventory.unparsable")}</p>;
+  return (
+    <p role="alert" className="text-sm text-state-danger">
+      {t("nodes.inventory.unparsable")}
+    </p>
+  );
 }
+

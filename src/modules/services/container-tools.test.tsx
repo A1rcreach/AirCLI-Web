@@ -25,7 +25,7 @@ const reasonOf = (b: HTMLElement) => document.getElementById(b.getAttribute("ari
 describe("容器备份与恢复", () => {
   it("立即备份：默认全部挂载点（发空列表），完成后列表多一份最新的", async () => {
     const servicesSource = createTestServicesSource({ services: [containerService()], archives: [archive()] });
-    await renderRoute("/services/grafana/x/docker.backup", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     await screen.findByRole("button", { name: /立即备份/ });
     await clickReady(() => screen.getByRole("button", { name: /立即备份/ }));
     const dialog = await screen.findByRole("dialog", { name: /立即备份 grafana/ });
@@ -38,7 +38,7 @@ describe("容器备份与恢复", () => {
 
   it("恢复：对话框说明是合并、不是回滚，运行中的容器会短暂停止；输入名字确认后恢复", async () => {
     const servicesSource = createTestServicesSource({ services: [containerService()], archives: [archive()] });
-    await renderRoute("/services/grafana/x/docker.backup", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }), settingSource: typed() });
+    await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }), settingSource: typed() });
     const list = await screen.findByRole("list", { name: "备份归档" });
     await clickReady(() => within(list).getByRole("button", { name: /^恢复/ }));
     const dialog = await screen.findByRole("dialog", { name: "恢复 grafana" });
@@ -51,18 +51,18 @@ describe("容器备份与恢复", () => {
 
   it("归档来自别的镜像、或容器是登记的：恢复置灰写原因；非管理员看不到恢复", async () => {
     const other = createTestServicesSource({ services: [containerService()], archives: [archive({ image: "grafana/grafana:10.4.0" })] });
-    const view = await renderRoute("/services/grafana/x/docker.backup", { servicesSource: other, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    const view = await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource: other, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const restore = await restoreIn();
     expect(restore.getAttribute("aria-disabled")).toBe("true");
     await waitFor(() => expect(reasonOf(restore)).toContain("grafana/grafana:10.4.0"));
     view.unmount();
-    await renderRoute("/services/grafana/x/docker.backup", { servicesSource: createTestServicesSource({ services: [containerService({ origin: "registered" })], archives: [archive()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource: createTestServicesSource({ services: [containerService({ origin: "registered" })], archives: [archive()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const restore2 = await restoreIn();
     await waitFor(() => expect(reasonOf(restore2)).toContain("登记的容器只读"));
   });
 
   it("非管理员看不到恢复，备份照常", async () => {
-    await renderRoute("/services/grafana/x/docker.backup", { servicesSource: createTestServicesSource({ services: [containerService()], archives: [archive()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.restore": DENY } }) });
+    await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource: createTestServicesSource({ services: [containerService()], archives: [archive()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.restore": DENY } }) });
     const list = await screen.findByRole("list", { name: "备份归档" });
     expect(screen.getByRole("button", { name: /立即备份/ })).toBeTruthy();
     expect(within(list).queryByRole("button", { name: /^恢复/ })).toBeNull();
@@ -72,7 +72,7 @@ describe("容器备份与恢复", () => {
 describe("容器终端", () => {
   it("按住（这里是输入名字）确认后连上：键盘输入进容器，输出画在屏幕上；exit 后会话结束、可重新连接", async () => {
     const servicesSource = createTestServicesSource({ services: [containerService()] });
-    await renderRoute("/services/grafana/x/docker.terminal", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }), settingSource: typed() });
+    await renderRoute("/hosts/local/services/grafana/x/docker.terminal", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }), settingSource: typed() });
     const term = await screen.findByRole("figure", { name: "终端" });
     expect(term.textContent).toContain("未连接");
     await clickReady(() => screen.getByRole("button", { name: /^连接/ }));
@@ -92,7 +92,7 @@ describe("容器终端", () => {
 
   it("断开：会话结束，屏幕保留；离开页面也会断开", async () => {
     const servicesSource = createTestServicesSource({ services: [containerService()] });
-    const view = await renderRoute("/services/grafana/x/docker.terminal", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }), settingSource: typed() });
+    const view = await renderRoute("/hosts/local/services/grafana/x/docker.terminal", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }), settingSource: typed() });
     await clickReady(() => screen.getByRole("button", { name: /^连接/ }));
     await userEvent.type(await screen.findByLabelText(/输入下面的名字以确认/), "grafana{Enter}");
     const term = await screen.findByRole("figure", { name: "终端" });
@@ -104,7 +104,7 @@ describe("容器终端", () => {
   });
 
   it("容器没在跑：连接置灰，原因来自能力描述符", async () => {
-    await renderRoute("/services/grafana/x/docker.terminal", { servicesSource: createTestServicesSource({ services: [containerService({ status: "exited" })] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/grafana/x/docker.terminal", { servicesSource: createTestServicesSource({ services: [containerService({ status: "exited" })] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     // 权限到达后按钮换成按住确认的那种：每次重新取
     const connect = () => screen.getByRole("button", { name: /^连接/ });
     await screen.findByRole("button", { name: /^连接/ });
@@ -113,11 +113,11 @@ describe("容器终端", () => {
   });
 
   it("非管理员：终端标签整个不出现", async () => {
-    const view = await renderRoute("/services/grafana", { servicesSource: createTestServicesSource({ services: [containerService()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    const view = await renderRoute("/hosts/local/services/grafana", { servicesSource: createTestServicesSource({ services: [containerService()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const tabs = await screen.findByRole("navigation", { name: "服务详情分区" });
     expect(within(tabs).getByRole("link", { name: "终端" })).toBeTruthy();
     view.unmount();
-    await renderRoute("/services/grafana", { servicesSource: createTestServicesSource({ services: [containerService()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.ext.docker.exec": DENY } }) });
+    await renderRoute("/hosts/local/services/grafana", { servicesSource: createTestServicesSource({ services: [containerService()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.ext.docker.exec": DENY } }) });
     const tabs2 = await screen.findByRole("navigation", { name: "服务详情分区" });
     expect(within(tabs2).getByRole("link", { name: "备份" })).toBeTruthy();
     expect(within(tabs2).queryByRole("link", { name: "终端" })).toBeNull();
@@ -127,7 +127,7 @@ describe("容器终端", () => {
 describe("镜像更新提示", () => {
   it("手动检查：仓库摘要和本机不同时显示“有更新”", async () => {
     const servicesSource = createTestServicesSource({ services: [containerService()], imageUpdate: true });
-    await renderRoute("/services/grafana", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/grafana", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     expect(servicesSource.calls).toEqual([]);
     await screen.findByRole("button", { name: /检查更新/ });
     await clickReady(() => screen.getByRole("button", { name: /检查更新/ }));
@@ -153,7 +153,7 @@ describe("模板新建", () => {
 
   it("新建对话框默认从模板开始：选 Redis、改名字和端口，确认后走同一个 service.create", async () => {
     const servicesSource = createTestServicesSource({ services: [containerService()] });
-    await renderRoute("/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
     const submit = () => within(dialog).getByRole("button", { name: /^新建服务/ });
     expect(reasonOf(submit())).toContain("先选一个模板");

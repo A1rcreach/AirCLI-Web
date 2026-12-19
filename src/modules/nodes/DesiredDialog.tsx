@@ -1,3 +1,4 @@
+import { queryKeys, useActionMutation } from "../../api";
 import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
@@ -8,7 +9,6 @@ import { Disclosure } from "../../components/base/Disclosure";
 import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { useSources } from "../../app/sources-context";
 import {
   DESIRED_INTENTS,
@@ -23,10 +23,10 @@ import {
  * 编辑并提交签名期望的对话框：按步骤编辑（每步的期望状态与载荷是可选项，默认收起），也可切到原始 JSON；
  * 有效期（TTL）是低频参数，收在“高级”里。详情页主视图只显示当前期望的摘要。
  */
-export function DesiredDialog({ id, open, onOpenChange, offline, onSubmitted }: { id: string; open: boolean; onOpenChange: (open: boolean) => void; offline: boolean; onSubmitted: () => void }) {
+export function DesiredDialog({ id, open, onOpenChange, offline }: { id: string; open: boolean; onOpenChange: (open: boolean) => void; offline: boolean }) {
   const { t } = useI18n();
   const source = useSources().nodes;
-  const run = useRunAction();
+
   const [steps, setSteps] = useState<DesiredStepDraft[]>([emptyDesiredStep()]);
   const [showRaw, setShowRaw] = useState(false);
   const [rawJson, setRawJson] = useState("[]");
@@ -77,10 +77,14 @@ export function DesiredDialog({ id, open, onOpenChange, offline, onSubmitted }: 
     await source.submitDesired(id, intentsJson, Math.max(30, Number(ttl) || 300));
     setSteps(draft);
     syncRawFromSteps(draft);
-    onSubmitted();
     onOpenChange(false);
   };
 
+  const submit = useActionMutation({
+    mutationFn: submitDesired,
+    success: () => t("nodes.desired.submitted"),
+    invalidate: [queryKeys.hub.nodes.desired(id)],
+  });
   const toggleRaw = () => {
     if (!showRaw) {
       syncRawFromSteps(steps);
@@ -111,7 +115,7 @@ export function DesiredDialog({ id, open, onOpenChange, offline, onSubmitted }: 
               resource={id}
               variant="primary"
               blocked={offline ? t("nodes.desired.offlineBlocked") : undefined}
-              onRun={() => void run(submitDesired, t("nodes.desired.submitted"))}
+              onRun={() => void submit.run()}
             >
               {t("nodes.desired.submit")}
             </ActionButton>

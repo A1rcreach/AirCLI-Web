@@ -1,5 +1,5 @@
 import { useAvailability } from "../../access";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { defaultOnly, type ServiceRoot } from "./roots";
 
@@ -11,7 +11,7 @@ export function useServiceRoots(): readonly ServiceRoot[] | null {
   const a = useAvailability("service.discovery.config.get");
   const source = useSources().monitor;
   const allowed = a.state === "available";
-  const roots = useHostQuery(["monitoring", "roots", allowed], (signal) => (allowed ? source.roots(signal) : Promise.resolve([defaultOnly])));
+  const roots = useHostQuery((n) => queryKeys.host.monitoring.rootsIfAllowed(n, allowed), (signal) => (allowed ? source.roots(signal) : Promise.resolve([defaultOnly])));
   if (a.state === "pending") return null;
   return roots.isError ? [defaultOnly] : (roots.data ?? null);
 }

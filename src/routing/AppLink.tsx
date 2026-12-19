@@ -17,10 +17,18 @@ interface AppLinkProps extends AriaAttributes {
   children: ReactNode | ((state: LinkState) => ReactNode);
 }
 
+function resolvePath(to: RoutePath, params?: RouteParams): string {
+  if (!params) return to;
+  return to.replace(/\$([A-Za-z_]+)/g, (match, name: string) => {
+    const val = params[name];
+    return val === undefined ? match : encodeURIComponent(val);
+  });
+}
+
 /** 受类型检查的链接：当前项带 aria-current="page"。外框与模块只用它，不直接用路由库的 Link。 */
 export function AppLink({ to, params, search, exact = false, className, children, ...aria }: AppLinkProps) {
   const { pathname } = useCurrentRoute();
-  const isActive = isPathActive(pathname, to, exact);
+  const isActive = isPathActive(pathname, resolvePath(to, params), exact);
   return (
     <Link
       to={toRouterPath(to)}

@@ -1,3 +1,4 @@
+import type { AccountSearch } from "./search";
 import type { Account, RoleRule, RoleVersion, ServiceSelector } from "./source";
 
 /** 账号状态：停用优先，其次登录锁定，再次未设密码（还不能登录） */
@@ -8,22 +9,6 @@ export function accountState(a: Account, now: number): AccountState {
   if (a.lockedUntil > now) return "locked";
   if (!a.password) return "no-password";
   return "active";
-}
-
-export interface AccountSearch {
-  q?: string;
-  role?: string;
-}
-
-const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-
-export function parseAccountSearch(raw: Record<string, unknown>): AccountSearch {
-  const out: AccountSearch = {};
-  const q = str(raw.q);
-  const role = str(raw.role);
-  if (q) out.q = q;
-  if (role) out.role = role;
-  return out;
 }
 
 export function filterAccounts(all: readonly Account[], s: AccountSearch): Account[] {
@@ -114,3 +99,4 @@ export function templateState(current: RoleVersion, history: readonly RoleVersio
 export function selectorIsAll(s: ServiceSelector): boolean {
   return s.names.length === 0 && s.homes.length === 0 && s.runtimes.length === 0 && !s.plainOnly;
 }
+export type { AccountSearch } from "./search";

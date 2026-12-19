@@ -1,3 +1,4 @@
+import * as m from "motion/react-m";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useState } from "react";
 import { Plus, RefreshCw, RefreshCcw } from "lucide-react";
@@ -9,12 +10,14 @@ import { Select } from "../../components/base/Select";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
-import { AppLink, useNavigation } from "../../routing";
-import { NodesScaffold } from "./NodesScaffold";
+import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
+import { PageScaffold } from "../../layout/PageScaffold";
+import { TabLinks } from "../../components/composite/TabLinks";
+import { HairlineMeter, KpiTile, MetricIcon } from "../../components/visual";
+import { SPRING_SNAPPY } from "../../primitive/motion";
 import { JobPhaseBadge } from "./labels";
 import { jobReallySucceeded } from "./model";
 import type { SyncJob } from "./source";
@@ -24,10 +27,10 @@ export function SyncJobsPage() {
   const { t, format } = useI18n();
   const source = useSources().nodes;
   const now = useNow();
-  const run = useRunAction();
   const { navigate } = useNavigation();
-  const jobs = useDomainQuery(["nodes", "sync"], (signal) => source.listSync(signal));
-  const nodes = useDomainQuery(["nodes", "list"], (signal) => source.list(signal));
+  const hostId = useCurrentHostId();
+  const jobs = useDomainQuery(queryKeys.hub.nodes.syncJobs, (signal) => source.listSync(signal));
+  const nodes = useDomainQuery(queryKeys.hub.nodes.list, (signal) => source.list(signal));
   const [open, setOpen] = useState(false);
   const [sourceId, setSourceId] = useState("");
   const [targets, setTargets] = useState("");
@@ -39,7 +42,7 @@ export function SyncJobsPage() {
       key: "id",
       header: t("nodes.job.id"),
       cell: (j) => (
-        <AppLink to="/nodes/sync/$id" params={{ id: j.id }} className="font-mono text-xs text-accent-fg hover:underline">
+        <AppLink to="/hosts/$hostId/system/sync/$id" params={{ hostId, id: j.id }} className="font-mono text-xs text-accent-fg hover:underline">
           {j.id}
         </AppLink>
       ),
@@ -50,6 +53,12 @@ export function SyncJobsPage() {
       cell: (j) => (
         <span className="flex flex-wrap items-center gap-2">
           <JobPhaseBadge phase={j.phase} />
+          <HairlineMeter
+            className="max-w-20"
+            size="xs"
+            value={j.phase === "succeeded" ? 100 : j.phase === "running" ? 55 : j.phase === "pending" ? 18 : j.phase === "failed" ? 100 : 0}
+            tone={j.phase === "succeeded" ? "success" : j.phase === "failed" ? "danger" : j.phase === "running" ? "accent" : "warning"}
+          />
           {jobReallySucceeded(j.phase, j.targetResults) ? null : j.phase === "succeeded" ? (
             <span className="text-2xs text-state-warning">{t("nodes.job.notFullyApplied")}</span>
           ) : null}
@@ -78,13 +87,31 @@ export function SyncJobsPage() {
       conflict,
     });
     setOpen(false);
-    jobs.reload();
-    void navigate({ to: "/nodes/sync/$id", params: { id: job.id } });
+    void navigate({ to: "/hosts/$hostId/system/sync/$id", params: { hostId, id: job.id } });
   };
+  const createJob = useActionMutation({
+    mutationFn: create,
+    success: () => t("nodes.sync.created"),
+    invalidate: [queryKeys.hub.nodes.syncJobs],
+  });
 
   return (
-    <NodesScaffold
-      section="sync"
+    <PageScaffold
+      title={t("host.tab.sync")}
+      description={t("nodes.sync.listHint")}
+      eyebrow={t("nav.host.system")}
+      regionLabel={t("host.tab.sync")}
+      tabs={
+        <TabLinks
+          variant="underline"
+          label={t("nav.host.system")}
+          tabs={[
+            { key: "info", label: t("host.tab.systemInfo"), to: "/hosts/$hostId/system", params: { hostId }, current: false },
+            { key: "sync", label: t("host.tab.sync"), to: "/hosts/$hostId/system/sync", params: { hostId }, current: true },
+            { key: "restore", label: t("host.tab.restore"), to: "/hosts/$hostId/system/restore", params: { hostId }, current: false },
+          ]}
+        />
+      }
       actions={
         <div className="flex gap-2">
           <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={jobs.reload}>
@@ -99,12 +126,46 @@ export function SyncJobsPage() {
       <ResourceView resource={jobs}>
         {(list) => (
           <div className="flex flex-col gap-4">
+            <m.section
+              aria-label={t("nodes.tab.sync")}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_SNAPPY}
+              className="grid grid-cols-2 gap-2.5 narrow:grid-cols-4"
+            >
+              <KpiTile label={t("nodes.tab.sync")} value={list.length} icon="sync" iconTinted />
+              <KpiTile
+                label={t("nodes.job.phase")}
+                value={list.filter((j) => j.phase === "running" || j.phase === "pending").length}
+                tone="accent"
+                icon="uptime"
+                iconTinted
+              />
+              <KpiTile
+                label={t("nodes.job.succeeded")}
+                value={list.filter((j) => j.phase === "succeeded").length}
+                tone="success"
+                icon="hosts"
+                iconTinted
+                meter={list.length > 0 ? { value: (list.filter((j) => j.phase === "succeeded").length / list.length) * 100, tone: "success" } : undefined}
+              />
+              <KpiTile
+                label={t("nodes.job.failed")}
+                value={list.filter((j) => j.phase === "failed").length}
+                tone={list.some((j) => j.phase === "failed") ? "danger" : "default"}
+                icon="alerts"
+                iconTinted
+              />
+            </m.section>
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="type-title text-fg">{t("nodes.tab.sync")}</h2>
-                <p className="mt-1 text-sm text-fg-secondary">{t("nodes.sync.listHint")}</p>
+              <div className="flex items-center gap-2.5">
+                <MetricIcon kind="sync" tinted size="sm" />
+                <div>
+                  <h2 className="type-title text-fg">{t("nodes.tab.sync")}</h2>
+                  <p className="mt-0.5 text-sm text-fg-secondary">{t("nodes.sync.listHint")}</p>
+                </div>
               </div>
-              <span className="text-xs text-fg-tertiary">{t("nodes.sync.count", { n: list.length })}</span>
+              <span className="font-mono text-xs text-fg-tertiary">{t("nodes.sync.count", { n: list.length })}</span>
             </div>
             {list.length === 0 ? (
               <EmptyState icon={<RefreshCcw className="size-5" />} title={t("nodes.sync.empty")} description={t("nodes.sync.emptyHint")} />
@@ -114,7 +175,7 @@ export function SyncJobsPage() {
                 columns={columns}
                 rows={list}
                 rowKey={(j) => j.id}
-                onSelect={(j) => void navigate({ to: "/nodes/sync/$id", params: { id: j.id } })}
+                onSelect={(j) => void navigate({ to: "/hosts/$hostId/system/sync/$id", params: { hostId, id: j.id } })}
                 empty={t("nodes.sync.empty")}
               />
             )}
@@ -131,7 +192,7 @@ export function SyncJobsPage() {
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 {t("dialog.cancel")}
               </Button>
-              <ActionButton op="node.sync.create" variant="primary" onRun={() => void run(create, t("nodes.sync.created"))}>
+              <ActionButton op="node.sync.create" variant="primary" onRun={() => void createJob.run()}>
                 {t("nodes.sync.create")}
               </ActionButton>
             </>
@@ -163,6 +224,6 @@ export function SyncJobsPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </NodesScaffold>
+    </PageScaffold>
   );
 }

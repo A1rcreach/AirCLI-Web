@@ -1,7 +1,7 @@
 import { EmptyState } from "../../components/composite/EmptyState";
 import { buttonClassName } from "../../components/base/button-styles";
-import { StatBand } from "../../components/composite/StatBand";
-import { RefreshCw, Network, Activity } from "lucide-react";
+import { RefreshCw, Network } from "lucide-react";
+import * as m from "motion/react-m";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
@@ -13,7 +13,10 @@ import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useAppClient, useDomainQuery, queryKeys, useTelemetryCluster } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { AnimatedNumber, SpotlightCard } from "../../motion";
+import { SpotlightCard } from "../../motion";
+import { SPRING_SNAPPY } from "../../primitive/motion";
+import { resolveHostMeta } from "../../primitive/host-meta";
+import { MetricFlow, CapabilityBadges, HairlineMeter, KpiTile, MetricIcon, OsBadge, RegionBadge } from "../../components/visual";
 import { TrafficBarChart } from "../../components/charts";
 import type { NodeTrafficMonthly } from "../../contract/contract";
 import { NodesScaffold } from "./NodesScaffold";
@@ -32,18 +35,18 @@ function fmtGiB(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GiB`;
 }
 
-/** /nodes：Hub 状态 + 节点名录。 */
+/** /nodes：节点名录置顶首屏 + 紧凑 Hub 态势条 + 下方遥测与月度流量。 */
 export function NodesPage() {
-  const { t, format } = useI18n();
+  const { t, format, locale } = useI18n();
   const source = useSources().nodes;
   const client = useAppClient();
   const now = useNow();
   const { navigate } = useNavigation();
-  const hub = useDomainQuery(["nodes", "hub"], (signal) => source.hubStatus(signal));
-  const nodes = useDomainQuery(["nodes", "list"], (signal) => source.list(signal));
+  const hub = useDomainQuery(queryKeys.hub.nodes.hubStatus, (signal) => source.hubStatus(signal));
+  const nodes = useDomainQuery(queryKeys.hub.nodes.list, (signal) => source.list(signal));
   const telemetry = useTelemetryCluster(true);
   const { data: traffic = [] } = useQuery<NodeTrafficMonthly[]>({
-    queryKey: queryKeys.nodeTelemetryTraffic(),
+    queryKey: queryKeys.hub.nodes.telemetryTraffic(),
     queryFn: () => client.call("node.telemetry.traffic", {}),
     staleTime: 60_000,
   });
@@ -53,18 +56,34 @@ export function NodesPage() {
     nodes.reload();
   };
 
+  const list = nodes.data ?? [];
+  const count = (pred: (n: NodeRecord) => boolean) => list.filter(pred).length;
+  const onlineCount = count((n) => asNodeStatus(n.status) === "online");
+  const offlineCount = count((n) => asNodeStatus(n.status) === "offline");
+  const otherCount = count((n) => {
+    const s = asNodeStatus(n.status);
+    return s === "joining" || s === "revoked";
+  });
+
   const columns: Column<NodeRecord>[] = [
     {
       key: "name",
       header: t("nodes.col.name"),
-      cell: (n) => (
-        <span className="flex flex-col gap-0.5">
-          <AppLink to="/nodes/$id" params={{ id: n.id }} className="font-medium text-accent-fg hover:underline">
-            {n.name || n.id}
-          </AppLink>
-          <span className="font-mono text-2xs text-fg-tertiary">{n.id}</span>
-        </span>
-      ),
+      cell: (n) => {
+        const meta = resolveHostMeta({ id: n.id, name: n.name, capabilities: n.capabilities });
+        return (
+          <span className="flex flex-col gap-1">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <AppLink to="/hosts/$hostId" params={{ hostId: n.id }} className="font-medium text-accent-fg hover:underline">
+                {n.name || n.id}
+              </AppLink>
+              {meta.region ? <RegionBadge region={meta.region} locale={locale === "en" ? "en" : "zh"} /> : null}
+              <OsBadge os={meta.os} />
+            </span>
+            <span className="font-mono text-2xs text-fg-tertiary">{n.id}</span>
+          </span>
+        );
+      },
     },
     {
       key: "status",
@@ -72,16 +91,14 @@ export function NodesPage() {
       cell: (n) => (
         <span className="flex flex-wrap items-center gap-2">
           <NodeStatusBadge status={n.status} />
-          {staleHint(n.status, n.inventoryStale) ? (
-            <Badge tone="warning">{t("nodes.inventory.stale")}</Badge>
-          ) : null}
+          {staleHint(n.status, n.inventoryStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
         </span>
       ),
     },
     {
       key: "seen",
       header: t("nodes.col.lastSeen"),
-      cell: (n) => (n.lastSeen ? format.prefs.relative ? format.relative(n.lastSeen, now) : format.dateTime(n.lastSeen) : "—"),
+      cell: (n) => (n.lastSeen ? (format.prefs.relative ? format.relative(n.lastSeen, now) : format.dateTime(n.lastSeen)) : "—"),
       className: "text-fg-secondary",
     },
     {
@@ -97,16 +114,11 @@ export function NodesPage() {
     {
       key: "caps",
       header: t("nodes.col.capabilities"),
-      cell: (n) =>
-        n.capabilities.length ? (
-          <span className="flex flex-wrap gap-1">
-            {n.capabilities.map((c) => (
-              <Badge key={c} tone="neutral">{c}</Badge>
-            ))}
-          </span>
-        ) : (
-          <span className="text-fg-tertiary">—</span>
-        ),
+      cell: (n) => {
+        if (!n.capabilities.length) return <span className="text-fg-tertiary">—</span>;
+        const meta = resolveHostMeta({ id: n.id, name: n.name, capabilities: n.capabilities });
+        return <CapabilityBadges capabilities={meta.capabilities} max={4} />;
+      },
     },
   ];
 
@@ -114,127 +126,200 @@ export function NodesPage() {
     <NodesScaffold
       section="fleet"
       actions={
-        <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
+        <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
           {t("common.refresh")}
         </Button>
       }
     >
-      <div className="flex flex-col gap-5">
-        <ResourceView resource={hub}>{(s) => <HubPanel status={s} onChanged={hub.reload} />}</ResourceView>
+      <div className="flex flex-col gap-4">
+        {nodes.data ? (
+          <m.section
+            aria-label={t("nodes.fleet.title")}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={SPRING_SNAPPY}
+            className="grid grid-cols-2 gap-2.5 narrow:grid-cols-4"
+          >
+            <KpiTile label={t("nodes.fleet.stat.total")} value={list.length} icon="hosts" iconTinted />
+            <KpiTile
+              label={t("nodes.fleet.stat.online")}
+              value={onlineCount}
+              tone={onlineCount > 0 ? "success" : "default"}
+              icon="uptime"
+              iconTinted
+              meter={list.length > 0 ? { value: (onlineCount / list.length) * 100, tone: "success" } : undefined}
+            />
+            <KpiTile
+              label={t("nodes.fleet.stat.offline")}
+              value={offlineCount}
+              tone={offlineCount > 0 ? "danger" : "default"}
+              icon="alerts"
+              iconTinted
+              meter={offlineCount > 0 && list.length > 0 ? { value: (offlineCount / list.length) * 100, tone: "danger" } : undefined}
+            />
+            <KpiTile
+              label={t("nodes.fleet.stat.other")}
+              value={otherCount}
+              tone={otherCount > 0 ? "info" : "default"}
+              icon="hub"
+              iconTinted
+            />
+          </m.section>
+        ) : null}
+        <ResourceView resource={hub}>{(s) => <HubPanel status={s} />}</ResourceView>
+
         <ResourceView resource={nodes}>
-          {(list) => {
-            const count = (pred: (n: NodeRecord) => boolean) => list.filter(pred).length;
-            const stats = [
-              { key: "total", label: t("nodes.fleet.stat.total"), value: list.length, tone: "text-fg" },
-              { key: "online", label: t("nodes.fleet.stat.online"), value: count((n) => asNodeStatus(n.status) === "online"), tone: "text-state-success" },
-              { key: "offline", label: t("nodes.fleet.stat.offline"), value: count((n) => asNodeStatus(n.status) === "offline"), tone: "text-state-warning" },
-              { key: "other", label: t("nodes.fleet.stat.other"), value: count((n) => { const s = asNodeStatus(n.status); return s === "joining" || s === "revoked"; }), tone: "text-state-info" },
-            ];
-            return (
+          {(fleet) => (
             <div className="flex flex-col gap-5">
-              <StatBand label={t("nodes.fleet.title")} stats={stats} />
-              {telemetry.length > 0 ? (
-                <section className="flex flex-col gap-3">
-                  <div className="flex items-center gap-2">
-                    <Activity aria-hidden className="size-4 text-accent-fg" />
-                    <h2 className="type-title text-fg">{t("nodes.telemetry.liveTitle")}</h2>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2 wide:grid-cols-3">
-                    {telemetry.map((sample) => {
-                      const memPct = sample.mem_total_bytes > 0 ? (sample.mem_used_bytes / sample.mem_total_bytes) * 100 : 0;
-                      const diskPct = sample.disk_total_bytes > 0 ? (sample.disk_used_bytes / sample.disk_total_bytes) * 100 : 0;
-                      const nodeInfo = list.find((n) => n.id === sample.node_id);
-                      return (
-                        <SpotlightCard
-                          key={sample.node_id}
-                          glow="accent"
-                          className="cursor-pointer p-4"
-                          onClick={() => void navigate({ to: "/nodes/$id", params: { id: sample.node_id } })}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-fg">{nodeInfo?.name || sample.node_id}</p>
-                              <p className="font-mono text-2xs text-fg-tertiary">{sample.node_id}</p>
-                            </div>
-                            <Badge tone={sample.cpu_percent >= 90 || memPct >= 90 ? "warning" : "success"}>
-                              {t("nodes.telemetry.load", { load: sample.load1.toFixed(2) })}
-                            </Badge>
-                          </div>
-                          <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                            <div>
-                              <span className="text-fg-tertiary">CPU</span>
-                              <p className="font-mono text-base font-semibold text-fg">
-                                <AnimatedNumber value={sample.cpu_percent} decimals={1} />%
-                              </p>
-                            </div>
-                            <div>
-                              <span className="text-fg-tertiary">{t("nodes.telemetry.memory")}</span>
-                              <p className="font-mono text-base font-semibold text-fg">
-                                <AnimatedNumber value={memPct} decimals={1} />%
-                              </p>
-                            </div>
-                            <div>
-                              <span className="text-fg-tertiary">{t("nodes.telemetry.disk")}</span>
-                              <p className="font-mono text-xs text-fg-secondary">
-                                {fmtGiB(sample.disk_used_bytes)} ({diskPct.toFixed(0)}%)
-                              </p>
-                            </div>
-                            <div>
-                              <span className="text-fg-tertiary">{t("nodes.telemetry.net")}</span>
-                              <p className="font-mono text-2xs text-fg-secondary">
-                                ↓ {fmtRate(sample.net_rx_bps)} / ↑ {fmtRate(sample.net_tx_bps)}
-                              </p>
-                            </div>
-                          </div>
-                        </SpotlightCard>
-                      );
+              <section className="flex flex-col gap-2.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="type-title text-fg">{t("nodes.fleet.title")}</h2>
+                  <span className="font-mono text-xs text-fg-tertiary">{t("nodes.fleet.count", { n: fleet.length })}</span>
+                </div>
+                {fleet.length === 0 ? (
+                  <EmptyState
+                    icon={<Network className="size-5" />}
+                    title={t("nodes.fleet.empty")}
+                    description={t("nodes.fleet.emptyHint")}
+                    actions={
+                      <>
+                        <AppLink to="/governance/enroll/tokens" className={buttonClassName("secondary", "md")}>
+                          {t("nodes.tab.tokens")}
+                        </AppLink>
+                        <AppLink to="/governance/enroll/setup" className={buttonClassName("primary", "md")}>
+                          {t("nodes.tab.enroll")}
+                        </AppLink>
+                      </>
+                    }
+                  />
+                ) : (
+                  <DataTable
+                    label={t("nodes.fleet.title")}
+                    columns={columns}
+                    rows={[...fleet].sort((a, b) => {
+                      const rank = (s: string) => (asNodeStatus(s) === "online" ? 0 : asNodeStatus(s) === "joining" ? 1 : asNodeStatus(s) === "offline" ? 2 : 3);
+                      return rank(a.status) - rank(b.status) || a.name.localeCompare(b.name);
                     })}
-                  </div>
-                </section>
+                    rowKey={(n) => n.id}
+                    onSelect={(n) => void navigate({ to: "/hosts/$hostId", params: { hostId: n.id } })}
+                    empty={t("nodes.fleet.empty")}
+                  />
+                )}
+              </section>
+
+              {telemetry.length > 0 || traffic.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4 wide:grid-cols-12">
+                  {telemetry.length > 0 ? (
+                    <section className={traffic.length > 0 ? "flex flex-col gap-2.5 wide:col-span-7" : "flex flex-col gap-2.5 wide:col-span-12"}>
+                      <div className="flex items-center gap-2">
+                        <MetricIcon kind="cpu" tinted size="sm" />
+                        <h2 className="type-title text-fg">{t("nodes.telemetry.liveTitle")}</h2>
+                      </div>
+                      <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
+                        {telemetry.map((sample) => {
+                          const memPct = sample.mem_total_bytes > 0 ? (sample.mem_used_bytes / sample.mem_total_bytes) * 100 : 0;
+                          const diskPct = sample.disk_total_bytes > 0 ? (sample.disk_used_bytes / sample.disk_total_bytes) * 100 : 0;
+                          const nodeInfo = fleet.find((n) => n.id === sample.node_id);
+                          const meta = resolveHostMeta({
+                            id: sample.node_id,
+                            name: nodeInfo?.name,
+                            capabilities: nodeInfo?.capabilities,
+                          });
+                          return (
+                            <SpotlightCard
+                              key={sample.node_id}
+                              glow="accent"
+                              className="hairline-top cursor-pointer p-3.5 transition-transform duration-150 hover:-translate-y-0.5"
+                              onClick={() => void navigate({ to: "/hosts/$hostId", params: { hostId: sample.node_id } })}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className="truncate text-sm font-semibold text-fg">{nodeInfo?.name || sample.node_id}</p>
+                                    {meta.region ? <RegionBadge region={meta.region} locale={locale === "en" ? "en" : "zh"} /> : null}
+                                  </div>
+                                  <p className="mt-0.5 font-mono text-2xs text-fg-tertiary">{sample.node_id}</p>
+                                </div>
+                                <Badge tone={sample.cpu_percent >= 90 || memPct >= 90 ? "warning" : "success"}>
+                                  {t("nodes.telemetry.load", { load: sample.load1.toFixed(2) })}
+                                </Badge>
+                              </div>
+                              <div className="mt-3 grid grid-cols-2 gap-x-3.5 gap-y-2.5 text-xs">
+                                <div className="flex flex-col gap-0.5">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="inline-flex items-center gap-1 text-2xs text-fg-tertiary">
+                                      <MetricIcon kind="cpu" size="xs" />
+                                      CPU
+                                    </span>
+                                    <span className="font-mono text-xs font-semibold tabular-nums text-fg">
+                                      <MetricFlow value={sample.cpu_percent} decimals={1} suffix="%" />
+                                    </span>
+                                  </div>
+                                  <HairlineMeter value={sample.cpu_percent} tone={sample.cpu_percent >= 90 ? "danger" : sample.cpu_percent >= 75 ? "warning" : "cpu"} size="xs" label="CPU" />
+                                </div>
+                                <div className="flex flex-col gap-0.5">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="inline-flex items-center gap-1 text-2xs text-fg-tertiary">
+                                      <MetricIcon kind="memory" size="xs" />
+                                      {t("nodes.telemetry.memory")}
+                                    </span>
+                                    <span className="font-mono text-xs font-semibold tabular-nums text-fg">
+                                      <MetricFlow value={memPct} decimals={1} suffix="%" />
+                                    </span>
+                                  </div>
+                                  <HairlineMeter value={memPct} tone={memPct >= 90 ? "danger" : memPct >= 75 ? "warning" : "memory"} size="xs" label={t("nodes.telemetry.memory")} />
+                                </div>
+                                <div className="flex flex-col gap-0.5">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="inline-flex items-center gap-1 text-2xs text-fg-tertiary">
+                                      <MetricIcon kind="disk" size="xs" />
+                                      {t("nodes.telemetry.disk")}
+                                    </span>
+                                    <span className="font-mono text-2xs tabular-nums text-fg-secondary">
+                                      {fmtGiB(sample.disk_used_bytes)} ({diskPct.toFixed(0)}%)
+                                    </span>
+                                  </div>
+                                  <HairlineMeter value={diskPct} tone={diskPct >= 90 ? "danger" : diskPct >= 75 ? "warning" : "disk"} size="xs" label={t("nodes.telemetry.disk")} />
+                                </div>
+                                <div className="flex flex-col justify-between gap-0.5">
+                                  <span className="inline-flex items-center gap-1 text-2xs text-fg-tertiary">
+                                    <MetricIcon kind="network" size="xs" />
+                                    {t("nodes.telemetry.net")}
+                                  </span>
+                                  <p className="flex flex-wrap items-center gap-x-2 font-mono text-2xs tabular-nums text-fg-secondary">
+                                    <span className="inline-flex items-center gap-0.5">
+                                      <MetricIcon kind="download" size="xs" />
+                                      {fmtRate(sample.net_rx_bps)}
+                                    </span>
+                                    <span className="inline-flex items-center gap-0.5">
+                                      <MetricIcon kind="upload" size="xs" />
+                                      {fmtRate(sample.net_tx_bps)}
+                                    </span>
+                                  </p>
+                                </div>
+                              </div>
+                            </SpotlightCard>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {traffic.length > 0 ? (
+                    <Card as="section" className={telemetry.length > 0 ? "wide:col-span-5" : "wide:col-span-12"}>
+                      <CardHeader title={<span className="inline-flex items-center gap-2"><MetricIcon kind="traffic" tinted size="sm" />{t("nodes.telemetry.trafficTitle")}</span>} description={t("nodes.telemetry.trafficDesc")} />
+                      <CardBody>
+                        <TrafficBarChart
+                          items={traffic}
+                          labels={{ rx: t("nodes.telemetry.rx"), tx: t("nodes.telemetry.tx") }}
+                        />
+                      </CardBody>
+                    </Card>
+                  ) : null}
+                </div>
               ) : null}
-              {traffic.length > 0 ? (
-                <Card as="section">
-                  <CardHeader title={t("nodes.telemetry.trafficTitle")} description={t("nodes.telemetry.trafficDesc")} />
-                  <CardBody>
-                    <TrafficBarChart
-                      items={traffic}
-                      labels={{ rx: t("nodes.telemetry.rx"), tx: t("nodes.telemetry.tx") }}
-                    />
-                  </CardBody>
-                </Card>
-              ) : null}
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="type-title text-fg">{t("nodes.fleet.title")}</h2>
-                <span className="text-xs text-fg-tertiary">{t("nodes.fleet.count", { n: list.length })}</span>
-              </div>
-              {list.length === 0 ? (
-                <EmptyState
-                  icon={<Network className="size-5" />}
-                  title={t("nodes.fleet.empty")}
-                  description={t("nodes.fleet.emptyHint")}
-                  actions={
-                    <>
-                      <AppLink to="/nodes/tokens" className={buttonClassName("secondary", "md")}>{t("nodes.tab.tokens")}</AppLink>
-                      <AppLink to="/nodes/enroll" className={buttonClassName("primary", "md")}>{t("nodes.tab.enroll")}</AppLink>
-                    </>
-                  }
-                />
-              ) : (
-                <DataTable
-                  label={t("nodes.fleet.title")}
-                  columns={columns}
-                  rows={[...list].sort((a, b) => {
-                    const rank = (s: string) => (asNodeStatus(s) === "online" ? 0 : asNodeStatus(s) === "joining" ? 1 : asNodeStatus(s) === "offline" ? 2 : 3);
-                    return rank(a.status) - rank(b.status) || a.name.localeCompare(b.name);
-                  })}
-                  rowKey={(n) => n.id}
-                  onSelect={(n) => void navigate({ to: "/nodes/$id", params: { id: n.id } })}
-                  empty={t("nodes.fleet.empty")}
-                />
-              )}
             </div>
-            );
-          }}
+          )}
         </ResourceView>
       </div>
     </NodesScaffold>

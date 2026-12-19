@@ -5,10 +5,10 @@ import { TextField } from "../../components/base/TextField";
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { useI18n } from "../../i18n/i18n-context";
 import { parseDomains } from "./model";
 import { useSources } from "../../app/sources-context";
+import { queryKeys, useActionMutation } from "../../api";
 
 const NAME = /^[a-z0-9][a-z0-9.-]{0,62}$/;
 
@@ -26,16 +26,21 @@ function suggestName(domain: string | undefined): string | null {
 export function AcmeDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
   const source = useSources().certs;
-  const run = useRunAction();
+
   const [name, setName] = useState("");
   const [domains, setDomains] = useState("");
   const list = parseDomains(domains);
+  const orderCert = useActionMutation({
+    mutationFn: () => source.acme(name, list),
+    success: () => t("cert.acme.done", { name }),
+    invalidate: [queryKeys.hub.certs.all],
+    onSuccess: () => onDone(name),
+  });
   const suggestion = suggestName(list[0]);
   const nameError = name && !NAME.test(name) ? t("cert.acme.nameRule") : undefined;
   const ready = NAME.test(name) && list.length > 0;
   const submit = async () => {
-    if (await run(() => source.acme(name, list), t("cert.acme.done", { name }))) {
-      onDone(name);
+    if (await orderCert.run()) {
       setName("");
       setDomains("");
     }

@@ -9,7 +9,7 @@ export interface NavigateTarget {
   replace?: boolean;
 }
 
-/** 编程式导航：navigate 与 back。 */
+/** 编程式导航：navigate、navigatePath（动态已编码路径）与 back。 */
 export function useNavigation() {
   const navigate = useNavigate();
   const router = useRouter();
@@ -17,8 +17,12 @@ export function useNavigation() {
     ({ to, params, search, replace }: NavigateTarget) => navigate({ to: toRouterPath(to), params: params as never, search: search as never, replace }),
     [navigate],
   );
+  const goPath = useCallback(
+    (path: string, replace = false) => router.navigate({ to: path as never, replace }),
+    [router],
+  );
   const back = useCallback(() => router.history.back(), [router]);
-  return { navigate: go, back };
+  return { navigate: go, navigatePath: goPath, back };
 }
 
 /** 当前路径；href 含查询串与锚点（登录后回跳用）。 */

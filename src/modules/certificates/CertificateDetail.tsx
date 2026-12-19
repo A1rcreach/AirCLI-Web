@@ -6,15 +6,14 @@ import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Button } from "../../components/base/Button";
 import { Disclosure } from "../../components/base/Disclosure";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
-import { AppLink, useNavigation } from "../../routing";
+import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
 import { ExpiryBadge } from "./labels";
 import { certKindLabel, chainLength, type CertSearch } from "./model";
 
@@ -22,18 +21,21 @@ import { certKindLabel, chainLength, type CertSearch } from "./model";
 export function CertificateDetail({ name, search }: { name: string; search: CertSearch }) {
   const { t, format } = useI18n();
   const source = useSources().certs;
-  const page = useListDetail(name);
+  useListDetail(name);
   const now = useNow();
-  const run = useRunAction();
+
   const { navigate } = useNavigation();
-  const cert = useDomainQuery(["certs", "detail", name], (signal) => source.show(name, signal));
+  const hostId = useCurrentHostId();
+  const cert = useDomainQuery(queryKeys.hub.certs.detail(name), (signal) => source.show(name, signal));
   const [copied, setCopied] = useState(false);
-  const close = useCallback(() => void navigate({ to: "/certificates", search: { ...search } }), [navigate, search]);
-  const remove = async () => {
-    if (await run(() => source.remove(name), t("cert.deleted", { name }))) {
-      page.reload();
-      close();
-    }
+  const close = useCallback(() => void navigate({ to: "/hosts/$hostId/sites/certificates", params: { hostId }, search: { ...search } }), [hostId, navigate, search]);
+  const removeCert = useActionMutation({
+    mutationFn: () => source.remove(name),
+    success: () => t("cert.deleted", { name }),
+    invalidate: [queryKeys.hub.certs.all],
+    onSuccess: () => close(),
+  });  const remove = async () => {
+    await removeCert.run();
   };
   return (
     <InspectorContent title={name} onClose={close}>
@@ -75,7 +77,7 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
                 </div>
               </Disclosure>
             ) : null}
-            <AppLink to="/audit" search={{ target: "cert:" + c.name }} className="text-sm text-accent-fg hover:underline">
+            <AppLink to="/governance/audit" search={{ target: "cert:" + c.name }} className="text-sm text-accent-fg hover:underline">
               {t("cert.auditLink")}
             </AppLink>
             <Card as="section" className="border-state-danger/25 bg-(image:--danger-zone-bg)">

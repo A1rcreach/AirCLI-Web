@@ -2,22 +2,21 @@ import { useState } from "react";
 import { clsx } from "clsx";
 import { Download, FileDiff, FilePen, History, Lock, RotateCcw, TriangleAlert } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { AdminOnly, describeCause, useAvailability } from "../../access";
-import { ControlError } from "../../control";
+import { AdminOnly } from "../../access/ui";
+import { describeCause, useAvailability } from "../../access";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Skeleton } from "../../components/base/Skeleton";
 import { TextField } from "../../components/base/TextField";
-import { useToast } from "../../components/base/toast-context";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { InlineError } from "../../components/composite/InlineError";
 import { Time } from "../../components/composite/Time";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
-import { AppLink } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../routing";
 import type { ComposeVersionInfo } from "../../contract/contract";
 import { lineDiff, type DiffLine } from "./model";
 import { useServiceDetail } from "./service-detail-context";
@@ -43,40 +42,39 @@ export function ComposeFiles() {
   const { detail } = useServiceDetail();
   const s = detail.info;
   const { services: source } = useSources();
-  const history = useHostQuery(["services", "detail", s.name, "compose", "history"], (signal) => source.composeHistory(s.name, signal));
+  const history = useHostQuery((n) => queryKeys.host.services.composeHistory(n, s.name), (signal) => source.composeHistory(s.name, signal));
   const files = s.compose?.configFiles ?? [];
   const [path, setPath] = useState<string>(files[0] ?? "");
   return (
     <ScrollRegion label={t("services.tab.compose.files")} restorationId="services.tab">
       <div className="flex flex-col gap-3 p-4 narrow:gap-4 narrow:p-6">
-        <FilesHeader files={files} path={path} onPick={setPath} onImported={history.reload} />
+        <FilesHeader files={files} path={path} onPick={setPath}  />
         {history.isPending ? (
           <Skeleton className="h-72 w-full" />
         ) : history.isError && history.data === undefined ? (
           <ErrorCallout error={history.error} onRetry={history.reload} />
         ) : (
-          <FileWorkspace key={path} path={path} versions={(history.data ?? []).filter((v) => v.path === path)} onSaved={history.reload} />
+          <FileWorkspace key={path} path={path} versions={(history.data ?? []).filter((v) => v.path === path)} />
         )}
       </div>
     </ScrollRegion>
   );
 }
 
-function FilesHeader({ files, path, onPick, onImported }: { files: readonly string[]; path: string; onPick: (p: string) => void; onImported: () => void }) {
+function FilesHeader({ files, path, onPick }: { files: readonly string[]; path: string; onPick: (p: string) => void }) {
   const { t } = useI18n();
   const { detail } = useServiceDetail();
   const s = detail.info;
   const { services: source } = useSources();
-  const toast = useToast();
-  const importNow = async () => {
-    try {
-      const r = await source.composeImport(s.name, "");
-      toast({ title: r.recorded.length ? t("services.compose.imported", { n: r.recorded.length }) : t("services.compose.importedNone"), description: r.missing.length ? t("services.compose.missing", { files: r.missing.join(", ") }) : undefined, tone: "success" });
-      onImported();
-    } catch (err) {
-      toast({ title: t("action.failed"), description: err instanceof Error ? err.message : String(err), tone: "danger" });
-    }
-  };
+  const importCompose = useActionMutation({
+    mutationFn: () => source.composeImport(s.name, ""),
+    success: (r) => ({
+      title: r.recorded.length ? t("services.compose.imported", { n: r.recorded.length }) : t("services.compose.importedNone"),
+      description: r.missing.length ? t("services.compose.missing", { files: r.missing.join(", ") }) : undefined,
+    }),
+    invalidate: [queryMatchers.hostServiceDetail(s.name)],
+  });
+  const importNow = () => importCompose.run();
   return (
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div role="tablist" aria-label={t("services.compose.files")} className="flex flex-wrap gap-1.5">
@@ -100,7 +98,7 @@ function FilesHeader({ files, path, onPick, onImported }: { files: readonly stri
   );
 }
 
-function FileWorkspace({ path, versions, onSaved }: { path: string; versions: readonly ComposeVersionInfo[]; onSaved: () => void }) {
+function FileWorkspace({ path, versions }: { path: string; versions: readonly ComposeVersionInfo[] }) {
   const { t } = useI18n();
   const latest = versions[0];
   const [picked, setPicked] = useState<number | null>(null);
@@ -112,7 +110,7 @@ function FileWorkspace({ path, versions, onSaved }: { path: string; versions: re
     <div className="grid grid-cols-1 gap-3 narrow:min-h-[28rem] narrow:gap-4 wide:grid-cols-[17rem_minmax(0,1fr)]">
       <VersionList versions={versions} shown={shown} onPick={(v) => setPicked(v)} />
       {draft ? (
-        <Editor path={path} draft={draft} latest={latest} onChange={setDraft} onDone={() => (setDraft(null), setPicked(null), onSaved())} onReload={onSaved} />
+        <Editor path={path} draft={draft} latest={latest} onChange={setDraft} onDone={() => (setDraft(null), setPicked(null))} />
       ) : (
         <Viewer path={path} version={shown} previous={previous?.version ?? 0} isLatest={shown === (latest?.version ?? 0)} empty={!latest} onEdit={(text) => setDraft({ path, base: latest?.version ?? 0, text, note: "" })} />
       )}
@@ -177,13 +175,13 @@ function Viewer({ path, version, previous, isLatest, empty, onEdit }: { path: st
   const [diff, setDiff] = useState(false);
   const read = useAvailability("service.compose.show", s.name);
   const canRead = read.state === "available";
-  const text = useHostQuery(["services", "detail", s.name, "compose", "version", version], (signal) => source.composeShow(s.name, version, signal), {
+  const text = useHostQuery((n) => queryKeys.host.services.composeVersion(n, s.name, version), (signal) => source.composeShow(s.name, version, signal), {
     enabled: canRead && version > 0,
   });
-  const before = useHostQuery(["services", "detail", s.name, "compose", "version", previous], (signal) => source.composeShow(s.name, previous, signal), {
+  const before = useHostQuery((n) => queryKeys.host.services.composeVersion(n, s.name, previous), (signal) => source.composeShow(s.name, previous, signal), {
     enabled: canRead && diff && previous > 0,
   });
-  const machine = useHostQuery(["services", "detail", s.name, "compose", "files"], (signal) => source.composeFiles(s.name, signal), {
+  const machine = useHostQuery((n) => queryKeys.host.services.composeFiles(n, s.name), (signal) => source.composeFiles(s.name, signal), {
     enabled: canRead,
   });
   const current = text.data;
@@ -237,7 +235,7 @@ function useEditLock(): string | undefined {
   const { t } = useI18n();
   const { detail } = useServiceDetail();
   const { runtimes } = useSources();
-  const probe = useHostQuery(["runtimes", "list"], (signal) => runtimes.list(signal));
+  const probe = useHostQuery((n) => queryKeys.host.runtimes.list(n), (signal) => runtimes.list(signal));
   if (detail.info.origin === "registered") return t("services.compose.registered");
   if (probe.data?.docker?.flavor === "podman") return t("services.compose.podman");
   return undefined;
@@ -245,6 +243,7 @@ function useEditLock(): string | undefined {
 
 function ReadOnlyNote() {
   const { t } = useI18n();
+  const hostId = useCurrentHostId();
   const { detail } = useServiceDetail();
   const s = detail.info;
   if (s.origin !== "registered") return null;
@@ -252,7 +251,7 @@ function ReadOnlyNote() {
     <p className="flex flex-wrap items-center gap-2 rounded-md border border-line-subtle bg-inset px-3 py-2 text-xs text-fg-secondary">
       <Lock aria-hidden className="size-3.5 text-fg-tertiary" />
       {t("services.compose.registered")}
-      <AppLink to="/services/adopt" search={{ source: "compose", ref: s.ref.project }} className="text-accent-fg hover:underline">
+      <AppLink to="/hosts/$hostId/services/adopt" params={{ hostId }} search={{ source: "compose", ref: s.ref.project }} className="text-accent-fg hover:underline">
         {t("services.compose.adopt")}
       </AppLink>
     </p>
@@ -260,32 +259,35 @@ function ReadOnlyNote() {
 }
 
 /** 编辑器：基于 draft.base 版本；保存前要和最新版本不同；冲突时重读历史并保留改动 */
-function Editor({ path, draft, latest, onChange, onDone, onReload }: { path: string; draft: Draft; latest: ComposeVersionInfo | undefined; onChange: (d: Draft) => void; onDone: () => void; onReload: () => void }) {
+function Editor({ path, draft, latest, onChange, onDone }: { path: string; draft: Draft; latest: ComposeVersionInfo | undefined; onChange: (d: Draft) => void; onDone: () => void }) {
   const { t } = useI18n();
   const { detail } = useServiceDetail();
   const s = detail.info;
   const { services: source } = useSources();
-  const toast = useToast();
   const [error, setError] = useState<unknown>(null);
   const latestVersion = latest?.version ?? 0;
-  const base = useHostQuery(["services", "detail", s.name, "compose", "version", draft.base], (signal) => source.composeShow(s.name, draft.base, signal), {
+  const base = useHostQuery((n) => queryKeys.host.services.composeVersion(n, s.name, draft.base), (signal) => source.composeShow(s.name, draft.base, signal), {
     enabled: draft.base > 0,
   });
   const baseText = base.data?.text;
   const moved = latestVersion !== draft.base;
   const same = baseText !== undefined && baseText === draft.text;
   const lines = draft.text.split("\n").length;
-  const save = async () => {
+  const saveCompose = useActionMutation({
+    mutationFn: () => source.composeSet({ name: s.name, path, text: draft.text, expect_version: draft.base, ...(draft.note.trim() ? { note: draft.note.trim() } : {}) }),
+    success: () => ({ title: t("services.compose.saved", { path }), description: t("services.compose.savedHint") }),
+    errorToast: false,
+    invalidate: [queryMatchers.hostServiceDetail(s.name)],
+    onSuccess: () => onDone(),
+    onError: (err) => {
+      setError(err.cause);
+    },
+    // 版本冲突：别人先保存了，重读该服务的 compose 历史以拿到最新版本
+    invalidateOnError: (err) => (err.code === "AIR-CONFLICT" ? [queryMatchers.hostServiceDetail(s.name)] : undefined),
+  });
+  const save = () => {
     setError(null);
-    try {
-      await source.composeSet({ name: s.name, path, text: draft.text, expect_version: draft.base, ...(draft.note.trim() ? { note: draft.note.trim() } : {}) });
-    } catch (err) {
-      setError(err);
-      if (err instanceof ControlError && err.code === "AIR-CONFLICT") onReload();
-      return;
-    }
-    toast({ title: t("services.compose.saved", { path }), description: t("services.compose.savedHint"), tone: "success" });
-    onDone();
+    return saveCompose.run();
   };
   return (
     <section aria-label={t("services.compose.editor")} className="flex min-w-0 flex-col gap-3">

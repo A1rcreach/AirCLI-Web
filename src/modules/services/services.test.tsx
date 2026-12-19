@@ -1,4 +1,4 @@
-﻿import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
@@ -9,7 +9,8 @@ import { ControlError } from "../../control";
 import { createTestEventStream } from "../../events/testing";
 import { renderBackendText } from "../../i18n/backend-text";
 import { checkParam, initialParams, type ExtParam } from "./ext";
-import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, commandLine, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, parseAdoptSearch, parseLogSearch, parseServiceSearch, ratePerSecond, ringArcs, phaseCounts, isAutoObserved, openCandidates, placementText, takeOverSearch } from "./model";
+import { parseCommandLine, parsePorts, actionSupport, bootEnabled, candidateMatches, commandLine, serviceNameProblem, suggestedName, suggestedProcessName, dockerPort, dockerStarted, cpuPercent, filterServices, isDrifted, logMatcher, ratePerSecond, ringArcs, phaseCounts, isAutoObserved, openCandidates, placementText, takeOverSearch } from "./model";
+import { parseAdoptSearch, parseLogSearch, parseServiceSearch } from "./search";
 import type { Service } from "./source";
 import { installedRuntimes } from "../runtimes/model";
 import { createTestRuntimesSource, runtimeStatus } from "../runtimes/testing";
@@ -158,7 +159,7 @@ describe("新建服务", () => {
   });
   it("表单：看不到根列表时服务目录交给后端的默认根，名字即时校验，新建后进详情；服务端的拒绝贴在表单里并带请求 ID", async () => {
     const servicesSource = createTestServicesSource({ services: fleet() });
-    await renderRoute("/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
     const submit = within(dialog).getByRole("button", { name: /^新建服务/ });
@@ -191,7 +192,7 @@ describe("新建服务", () => {
     servicesSource.create = async () => {
       throw new ControlError(422, "argv[0] \"x\" is not allowed", "AIR-SAFETY-CHECK", "req-77", null);
     };
-    await renderRoute("/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
     await userEvent.type(within(dialog).getByRole("textbox", { name: "服务名" }), "api");
@@ -206,7 +207,7 @@ describe("新建服务", () => {
     expect(screen.queryByText(/这个页面在渲染或加载时出错/)).toBeNull();
   });
   it("没有 service.create 权限：对话框写原因，列表页的“新建”不可点", async () => {
-    await renderRoute("/services/new", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.create": verdict(false, "write", "standard", "admin-required") } }) });
+    await renderRoute("/hosts/local/services/new", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.create": verdict(false, "write", "standard", "admin-required") } }) });
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
     expect(await within(dialog).findByText(renderBackendText("zh-CN", { key: "reason.admin-required" }), { exact: false })).toBeTruthy();
   });
@@ -216,7 +217,7 @@ describe("服务页", () => {
   it("全宽清单：列表、相位筛选在地址里；收养入口显示候选数", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: fleet(), candidates: [candidate(), candidate({ ref: unitRef("airctl-ctl.service"), blocked: "airctl's own unit" })] });
-    await renderRoute("/services?phase=failed", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services?phase=failed", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     await screen.findByText("worker");
     expect(screen.queryByText("web")).toBeNull();
     expect(screen.getByRole("button", { name: /失败/, pressed: true })).toBeTruthy();
@@ -227,13 +228,13 @@ describe("服务页", () => {
     setWidth(1440);
     const ago = Math.floor(Date.now() / 1000) - 7200;
     const servicesSource = createTestServicesSource({ services: [service({ name: "web", changedAt: ago }), service({ name: "worker", changedAt: 0 })] });
-    const { unmount } = await renderRoute("/services", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    const { unmount } = await renderRoute("/hosts/local/services", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
     await screen.findByText("worker");
     const stamps = Array.from(document.querySelectorAll("time"));
     expect(stamps.map((e) => e.textContent)).toEqual(["2小时前"]);
     expect(stamps[0]?.getAttribute("datetime")).toBe(new Date(ago * 1000).toISOString());
     unmount();
-    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    await renderRoute("/hosts/local/services/web", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
     const detail = await screen.findByRole("region", { name: "规格" });
     expect(within(detail).getByText("最近变化")).toBeTruthy();
     expect(within(detail).getByText("2小时前")).toBeTruthy();
@@ -246,7 +247,7 @@ describe("服务页", () => {
     let lists = 0;
     let shows = 0;
     const counted = { ...servicesSource, list: () => (lists++, servicesSource.list()), show: (n: string) => (shows++, servicesSource.show(n)) };
-    const { unmount } = await renderRoute("/services", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
+    const { unmount } = await renderRoute("/hosts/local/services", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
     await screen.findByText("worker");
     expect(eventStream.subscribers).toBeGreaterThan(0);
     const l0 = lists;
@@ -259,7 +260,7 @@ describe("服务页", () => {
     expect(lists).toBe(l0 + 1);
     unmount();
 
-    await renderRoute("/services/web", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
+    await renderRoute("/hosts/local/services/web", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
     await screen.findByRole("region", { name: "规格" });
     const s0 = shows;
     eventStream.emit({ kind: "service.restarted", subject: "web" });
@@ -272,7 +273,7 @@ describe("服务页", () => {
     const servicesSource = createTestServicesSource({ services: [service({ name: "web" })] });
     let lists = 0;
     const counted = { ...servicesSource, list: () => (lists++, servicesSource.list()) };
-    await renderRoute("/services", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
+    await renderRoute("/hosts/local/services", { servicesSource: counted, eventStream, accessSource: createTestFactSource({ ops: READS }) });
     await screen.findByText("web");
     expect(screen.queryByRole("status")).toBeNull();
     const before = lists;
@@ -284,31 +285,35 @@ describe("服务页", () => {
   });
 
   it("窄屏只显示一栏；没有候选权限时收养按钮写原因", async () => {
-    await renderRoute("/services", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.candidates": verdict(false, "read", "none", "admin-required") } }) });
+    await renderRoute("/hosts/local/services", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.candidates": verdict(false, "read", "none", "admin-required") } }) });
     await screen.findByText("worker");
     expect(screen.queryByRole("region", { name: "服务概况" })).toBeNull();
     expect(screen.getByRole("button", { name: /收养/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("操作按钮：能力描述符说不行时写后端原因；能做的点确认后才执行并重读", async () => {
+  it("操作按钮：运行态主控胶囊只露重启与停止；次级操作收进更多菜单；确认后执行并切到停止态主控", async () => {
     const servicesSource = createTestServicesSource({ services: fleet() });
-    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/services/web", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const actions = await screen.findByRole("group", { name: "服务操作" });
-    const start = within(actions).getByRole("button", { name: /^启动/ });
-    expect(start.getAttribute("aria-disabled")).toBe("true");
-    expect(document.getElementById(start.getAttribute("aria-describedby") ?? "")?.textContent).toContain("the service is running");
-    expect(within(actions).queryByRole("button", { name: /^开机启动/ })).toBeNull();
+    // 运行态主控胶囊：仅露出重启、停止，不把“启动”灰着占坑
+    expect(within(actions).queryByRole("button", { name: /^启动/ })).toBeNull();
+    expect(within(actions).getByRole("button", { name: "重启" })).toBeTruthy();
+    await userEvent.click(within(actions).getByRole("button", { name: "更多操作" }));
+    expect(screen.queryByRole("menuitem", { name: /^开机启动/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^取消开机启动/ })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(within(actions).getByRole("button", { name: "停止" }));
     expect(servicesSource.calls).toEqual([]);
     expect(screen.getByText("停止 web？依赖它的服务可能受影响。")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "确认" }));
     await waitFor(() => expect(servicesSource.calls).toEqual(["stop web"]));
     expect(await screen.findByText("已停止 web")).toBeTruthy();
+    await waitFor(() => expect(within(actions).getByRole("button", { name: /^启动/ })).toBeTruthy());
   });
 
   it("权限按资源裁决：能力允许但角色不覆盖这个服务时写权限原因", async () => {
     const access = createTestFactSource({ ops: { ...READS, ...WRITES, "service.restart@web": verdict(false, "write", "none", "out-of-scope") } });
-    await renderRoute("/services/web", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: access });
+    await renderRoute("/hosts/local/services/web", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: access });
     const actions = await screen.findByRole("group", { name: "服务操作" });
     await waitFor(() => expect(within(actions).getByRole("button", { name: /重启/ }).getAttribute("aria-disabled")).toBe("true"));
     expect(within(actions).getByRole("button", { name: "停止" }).getAttribute("aria-disabled")).toBeNull();
@@ -317,17 +322,48 @@ describe("服务页", () => {
 
   it("问不到运行时：没有能力描述符，全部操作不可用，写明原因", async () => {
     const lost = service({ name: "web", phase: "unknown", reason: "daemon unreachable", capabilities: null, systemd: null });
-    await renderRoute("/services/web", { servicesSource: createTestServicesSource({ services: [lost] }), accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/services/web", { servicesSource: createTestServicesSource({ services: [lost] }), accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     expect(await screen.findByText(/现在问不到运行时/)).toBeTruthy();
-    const actions = screen.getByRole("group", { name: "服务操作" });
-    for (const b of within(actions).getAllByRole("button")) expect(b.getAttribute("aria-disabled")).toBe("true");
+    const capsule = screen.getByTestId("service-primary-capsule");
+    for (const b of within(capsule).getAllByRole("button")) expect(b.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    for (const item of screen.getAllByRole("menuitem")) expect(item.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("日志工具栏：高频范围直出、显示选项收纳、/ 与 f 快捷键以及 Docker 就近清空日志", async () => {
+    setWidth(1440);
+    const servicesSource = createTestServicesSource({
+      services: [containerService({ name: "grafana-c" })],
+      log: [{ at: 1_766_000_000 * 1e6, text: "INFO ready" }],
+    });
+    await renderRoute("/hosts/local/services/grafana-c/logs", {
+      servicesSource,
+      accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }),
+    });
+    const toolbar = await screen.findByRole("toolbar", { name: "日志工具条" });
+    expect(within(toolbar).getByRole("button", { name: "更多范围" })).toBeTruthy();
+    await userEvent.click(within(toolbar).getByRole("button", { name: "显示选项" }));
+    expect(screen.getByRole("menuitemcheckbox", { name: "时间" })).toBeTruthy();
+    expect(screen.getByRole("menuitemcheckbox", { name: "折行" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    // / 聚焦搜索框，f 切换跟随
+    await userEvent.keyboard("/");
+    expect(document.activeElement).toBe(within(toolbar).getByRole("searchbox", { name: "搜索日志（正则）" }));
+    (document.activeElement as HTMLElement).blur();
+    expect(within(toolbar).getByRole("button", { name: "跟随中" })).toBeTruthy();
+    await userEvent.keyboard("f");
+    expect(within(toolbar).getByRole("button", { name: "跟随" })).toBeTruthy();
+    // Docker 容器日志页就近提供清空日志入口（带确认）
+    await userEvent.click(within(toolbar).getByRole("button", { name: "清空日志" }));
+    await userEvent.click(await screen.findByRole("button", { name: "确认" }));
+    await waitFor(() => expect(servicesSource.calls).toContain("ext logs.clear grafana-c"));
   });
 
   it("日志：第一页按 service.logs_tail 读最后 N 行，之后带游标跟随；正则过滤", async () => {
     const log = Array.from({ length: 30 }, (_, i) => ({ at: (1_766_000_000 + i) * 1e6, text: (i % 3 ? "GET /ok " : "ERROR boom ") + i }));
     const servicesSource = createTestServicesSource({ services: fleet(), log });
     const settingSource = createTestSettingSource({ values: { "service.logs_tail": "100" } });
-    await renderRoute("/services/web/logs", { servicesSource, settingSource, accessSource: createTestFactSource({ ops: READS }) });
+    await renderRoute("/hosts/local/services/web/logs", { servicesSource, settingSource, accessSource: createTestFactSource({ ops: READS }) });
     const region = await screen.findByRole("log", { name: "日志" });
     await within(region).findByText("GET /ok 29");
     expect(servicesSource.logQueries[0]).toBe("web tail=100");
@@ -342,7 +378,7 @@ describe("服务页", () => {
   it("日志深链 ?since= 从那一刻读起", async () => {
     const log = Array.from({ length: 30 }, (_, i) => ({ at: (1_766_000_000 + i) * 1e6, text: "line " + i }));
     const servicesSource = createTestServicesSource({ services: fleet(), log });
-    await renderRoute("/services/web/logs?since=1766000025", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    await renderRoute("/hosts/local/services/web/logs?since=1766000025", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
     const region = await screen.findByRole("log", { name: "日志" });
     await within(region).findByText("line 25");
     expect(within(region).queryByText("line 24")).toBeNull();
@@ -351,11 +387,11 @@ describe("服务页", () => {
 
   it("资源：不支持采样时写后端原因；支持时显示 CPU 与内存", async () => {
     const noStats = service({ name: "timer", capabilities: capabilitiesFor("running", { stats: false }) });
-    const { unmount } = await renderRoute("/services/timer/metrics", { servicesSource: createTestServicesSource({ services: [noStats] }), accessSource: createTestFactSource({ ops: READS }) });
+    const { unmount } = await renderRoute("/hosts/local/services/timer/metrics", { servicesSource: createTestServicesSource({ services: [noStats] }), accessSource: createTestFactSource({ ops: READS }) });
     expect(await screen.findByText("这个服务没有资源统计")).toBeTruthy();
     expect(screen.getByText(/only for .service units/)).toBeTruthy();
     unmount();
-    await renderRoute("/services/web/metrics", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: READS }) });
+    await renderRoute("/hosts/local/services/web/metrics", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: READS }) });
     const mem = await screen.findByRole("region", { name: "内存" });
     expect(await within(mem).findByText("64 MiB")).toBeTruthy();
     expect(within(mem).getByText("上限 512 MiB")).toBeTruthy();
@@ -374,7 +410,7 @@ describe("服务页", () => {
     });
     const servicesSource = createTestServicesSource({ services: fleet(), details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 30, metrics: ["cpu", "restarts"], retentionDays: 0 }, alerts: [] } } } });
     const ops = { ...READS, "service.monitor.query": verdict(true), "service.monitor.catalog": verdict(true), "service.monitor.alerts": verdict(true) };
-    await renderRoute("/services/web/metrics", { servicesSource, monitorSource, accessSource: createTestFactSource({ ops }) });
+    await renderRoute("/hosts/local/services/web/metrics", { servicesSource, monitorSource, accessSource: createTestFactSource({ ops }) });
     const section = await screen.findByRole("region", { name: "采集时序" });
     expect(await within(section).findByText("50%")).toBeTruthy();
     expect(within(section).getByText("3 次/分")).toBeTruthy();
@@ -388,12 +424,12 @@ describe("服务页", () => {
 
   it("资源：未开启采集时不请求时序；不是管理员时说明只有管理员能读", async () => {
     const monitorSource = createTestMonitorSource();
-    const { unmount } = await renderRoute("/services/web/metrics", { servicesSource: createTestServicesSource({ services: fleet() }), monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(true) } }) });
+    const { unmount } = await renderRoute("/hosts/local/services/web/metrics", { servicesSource: createTestServicesSource({ services: fleet() }), monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(true) } }) });
     expect(await screen.findByText(/未开启指标采集/)).toBeTruthy();
     expect(monitorSource.queries).toEqual([]);
     unmount();
     const collecting = createTestServicesSource({ services: fleet(), details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 0, metrics: [], retentionDays: 0 }, alerts: [] } } } });
-    await renderRoute("/services/web/metrics", { servicesSource: collecting, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(false, "read", "none", "admin-required") } }) });
+    await renderRoute("/hosts/local/services/web/metrics", { servicesSource: collecting, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(false, "read", "none", "admin-required") } }) });
     expect(await screen.findByText("只有管理员能读采集的时序。")).toBeTruthy();
     expect(monitorSource.queries).toEqual([]);
   });
@@ -401,7 +437,7 @@ describe("服务页", () => {
   it("新建：管理员看得到根列表时默认选中后端标记的默认根（不认固定根名），新建时带上它", async () => {
     const servicesSource = createTestServicesSource({ services: fleet() });
     const monitorSource = createTestMonitorSource({ roots: [serviceRoot({ default: false }), serviceRoot({ name: "apps", default: true, builtin: false })] });
-    await renderRoute("/services/new", { servicesSource, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.discovery.config.get": verdict(true) } }) });
+    await renderRoute("/hosts/local/services/new", { servicesSource, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.discovery.config.get": verdict(true) } }) });
     await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
     await userEvent.type(within(dialog).getByRole("textbox", { name: "服务名" }), "api-worker");
@@ -415,7 +451,7 @@ describe("服务页", () => {
 
   it("收养：先预览（dry run），预览前确认不可点；确认后才带着预览摘要正式提交", async () => {
     const servicesSource = createTestServicesSource({ services: fleet(), candidates: [candidate({ ref: unitRef("grafana-server.service") }), candidate({ ref: unitRef("airctl-ctl.service"), blocked: "airctl's own unit" })] });
-    await renderRoute("/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect((await within(dialog).findByRole("radio", { name: /airctl-ctl.service/ })).getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(within(dialog).getByRole("radio", { name: /grafana-server.service/ }));
@@ -432,17 +468,17 @@ describe("服务页", () => {
   });
 
   it("收养：没有已创建、未安装的服务时说明要先创建，并给出网页新建的入口", async () => {
-    await renderRoute("/services/adopt?source=unit&ref=nginx.service&step=service", { servicesSource: createTestServicesSource({ services: [service({ name: "web" })], candidates: [candidate()] }), settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/adopt?source=unit&ref=nginx.service&step=service", { servicesSource: createTestServicesSource({ services: [service({ name: "web" })], candidates: [candidate()] }), settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     expect(await screen.findByText("没有可以接手的服务")).toBeTruthy();
     expect(screen.getByText(/可以在网页新建一个/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /^预览/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("Unit 面板只给管理员：没有权限写原因，有权限显示 drop-in 原文", async () => {
-    const { unmount } = await renderRoute("/services/web/x/systemd.unit", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.unit": verdict(false, "read", "none", "admin-required") } }) });
+    const { unmount } = await renderRoute("/hosts/local/services/web/x/systemd.unit", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.unit": verdict(false, "read", "none", "admin-required") } }) });
     expect(await screen.findByText(renderBackendText("zh-CN", { key: "reason.admin-required" }), { exact: false })).toBeTruthy();
     unmount();
-    await renderRoute("/services/web/x/systemd.unit", { servicesSource: createTestServicesSource({ services: fleet(), unitText: "[Service]\nUser=web" }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/web/x/systemd.unit", { servicesSource: createTestServicesSource({ services: fleet(), unitText: "[Service]\nUser=web" }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     expect(await screen.findByText("[Service]")).toBeTruthy();
     expect(screen.getByText("User")).toBeTruthy();
   });
@@ -451,7 +487,7 @@ describe("服务页", () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: fleet() });
     const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("not_installed", { reason: "no socket at /run/docker.sock" }) } });
-    await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: READS }) });
+    await renderRoute("/hosts/local/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: READS }) });
     await screen.findByText("web");
     expect(screen.queryByRole("group", { name: "按运行时筛选" })).toBeNull();
   });
@@ -460,38 +496,50 @@ describe("服务页", () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), containerService({ name: "grafana-c" })] });
     const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("ready", { version: "27.3.1" }) } });
-    const { unmount } = await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    const { unmount } = await renderRoute("/hosts/local/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const group = await screen.findByRole("group", { name: "按运行时筛选" });
     await userEvent.click(within(group).getByRole("button", { name: /docker/ }));
     await waitFor(() => expect(screen.queryByRole("link", { name: /^web/ })).toBeNull());
     unmount();
 
-    await renderRoute("/services/grafana-c", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/services/grafana-c", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const actions = await screen.findByRole("group", { name: "服务操作" });
-    const state = Object.fromEntries(within(actions).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-disabled") === "true" ? document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "?" : "ok"]));
-    expect(state).toEqual({ "停止": "ok", "重启": "ok", ["启动" + "not while the container is running"]: "not while the container is running", ["重载" + NO_RELOAD]: NO_RELOAD, "取消开机启动": "ok" });
+    const capsule = screen.getByTestId("service-primary-capsule");
+    expect(within(capsule).getAllByRole("button").map((b) => b.textContent)).toEqual(["重启", "停止"]);
+    await userEvent.click(within(actions).getByRole("button", { name: "更多操作" }));
+    const reloadItem = screen.getByRole("menuitem", { name: new RegExp("^重载") });
+    expect(reloadItem.getAttribute("aria-disabled")).toBe("true");
+    expect(reloadItem.textContent).toContain(NO_RELOAD);
+    expect(screen.getByRole("menuitem", { name: /^取消开机启动/ }).getAttribute("aria-disabled")).toBeNull();
+    await userEvent.keyboard("{Escape}");
     expect(screen.queryByText("只观测")).toBeNull();
     expect(screen.getAllByText("grafana/grafana:11.3.0").length).toBeGreaterThan(0);
-    await userEvent.click(within(actions).getByRole("button", { name: "停止" }));
+    await userEvent.click(within(capsule).getByRole("button", { name: "停止" }));
     const confirm = screen.queryByRole("button", { name: "确认" });
     if (confirm) await userEvent.click(confirm);
     await waitFor(() => expect(servicesSource.calls).toEqual(["stop grafana-c"]));
-    await waitFor(() => expect(within(actions).getByRole("button", { name: /^启动/ }).getAttribute("aria-disabled")).toBeNull());
+    await waitFor(() => expect(within(screen.getByTestId("service-primary-capsule")).getByRole("button", { name: /^启动/ }).getAttribute("aria-disabled")).toBeNull());
   });
 
   it("只登记的服务：生命周期按钮完全照后端能力表不可点并写后端原因，日志和资源照常", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), containerService({ name: "minio", origin: "registered", status: "running" })] });
-    await renderRoute("/services/minio", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/services/minio", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const actions = await screen.findByRole("group", { name: "服务操作" });
-    const buttons = within(actions).getAllByRole("button");
-    expect(buttons).toHaveLength(5);
-    const ext = within(await screen.findByRole("group", { name: "容器操作" })).getAllByRole("button");
-    expect(ext.length).toBeGreaterThan(0);
-    for (const b of [...buttons, ...ext]) {
+    const capsuleButtons = within(screen.getByTestId("service-primary-capsule")).getAllByRole("button");
+    expect(capsuleButtons).toHaveLength(2);
+    for (const b of capsuleButtons) {
       expect(b.getAttribute("aria-disabled")).toBe("true");
       expect(document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent).toContain("service minio is registered; AirCreach never changes it");
     }
+    await userEvent.click(within(actions).getByRole("button", { name: "更多操作" }));
+    const menuItems = screen.getAllByRole("menuitem");
+    expect(menuItems.length).toBeGreaterThan(5);
+    for (const item of menuItems) {
+      expect(item.getAttribute("aria-disabled")).toBe("true");
+      expect(item.textContent).toContain("service minio is registered; AirCreach never changes it");
+    }
+    await userEvent.keyboard("{Escape}");
     expect(screen.getByRole("link", { name: "进程" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "日志" })).toBeTruthy();
     expect(screen.queryByText("只观测")).toBeNull();
@@ -502,7 +550,7 @@ describe("服务页", () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: fleet() });
     const runtimesSource = createTestRuntimesSource({ runtimes: { systemd: runtimeStatus("ready"), docker: runtimeStatus("stopped", { reason: "docker.service is inactive" }) } });
-    await renderRoute("/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, "runtime.start": verdict(true, "write", "standard") } }) });
+    await renderRoute("/hosts/local/services", { servicesSource, runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, "runtime.start": verdict(true, "write", "standard") } }) });
     expect(await screen.findByText("docker.service is inactive")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "启动 docker" }));
     await userEvent.click(screen.getByRole("button", { name: "确认" }));
@@ -514,7 +562,7 @@ describe("服务页", () => {
   it("收养容器：候选按 unit / 容器分组；名字默认取容器名，即时校验；先预览，确认后带摘要提交", async () => {
     const cands = [candidate(), candidate({ source: "container", ref: containerRef("Grafana_OSS"), summary: "running (grafana/grafana-oss:11)" })];
     const servicesSource = createTestServicesSource({ services: fleet(), candidates: cands });
-    await renderRoute("/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect(await within(dialog).findByRole("region", { name: "systemd unit" })).toBeTruthy();
     const group = within(dialog).getByRole("region", { name: "Docker 容器" });
@@ -541,35 +589,37 @@ describe("服务页", () => {
     await waitFor(() => expect(servicesSource.calls[1]).toBe("adopt Grafana_OSS -> grafana-oss p-grafana-oss-Grafana_OSS"));
   });
 
-  it("Docker 扩展动作：能不能点看 capabilities.ext（运行中不能恢复），点击确认后写 service.ext，状态变了按钮跟着变", async () => {
+  it("Docker 扩展动作：按意图分组收进更多菜单，点击确认后写 service.ext，暂停态主控胶囊自动切出恢复按钮", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [containerService({ name: "grafana-c" })] });
-    await renderRoute("/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
-    const group = await screen.findByRole("group", { name: "容器操作" });
-    const state = () =>
-      Object.fromEntries(
-        within(group).getAllByRole("button").map((b) => {
-          const why = b.getAttribute("aria-disabled") === "true" ? document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "?" : "";
-          return [(b.textContent ?? "").replace(why, ""), why || "ok"];
-        }),
-      );
-    expect(state()).toEqual({ "暂停": "ok", "恢复": "not while the container is running", "发信号终止": "ok", "清空日志": "ok", "接入网络": "ok", "断开网络": "ok", "重建": "ok", "删除容器": "ok", "彻底删除": "ok" });
-    await userEvent.click(within(group).getByRole("button", { name: "暂停" }));
+    await renderRoute("/hosts/local/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
+    await userEvent.click(await screen.findByRole("button", { name: "更多操作" }));
+    expect(screen.getByText("运行控制")).toBeTruthy();
+    expect(screen.getByText("容器与网络")).toBeTruthy();
+    expect(screen.getByText("危险操作")).toBeTruthy();
+    const unpauseItem = screen.getByRole("menuitem", { name: /^恢复/ });
+    expect(unpauseItem.getAttribute("aria-disabled")).toBe("true");
+    expect(unpauseItem.textContent).toContain("not while the container is running");
+    await userEvent.click(screen.getByRole("menuitem", { name: "暂停" }));
     expect(await screen.findByText(/暂停 grafana-c？/)).toBeTruthy();
     expect(servicesSource.calls).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "确认" }));
     await waitFor(() => expect(servicesSource.calls).toEqual(["ext pause grafana-c"]));
-    await waitFor(() => expect(state()["恢复"]).toBe("ok"));
-    expect(state()["暂停"]).toBe("not while the container is paused");
+    // 暂停后主控胶囊自动切为 [恢复 | 停止]
+    await waitFor(() => expect(within(screen.getByTestId("service-primary-capsule")).getByRole("button", { name: "恢复" })).toBeTruthy());
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    const pauseAfter = screen.getByRole("menuitem", { name: /^暂停/ });
+    expect(pauseAfter.getAttribute("aria-disabled")).toBe("true");
+    expect(pauseAfter.textContent).toContain("not while the container is paused");
   });
 
   it("Docker 扩展动作：有参数的先在对话框里填，只带填了的；高危的按权限快照长按；没有权限的不可点并写原因", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [containerService({ name: "grafana-c" })] });
     const ops = { ...READS, ...WRITES, ...EXT_WRITES, "service.ext.docker.remove": verdict(false, "write", "none", "admin-required") };
-    await renderRoute("/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops }) });
-    const group = await screen.findByRole("group", { name: "容器操作" });
-    await userEvent.click(within(group).getByRole("button", { name: "发信号终止" }));
+    await renderRoute("/hosts/local/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops }) });
+    await userEvent.click(await screen.findByRole("button", { name: "更多操作" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "发信号终止" }));
     const dialog = await screen.findByRole("dialog", { name: "发信号终止 grafana-c" });
     // 信号是 enum：选项和默认值来自契约的参数声明
     const signal = within(dialog).getByRole("combobox", { name: "信号" });
@@ -582,10 +632,10 @@ describe("服务页", () => {
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
     await waitFor(() => expect(servicesSource.calls).toEqual(['ext kill grafana-c {"signal":"TERM"}']));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "发信号终止 grafana-c" })).toBeNull());
-    const remove = within(group).getByRole("button", { name: /^删除容器/ });
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    const remove = screen.getByRole("menuitem", { name: /^删除容器/ });
     expect(remove.getAttribute("aria-disabled")).toBe("true");
-    const purge = within(group).getByRole("button", { name: "彻底删除" });
-    await userEvent.click(purge);
+    await userEvent.click(screen.getByRole("menuitem", { name: "彻底删除" }));
     const purgeDialog = await screen.findByRole("dialog", { name: "彻底删除 grafana-c" });
     expect(within(purgeDialog).getByRole("switch", { name: "容器在运行也删除" })).toBeTruthy();
     expect(within(purgeDialog).getByRole("button", { name: /^彻底删除/ }).getAttribute("data-phase")).toBe("idle");
@@ -596,7 +646,7 @@ describe("服务页", () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [service({ name: "web" }), containerService({ name: "grafana-c" })] });
     const accessSource = createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } });
-    await renderRoute("/services/grafana-c/x/docker.top", { servicesSource, accessSource });
+    await renderRoute("/hosts/local/services/grafana-c/x/docker.top", { servicesSource, accessSource });
     const table = await screen.findByRole("table");
     expect(within(table).getByText("grafana server")).toBeTruthy();
     expect(within(table).getByRole("columnheader", { name: "COMMAND" })).toBeTruthy();
@@ -608,7 +658,7 @@ describe("服务页", () => {
 
   it("运行时面板：systemd 服务没有扩展动作和声明的面板", async () => {
     setWidth(1440);
-    await renderRoute("/services/web", { servicesSource: createTestServicesSource({ services: [service({ name: "web" })] }), accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
+    await renderRoute("/hosts/local/services/web", { servicesSource: createTestServicesSource({ services: [service({ name: "web" })] }), accessSource: createTestFactSource({ ops: { ...READS, ...WRITES, ...EXT_WRITES } }) });
     await screen.findByRole("group", { name: "服务操作" });
     expect(screen.queryByRole("group", { name: "容器操作" })).toBeNull();
     expect(screen.queryByRole("link", { name: "进程" })).toBeNull();
@@ -616,7 +666,7 @@ describe("服务页", () => {
 
   it("收养进程：进程候选单独一组，显示 PID、命令、用户、年龄；blocked 的禁用并写后端原因", async () => {
     const cands = [candidate(), processCandidate(), processCandidate({ pid: 900, argv: ["python3", "worker.py"], exe: "/usr/bin/python3", user: "app" }, "managed by pm2")];
-    await renderRoute("/services/adopt", { servicesSource: createTestServicesSource({ services: fleet(), candidates: cands }), settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/adopt", { servicesSource: createTestServicesSource({ services: fleet(), candidates: cands }), settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     const group = await within(dialog).findByRole("region", { name: "进程" });
     const ok = within(group).getByRole("radio", { name: /pid 4242/ });
@@ -635,7 +685,7 @@ describe("服务页", () => {
   it("收养进程：命名服务、只按名字勾选环境变量；预览展示计划步骤与后端说明；先预览，确认后带摘要提交", async () => {
     const servicesSource = createTestServicesSource({ services: fleet(), candidates: [processCandidate()] });
     // 点击档（权限快照给什么档就按什么档）：确认问题写明要停掉进程；hold 档由其他收养测试覆盖
-    await renderRoute("/services/adopt", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.adopt": verdict(true, "write", "standard") } }) });
+    await renderRoute("/hosts/local/services/adopt", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.adopt": verdict(true, "write", "standard") } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     await userEvent.click(await within(dialog).findByRole("radio", { name: /pid 4242/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
@@ -676,7 +726,7 @@ describe("服务页", () => {
   it("收养进程：名字是已创建、未安装的 managed 服务时交给它，服务目录取自它、不带环境变量", async () => {
     const draft = service({ name: "api-worker", home: "services", installed: false, phase: "unknown", capabilities: capabilitiesFor("stopped") });
     const servicesSource = createTestServicesSource({ services: [...fleet(), draft], candidates: [processCandidate()] });
-    await renderRoute("/services/adopt?source=process&ref=4242&step=service&target=api-worker", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/adopt?source=process&ref=4242&step=service&target=api-worker", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect(await within(dialog).findByText(/已创建、未安装的服务，进程会交给它/)).toBeTruthy();
     expect(within(dialog).queryByRole("combobox", { name: "服务根" })).toBeNull();
@@ -686,7 +736,7 @@ describe("服务页", () => {
   });
 
   it("收养进程：名字被别的服务占用时即时提示，不能预览", async () => {
-    await renderRoute("/services/adopt?source=process&ref=4242&step=service&target=web", { servicesSource: createTestServicesSource({ services: fleet(), candidates: [processCandidate()] }), settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/adopt?source=process&ref=4242&step=service&target=web", { servicesSource: createTestServicesSource({ services: fleet(), candidates: [processCandidate()] }), settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect((await within(dialog).findAllByText("这个名字已经有服务在用")).length).toBeGreaterThan(0);
     expect(within(dialog).getByRole("button", { name: /^预览/ }).getAttribute("aria-disabled")).toBe("true");
@@ -694,7 +744,7 @@ describe("服务页", () => {
 
   it("收养容器：同名容器已有 docker 服务时是换绑，名字取它、不选服务目录", async () => {
     const servicesSource = createTestServicesSource({ services: [...fleet(), containerService({ name: "cache", origin: "adopted", ref: containerRef("redis", "old000000000") })], candidates: [candidate({ source: "container", ref: containerRef("redis"), summary: "running (redis:7)" })] });
-    await renderRoute("/services/adopt?source=container&ref=redis&step=service", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/adopt?source=container&ref=redis&step=service", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect(((await within(dialog).findByRole("textbox", { name: "服务名" })) as HTMLInputElement).value).toBe("cache");
     expect(within(dialog).queryByRole("combobox", { name: "服务根" })).toBeNull();
@@ -718,28 +768,28 @@ describe("自动发现登记的服务", () => {
 
   it("详情：自动发现 · 仅观察，给接管入口；已接管的只标已接管", async () => {
     const servicesSource = createTestServicesSource({ services: [...fleet(), composeService({ project: "shop", auto: true, pinned: false }), containerService({ name: "cache", auto: true, pinned: true })] });
-    const { unmount } = await renderRoute("/services/shop", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    const { unmount } = await renderRoute("/hosts/local/services/shop", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     expect(await screen.findByText("自动发现 · 仅观察")).toBeTruthy();
     const link = screen.getByRole("link", { name: "接管" });
-    expect(link.getAttribute("href")).toContain("/services/adopt");
+    expect(link.getAttribute("href")).toContain("/hosts/local/services/adopt");
     expect(link.getAttribute("href")).toContain("source=compose");
     expect(link.getAttribute("href")).toContain("target=shop");
     unmount();
-    await renderRoute("/services/cache", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/cache", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     expect(await screen.findByText("已接管")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "接管" })).toBeNull();
   });
 
   it("列表：仅观察的服务带自动发现标记；服务目录位置在详情的契约里", async () => {
     const servicesSource = createTestServicesSource({ services: [service({ name: "web", home: "apps", group: "edge" }), composeService({ project: "shop", auto: true, pinned: false })] });
-    const { unmount } = await renderRoute("/services", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    const { unmount } = await renderRoute("/hosts/local/services", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
     const row = (await screen.findAllByText("shop"))[0]?.closest("a");
     if (!row) throw new Error("no row");
     expect(within(row).getByText("自动发现")).toBeTruthy();
     const web = screen.getAllByText("web")[0]?.closest("a");
     expect(web && within(web).queryByText("自动发现")).toBeNull();
     unmount();
-    await renderRoute("/services/web", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
+    await renderRoute("/hosts/local/services/web", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
     expect((await screen.findAllByText("apps / edge")).length).toBeGreaterThan(0);
   });
 
@@ -749,7 +799,7 @@ describe("自动发现登记的服务", () => {
       services: [...fleet(), cache],
       candidates: [candidate({ ref: unitRef("airctl-web.service"), service: "web" }), candidate({ source: "container", ref: containerRef("redis"), summary: "running (redis:7)", service: "cache", docker: { project: "", image: "redis:7", status: "running", members: [] } })],
     });
-    await renderRoute("/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+    await renderRoute("/hosts/local/services/adopt", { servicesSource, settingSource: typedConfirm(), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const dialog = await screen.findByRole("dialog", { name: "收养" });
     expect(await within(dialog).findByText("已归属服务 web")).toBeTruthy();
     expect(within(dialog).getByText("已归属 cache")).toBeTruthy();

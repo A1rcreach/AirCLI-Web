@@ -1,3 +1,4 @@
+import * as m from "motion/react-m";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useState } from "react";
 import { Plus, RefreshCw, Trash2, History } from "lucide-react";
@@ -10,12 +11,14 @@ import { Select } from "../../components/base/Select";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
-import { AppLink, useNavigation } from "../../routing";
-import { NodesScaffold } from "./NodesScaffold";
+import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
+import { PageScaffold } from "../../layout/PageScaffold";
+import { TabLinks } from "../../components/composite/TabLinks";
+import { HairlineMeter, KpiTile, MetricIcon } from "../../components/visual";
+import { SPRING_SNAPPY } from "../../primitive/motion";
 import { JobPhaseBadge } from "./labels";
 import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
 import type { RestoreJob } from "./source";
@@ -26,10 +29,10 @@ export function RestoreJobsPage() {
   const { t, format } = useI18n();
   const source = useSources().nodes;
   const now = useNow();
-  const run = useRunAction();
   const { navigate } = useNavigation();
-  const jobs = useDomainQuery(["nodes", "restore"], (signal) => source.listRestore(signal));
-  const nodes = useDomainQuery(["nodes", "list"], (signal) => source.list(signal));
+  const hostId = useCurrentHostId();
+  const jobs = useDomainQuery(queryKeys.hub.nodes.restoreJobs, (signal) => source.listRestore(signal));
+  const nodes = useDomainQuery(queryKeys.hub.nodes.list, (signal) => source.list(signal));
   const [open, setOpen] = useState(false);
   const [sourceId, setSourceId] = useState("");
   const [targetId, setTargetId] = useState("");
@@ -44,7 +47,7 @@ export function RestoreJobsPage() {
       key: "id",
       header: t("nodes.job.id"),
       cell: (j) => (
-        <AppLink to="/nodes/restore/$id" params={{ id: j.id }} className="font-mono text-xs text-accent-fg hover:underline">
+        <AppLink to="/hosts/$hostId/system/restore/$id" params={{ hostId, id: j.id }} className="font-mono text-xs text-accent-fg hover:underline">
           {j.id}
         </AppLink>
       ),
@@ -58,6 +61,12 @@ export function RestoreJobsPage() {
         return (
           <span className="flex flex-wrap items-center gap-2">
             <JobPhaseBadge phase={j.phase} />
+            <HairlineMeter
+              className="max-w-20"
+              size="xs"
+              value={ok ? 100 : awaiting ? 68 : j.phase === "running" ? 45 : j.phase === "failed" ? 100 : 12}
+              tone={ok ? "success" : j.phase === "failed" ? "danger" : awaiting ? "accent" : "warning"}
+            />
             {j.phase === "cancelled" ? null : ok ? (
               <Badge tone="success">{t("nodes.restore.statusApplied")}</Badge>
             ) : awaiting ? (
@@ -110,13 +119,31 @@ export function RestoreJobsPage() {
     });
     setOpen(false);
     resetForm();
-    jobs.reload();
-    void navigate({ to: "/nodes/restore/$id", params: { id: job.id } });
+    void navigate({ to: "/hosts/$hostId/system/restore/$id", params: { hostId, id: job.id } });
   };
+  const createJob = useActionMutation({
+    mutationFn: create,
+    success: () => t("nodes.restore.created"),
+    invalidate: [queryKeys.hub.nodes.restoreJobs],
+  });
 
   return (
-    <NodesScaffold
-      section="restore"
+    <PageScaffold
+      title={t("host.tab.restore")}
+      description={t("nodes.restore.listHint")}
+      eyebrow={t("nav.host.system")}
+      regionLabel={t("host.tab.restore")}
+      tabs={
+        <TabLinks
+          variant="underline"
+          label={t("nav.host.system")}
+          tabs={[
+            { key: "info", label: t("host.tab.systemInfo"), to: "/hosts/$hostId/system", params: { hostId }, current: false },
+            { key: "sync", label: t("host.tab.sync"), to: "/hosts/$hostId/system/sync", params: { hostId }, current: false },
+            { key: "restore", label: t("host.tab.restore"), to: "/hosts/$hostId/system/restore", params: { hostId }, current: true },
+          ]}
+        />
+      }
       actions={
         <div className="flex gap-2">
           <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={jobs.reload}>
@@ -138,12 +165,46 @@ export function RestoreJobsPage() {
       <ResourceView resource={jobs}>
         {(list) => (
           <div className="flex flex-col gap-4">
+            <m.section
+              aria-label={t("nodes.tab.restore")}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_SNAPPY}
+              className="grid grid-cols-2 gap-2.5 narrow:grid-cols-4"
+            >
+              <KpiTile label={t("nodes.tab.restore")} value={list.length} icon="restore" iconTinted />
+              <KpiTile
+                label={t("nodes.restore.statusAwaiting")}
+                value={list.filter((j) => restoreReadyToConfirm(j.phase, j.targetResults)).length}
+                tone="info"
+                icon="uptime"
+                iconTinted
+              />
+              <KpiTile
+                label={t("nodes.restore.statusApplied")}
+                value={list.filter((j) => jobReallySucceeded(j.phase, j.targetResults)).length}
+                tone="success"
+                icon="security"
+                iconTinted
+                meter={list.length > 0 ? { value: (list.filter((j) => jobReallySucceeded(j.phase, j.targetResults)).length / list.length) * 100, tone: "success" } : undefined}
+              />
+              <KpiTile
+                label={t("nodes.job.failed")}
+                value={list.filter((j) => j.phase === "failed").length}
+                tone={list.some((j) => j.phase === "failed") ? "danger" : "default"}
+                icon="alerts"
+                iconTinted
+              />
+            </m.section>
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="type-title text-fg">{t("nodes.tab.restore")}</h2>
-                <p className="mt-1 text-sm text-fg-secondary">{t("nodes.restore.listHint")}</p>
+              <div className="flex items-center gap-2.5">
+                <MetricIcon kind="restore" tinted size="sm" />
+                <div>
+                  <h2 className="type-title text-fg">{t("nodes.tab.restore")}</h2>
+                  <p className="mt-0.5 text-sm text-fg-secondary">{t("nodes.restore.listHint")}</p>
+                </div>
               </div>
-              <span className="text-xs text-fg-tertiary">{t("nodes.restore.count", { n: list.length })}</span>
+              <span className="font-mono text-xs text-fg-tertiary">{t("nodes.restore.count", { n: list.length })}</span>
             </div>
             {list.length === 0 ? (
               <EmptyState icon={<History className="size-5" />} title={t("nodes.restore.empty")} description={t("nodes.restore.emptyHint")} />
@@ -153,7 +214,7 @@ export function RestoreJobsPage() {
                 columns={columns}
                 rows={list}
                 rowKey={(j) => j.id}
-                onSelect={(j) => void navigate({ to: "/nodes/restore/$id", params: { id: j.id } })}
+                onSelect={(j) => void navigate({ to: "/hosts/$hostId/system/restore/$id", params: { hostId, id: j.id } })}
                 empty={t("nodes.restore.empty")}
               />
             )}
@@ -177,7 +238,7 @@ export function RestoreJobsPage() {
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 {t("dialog.cancel")}
               </Button>
-              <ActionButton op="node.restore.create" variant="primary" onRun={() => void run(create, t("nodes.restore.created"))}>
+              <ActionButton op="node.restore.create" variant="primary" onRun={() => void createJob.run()}>
                 {t("nodes.restore.create")}
               </ActionButton>
             </>
@@ -256,7 +317,7 @@ export function RestoreJobsPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </NodesScaffold>
+    </PageScaffold>
   );
 }
 

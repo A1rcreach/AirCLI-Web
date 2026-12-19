@@ -1,16 +1,18 @@
+import { HairlineMeter } from "../../components/visual";
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Clock, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
-import { useAppClient, queryKeys } from "../../api";
+import { useAppClient, queryKeys, useActionMutation } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { useNow } from "../../primitive/time";
 import { Badge } from "../../components/base/Badge";
 import { TextField } from "../../components/base/TextField";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { ActionButton } from "../../components/composite/ActionButton";
+import { OrbitalLoader } from "../../brand";
+import { StatBand } from "../../components/composite/StatBand";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { useRunAction } from "../../components/composite/run-action";
 import { Time } from "../../components/composite/Time";
 import type { JITGrantInfo } from "../../contract/contract";
 
@@ -31,8 +33,6 @@ function fmtRemaining(sec: number): string {
 export function JitNodePanel({ nodeId }: { nodeId: string }) {
   const { t } = useI18n();
   const client = useAppClient();
-  const qc = useQueryClient();
-  const runAction = useRunAction();
   const nowSec = Math.floor(useNow(1000) / 1000);
 
   const [hostUser, setHostUser] = useState("root");
@@ -40,7 +40,7 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
   const [ttl, setTtl] = useState<number>(900);
 
   const { data: grants = [], isLoading, error, refetch } = useQuery<JITGrantInfo[]>({
-    queryKey: queryKeys.jit(nodeId),
+    queryKey: queryKeys.hub.jit.grants(nodeId),
     queryFn: async () => {
       const res = await client.call("jit.grant.list", { node_id: nodeId });
       return Array.isArray(res) ? res : [];
@@ -48,31 +48,48 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
     enabled: Boolean(nodeId),
   });
 
+  const requestGrant = useActionMutation({
+    mutationFn: (user: string) =>
+      client.call("jit.grant.request", {
+        node_id: nodeId,
+        host_user: user,
+        ttl_seconds: ttl,
+        ...(reason.trim() ? { reason: reason.trim() } : {}),
+      }),
+    success: (_res, user) => t("jit.requested", { user }),
+    invalidate: [queryKeys.hub.jit.grants(nodeId)],
+    onSettled: () => setReason(""),
+  });
+  const revokeGrant = useActionMutation({
+    mutationFn: (grant: JITGrantInfo) => client.call("jit.grant.revoke", { id: grant.id }),
+    success: () => t("jit.revoked"),
+    invalidate: [queryKeys.hub.jit.grants(nodeId)],
+  });
+
   const handleRequest = async () => {
     const user = hostUser.trim();
     if (!user) return;
-    await runAction(
-      () =>
-        client.call("jit.grant.request", {
-          node_id: nodeId,
-          host_user: user,
-          ttl_seconds: ttl,
-          ...(reason.trim() ? { reason: reason.trim() } : {}),
-        }),
-      t("jit.requested", { user }),
-    );
-    setReason("");
-    void qc.invalidateQueries({ queryKey: queryKeys.jit(nodeId) });
+    await requestGrant.run(user);
   };
 
   const handleRevoke = async (grant: JITGrantInfo) => {
-    await runAction(() => client.call("jit.grant.revoke", { id: grant.id }), t("jit.revoked"));
-    void qc.invalidateQueries({ queryKey: queryKeys.jit(nodeId) });
+    await revokeGrant.run(grant);
   };
+
+  const activeCount = grants.filter((g) => g.state === "active" && g.expires_at > nowSec).length;
+  const revokedCount = grants.filter((g) => g.state === "revoked").length;
+  const expiredCount = Math.max(0, grants.length - activeCount - revokedCount);
+  const stats = [
+    { key: "active", label: t("jit.state.active"), value: activeCount, tone: activeCount > 0 ? "text-state-success" : "text-fg-tertiary" },
+    { key: "revoked", label: t("jit.state.revoked"), value: revokedCount, tone: revokedCount > 0 ? "text-state-danger" : "text-fg-tertiary" },
+    { key: "expired", label: t("jit.state.expired"), value: expiredCount, tone: "text-fg-secondary" },
+    { key: "total", label: t("jit.list.title"), value: grants.length, tone: "text-accent-fg" },
+  ];
 
   return (
     <div className="flex flex-col gap-5">
-      <Card>
+      <StatBand label={t("jit.list.title")} stats={stats} className="material-glass hairline-top rounded-xl shadow-floating" />
+      <Card className="surface-hero surface-chamfer-sm hairline-top">
         <CardHeader title={t("jit.request.title")} description={t("jit.request.desc")} />
         <CardBody className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 narrow:grid-cols-2">
@@ -128,7 +145,7 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
           {error ? (
             <ErrorCallout error={error} onRetry={() => void refetch()} />
           ) : isLoading ? (
-            <div className="py-6 text-center text-sm text-fg-tertiary">{t("state.loading")}</div>
+            <div className="flex min-h-32 items-center justify-center"><OrbitalLoader size={40} label={t("state.loading")} /></div>
           ) : grants.length === 0 ? (
             <EmptyState
               icon={<ShieldAlert aria-hidden className="size-5" />}
@@ -142,7 +159,7 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
                 const isActive = g.state === "active" && remaining > 0;
                 const pct = isActive && g.ttl_seconds > 0 ? Math.min(100, Math.round((remaining / g.ttl_seconds) * 100)) : 0;
                 return (
-                  <div key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div key={g.id} data-state={isActive ? "active" : g.state} className={isActive ? "my-1.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/35 bg-accent-soft/20 px-3 py-3" : "flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"}>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-medium text-fg">{g.host_user}</span>
@@ -160,12 +177,7 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
                           <span className="inline-flex items-center gap-1.5 font-mono text-accent-fg">
                             <Clock aria-hidden className="size-3" />
                             {fmtRemaining(remaining)}
-                            <span className="inline-block h-1.5 w-16 overflow-hidden rounded-full bg-inset">
-                              <span
-                                className="block h-full rounded-full bg-accent transition-[width] duration-normal"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </span>
+                            <HairlineMeter className="w-20" value={pct} tone={pct <= 20 ? "warning" : "accent"} size="xs" label={g.host_user} />
                           </span>
                         ) : null}
                       </div>

@@ -1,4 +1,5 @@
 import { FilterBar } from "../../components/composite/FilterBar";
+import { StatBand } from "../../components/composite/StatBand";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { useState, type ReactNode } from "react";
 import { Plus, RefreshCw } from "lucide-react";
@@ -10,7 +11,7 @@ import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { Time } from "../../components/composite/Time";
@@ -34,11 +35,11 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
   const source = useSources().identity;
   const now = useNow();
   const { navigate } = useNavigation();
-  const accounts = useDomainQuery(["identity", "accounts"], (signal) => source.accounts(signal));
+  const accounts = useDomainQuery(queryKeys.hub.identity.accounts, (signal) => source.accounts(signal));
   const [selected, setSelected] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const create = useAvailability("identity.account.create");
-  const setSearch = (patch: Partial<AccountSearch>) => void navigate({ to: "/identity/accounts", search: { ...search, ...patch }, replace: true });
+  const setSearch = (patch: Partial<AccountSearch>) => void navigate({ to: "/governance/identity/accounts", search: { ...search, ...patch }, replace: true });
 
   const columnIds = useSettingValue<readonly string[]>("identity.columns", ACCOUNT_COLUMNS);
   const columns: Column<Account>[] = pickColumns(columnIds, [
@@ -79,8 +80,17 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
         <ResourceView resource={accounts}>
           {(all) => {
             const roles = [...new Set(all.flatMap((a) => a.roles))].sort();
+            const enabled = all.filter((a) => !a.disabled).length;
+            const disabled = all.length - enabled;
+            const stats = [
+              { key: "total", label: t("identity.accounts"), value: all.length, tone: "text-fg" },
+              { key: "enabled", label: t("identity.enabled"), value: enabled, tone: "text-state-success" },
+              { key: "disabled", label: t("identity.disabled"), value: disabled, tone: disabled > 0 ? "text-state-warning" : "text-fg-tertiary" },
+              { key: "roles", label: t("identity.roles"), value: roles.length, tone: "text-accent-fg" },
+            ];
             return (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-4">
+                <StatBand label={t("identity.accounts")} stats={stats} className="material-glass hairline-top rounded-xl shadow-floating" />
                 <FilterBar label={t("common.filter.label")} search={<SearchInput label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={(q) => setSearch({ q: q || undefined })} placeholder={t("identity.filter.qPlaceholder")} />}>
                   <Select variant="filter" label={t("identity.col.roles")} value={search.role ?? ALL} onValueChange={(v) => setSearch({ role: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...roles.map((r) => ({ value: r, label: r }))]} />
                 </FilterBar>
@@ -91,7 +101,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
                   rowKey={(a) => a.name}
                   selectedKey={selected}
                   rowTone={(a) => (a.disabled ? "muted" : undefined)}
-                  onSelect={(a) => void navigate({ to: "/identity/accounts/$account", params: { account: a.name }, search: { ...search } })}
+                  onSelect={(a) => void navigate({ to: "/governance/identity/accounts/$account", params: { account: a.name }, search: { ...search } })}
                   empty={all.length ? t("audit.emptyFiltered") : t("identity.accounts.empty")}
                 />
               </div>
@@ -105,7 +115,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
         onDone={(name) => {
           setCreateOpen(false);
           accounts.reload();
-          void navigate({ to: "/identity/accounts/$account", params: { account: name }, search: { ...search } });
+          void navigate({ to: "/governance/identity/accounts/$account", params: { account: name }, search: { ...search } });
         }}
       />
       {detail}

@@ -1,0 +1,95 @@
+import { AuroraWebGLRenderer, STATIC_HERO_FRAME_SEC } from "./auroraRenderer";
+
+export type AuroraWorkerInbound =
+  | {
+      readonly type: "init";
+      readonly canvas: OffscreenCanvas;
+      readonly width: number;
+      readonly height: number;
+      readonly dpr: number;
+      readonly theme: string;
+      readonly reduced: boolean;
+      readonly hidden: boolean;
+    }
+  | { readonly type: "resize"; readonly width: number; readonly height: number; readonly dpr: number }
+  | { readonly type: "theme"; readonly theme: string }
+  | { readonly type: "visibility"; readonly hidden: boolean }
+  | { readonly type: "motion"; readonly reduced: boolean }
+  | { readonly type: "dispose" };
+
+export type AuroraWorkerOutbound =
+  | { readonly type: "ready" }
+  | { readonly type: "fallback" };
+
+interface WorkerScopeLike {
+  onmessage: ((event: MessageEvent<AuroraWorkerInbound>) => void) | null;
+  postMessage(message: AuroraWorkerOutbound): void;
+}
+
+const workerScope = globalThis as unknown as WorkerScopeLike;
+
+let renderer: AuroraWebGLRenderer | null = null;
+let isHidden = false;
+let isReduced = false;
+
+function syncLoop(): void {
+  if (!renderer) return;
+  if (isHidden) {
+    renderer.pause();
+    return;
+  }
+  if (isReduced) {
+    renderer.pause();
+    renderer.renderFrame(STATIC_HERO_FRAME_SEC);
+    return;
+  }
+  renderer.start();
+}
+
+workerScope.onmessage = (event: MessageEvent<AuroraWorkerInbound>) => {
+  const msg = event.data;
+  switch (msg.type) {
+    case "init": {
+      renderer?.dispose();
+      renderer = AuroraWebGLRenderer.create(msg.canvas, msg.theme);
+      if (!renderer) {
+        workerScope.postMessage({ type: "fallback" });
+        return;
+      }
+      isHidden = msg.hidden;
+      isReduced = msg.reduced;
+      renderer.resize(msg.width, msg.height, msg.dpr);
+      renderer.renderFrame(STATIC_HERO_FRAME_SEC);
+      syncLoop();
+      workerScope.postMessage({ type: "ready" });
+      break;
+    }
+    case "resize": {
+      if (!renderer) return;
+      renderer.resize(msg.width, msg.height, msg.dpr);
+      if (!renderer.isRunning()) {
+        renderer.renderFrame();
+      }
+      break;
+    }
+    case "theme": {
+      renderer?.setTheme(msg.theme);
+      break;
+    }
+    case "visibility": {
+      isHidden = msg.hidden;
+      syncLoop();
+      break;
+    }
+    case "motion": {
+      isReduced = msg.reduced;
+      syncLoop();
+      break;
+    }
+    case "dispose": {
+      renderer?.dispose();
+      renderer = null;
+      break;
+    }
+  }
+};

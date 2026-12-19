@@ -5,7 +5,7 @@ import { Button } from "../base/Button";
 import { ConfirmButton } from "../base/ConfirmButton";
 import { HoldToConfirmButton } from "../base/HoldToConfirmButton";
 import { TypeToConfirmButton } from "../base/TypeToConfirmButton";
-import type { ButtonVariant } from "../base/button-styles";
+import type { ButtonSize, ButtonVariant } from "../base/button-styles";
 import { useSettingValue } from "../../settings";
 
 interface ActionButtonProps {
@@ -18,6 +18,8 @@ interface ActionButtonProps {
   onRun: () => void;
   icon?: ReactNode;
   variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
   /** 业务状态不允许时后端给的原因（例如能力描述符说“正在运行，不能启动”）：权限允许也不可点，原因写这条 */
   blocked?: string;
   children: ReactNode;
@@ -29,7 +31,7 @@ interface ActionButtonProps {
  * 业务状态由业务模块用自己的后端事实给出（blocked），不另做约束层；它优先于权限原因：先说“现在做不了”，再说“你不能做”。
  * 不可用时按钮仍显示，原因写在提示和 aria-describedby 里；权限待定时按钮不可点但不报原因。
  */
-export function ActionButton({ op, resource, subject, question, onRun, icon, variant = "secondary", blocked, children }: ActionButtonProps) {
+export function ActionButton({ op, resource, subject, question, onRun, icon, variant = "secondary", size = "md", className, blocked, children }: ActionButtonProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const a = useAvailability(op, resource);
@@ -39,27 +41,27 @@ export function ActionButton({ op, resource, subject, question, onRun, icon, var
   const tier = a.state === "available" ? a.confirm : "none";
   if (tier === "critical" && method === "type") {
     return (
-      <TypeToConfirmButton phrase={subject ?? resource ?? (typeof children === "string" ? children : t("confirm.typeWord"))} onConfirm={onRun} icon={icon} unavailableReason={reason}>
+      <TypeToConfirmButton phrase={subject ?? resource ?? (typeof children === "string" ? children : t("confirm.typeWord"))} onConfirm={onRun} size={size} icon={icon} unavailableReason={reason} className={className}>
         {children}
       </TypeToConfirmButton>
     );
   }
   if (tier === "critical") {
     return (
-      <HoldToConfirmButton onConfirm={onRun} icon={icon} unavailableReason={reason} holdMs={holdMs}>
+      <HoldToConfirmButton onConfirm={onRun} size={size} icon={icon} unavailableReason={reason} holdMs={holdMs} className={className}>
         {children}
       </HoldToConfirmButton>
     );
   }
   if (tier === "standard") {
     return (
-      <ConfirmButton question={question ?? children} onConfirm={onRun} icon={icon} variant={variant} unavailableReason={reason}>
+      <ConfirmButton question={question ?? children} onConfirm={onRun} size={size} icon={icon} variant={variant} unavailableReason={reason} className={className}>
         {children}
       </ConfirmButton>
     );
   }
   return (
-    <Button variant={variant} icon={icon} onClick={onRun} unavailableReason={reason}>
+    <Button variant={variant} size={size} icon={icon} onClick={onRun} unavailableReason={reason} className={className}>
       {children}
     </Button>
   );

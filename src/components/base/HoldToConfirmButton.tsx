@@ -62,6 +62,7 @@ export function HoldToConfirmButton({ children, onConfirm, holdMs, size = "md", 
       aria-disabled={unavailableReason ? true : undefined}
       aria-describedby={hintId}
       data-phase={phase}
+      data-light="danger"
       onPointerDown={(e) => {
         if (e.button === 0) start();
       }}
@@ -83,6 +84,7 @@ export function HoldToConfirmButton({ children, onConfirm, holdMs, size = "md", 
           transitionDuration: phase === "holding" ? `${holdMs}ms` : "var(--motion-duration-normal)",
         }}
       />
+      <span aria-hidden data-light-layer="" />
       <span className="relative inline-flex items-center gap-2">
         {icon}
         {label}

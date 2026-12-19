@@ -1,0 +1,221 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, screen, waitFor } from "@testing-library/react";
+import { renderRoute, renderWithProviders } from "../testing/render-with-providers";
+import { createTestSettingSource } from "../settings/testing";
+import { createTestFactSource, verdict } from "../access/testing";
+import { createTestServicesSource, service } from "../modules/services/testing";
+import { isMotionReduced } from "./reduced-motion";
+import { SharedPiece, SharedSurface, SharedLayoutGroup } from "./shared-element";
+import { sharedId } from "./shared-id";
+import { installStageParallax, parallaxOffset, PARALLAX } from "./stage-parallax";
+import { Button } from "../components/base/Button";
+
+const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
+const motionCss = readFileSync(join(import.meta.dirname, "../styles/motion.css"), "utf8");
+
+afterEach(() => {
+  delete document.documentElement.dataset.motion;
+  for (const v of ["--stage-scroll-y", "--stage-parallax-back", "--stage-parallax-mid", "--stage-parallax-fore"]) document.documentElement.style.removeProperty(v);
+});
+
+describe("共享元素无缝变形（第 5 条）", () => {
+  it("sharedId 为同一对象的不同部位生成稳定且互不相同的 id", () => {
+    expect(sharedId("service", "web", "surface")).toBe("service:web:surface");
+    expect(sharedId("service", "web", "orb")).not.toBe(sharedId("service", "web", "title"));
+  });
+
+  it("默认情况下共享容器与身份片段挂上 layoutId 形变", async () => {
+    await renderWithProviders(
+      <SharedLayoutGroup id="t">
+        <SharedSurface id="a">
+          <SharedPiece id="b">名字</SharedPiece>
+        </SharedSurface>
+      </SharedLayoutGroup>,
+    );
+    expect(document.querySelectorAll('[data-shared-motion="on"]').length).toBe(2);
+  });
+
+  it("ui.motion=reduce 时降级为普通元素直接切换，不挂形变", async () => {
+    await renderWithProviders(
+      <SharedSurface id="a">
+        <SharedPiece id="b">名字</SharedPiece>
+      </SharedSurface>,
+      { settingSource: createTestSettingSource({ values: { "ui.motion": "reduce" } }) },
+    );
+    await waitFor(() => expect(document.documentElement.dataset.motion).toBe("reduce"));
+    await waitFor(() => expect(document.querySelectorAll('[data-shared-motion="off"]').length).toBe(2));
+    expect(document.querySelector('[data-shared-motion="on"]')).toBeNull();
+  });
+
+  it("服务列表卡与服务详情页头共享容器、状态球与名称", async () => {
+    const servicesSource = createTestServicesSource({ services: [service({ name: "web" })] });
+    const accessSource = createTestFactSource({ ops: READS });
+    const { unmount } = await renderRoute("/hosts/local/services", { servicesSource, accessSource });
+    await screen.findByText("web");
+    expect(document.querySelectorAll('[data-shared-motion="on"]').length).toBeGreaterThanOrEqual(3);
+    unmount();
+
+    await renderRoute("/hosts/local/services/web", { servicesSource, accessSource });
+    await waitFor(() => expect(document.querySelector("[data-shared-dest]")).not.toBeNull());
+    await waitFor(() => expect(document.querySelectorAll('[data-shared-motion="on"]').length).toBeGreaterThanOrEqual(3));
+    // 页头表面 + 状态球 + 名称
+    expect(document.querySelectorAll('[data-shared-motion="on"]').length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("视差景深层次（第 6 条）", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    while (cleanups.length) cleanups.pop()?.();
+    document.querySelectorAll("main#main").forEach((el) => el.remove());
+    delete document.documentElement.dataset.motion;
+  });
+
+  function stage(scrollTop: number) {
+    const main = document.createElement("main");
+    main.id = "main";
+    const region = document.createElement("div");
+    region.setAttribute("data-scroll-region", "");
+    Object.defineProperty(region, "scrollTop", { value: scrollTop, writable: true, configurable: true });
+    main.appendChild(region);
+    document.body.appendChild(main);
+    return { main, region };
+  }
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+
+  it("位移与滚动方向相反、随滚动增大并被上限钳制", () => {
+    expect(parallaxOffset(0, 0.07, 26)).toBe(0);
+    expect(parallaxOffset(-10, 0.07, 26)).toBe(0);
+    expect(parallaxOffset(100, 0.07, 26)).toBe(-7);
+    expect(parallaxOffset(100000, 0.07, 26)).toBe(-26);
+    expect(PARALLAX.back.max).toBeGreaterThan(PARALLAX.mid.max);
+    expect(PARALLAX.mid.max).toBeGreaterThan(PARALLAX.fore.max);
+  });
+
+  it("主舞台滚动区滚动时写入三层视差变量", async () => {
+    const { main, region } = stage(200);
+    const off = installStageParallax();
+    region.dispatchEvent(new Event("scroll"));
+    await waitFor(() => expect(document.documentElement.style.getPropertyValue("--stage-scroll-y")).toBe("200"));
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("-14px");
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-mid")).toBe("-7px");
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-fore")).toBe("-2.4px");
+    off();
+    main.remove();
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
+  });
+
+  it("舞台之外的滚动（如侧栏）不影响视差变量", async () => {
+    const { main } = stage(0);
+    const outside = document.createElement("div");
+    outside.setAttribute("data-scroll-region", "");
+    Object.defineProperty(outside, "scrollTop", { value: 300, configurable: true });
+    document.body.appendChild(outside);
+    const off = installStageParallax();
+    outside.dispatchEvent(new Event("scroll"));
+    await frame();
+    await frame();
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
+    off();
+    main.remove();
+    outside.remove();
+  });
+
+  it("ui.motion=reduce 时视差归零", async () => {
+    const { main, region } = stage(400);
+    document.documentElement.dataset.motion = "reduce";
+    expect(isMotionReduced()).toBe(true);
+    const off = installStageParallax();
+    region.dispatchEvent(new Event("scroll"));
+    await frame();
+    await frame();
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-mid")).toBe("0px");
+    expect(document.documentElement.style.getPropertyValue("--stage-parallax-fore")).toBe("0px");
+    off();
+    main.remove();
+  });
+
+  it("CSS 中三层视差只使用 translate，且减弱动态时归零", () => {
+    expect(motionCss).toContain("translate: 0 var(--stage-parallax-back, 0px)");
+    expect(motionCss).toContain("translate: 0 var(--stage-parallax-mid, 0px)");
+    expect(motionCss).toContain("translate: 0 var(--stage-parallax-fore, 0px)");
+    expect(motionCss).toMatch(/:root\[data-motion="reduce"\][^{]*\[data-stage-fore\][^{]*\{\s*translate: none;/);
+  });
+});
+
+describe("光影交互编排（第 7 条）", () => {
+  // 光影监听已由 AppProviders 的 StageEffects 在渲染时全局安装
+  const rect = (left: number, top: number) => ({ left, top, width: 100, height: 40, right: left + 100, bottom: top + 40, x: left, y: top, toJSON: () => ({}) });
+
+  it("按钮带有光影层，指针移动写入 --pointer-x / --pointer-y", async () => {
+    await renderWithProviders(<Button variant="primary">保存</Button>);
+    const btn = screen.getByRole("button", { name: "保存" });
+    expect(btn).toHaveAttribute("data-light", "primary");
+    expect(btn.querySelector(":scope > [data-light-layer]")).not.toBeNull();
+    vi.spyOn(btn, "getBoundingClientRect").mockReturnValue(rect(10, 20));
+    btn.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 40, clientY: 30 }));
+    await waitFor(() => expect(btn.style.getPropertyValue("--pointer-x")).toBe("30.0px"));
+    expect(btn.style.getPropertyValue("--pointer-y")).toBe("10.0px");
+  });
+
+  it("按下时从触点生成波纹，键盘触发的 click 从中心生成", async () => {
+    await renderWithProviders(<Button>执行</Button>);
+    const btn = screen.getByRole("button", { name: "执行" });
+    vi.spyOn(btn, "getBoundingClientRect").mockReturnValue(rect(0, 0));
+    act(() => {
+      btn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 12, clientY: 8 }));
+    });
+    let ripples = btn.querySelectorAll(".light-ripple");
+    expect(ripples.length).toBe(1);
+    expect((ripples[0] as HTMLElement).style.getPropertyValue("--ripple-x")).toBe("12.0px");
+
+    Object.defineProperty(btn, "clientWidth", { value: 100, configurable: true });
+    Object.defineProperty(btn, "clientHeight", { value: 40, configurable: true });
+    act(() => {
+      btn.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    });
+    ripples = btn.querySelectorAll(".light-ripple");
+    expect(ripples.length).toBe(2);
+    expect((ripples[1] as HTMLElement).style.getPropertyValue("--ripple-x")).toBe("50.0px");
+    expect((ripples[1] as HTMLElement).style.getPropertyValue("--ripple-y")).toBe("20.0px");
+  });
+
+  it("不可用按钮不产生波纹；减弱动态效果下关闭波纹", async () => {
+    await renderWithProviders(
+      <>
+        <Button unavailableReason="没有权限">禁用</Button>
+        <Button>普通</Button>
+      </>,
+    );
+    const disabled = screen.getByRole("button", { name: /禁用/ });
+    act(() => {
+      disabled.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 1, clientY: 1 }));
+    });
+    expect(disabled.querySelectorAll(".light-ripple").length).toBe(0);
+
+    document.documentElement.dataset.motion = "reduce";
+    const normal = screen.getByRole("button", { name: "普通" });
+    act(() => {
+      normal.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 1, clientY: 1 }));
+    });
+    expect(normal.querySelectorAll(".light-ripple").length).toBe(0);
+  });
+
+  it("波纹关键帧只动 transform / opacity，五套主题都定义了光源令牌", () => {
+    const start = motionCss.lastIndexOf("@keyframes light-ripple {");
+    const body = motionCss.slice(start, motionCss.indexOf("\n}", start));
+    const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+    expect(props.length).toBeGreaterThan(0);
+    expect(props.filter((p) => p !== "transform" && p !== "opacity")).toEqual([]);
+    const tokensCssText = readFileSync(join(import.meta.dirname, "../styles/tokens.css"), "utf8");
+    for (const theme of ["dark", "light", "glass", "violet", "slate"]) {
+      const idx = tokensCssText.indexOf('[data-theme="' + theme + '"] {');
+      expect(idx, theme).toBeGreaterThan(-1);
+      const block = tokensCssText.slice(idx, tokensCssText.indexOf("}", idx));
+      for (const tok of ["--light-follow", "--light-ripple-core", "--light-ripple-edge", "--light-follow-on-solid", "--light-ripple-on-solid"]) expect(block, theme + " " + tok).toContain(tok);
+    }
+  });
+});

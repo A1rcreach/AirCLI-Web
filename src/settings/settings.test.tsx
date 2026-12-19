@@ -27,6 +27,7 @@ describe("键表与后端目录", () => {
   it("ui.theme = system 跟随系统的深浅色偏好", () => {
     expect(themeFromSetting("system", true)).toBe("dark");
     expect(themeFromSetting("system", false)).toBe("light");
+    expect(themeFromSetting("violet", false)).toBe("violet");
     expect(themeFromSetting("glass", false)).toBe("glass");
   });
 });
@@ -98,12 +99,12 @@ describe("SettingsStore", () => {
 describe("SettingsPanel", () => {
   it("按类别聚合渲染；锁定项带原因；个人项立即保存", async () => {
     const source = createTestSettingSource({ locks: { "ui.time_zone": { lock: "UTC", updatedBy: "admin", updatedAt: 1_765_621_200 } } });
-    await renderWithProviders(<SettingsPanel category="locale" scope="account" />, { route: "/settings/locale", settingSource: source });
+    await renderWithProviders(<SettingsPanel category="locale" scope="account" />, { route: "/governance/settings/locale", settingSource: source });
     expect(await screen.findByRole("heading", { name: "语言与时间" })).toBeInTheDocument();
     expect(screen.getByLabelText(/管理员已锁定为 UTC/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "iso" }));
     await waitFor(() => expect(screen.getByRole("radio", { name: "iso" })).toHaveAttribute("aria-checked", "true"));
     expect((await source.show()).values["ui.time_format"]).toBe("iso");
-    expect(screen.getByRole("link", { name: "登录与令牌" })).toHaveAttribute("href", "/settings/security?scope=system");
+    expect(screen.getByRole("link", { name: "登录与令牌" })).toHaveAttribute("href", "/governance/settings/security?scope=system");
   });
 });

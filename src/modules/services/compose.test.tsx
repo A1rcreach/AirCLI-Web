@@ -34,7 +34,7 @@ describe("compose 模型", () => {
 describe("compose 文件", () => {
   it("编辑期间别人存了新版本：保存带 expect_version 被拒，保留改动、提示新版本，基于新版本再存", async () => {
     const servicesSource = createTestServicesSource({ services: [composeService()], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 } });
-    await renderRoute("/services/shop/x/compose.files", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }), settingSource: typed() });
+    await renderRoute("/hosts/local/services/shop/x/compose.files", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }), settingSource: typed() });
     const viewer = await screen.findByRole("region", { name: "文件内容" });
     await userEvent.click(await within(viewer).findByRole("button", { name: /编辑/ }));
     const editor = await screen.findByRole("region", { name: "编辑 compose 文件" });
@@ -55,7 +55,7 @@ describe("compose 文件", () => {
 
   it("登记的项目只读：编辑置灰写原因并给出接管入口；Podman 的项目同样只读", async () => {
     const servicesSource = createTestServicesSource({ services: [composeService({ origin: "registered" })], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 } });
-    await renderRoute("/services/shop/x/compose.files", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/services/shop/x/compose.files", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const viewer = await screen.findByRole("region", { name: "文件内容" });
     const edit = await within(viewer).findByRole("button", { name: /编辑/ });
     expect(edit.getAttribute("aria-disabled")).toBe("true");
@@ -64,7 +64,7 @@ describe("compose 文件", () => {
 
   it("Podman 的 compose 项目只读", async () => {
     const runtimesSource = createTestRuntimesSource({ runtimes: { docker: runtimeStatus("ready", { flavor: "podman" }) } });
-    await renderRoute("/services/shop/x/compose.files", { servicesSource: createTestServicesSource({ services: [composeService()], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 } }), runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/services/shop/x/compose.files", { servicesSource: createTestServicesSource({ services: [composeService()], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 } }), runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const viewer = await screen.findByRole("region", { name: "文件内容" });
     const edit = await within(viewer).findByRole("button", { name: /编辑/ });
     await waitFor(() => expect(edit.getAttribute("aria-disabled")).toBe("true"));
@@ -74,7 +74,7 @@ describe("compose 文件", () => {
   it("机器上的文件和最新版本不同：提示先导入，编辑置灰；导入后记下新版本", async () => {
     const servicesSource = createTestServicesSource({ services: [composeService()], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 + "# 手改\n" } });
     servicesSource.composeFiles = async () => ({ project: "shop", working_dir: "/srv/shop", files: [{ path: PATH, text: servicesSource.machineFiles[PATH] ?? "", sha256: "ff".repeat(32) }], missing: [] });
-    await renderRoute("/services/shop/x/compose.files", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
+    await renderRoute("/hosts/local/services/shop/x/compose.files", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     expect(await screen.findByText(/有人在机器上改过/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "从机器导入" }));
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
@@ -83,7 +83,7 @@ describe("compose 文件", () => {
   });
 
   it("没有 compose.set 权限的人看不到编辑", async () => {
-    await renderRoute("/services/shop/x/compose.files", { servicesSource: createTestServicesSource({ services: [composeService()], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 } }), accessSource: createTestFactSource({ ops: { ...READS, "service.compose.set": verdict(false, "write", "critical", "admin-required") } }) });
+    await renderRoute("/hosts/local/services/shop/x/compose.files", { servicesSource: createTestServicesSource({ services: [composeService()], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 } }), accessSource: createTestFactSource({ ops: { ...READS, "service.compose.set": verdict(false, "write", "critical", "admin-required") } }) });
     const viewer = await screen.findByRole("region", { name: "文件内容" });
     expect(await within(viewer).findByText(/nginx:1\.27/)).toBeTruthy();
     expect(within(viewer).queryByRole("button", { name: /编辑/ })).toBeNull();

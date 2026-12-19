@@ -10,8 +10,7 @@ import { Switch } from "../../components/base/Switch";
 import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useRunAction } from "../../components/composite/run-action";
-import { useHostQuery } from "../../api";
+import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { MAX_ROOTS, ROOT_MODES, ROOT_PATTERNS, draftOf, installRoot, newRootDraft, rootOfDraft, rootProblem, type RootDraft, type ServiceRoot } from "./roots";
 
@@ -33,14 +32,19 @@ const rowsOf = (roots: readonly ServiceRoot[]): Row[] => roots.map((r, i) => ({ 
  */
 export function RootsView({ onSaved }: { onSaved: () => void }) {
   const source = useSources().monitor;
-  const roots = useHostQuery(["monitoring", "roots"], (signal) => source.roots(signal));
-  return <ResourceView resource={roots}>{(data) => <RootsEditor key={JSON.stringify(data)} roots={data} onSaved={() => (roots.reload(), onSaved())} />}</ResourceView>;
+  const roots = useHostQuery((n) => queryKeys.host.monitoring.roots(n), (signal) => source.roots(signal));
+  return <ResourceView resource={roots}>{(data) => <RootsEditor key={JSON.stringify(data)} roots={data} onSaved={onSaved} />}</ResourceView>;
 }
 
 function RootsEditor({ roots, onSaved }: { roots: readonly ServiceRoot[]; onSaved: () => void }) {
   const { t } = useI18n();
   const source = useSources().monitor;
-  const run = useRunAction();
+  const saveRoots = useActionMutation({
+    mutationFn: () => source.setRoots(next),
+    success: () => t("monitor.roots.saved"),
+    invalidate: [queryMatchers.hostMonitoring],
+    onSuccess: () => onSaved(),
+  });
   const [rows, setRows] = useState<Row[]>(() => rowsOf(roots));
   const [nextId, setNextId] = useState(roots.length);
   const base = installRoot(roots);
@@ -56,7 +60,7 @@ function RootsEditor({ roots, onSaved }: { roots: readonly ServiceRoot[]; onSave
   };
   const makeDefault = (id: number) => setRows((all) => all.map((r) => ({ ...r, default: r.id === id })));
   const save = async () => {
-    if (await run(() => source.setRoots(next), t("monitor.roots.saved"))) onSaved();
+    await saveRoots.run();
   };
   return (
     <section aria-label={t("monitor.view.roots")} className="flex flex-col gap-4">

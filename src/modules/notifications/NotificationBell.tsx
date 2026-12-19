@@ -40,7 +40,11 @@ export function NotificationBell() {
         <Popover.Trigger aria-label={label} className="relative inline-flex size-8 items-center justify-center rounded-sm text-fg-tertiary transition-colors duration-fast hover:bg-hover hover:text-fg">
           <Bell aria-hidden className="size-4" />
           {state.unread > 0 ? (
-            <span aria-hidden className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[calc(10px*var(--font-scale))] font-semibold leading-none text-fg-on-accent shadow-[0_0_10px_var(--color-accent-glow)]">
+            <span
+              aria-hidden
+              data-state="unread"
+              className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center gap-0.5 rounded-full bg-accent px-1 font-mono text-2xs font-semibold leading-none text-fg-on-accent shadow-[0_0_12px_var(--brand-star-glow)]"
+            >
               {state.unread > 99 ? "99+" : state.unread}
             </span>
           ) : null}

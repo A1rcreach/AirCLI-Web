@@ -23,7 +23,7 @@ function canRenderCanvas(): boolean {
   }
 }
 
-/** 响应式 Canvas ECharts 容器：自动监听 ResizeObserver 与连接分组联动。 */
+/** 响应式 Canvas ECharts 容器：带 rAF 节流的 ResizeObserver、分组联动与严格销毁释放。 */
 export function EChartBox({ option, group, className, height = 220, label }: EChartBoxProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<EChartsType | null>(null);
@@ -40,21 +40,37 @@ export function EChartBox({ option, group, className, height = 220, label }: ECh
       echarts.connect(group);
     }
 
+    let resizeRaf: number | null = null;
     const observer = new ResizeObserver(() => {
-      chart.resize();
+      if (resizeRaf !== null) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (!chart.isDisposed()) {
+          chart.resize();
+        }
+      });
     });
     observer.observe(el);
 
     return () => {
+      if (resizeRaf !== null) {
+        cancelAnimationFrame(resizeRaf);
+        resizeRaf = null;
+      }
       observer.disconnect();
-      chart.dispose();
+      if (!chart.isDisposed()) {
+        chart.dispose();
+      }
       chartRef.current = null;
     };
   }, [group, supported]);
 
   useEffect(() => {
     if (!supported) return;
-    chartRef.current?.setOption(option, { notMerge: false, lazyUpdate: true });
+    const chart = chartRef.current;
+    if (chart && !chart.isDisposed()) {
+      chart.setOption(option, { notMerge: false, lazyUpdate: true });
+    }
   }, [option, supported]);
 
   return (

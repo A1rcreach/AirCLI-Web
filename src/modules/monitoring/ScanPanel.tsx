@@ -7,8 +7,8 @@ import { Checkbox } from "../../components/base/Checkbox";
 import { TextField } from "../../components/base/TextField";
 import { Segmented } from "../../components/base/Segmented";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useRunAction } from "../../components/composite/run-action";
 import { useSources } from "../../app/sources-context";
+import { queryMatchers, useActionMutation } from "../../api";
 import { SCAN_KINDS, scanScopeOf, scopeProblem, type ScanKind } from "./model";
 import type { ServiceRoot } from "./roots";
 
@@ -22,7 +22,12 @@ const RUNTIME_KINDS = runtimes.map((r) => r.kind);
 export function ScanPanel({ roots, onDone }: { roots: readonly ServiceRoot[]; onDone: () => void }) {
   const { t } = useI18n();
   const source = useSources().monitor;
-  const run = useRunAction();
+  const scanScope = useActionMutation({
+    mutationFn: () => source.scan(scope),
+    success: () => t("monitor.scanDone"),
+    invalidate: [queryMatchers.hostMonitoring],
+    onSuccess: () => onDone(),
+  });
   const [kind, setKind] = useState<ScanKind>("managed");
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [kinds, setKinds] = useState<readonly string[]>([]);
@@ -31,7 +36,7 @@ export function ScanPanel({ roots, onDone }: { roots: readonly ServiceRoot[]; on
   const problem = scopeProblem(kind, scope);
   const toggle = (list: readonly string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v));
   const scan = async () => {
-    if (await run(() => source.scan(scope), t("monitor.scanDone"))) onDone();
+    await scanScope.run();
   };
   return (
     <section aria-label={t("monitor.scope.title")} className="mt-8 rounded-lg border border-line-subtle bg-surface p-4">

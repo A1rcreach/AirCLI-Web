@@ -7,7 +7,7 @@ import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { useDomainQuery } from "../../api";
+import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { Time } from "../../components/composite/Time";
@@ -22,7 +22,7 @@ export function RolesView({ detail }: { detail: ReactNode }) {
   const now = useNow();
   const source = useSources().identity;
   const { navigate } = useNavigation();
-  const roles = useDomainQuery(["identity", "roles"], (signal) => source.roles(signal));
+  const roles = useDomainQuery(queryKeys.hub.identity.roles, (signal) => source.roles(signal));
   const [selected, setSelected] = useState<string | null>(null);
   const columns: Column<Role>[] = [
     {
@@ -61,7 +61,7 @@ export function RolesView({ detail }: { detail: ReactNode }) {
               rows={all}
               rowKey={(r) => r.name}
               selectedKey={selected}
-              onSelect={(r) => void navigate({ to: "/identity/roles/$role", params: { role: r.name } })}
+              onSelect={(r) => void navigate({ to: "/governance/identity/roles/$role", params: { role: r.name } })}
               empty={t("identity.roles.empty")}
             />
           )}
