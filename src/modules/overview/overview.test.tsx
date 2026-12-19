@@ -371,4 +371,54 @@ describe("首页（全局主机态势墙）", () => {
     expect(screen.queryByText("尚未接入主机")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Solo-Host" })).not.toBeInTheDocument();
   });
+
+  it("单机模式首页本机卡片只消费 node_id=local 的 Sentinel 遥测样本", async () => {
+    const t = now();
+    const localSample = (id: string, cpu: number): NodeTelemetrySample => ({
+      node_id: id,
+      ts: t,
+      cpu_percent: cpu,
+      load1: 0.4,
+      load5: 0.3,
+      load15: 0.2,
+      mem_used_bytes: 2 * 1024 ** 3,
+      mem_total_bytes: 8 * 1024 ** 3,
+      swap_used_bytes: 0,
+      swap_total_bytes: 0,
+      disk_used_bytes: 10 * 1024 ** 3,
+      disk_total_bytes: 40 * 1024 ** 3,
+      net_rx_bps: 2048,
+      net_tx_bps: 1024,
+      net_rx_total_bytes: 0,
+      net_tx_total_bytes: 0,
+      uptime_sec: 3600,
+    });
+    const standalone = () => createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [] });
+
+    const r1 = await renderRoute("/overview", {
+      accessSource: fullAccess(),
+      client: makeTelemetryClient([localSample("local", 42.5)]),
+      nodesSource: standalone(),
+    });
+    let card = await waitFor(() => {
+      const el = document.querySelector('[data-host-card="local"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    await waitFor(() => expect(card.textContent).toContain("42.5%"));
+    r1.unmount();
+
+    // 其它 node_id 的样本不属于本机：卡片保持「—」，不借用别人的样本
+    await renderRoute("/overview", {
+      accessSource: fullAccess(),
+      client: makeTelemetryClient([localSample("node-7f3a", 77.7)]),
+      nodesSource: standalone(),
+    });
+    card = await waitFor(() => {
+      const el = document.querySelector('[data-host-card="local"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(card.textContent).not.toContain("77.7%");
+  });
 });

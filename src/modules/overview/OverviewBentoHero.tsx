@@ -54,7 +54,7 @@ export interface OverviewBentoHeroProps {
 }
 
 /**
- * v16 首页首屏骨架（Komari 一页一事、克制留白、四级海拔分层）：
+ * v16 首页首屏骨架（Sentinel 一页一事、克制留白、四级海拔分层）：
  * - L3 顶部紧凑全局脉搏条（.ac-elevated-strip）：5 组核心指标全部配齐统一 lucide-react 语义小图标；
  * - L1 轻盈可折叠聚焦星图（.ac-map-stage）：高度克制（212px），不挤占主机墙首屏，支持点击地区联动筛选与直达主机。
  */

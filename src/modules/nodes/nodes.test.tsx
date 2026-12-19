@@ -8,6 +8,8 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestNodesSource, sampleNode, SAMPLE_HUB } from "./testing";
 import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
 import type { RestoreJob } from "./source";
+import type { AppClient } from "../../api";
+import type { NodeTelemetrySample } from "../../contract/contract";
 
 const NODE_OPS = Object.fromEntries(
   [
@@ -408,6 +410,61 @@ describe("单机与集群 /hosts/local 主机详情", () => {
     expect(screen.getByText("签名期望")).toBeTruthy();
     expect(screen.getByText("已应用代次")).toBeTruthy();
     expect(screen.getByText("待应用代次")).toBeTruthy();
+  });
+
+  it("单机模式 /hosts/local 遥测面板以 node_id=local 拉取序列并渲染该样本", async () => {
+    const seriesParams: unknown[] = [];
+    const localSample: NodeTelemetrySample = {
+      node_id: "local",
+      ts: Math.floor(Date.now() / 1000),
+      cpu_percent: 21.5,
+      load1: 1.25,
+      load5: 0.75,
+      load15: 0.5,
+      mem_used_bytes: 2 * 1024 ** 3,
+      mem_total_bytes: 8 * 1024 ** 3,
+      swap_used_bytes: 0,
+      swap_total_bytes: 0,
+      disk_used_bytes: 10 * 1024 ** 3,
+      disk_total_bytes: 40 * 1024 ** 3,
+      net_rx_bps: 1024,
+      net_tx_bps: 512,
+      net_rx_total_bytes: 0,
+      net_tx_total_bytes: 0,
+      uptime_sec: 7200,
+    };
+    const localSeries: readonly NodeTelemetrySample[] = [localSample];
+    const emptySeries: readonly NodeTelemetrySample[] = [];
+    const client = {
+      async call(op: string, params?: unknown) {
+        if (op === "node.telemetry.series") {
+          seriesParams.push(params);
+          return (params as { node_id?: string } | undefined)?.node_id === "local" ? [localSample] : [];
+        }
+        if (op === "node.telemetry.latest") return [localSample];
+        return {};
+      },
+      forNode() {
+        return this;
+      },
+      telemetry: {
+        seed() {},
+        latestAll: () => [localSample],
+        subscribeAll: () => () => {},
+        series: (id: string) => (id === "local" ? localSeries : emptySeries),
+        subscribeNode: () => () => {},
+      },
+    } as unknown as AppClient;
+    const nodesSource = createTestNodesSource({
+      hub: { mode: "off", nodeId: "", hubEndpoint: "", heartbeatSec: 30, offlineSec: 90, caFingerprint: "" },
+      nodes: [],
+    });
+    await renderRoute("/hosts/local", { nodesSource, accessSource: access(), client });
+    expect(await screen.findByRole("heading", { name: "localhost" })).toBeTruthy();
+    await waitFor(() => expect(seriesParams).toContainEqual({ node_id: "local" }));
+    expect(seriesParams.every((p) => (p as { node_id?: string }).node_id === "local")).toBe(true);
+    await waitFor(() => expect(screen.getByText("负载 1.25 · 0.75 · 0.50")).toBeTruthy());
+    expect(screen.queryByText("正在等待主机遥测采样…")).toBeNull();
   });
 
   it("真实数据源 show(\"local\") 调用 node.show { id: \"local\" } 且不暴露任何 internal op 调用", async () => {

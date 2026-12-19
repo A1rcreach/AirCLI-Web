@@ -67,7 +67,7 @@ export function resolveHostDirectory<R extends HostDirectoryRecord>(
         {
           id: input.localHostId,
           name: input.localHostName,
-          telemetryNodeId: input.hubNodeId || input.localHostId,
+          telemetryNodeId: input.localHostId,
           local: true,
           hub: false,
           record,

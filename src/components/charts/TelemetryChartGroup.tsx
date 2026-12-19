@@ -43,7 +43,7 @@ interface TelemetryChartGroupProps {
 }
 
 /**
- * Komari 级宿主机多图联动遥测面板：
+ * Sentinel 宿主机多图联动遥测面板：
  * CPU（含 95% 阈值线）、内存、网络双向流速、磁盘，每卡顶栏配备 MetricIcon 彩色微光徽章与实时当前值。
  */
 export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProps) {

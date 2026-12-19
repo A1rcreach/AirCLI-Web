@@ -68,6 +68,21 @@ describe("统一托管主机目录 → 主机墙", () => {
     expect(items[0]?.cpuPercent).toBe(12);
   });
 
+  it("单机模式只认 node_id=local 的样本：其它 node_id 的样本不会被当成本机样本", () => {
+    const dir = resolveOverviewHostDirectory({ ...local, nodes: [], hubMode: "off", hubNodeId: "" });
+    expect(dir.entries[0]?.telemetryNodeId).toBe("local");
+    const items = buildHostWallItems({ directory: dir, telemetry: [sample("node-7f3a", 77)], favorites: [], hubFailedServices: 0 });
+    expect(items[0]?.telemetry).toBeUndefined();
+    expect(items[0]?.cpuPercent).toBeUndefined();
+  });
+
+  it("hub.mode 尚未返回（非管理员读不到）且 node.list 为空：同样按 node_id=local 匹配本机样本", () => {
+    const dir = resolveOverviewHostDirectory({ ...local, nodes: [], hubMode: undefined, hubNodeId: undefined });
+    expect(dir.kind).toBe("standalone");
+    const items = buildHostWallItems({ directory: dir, telemetry: [sample("local", 33)], favorites: [], hubFailedServices: 0 });
+    expect(items[0]?.cpuPercent).toBe(33);
+  });
+
   it("单机模式没有遥测样本时不伪造百分比", () => {
     const dir = resolveOverviewHostDirectory({ ...local, nodes: [], hubMode: "off" });
     const items = buildHostWallItems({ directory: dir, telemetry: [], favorites: [], hubFailedServices: 0 });
