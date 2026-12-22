@@ -1,10 +1,8 @@
 export const command = {
   "command.title": "命令面板",
-  "command.placeholder": "输入页面或命令…",
   "command.empty": "没有匹配的结果",
   "command.group.navigate": "跳转",
   "command.group.actions": "操作",
-  "command.toggleTheme": "切换主题",
   "command.toggleLanguage": "切换语言（English）",
   "command.toggleInspector": "显示或隐藏详情面板",
   "command.group.pinned": "已固定",
@@ -28,5 +26,5 @@ export const command = {
   "command.resource.host": "主机",
   "command.resource.cert": "证书",
   "command.resource.site": "站点",
-  "command.action.togglePerfHud": "切换性能观测浮窗（Alt+Shift+P）",
+  "command.action.togglePerfHud": "切换性能观测浮窗（Alt+Shift+P）"
 } as const;

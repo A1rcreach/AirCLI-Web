@@ -102,7 +102,6 @@ export const monitor = {
   "monitor.stat.items": "受管目录",
   "monitor.stat.unregistered": "未登记目录",
   "monitor.lastScan": "上次全量扫描 {when}（{at}）",
-  "monitor.scanStats": "{entries} 个条目，{findings} 条发现，模式 {mode}",
   "monitor.scanIncomplete": "扫描不完整",
   "monitor.noScan": "还没有做过全量扫描。",
   "monitor.openOnlyHint": "统计只算未解决的发现",
@@ -221,5 +220,5 @@ export const monitor = {
   "monitor.roots.problem.overlap": "与另一个服务根重叠（在它里面或包含它）。",
   "monitor.roots.problem.airctl": "不能是安装根本身，也不能与安装根的状态目录重叠。",
   "monitor.roots.problem.ignore": "忽略模式不能为空或含 /，最多 32 个。",
-  "monitor.roots.problem.count": "服务根太多。",
+  "monitor.roots.problem.count": "服务根太多。"
 } as const;

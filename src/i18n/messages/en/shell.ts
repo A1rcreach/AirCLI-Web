@@ -27,13 +27,11 @@ export const shell: Record<keyof typeof shellZh, string> = {
   "shell.inspector.title": "Details",
   "shell.inspector.empty": "Select an item to see its details, permission explanation and audit trail here.",
   "shell.theme": "Theme",
-  "shell.more": "More",
   "shell.theme.light": "Light",
   "shell.theme.dark": "Dark",
   "shell.theme.glass": "Glass",
   "shell.theme.violet": "Violet",
   "shell.theme.slate": "Slate",
-  "shell.language": "Language",
   "shell.account": "Account",
   "shell.host.allHosts": "All Hosts",
   "shell.host.localHost": "Local",
@@ -49,5 +47,5 @@ export const shell: Record<keyof typeof shellZh, string> = {
   "shell.host.favorite": "Favorite host",
   "shell.host.unfavorite": "Unfavorite host",
   "shell.host.remoteBanner": "Operating on host {host}. Services, runtimes, and discovery calls are routed to this host.",
-  "shell.host.backToLocal": "Back to local",
+  "shell.host.backToLocal": "Back to local"
 };

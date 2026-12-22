@@ -1,11 +1,6 @@
 import { nav as navZh } from "../zh-CN/nav";
 
 export const nav: Record<keyof typeof navZh, string> = {
-  "nav.group.operate": "Operations",
-  "nav.group.edge": "Infrastructure",
-  "nav.group.security": "Security & governance",
-  "nav.group.observe": "Observability",
-  "nav.group.system": "System",
   "nav.global.overview": "Home",
   "nav.global.dashboard": "Dashboard",
   "nav.global.governance": "Governance",
@@ -30,11 +25,9 @@ export const nav: Record<keyof typeof navZh, string> = {
   "nav.gov.group.identity": "Identity & Access",
   "nav.gov.group.sso": "Business SSO",
   "nav.gov.group.platform": "Audit & Settings",
-  "nav.gov.identity": "Identity & Access",
   "nav.gov.identityAccounts": "Accounts & Roles",
   "nav.gov.identityTokens": "API Tokens",
   "nav.gov.identityCredentials": "Credentials & Integrations",
-  "nav.gov.sso": "SSO",
   "nav.gov.ssoUsers": "SSO Users",
   "nav.gov.ssoOidc": "OIDC Applications",
   "nav.gov.ssoTickets": "Ticket Keys",
@@ -43,11 +36,5 @@ export const nav: Record<keyof typeof navZh, string> = {
   "nav.gov.settings": "Settings",
   "nav.gov.notifications": "Notification Channels",
   "nav.jit": "JIT Grants",
-  "nav.sso": "Business SSO",
-  "nav.pinned": "Pinned",
-  "nav.recent": "Recent",
-  "nav.pin": "Pin to sidebar",
-  "nav.unpin": "Unpin",
-  "nav.pinCurrent": "Pin current page",
-  "nav.unpinCurrent": "Unpin current page",
+  "nav.sso": "Business SSO"
 };

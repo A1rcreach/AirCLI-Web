@@ -2,11 +2,9 @@ import { command as commandZh } from "../zh-CN/command";
 
 export const command: Record<keyof typeof commandZh, string> = {
   "command.title": "Command palette",
-  "command.placeholder": "Type a page or command…",
   "command.empty": "No matching results",
   "command.group.navigate": "Go to",
   "command.group.actions": "Actions",
-  "command.toggleTheme": "Switch theme",
   "command.toggleLanguage": "Switch language (中文)",
   "command.toggleInspector": "Show or hide inspector",
   "command.group.pinned": "Pinned",
@@ -30,5 +28,5 @@ export const command: Record<keyof typeof commandZh, string> = {
   "command.resource.host": "Host",
   "command.resource.cert": "Certificate",
   "command.resource.site": "Site",
-  "command.action.togglePerfHud": "Toggle performance observer overlay (Alt+Shift+P)",
+  "command.action.togglePerfHud": "Toggle performance observer overlay (Alt+Shift+P)"
 };

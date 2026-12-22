@@ -9,7 +9,6 @@ export const common: Record<keyof typeof commonZh, string> = {
   "common.filter.more": "More filters",
   "common.filter.active": "{n} active",
   "common.close": "Close",
-  "common.none": "None",
   "common.copy": "Copy",
   "common.copied": "Copied",
   "common.cancel": "Cancel",
@@ -18,5 +17,5 @@ export const common: Record<keyof typeof commonZh, string> = {
   "common.delete": "Delete",
   "common.createdAt": "Created",
   "common.current": "Current",
-  "common.note": "Note",
+  "common.note": "Note"
 };

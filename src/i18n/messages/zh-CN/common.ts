@@ -7,7 +7,6 @@ export const common = {
   "common.filter.more": "更多筛选",
   "common.filter.active": "{n} 项生效",
   "common.close": "关闭",
-  "common.none": "无",
   "common.copy": "复制",
   "common.copied": "已复制",
   "common.cancel": "取消",
@@ -16,5 +15,5 @@ export const common = {
   "common.delete": "删除",
   "common.createdAt": "创建于",
   "common.current": "当前",
-  "common.note": "备注",
+  "common.note": "备注"
 } as const;

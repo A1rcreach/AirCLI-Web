@@ -1,5 +1,13 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CATALOGS, detectLocale, translate } from "./locale";
+import { zhCN } from "./messages/zh-CN";
+import { devZhCN } from "./messages/dev";
+
+function placeholders(s: string): string[] {
+  return [...new Set([...s.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1] ?? ""))].sort();
+}
 
 describe("i18n", () => {
   it("中英文键完全一致且译文均非空", () => {
@@ -8,11 +16,71 @@ describe("i18n", () => {
     for (const v of Object.values(CATALOGS["zh-CN"])) expect(v.trim()).not.toBe("");
     for (const v of Object.values(CATALOGS.en)) expect(v.trim()).not.toBe("");
   });
+  it("中英文占位符集合完全一致", () => {
+    const mismatches: string[] = [];
+    for (const key of Object.keys(CATALOGS["zh-CN"]) as (keyof typeof CATALOGS["zh-CN"])[]) {
+      const zh = placeholders(CATALOGS["zh-CN"][key]);
+      const en = placeholders(CATALOGS.en[key]);
+      if (zh.join(",") !== en.join(",")) {
+        mismatches.push(`${key}: zh={${zh.join(",")}} en={${en.join(",")}}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
   it("占位符替换", () => {
-    expect(translate("en", "status.version", { version: "1.2" })).toBe("Version 1.2");
+    expect(translate("en", "confirm.holdHint", { seconds: "1.2" })).toBe("Hold for 1.2s to confirm; release to cancel. Keyboard: hold Space or Enter.");
   });
   it("语言探测（ui.locale 为 auto）：浏览器语言以 zh 开头用中文", () => {
     expect(detectLocale(["zh-TW"])).toBe("zh-CN");
     expect(detectLocale(["fr-FR"])).toBe("en");
   });
+  it("生产目录没有不可达词条", () => {
+    const { literals, prefixes } = scanSources();
+    const dead = Object.keys(zhCN).filter((key) => !reachable(key, literals, prefixes));
+    expect(dead).toEqual([]);
+  });
+  it("开发目录只对开发引用校验", () => {
+    const { literals, prefixes } = scanSources();
+    const dead = Object.keys(devZhCN).filter((key) => !reachable(key, literals, prefixes));
+    expect(dead).toEqual([]);
+  });
 });
+
+function reachable(key: string, literals: Set<string>, prefixes: string[]): boolean {
+  if (literals.has(key)) return true;
+  return prefixes.some((p) => key.startsWith(p));
+}
+
+function scanSources(): { literals: Set<string>; prefixes: string[] } {
+  const src = join(import.meta.dirname, "..");
+  const literals = new Set<string>();
+  const prefixes = new Set<string>();
+  for (const file of walk(src)) {
+    const rel = relative(src, file).replaceAll("\\", "/");
+    if (rel.startsWith("i18n/messages/") || rel.startsWith("contract/") || /\.test\./.test(rel)) continue;
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(/["'`]([A-Za-z][\w-]*(?:\.[A-Za-z0-9_-]+)+)["'`]/g)) {
+      if (m[1]) literals.add(m[1]);
+    }
+    for (const m of text.matchAll(/\b(?:t|tOr|hasMessage|labelBase)\b[\s\S]{0,240}/g)) {
+      const chunk = m[0] ?? "";
+      for (const p of chunk.matchAll(/["']([A-Za-z][\w.-]*\.)["']\s*\+/g)) if (p[1]) prefixes.add(p[1]);
+      for (const p of chunk.matchAll(/`([A-Za-z][\w.-]*\.)\$\{/g)) if (p[1]) prefixes.add(p[1]);
+      for (const p of chunk.matchAll(/labelBase\s*[=:]\s*\{?\s*["']([A-Za-z][\w.-]*\.)/g)) if (p[1]) prefixes.add(p[1]);
+    }
+    for (const p of text.matchAll(/["']([A-Za-z][\w.-]*\.)["']\s*\+/g)) if (p[1]) prefixes.add(p[1]);
+    for (const p of text.matchAll(/`([A-Za-z][\w.-]*\.)\$\{/g)) if (p[1]) prefixes.add(p[1]);
+    for (const p of text.matchAll(/labelBase\s*[=:]\s*\{?\s*["']([A-Za-z][\w.-]*\.)/g)) if (p[1]) prefixes.add(p[1]);
+  }
+  return { literals, prefixes: [...prefixes] };
+}
+
+function walk(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) out.push(...walk(path));
+    else if (/\.(ts|tsx)$/.test(name)) out.push(path);
+  }
+  return out;
+}

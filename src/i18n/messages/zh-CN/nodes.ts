@@ -5,7 +5,6 @@ export const nodes = {
   "nodes.tab.sync": "跨机同步",
   "nodes.tab.restore": "恢复任务",
   "nodes.tab.enroll": "接入向导",
-  "nodes.back": "返回全部主机",
   "nodes.sync.back": "返回跨机同步",
   "nodes.restore.back": "返回恢复任务",
   "nodes.hub.title": "Hub",
@@ -103,7 +102,6 @@ export const nodes = {
   "nodes.desired.errPayload": "载荷须为合法 JSON",
   "nodes.desired.errUnknownIntent": "未知意图：{intent}",
   "nodes.danger.title": "危险操作",
-  "nodes.danger.hint": "移出名录与吊销证书都不可撤销；吊销后这台机器要重新登记。",
   "nodes.danger.leave": "移出名录",
   "nodes.danger.leaveQuestion": "将 {name} 从 Hub 名录移除？",
   "nodes.danger.left": "已移出",
@@ -241,7 +239,6 @@ export const nodes = {
   "nodes.enroll.alreadyHint": "若要改挂其他 Hub，需先在本机退出当前登记，再重新登记。",
   "nodes.enroll.hubOn": "本机正在作为 Hub 运行",
   "nodes.enroll.hubOnHint": "要加入别的 Hub，需先在名录页关闭本机 Hub。一台机器不能同时既当 Hub，又登记到别的 Hub。",
-  "nodes.detail.operateHere": "切换到此主机",
   "nodes.telemetry.liveTitle": "实时宿主机遥测",
   "nodes.telemetry.trafficTitle": "本月主机流量统计",
   "nodes.telemetry.trafficDesc": "各主机累计入站与出站流量分布",
@@ -273,5 +270,5 @@ export const nodes = {
   "nodes.spec.swap": "内存交换",
   "nodes.spec.generation": "期望代次",
   "nodes.spec.capabilities": "主机能力",
-  "nodes.spec.unknown": "未上报",
+  "nodes.spec.unknown": "未上报"
 } as const;

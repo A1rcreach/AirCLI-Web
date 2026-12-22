@@ -104,7 +104,6 @@ export const monitor: Record<keyof typeof monitorZh, string> = {
   "monitor.stat.items": "Managed directories",
   "monitor.stat.unregistered": "Unregistered directories",
   "monitor.lastScan": "Last full scan {when} ({at})",
-  "monitor.scanStats": "{entries} entries, {findings} findings, mode {mode}",
   "monitor.scanIncomplete": "Incomplete scan",
   "monitor.noScan": "No full scan yet.",
   "monitor.openOnlyHint": "Counts include open findings only",
@@ -223,5 +222,5 @@ export const monitor: Record<keyof typeof monitorZh, string> = {
   "monitor.roots.problem.overlap": "Overlaps another service root (inside it or around it).",
   "monitor.roots.problem.airctl": "Must not be the install root itself or overlap its state directory.",
   "monitor.roots.problem.ignore": "Ignore patterns must be non-empty without '/', at most 32.",
-  "monitor.roots.problem.count": "Too many service roots.",
+  "monitor.roots.problem.count": "Too many service roots."
 };

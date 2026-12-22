@@ -25,13 +25,11 @@ export const shell = {
   "shell.inspector.title": "详情",
   "shell.inspector.empty": "选中一项后，这里显示它的详情、权限说明和审计记录。",
   "shell.theme": "主题",
-  "shell.more": "更多",
   "shell.theme.light": "浅色",
   "shell.theme.dark": "深色",
   "shell.theme.glass": "玻璃",
   "shell.theme.violet": "紫暗",
   "shell.theme.slate": "冷灰暗",
-  "shell.language": "语言",
   "shell.account": "账号",
   "shell.host.allHosts": "全部主机",
   "shell.host.localHost": "本机",
@@ -47,5 +45,5 @@ export const shell = {
   "shell.host.favorite": "收藏主机",
   "shell.host.unfavorite": "取消收藏",
   "shell.host.remoteBanner": "当前正在操作主机 {host}，所有服务、运行时与发现操作均已路由至该主机。",
-  "shell.host.backToLocal": "切回本机",
+  "shell.host.backToLocal": "切回本机"
 } as const;
