@@ -8,7 +8,7 @@ const toVerdict = (w: ContractVerdict): Verdict => ({ allow: w.allow, reasonCode
 export function createControlFactSource(transport: ControlTransport): FactSource {
   return {
     async snapshot(node?: string): Promise<Snapshot> {
-      const { result } = await transport.call<CapabilitiesResult>("access.capabilities", node ? { node } : {});
+      const { result } = await transport.call<CapabilitiesResult>("access.capabilities", node ? { node_id: node } : {});
       const expiresAt = result.authz_expires_at;
       return {
         revision: result.authz_revision,
@@ -21,7 +21,7 @@ export function createControlFactSource(transport: ControlTransport): FactSource
     },
     async check(needs: readonly Need[]) {
       const { result } = await transport.call<AccessCheckResult>("access.check", {
-        items: needs.map((n) => ({ op: n.op, resource: n.resource ?? "", ...(n.node ? { node: n.node } : {}) })),
+        items: needs.map((n) => ({ op: n.op, resource: n.resource ?? "", ...(n.node ? { node_id: n.node } : {}), ...(n.params !== undefined ? { params: n.params } : {}) })),
       });
       return { revision: result.authz_revision, verdicts: result.results.map(toVerdict) };
     },
@@ -30,7 +30,8 @@ export function createControlFactSource(transport: ControlTransport): FactSource
         account: need.account ?? "",
         op: need.op,
         resource: need.resource ?? "",
-        ...(need.node ? { node: need.node } : {}),
+        ...(need.node ? { node_id: need.node } : {}),
+        ...(need.params !== undefined ? { params: need.params } : {}),
       });
       const d = result.decision;
       return { allow: d.allow, rule: d.rule, reasonCode: d.reason_code, roles: d.roles ?? [], trace: result.trace ?? [] };

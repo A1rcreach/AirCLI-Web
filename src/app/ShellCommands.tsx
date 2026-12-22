@@ -81,14 +81,14 @@ export function ShellCommands({
     retry: false,
   });
   const certsQuery = useQuery<readonly SiteCert[]>({
-    queryKey: queryKeys.hub.certs.list,
+    queryKey: queryKeys.host.certs.list(nodeId),
     queryFn: ({ signal }) => sources.certs.list(signal),
     enabled: commandOpen && canCerts,
     staleTime: 30_000,
     retry: false,
   });
   const sitesQuery = useQuery<readonly GatewaySite[]>({
-    queryKey: queryKeys.hub.sites.list,
+    queryKey: queryKeys.host.sites.list(nodeId),
     queryFn: ({ signal }) => sources.gateway.sites(signal),
     enabled: commandOpen && canSites,
     staleTime: 30_000,

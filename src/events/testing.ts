@@ -19,6 +19,7 @@ export function createTestEventStream(initial: EventStreamStatus = "live") {
       statusListeners.add(listener);
       return () => void statusListeners.delete(listener);
     },
+    reconnect() {},
     emit(e: Partial<ControlEvent> & Pick<ControlEvent, "kind" | "subject">) {
       seq += 1;
       const full: ControlEvent = { seq, ts: 1_766_000_000 + seq, data: "", ...e };

@@ -59,6 +59,33 @@ export const queryKeys = {
     dashboard: {
       services: (nodeId: NodeId) => ["host", scope(nodeId), "dashboard", "services"] as const,
     },
+    system: {
+      config: (nodeId: NodeId) => ["host", scope(nodeId), "system", "config"] as const,
+      status: (nodeId: NodeId) => ["host", scope(nodeId), "system", "status"] as const,
+      health: (nodeId: NodeId) => ["host", scope(nodeId), "system", "health"] as const,
+    },
+    sites: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "sites"] as const,
+      list: (nodeId: NodeId) => ["host", scope(nodeId), "sites", "list"] as const,
+      status: (nodeId: NodeId) => ["host", scope(nodeId), "sites", "status"] as const,
+    },
+    certs: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "certs"] as const,
+      list: (nodeId: NodeId) => ["host", scope(nodeId), "certs", "list"] as const,
+      detail: (nodeId: NodeId, name: string) => ["host", scope(nodeId), "certs", "detail", name] as const,
+    },
+    users: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "users"] as const,
+      list: (nodeId: NodeId) => ["host", scope(nodeId), "users", "list"] as const,
+    },
+    groups: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "groups"] as const,
+      list: (nodeId: NodeId) => ["host", scope(nodeId), "groups", "list"] as const,
+    },
+    ssh: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "ssh"] as const,
+      list: (nodeId: NodeId, user: string) => ["host", scope(nodeId), "ssh", "list", user] as const,
+    },
   },
   hub: {
     all: ["hub"] as const,
@@ -173,6 +200,12 @@ export const queryMatchers = {
   /** 任意节点的待确认发现对象 */
   hostDiscoveryPending: matchHostDomain("monitoring", (k) => k[3] === "pending"),
   hostDashboardServices: matchHostDomain("dashboard", (k) => k[3] === "services"),
+  hostSites: matchHostDomain("sites"),
+  hostCerts: matchHostDomain("certs"),
+  hostSystem: matchHostDomain("system"),
+  hostUsers: matchHostDomain("users"),
+  hostGroups: matchHostDomain("groups"),
+  hostSsh: matchHostDomain("ssh"),
   hubDomain: (domain: string): QueryMatcher => ({ queryKey }) => queryKey[0] === "hub" && queryKey[1] === domain,
   /** 大盘手动刷新：大盘自身查询 + 大盘遥测序列 + 集群最新遥测 */
   dashboardRefresh: (({ queryKey }) =>

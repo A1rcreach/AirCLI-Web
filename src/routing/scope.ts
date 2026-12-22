@@ -14,6 +14,9 @@ export type HostSection =
   | "certificates"
   | "systemd"
   | "docker"
+  | "users"
+  | "groups"
+  | "ssh"
   | "system"
   | "sync"
   | "restore";
@@ -66,6 +69,9 @@ const DIRECT_HOST_SECTIONS: ReadonlySet<string> = new Set<HostSection>([
   "alerts",
   "sites",
   "certificates",
+  "users",
+  "groups",
+  "ssh",
   "system",
   "sync",
   "restore",
@@ -152,6 +158,9 @@ export function switchHostPath(currentPathname: string, nextHostId: string): str
   if (parts[0] === "runtimes") {
     return buildHostPath(nextHostId, parts[1] === "docker" ? "/runtimes/docker" : "/runtimes/systemd");
   }
+  if (parts[0] === "users") return buildHostPath(nextHostId, "/users");
+  if (parts[0] === "groups") return buildHostPath(nextHostId, "/groups");
+  if (parts[0] === "ssh") return buildHostPath(nextHostId, "/ssh");
   if (parts[0] === "system") return buildHostPath(nextHostId, "/system");
   if (parts[0] === "sync") return buildHostPath(nextHostId, "/sync");
   if (parts[0] === "restore") return buildHostPath(nextHostId, "/restore");

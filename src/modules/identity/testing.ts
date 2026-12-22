@@ -45,7 +45,7 @@ export function createTestIdentitySource(init: TestIdentity = {}): IdentitySourc
     accounts: async () => data.accounts,
     createAccount: async (a) => {
       calls.push("create " + a.name + " " + a.roles.join(","));
-      data.accounts.push({ name: a.name, roles: [...a.roles], host: a.host ?? "", hostUid: null, disabled: false, password: false, totp: false, lockedUntil: 0, note: a.note ?? "", createdAt: 1_766_000_000 });
+      data.accounts.push({ name: a.name, roles: [...a.roles], host: "", hostUid: null, disabled: false, password: false, totp: false, lockedUntil: 0, note: a.note ?? "", createdAt: 1_766_000_000 });
     },
     deleteAccount: async (name) => {
       calls.push("delete " + name);

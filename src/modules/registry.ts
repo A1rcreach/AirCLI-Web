@@ -22,6 +22,7 @@ import {
   Ticket,
   UserCheck,
   Users,
+  UsersRound,
 } from "lucide-react";
 import type { MessageKey } from "../i18n/locale";
 import type { OpName } from "../access";
@@ -50,6 +51,9 @@ import { auditModule } from "./audit/manifest";
 import { notificationsModule } from "./notifications/manifest";
 import { monitoringModule } from "./monitoring/manifest";
 import { systemModule } from "./system/manifest";
+import { hostUsersModule } from "./host-users/manifest";
+import { hostGroupsModule } from "./host-groups/manifest";
+import { hostSSHModule } from "./host-ssh/manifest";
 import { showcaseModule } from "./showcase/manifest";
 
 /** 全部业务模块（路由直达、权限门卫与命令面板元数据来源）。 */
@@ -68,6 +72,9 @@ export const MODULES: readonly ModuleManifest[] = [
   auditModule,
   notificationsModule,
   settingsModule,
+  hostUsersModule,
+  hostGroupsModule,
+  hostSSHModule,
   systemModule,
   ...(import.meta.env.DEV ? [showcaseModule] : []),
 ];
@@ -133,6 +140,15 @@ export const HOST_NAV_SECTIONS: readonly HostNavSection[] = [
     items: [
       { id: "systemd", path: "/hosts/$hostId/runtimes/systemd", titleKey: "nav.host.systemd", icon: Cpu, requires: "runtime.list" },
       { id: "docker", path: "/hosts/$hostId/runtimes/docker", titleKey: "nav.host.docker", icon: Container, requires: "runtime.list" },
+    ],
+  },
+  {
+    id: "accounts",
+    titleKey: "nav.host.group.accounts",
+    items: [
+      { id: "users", path: "/hosts/$hostId/users", titleKey: "nav.host.users", icon: Users, requires: "host_user.list" },
+      { id: "groups", path: "/hosts/$hostId/groups", titleKey: "nav.host.groups", icon: UsersRound, requires: "group.list" },
+      { id: "ssh", path: "/hosts/$hostId/ssh", titleKey: "nav.host.ssh", icon: KeyRound, requires: "sshkey.list" },
     ],
   },
   {
@@ -213,6 +229,9 @@ export function findModuleByPath(pathname: string): ModuleManifest | undefined {
     if (sub === "/sites" || sub.startsWith("/sites/")) return sitesModule;
     if (sub === "/runtimes" || sub.startsWith("/runtimes/")) return runtimesModule;
     if (sub === "/sync" || sub.startsWith("/sync/") || sub === "/restore" || sub.startsWith("/restore/")) return nodesModule;
+    if (sub === "/users" || sub.startsWith("/users/")) return hostUsersModule;
+    if (sub === "/groups" || sub.startsWith("/groups/")) return hostGroupsModule;
+    if (sub === "/ssh" || sub.startsWith("/ssh/")) return hostSSHModule;
     if (sub === "/system" || sub.startsWith("/system/")) return systemModule;
     return nodesModule;
   }

@@ -19,6 +19,9 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
 | 单机 | 证书 | `/hosts/$hostId/certificates` | `cert.list` | 站点 TLS 证书与内部通道 CA 证书 |
 | 单机 | systemd | `/hosts/$hostId/runtimes/systemd` | `runtime.list` | systemd 引擎状态与引导 |
 | 单机 | Docker | `/hosts/$hostId/runtimes/docker` | `runtime.list` | Docker（含 Podman 后端）引擎状态、磁盘、镜像/网络/卷 |
+| 单机 | 主机用户 | `/hosts/$hostId/users` | `host_user.list` | 该节点现场用户；消费资格字段；停用用户不显示可授 sudo |
+| 单机 | 主机用户组 | `/hosts/$hostId/groups` | `group.list` | 该节点现场组；sudo 与 ops 组只读 |
+| 单机 | SSH 密钥 | `/hosts/$hostId/ssh` | `sshkey.list` | 点名用户后管理该节点 SSH 公钥 |
 | 单机 | 系统信息 | `/hosts/$hostId/system` | `system.config.show` | 主机代理与控制服务静态配置及内部通道证书代次（只读） |
 | 单机 | 配置同步 | `/hosts/$hostId/sync` | `node.sync.list` | 多机配置同步任务下发与结果追踪 |
 | 单机 | 异地恢复 | `/hosts/$hostId/restore` | `node.restore.list` | 跨节点恢复计划与路径重映射确认 |
@@ -57,6 +60,9 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
     /hosts/$hostId/certificates | /$name  站点证书清单、到期时间线与内部通道证书 (?view=channel)
     /hosts/$hostId/runtimes/systemd    systemd 运行时探测与引导
     /hosts/$hostId/runtimes/docker     Docker 运行时探测、磁盘占用、引擎预演配置及资产清单
+    /hosts/$hostId/users               该节点现场用户与资格
+    /hosts/$hostId/groups              该节点现场组与成员
+    /hosts/$hostId/ssh                 点名用户后的 SSH 密钥
     /hosts/$hostId/system              只读运行配置快照与通道证书代次
     /hosts/$hostId/sync | /$id         多机配置同步任务
     /hosts/$hostId/restore | /$id      跨节点恢复计划与路径重映射确认
@@ -99,7 +105,7 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
 - **Docker 与 Podman**：当宿主实际引擎为 Podman（`flavor = podman`）时，依据后端返回的 `unsupported` 列表自动标明限制并禁用对应扩展动作，不在前端硬编码特性猜测表。
 
 ### 2.4 安全与治理
-- **身份和权限**：入口为 `/governance/identity/accounts`，并包含角色页 `/governance/identity/roles`、API 令牌页 `/governance/identity/tokens` 与凭据页 `/governance/identity/credentials`。新建账号、密钥轮换与签发高敏凭据遵循明文仅单次展示或转由命令行完成的最小暴露原则；内置 `member` 角色预置模板更新提示 `TemplateNotice` 与通知中心共享状态。
+- **身份和权限**：入口为 `/governance/identity/accounts`，并包含角色页 `/governance/identity/roles`、API 令牌页 `/governance/identity/tokens` 与凭据页 `/governance/identity/credentials`。本页只管理平台账号、角色、令牌与远程 CLI 证书。主机用户、组与 SSH 密钥在当前主机工作区 `/hosts/$hostId/users`、`/groups`、`/ssh`。新建账号、密钥轮换与签发高敏凭据遵循明文仅单次展示或转由命令行完成的最小暴露原则；内置 `member` 角色预置模板更新提示 `TemplateNotice` 与通知中心共享状态。
 - **单点登录**：按页面分为受管账号与活跃会话（`/governance/sso/users`）、OIDC 提供方（`/governance/sso/oidc`）与一次性签发凭据（`/governance/sso/tickets`）。
 - **临时提权**（`/governance/jit`）：支撑有时限、限定范围的临时权限申请、批准及撤销。
 - **双层审计（`/governance/audit`）**：服务端游标分页串联 `audit.authz.list` 与 `audit.exec.list`，支持按账号、操作前缀、结果、时间范围、精确对象（如 `site:<name>`、`cert:<name>`）、来源入口与请求 ID 检索；授权详情展示意图与执行关联、直观可读的命中规则名称（悬停展示原始规则 ID）、`reason_code` 本地化解释，并严格遵循从意图记录读取脱敏“已保存的请求”。

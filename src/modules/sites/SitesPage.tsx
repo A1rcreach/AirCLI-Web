@@ -14,7 +14,7 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { KpiGridSkeleton, Skeleton, TableSkeleton } from "../../primitive/loading";
-import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
+import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
@@ -46,10 +46,10 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
   const applySites = useActionMutation({
     mutationFn: () => source.apply(),
     success: () => t("sites.applied"),
-    invalidate: [queryKeys.hub.sites.all],
+    invalidate: [queryMatchers.hostSites],
   });
-  const status = useDomainQuery(queryKeys.hub.sites.status, (signal) => source.status(signal), { refetchInterval: STATUS_POLL_MS });
-  const sites = useDomainQuery(queryKeys.hub.sites.list, (signal) => source.sites(signal));
+  const status = useHostQuery((n) => queryKeys.host.sites.status(n), (signal) => source.status(signal), { refetchInterval: STATUS_POLL_MS });
+  const sites = useHostQuery((n) => queryKeys.host.sites.list(n), (signal) => source.sites(signal));
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
   const [viewMode, setViewMode] = useState<SitesViewMode>("topology");

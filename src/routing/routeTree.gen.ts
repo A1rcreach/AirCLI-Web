@@ -42,6 +42,7 @@ import { Route as ShellGovernanceAuditLayerSeqRouteImport } from "./routes/_shel
 import { Route as ShellGovernanceIdentityAccountsAccountRouteImport } from "./routes/_shell/governance/identity/accounts/$account"
 import { Route as ShellGovernanceIdentityRolesRoleRouteImport } from "./routes/_shell/governance/identity/roles/$role"
 import { Route as ShellHostsHostIdCertificatesNameRouteImport } from "./routes/_shell/hosts/$hostId/certificates/$name"
+import { Route as ShellHostsHostIdGroupsIndexRouteImport } from "./routes/_shell/hosts/$hostId/groups/index"
 import { Route as ShellHostsHostIdRestoreIndexRouteImport } from "./routes/_shell/hosts/$hostId/restore/index"
 import { Route as ShellHostsHostIdRestoreIdRouteImport } from "./routes/_shell/hosts/$hostId/restore/$id"
 import { Route as ShellHostsHostIdRuntimesDockerRouteImport } from "./routes/_shell/hosts/$hostId/runtimes/docker"
@@ -51,9 +52,11 @@ import { Route as ShellHostsHostIdServicesNameRouteImport } from "./routes/_shel
 import { Route as ShellHostsHostIdServicesAdoptRouteImport } from "./routes/_shell/hosts/$hostId/services/adopt"
 import { Route as ShellHostsHostIdServicesNewRouteImport } from "./routes/_shell/hosts/$hostId/services/new"
 import { Route as ShellHostsHostIdSitesNameRouteImport } from "./routes/_shell/hosts/$hostId/sites/$name"
+import { Route as ShellHostsHostIdSshIndexRouteImport } from "./routes/_shell/hosts/$hostId/ssh/index"
 import { Route as ShellHostsHostIdSyncIndexRouteImport } from "./routes/_shell/hosts/$hostId/sync/index"
 import { Route as ShellHostsHostIdSyncIdRouteImport } from "./routes/_shell/hosts/$hostId/sync/$id"
 import { Route as ShellHostsHostIdSystemIndexRouteImport } from "./routes/_shell/hosts/$hostId/system/index"
+import { Route as ShellHostsHostIdUsersIndexRouteImport } from "./routes/_shell/hosts/$hostId/users/index"
 import { Route as ShellGovernanceIdentityCredentialsKindIdRouteImport } from "./routes/_shell/governance/identity/credentials/$kind/$id"
 import { Route as ShellHostsHostIdServicesNameIndexRouteImport } from "./routes/_shell/hosts/$hostId/services/$name/index"
 import { Route as ShellHostsHostIdServicesNameLogsRouteImport } from "./routes/_shell/hosts/$hostId/services/$name/logs"
@@ -244,6 +247,12 @@ const ShellHostsHostIdCertificatesNameRoute =
     path: "/$name",
     getParentRoute: () => ShellHostsHostIdCertificatesRoute,
   } as any)
+const ShellHostsHostIdGroupsIndexRoute =
+  ShellHostsHostIdGroupsIndexRouteImport.update({
+    id: "/hosts/$hostId/groups/",
+    path: "/hosts/$hostId/groups/",
+    getParentRoute: () => ShellRoute,
+  } as any)
 const ShellHostsHostIdRestoreIndexRoute =
   ShellHostsHostIdRestoreIndexRouteImport.update({
     id: "/hosts/$hostId/restore/",
@@ -298,6 +307,12 @@ const ShellHostsHostIdSitesNameRoute =
     path: "/$name",
     getParentRoute: () => ShellHostsHostIdSitesRoute,
   } as any)
+const ShellHostsHostIdSshIndexRoute =
+  ShellHostsHostIdSshIndexRouteImport.update({
+    id: "/hosts/$hostId/ssh/",
+    path: "/hosts/$hostId/ssh/",
+    getParentRoute: () => ShellRoute,
+  } as any)
 const ShellHostsHostIdSyncIndexRoute =
   ShellHostsHostIdSyncIndexRouteImport.update({
     id: "/hosts/$hostId/sync/",
@@ -313,6 +328,12 @@ const ShellHostsHostIdSystemIndexRoute =
   ShellHostsHostIdSystemIndexRouteImport.update({
     id: "/hosts/$hostId/system/",
     path: "/hosts/$hostId/system/",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellHostsHostIdUsersIndexRoute =
+  ShellHostsHostIdUsersIndexRouteImport.update({
+    id: "/hosts/$hostId/users/",
+    path: "/hosts/$hostId/users/",
     getParentRoute: () => ShellRoute,
   } as any)
 const ShellGovernanceIdentityCredentialsKindIdRoute =
@@ -393,10 +414,13 @@ export interface FileRoutesByFullPath {
   "/hosts/$hostId/services/new": typeof ShellHostsHostIdServicesNewRoute
   "/hosts/$hostId/sites/$name": typeof ShellHostsHostIdSitesNameRoute
   "/hosts/$hostId/sync/$id": typeof ShellHostsHostIdSyncIdRoute
+  "/hosts/$hostId/groups/": typeof ShellHostsHostIdGroupsIndexRoute
   "/hosts/$hostId/restore/": typeof ShellHostsHostIdRestoreIndexRoute
   "/hosts/$hostId/services/": typeof ShellHostsHostIdServicesIndexRoute
+  "/hosts/$hostId/ssh/": typeof ShellHostsHostIdSshIndexRoute
   "/hosts/$hostId/sync/": typeof ShellHostsHostIdSyncIndexRoute
   "/hosts/$hostId/system/": typeof ShellHostsHostIdSystemIndexRoute
+  "/hosts/$hostId/users/": typeof ShellHostsHostIdUsersIndexRoute
   "/governance/identity/credentials/$kind/$id": typeof ShellGovernanceIdentityCredentialsKindIdRoute
   "/hosts/$hostId/services/$name/logs": typeof ShellHostsHostIdServicesNameLogsRoute
   "/hosts/$hostId/services/$name/metrics": typeof ShellHostsHostIdServicesNameMetricsRoute
@@ -443,10 +467,13 @@ export interface FileRoutesByTo {
   "/hosts/$hostId/services/new": typeof ShellHostsHostIdServicesNewRoute
   "/hosts/$hostId/sites/$name": typeof ShellHostsHostIdSitesNameRoute
   "/hosts/$hostId/sync/$id": typeof ShellHostsHostIdSyncIdRoute
+  "/hosts/$hostId/groups": typeof ShellHostsHostIdGroupsIndexRoute
   "/hosts/$hostId/restore": typeof ShellHostsHostIdRestoreIndexRoute
   "/hosts/$hostId/services": typeof ShellHostsHostIdServicesIndexRoute
+  "/hosts/$hostId/ssh": typeof ShellHostsHostIdSshIndexRoute
   "/hosts/$hostId/sync": typeof ShellHostsHostIdSyncIndexRoute
   "/hosts/$hostId/system": typeof ShellHostsHostIdSystemIndexRoute
+  "/hosts/$hostId/users": typeof ShellHostsHostIdUsersIndexRoute
   "/governance/identity/credentials/$kind/$id": typeof ShellGovernanceIdentityCredentialsKindIdRoute
   "/hosts/$hostId/services/$name/logs": typeof ShellHostsHostIdServicesNameLogsRoute
   "/hosts/$hostId/services/$name/metrics": typeof ShellHostsHostIdServicesNameMetricsRoute
@@ -497,10 +524,13 @@ export interface FileRoutesById {
   "/_shell/hosts/$hostId/services/new": typeof ShellHostsHostIdServicesNewRoute
   "/_shell/hosts/$hostId/sites/$name": typeof ShellHostsHostIdSitesNameRoute
   "/_shell/hosts/$hostId/sync/$id": typeof ShellHostsHostIdSyncIdRoute
+  "/_shell/hosts/$hostId/groups/": typeof ShellHostsHostIdGroupsIndexRoute
   "/_shell/hosts/$hostId/restore/": typeof ShellHostsHostIdRestoreIndexRoute
   "/_shell/hosts/$hostId/services/": typeof ShellHostsHostIdServicesIndexRoute
+  "/_shell/hosts/$hostId/ssh/": typeof ShellHostsHostIdSshIndexRoute
   "/_shell/hosts/$hostId/sync/": typeof ShellHostsHostIdSyncIndexRoute
   "/_shell/hosts/$hostId/system/": typeof ShellHostsHostIdSystemIndexRoute
+  "/_shell/hosts/$hostId/users/": typeof ShellHostsHostIdUsersIndexRoute
   "/_shell/governance/identity/credentials/$kind/$id": typeof ShellGovernanceIdentityCredentialsKindIdRoute
   "/_shell/hosts/$hostId/services/$name/logs": typeof ShellHostsHostIdServicesNameLogsRoute
   "/_shell/hosts/$hostId/services/$name/metrics": typeof ShellHostsHostIdServicesNameMetricsRoute
@@ -551,10 +581,13 @@ export interface FileRouteTypes {
     | "/hosts/$hostId/services/new"
     | "/hosts/$hostId/sites/$name"
     | "/hosts/$hostId/sync/$id"
+    | "/hosts/$hostId/groups/"
     | "/hosts/$hostId/restore/"
     | "/hosts/$hostId/services/"
+    | "/hosts/$hostId/ssh/"
     | "/hosts/$hostId/sync/"
     | "/hosts/$hostId/system/"
+    | "/hosts/$hostId/users/"
     | "/governance/identity/credentials/$kind/$id"
     | "/hosts/$hostId/services/$name/logs"
     | "/hosts/$hostId/services/$name/metrics"
@@ -601,10 +634,13 @@ export interface FileRouteTypes {
     | "/hosts/$hostId/services/new"
     | "/hosts/$hostId/sites/$name"
     | "/hosts/$hostId/sync/$id"
+    | "/hosts/$hostId/groups"
     | "/hosts/$hostId/restore"
     | "/hosts/$hostId/services"
+    | "/hosts/$hostId/ssh"
     | "/hosts/$hostId/sync"
     | "/hosts/$hostId/system"
+    | "/hosts/$hostId/users"
     | "/governance/identity/credentials/$kind/$id"
     | "/hosts/$hostId/services/$name/logs"
     | "/hosts/$hostId/services/$name/metrics"
@@ -654,10 +690,13 @@ export interface FileRouteTypes {
     | "/_shell/hosts/$hostId/services/new"
     | "/_shell/hosts/$hostId/sites/$name"
     | "/_shell/hosts/$hostId/sync/$id"
+    | "/_shell/hosts/$hostId/groups/"
     | "/_shell/hosts/$hostId/restore/"
     | "/_shell/hosts/$hostId/services/"
+    | "/_shell/hosts/$hostId/ssh/"
     | "/_shell/hosts/$hostId/sync/"
     | "/_shell/hosts/$hostId/system/"
+    | "/_shell/hosts/$hostId/users/"
     | "/_shell/governance/identity/credentials/$kind/$id"
     | "/_shell/hosts/$hostId/services/$name/logs"
     | "/_shell/hosts/$hostId/services/$name/metrics"
@@ -905,6 +944,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellHostsHostIdCertificatesNameRouteImport
       parentRoute: typeof ShellHostsHostIdCertificatesRoute
     }
+    "/_shell/hosts/$hostId/groups/": {
+      id: "/_shell/hosts/$hostId/groups/"
+      path: "/hosts/$hostId/groups"
+      fullPath: "/hosts/$hostId/groups/"
+      preLoaderRoute: typeof ShellHostsHostIdGroupsIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
     "/_shell/hosts/$hostId/restore/": {
       id: "/_shell/hosts/$hostId/restore/"
       path: "/hosts/$hostId/restore"
@@ -968,6 +1014,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellHostsHostIdSitesNameRouteImport
       parentRoute: typeof ShellHostsHostIdSitesRoute
     }
+    "/_shell/hosts/$hostId/ssh/": {
+      id: "/_shell/hosts/$hostId/ssh/"
+      path: "/hosts/$hostId/ssh"
+      fullPath: "/hosts/$hostId/ssh/"
+      preLoaderRoute: typeof ShellHostsHostIdSshIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
     "/_shell/hosts/$hostId/sync/": {
       id: "/_shell/hosts/$hostId/sync/"
       path: "/hosts/$hostId/sync"
@@ -987,6 +1040,13 @@ declare module "@tanstack/react-router" {
       path: "/hosts/$hostId/system"
       fullPath: "/hosts/$hostId/system/"
       preLoaderRoute: typeof ShellHostsHostIdSystemIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/hosts/$hostId/users/": {
+      id: "/_shell/hosts/$hostId/users/"
+      path: "/hosts/$hostId/users"
+      fullPath: "/hosts/$hostId/users/"
+      preLoaderRoute: typeof ShellHostsHostIdUsersIndexRouteImport
       parentRoute: typeof ShellRoute
     }
     "/_shell/governance/identity/credentials/$kind/$id": {
@@ -1197,9 +1257,12 @@ interface ShellRouteChildren {
   ShellHostsHostIdRuntimesDockerRoute: typeof ShellHostsHostIdRuntimesDockerRoute
   ShellHostsHostIdRuntimesSystemdRoute: typeof ShellHostsHostIdRuntimesSystemdRoute
   ShellHostsHostIdSyncIdRoute: typeof ShellHostsHostIdSyncIdRoute
+  ShellHostsHostIdGroupsIndexRoute: typeof ShellHostsHostIdGroupsIndexRoute
   ShellHostsHostIdRestoreIndexRoute: typeof ShellHostsHostIdRestoreIndexRoute
+  ShellHostsHostIdSshIndexRoute: typeof ShellHostsHostIdSshIndexRoute
   ShellHostsHostIdSyncIndexRoute: typeof ShellHostsHostIdSyncIndexRoute
   ShellHostsHostIdSystemIndexRoute: typeof ShellHostsHostIdSystemIndexRoute
+  ShellHostsHostIdUsersIndexRoute: typeof ShellHostsHostIdUsersIndexRoute
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
@@ -1237,9 +1300,12 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellHostsHostIdRuntimesDockerRoute: ShellHostsHostIdRuntimesDockerRoute,
   ShellHostsHostIdRuntimesSystemdRoute: ShellHostsHostIdRuntimesSystemdRoute,
   ShellHostsHostIdSyncIdRoute: ShellHostsHostIdSyncIdRoute,
+  ShellHostsHostIdGroupsIndexRoute: ShellHostsHostIdGroupsIndexRoute,
   ShellHostsHostIdRestoreIndexRoute: ShellHostsHostIdRestoreIndexRoute,
+  ShellHostsHostIdSshIndexRoute: ShellHostsHostIdSshIndexRoute,
   ShellHostsHostIdSyncIndexRoute: ShellHostsHostIdSyncIndexRoute,
   ShellHostsHostIdSystemIndexRoute: ShellHostsHostIdSystemIndexRoute,
+  ShellHostsHostIdUsersIndexRoute: ShellHostsHostIdUsersIndexRoute,
 }
 
 const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)

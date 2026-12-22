@@ -10,31 +10,29 @@ import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useI18n } from "../../i18n/i18n-context";
 
-/** 新建账号：主表单只收名字与角色；本机绑定与备注是可选项，默认收起。密码由本人或管理员之后用 CLI 设置（不经过网页）。 */
+/** 新建账号：主表单只收名字与角色；备注是可选项，默认收起。密码由本人或管理员之后用 CLI 设置（不经过网页）。绑定只服务 Hub 本机 CLI 认人，创建时不填主机用户。 */
 export function CreateAccountDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
   const source = useSources().identity;
   const createAccount = useActionMutation({
-    mutationFn: () => source.createAccount({ name, roles: picked, host: host || undefined, note: note || undefined }),
+    mutationFn: () => source.createAccount({ name, roles: picked, note: note || undefined }),
     success: () => t("identity.create.done", { name }),
     invalidate: [queryKeys.hub.identity.accounts],
     onSuccess: () => {
       onDone(name);
       setName("");
       setPicked([]);
-      setHost("");
       setNote("");
     },
   });
   const roles = useDomainQuery(queryKeys.hub.identity.roles, (signal) => source.roles(signal), { enabled: open });
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [host, setHost] = useState("");
   const [note, setNote] = useState("");
   const submit = async () => {
     await createAccount.run();
   };
-  const optionalCount = [host, note].filter(Boolean).length;
+  const optionalCount = [note].filter(Boolean).length;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -82,7 +80,6 @@ export function CreateAccountDialog({ open, onOpenChange, onDone }: { open: bool
             defaultOpen={optionalCount > 0}
           >
             <div className="flex flex-col gap-3">
-              <TextField label={t("identity.create.host")} mono value={host} onChange={(e) => setHost(e.target.value.trim())} description={t("identity.create.hostHint")} />
               <TextField label={t("identity.create.note")} value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
           </Disclosure>

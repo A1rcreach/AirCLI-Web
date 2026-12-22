@@ -41,6 +41,9 @@ import { tokens } from "./zh-CN/tokens";
 import { split } from "./zh-CN/split";
 import { dashboard } from "./zh-CN/dashboard";
 import { perf } from "./zh-CN/perf";
+import { hostUsers } from "./zh-CN/host-users";
+import { hostGroups } from "./zh-CN/host-groups";
+import { hostSsh } from "./zh-CN/host-ssh";
 
 export const zhCN = {
   ...app,
@@ -86,4 +89,7 @@ export const zhCN = {
   ...split,
   ...dashboard,
   ...perf,
+  ...hostUsers,
+  ...hostGroups,
+  ...hostSsh,
 } as const;

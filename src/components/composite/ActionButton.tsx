@@ -12,6 +12,8 @@ interface ActionButtonProps {
   /** 要执行的 op；确认档位来自后端操作表 Spec.Confirm（经权限快照下发），业务页不再自定 */
   op: OpName;
   resource?: string;
+  /** 被问操作的完整参数（service.create / service.update） */
+  params?: unknown;
   /** 操作对象给人看的名字：输入确认（ui.confirm_method = type）时要逐字输入它；缺省用 resource，没有对象的操作（应用网关、全部标为已读……）输入按钮文字 */
   subject?: string;
   question?: ReactNode;
@@ -31,10 +33,10 @@ interface ActionButtonProps {
  * 业务状态由业务模块用自己的后端事实给出（blocked），不另做约束层；它优先于权限原因：先说“现在做不了”，再说“你不能做”。
  * 不可用时按钮仍显示，原因写在提示和 aria-describedby 里；权限待定时按钮不可点但不报原因。
  */
-export function ActionButton({ op, resource, subject, question, onRun, icon, variant = "secondary", size = "md", className, blocked, children }: ActionButtonProps) {
+export function ActionButton({ op, resource, params, subject, question, onRun, icon, variant = "secondary", size = "md", className, blocked, children }: ActionButtonProps) {
   const i18n = useI18n();
   const { t } = i18n;
-  const a = useAvailability(op, resource);
+  const a = useAvailability(op, resource, params);
   const holdMs = useSettingValue("ui.confirm_hold_ms", 1200);
   const method = useSettingValue<string>("ui.confirm_method", "hold");
   const reason = blocked ? blocked : a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined;

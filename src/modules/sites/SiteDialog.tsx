@@ -7,7 +7,7 @@ import { Button } from "../../components/base/Button";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
-import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
+import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { draftIssue, draftOf, parseHosts, siteOf, type DraftIssue, type SiteDraft } from "./model";
 import type { GatewaySite } from "./source";
@@ -30,10 +30,10 @@ export function SiteDialog({ site, onClose, onDone }: { site?: GatewaySite; onCl
   const saveSite = useActionMutation({
     mutationFn: () => source.setSite(siteOf(draft)),
     success: () => t("sites.saved", { name: draft.name }),
-    invalidate: [queryKeys.hub.sites.all],
+    invalidate: [queryMatchers.hostSites],
     onSuccess: () => onDone(draft.name),
   });
-  const certs = useDomainQuery(queryKeys.hub.certs.list, (signal) => certSource.list(signal));
+  const certs = useHostQuery((n) => queryKeys.host.certs.list(n), (signal) => certSource.list(signal));
   const [draft, setDraft] = useState<SiteDraft>(() => draftOf(site));
   const editing = site !== undefined;
   const issue = draftIssue(draft);

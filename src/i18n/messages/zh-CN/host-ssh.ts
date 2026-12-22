@@ -1,0 +1,15 @@
+export const hostSsh = {
+  "hostSsh.user": "用户",
+  "hostSsh.needUser": "先点名一个可管密钥的用户。",
+  "hostSsh.needKey": "先粘贴公钥。",
+  "hostSsh.add": "添加密钥",
+  "hostSsh.added": "已添加密钥",
+  "hostSsh.revoke": "吊销",
+  "hostSsh.empty": "这个用户还没有密钥。",
+  "hostSsh.publicKey": "公钥",
+  "hostSsh.col.name": "名称",
+  "hostSsh.col.type": "类型",
+  "hostSsh.col.fingerprint": "指纹",
+  "hostSsh.col.status": "状态",
+  "hostSsh.col.actions": "操作",
+} as const;

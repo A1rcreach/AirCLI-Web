@@ -33,6 +33,7 @@ import { useShell } from "../layout/shell-context";
 import { useSignedOutRedirect } from "../session";
 import { AccountMenu } from "../session/AccountMenu";
 import { useAppClient, queryKeys } from "../api";
+import { useEventStream } from "../events";
 import { useRegisteredCommands } from "../primitive/command-bus";
 import type { NodeInfo } from "../contract/contract";
 import { ShellCommands } from "./ShellCommands";
@@ -182,6 +183,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const access = useAccessStore();
   const accessState = useAccessState();
   const nodeScope = useNodeScope();
+  const events = useEventStream();
   const client = useAppClient();
   const module = findModuleByPath(pathname);
   useSignedOutRedirect();
@@ -205,6 +207,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     access.setNode(scope.kind === "host" ? (nodeScope.nodeId ?? "") : "");
   }, [access, scope.kind, nodeScope.nodeId]);
+
+  useEffect(() => {
+    events.reconnect();
+  }, [events, nodeScope.nodeId]);
 
   const currentEntry = useMemo(
     () => describeCurrentEntry(pathname, module, module ? t(module.titleKey) : undefined),

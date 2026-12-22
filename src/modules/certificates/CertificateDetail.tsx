@@ -10,7 +10,7 @@ import { useListDetail } from "../../components/composite/list-detail";
 import { Button } from "../../components/base/Button";
 import { Disclosure } from "../../components/base/Disclosure";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
-import { useDomainQuery, queryKeys, useActionMutation } from "../../api";
+import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
@@ -26,13 +26,13 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
 
   const { navigate } = useNavigation();
   const hostId = useCurrentHostId();
-  const cert = useDomainQuery(queryKeys.hub.certs.detail(name), (signal) => source.show(name, signal));
+  const cert = useHostQuery((n) => queryKeys.host.certs.detail(n, name), (signal) => source.show(name, signal));
   const [copied, setCopied] = useState(false);
   const close = useCallback(() => void navigate({ to: "/hosts/$hostId/certificates", params: { hostId }, search: { ...search } }), [hostId, navigate, search]);
   const removeCert = useActionMutation({
     mutationFn: () => source.remove(name),
     success: () => t("cert.deleted", { name }),
-    invalidate: [queryKeys.hub.certs.all],
+    invalidate: [queryMatchers.hostCerts],
     onSuccess: () => close(),
   });  const remove = async () => {
     await removeCert.run();

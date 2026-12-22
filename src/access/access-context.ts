@@ -16,10 +16,14 @@ export function useAccessState() {
 }
 
 /** 业务侧唯一入口：声明需要的 op（可带资源名），得到可用性 */
-export function useAvailability(op: OpName, resource?: string): Availability {
+export function useAvailability(op: OpName, resource?: string, params?: unknown): Availability {
   const store = useAccessStore();
   const state = useAccessState();
-  const need: Need = useMemo(() => (resource === undefined ? { op } : { op, resource }), [op, resource]);
+  const need: Need = useMemo(() => {
+    const n: Need = resource === undefined ? { op } : { op, resource };
+    if (params !== undefined) n.params = params;
+    return n;
+  }, [op, resource, params]);
   // state 变化即重算；store.availability 读的就是 state
   return useMemo(() => store.availability(need), [store, need, state]); // eslint-disable-line react-hooks/exhaustive-deps
 }

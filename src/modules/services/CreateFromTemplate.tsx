@@ -108,7 +108,7 @@ export function TemplateCreate({ modes, onClose }: { modes: ReactNode; onClose: 
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <ActionButton op="service.create" resource={spec?.name} variant="primary" blocked={missing} question={spec ? t("services.create.question", { name: spec.name }) : undefined} onRun={() => void create()}>
+          <ActionButton op="service.create" resource={spec?.name} params={spec ?? undefined} variant="primary" blocked={missing} question={spec ? t("services.create.question", { name: spec.name }) : undefined} onRun={() => void create()}>
             {t("services.create.submit")}
           </ActionButton>
         </>

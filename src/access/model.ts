@@ -37,6 +37,8 @@ export interface Need {
   resource?: string;
   /** 宿主机域请求要跑的节点；与随后真实请求的 X-AirCreach-Node 相同 */
   node?: string;
+  /** 被问操作的完整参数（service.create / service.update 带契约） */
+  params?: unknown;
 }
 
 /** 要说明的判定：缺省是当前账号；管理员可以问别的账号（审计详情用） */

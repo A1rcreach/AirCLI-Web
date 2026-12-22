@@ -1,0 +1,25 @@
+import { hostUsers as hostUsersZh } from "../zh-CN/host-users";
+
+export const hostUsers: Record<keyof typeof hostUsersZh, string> = {
+  "hostUsers.col.name": "User",
+  "hostUsers.col.uid": "UID",
+  "hostUsers.col.kind": "Kind",
+  "hostUsers.col.shell": "Login shell",
+  "hostUsers.col.state": "State",
+  "hostUsers.col.caps": "Capabilities",
+  "hostUsers.col.actions": "Actions",
+  "hostUsers.enabled": "Login enabled",
+  "hostUsers.disabled": "Disabled",
+  "hostUsers.manageable": "Manageable",
+  "hostUsers.unmanaged": "Not manageable",
+  "hostUsers.canSudo": "Can grant sudo",
+  "hostUsers.canKeys": "Can manage keys",
+  "hostUsers.enable": "Enable",
+  "hostUsers.disable": "Disable",
+  "hostUsers.grantSudo": "Grant sudo",
+  "hostUsers.revokeSudo": "Revoke sudo",
+  "hostUsers.create": "New user",
+  "hostUsers.created": "Created user {name}",
+  "hostUsers.needName": "Enter a name first.",
+  "hostUsers.empty": "This host has no users to list.",
+};

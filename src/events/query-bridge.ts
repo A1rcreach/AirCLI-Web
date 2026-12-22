@@ -43,15 +43,18 @@ const PREFIX_RULES: RuleTable = {
   ],
   runtime: () => [rule("host:runtimes", queryMatchers.hostRuntimes)],
   node: () => [rule("hub:nodes", hub("nodes")), rule("hub:dashboard:nodes", matchKey(queryKeys.hub.dashboard.nodes)), overview],
-  gateway: () => [rule("hub:sites", hub("sites")), overview],
-  cert: () => [rule("hub:certs", hub("certs")), rule("hub:dashboard:certs", matchKey(queryKeys.hub.dashboard.certs)), overview],
+  gateway: () => [rule("host:sites", queryMatchers.hostSites), overview],
+  cert: () => [rule("host:certs", queryMatchers.hostCerts), rule("hub:certs", hub("certs")), rule("hub:dashboard:certs", matchKey(queryKeys.hub.dashboard.certs)), overview],
   jit: () => [rule("hub:jit", hub("jit"))],
   sso: () => [rule("hub:sso", hub("sso"))],
   identity: () => [rule("hub:identity", hub("identity"))],
   access: () => [rule("hub:identity", hub("identity"))],
   audit: () => [rule("hub:audit", hub("audit")), rule("hub:dashboard:audit", matchKey(queryKeys.hub.dashboard.audit))],
-  system: () => [rule("hub:system", hub("system")), overview],
-  control: () => [rule("hub:system", hub("system")), overview],
+  system: () => [rule("host:system", queryMatchers.hostSystem), overview],
+  control: () => [rule("host:system", queryMatchers.hostSystem), overview],
+  host_user: () => [rule("host:users", queryMatchers.hostUsers)],
+  group: () => [rule("host:groups", queryMatchers.hostGroups)],
+  sshkey: () => [rule("host:ssh", queryMatchers.hostSsh)],
 };
 
 /**

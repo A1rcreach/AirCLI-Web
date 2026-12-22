@@ -1,4 +1,5 @@
 import type { ControlTransport } from "../../control";
+import type { HealthResult, StatusResult } from "../../contract/contract";
 
 /** 系统信息：主机代理与控制服务的配置文件设置、内部通道证书代次（system.config.show，全部只读展示）。 */
 export interface SystemInfo {
@@ -18,6 +19,8 @@ export interface SystemInfo {
 
 export interface SystemSource {
   show(signal?: AbortSignal): Promise<SystemInfo>;
+  status(signal?: AbortSignal): Promise<StatusResult>;
+  health(signal?: AbortSignal): Promise<HealthResult>;
 }
 
 interface Wire {
@@ -45,6 +48,14 @@ export function createControlSystemSource(transport: ControlTransport): SystemSo
         },
         channels: (r.channels ?? []).map((l) => ({ channel: l.channel, generation: l.current })),
       };
+    },
+    async status(signal) {
+      const { result } = await transport.call<StatusResult>("system.status", {}, { signal });
+      return result;
+    },
+    async health(signal) {
+      const { result } = await transport.call<HealthResult>("system.health", {}, { signal });
+      return result;
     },
   };
 }

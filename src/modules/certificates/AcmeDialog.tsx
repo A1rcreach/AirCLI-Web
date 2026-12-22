@@ -8,7 +8,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useI18n } from "../../i18n/i18n-context";
 import { parseDomains } from "./model";
 import { useSources } from "../../app/sources-context";
-import { queryKeys, useActionMutation } from "../../api";
+import { queryMatchers, useActionMutation } from "../../api";
 
 const NAME = /^[a-z0-9][a-z0-9.-]{0,62}$/;
 
@@ -33,7 +33,7 @@ export function AcmeDialog({ open, onOpenChange, onDone }: { open: boolean; onOp
   const orderCert = useActionMutation({
     mutationFn: () => source.acme(name, list),
     success: () => t("cert.acme.done", { name }),
-    invalidate: [queryKeys.hub.certs.all],
+    invalidate: [queryMatchers.hostCerts],
     onSuccess: () => onDone(name),
   });
   const suggestion = suggestName(list[0]);
