@@ -2,3 +2,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 __pycache__/
+
+# Blender backups and brand-kit scratch renders
+*.blend1
+*.blend2
+brand-kit/**/scratch/
+brand-kit/**/preview/

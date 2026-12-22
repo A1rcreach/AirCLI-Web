@@ -2,7 +2,7 @@
 
 本文档定义 `AirCLI-Web` 五套界面主题（`light`、`dark`、`glass`、`violet`、`slate`）的色彩层次、光学材质与对比度基线，并与 [`src/styles/tokens.css`](../../src/styles/tokens.css) 及 [`src/styles/materials.css`](../../src/styles/materials.css) 保持唯一真相源同步。
 
-## 1. 主题矩阵（零向后兼容旧主题）
+## 1. 主题矩阵
 
 | 顺序 | 主题 ID | 名称 | 定位与氛围 | 深浅色归属 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -20,20 +20,18 @@
 - **状态语义色**：成功（`--color-success`）、告警（`--color-warning`）、危险（`--color-danger`）、信息（`--color-info`）与品牌蓝紫保持清晰色相隔离，确保排障信号一秒可辨。
 - **WCAG 对比度**：主文本 `--color-text-primary` ≥ 11:1，次文本 `--color-text-secondary` ≥ 6:1，按钮实心主色与 `--color-text-on-accent` ≥ 4.5:1。
 
-## 3. 光学材质与玻璃层级（`src/styles/materials.css`）
+## 3. 光学材质与玻璃层级
 
-选择器保持扁平，状态与变体统一使用 `data-state` / `data-tone` / `data-theme`：
+材质管线由根节点属性驱动，业务组件只消费语义表面，不按主题名分支：
 
-- `[data-theme="glass"]` 亮色分层光学玻璃体系（纯 CSS，零新增依赖；`glass` 归入亮色语义：`color-scheme: light`，不在 `@custom-variant dark` 与 `isDarkTheme()` 中）：
-  - **底层固定明亮光场画布**（`[data-app-shell]`）：日光天蓝、薄荷青、冰川白与暖日光高光组成的多层径向光斑，固定于视口底层，为上层半透明玻璃提供可透出的色彩；
-  - **超薄外壳层**（侧边栏 / 顶栏 / 状态栏）：亮白 `rgb(255 255 255 / 0.34–0.38)` + `backdrop-filter: blur(28px–36px) saturate(190%–200%)` + 半透明亮白描边；
-  - **主舞台**（`#main`）：极淡亮白 `rgb(255 255 255 / 0.10)`，不叠加 `backdrop-filter`，避免成为卡片的 backdrop root；
-  - **常规光学玻璃层**（卡片 / 聚光卡 / 英雄面板）：亮白 `rgb(255 255 255 / 0.40–0.44)` + `backdrop-filter: blur(32px) saturate(200%)` + 顶部 / 左侧 1px 镜面高光边、斜向光学光泽层与柔和冷蓝弥散阴影；
-  - **吸顶工具栏**：亮白 `rgb(255 255 255 / 0.46)` + `blur(30px) saturate(200%)`；
-  - **厚光学玻璃浮层**（弹层 / 下拉菜单 / 抽屉）：亮白 `rgb(255 255 255 / 0.74)` + `backdrop-filter: blur(40px) saturate(210%)`；
-  - 文字为深墨色（`#0f172a` / `#334155` / `#475569`），状态色采用亮底加深值，保证通透玻璃上 WCAG AA；
-  - 选型说明：`backdrop-filter: url(#SVG feDisplacementMap)` 边缘折射仅 Chromium 可用（Safari 长期缺陷、Firefox 不绘制），`liquid-glass-react` 等组件库同样受此限制且需包裹改造现有组件，故采用三引擎一致的纯 CSS 多层光学方案；
-  - 在 `@supports not (backdrop-filter: blur(1px))` 与 `@media (prefers-reduced-transparency: reduce)` 下自动退化为高不透明度实色。
+- `data-surface-mode`：`solid`（实色）、`frosted`（多层模糊玻璃）、`refractive`（光学折射）。
+- `data-material-tier`：`0` 实色/减弱透明降级，`1` 标准光学模糊玻璃，`2` 运行时能力探测后的折射玻璃。
+- `data-surface`：`chrome | canvas | panel | elevated | overlay` 等语义表面。
+
+`glass` 归入亮色语义（`color-scheme: light`）。`GlassStage`（`src/theme/packs/glass/GlassStage.tsx`）挂载日光光场与微距颗粒；仅在 Tier 2 挂载全局 SVG 滤镜，Chromium 运行时探测通过后对悬浮壳层启用 `feDisplacementMap` 液体折射。Tier 0 在减弱透明或能力不足时退回高不透明度实色。内容区表格与核心指标保持高可读内层。
+
+其余表面工具类：
+
 - `surface-stage`：主舞台画布底面（`--stage-bg` + `--brand-aurora-field`）。
 - `surface-hero`：主焦点舞台卡片（`--surface-hero-bg` + `--brand-edge-glow` 边框 + 顶部高光内影）。
 - `surface-chamfer` / `surface-chamfer-sm`：精密切角多边形裁剪，用于边缘网关、Hub 控制器、焦点面板等关键舞台。

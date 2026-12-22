@@ -47,13 +47,13 @@ src/
   events/               应用级 SSE 实时事件流上下文与状态指示
   brand/                AirCreach 参数化品牌图标/字标引擎（Prism A）与 BrandMark
   primitive/            底层原语：键盘分发器（keyboard/）、当前时间钩子（time/）、终端屏幕模型（terminal/）
-  layout/               应用外壳、顶栏、6 域侧栏、节点切换器、状态栏、Inspector（已移除 SplitView）
+  layout/               三态应用外壳、顶栏、分组侧栏、HostSwitcher、状态栏、Inspector（已移除 SplitView）
   components/           base / composite / charts 三类组件
-  modules/              14 个生产功能模块（+ 仅开发模式挂载的 showcase 样张模块）
+  modules/              15 个生产功能模块，含 dashboard（+ 仅开发模式挂载的 showcase 样张模块）
   styles/               tokens.css / theme.css / fonts.css / base.css / materials.css / motion.css
   testing/              全局测试环境初始化与 renderWithProviders 测试装配工具
   api/                  TanStack Query 客户端、查询键与领域查询钩子
-  theme/                主题与外观偏好（light / dark / glass / violet / slate）
+  theme/                主题引擎与五套外观（light / dark / glass / violet / slate）
   motion/               动效 Provider、舞台切换、聚光卡片与数字动效
 ```
 

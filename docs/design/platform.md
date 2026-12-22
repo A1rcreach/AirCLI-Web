@@ -9,9 +9,9 @@
 
 ## 2. 国际化规范（简体中文 / 英文）
 
-- **强类型词条契约**：[`src/i18n/messages/zh-CN.ts`](../../src/i18n/messages/zh-CN.ts) 为全量翻译键的唯一基准源，`en.ts` 通过类型约束强制保持键集合一致，单元测试校验双语键对齐与非空值。
+- **强类型词条契约**：界面词条按键的第一段分册，放在 [`src/i18n/messages/zh-CN/`](../../src/i18n/messages/zh-CN/) 与 [`src/i18n/messages/en/`](../../src/i18n/messages/en/)。[`src/i18n/messages/zh-CN.ts`](../../src/i18n/messages/zh-CN.ts) 合并中文分册，仍是全量翻译键的唯一基准源；`en.ts` 合并英文分册，并通过类型约束强制保持键集合一致。单元测试校验双语键对齐与非空值。
 - **零外部依赖插值**：通过 `useI18n()` 提供 `t(key, vars)` 轻量插值及统一格式化器 `format`（`src/i18n/format.ts`）；唯一时长格式化函数 `formatDuration` 取最大两个非零单位展示。
-- **错误与后端消息**：服务端 `AIR-*` 错误信封经 `ControlError` 解析错误码、消息与请求 ID，前端优先映射本地化错误标题并附带原始明细与请求 ID；通知正文及审计原因键依据契约 `messages` 目录渲染（支持 `time` / `duration` / `text` 类型参数）。
+- **错误与后端消息**：服务端 `AIR-*` 错误信封是 `{code, text, request_id}`。`ControlError` 保存错误码、`text`（具体的 `err.detail.*` 键与参数）和请求 ID。界面按错误码显示本地标题，详情经契约 `messages` 按当前 `ui.locale` 渲染。成功回执、采纳说明、候选 `summary` / `blocked` / `observed` 同样是 `{key, args}`，键为 `result.*`，经契约 `messages` 按 `ui.locale` 渲染。能力拒绝、服务阶段原因、运行时未就绪原因、候选列举失败同样是 `{key, args}`，界面用同一套渲染。通知正文、审计原因与权限说明同样依据契约 `messages` 渲染（支持 `time` / `duration` / `text` 类型参数）。授权解释页按 `reason_code` 渲染目录句。设置项标题与说明来自 `setting.catalog`；设置保存失败的详情跟随当前界面语言。
 - **语言持久化**：界面语言状态交由设置系统（`ui.locale`，默认 `auto` 按浏览器偏好匹配）并缓存于设置存储中。
 
 ## 3. 路由封装与数据通信
@@ -21,6 +21,7 @@
 控制台采用 TanStack Router 文件式路由与浏览器 History 模式（控制服务 HTTP 入口为非 `/api/`、`/assets/`、`text/html` 请求回退 `index.html`）。全部路由器 API 严格封装在 `src/routing/` 内，由 ESLint `no-restricted-imports` 与架构测试（`src/routing/boundary.test.ts`）强制禁止其他目录直接导入 `@tanstack/react-router`：
 
 - 业务模块通过 `<AppLink>`、`useNavigation()`、`useCurrentRoute()`、`useIsActive()` 与纯函数 `buildHref()` 进行导航与深链构造。
+- `parseAppScope(pathname)` 从路径派生三态作用域：`global`、`host`、`governance`。单机路径为 `/hosts/$hostId/...`，本机主机 ID 为 `local`；治理路径以 `/governance` 为前缀。
 - 每个功能模块在同目录导出纯函数 `parse*Search()` 解析并校验 URL 搜索参数（异常值静默回退至默认值），不引入额外 schema 库。
 
 ### 3.2 传输层、契约门与实时通道（`src/control/` & `src/events/`）

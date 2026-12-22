@@ -9,7 +9,7 @@
 | 运行框架 | React 19.3 + TypeScript |
 | 构建与测试 | Vite + Vitest (`jsdom`) + ESLint |
 | 路由与数据 | TanStack Router（文件路由） + TanStack Query |
-| 样式与动效 | Tailwind CSS v4 + 自定义设计令牌（`dark` / `light` / `glass`） + Radix UI + Motion |
+| 样式与动效 | Tailwind CSS v4 + 自定义设计令牌（`light` / `dark` / `glass` / `violet` / `slate`） + Radix UI + Motion |
 | 图表与图标 | ECharts + Lucide React |
 
 ## 目录结构
@@ -22,15 +22,18 @@ AirCLI-Web/
 │  ├─ contract/       # 由 AirCLI-CTL 同步生成的 RPC/事件契约与权限目录
 │  ├─ control/        # 控制面传输层、错误模型、SSE 事件流与 Vite 代理插件
 │  ├─ i18n/           # 简体中文 / 英文词条与格式化工具
-│  ├─ layout/         # AppShell、导航侧栏、顶栏、Inspector、NodeSwitcher 等
-│  ├─ modules/        # 业务功能模块（概览、服务、节点、站点、证书、身份、SSO、JIT、审计等）
+│  ├─ layout/         # AppShell、三态导航、顶栏、Inspector、HostSwitcher 等
+│  ├─ modules/        # 业务功能模块（概览、看板、单机工作区与平台治理）
 │  ├─ primitive/      # 键盘快捷键、状态存储等底层能力
 │  ├─ routing/        # 文件路由生成配置与路由守卫
 │  ├─ settings/       # 账户级与系统级设置目录及控件
 │  ├─ styles/         # 设计令牌（tokens.css）、主题工具类（theme.css）与基础样式
-│  └─ testing/        # 测试装配器与全局测试环境初始化
+│  ├─ testing/        # 测试装配器与全局测试环境初始化
+│  └─ theme/          # 主题引擎、五套主题注册与外观运行时
 ├─ scripts/           # 契约同步、构建产物校验、对比度校验与截图脚本
-└─ docs/design/       # 界面、令牌、平台机制与核心设计决策文档
+├─ docs/design/       # 界面、令牌、平台机制与核心设计决策文档
+├─ docs/todo/         # 仍未做的界面事项
+└─ docs/archive/      # 历史参考，不描述当前实现
 ```
 
 ## 常用命令
@@ -64,11 +67,11 @@ node scripts/check-dist.mjs
 
 ## 设计文档
 
-详细设计规范与架构约定见 [`docs/design/README.md`](./docs/design/README.md)：
+详细设计规范与架构约定见 [`docs/design/README.md`](./docs/design/README.md)。仍未做事项见 [`docs/todo/ui-review.md`](./docs/todo/ui-review.md)。历史材料见 [`docs/archive/`](./docs/archive/README.md)。
 
 - [品牌规范与字体排印](./docs/design/brand.md)
 - [设计令牌与排版阶梯](./docs/design/tokens.md)
-- [暗色、亮色与玻璃主题规范](./docs/design/dark-theme.md)
+- [五套主题与光学材质规范](./docs/design/dark-theme.md)
 - [应用外壳与导航布局](./docs/design/app-shell.md)
 - [组件目录与状态矩阵](./docs/design/components.md)
 - [页面路由与信息架构](./docs/design/pages.md)
