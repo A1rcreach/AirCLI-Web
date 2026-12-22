@@ -699,7 +699,10 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
         ...(admin
           ? {
               "identity.account.list": allow(), "identity.account.create": allow("write", "standard"), "identity.account.disable": allow("write", "critical"), "identity.account.enable": allow("write", "standard"), "identity.account.delete": allow("write", "critical"),
-              "identity.account.role.add": allow("write", "critical"), "identity.account.role.remove": allow("write", "critical"), "access.show": allow(), "access.role.show": allow(), "access.role.history": allow(),
+              "identity.group.list": allow(), "identity.group.create": allow("write", "standard"), "identity.group.delete": allow("write", "critical"), "identity.group.member.add": allow("write", "standard"), "identity.group.member.remove": allow("write", "standard"),
+              "identity.account.attr.list": allow(), "identity.account.attr.set": allow("write", "standard"),
+              "access.grant.list": allow(), "access.grant.create": allow("write", "standard"), "access.grant.revoke": allow("write", "critical"),
+              "access.show": allow(), "access.role.show": allow(), "access.role.history": allow(),
               "access.role.rollback": allow("write", "critical"), "access.role.reset": allow("write", "critical"), "sso.oidc.client.list": allow(), "sso.oidc.client.delete": allow("write", "critical"),
               "sso.oidc.key.list": allow(), "sso.oidc.key.rotate": allow("write", "critical"), "cert.remote_cli.list": allow(), "cert.remote_cli.revoke": allow("write", "critical"),
               "cert.channel.list": allow(), "cert.channel.revoke": allow("write", "critical"), "gateway.site.set": allow("write", "standard"), "gateway.site.delete": allow("write", "critical"), "gateway.apply": allow("write", "critical"),
@@ -725,7 +728,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
         }),
       };
     },
-    "access.explain": (p) => ({ account: p.account || "zhu", op: p.op, resource: p.resource, decision: { allow: false, rule: "builtin/deny", reason_code: "admin-required", detail: p.op + " is admin-only", scope: "", roles: ["role/member@3", "role/ops@2"], authz_revision: 42 }, trace: [{ key: "trace.class", args: { class: "admin-only" } }, { key: "trace.roles", args: { roles: "role/member@3, role/ops@2" } }] }),
+    "access.explain": (p) => ({ account: p.account || "zhu", op: p.op, resource: p.resource, decision: { allow: false, rule: "builtin/deny", reason_code: "admin-required", detail: p.op + " is denied", roles: ["role/member@3", "role/ops@2"], authz_revision: 42 }, trace: [{ key: "trace.roles", args: { roles: "role/member@3, role/ops@2" } }] }),
     "audit.authz.list": (p) => auditPage(AUDIT.authz, p),
     "audit.exec.list": (p) => auditPage(AUDIT.exec, p),
     "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, text: wireText("result.audit.intact") }),
