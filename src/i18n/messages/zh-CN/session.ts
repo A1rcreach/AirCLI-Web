@@ -1,0 +1,16 @@
+export const session = {
+  "session.signOut": "退出登录",
+  "session.unknownAccount": "未知账号",
+  "session.created": "登录",
+  "session.lastSeen": "最近活动",
+  "session.expires": "到期",
+  "session.current": "当前会话",
+  "session.revoke": "结束会话",
+  "session.revoked": "会话已结束",
+  "session.revokeAll": "结束全部会话",
+  "session.revokedAll": "已结束 {account} 的全部会话",
+  "session.revokeQuestion": "结束 {account} 的这个会话？它的令牌从下一个请求起被拒绝。",
+  "session.revokeOwnQuestion": "结束这个会话？它的令牌从下一个请求起被拒绝。",
+  "session.revokeCurrentQuestion": "结束当前会话？你会立刻退出登录。",
+  "session.empty": "没有登录会话。",
+} as const;

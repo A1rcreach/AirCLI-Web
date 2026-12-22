@@ -1,0 +1,17 @@
+export const perf = {
+  "perf.hud.title": "实时性能监控 HUD",
+  "perf.hud.minimize": "折叠为迷你徽章",
+  "perf.hud.dragHint": "拖拽移动，松手吸附到最近的角；双击切换迷你徽章",
+  "perf.hud.quality": "质量档位",
+  "perf.hud.shader": "极光着色器",
+  "perf.hud.shaderActive": "运行中",
+  "perf.hud.shaderSuspended": "已挂起",
+  "perf.hud.expand": "展开完整性能面板",
+  "perf.hud.close": "关闭性能 HUD",
+  "perf.hud.export": "导出快照",
+  "perf.action.restoreAuto": "恢复自动档位",
+  "perf.action.copyJson": "复制 JSON",
+  "perf.action.exportJson": "导出性能快照 JSON",
+  "perf.export.done": "已导出本机性能快照 JSON",
+  "perf.export.copied": "已复制性能快照 JSON 到剪贴板",
+} as const;

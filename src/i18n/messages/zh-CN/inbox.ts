@@ -1,0 +1,18 @@
+export const inbox = {
+  "inbox.title": "通知",
+  "inbox.bell": "通知",
+  "inbox.bellUnread": "通知（{count} 条未读）",
+  "inbox.readAll": "全部标为已读",
+  "inbox.markRead": "标为已读",
+  "inbox.topic.access": "权限",
+  "inbox.topic.cert": "证书",
+  "inbox.topic.control": "控制服务",
+  "inbox.topic.gateway": "网关",
+  "inbox.topic.journal": "操作日志",
+  "inbox.topic.monitor": "监视",
+  "inbox.topic.secret": "机密",
+  "inbox.topic.service": "服务",
+  "inbox.empty": "没有通知",
+  "inbox.viewAll": "查看全部",
+  "inbox.summary": "{unread} 条未读 · 共 {total} 条",
+} as const;

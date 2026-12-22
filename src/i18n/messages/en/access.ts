@@ -1,0 +1,26 @@
+import { access as accessZh } from "../zh-CN/access";
+
+export const access: Record<keyof typeof accessZh, string> = {
+  "access.cause.offline": "The control service is not connected; writes are paused and you are seeing the last known data.",
+  "access.cause.readOnly": "The web UI is in read-only mode; writes are disabled. The CLI is not affected.",
+  "access.noAccess.title": "No access",
+  "access.pending": "Checking access",
+  "access.explain.title": "Server explanation",
+  "access.explain.failed": "The server explanation is unavailable right now.",
+  "access.explain.verdict": "Verdict",
+  "access.explain.allow": "Allowed",
+  "access.explain.deny": "Denied",
+  "access.explain.reason": "Reason",
+  "access.explain.rule": "Rule",
+  "access.explain.roles": "Roles",
+  "access.explain.why": "Why?",
+  "access.rule.builtin.admin": "Built-in: admin",
+  "access.rule.builtin.self": "Built-in: self",
+  "access.rule.builtin.owner": "Built-in: resource owner",
+  "access.rule.builtin.anonymous": "Built-in: before sign-in",
+  "access.rule.builtin.deny": "Built-in: default deny",
+  "access.rule.role": "Role {role}, version {version}",
+  "access.rule.internal": "Internal task {principal}",
+  "access.explain.trace": "Trace",
+  "access.explain.account": "Account",
+};

@@ -1,0 +1,28 @@
+import { system as systemZh } from "../zh-CN/system";
+
+export const system: Record<keyof typeof systemZh, string> = {
+  "system.none": "Not configured",
+  "system.agent": "Host agent",
+  "system.agent.root": "Managed root",
+  "system.agent.socket": "Local socket",
+  "system.agent.unitDir": "Unit directory",
+  "system.agent.controlUnit": "Control service unit",
+  "system.agent.controlUser": "Control service account",
+  "system.control": "Control service",
+  "system.control.readOnly": "Web read-only mode",
+  "system.control.readOnlyOn": "On: the web can look but not change",
+  "system.control.readOnlyOff": "Off",
+  "system.control.sessionTtl": "Web session lifetime",
+  "system.control.channel": "Internal channel to the host agent",
+  "system.control.oidcIssuer": "OIDC issuer",
+  "system.control.remoteCli": "Remote CLI entry",
+  "system.control.remoteCliOff": "Off",
+  "system.control.sessionFor": "sessions {d}",
+  "system.control.unconfigured": "No web section in the config file: the control service is not enabled.",
+  "system.channels": "Internal channel certificates",
+  "system.channels.desc": "Certificate generation of each internal channel between the host agent and the control service; a rotation adds one.",
+  "system.channels.generation": "generation",
+  "system.channels.none": "No internal channels.",
+  "system.runtime.desc": "Settings that change without a restart (login lockout, key rotation grace, reconcile fallback, certificate notice days) are not on this page; change them in",
+  "system.runtime.settingsLink": "Settings › System",
+};

@@ -1,0 +1,28 @@
+import { jit as jitZh } from "../zh-CN/jit";
+
+export const jit: Record<keyof typeof jitZh, string> = {
+  "jit.selectNode": "Select host",
+  "jit.noNodes.title": "No hosts available",
+  "jit.noNodes.desc": "Enroll a host to manage on-demand JIT privilege grants.",
+  "jit.request.title": "Issue JIT grant",
+  "jit.request.desc": "Grant temporary host user privilege (60s to 1h); automatically revoked on expiry.",
+  "jit.field.hostUser": "Host user",
+  "jit.field.hostUserRequired": "Host user is required",
+  "jit.field.reason": "Reason",
+  "jit.field.reasonPlaceholder": "e.g. Emergency port conflict debugging",
+  "jit.field.ttl": "Duration",
+  "jit.action.request": "Issue grant",
+  "jit.action.revoke": "Revoke",
+  "jit.confirm.request": "Issue JIT grant for {user} on {host}?",
+  "jit.confirm.revoke": "Revoke JIT grant for {user} immediately?",
+  "jit.requested": "Issued JIT grant for {user}",
+  "jit.revoked": "JIT grant revoked",
+  "jit.list.title": "Grant history",
+  "jit.list.desc": "Active and historical JIT grants for host {host}",
+  "jit.empty.title": "No JIT grants",
+  "jit.empty.desc": "No temporary privilege grants have been issued for this host.",
+  "jit.state.active": "Active",
+  "jit.state.revoked": "Revoked",
+  "jit.state.expired": "Expired",
+  "jit.grantedAt": "Granted",
+};

@@ -1,0 +1,28 @@
+import { login as loginZh } from "../zh-CN/login";
+
+export const login: Record<keyof typeof loginZh, string> = {
+  "login.title": "Sign in",
+  "login.overline": "AirCreach Console",
+  "login.tagline": "A clear flight path\nfor every server.",
+  "login.lead": "Services, sites, certificates and access in one place; every action is audited and traceable.",
+  "login.heading": "Sign in to the console",
+  "login.host": "Server {host}",
+  "login.account": "Account",
+  "login.password": "Password",
+  "login.showPassword": "Show password",
+  "login.hidePassword": "Hide password",
+  "login.totp": "Code",
+  "login.totpHint": "Codes refresh every 30 seconds; six digits submit the form.",
+  "login.totp.use": "Sign in with a verification code",
+  "login.totp.heading": "Two-step verification",
+  "login.totp.lead": "Open your authenticator and enter the current 6-digit code for {account}.",
+  "login.totp.back": "Back to account and password",
+  "login.totp.verify": "Verify and sign in",
+  "login.refusedHint": "Two-step verification on?",
+  "login.submit": "Sign in",
+  "login.required": "Enter the {field}.",
+  "login.refused": "Wrong account, password or code, or the account is locked for now after repeated failures. Check and try again.",
+  "login.offline": "The control service is unreachable. Check the network or try again later.",
+  "login.failed": "Sign-in did not complete: {message}",
+  "login.footnote": "The session lives in a site-only secure cookie; the token never reaches page scripts.",
+};

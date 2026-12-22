@@ -1,0 +1,16 @@
+export const error = {
+  "error.requestId": "请求 ID {id}",
+  "error.offline": "连不上控制服务，这次操作没有发出去或结果未知，恢复连接后先看一下再重试。",
+  "error.code.conflict": "和现有状态冲突",
+  "error.code.contract": "网页和控制服务的版本不一致",
+  "error.code.denied": "没有权限",
+  "error.code.commandFailed": "命令执行失败",
+  "error.code.internal": "控制服务内部出错",
+  "error.code.interrupted": "操作被中断",
+  "error.code.invalid": "请求内容不合法",
+  "error.code.notFound": "对象不存在",
+  "error.code.unavailable": "暂时不可用",
+  "error.code.serviceFailed": "服务运行出错",
+  "error.code.safetyCheck": "没有通过安全检查",
+  "error.code.unsupported": "不支持这个操作",
+} as const;

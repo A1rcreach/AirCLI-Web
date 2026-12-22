@@ -3,7 +3,7 @@ import { createFormatter, formatDuration, type Formatter } from "./format";
 import type { Locale } from "./locale";
 
 /**
- * 后端产生的给人看的文字（通知的标题与正文、权限说明的每一步、原因码）：后端只发文案键与参数（契约 `Text {key, args}`），
+ * 后端产生的给人看的文字（通知的标题与正文、权限说明的每一步、原因码、错误详情 err.detail.*、成功回执 result.*、采纳说明与候选原因）：后端只发文案键与参数（契约 `Text {key, args}`），
  * 中英文文本在契约的 `messages` 里，按界面语言渲染；前端不显示后端的英文句子，也不自己另写一份。
  * 参数带类型（契约 `messages[].params[].kind`）：time 是 UTC 的 RFC3339，按用户的时间偏好经 Formatter 显示；
  * duration 是整数秒，按语言显示成时长；text 原样代入。
@@ -27,9 +27,31 @@ function formatArg(kind: MessageParamKind | undefined, value: string, locale: Lo
   return value;
 }
 
+/** 没有文字的后端文案（能力允许、没有原因） */
+export const NO_BACKEND_TEXT: BackendText = { key: "" };
+
+/** 线上可能省略的 Text：缺键就是没有文字 */
+export function asBackendText(text: BackendText | undefined | null): BackendText {
+  return text?.key ? text : NO_BACKEND_TEXT;
+}
+
+/** 有键就按目录渲染，否则用界面自己的兜底句 */
+export function showBackendText(text: BackendText | undefined | null, render: (t: BackendText) => string, fallback = ""): string {
+  return text?.key ? render(text) : fallback;
+}
+
 /** 契约里有没有这个键 */
 export function hasBackendMessage(key: string): boolean {
   return CATALOG.has(key);
+}
+
+/** 界面要显示的错误详情：ControlError 带 text 时按契约渲染，否则用 Error.message */
+export function errorDetail(err: unknown, render: (text: BackendText) => string): string {
+  if (err && typeof err === "object" && "text" in err) {
+    const text = (err as { text?: BackendText | null }).text;
+    if (text?.key) return render(text);
+  }
+  return err instanceof Error ? err.message : String(err);
 }
 
 /**
