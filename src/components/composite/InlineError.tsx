@@ -27,10 +27,10 @@ const titleKey = (code: string | null): MessageKey | null => (code && Object.has
  * 连不上控制服务时只说连不上。加载失败、页面级错误仍用 ErrorCallout。
  */
 export function InlineError({ error }: { error: unknown }) {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const controlError = error instanceof ControlError ? error : null;
   const key = titleKey(controlError?.code ?? null);
-  const message = error instanceof Error ? error.message : String(error);
+  const message = controlError?.text ? text(controlError.text) : error instanceof Error ? error.message : String(error);
   return (
     <div role="alert" className="flex items-start gap-2 rounded-md border border-state-danger/40 bg-state-danger-soft px-3 py-2 text-sm">
       <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-state-danger" />

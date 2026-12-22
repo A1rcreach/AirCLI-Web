@@ -3,7 +3,7 @@ import { createAppClient, type AppClient } from "../api";
 import { lazyAsyncSource, lazyServicesSource } from "./lazy-source";
 import { createNodeScopeStore, type NodeScopeStore } from "../node-scope";
 import { createAccessStore, createControlFactSource, type AccessStore } from "../access";
-import { createControlSettingSource, type SettingSource } from "../settings";
+import { createControlSettingSource, currentUiLocale, type SettingSource } from "../settings";
 import type { TemplateSource } from "../modules/identity/template";
 import type { AuditSource } from "../modules/audit/source";
 import type { CertSource } from "../modules/certificates/source";
@@ -81,7 +81,7 @@ export function createControlSources(): AppSources {
     contract: createContractGuard(transport),
     events: createControlEventStream({ probe: whoami }),
     access,
-    settings: createControlSettingSource(transport),
+    settings: createControlSettingSource(transport, currentUiLocale),
     template: lazyAsyncSource(async () => (await import("../modules/identity/template")).createControlTemplateSource(transport)),
     notifications: lazyAsyncSource(async () => (await import("../modules/notifications/source")).createControlNotificationSource(transport)),
     session: createControlSessionSource(transport),

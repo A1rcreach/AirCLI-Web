@@ -6,5 +6,5 @@ export { SettingRejected } from "./source";
 export { resolveSetting, validateSetting, type Resolved, type SettingOrigin } from "./resolve";
 export { SettingsProvider, SettingsSync } from "./SettingsProvider";
 export { useResolvedSetting, useSettingValue, useSetSetting, useSettingsState } from "./settings-context";
-export { createControlSettingSource } from "./control-source";
+export { createControlSettingSource, currentUiLocale } from "./control-source";
 export { readSettingsCache } from "./cache";

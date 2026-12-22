@@ -1,6 +1,7 @@
 import type { BadgeTone } from "../../components/base/Badge";
 import type { ExtDiskUse } from "../../contract/contract";
 import { writeExtensions, type ExtAction } from "../services/public";
+import type { Text } from "../../contract/contract";
 import type { RuntimeStatus } from "./source";
 
 /** 运行时页认得的运行时（/runtimes/$kind 的取值，systemd 在前） */
@@ -50,8 +51,9 @@ export function runtimeExtGroups(kind: string): ExtGroup[] {
 }
 
 /** 不提供的扩展（Podman 等）：unsupported 里写了原因的不可点 */
-export function unsupportedReason(status: RuntimeStatus | undefined, name: string): string | undefined {
-  return status?.unsupported[name] || undefined;
+export function unsupportedReason(status: RuntimeStatus | undefined, name: string): Text | undefined {
+  const why = status?.unsupported[name];
+  return why?.key ? why : undefined;
 }
 
 /** 磁盘占用一类的可回收比例（0…1） */

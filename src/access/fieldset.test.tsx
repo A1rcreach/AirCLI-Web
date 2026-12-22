@@ -17,7 +17,7 @@ describe("AccessFieldset 与 ExplainCard", () => {
     expect(sw).not.toBeDisabled();
     await userEvent.click(within(note).getByRole("button", { name: "为什么？" }));
     const card = await screen.findByRole("region", { name: "服务端说明" });
-    await waitFor(() => expect(card).toHaveTextContent("explained setting.system.set"));
+    await waitFor(() => expect(card).toHaveTextContent("账号没有任何角色：只能操作自己的资源"));
     expect(card).toHaveTextContent("拒绝");
   });
 

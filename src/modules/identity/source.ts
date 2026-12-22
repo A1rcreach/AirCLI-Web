@@ -106,15 +106,16 @@ export interface IdentitySource {
 }
 
 interface WireAccount { name: string; roles: string[] | null; host?: string; host_uid?: number; disabled: boolean; password: boolean; totp: boolean; locked_until?: number; note?: string; created_at: number }
-interface WireSelector { names: string[] | null; homes: string[] | null; runtimes: string[] | null; plain_only: boolean }
-interface WireRule { ops: string[] | null; selector: WireSelector }
+interface WireSelector { kind?: string; attrs?: Record<string, string[] | null> | null }
+interface WireRule { effect?: string; ops: string[] | null; selector: WireSelector }
 interface WireRole { name: string; builtin: boolean; note: string; version: number; created_by: string; created_at: number }
 interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; template_digest: string; created_by: string; created_at: number }
 
 const REMOTE_PREFIX = ChannelRemote + "/";
 
 const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
-const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: r.selector.names ?? [], homes: r.selector.homes ?? [], runtimes: r.selector.runtimes ?? [], plainOnly: r.selector.plain_only } });
+const attr = (s: WireSelector, key: string) => s.attrs?.[key] ?? [];
+const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: attr(r.selector, "name"), homes: attr(r.selector, "home"), runtimes: attr(r.selector, "runtime"), plainOnly: attr(r.selector, "plain").includes("true") } });
 const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note: r.note, version: r.version, createdBy: r.created_by, createdAt: r.created_at });
 const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });
 /** cert.remote_cli.list 的记录是内部通道 CA 签发的 ChannelCert，channel 为 remote/<名字> */

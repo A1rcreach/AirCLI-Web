@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Boxes, Database, Layers, MoreHorizontal, Network, Trash2 } from "lucide-react";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { AdminOnly } from "../../access/ui";
 import { describeCause, useAdminVisible, useAvailability } from "../../access";
@@ -31,7 +32,7 @@ const GROUP_ICON: Record<string, ReactNode> = {
 };
 
 export function RuntimeExtGroupCard({ group, actions, status }: { group: string; actions: readonly ExtAction[]; status: RuntimeStatus }) {
-  const { t, tOr } = useI18n();
+  const { t, tOr, text } = useI18n();
   const { runtimes: source } = useSources();
   const execPlain = useActionMutation({
     mutationFn: ({ action }: { action: ExtAction; done: string }) => source.ext(action.op, {}),
@@ -66,7 +67,7 @@ export function RuntimeExtGroupCard({ group, actions, status }: { group: string;
         <p className="text-xs text-fg-tertiary">{tOr("runtimes.group." + group + ".desc", "")}</p>
         <div className="mt-auto flex flex-wrap gap-1.5">
           {primaryActions.map((a) => {
-            const button = <RuntimeExtAction key={a.key} action={a} blocked={unsupportedReason(status, a.name)} />;
+            const button = <RuntimeExtAction key={a.key} action={a} blocked={showBackendText(unsupportedReason(status, a.name), text) || undefined} />;
             return a.danger === "high" ? (
               <AdminOnly key={a.key} op={a.op}>
                 {button}
@@ -80,7 +81,7 @@ export function RuntimeExtGroupCard({ group, actions, status }: { group: string;
       </section>
       <ActionConfirmDialog action={confirming} onClose={() => setConfirming(null)} />
       {paramAction ? (
-        <RuntimeExtParamDialog action={paramAction} blocked={unsupportedReason(status, paramAction.name)} onClose={() => setParamAction(null)} />
+        <RuntimeExtParamDialog action={paramAction} blocked={showBackendText(unsupportedReason(status, paramAction.name), text) || undefined} onClose={() => setParamAction(null)} />
       ) : null}
     </>
   );
@@ -101,7 +102,7 @@ function ExtGroupDangerMenu({
   onConfirm: (pending: PendingMenuAction) => void;
   onExecPlain: (action: ExtAction, done: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -114,7 +115,7 @@ function ExtGroupDangerMenu({
             <RuntimeExtMenuItem
               key={a.key}
               action={a}
-              blocked={unsupportedReason(status, a.name)}
+              blocked={showBackendText(unsupportedReason(status, a.name), text) || undefined}
               onOpenParams={() => onOpenParams(a)}
               onConfirm={onConfirm}
               onExecPlain={(done) => onExecPlain(a, done)}

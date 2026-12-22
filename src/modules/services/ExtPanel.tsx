@@ -1,4 +1,5 @@
 import { RefreshCcw } from "lucide-react";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { ScrollRegion } from "../../layout/ScrollRegion";
@@ -21,7 +22,7 @@ import { TerminalPanel } from "./TerminalPanel";
  */
 export function ExtPanel({ panel }: { panel: string }) {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, text } = i18n;
   const { detail } = useServiceDetail();
   const s = detail.info;
   const p = servicePanels(s).find((x) => x.id === panel);
@@ -40,7 +41,7 @@ export function ExtPanel({ panel }: { panel: string }) {
         {!p ? (
           <p className="text-sm text-fg-tertiary">{t("services.panel.unknown", { panel })}</p>
         ) : !read.ok ? (
-          <p className="text-sm text-fg-tertiary">{read.reason || t("services.noCaps")}</p>
+          <p className="text-sm text-fg-tertiary">{showBackendText(read.reason, text, t("services.noCaps"))}</p>
         ) : a.state === "unavailable" ? (
           <p className="text-sm text-fg-tertiary">{describeCause(a.cause, i18n)}</p>
         ) : a.state === "pending" ? null : (

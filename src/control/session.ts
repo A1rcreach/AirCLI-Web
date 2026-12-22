@@ -68,7 +68,7 @@ interface ResponseFrame {
   ok?: boolean;
   result?: unknown;
   more?: boolean;
-  error?: { code?: string; message?: string };
+  error?: { code?: string; text?: { key?: string; args?: Record<string, string> } };
   request_id?: string;
   authz_revision?: number;
 }
@@ -113,7 +113,8 @@ export function createControlSessionChannel({ origin = pageOrigin, fingerprint =
           h.onFrame(r.result as F);
           return;
         }
-        last = r.ok === false || r.error ? { kind: "error", error: new ControlError(400, r.error?.message ?? "", r.error?.code ?? null, r.request_id || null, typeof r.authz_revision === "number" ? r.authz_revision : null) } : { kind: "result", result: r.result as R };
+        const detail = r.error?.text?.key ? { key: r.error.text.key, args: r.error.text.args } : null;
+        last = r.ok === false || r.error ? { kind: "error", error: new ControlError(400, detail?.key ?? "", r.error?.code ?? null, r.request_id || null, typeof r.authz_revision === "number" ? r.authz_revision : null, detail) } : { kind: "result", result: r.result as R };
       };
       ws.onclose = (e) => {
         if (ended) return;

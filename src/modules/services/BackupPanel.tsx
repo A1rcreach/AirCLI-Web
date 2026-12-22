@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, HardDriveDownload, Info, RefreshCw } from "lucide-react";
 import { EmptyState } from "../../components/composite/EmptyState";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { AdminOnly } from "../../access/ui";
 import { describeCause, useAvailability } from "../../access";
@@ -30,11 +31,11 @@ import { useBytes } from "./use-labels";
  */
 export function BackupPanel() {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, text } = i18n;
   const { detail } = useServiceDetail();
   const s = detail.info;
   const { services: source } = useSources();
-  const list = s.capabilities?.ext["backup.list"] ?? { ok: false, reason: t("services.noCaps") };
+  const list = s.capabilities?.ext["backup.list"] ?? { ok: false, reason: { key: "" } };
   const read = useAvailability("service.ext.docker.backup.list", s.name);
   const archives = useHostQuery((n) => queryKeys.host.services.backups(n, s.name), (signal) => source.backups(s.name, signal), {
     enabled: list.ok && read.state === "available",
@@ -58,7 +59,7 @@ export function BackupPanel() {
           </div>
         </header>
         {!list.ok ? (
-          <p className="text-sm text-fg-tertiary">{list.reason || t("services.noCaps")}</p>
+          <p className="text-sm text-fg-tertiary">{showBackendText(list.reason, text, t("services.noCaps"))}</p>
         ) : read.state === "unavailable" ? (
           <p className="text-sm text-fg-tertiary">{describeCause(read.cause, i18n)}</p>
         ) : (

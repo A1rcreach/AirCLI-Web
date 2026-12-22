@@ -32,12 +32,6 @@ export function ExplainCard({ need, className }: { need: ExplainNeed; className?
           <dd className={result.allow ? "text-state-success" : "text-state-danger"}>{t(result.allow ? "access.explain.allow" : "access.explain.deny")}</dd>
           <dt className="text-fg-tertiary">{t("access.explain.reason")}</dt>
           <dd className="text-fg-secondary">{reasonText(result.reasonCode || "no-rule", i18n)}</dd>
-          {result.detail ? (
-            <>
-              <dt className="text-fg-tertiary">{t("access.explain.detail")}</dt>
-              <dd className="font-mono text-xs text-fg-tertiary">{result.detail}</dd>
-            </>
-          ) : null}
           {result.rule ? (
             <>
               <dt className="text-fg-tertiary">{t("access.explain.rule")}</dt>

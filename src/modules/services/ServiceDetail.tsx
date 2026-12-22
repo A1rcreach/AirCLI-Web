@@ -37,7 +37,7 @@ export function ServiceDetail({ name, search, children }: { name: string; search
   const detail = useHostQuery((n) => queryKeys.host.services.detail(n, name), (signal) => source.show(name, signal), { refetchInterval: LIST_POLL_MS });
   const data = detail.data;
   const info = data?.info;
-  const statsSupport = info ? readSupport(info, "stats", t("services.noCaps")) : { ok: false, reason: "" };
+  const statsSupport = info ? readSupport(info, "stats") : { ok: false, reason: { key: "" } };
   const stats = useStatsStream(source, name, statsSupport.ok);
   const reload = () => {
     detail.reload();
@@ -99,7 +99,7 @@ function BackLink({ search, tight }: { search: ServiceSearch; tight?: boolean })
 }
 
 function DetailHeader({ service: s, search }: { service: Service; search: ServiceSearch }) {
-  const { t, format } = useI18n();
+  const { t, format, text } = useI18n();
   const origin = useOriginLabel();
   const color = phaseColor(s.phase);
   const boot = bootEnabled(s);
@@ -196,7 +196,7 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
                 ) : null}
               </p>
             )}
-            {s.reason && s.capabilities ? <p className="mt-1 text-xs text-state-warning">{s.reason}</p> : null}
+            {s.reason.key && s.capabilities ? <p className="mt-1 text-xs text-state-warning">{text(s.reason)}</p> : null}
             {isAutoObserved(s) && !condensed ? <TakeOver service={s} /> : null}
           </div>
           <div className="flex shrink-0 items-center sm:justify-end">
@@ -208,7 +208,7 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
             <Unplug aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>
               {t("services.unreachable")}
-              {s.reason ? <span className="ml-1 font-mono text-xs">{s.reason}</span> : null}
+              {s.reason.key ? <span className="ml-1 font-mono text-xs">{text(s.reason)}</span> : null}
             </span>
           </div>
         ) : null}

@@ -68,7 +68,6 @@ export interface ChainCheck {
   ok: boolean;
   badSeq: number;
   head: string;
-  message: string;
 }
 
 /** 服务端的结果过滤：匹配授权层的 decision 或结果的 outcome（deny 只出现在授权层的意图上） */
@@ -138,7 +137,7 @@ export function createControlAuditSource(transport: ControlTransport): AuditSour
     },
     async verify(layer, signal) {
       const { result } = await transport.call<AuditVerifyResult>(layer === "authz" ? "audit.authz.verify" : "audit.exec.verify", {}, { signal });
-      return { records: result.records, ok: result.ok, badSeq: result.bad_seq ?? 0, head: result.head, message: result.message };
+      return { records: result.records, ok: result.ok, badSeq: result.bad_seq ?? 0, head: result.head };
     },
   };
 }

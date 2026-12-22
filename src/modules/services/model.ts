@@ -3,6 +3,7 @@ import type { AdoptStep, ServiceSearch } from "./search";
 export type { AdoptSearch, AdoptStep, ServiceSearch } from "./search";
 import type { BadgeTone } from "../../components/base/Badge";
 import type { ServiceCreateParams, ServiceTemplate } from "../../contract/contract";
+import type { Text } from "../../contract/contract";
 import { type Action, type Candidate, type Phase, type ProcessInfo, type RuntimeRef, type Sample, type Service, type Support } from "./source";
 import { PHASES } from "./search";
 
@@ -104,14 +105,14 @@ export function takeOverSearch(s: Pick<Service, "name" | "ref">): { source: stri
 export const placementText = (s: Pick<Service, "home" | "group">): string => [s.home, s.group].filter(Boolean).join(" / ");
 
 /** 可以收养的候选：没被挡住、也还没有服务认领 */
-export const openCandidates = (all: readonly Candidate[]): Candidate[] => all.filter((c) => !c.blocked && !c.service);
+export const openCandidates = (all: readonly Candidate[]): Candidate[] => all.filter((c) => !c.blocked.key && !c.service);
 
 /**
  * 候选不能选的原因（空串是能选）：后端挡住的写后端的原因；已被服务认领的 unit 不能再收养（它已经属于那个服务），
  * 已被认领的容器、compose 项目与工作负载能选，但只能用认领它的服务名（接管或换绑，见收养向导）
  */
-export function candidateBlock(c: Candidate, claimedUnit: (service: string) => string): string {
-  if (c.blocked) return c.blocked;
+export function candidateBlock(c: Candidate, claimedUnit: (service: string) => string, render: (text: Candidate["blocked"]) => string): string {
+  if (c.blocked.key) return render(c.blocked);
   return c.service && c.source === "unit" ? claimedUnit(c.service) : "";
 }
 
@@ -209,15 +210,17 @@ export function bootEnabled(s: Service): boolean | null {
   return null;
 }
 
+const noText: Text = { key: "" };
+
 /** 动作能不能做：只看后端能力描述符；没有描述符（主机代理问不到）时都不能做，原因用相位的原因 */
-export function actionSupport(s: Service, action: Action, noCaps: string): Support {
-  if (!s.capabilities) return { ok: false, reason: s.reason || noCaps };
-  return s.capabilities.ops[action] ?? { ok: false, reason: noCaps };
+export function actionSupport(s: Service, action: Action): Support {
+  if (!s.capabilities) return { ok: false, reason: s.reason };
+  return s.capabilities.ops[action] ?? { ok: false, reason: noText };
 }
 
-export function readSupport(s: Service, read: "logs" | "logs.follow" | "stats", noCaps: string): Support {
-  if (!s.capabilities) return { ok: false, reason: s.reason || noCaps };
-  return s.capabilities.read[read] ?? { ok: false, reason: noCaps };
+export function readSupport(s: Service, read: "logs" | "logs.follow" | "stats"): Support {
+  if (!s.capabilities) return { ok: false, reason: s.reason };
+  return s.capabilities.read[read] ?? { ok: false, reason: noText };
 }
 
 /** 资源采样加上本地收到的时间（毫秒）：CPU 用量按相邻两次的差算 */

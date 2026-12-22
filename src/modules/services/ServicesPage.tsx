@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import { ArrowDownToLine, ArrowUpRight, Boxes, Clock, Power, RefreshCw } from "lucide-react";
 import * as m from "motion/react-m";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
@@ -34,7 +35,7 @@ import { type Phase, type Service } from "./source";
  * /services：紧凑页头 + 吸顶合并工具栏（搜索、运行时/状态筛选与内联计数）+ 高密度服务卡网格。
  */
 export function ServicesPage({ search }: { search: ServiceSearch }) {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const { services: source, runtimes: runtimeSource } = useSources();
   const { navigate } = useNavigation();
   const hostId = useCurrentHostId();
@@ -206,7 +207,7 @@ export function ServicesPage({ search }: { search: ServiceSearch }) {
             <div className="flex items-center gap-2">
               <MetricIcon kind="runtimes" tinted size="xs" />
               <RuntimeChip runtime={kind} />
-              <span className="text-fg-secondary">{st.reason || t("runtimes.state.stopped")}</span>
+              <span className="text-fg-secondary">{showBackendText(st.reason, text, t("runtimes.state.stopped"))}</span>
             </div>
             <ActionButton
               op="runtime.start"

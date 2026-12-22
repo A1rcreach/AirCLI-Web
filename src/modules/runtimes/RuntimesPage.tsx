@@ -99,7 +99,7 @@ function RuntimeBody({ kind, status }: { kind: string; status: RuntimeStatus | u
 
 /** 运行时的大卡片：状态光环、版本、端点、背后的引擎；停着的给启动（按住确认），未安装的给官方文档 */
 function RuntimeHero({ kind, status }: { kind: string; status: RuntimeStatus | undefined }) {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const { runtimes: source } = useSources();
   const startRuntime = useActionMutation({
     mutationFn: () => source.start(kind),
@@ -142,7 +142,7 @@ function RuntimeHero({ kind, status }: { kind: string; status: RuntimeStatus | u
               <dd className="truncate font-mono text-sm text-fg">{status?.endpoint || "—"}</dd>
             </div>
           </dl>
-          {status?.reason && state !== "ready" ? <p className="mt-3 text-sm text-state-warning">{status.reason}</p> : null}
+          {status?.reason.key && state !== "ready" ? <p className="mt-3 text-sm text-state-warning">{text(status.reason)}</p> : null}
         </div>
         <div className="flex w-full flex-col items-stretch gap-2 empty:hidden narrow:w-auto narrow:items-end">
           {state === "stopped" ? (
@@ -164,7 +164,7 @@ function RuntimeHero({ kind, status }: { kind: string; status: RuntimeStatus | u
 
 /** 背后是 Podman：说明它经 Docker API 兼容层接入，并列出它不提供的运行时扩展与原因 */
 function FlavorNotice({ status }: { status: RuntimeStatus }) {
-  const { t, tOr } = useI18n();
+  const { t, tOr, text } = useI18n();
   const missing = Object.entries(status.unsupported).sort(([a], [b]) => a.localeCompare(b));
   return (
     <section aria-label={t("runtimes.podman")} className="rounded-lg border border-state-info/40 bg-state-info-soft px-4 py-3">
@@ -175,7 +175,7 @@ function FlavorNotice({ status }: { status: RuntimeStatus }) {
           {missing.map(([name, why]) => (
             <li key={name} className="flex flex-wrap items-baseline gap-2 text-xs">
               <span className="font-medium text-fg">{tOr("runtimes.ext.docker." + name, name)}</span>
-              <span className="font-mono text-fg-tertiary">{why}</span>
+              <span className="font-mono text-fg-tertiary">{text(why)}</span>
             </li>
           ))}
         </ul>

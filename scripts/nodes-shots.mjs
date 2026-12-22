@@ -47,10 +47,10 @@ async function shot(path, file, waitText) {
 }
 
 try {
-  await shot("/services", "nodes-ref-services.png", "服务");
-  await shot("/nodes", "nodes-fleet.png", "tokyo-hub");
+  await shot("/hosts/local/services", "nodes-ref-services.png", "服务");
+  await shot("/overview", "nodes-fleet.png", "tokyo-hub");
   {
-    const { context, page } = await open("/nodes/n-edge-a");
+    const { context, page } = await open("/hosts/n-edge-a");
     await page.getByText("edge-osaka").first().waitFor();
     await page.getByText("签名期望").first().scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
@@ -58,11 +58,11 @@ try {
     await context.close();
     console.log("wrote", outDir + "/nodes-detail-edge-osaka.png");
   }
-  await shot("/nodes/tokens", "nodes-tokens.png", "现场登记");
-  await shot("/nodes/sync", "nodes-sync.png", "sync-1");
-  await shot("/nodes/restore", "nodes-restore.png", "rst-1");
-  await shot("/nodes/restore/rst-1", "nodes-restore-detail-staged.png", "等待目标确认");
-  await shot("/nodes/enroll", "nodes-enroll.png", "本机正在作为 Hub 运行");
+  await shot("/governance/enroll/tokens", "nodes-tokens.png", "现场登记");
+  await shot("/hosts/local/sync", "nodes-sync.png", "sync-1");
+  await shot("/hosts/local/restore", "nodes-restore.png", "rst-1");
+  await shot("/hosts/local/restore/rst-1", "nodes-restore-detail-staged.png", "等待目标确认");
+  await shot("/governance/enroll/setup", "nodes-enroll.png", "本机正在作为 Hub 运行");
 } finally {
   await browser.close();
   await server.close();

@@ -84,7 +84,7 @@ describe("审计查询", () => {
 const pretty = (json: string) => JSON.stringify(JSON.parse(json), null, 2);
 describe("审计页", () => {
   it("过滤条件交给服务端：列出请求，哈希链状态来自服务端校验", async () => {
-    const auditSource = createTestAuditSource({ authz: sample(), chain: { records: 4, ok: false, badSeq: 4, head: "h4", message: "chain broken at seq 4" } });
+    const auditSource = createTestAuditSource({ authz: sample(), chain: { records: 4, ok: false, badSeq: 4, head: "h4" } });
     await renderRoute("/governance/audit?account=zhu&range=all", { auditSource });
     const table = await screen.findByRole("table", { name: "授权审计" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));

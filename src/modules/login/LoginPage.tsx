@@ -7,6 +7,7 @@ import { BrandMark, BrandOrbitMark, BrandWordmark } from "../../brand";
 import { Button } from "../../components/base/Button";
 import { TextField } from "../../components/base/TextField";
 import { ControlError } from "../../control";
+import { errorDetail } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { useMotionReduced } from "../../primitive/reduced-motion";
@@ -32,7 +33,7 @@ function stageStep(step: number): CSSProperties {
  * 右侧为精密切角光学玻璃面板（1px mask-composite 方向性高光描边 + 分层海拔阴影 + 航迹终点星芒 + 两步凭证切换）。
  */
 export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
-  const { t } = useI18n();
+    const { t, text } = useI18n();
   const session = useSession();
   const reduced = useMotionReduced();
   const [account, setAccount] = useState("");
@@ -68,7 +69,7 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
       onSignedIn(safeRedirect(redirect));
     } catch (err) {
       setBusy(false);
-      setFailure(describeFailure(err, t));
+      setFailure(describeFailure(err, t, text));
       if (err instanceof ControlError && err.status === 403) {
         setPassword("");
         setTotp("");
@@ -304,11 +305,11 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
   );
 }
 
-function describeFailure(err: unknown, t: (k: MessageKey, v?: Record<string, string | number>) => string): Failure {
+function describeFailure(err: unknown, t: (k: MessageKey, v?: Record<string, string | number>) => string, text: (value: { key: string; args?: Record<string, string> }) => string): Failure {
   if (err instanceof ControlError) {
     if (err.offline) return { text: t("login.offline"), requestId: null };
     if (err.status === 403) return { text: t("login.refused"), requestId: err.requestId };
-    return { text: t("login.failed", { message: err.message }), requestId: err.requestId };
+    return { text: t("login.failed", { message: errorDetail(err, text) }), requestId: err.requestId };
   }
   return { text: t("login.failed", { message: err instanceof Error ? err.message : String(err) }), requestId: null };
 }

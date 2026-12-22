@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { ArrowRight, Check, X } from "lucide-react";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Badge } from "../../components/base/Badge";
@@ -21,7 +22,7 @@ const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
 
 /** 概览标签页：运行状态、期望与实际、规格、unit 来源，以及实时资源的迷你趋势。 */
 export function ServiceOverview() {
-  const { t, format } = useI18n();
+  const { t, format, text } = useI18n();
   const { detail } = useServiceDetail();
   const s = detail.info;
   const origin = useOriginLabel();
@@ -61,7 +62,7 @@ export function ServiceOverview() {
               ]}
             />
           ) : (
-            <p className="text-sm text-fg-tertiary">{s.reason || t("services.noNative")}</p>
+            <p className="text-sm text-fg-tertiary">{showBackendText(s.reason, text, t("services.noNative"))}</p>
           )}
         </Panel>
         <Panel title={t("services.overview.spec")}>
@@ -197,7 +198,7 @@ function DesiredVsActual() {
 
 /** 实时资源的迷你版：CPU 与内存两条趋势，点进资源页看全 */
 function LiveResources() {
-  const { t, locale } = useI18n();
+  const { t, locale, text } = useI18n();
   const hostId = useCurrentHostId();
   const { detail, stats } = useServiceDetail();
   const bytes = useBytes();
@@ -218,7 +219,7 @@ function LiveResources() {
       }
     >
       {!stats.support.ok ? (
-        <p className="text-sm text-fg-tertiary">{stats.support.reason}</p>
+        <p className="text-sm text-fg-tertiary">{showBackendText(stats.support.reason, text, t("services.noCaps"))}</p>
       ) : (
         <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
           <div className="flex items-end gap-4">

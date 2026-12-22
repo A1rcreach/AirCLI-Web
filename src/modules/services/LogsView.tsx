@@ -2,6 +2,7 @@ import { useActionMutation } from "../../api";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { clsx } from "clsx";
 import { ArrowDown, Check, ChevronDown, Eraser, Pause, Play, RotateCw, Scissors, SlidersHorizontal } from "lucide-react";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
@@ -48,17 +49,17 @@ function levelOf(text: string): "error" | "warn" | null {
  * 支持清空日志的容器就近在工具栏给出“清空日志”入口。
  */
 export function LogsView({ since }: { since?: number }) {
-  const { t, locale } = useI18n();
+  const { t, locale, text: renderText } = useI18n();
   const { services: source } = useSources();
   const { detail } = useServiceDetail();
 
   const s = detail.info;
   const noCaps = t("services.noCaps");
-  const canRead = readSupport(s, "logs", noCaps);
-  const canFollow = readSupport(s, "logs.follow", noCaps);
+  const canRead = readSupport(s, "logs");
+  const canFollow = readSupport(s, "logs.follow");
   const clearExt = useMemo(() => extActions(s).find((a) => a.key === "docker.logs.clear"), [s]);
   const clearSup = clearExt ? s.capabilities?.ext[clearExt.name] : undefined;
-  const clearBlocked = clearSup?.ok ? undefined : clearSup?.reason || noCaps;
+  const clearBlocked = clearSup?.ok ? undefined : showBackendText(clearSup?.reason, renderText, noCaps);
   const clearLogs = useActionMutation({
     mutationFn: () => (clearExt ? source.ext(s.name, clearExt.op, {}) : Promise.resolve(undefined)),
     success: () => t("services.ext.done.docker.logs.clear", { name: s.name }),
@@ -79,7 +80,7 @@ export function LogsView({ since }: { since?: number }) {
   const following = follow && canFollow.ok;
   const logs = useLogStream(source, s.name, query, following && canRead.ok);
   const match = useMemo(() => logMatcher(pattern), [pattern]);
-  const shown = useMemo(() => (match ? logs.lines.filter((l) => match(l.text)) : logs.lines), [logs.lines, match]);
+  const shown = match ? logs.lines.filter((line) => match(line.text)) : logs.lines;
   const members = useMemo(() => (s.compose ? s.compose.members.map((m) => m.name) : null), [s.compose]);
   const highlightPattern = pattern && match ? pattern : "";
 
@@ -155,7 +156,7 @@ export function LogsView({ since }: { since?: number }) {
       : null;
 
   if (!canRead.ok) {
-    return <p className="p-6 text-sm text-fg-tertiary">{canRead.reason}</p>;
+    return <p className="p-6 text-sm text-fg-tertiary">{showBackendText(canRead.reason, renderText, noCaps)}</p>;
   }
   return (
     <ImmersiveFrame on={immersive} onExit={() => setImmersive(false)} label={t("services.logs.region")}>
@@ -264,7 +265,7 @@ export function LogsView({ since }: { since?: number }) {
             size="sm"
             variant={following ? "primary" : "secondary"}
             icon={following ? <Pause aria-hidden className="size-3.5" /> : <Play aria-hidden className="size-3.5" />}
-            unavailableReason={canFollow.ok ? undefined : canFollow.reason}
+            unavailableReason={canFollow.ok ? undefined : showBackendText(canFollow.reason, renderText, noCaps)}
             aria-pressed={following}
             onClick={() => setFollow((f) => !f)}
           >

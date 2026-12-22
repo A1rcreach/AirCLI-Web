@@ -91,8 +91,8 @@ describe("控制服务的传输与事实来源", () => {
     expect((calls[1]?.[1].headers as Record<string, string>)["X-AirCreach-Confirm"]).toBe("critical:service.restart");
   });
   it("错误体转成 ControlError，网络错误视为离线", async () => {
-    const t1 = createControlTransport({ fetchImpl: (async () => new Response(JSON.stringify({ error: { message: "denied", request_id: "r1" } }), { status: 403 })) as unknown as typeof fetch });
-    await expect(t1.call("system.status")).rejects.toMatchObject({ status: 403, message: "denied", requestId: "r1" });
+    const t1 = createControlTransport({ fetchImpl: (async () => new Response(JSON.stringify({ error: { code: "AIR-DENIED", text: { key: "err.detail.denied" }, request_id: "r1" } }), { status: 403 })) as unknown as typeof fetch });
+    await expect(t1.call("system.status")).rejects.toMatchObject({ status: 403, text: { key: "err.detail.denied" }, requestId: "r1" });
     const t2 = createControlTransport({ fetchImpl: (async () => { throw new TypeError("network"); }) as unknown as typeof fetch });
     const err = await t2.call("system.status").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ControlError);

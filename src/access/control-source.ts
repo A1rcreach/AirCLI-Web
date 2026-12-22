@@ -24,7 +24,7 @@ export function createControlFactSource(transport: ControlTransport): FactSource
     async explain(need: ExplainNeed): Promise<Explanation> {
       const { result } = await transport.call<AccessExplainResult>("access.explain", { account: need.account ?? "", op: need.op, resource: need.resource ?? "" });
       const d = result.decision;
-      return { allow: d.allow, rule: d.rule, reasonCode: d.reason_code, detail: d.detail, roles: d.roles ?? [], trace: result.trace ?? [] };
+      return { allow: d.allow, rule: d.rule, reasonCode: d.reason_code, roles: d.roles ?? [], trace: result.trace ?? [] };
     },
     watch(listener) {
       return transport.onResponse(({ authzRevision, online }) => listener({ revision: authzRevision, online }));

@@ -472,27 +472,29 @@ SERVICES.slice(-4).forEach(foldOrigin);
 const KUBE_RELATED = { services: [{ name: "storefront", detail: "ClusterIP 10.43.18.7 · 80/tcp → 8080" }], ingresses: [{ name: "storefront", detail: "shop.example.com → storefront:80 (tls)" }], config_maps: [{ name: "storefront-config", detail: "3 keys" }], secrets: [{ name: "storefront-tls", detail: "kubernetes.io/tls" }] };
 const KUBE_REVISIONS = [7, 6, 5, 4].map((revision, i) => ({ revision, images: ["registry.example.com/shop/storefront:2.8." + (1 - i < 0 ? 0 : 1 - i) + (i > 1 ? "-rc" + (4 - i) : "")], created: new Date(Date.now() - (i * 5 + 1) * 86400e3).toISOString(), current: i === 0 }));
 class Refusal extends Error {
-  constructor(status, code, message, requestId = "") {
-    super(message);
+  constructor(status, code, text, requestId = "") {
+    super(text.key);
     this.status = status;
     this.code = code;
+    this.text = text;
     this.requestId = requestId;
   }
 }
+const wireText = (key, args) => (args ? { key, args } : { key });
 const RUNTIMES = { systemd: { state: "ready", version: "255", endpoint: "system bus" }, docker: { state: "ready", version: "27.3.1", endpoint: "unix:///run/docker.sock" }, kube: { state: "ready", version: "v1.31.4", endpoint: "https://10.43.0.1:6443" } };
-const procCandidate = (p, blocked) => ({ source: "process", ref: { kind: "" }, process: { process: { pid: p.pid, start: p.start }, ...Object.fromEntries(Object.entries(p).filter(([k]) => !["pid", "start"].includes(k))) }, summary: p.exe + " … (" + p.user + ", pid " + p.pid + ")", ...(blocked ? { blocked } : {}) });
+const procCandidate = (p, blocked) => ({ source: "process", ref: { kind: "" }, process: { process: { pid: p.pid, start: p.start }, ...Object.fromEntries(Object.entries(p).filter(([k]) => !["pid", "start"].includes(k))) }, summary: wireText("result.candidate.summary.process", { exe: p.exe, user: p.user, pid: String(p.pid) }), ...(blocked ? { blocked } : {}) });
 const CANDIDATES = [
-  { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, summary: "active/running (enabled)" },
-  { source: "unit", ref: { kind: "systemd", systemd: { unit: "caddy.service" } }, summary: "inactive/dead (disabled)" },
-  { source: "unit", ref: { kind: "systemd", systemd: { unit: "node-exporter.service" } }, summary: "active/running (enabled)" },
-  { source: "unit", ref: { kind: "systemd", systemd: { unit: "airctl-ctl.service" } }, summary: "active/running (enabled)", blocked: "airctl's own unit" },
-  { source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, summary: "running (containrrr/watchtower)" },
-  { source: "container", ref: { kind: "docker", docker: { name: "registry", id: "9d2c1b0a8f47" } }, summary: "exited (registry:2)" },
-  { source: "workload", ref: { kind: "kube", kube: { namespace: "shop", kind: "deployment", name: "checkout", uid: "a41b7d20-checkout-4c7e-8e21-5f60b3d19c88", replicas: 2 } }, summary: "deployment · 2 replicas · registry.example.com/shop/checkout:3.1.0" },
-  { source: "workload", ref: { kind: "kube", kube: { namespace: "finance", kind: "statefulset", name: "ledger-replica", uid: "e90c3f11-ledger-replica-47aa-9d02-71c8a5e4b6f0", replicas: 2 } }, summary: "statefulset · 2 replicas", observed: "argocd" },
-  { source: "workload", ref: { kind: "kube", kube: { namespace: "monitoring", kind: "daemonset", name: "node-exporter", uid: "5b8e2a77-node-exporter-4e90-b3d4-2c1f0a9e8d65", replicas: 0 } }, summary: "daemonset · 3 nodes" },
+  { source: "unit", ref: { kind: "systemd", systemd: { unit: "grafana-server.service" } }, summary: wireText("result.candidate.summary.unit", { active: "active", sub: "running", file: "enabled" }) },
+  { source: "unit", ref: { kind: "systemd", systemd: { unit: "caddy.service" } }, summary: wireText("result.candidate.summary.unit", { active: "inactive", sub: "dead", file: "disabled" }) },
+  { source: "unit", ref: { kind: "systemd", systemd: { unit: "node-exporter.service" } }, summary: wireText("result.candidate.summary.unit", { active: "active", sub: "running", file: "enabled" }) },
+  { source: "unit", ref: { kind: "systemd", systemd: { unit: "airctl-ctl.service" } }, summary: wireText("result.candidate.summary.unit", { active: "active", sub: "running", file: "enabled" }), blocked: wireText("result.candidate.blocked.own_unit") },
+  { source: "container", ref: { kind: "docker", docker: { name: "watchtower", id: "5a0b7c3d2e19" } }, summary: wireText("result.candidate.summary.container", { state: "running", image: "containrrr/watchtower" }) },
+  { source: "container", ref: { kind: "docker", docker: { name: "registry", id: "9d2c1b0a8f47" } }, summary: wireText("result.candidate.summary.container", { state: "exited", image: "registry:2" }) },
+  { source: "workload", ref: { kind: "kube", kube: { namespace: "shop", kind: "deployment", name: "checkout", uid: "a41b7d20-checkout-4c7e-8e21-5f60b3d19c88", replicas: 2 } }, summary: wireText("result.candidate.summary.workload", { kind: "deployment", namespace: "shop", name: "checkout", ready: "2", replicas: "2", images: "registry.example.com/shop/checkout:3.1.0" }) },
+  { source: "workload", ref: { kind: "kube", kube: { namespace: "finance", kind: "statefulset", name: "ledger-replica", uid: "e90c3f11-ledger-replica-47aa-9d02-71c8a5e4b6f0", replicas: 2 } }, summary: wireText("result.candidate.summary.workload", { kind: "statefulset", namespace: "finance", name: "ledger-replica", ready: "2", replicas: "2", images: "" }), observed: wireText("result.candidate.observed.argo", { annotation: "argocd.argoproj.io/tracking-id" }) },
+  { source: "workload", ref: { kind: "kube", kube: { namespace: "monitoring", kind: "daemonset", name: "node-exporter", uid: "5b8e2a77-node-exporter-4e90-b3d4-2c1f0a9e8d65", replicas: 0 } }, summary: wireText("result.candidate.summary.workload", { kind: "daemonset", namespace: "monitoring", name: "node-exporter", ready: "3", replicas: "3", images: "" }) },
   procCandidate({ pid: 4242, start: 91338201, user: "deploy", group: "deploy", uid: 1001, gid: 1001, exe: "/usr/bin/node", argv: ["node", "server.js", "--port", "3000"], cwd: "/srv/airctl/services/server/api-worker", age_sec: 93784, cgroup: "/user.slice/user-1001.slice/session-12.scope", tree: [4243, 4250], ports: [3000], stdout: "/var/log/api-worker.log", stderr: "/var/log/api-worker.log", env_names: ["API_URL", "AWS_SECRET_ACCESS_KEY", "HOME", "NODE_ENV", "PORT", "TZ"] }),
-  procCandidate({ pid: 3011, start: 80211457, user: "app", group: "app", uid: 1004, gid: 1004, exe: "/usr/bin/python3", argv: ["python3", "worker.py"], cwd: "/home/app/jobs", age_sec: 604800, cgroup: "/system.slice/pm2-app.service", tree: [], ports: [], stdout: "/dev/null", stderr: "/dev/null", env_names: ["HOME", "PATH"] }, "managed by pm2"),
+  procCandidate({ pid: 3011, start: 80211457, user: "app", group: "app", uid: 1004, gid: 1004, exe: "/usr/bin/python3", argv: ["python3", "worker.py"], cwd: "/home/app/jobs", age_sec: 604800, cgroup: "/system.slice/pm2-app.service", tree: [], ports: [], stdout: "/dev/null", stderr: "/dev/null", env_names: ["HOME", "PATH"] }, wireText("result.candidate.blocked.managed", { manager: "pm2" })),
 ];
 const LOG_TEXT = [
   "GET /api/v1/orders 200 12ms", "GET /healthz 200 0ms", "POST /api/v1/orders 201 38ms", "cache hit ratio 0.94 (window 60s)", "WARN slow query: SELECT * FROM orders WHERE customer_id = $1 (412ms)",
@@ -591,7 +593,7 @@ export function createEventsFixture() {
 
 /** 契约头对不上时控制服务的应答（409 AIR-CONTRACT，dispatch 的原文） */
 export function contractMismatchFixture(theirs) {
-  return (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-CONTRACT", message: 'contract mismatch: the console was built for contract "' + CONTRACT_FINGERPRINT + '", this service speaks "' + theirs + '" (reload the console)', request_id: "r-c0n7" }, authz_revision: 42 }) });
+  return (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-CONTRACT", text: { key: "err.detail.contract_mismatch", args: { console: CONTRACT_FINGERPRINT, service: theirs } }, request_id: "r-c0n7" }, authz_revision: 42 }) });
 }
 
 /**
@@ -625,9 +627,9 @@ export function createTerminalSocketFixture() {
       const msg = JSON.parse(String(raw));
       if (!started) {
         started = true;
-        const bad = msg.op !== "service.ext.docker.exec" ? ["AIR-INVALID", "not a session op"] : msg.confirm !== "critical:service.ext.docker.exec" ? ["AIR-INVALID", "the request needs confirmation critical:service.ext.docker.exec"] : msg.contract !== CONTRACT_FINGERPRINT ? ["AIR-CONTRACT", "contract mismatch"] : null;
+        const bad = msg.op !== "service.ext.docker.exec" ? ["AIR-INVALID", { key: "err.detail.session_channel_op", args: { op: msg.op } }] : msg.confirm !== "critical:service.ext.docker.exec" ? ["AIR-INVALID", { key: "err.detail.confirm_required", args: { op: "service.ext.docker.exec", tier: "critical", confirm: msg.confirm ?? "" } }] : msg.contract !== CONTRACT_FINGERPRINT ? ["AIR-CONTRACT", { key: "err.detail.contract_mismatch", args: { console: msg.contract ?? "", service: CONTRACT_FINGERPRINT } }] : null;
         if (bad) {
-          ws.send(JSON.stringify({ id: "1", ok: false, more: false, error: { code: bad[0], message: bad[1] }, request_id: "r-exec" }));
+          ws.send(JSON.stringify({ id: "1", ok: false, more: false, error: { code: bad[0], text: bad[1] }, request_id: "r-exec" }));
           return ws.close({ code: 1000 });
         }
         frame({ container: "8e1f4c2a9b03d7a1" });
@@ -726,8 +728,8 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "access.explain": (p) => ({ account: p.account || "zhu", op: p.op, resource: p.resource, decision: { allow: false, rule: "builtin/deny", reason_code: "admin-required", detail: p.op + " is admin-only", scope: "", roles: ["role/member@3", "role/ops@2"], authz_revision: 42 }, trace: [{ key: "trace.class", args: { class: "admin-only" } }, { key: "trace.roles", args: { roles: "role/member@3, role/ops@2" } }] }),
     "audit.authz.list": (p) => auditPage(AUDIT.authz, p),
     "audit.exec.list": (p) => auditPage(AUDIT.exec, p),
-    "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, message: "chain intact" }),
-    "audit.exec.verify": () => ({ records: AUDIT.exec.length, ok: true, head: AUDIT.exec.at(-1).hash, message: "chain intact" }),
+    "audit.authz.verify": () => ({ records: AUDIT.authz.length, ok: true, head: AUDIT.authz.at(-1).hash, text: wireText("result.audit.intact") }),
+    "audit.exec.verify": () => ({ records: AUDIT.exec.length, ok: true, head: AUDIT.exec.at(-1).hash, text: wireText("result.audit.intact") }),
     "service.discovery.items": () => ({ ...MONITOR.items, last_scan: MONITOR.last_scan }),
     "service.discovery.config.get": () => ({ directories: discoveryDirs }),
     "service.discovery.config.set": (p) => { discoveryDirs = [...(p.directories ?? [])]; return { directories: discoveryDirs }; },
@@ -762,26 +764,26 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       if (SERVICES.find((s) => s.name === p.name)?.runtime === "kube") return { cpu_ns: -1, cpu_rate: Math.floor(((0.4 + seed * 0.05) + Math.sin(t / 6) * 0.15) * 1e9), mem_bytes: Math.floor((420 + seed * 20 + Math.sin(t / 9) * 30) * 1048576), mem_limit: 1536 * 1048576, pids: -1, io_read: -1, io_write: -1, net_rx: -1, net_tx: -1, at: Math.floor(t) };
       return { cpu_rate: -1, cpu_ns: Math.floor(t * 1e9 * (0.18 + seed * 0.01) + Math.sin(t / 7) * 4e8), mem_bytes: Math.floor((180 + seed * 12 + Math.sin(t / 11) * 18) * 1048576), mem_limit: 512 * 1048576, pids: 12 + (Math.floor(t / 5) % 4), io_read: Math.floor(t * 40000), io_write: Math.floor(t * 120000 + Math.sin(t / 3) * 80000), net_rx: -1, net_tx: -1, at: Math.floor(t) };
     },
-    "service.start": (p) => ({ op_id: "op-" + p.name, message: "started" }),
-    "service.stop": (p) => ({ op_id: "op-" + p.name, message: "stopped" }),
-    "service.restart": (p) => ({ op_id: "op-" + p.name, message: "restarted" }),
-    "service.reload": (p) => ({ op_id: "op-" + p.name, message: "reloaded" }),
-    "service.enable": (p) => ({ op_id: "op-" + p.name, message: "enabled" }),
-    "service.disable": (p) => ({ op_id: "op-" + p.name, message: "disabled" }),
+    "service.start": (p) => ({ op_id: "op-" + p.name, text: wireText("result.service.lifecycle", { verb: "start", name: p.name, phase: "running" }) }),
+    "service.stop": (p) => ({ op_id: "op-" + p.name, text: wireText("result.service.lifecycle", { verb: "stop", name: p.name, phase: "stopped" }) }),
+    "service.restart": (p) => ({ op_id: "op-" + p.name, text: wireText("result.service.lifecycle", { verb: "restart", name: p.name, phase: "running" }) }),
+    "service.reload": (p) => ({ op_id: "op-" + p.name, text: wireText("result.service.lifecycle", { verb: "reload", name: p.name, phase: "running" }) }),
+    "service.enable": (p) => ({ op_id: "op-" + p.name, text: wireText("result.service.lifecycle", { verb: "enable", name: p.name, phase: "running" }) }),
+    "service.disable": (p) => ({ op_id: "op-" + p.name, text: wireText("result.service.lifecycle", { verb: "disable", name: p.name, phase: "running" }) }),
     "service.ext.docker.top": () => ({ titles: ["PID", "USER", "%CPU", "COMMAND"], processes: [["8120", "root", "0.3", "/usr/bin/tini -- /run.sh"], ["8151", "grafana", "2.1", "grafana server --homepath=/usr/share/grafana"], ["8203", "grafana", "0.0", "/usr/share/grafana/plugins/renderer"]] }),
     "service.ext.docker.logs.export": () => ({ text: LOG_TEXT.map((t, i) => "2026-12-15T13:" + String(10 + i).padStart(2, "0") + ":00Z " + t).join("\n"), cut: false }),
-    ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "purge", "recreate"].map((n) => ["service.ext.docker." + n, (p) => ({ op_id: "op-" + n + "-" + p.name, message: n + " done" })])),
+    ...Object.fromEntries(["pause", "unpause", "kill", "logs.clear", "remove", "purge", "recreate"].map((n) => ["service.ext.docker." + n, (p) => ({ op_id: "op-" + n + "-" + p.name, text: wireText("result.service.ext_phase", { runtime: "docker", name: p.name, phase: n }) })])),
     "service.ext.kube.pods": (p) => ({ pods: SERVICES.find((s) => s.name === p.name).native.kube.pods }),
     "service.ext.kube.related": () => KUBE_RELATED,
     "service.ext.kube.hpa": (p) => ({ name: SERVICES.find((s) => s.name === p.name).native.kube.hpa, min: 3, max: 12, current: 5, desired: 6 }),
     "service.ext.kube.history": () => ({ revisions: KUBE_REVISIONS }),
-    "service.ext.kube.scale": (p) => ({ op_id: "op-scale-" + p.name, message: "scaled to " + p.replicas }),
-    "service.ext.kube.rollout.undo": (p) => ({ op_id: "op-undo-" + p.name, message: "rolled back to revision " + p.revision }),
+    "service.ext.kube.scale": (p) => ({ op_id: "op-scale-" + p.name, text: wireText("result.service.ext_phase", { runtime: "kube", name: p.name, phase: "scaled" }) }),
+    "service.ext.kube.rollout.undo": (p) => ({ op_id: "op-undo-" + p.name, text: wireText("result.service.ext_phase", { runtime: "kube", name: p.name, phase: "rolled-back" }) }),
     "service.create": (p) => {
-      if (SERVICES.some((s) => s.name === p.name)) throw new Refusal(409, "AIR-CONFLICT", "service " + p.name + " already exists; use service update to change its contract", "r-5c07");
-      if (p.runtime.systemd && p.runtime.systemd.exec.argv[0] === "") throw new Refusal(400, "AIR-INVALID", "invalid exec argument 0", "r-5c08");
+      if (SERVICES.some((s) => s.name === p.name)) throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-5c07");
+      if (p.runtime.systemd && p.runtime.systemd.exec.argv[0] === "") throw new Refusal(400, "AIR-INVALID", wireText("err.detail.invalid_params"), "r-5c08");
       SERVICES.push(svc(p.name, "absent", { installed: false, kind: p.kind, boot: "", ports: p.monitor.ports, note: p.description }));
-      return { op_id: "op-create-" + p.name, message: "service " + p.name + " created" };
+      return { op_id: "op-create-" + p.name, text: wireText("result.service.created", { name: p.name, path: "/srv/airctl/services/" + p.name }) };
     },
     "service.candidates": () => ({ candidates: CANDIDATES }),
     "runtime.list": () => ({ runtimes: podman ? { ...RUNTIMES, docker: { state: "ready", version: "5.2.5", endpoint: "unix:///run/podman/podman.sock", flavor: "podman", unsupported: { "engine.show": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit", "engine.preview": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit", "engine.set": "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit" } } } : RUNTIMES }),
@@ -790,18 +792,18 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     // 删除照后端：引擎自带的网络拒绝（AIR-SAFETY-CHECK），还有容器在用拒绝并点名（AIR-CONFLICT）
     "runtime.ext.docker.network.remove": (p) => {
       const n = inventory.networks.find((x) => x.name === p.network);
-      if (!n) throw new Refusal(404, "AIR-NOT-FOUND", "network " + p.network + " not found", "r-4e21");
-      if (n.builtin) throw new Refusal(409, "AIR-SAFETY-CHECK", "network " + n.name + " is built in to the engine and cannot be removed", "r-5af0");
-      if (n.users.length) throw new Refusal(409, "AIR-CONFLICT", "network " + n.name + " is in use by: " + n.users.join(", "), "r-91c3");
+      if (!n) throw new Refusal(404, "AIR-NOT-FOUND", wireText("err.detail.not_found"), "r-4e21");
+      if (n.builtin) throw new Refusal(409, "AIR-SAFETY-CHECK", wireText("err.detail.safety_check"), "r-5af0");
+      if (n.users.length) throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-91c3");
       inventory = { ...inventory, networks: inventory.networks.filter((x) => x !== n) };
-      return { op_id: "op-rt-network.remove", message: "network " + n.name + " removed" };
+      return { op_id: "op-rt-network.remove", text: wireText("result.runtime.ext_applied", { runtime: "docker", name: n.name }) };
     },
     "runtime.ext.docker.volume.remove": (p) => {
       const v = inventory.volumes.find((x) => x.name === p.volume);
-      if (!v) throw new Refusal(404, "AIR-NOT-FOUND", "volume " + p.volume + " not found", "r-4e22");
-      if (v.users.length) throw new Refusal(409, "AIR-CONFLICT", "volume " + v.name + " is in use by: " + v.users.join(", "), "r-91c4");
+      if (!v) throw new Refusal(404, "AIR-NOT-FOUND", wireText("err.detail.not_found"), "r-4e22");
+      if (v.users.length) throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-91c4");
       inventory = { ...inventory, volumes: inventory.volumes.filter((x) => x !== v) };
-      return { op_id: "op-rt-volume.remove", message: "volume " + v.name + " removed" };
+      return { op_id: "op-rt-volume.remove", text: wireText("result.runtime.ext_applied", { runtime: "docker", name: v.name }) };
     },
     "runtime.ext.docker.engine.show": () => ({ path: "/etc/docker/daemon.json", exists: true, config: { log_driver: "json-file", log_max_size: "10m", log_max_file: 3, registry_mirrors: ["https://mirror.example.com"] }, other: ["data-root", "insecure-registries"] }),
     "runtime.ext.docker.engine.preview": (p) => {
@@ -810,11 +812,11 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       const changes = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().filter((k) => from[k] !== to[k]).map((field) => ({ field, from: from[field] ?? "", to: to[field] ?? "" }));
       return { changes, restart: changes.length > 0, ...(changes.length ? { warning: { key: "reason.docker.engine_restart", args: { unit: "docker.service" } } } : {}) };
     },
-    ...Object.fromEntries(["engine.set", "image.pull", "image.tag", "image.remove", "image.prune", "network.create", "volume.create"].map((n) => ["runtime.ext.docker." + n, () => ({ op_id: "op-rt-" + n, message: n + " done" })])),
+    ...Object.fromEntries(["engine.set", "image.pull", "image.tag", "image.remove", "image.prune", "network.create", "volume.create"].map((n) => ["runtime.ext.docker." + n, () => ({ op_id: "op-rt-" + n, text: wireText("result.runtime.ext_applied", { runtime: "docker", name: n }) })])),
     "service.template.list": () => ({ templates: TEMPLATES }),
     "service.ext.docker.compose.show": () => ({ project: "shop", working_dir: COMPOSE_SHOP.working_dir, config_files: COMPOSE_SHOP.config_files, members: COMPOSE_SHOP.members.map(({ name, exit_code, ...m }) => (void exit_code, { ...m, container: name })) }),
     "service.ext.docker.compose.files": () => ({ project: "shop", working_dir: "/srv/shop", files: [{ path: "/srv/shop/compose.yaml", text: composeVersions.at(-1).text, sha256: composeVersions.at(-1).sha256 }], missing: [] }),
-    "service.ext.docker.compose.rebuild": (p) => ({ op_id: "op-rebuild-" + p.name, message: "rebuilt" }),
+    "service.ext.docker.compose.rebuild": (p) => ({ op_id: "op-rebuild-" + p.name, text: wireText("result.service.ext_phase", { runtime: "docker", name: p.name, phase: "running" }) }),
     "service.compose.history": () => ({ versions: composeVersions.map(({ text, ...v }) => (void text, v)).reverse() }),
     "service.compose.show": (p) => composeVersions.find((v) => v.version === (p.version || composeVersions.length)),
     "service.compose.import": () => ({ recorded: [], unchanged: ["/srv/shop/compose.yaml"], missing: [] }),
@@ -824,47 +826,49 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
         composeVersions = [...composeVersions, composeVersion(composeVersions.length + 1, composeVersions.at(-1).text.replace("CONCURRENCY: \"8\"", "CONCURRENCY: \"12\""), "set", "li", "并发调到 12", 60)];
       }
       const latest = composeVersions.at(-1).version;
-      if (p.expect_version !== latest) throw new Refusal(409, "AIR-CONFLICT", "compose file " + p.path + " changed: the latest version is " + latest + ", not " + p.expect_version, "r-c0f1");
+      if (p.expect_version !== latest) throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-c0f1");
       composeVersions = [...composeVersions, composeVersion(latest + 1, p.text, "set", "zhu", p.note ?? "", 0)];
-      return { op_id: "op-compose-set", message: "recorded version " + (latest + 1) };
+      return { op_id: "op-compose-set", text: wireText("result.service.compose_written", { path: p.path, name: p.name }) };
     },
     "service.ext.docker.backup.list": () => ({ archives: backups }),
     "service.backup": (p) => {
       const archive = p.name + "-20261215-224500.tar.gz";
       backups = [{ archive, size: 48_400_000, created_at: Math.floor(Date.now() / 1000), container: p.name, image: "louislam/uptime-kuma:1.23.15", mounts: p.mounts ?? ["/app/data"] }, ...backups];
-      return { op_id: "op-backup", message: "archive /aircreach/.airctl/backups/services/" + p.name + "/" + archive, detail: { path: "/aircreach/.airctl/backups/services/" + p.name + "/" + archive, archive } };
+      return { op_id: "op-backup", text: wireText("result.service.archive", { path: "/aircreach/.airctl/backups/services/" + p.name + "/" + archive }), detail: { path: "/aircreach/.airctl/backups/services/" + p.name + "/" + archive, archive } };
     },
-    "service.restore": (p) => ({ op_id: "op-restore", message: "restored " + p.archive }),
+    "service.restore": (p) => ({ op_id: "op-restore", text: wireText("result.service.restored", { archive: p.archive, name: p.name }) }),
     "service.ext.docker.image.check": (p) => {
       const image = SERVICES.find((s) => s.name === p.name)?.native?.docker?.image ?? "";
       const local = "sha256:" + FP("local" + image);
       return { image, local: [image.split(":")[0] + "@" + local], remote: imageUpdate ? "sha256:" + FP("remote" + image) : local, update: imageUpdate };
     },
-    ...Object.fromEntries(["network.connect", "network.disconnect"].map((n) => ["service.ext.docker." + n, (p) => ({ op_id: "op-" + n, message: n + " " + p.network })])),
-    "runtime.start": (p) => ({ op_id: "op-rt", message: p.runtime + " started" }),
+    ...Object.fromEntries(["network.connect", "network.disconnect"].map((n) => ["service.ext.docker." + n, (p) => ({ op_id: "op-" + n, text: wireText("result.service.ext_phase", { runtime: "docker", name: p.name, phase: n }) })])),
+    "runtime.start": (p) => ({ op_id: "op-rt", text: wireText("result.runtime.started", { runtime: p.runtime }) }),
     "service.adopt": (p) => {
       const preview = "3b9f0c7e1a2d4f6b8c0e2a4d6f8b0c2e4a6d8f0b2c4e6a8d0f2b4c6e8a0d2f4b";
       if (p.source === "workload") {
         const c = CANDIDATES.find((x) => x.source === "workload" && x.ref.kube.name === p.ref.kube.name);
         const w = c.ref.kube;
-        if (c.observed) throw new Refusal(422, "AIR-SAFETY-CHECK", "workload " + w.namespace + "/" + w.kind + "/" + w.name + " is managed by " + c.observed + ": register it (observed) instead of adopting it", "r-8a41");
-        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "workload " + w.namespace + "/" + w.kind + "/" + w.name + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "workload " + w.namespace + "/" + w.kind + "/" + w.name + " adopted by " + p.name + "; service start, stop and restart act on it, service delete releases it (the workload stays)", preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "kube", kube: w }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
+        if (c.observed) throw new Refusal(422, "AIR-SAFETY-CHECK", wireText("err.detail.safety_check"), "r-8a41");
+        const label = w.namespace + "/" + w.kind + "/" + w.name;
+        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), text: p.dry_run ? wireText("result.adopt.preview", { what: "workload " + label, name: p.name }) : wireText("result.adopt.workload", { label, name: p.name, phase: "running" }), preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "kube", kube: w }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: "running", policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
       }
       if (p.source === "container") {
         const c = CANDIDATES.find((x) => x.ref.docker?.name === p.ref.docker.name);
-        const phase = c.summary.startsWith("running") ? "running" : "stopped";
+        const phase = c.summary.args?.state === "running" ? "running" : "stopped";
         const id = c.ref.docker.id + "f".repeat(52);
-        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "container " + p.ref.docker.name + " would be adopted by " + p.name + " (" + phase + "); adopt again with this preview to record it" : "container " + p.ref.docker.name + " adopted by " + p.name + " (" + phase + "); service start, stop and restart act on it, service delete releases it (the container stays)", preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "docker", docker: { container: p.ref.docker.name, id, restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: phase, policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
+        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), text: p.dry_run ? wireText("result.adopt.preview", { what: "container " + p.ref.docker.name, name: p.name }) : wireText("result.adopt.container", { object: p.ref.docker.name, name: p.name, phase }), preview, spec: { name: p.name, kind: p.kind, description: "", runtime: { kind: "docker", docker: { container: p.ref.docker.name, id, restart: "unless-stopped" } }, monitor: { paths: [], ports: [], external_deps: [] }, desired: { state: phase, policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
       }
       if (p.source === "process") {
         const c = CANDIDATES.find((x) => x.process?.process.pid === p.process.pid);
         const pr = c.process;
         const env = Object.fromEntries((p.env ?? []).map((k) => [k, "<redacted>"]));
         const spec = { name: p.name, kind: p.kind, description: "", runtime: { kind: "systemd", systemd: { run: { user: pr.user, group: pr.group }, exec: { argv: [pr.exe, ...pr.argv.slice(1)], working_dir: pr.cwd.replace(/^.*\/services\/[^/]+\/[^/]+\/?/, ""), env, env_paths: {} }, unit: { name: "airctl-" + p.name + ".service" } } }, monitor: { paths: [], ports: pr.ports, external_deps: [] }, desired: { state: "running", enabled: true, policy: "auto" }, depends_on: [] };
-        const notes = ["the service is down from the stop of process " + pr.process.pid + " and its " + pr.tree.length + " descendants (SIGTERM, SIGKILL after 10s) until airctl-" + p.name + ".service runs", "it wrote its output to " + pr.stdout + "; airctl-" + p.name + ".service writes it to the journal (service logs)", "if the handover fails, the host agent starts the process again as it was, in a transient unit"];
-        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "process " + pr.process.pid + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "process " + pr.process.pid + " handed over to " + p.name + " (airctl-" + p.name + ".service); it is a managed service now", preview, spec, process: pr, notes, steps: ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] };
+        const unit = "airctl-" + p.name + ".service";
+        const notes = [wireText("result.adopt.note.downtime", { pid: String(pr.process.pid), descendants: String(pr.tree.length), unit }), wireText("result.adopt.note.output", { file: pr.stdout, unit }), wireText("result.adopt.note.rollback")];
+        return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), text: p.dry_run ? wireText("result.adopt.preview", { what: "process " + pr.process.pid, name: p.name }) : wireText("result.adopt.process", { pid: String(pr.process.pid), name: p.name, unit }), preview, spec, process: pr, notes, steps: ["service.register", "unit.dropin.apply", "service.enable", "process.stop", "service.start"] };
       }
-      return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), message: p.dry_run ? "unit " + p.ref.systemd.unit + " would be adopted by " + p.name + "; adopt again with this preview to record it" : "adopted", preview, spec: { name: p.name, kind: p.kind, description: "监控看板", runtime: { kind: "systemd", systemd: { unit: { name: p.ref.systemd.unit } } }, monitor: { paths: [], ports: [3001], external_deps: [] }, desired: { state: "running", enabled: true, policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
+      return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), text: p.dry_run ? wireText("result.adopt.preview", { what: "unit " + p.ref.systemd.unit, name: p.name }) : wireText("result.adopt.unit", { unit: p.ref.systemd.unit, name: p.name }), preview, spec: { name: p.name, kind: p.kind, description: "监控看板", runtime: { kind: "systemd", systemd: { unit: { name: p.ref.systemd.unit } } }, monitor: { paths: [], ports: [3001], external_deps: [] }, desired: { state: "running", enabled: true, policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
     },
     "service.unit": (p) => ({ unit: SERVICES.find((s) => s.name === p.name).ref.systemd.unit, text: "# 由 AirCreach 生成，请勿手改\n[Service]\nUser=" + p.name + "\nGroup=" + p.name + "\nNoNewPrivileges=yes\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nReadWritePaths=/srv/" + p.name + "/data\nRestart=on-failure\nRestartSec=5\n\n[Unit]\nStartLimitIntervalSec=60\nStartLimitBurst=3" }),
     "system.health": () => ({ operations: 1284, failed: 3, unfinished: 0, audit_records: 1284, audit_chain: "ok" }),
@@ -912,9 +916,9 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       };
     },
     "gateway.site.list": () => ({ sites: gatewaySites }),
-    "gateway.site.set": (p) => (gatewaySites.splice(0, gatewaySites.length, p.site, ...gatewaySites.filter((s) => s.name !== p.site.name)), { op_id: "op-1", message: "stored" }),
-    "gateway.site.delete": (p) => (gatewaySites.splice(0, gatewaySites.length, ...gatewaySites.filter((s) => s.name !== p.name)), { op_id: "op-2", message: "deleted" }),
-    "gateway.apply": () => ({ op_id: "op-3", message: "applied" }),
+    "gateway.site.set": (p) => (gatewaySites.splice(0, gatewaySites.length, p.site, ...gatewaySites.filter((s) => s.name !== p.site.name)), { op_id: "op-1", text: wireText("result.gateway.site_stored", { name: p.site.name }) }),
+    "gateway.site.delete": (p) => (gatewaySites.splice(0, gatewaySites.length, ...gatewaySites.filter((s) => s.name !== p.name)), { op_id: "op-2", text: wireText("result.gateway.site_deleted", { name: p.name }) }),
+    "gateway.apply": () => ({ op_id: "op-3", text: wireText("result.gateway.applied", { n: String(gatewaySites.length) }) }),
     "cert.channel.list": () => ({ certs: channelCerts }),
     "cert.channel.revoke": (p) => {
       const now = Math.floor(Date.now() / 1000);
@@ -969,12 +973,12 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     const op = new URL(req.url()).pathname.split("/").pop();
     const params = JSON.parse(req.postData() || "{}");
     const h = handlers[op];
-    if (!h) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-DENIED", message: "denied " + op, request_id: "" } }) });
+    if (!h) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-DENIED", text: wireText("err.detail.unknown_op", { op }), request_id: "" } }) });
     try {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: h(params), authz_revision: 42 }) });
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
-      return route.fulfill({ status: e.status, contentType: "application/json", body: JSON.stringify({ error: { code: e.code, message: e.message, request_id: e.requestId } }) });
+      return route.fulfill({ status: e.status, contentType: "application/json", body: JSON.stringify({ error: { code: e.code, text: e.text, request_id: e.requestId } }) });
     }
   };
 }

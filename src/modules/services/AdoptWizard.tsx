@@ -21,7 +21,7 @@ import { describeCause, useAvailability } from "../../access";
 import { useCurrentHostId, useNavigation } from "../../routing";
 import { NewServiceButton } from "./CreateService";
 import { PhaseOrb, RuntimeChip } from "./labels";
-import type { AdoptRequest, AdoptResult, Candidate, ProcessInfo, Service } from "./source";
+import type { AdoptRequest, AdoptResult, Candidate, CandidateRuntime, ProcessInfo, Service } from "./source";
 import { PlacementFields } from "./PlacementFields";
 import { useServiceRoots } from "../monitoring/public";
 import { defaultHome, placementProblem } from "../monitoring/public";
@@ -72,7 +72,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
   const all = services.data ?? [];
   const roots = useServiceRoots();
   const claimedUnit = (service: string) => t("services.adopt.claimedUnit", { name: service });
-  const candidate = (candidates.data?.candidates ?? []).find((c) => candidateMatches(c, search.source, search.ref) && !candidateBlock(c, claimedUnit));
+  const candidate = (candidates.data?.candidates ?? []).find((c) => candidateMatches(c, search.source, search.ref) && !candidateBlock(c, claimedUnit, i18n.text));
   const sourceKind = candidate?.source;
   const container = sourceKind === "container";
   const compose = sourceKind === "compose";
@@ -182,7 +182,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
       <Stepper step={step} />
       <div className="mt-5">
         {step === "object" ? (
-          <ObjectStep candidates={candidates.data?.candidates} error={candidates.isError ? candidates.error : null} retry={candidates.reload} search={search} onPick={(c) => go({ source: c.source, ref: candidateObject(c), target: undefined, home: undefined, group: undefined, env: undefined }, true)} />
+          <ObjectStep candidates={candidates.data?.candidates} runtimes={candidates.data?.runtimes} error={candidates.isError ? candidates.error : null} retry={candidates.reload} search={search} onPick={(c) => go({ source: c.source, ref: candidateObject(c), target: undefined, home: undefined, group: undefined, env: undefined }, true)} />
         ) : step === "service" && container ? (
           <NamingStep intro={t("services.adopt.containerHint", { container: object })} loaded={Boolean(services.data)} name={name} nameLocked={Boolean(claimer)} problem={nameProblem} onName={(v) => go({ target: v }, true)} error={previewError}>
             {takeover ?? (reusable ? <Note>{t("services.adopt.rebind", { name: reusable.name, container: object })}</Note> : null)}
@@ -270,18 +270,22 @@ function Choice({ selected, disabled, onClick, children }: { selected: boolean; 
 }
 
 /** 第一步：选对象。unit、容器、进程分组（只有出现的来源才有组），blocked 的灰掉并写后端给的原因 */
-function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?: readonly Candidate[]; error: unknown; retry: () => void; search: AdoptSearch; onPick: (c: Candidate) => void }) {
+function ObjectStep({ candidates, runtimes, error, retry, search, onPick }: { candidates?: readonly Candidate[]; runtimes?: readonly CandidateRuntime[]; error: unknown; retry: () => void; search: AdoptSearch; onPick: (c: Candidate) => void }) {
   const i18n = useI18n();
-  const { t, locale } = i18n;
+  const { t, locale, text } = i18n;
   const [q, setQ] = useState("");
   const claimedUnit = (service: string) => t("services.adopt.claimedUnit", { name: service });
   if (error && !candidates) return <ErrorCallout error={error} onRetry={retry} />;
   if (!candidates) return <Skeleton className="h-40 w-full" />;
-  const shown = candidates.filter((c) => !q || (candidateObject(c) + " " + c.summary + " " + (c.process ? commandLine(c.process) + " " + c.process.user : "")).toLowerCase().includes(q.toLowerCase()));
+  const shown = candidates.filter((c) => !q || (candidateObject(c) + " " + i18n.text(c.summary) + " " + (c.process ? commandLine(c.process) + " " + c.process.user : "")).toLowerCase().includes(q.toLowerCase()));
   const groups = (["unit", "container", "compose", "process"] as const).map((src) => [src, shown.filter((c) => c.source === src)] as const).filter(([, list]) => list.length > 0);
+  const unlisted = (runtimes ?? []).filter((r) => !r.listed && r.error.key);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-fg-secondary">{t("services.adopt.objectHint")}</p>
+      {unlisted.map((r) => (
+        <p key={r.kind} className="text-sm text-state-warning">{t("services.adopt.runtimeUnlisted", { runtime: r.kind, reason: text(r.error) })}</p>
+      ))}
       <SearchInput label={t("services.adopt.objectSearch")} clearLabel={t("services.search.clear")} placeholder="nginx.service / grafana / default/deployment/web / node" mono value={q} onChange={setQ} />
       {candidates.length === 0 ? (
         <p className="py-6 text-center text-sm text-fg-tertiary">{t("services.adopt.noCandidates")}</p>
@@ -294,7 +298,7 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
                 <span className="font-mono text-fg-tertiary">{list.length}</span>
               </h3>
               {list.map((c) => (
-                <Choice key={c.source + ":" + candidateObject(c)} selected={candidateMatches(c, search.source, search.ref)} disabled={Boolean(candidateBlock(c, claimedUnit))} onClick={() => onPick(c)}>
+                <Choice key={c.source + ":" + candidateObject(c)} selected={candidateMatches(c, search.source, search.ref)} disabled={Boolean(candidateBlock(c, claimedUnit, i18n.text))} onClick={() => onPick(c)}>
                   {c.process ? (
                     <ProcessRow p={c.process} locale={locale} />
                   ) : (
@@ -303,23 +307,23 @@ function ObjectStep({ candidates, error, retry, search, onPick }: { candidates?:
                         <span className="truncate font-mono text-sm text-fg">{refName(c.ref)}</span>
                         {c.ref.containerId ? <span className="shrink-0 font-mono text-2xs text-fg-tertiary">{c.ref.containerId.slice(0, 12)}</span> : null}
                       </span>
-                      <span className="block truncate font-mono text-2xs text-fg-tertiary">{c.summary}</span>
+                      <span className="block truncate font-mono text-2xs text-fg-tertiary">{i18n.text(c.summary)}</span>
                     </span>
                   )}
-                  {candidateBlock(c, claimedUnit) ? (
-                    <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-fg-tertiary" title={candidateBlock(c, claimedUnit)}>
+                  {candidateBlock(c, claimedUnit, i18n.text) ? (
+                    <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-fg-tertiary" title={candidateBlock(c, claimedUnit, i18n.text)}>
                       <Lock aria-hidden className="mt-px size-3 shrink-0" />
-                      {candidateBlock(c, claimedUnit)}
+                      {candidateBlock(c, claimedUnit, i18n.text)}
                     </span>
                   ) : c.service ? (
                     <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-state-info" title={c.service}>
                       <Link2 aria-hidden className="mt-px size-3 shrink-0" />
                       {t("services.adopt.claimedBy", { name: c.service })}
                     </span>
-                  ) : c.observed ? (
-                    <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-state-warning" title={c.observed}>
+                  ) : c.observed.key ? (
+                    <span className="inline-flex max-w-[45%] shrink-0 items-start gap-1 text-2xs text-state-warning" title={i18n.text(c.observed)}>
                       <Eye aria-hidden className="mt-px size-3 shrink-0" />
-                      {t("services.adopt.observed", { observed: c.observed })}
+                      {t("services.adopt.observed", { observed: i18n.text(c.observed) })}
                     </span>
                   ) : null}
                 </Choice>
@@ -481,7 +485,7 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
           <span aria-hidden className="trail-line w-12 shrink-0" />
           <span className="truncate font-mono text-sm text-accent-fg">{request.name}</span>
         </div>
-        <p className="relative mt-2 text-xs text-fg-secondary">{result.message}</p>
+        <p className="relative mt-2 text-xs text-fg-secondary">{i18n.text(result.text)}</p>
       </div>
       {proc && exec ? (
         <>
@@ -506,9 +510,9 @@ function PreviewStep({ request, result }: { request: AdoptRequest; result: Adopt
               <h3 className="type-overline">{t("services.adopt.notes")}</h3>
               <ul className="flex flex-col gap-1 text-xs text-fg-secondary">
                 {result.notes.map((n) => (
-                  <li key={n} className="flex items-start gap-2">
+                  <li key={n.key + JSON.stringify(n.args ?? {})} className="flex items-start gap-2">
                     <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-fg-tertiary" />
-                    {n}
+                    {i18n.text(n)}
                   </li>
                 ))}
               </ul>

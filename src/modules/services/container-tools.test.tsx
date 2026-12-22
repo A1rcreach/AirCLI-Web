@@ -108,7 +108,7 @@ describe("容器终端", () => {
     // 权限到达后按钮换成按住确认的那种：每次重新取
     const connect = () => screen.getByRole("button", { name: /^连接/ });
     await screen.findByRole("button", { name: /^连接/ });
-    await waitFor(() => expect(reasonOf(connect())).toContain("the container is not running"));
+    await waitFor(() => expect(reasonOf(connect())).toContain("容器未在运行"));
     expect(connect().getAttribute("aria-disabled")).toBe("true");
   });
 

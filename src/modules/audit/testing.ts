@@ -34,7 +34,7 @@ function page<T extends { seq: number; ts: number; account: string; op: string; 
   return { items, next: hits.length > q.limit ? String((items.at(-1) as T).seq) : null };
 }
 
-export function createTestAuditSource({ authz = [], exec = [], chain = { records: 0, ok: true, badSeq: 0, head: "", message: "chain intact" } }: { authz?: DecisionRecord[]; exec?: ExecRecord[]; chain?: ChainCheck } = {}): AuditSource & { queries: { layer: "authz" | "exec"; query: AuditQuery; cursor: string | null }[] } {
+export function createTestAuditSource({ authz = [], exec = [], chain = { records: 0, ok: true, badSeq: 0, head: "" } }: { authz?: DecisionRecord[]; exec?: ExecRecord[]; chain?: ChainCheck } = {}): AuditSource & { queries: { layer: "authz" | "exec"; query: AuditQuery; cursor: string | null }[] } {
   const queries: { layer: "authz" | "exec"; query: AuditQuery; cursor: string | null }[] = [];
   return {
     queries,

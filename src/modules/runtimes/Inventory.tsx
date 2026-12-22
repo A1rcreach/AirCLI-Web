@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Database, Layers, Network, RefreshCw, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -219,10 +220,10 @@ const labelsText = (labels: Readonly<Record<string, string>>) =>
     .join("\n");
 
 function NetworkRow({ network: n, status }: { network: DockerNetwork; status: RuntimeStatus }) {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const now = useNow();
   const subnets = n.subnets.map((s) => s.subnet + (s.gateway ? " → " + s.gateway : ""));
-  const blocked = unsupportedReason(status, "network.remove") ?? (n.builtin ? t("runtimes.inventory.builtinReason") : undefined);
+  const blocked = showBackendText(unsupportedReason(status, "network.remove"), text) || (n.builtin ? t("runtimes.inventory.builtinReason") : undefined);
   const details: Field[] = [
     [t("runtimes.inventory.driver"), n.driver],
     [t("runtimes.inventory.scope"), n.scope],
@@ -254,7 +255,7 @@ function NetworkRow({ network: n, status }: { network: DockerNetwork; status: Ru
 }
 
 function VolumeRow({ volume: v, status }: { volume: DockerVolume; status: RuntimeStatus }) {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const now = useNow();
   const details: Field[] = [
     [t("runtimes.inventory.driver"), v.driver],
@@ -269,7 +270,7 @@ function VolumeRow({ volume: v, status }: { volume: DockerVolume; status: Runtim
       kind="volume"
       name={v.name}
       users={v.users}
-      blocked={unsupportedReason(status, "volume.remove")}
+      blocked={showBackendText(unsupportedReason(status, "volume.remove"), text) || undefined}
       details={details}
      
       row={{ badges: <Badge>{v.driver}</Badge>, meta: v.mountpoint || v.scope }}

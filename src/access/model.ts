@@ -45,8 +45,6 @@ export interface Explanation {
   /** 规则编号：builtin/<名>、role/<角色>@<版本>、internal/<主体> */
   rule: string;
   reasonCode: string;
-  /** 后端的英文细节（可能为空）：只在说明卡的“细节”里原样显示 */
-  detail: string;
   roles: readonly string[];
   /** 判定过程的逐步记录（后端 trace，文案键与参数） */
   trace: readonly BackendText[];

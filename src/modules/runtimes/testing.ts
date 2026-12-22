@@ -1,9 +1,10 @@
+import type { Text } from "../../contract/contract";
 import type { DiskUsage, EnginePreview, EngineShow, RuntimeStatus, RuntimesSource } from "./source";
 import type { ExtArgs } from "../services/public";
 import type { DockerInventory, DockerNetwork, DockerVolume, ExtEngineConfig } from "../../contract/contract";
 
 export function runtimeStatus(state: string, p: Partial<RuntimeStatus> = {}): RuntimeStatus {
-  return { state, version: "", endpoint: "", reason: "", flavor: "", unsupported: {}, ...p };
+  return { state, version: "", endpoint: "", reason: { key: "" } as Text, flavor: "", unsupported: {}, ...p };
 }
 
 export function diskUsage(): DiskUsage {

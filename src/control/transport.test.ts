@@ -16,7 +16,7 @@ function fetchWith(reply: (url: string) => Reply) {
   return { fetchImpl, calls };
 }
 const headersOf = (init: RequestInit | undefined) => init?.headers as Record<string, string>;
-const MISMATCH = { code: "AIR-CONTRACT", message: 'the console was built for contract "a", this service speaks "b" (reload the console)', request_id: "r1" };
+const MISMATCH = { code: "AIR-CONTRACT", text: { key: "err.detail.contract" }, request_id: "r1" };
 
 describe("传输层的契约头", () => {
   it("每个请求都带 X-AirCreach-Contract：op、登录、登出和 GET /api/contract；默认是 src/contract 的指纹", async () => {
@@ -38,22 +38,22 @@ describe("传输层的契约头", () => {
     expect(headersOf(calls[3]?.init)["X-AirCreach-Request"]).toBeUndefined();
   });
 
-  it("错误信封 {code, message, request_id}：按 code 判断，契约不一致（AIR-CONTRACT，409）在错误和元信息里都标出来，消息文字里写什么都不影响", async () => {
+  it("错误信封 {code, text, request_id}：按 code 判断，text 是 err.detail.* 键，契约不一致（AIR-CONTRACT，409）在错误和元信息里都标出来", async () => {
     const replies: Record<string, Reply> = {
       "/api/op/service.list": { status: 409, body: { error: MISMATCH } },
-      "/api/op/service.show": { status: 409, body: { error: { code: "AIR-CONFLICT", message: "contract mismatch: but it is a plain conflict", request_id: "" } } },
-      "/api/op/service.logs": { status: 500, body: { error: { code: "AIR-INTERNAL", message: "internal error", request_id: "r2" } } },
-      "/api/op/service.stats": { status: 401, body: { error: { message: "not signed in", request_id: "" } } },
+      "/api/op/service.show": { status: 409, body: { error: { code: "AIR-CONFLICT", text: { key: "err.detail.conflict" }, request_id: "" } } },
+      "/api/op/service.logs": { status: 500, body: { error: { code: "AIR-INTERNAL", text: { key: "err.detail.internal" }, request_id: "r2" } } },
+      "/api/op/service.stats": { status: 401, body: { error: { request_id: "" } } },
     };
     const t = createControlTransport({ fetchImpl: fetchWith((url) => replies[url] ?? {}).fetchImpl, fingerprint: "a" });
     const metas: ControlResponseMeta[] = [];
     t.onResponse((m) => metas.push(m));
     const errs = await Promise.all((["service.list", "service.show", "service.logs", "service.stats"] as const).map((op) => t.call(op).then(() => null, (e: unknown) => e as ControlError)));
-    expect(errs.map((e) => e && [e.code, e.message, e.requestId, e.contractMismatch])).toEqual([
-      ["AIR-CONTRACT", MISMATCH.message, "r1", true],
-      ["AIR-CONFLICT", "contract mismatch: but it is a plain conflict", null, false],
-      ["AIR-INTERNAL", "internal error", "r2", false],
-      [null, "not signed in", null, false],
+    expect(errs.map((e) => e && [e.code, e.text?.key ?? null, e.requestId, e.contractMismatch])).toEqual([
+      ["AIR-CONTRACT", "err.detail.contract", "r1", true],
+      ["AIR-CONFLICT", "err.detail.conflict", null, false],
+      ["AIR-INTERNAL", "err.detail.internal", "r2", false],
+      [null, null, null, false],
     ]);
     expect(metas.map((m) => m.contractMismatch)).toEqual([true, false, false, false]);
   });

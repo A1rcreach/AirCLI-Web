@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { Lock, RotateCcw } from "lucide-react";
+import { errorDetail } from "../i18n/backend-text";
 import { useI18n } from "../i18n/i18n-context";
 import { getThemeManifest, isThemeName, THEMES } from "../theme/theme";
 import { useOptionalTheme, type ThemeSetting } from "../theme/theme-context";
@@ -142,7 +143,7 @@ function formatValue(value: SettingValue, desc: SettingDesc, format: SettingForm
 }
 
 function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: boolean; readOnly?: boolean }) {
-  const { t, locale, format } = useI18n();
+  const { t, locale, format, text: renderBackend } = useI18n();
   const resolved = useResolvedSetting(desc.key);
   const hints = useSettingHints();
   const store = useSettingsStore();
@@ -161,7 +162,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
       await store.set(desc.key, value);
       setDraft(undefined);
     } catch (e) {
-      toast({ title: t("settings.saveFailed"), description: e instanceof Error ? e.message : String(e), tone: "danger" });
+      toast({ title: t("settings.saveFailed"), description: errorDetail(e, renderBackend), tone: "danger" });
     }
   };
   const shown = draft ?? resolved.value;

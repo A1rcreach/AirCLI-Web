@@ -9,11 +9,11 @@ import { ControlError } from "../../control";
  * 默认展示人性化的问题说明与恢复建议；技术诊断细节（HTTP 状态、错误码、请求 ID）收纳进可折叠面板。
  */
 export function ErrorCallout({ error, onRetry, extra }: { error: unknown; onRetry?: () => void; extra?: ReactNode }) {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const controlError = error instanceof ControlError ? error : null;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = controlError?.text ? text(controlError.text) : error instanceof Error ? error.message : String(error);
 
   const details = [
     error instanceof Error ? error.name : typeof error,

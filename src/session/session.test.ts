@@ -7,7 +7,7 @@ function fakeFetch(responses: Record<string, { status: number; body: unknown }>)
   const calls: { url: string; init: RequestInit }[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
     calls.push({ url, init });
-    const r = responses[url] ?? { status: 404, body: { error: { message: "not found" } } };
+    const r = responses[url] ?? { status: 404, body: { error: { code: "AIR-NOT-FOUND", text: { key: "err.detail.not_found" } } } };
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { "Content-Type": "application/json" } });
   }) as unknown as typeof fetch;
   return { fetchImpl, calls };
@@ -30,7 +30,7 @@ describe("会话", () => {
   });
 
   it("登录被拒时抛出带状态的错误，但不算会话失效", async () => {
-    const { fetchImpl } = fakeFetch({ "/api/login": { status: 403, body: { error: { code: "AIR-DENIED", message: "sign-in refused", request_id: "r-9" } } } });
+    const { fetchImpl } = fakeFetch({ "/api/login": { status: 403, body: { error: { code: "AIR-DENIED", text: { key: "err.detail.denied" }, request_id: "r-9" } } } });
     const session = createControlSessionSource(createControlTransport({ fetchImpl }));
     const signedOut = vi.fn();
     session.onSignedOut(signedOut);
@@ -39,7 +39,7 @@ describe("会话", () => {
   });
 
   it("任一请求 401 即通知会话失效；之后才订阅的也会立刻收到", async () => {
-    const { fetchImpl } = fakeFetch({ "/api/op/system.status": { status: 401, body: { error: { message: "not signed in" } } } });
+    const { fetchImpl } = fakeFetch({ "/api/op/system.status": { status: 401, body: { error: { code: "AIR-DENIED", text: { key: "err.detail.http.not_signed_in" } } } } });
     const transport = createControlTransport({ fetchImpl });
     const session = createControlSessionSource(transport);
     const early = vi.fn();
@@ -61,7 +61,7 @@ describe("会话", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
-      return new Response(JSON.stringify(authed ? { result: { ok: true } } : { error: { message: "not signed in" } }), {
+      return new Response(JSON.stringify(authed ? { result: { ok: true } } : { error: { code: "AIR-DENIED", text: { key: "err.detail.http.not_signed_in" } } }), {
         status: authed ? 200 : 401,
         headers: { "Content-Type": "application/json" },
       });

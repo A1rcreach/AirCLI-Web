@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { clsx } from "clsx";
 import { ArrowUpCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { errorDetail, showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Tooltip } from "../../components/base/Tooltip";
@@ -15,17 +16,17 @@ import type { Service } from "./source";
  */
 export function ImageFact({ service: s, image }: { service: Service; image: string }) {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, text } = i18n;
   const { services: source } = useSources();
   const sup = s.capabilities?.ext["image.check"];
   const a = useAvailability("service.ext.docker.image.check", s.name);
   const [state, setState] = useState<{ busy: boolean; result: ExtImageCheckResult | null; error: string }>({ busy: false, result: null, error: "" });
-  const reason = sup && !sup.ok ? sup.reason : a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
+  const reason = sup && !sup.ok ? showBackendText(sup.reason, text) : a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
   const check = () => {
     setState({ ...state, busy: true, error: "" });
     source.imageCheck(s.name).then(
       (result) => setState({ busy: false, result, error: "" }),
-      (err: unknown) => setState({ busy: false, result: null, error: err instanceof Error ? err.message : String(err) }),
+      (err: unknown) => setState({ busy: false, result: null, error: errorDetail(err, text) }),
     );
   };
   const r = state.result;

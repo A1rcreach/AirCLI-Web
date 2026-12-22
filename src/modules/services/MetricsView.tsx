@@ -4,6 +4,7 @@ import { Activity, BellRing, Cpu, HardDrive, History, Layers, MemoryStick, Netwo
 import { useAvailability } from "../../access";
 import { Segmented } from "../../components/base/Segmented";
 import { Time } from "../../components/composite/Time";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Sparkline } from "../../components/composite/Sparkline";
@@ -29,7 +30,7 @@ const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
  * CPU 按相邻两次累计时间之差算（一个核 = 100%）；运行时不记的计数（-1）写“不记录”。
  */
 export function MetricsView() {
-  const { t, locale } = useI18n();
+  const { t, locale, text } = useI18n();
   const { detail, stats } = useServiceDetail();
   const bytes = useBytes();
   const samples = stats.samples;
@@ -51,7 +52,7 @@ export function MetricsView() {
             <Activity aria-hidden className="size-5" />
           </span>
           <p className="text-sm font-medium text-fg-secondary">{t("services.metrics.unsupported")}</p>
-          <p className="max-w-md font-mono text-xs text-fg-tertiary">{stats.support.reason}</p>
+          <p className="max-w-md font-mono text-xs text-fg-tertiary">{showBackendText(stats.support.reason, text, t("services.noCaps"))}</p>
         </div>
       </ScrollRegion>
     );

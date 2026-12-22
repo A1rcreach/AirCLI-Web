@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, FileCog, RotateCcw, ScanEye, TriangleAlert } from "lucide-react";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Badge } from "../../components/base/Badge";
@@ -28,9 +29,10 @@ const PARAMS: readonly ExtParam[] = SET?.params ?? [];
  * 而且只能应用刚预演过的那一份——表单再改就要重新预演。
  */
 export function EngineConfig({ status }: { status: RuntimeStatus }) {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
-  const off = unsupportedReason(status, "engine.show");
+  const offWhy = unsupportedReason(status, "engine.show");
+  const off = offWhy ? text(offWhy) : undefined;
   return (
     <section aria-label={t("panel.docker.engine")} className="relative overflow-hidden rounded-xl border border-line-subtle bg-surface">
       <header className="flex flex-wrap items-center gap-3 border-b border-line-subtle px-4 py-3.5 narrow:px-5 narrow:py-4">
@@ -73,7 +75,7 @@ function EngineLoader({ status }: { status: RuntimeStatus }) {
 
 function EngineForm({ engine, status }: { engine: EngineShow; status: RuntimeStatus }) {
   const i18n = useI18n();
-  const { t, tOr } = i18n;
+  const { t, tOr, text } = i18n;
   const { runtimes: source } = useSources();
   const form = useExtForm(PARAMS, { ...engine.config });
   const [preview, setPreview] = useState<{ args: string; result: EnginePreview } | null>(null);
@@ -82,8 +84,8 @@ function EngineForm({ engine, status }: { engine: EngineShow; status: RuntimeSta
   const previewAccess = useAvailability("runtime.ext.docker.engine.preview");
   const key = JSON.stringify(form.args);
   const current = preview && preview.args === key ? preview.result : null;
-  const blockedSet = unsupportedReason(status, "engine.set");
-  const blockedPreview = unsupportedReason(status, "engine.preview") ?? (form.problem ? t("services.ext.param.fix") : undefined);
+  const blockedSet = showBackendText(unsupportedReason(status, "engine.set"), text) || undefined;
+  const blockedPreview = showBackendText(unsupportedReason(status, "engine.preview"), text) || (form.problem ? t("services.ext.param.fix") : undefined);
   const previewReason = blockedPreview ?? (previewAccess.state === "unavailable" ? describeCause(previewAccess.cause, i18n) : undefined);
   const runPreview = async (args: ExtArgs) => {
     setBusy(true);

@@ -57,16 +57,16 @@ describe("运行时页", () => {
   });
 
   it("Podman：后端关掉的扩展置灰或不读并写原因（与后端 PodmanRuntimeOff 相同的三项），页上说明哪些功能不提供", async () => {
-    const why = "podman has no daemon.json: its engine is configured in containers.conf, which AirCreach does not edit";
+    const why = { key: "err.detail.docker.podman_no_daemon_json" };
     const runtimesSource = createTestRuntimesSource({ runtimes: docker({ flavor: "podman", unsupported: { "engine.show": why, "engine.preview": why, "engine.set": why } }) });
     runtimesSource.engine = async () => {
       throw new Error("engine.show must not be read on Podman");
     };
     await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const notice = await screen.findByRole("region", { name: zh("runtimes.podman") });
-    expect(notice.textContent).toContain(why);
+    expect(notice.textContent).toContain(renderBackendText("zh-CN", why));
     const engine = screen.getByRole("region", { name: zh("panel.docker.engine") });
-    expect(within(engine).getByText(why)).toBeTruthy();
+    expect(within(engine).getByText(renderBackendText("zh-CN", why))).toBeTruthy();
     expect(within(engine).queryByRole("button", { name: /预演改动/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /镜像 · 更多操作/ }));
     expect(screen.getByRole("menuitem", { name: /清理镜像/ })).toBeTruthy();
@@ -137,12 +137,12 @@ describe("运行时页", () => {
   });
 
   it("Podman 不提供的删除：对应的按钮置灰并写后端给的原因", async () => {
-    const why = "podman cannot remove networks here";
+    const why = { key: "err.detail.docker.podman_no_daemon_json" };
     const runtimesSource = createTestRuntimesSource({ runtimes: docker({ flavor: "podman", unsupported: { "network.remove": why } }), inventory: dockerInventory() });
     await renderRoute("/hosts/local/runtimes/docker", { runtimesSource, accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }) });
     const button = await screen.findByRole("button", { name: "删除网络 scratch-net" });
     expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(button.textContent).toContain(why);
+    expect(button.textContent).toContain(renderBackendText("zh-CN", why));
   });
 
   it("卷的新建：参数按契约填，确认后写运行时扩展", async () => {

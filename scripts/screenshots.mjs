@@ -58,7 +58,7 @@ for (const theme of ["dark", "light", "glass"]) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/settings/interaction", theme);
+    const { context, page } = await open(prodBase, "/governance/settings/interaction", theme);
     await checkShell(page, "settings-" + theme);
     await page.screenshot({ path: outDir + "/settings-" + theme + ".png" });
     await context.close();
@@ -80,11 +80,11 @@ async function openLogin(theme, viewport = { width: 1440, height: 900 }) {
     const body = JSON.parse(route.request().postData() ?? "{}");
     return body.password === "demo"
       ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: { account: body.account, expires_at: 0 } }) })
-      : route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "AIR-DENIED: sign-in refused", request_id: "r-7f3a" } }) });
+      : route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-DENIED", text: { key: "err.detail.sign_in_refused_wrong_user_name_password_1cd7cd" }, request_id: "r-7f3a" } }) });
   });
   const page = await context.newPage();
   page.setDefaultTimeout(120000);
-  await page.goto(prodBase + "/login?redirect=/audit");
+  await page.goto(prodBase + "/login?redirect=/governance/audit");
   await page.waitForSelector("form[aria-label]");
   await page.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);
   await page.evaluate(() => document.fonts.ready);
@@ -113,7 +113,7 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
-  const { context, page } = await open(prodBase, "/audit", theme);
+  const { context, page } = await open(prodBase, "/governance/audit", theme);
   await page.getByRole("table").waitFor();
   await page.screenshot({ path: outDir + "/audit-" + theme + ".png" });
   if (theme === "dark") {
@@ -127,7 +127,7 @@ for (const theme of ["dark", "light", "glass"]) {
 }
 {
   // 敏感请求的详情：授权审计的登录意图显示保存的投影；执行审计的 plan.apply 结果显示同一请求意图的投影，而不是结果上的计划状态
-  const { context, page } = await open(prodBase, "/audit?range=all", "dark");
+  const { context, page } = await open(prodBase, "/governance/audit?range=all", "dark");
   await page.getByRole("table").waitFor();
   await page.getByText("identity.login").first().click();
   const panel = page.getByRole("region", { name: "详情" });
@@ -138,7 +138,7 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 {
-  const { context, page } = await open(prodBase, "/audit?layer=exec&range=all", "light");
+  const { context, page } = await open(prodBase, "/governance/audit?layer=exec&range=all", "light");
   const table = page.getByRole("table", { name: "执行审计" });
   await table.waitFor();
   await table.getByText("plan.apply").first().click();
@@ -150,7 +150,7 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
-  const { context, page } = await open(prodBase, "/certificates", theme);
+  const { context, page } = await open(prodBase, "/hosts/local/certificates", theme);
   await page.getByRole("table").waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({ path: outDir + "/certificates-" + theme + ".png" });
@@ -159,7 +159,7 @@ for (const theme of ["dark", "light", "glass"]) {
     await page.getByText("SHA-256 指纹").waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: outDir + "/certificates-detail-dark.png" });
-    await page.goto(prodBase + "/certificates");
+    await page.goto(prodBase + "/hosts/local/certificates");
     await page.getByRole("button", { name: "申请证书" }).click();
     await page.getByLabel("名字").fill("shop");
     await page.getByLabel("域名").fill("shop.aircreach.dev, www.shop.aircreach.dev");
@@ -169,7 +169,7 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
-  const { context, page } = await open(prodBase, "/certificates?view=channel", theme, { admin: true });
+  const { context, page } = await open(prodBase, "/hosts/local/certificates?view=channel", theme, { admin: true });
   await page.getByRole("table", { name: "内部通道证书" }).waitFor();
   await page.getByRole("region", { name: "内部通道 CA（主机代理）" }).getByText(/^[0-9a-f]{2}:/).waitFor();
   await page.waitForTimeout(400);
@@ -183,7 +183,7 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
-  const { context, page } = await open(prodBase, "/sites", theme, { admin: true });
+  const { context, page } = await open(prodBase, "/hosts/local/sites", theme, { admin: true });
   await page.getByRole("table", { name: "站点列表" }).waitFor();
   await page.getByRole("region", { name: "网关进程" }).getByText("运行中").waitFor();
   await page.waitForTimeout(400);
@@ -201,21 +201,21 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 {
-  const { context, page } = await open(prodBase, "/sites", "dark", { admin: true, gateway: "backoff" });
+  const { context, page } = await open(prodBase, "/hosts/local/sites", "dark", { admin: true, gateway: "backoff" });
   await page.getByRole("region", { name: "网关进程" }).getByText("等待重试").waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({ path: outDir + "/sites-backoff-dark.png" });
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
-  const { context, page } = await open(prodBase, "/system", theme);
+  const { context, page } = await open(prodBase, "/hosts/local/system", theme);
   await page.getByText("受管根目录").waitFor();
   await page.waitForTimeout(300);
   await page.screenshot({ path: outDir + "/system-" + theme + ".png" });
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
-  const { context, page } = await open(prodBase, "/monitoring", theme);
+  const { context, page } = await open(prodBase, "/hosts/local/discovery", theme);
   await page.getByRole("table").waitFor();
   if (theme === "dark") {
     await page.getByLabel("服务名").fill("web");
@@ -227,27 +227,27 @@ for (const theme of ["dark", "light", "glass"]) {
   await context.close();
 }
 {
-  const { context, page } = await open(prodBase, "/monitoring?view=items&category=external", "dark");
+  const { context, page } = await open(prodBase, "/hosts/local/discovery?view=items&category=external", "dark");
   await page.getByRole("table").waitFor();
   await page.screenshot({ path: outDir + "/monitoring-items-dark.png" });
   await context.close();
 }
 for (const theme of ["dark", "light", "glass"]) {
-  const { context, page } = await open(prodBase, "/identity/accounts", theme, { admin: true });
+  const { context, page } = await open(prodBase, "/governance/identity/accounts", theme, { admin: true });
   await page.getByRole("table").waitFor();
   await page.screenshot({ path: outDir + "/identity-accounts-" + theme + ".png" });
   await context.close();
 }
 {
   const shots = [
-    ["/identity/accounts/li", "identity-account-detail-dark", "多个角色取并集"],
-    ["/identity/roles/member?diff=template", "identity-role-diff-dark", "版本历史"],
-    ["/identity/roles", "identity-roles-dark", null],
-    ["/identity/credentials", "identity-credentials-dark", null],
-    ["/identity/credentials/remote/li-desktop?kind=remote", "identity-remote-detail-dark", "吊销证书"],
-    ["/sso", "sso-accounts-glass", null],
-    ["/settings/sessions", "settings-sessions-light", "当前会话"],
-    ["/identity/accounts/li", "identity-account-sessions-light", "结束会话"],
+    ["/governance/identity/accounts/li", "identity-account-detail-dark", "多个角色取并集"],
+    ["/governance/identity/roles/member?diff=template", "identity-role-diff-dark", "版本历史"],
+    ["/governance/identity/roles", "identity-roles-dark", null],
+    ["/governance/identity/credentials", "identity-credentials-dark", null],
+    ["/governance/identity/credentials/remote/li-desktop?kind=remote", "identity-remote-detail-dark", "吊销证书"],
+    ["/governance/sso/users", "sso-accounts-glass", null],
+    ["/governance/settings/sessions", "settings-sessions-light", "当前会话"],
+    ["/governance/identity/accounts/li", "identity-account-sessions-light", "结束会话"],
   ];
   for (const [path, name, waitText] of shots) {
     const theme = name.split("-").pop();
@@ -261,25 +261,25 @@ for (const theme of ["dark", "light", "glass"]) {
 {
   // 服务：列表 + 概况、详情各标签页、收养向导（三步）、窄屏单栏
   const shots = [
-    ["/services", "services-dark", "服务概况", { admin: true }],
-    ["/services", "services-light", "服务概况", { admin: true }],
-    ["/services/web", "services-detail-dark", "期望与实际", { admin: true }],
-    ["/services/worker", "services-failed-glass", "期望与实际", { admin: true }],
-    ["/services/api/logs", "services-logs-dark", "GET /healthz 200 0ms", { admin: true }],
-    ["/services/web/metrics", "services-metrics-dark", "任务数", { admin: true, wait: 16000 }],
-    ["/services/nginx/x/systemd.unit", "services-unit-light", "AirCreach 写的 drop-in", { admin: true }],
-    ["/services/adopt?source=unit&ref=grafana-server.service&step=service", "services-adopt-dark", "把 grafana-server.service 交给哪个服务？", { admin: true }],
-    ["/services/new", "services-new-dark", "从模板开始", { admin: true }],
-    ["/services/adopt", "services-adopt-objects-light", "Docker 容器", { admin: true }],
-    ["/services/adopt?source=container&ref=watchtower&step=service", "services-adopt-container-dark", "服务名", { admin: true }],
-    ["/services/adopt?source=process&ref=4242", "services-adopt-processes-dark", "进程", { admin: true }],
-    ["/services/adopt?source=process&ref=4242&step=service", "services-adopt-process-dark", "带进服务的环境变量", { admin: true }],
-    ["/services/minio", "services-registered-light", "仅登记", { admin: true }],
-    ["/services/backup", "services-member-dark", "期望与实际", {}],
-    ["/services/uptime-kuma", "services-docker-dark", "期望与实际", { admin: true }],
-    ["/services/minio", "services-docker-light", "期望与实际", { admin: true }],
-    ["/services/uptime-kuma/x/docker.top", "services-docker-top-dark", "COMMAND", { admin: true }],
-    ["/services/uptime-kuma/x/docker.logs", "services-docker-logs-light", "GET /healthz", { admin: true }],
+    ["/hosts/local/services", "services-dark", "服务概况", { admin: true }],
+    ["/hosts/local/services", "services-light", "服务概况", { admin: true }],
+    ["/hosts/local/services/web", "services-detail-dark", "期望与实际", { admin: true }],
+    ["/hosts/local/services/worker", "services-failed-glass", "期望与实际", { admin: true }],
+    ["/hosts/local/services/api/logs", "services-logs-dark", "GET /healthz 200 0ms", { admin: true }],
+    ["/hosts/local/services/web/metrics", "services-metrics-dark", "任务数", { admin: true, wait: 16000 }],
+    ["/hosts/local/services/nginx/x/systemd.unit", "services-unit-light", "AirCreach 写的 drop-in", { admin: true }],
+    ["/hosts/local/services/adopt?source=unit&ref=grafana-server.service&step=service", "services-adopt-dark", "把 grafana-server.service 交给哪个服务？", { admin: true }],
+    ["/hosts/local/services/new", "services-new-dark", "从模板开始", { admin: true }],
+    ["/hosts/local/services/adopt", "services-adopt-objects-light", "Docker 容器", { admin: true }],
+    ["/hosts/local/services/adopt?source=container&ref=watchtower&step=service", "services-adopt-container-dark", "服务名", { admin: true }],
+    ["/hosts/local/services/adopt?source=process&ref=4242", "services-adopt-processes-dark", "进程", { admin: true }],
+    ["/hosts/local/services/adopt?source=process&ref=4242&step=service", "services-adopt-process-dark", "带进服务的环境变量", { admin: true }],
+    ["/hosts/local/services/minio", "services-registered-light", "仅登记", { admin: true }],
+    ["/hosts/local/services/backup", "services-member-dark", "期望与实际", {}],
+    ["/hosts/local/services/uptime-kuma", "services-docker-dark", "期望与实际", { admin: true }],
+    ["/hosts/local/services/minio", "services-docker-light", "期望与实际", { admin: true }],
+    ["/hosts/local/services/uptime-kuma/x/docker.top", "services-docker-top-dark", "COMMAND", { admin: true }],
+    ["/hosts/local/services/uptime-kuma/x/docker.logs", "services-docker-logs-light", "GET /healthz", { admin: true }],
   ];
   for (const [path, name, waitText, opts] of shots) {
     const theme = name.split("-").pop();
@@ -339,7 +339,7 @@ for (const theme of ["dark", "light", "glass"]) {
   await narrow.route("**/api/events**", createEventsFixture());
   await narrow.route("**/api/op/**", createControlFixtures({ theme: "dark", admin: true }));
   const page = await narrow.newPage();
-  await page.goto(prodBase + "/services/redis");
+  await page.goto(prodBase + "/hosts/local/services/redis");
   await page.getByText("期望与实际").waitFor();
   await page.waitForTimeout(600);
   await checkShell(page, "services-narrow-dark");
@@ -358,7 +358,7 @@ async function hold(page, locator) {
 {
   // S7：运行时页（引擎配置预演、Podman）、compose 项目（成员、合并日志、文件版本与冲突）、备份恢复、模板、镜像更新、容器终端
   {
-    const { context, page } = await open(prodBase, "/runtimes/docker", "dark", { admin: true });
+    const { context, page } = await open(prodBase, "/hosts/local/runtimes/docker", "dark", { admin: true });
     await page.getByRole("meter", { name: "可回收比例" }).first().waitFor();
     await page.waitForTimeout(600);
     await checkShell(page, "runtimes-docker-dark");
@@ -377,7 +377,7 @@ async function hold(page, locator) {
   }
   {
     // 网络与卷清单：引擎自带的不能删、被容器用着的点名拒绝、没人用的从清单里选了删（删完清单刷新）
-    const { context, page } = await open(prodBase, "/runtimes/docker", "dark", { admin: true });
+    const { context, page } = await open(prodBase, "/hosts/local/runtimes/docker", "dark", { admin: true });
     const inventory = page.getByRole("region", { name: "网络与卷" });
     await inventory.getByText("scratch-net", { exact: true }).waitFor();
     await inventory.scrollIntoViewIfNeeded();
@@ -404,7 +404,7 @@ async function hold(page, locator) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/runtimes/docker", "light", { admin: true });
+    const { context, page } = await open(prodBase, "/hosts/local/runtimes/docker", "light", { admin: true });
     const inventory = page.getByRole("region", { name: "网络与卷" });
     await inventory.getByText("tmp-import", { exact: true }).waitFor();
     await inventory.scrollIntoViewIfNeeded();
@@ -425,7 +425,7 @@ async function hold(page, locator) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/runtimes/docker", "light", { admin: true, podman: true });
+    const { context, page } = await open(prodBase, "/hosts/local/runtimes/docker", "light", { admin: true, podman: true });
     await page.getByText("这台机器上的“Docker”是 Podman").waitFor();
     await page.waitForTimeout(600);
     await checkShell(page, "runtimes-podman-light");
@@ -433,7 +433,7 @@ async function hold(page, locator) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/runtimes/docker", "glass", {});
+    const { context, page } = await open(prodBase, "/hosts/local/runtimes/docker", "glass", {});
     await page.getByRole("meter", { name: "可回收比例" }).first().waitFor();
     await page.waitForTimeout(600);
     results.push({ label: "runtimes-member-no-engine", ok: (await page.getByRole("region", { name: "引擎配置" }).count()) === 0 && (await page.getByRole("region", { name: "网络与卷" }).count()) === 0 && (await page.getByRole("button", { name: /^删除(卷|网络)/ }).count()) === 0 });
@@ -441,9 +441,9 @@ async function hold(page, locator) {
     await context.close();
   }
   for (const [path, name, waitText] of [
-    ["/services/shop", "services-compose-dark", "期望与实际"],
-    ["/services/shop/x/docker.compose", "services-compose-members-light", "shop-worker-1"],
-    ["/services/shop/logs", "services-compose-logs-dark", "shop-web-1"],
+    ["/hosts/local/services/shop", "services-compose-dark", "期望与实际"],
+    ["/hosts/local/services/shop/x/docker.compose", "services-compose-members-light", "shop-worker-1"],
+    ["/hosts/local/services/shop/logs", "services-compose-logs-dark", "shop-web-1"],
   ]) {
     const { context, page } = await open(prodBase, path, name.split("-").pop(), { admin: true });
     await page.getByText(waitText).first().waitFor();
@@ -453,7 +453,7 @@ async function hold(page, locator) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/services/shop/x/compose.files", "dark", { admin: true, composeRace: true });
+    const { context, page } = await open(prodBase, "/hosts/local/services/shop/x/compose.files", "dark", { admin: true, composeRace: true });
     const viewer = page.getByRole("region", { name: "文件内容" });
     await viewer.getByText("CONCURRENCY").first().waitFor();
     await page.waitForTimeout(400);
@@ -477,7 +477,7 @@ async function hold(page, locator) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/services/uptime-kuma/x/docker.backup", "dark", { admin: true });
+    const { context, page } = await open(prodBase, "/hosts/local/services/uptime-kuma/x/docker.backup", "dark", { admin: true });
     await page.getByRole("list", { name: "备份归档" }).waitFor();
     await page.waitForTimeout(400);
     await checkShell(page, "services-backup-dark");
@@ -489,7 +489,7 @@ async function hold(page, locator) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/services/new", "glass", { admin: true });
+    const { context, page } = await open(prodBase, "/hosts/local/services/new", "glass", { admin: true });
     await page.getByRole("radiogroup", { name: "内置模板" }).waitFor();
     await page.getByRole("radio", { name: /Redis 缓存/ }).click();
     await page.getByText("映射到容器 6379/tcp").waitFor();
@@ -500,7 +500,7 @@ async function hold(page, locator) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/services/uptime-kuma", "light", { admin: true, imageUpdate: true });
+    const { context, page } = await open(prodBase, "/hosts/local/services/uptime-kuma", "light", { admin: true, imageUpdate: true });
     await page.getByText("期望与实际").first().waitFor();
     await page.getByRole("button", { name: /检查更新/ }).click();
     await page.getByText("有更新").waitFor();
@@ -509,7 +509,7 @@ async function hold(page, locator) {
     await context.close();
   }
   for (const theme of ["dark", "glass"]) {
-    const { context, page } = await open(prodBase, "/services/uptime-kuma/x/docker.terminal", theme, { admin: true });
+    const { context, page } = await open(prodBase, "/hosts/local/services/uptime-kuma/x/docker.terminal", theme, { admin: true });
     const term = page.getByRole("figure", { name: "终端" });
     await term.waitFor();
     await hold(page, page.getByRole("button", { name: /^连接/ }));
@@ -537,7 +537,7 @@ async function hold(page, locator) {
 }
 for (const [theme, cmd, expect] of [["dark", "vim", "AirCreach 示例"], ["glass", "htop", "PID"], ["light", "top", "Tasks:"]]) {
   // 全屏程序：点“全屏”放大终端，输入命令后回放真实录下的 vim / htop / top 输出（备用屏、滚动区域、光标定位、256 色）
-  const { context, page } = await open(prodBase, "/services/uptime-kuma/x/docker.terminal", theme, { admin: true });
+  const { context, page } = await open(prodBase, "/hosts/local/services/uptime-kuma/x/docker.terminal", theme, { admin: true });
   const term = page.getByRole("figure", { name: "终端" });
   await term.waitFor();
   await hold(page, page.getByRole("button", { name: /^连接/ }));
@@ -572,7 +572,7 @@ for (const [theme, cmd, expect] of [["dark", "vim", "AirCreach 示例"], ["glass
     await page.screenshot({ path: outDir + "/contract-connect-" + theme + ".png" });
     await context.close();
   }
-  const { context, page } = await open(prodBase, "/services", "dark", { admin: true });
+  const { context, page } = await open(prodBase, "/hosts/local/services", "dark", { admin: true });
   const header = page.waitForRequest((r) => r.url().includes("/api/op/"));
   await page.getByText("服务概况").first().waitFor();
   const sent = (await header).headers()["x-aircreach-contract"];
@@ -591,7 +591,7 @@ for (const [theme, cmd, expect] of [["dark", "vim", "AirCreach 示例"], ["glass
   await context.close();
 }
 {
-  const { context, page } = await open(prodBase, "/identity", "glass");
+  const { context, page } = await open(prodBase, "/governance/identity/accounts", "glass");
   await page.waitForTimeout(500);
   await page.screenshot({ path: outDir + "/no-access-glass.png" });
   await context.close();

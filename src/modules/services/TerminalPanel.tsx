@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plug, TerminalSquare, Unplug } from "lucide-react";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { Badge } from "../../components/base/Badge";
@@ -30,7 +31,7 @@ type TermState = { kind: "idle" } | { kind: "connecting" } | { kind: "live"; con
  */
 export function TerminalPanel({ service: s, panel }: { service: Service; panel: ServicePanel }) {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, text: renderText } = i18n;
   const { services: source } = useSources();
   const read = panelRead(s, panel.id);
   const [shell, setShell] = useState<string>(SHELLS[0]);
@@ -99,7 +100,7 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
 
   const live = state.kind === "live";
   const busy = state.kind === "connecting" || live;
-  const blocked = read.ok ? undefined : read.reason || t("services.noCaps");
+  const blocked = read.ok ? undefined : showBackendText(read.reason, renderText, t("services.noCaps"));
   const badge =
     state.kind === "live" ? (
       <Badge tone="success" dot live>

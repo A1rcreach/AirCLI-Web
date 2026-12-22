@@ -1,5 +1,5 @@
 import type { ControlTransport, OpName } from "../../control";
-import type { DockerInventory, ExtDFResult, ExtEnginePreviewResult, ExtEngineShowResult, RuntimeListResult } from "../../contract/contract";
+import type { DockerInventory, ExtDFResult, ExtEnginePreviewResult, ExtEngineShowResult, RuntimeListResult, Text } from "../../contract/contract";
 import type { ExtArgs } from "../services/public";
 
 /**
@@ -11,9 +11,9 @@ export interface RuntimeStatus {
   state: "not_installed" | "stopped" | "unreachable" | "ready" | string;
   version: string;
   endpoint: string;
-  reason: string;
+  reason: Text;
   flavor: string;
-  unsupported: Readonly<Record<string, string>>;
+  unsupported: Readonly<Record<string, Text>>;
 }
 
 /** Docker 引擎配置（daemon.json 的白名单部分，契约 ExtEngineConfig）及其文件、白名单外的键 */
@@ -45,7 +45,7 @@ export function createControlRuntimesSource(transport: ControlTransport): Runtim
   return {
     async list(signal) {
       const r = await read<RuntimeListResult>("runtime.list", {}, signal);
-      return Object.fromEntries(Object.entries(r.runtimes ?? {}).map(([k, v]) => [k, { state: v.state, version: v.version ?? "", endpoint: v.endpoint ?? "", reason: v.reason ?? "", flavor: v.flavor ?? "", unsupported: v.unsupported ?? {} }]));
+      return Object.fromEntries(Object.entries(r.runtimes ?? {}).map(([k, v]) => [k, { state: v.state, version: v.version ?? "", endpoint: v.endpoint ?? "", reason: v.reason?.key ? v.reason : { key: "" }, flavor: v.flavor ?? "", unsupported: v.unsupported ?? {} }]));
     },
     start: async (kind) => void (await transport.call("runtime.start", { runtime: kind })),
     ext: async (op, args) => void (await transport.call(op, args)),

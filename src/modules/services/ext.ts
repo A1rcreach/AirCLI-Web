@@ -178,8 +178,8 @@ export function servicePanels(s: Service): ServicePanel[] {
 }
 
 /** 面板读的能力：capabilities.ext 里填充它的那个扩展读 */
-export function panelRead(s: Service, id: string): { ok: boolean; reason: string } {
+export function panelRead(s: Service, id: string): { ok: boolean; reason: import("../../contract/contract").Text } {
   const read = PANELS.find((x) => x.id === id)?.read;
   const sup = read ? s.capabilities?.ext[read] : undefined;
-  return sup ?? { ok: false, reason: "" };
+  return sup ?? { ok: false, reason: { key: "" } };
 }

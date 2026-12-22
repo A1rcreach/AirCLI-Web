@@ -3,6 +3,7 @@ import { SearchInput } from "../../components/composite/SearchInput";
 import { useState } from "react";
 import { Eye, RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
 import * as m from "motion/react-m";
+import { errorDetail } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -269,7 +270,7 @@ function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: numbe
 
 /** 对指定路径做一次观察：复用扫描引擎，不单独建模会话。 */
 function PathObserve() {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const source = useSources().monitor;
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
@@ -282,7 +283,7 @@ function PathObserve() {
       setResult(await source.observe(path));
     } catch (err) {
       setResult(null);
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorDetail(err, text));
     } finally {
       setBusy(false);
     }
@@ -329,7 +330,7 @@ function PathObserve() {
 
 /** 检查一个服务：声明的路径与端口、单元状态、稳定窗口（默认 10 秒）。只读，结果不落库。 */
 function ServiceCheck() {
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const source = useSources().monitor;
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -342,7 +343,7 @@ function ServiceCheck() {
       setResult(await source.check(name));
     } catch (err) {
       setResult(null);
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorDetail(err, text));
     } finally {
       setBusy(false);
     }

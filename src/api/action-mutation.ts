@@ -81,7 +81,7 @@ export function useActionMutation<TData = unknown, TVars = void>(
 ): ActionMutationResult<TData, TVars> {
   const qc = useQueryClient();
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const { mutationFn, success, errorToast = true, invalidate, invalidateOnError, onSuccess, onError, onSettled } = options;
 
   const mutation = useMutation<TData, unknown, TVars>({
@@ -100,7 +100,8 @@ export function useActionMutation<TData = unknown, TVars = void>(
         await invalidateTargets(qc, typeof invalidateOnError === "function" ? invalidateOnError(error, vars) : invalidateOnError);
       }
       if (errorToast) {
-        const detail = [error.message, error.code, error.requestId && t("error.requestId", { id: error.requestId })]
+        const rendered = error.cause instanceof ControlError && error.cause.text ? text(error.cause.text) : error.message;
+        const detail = [rendered, error.code, error.requestId && t("error.requestId", { id: error.requestId })]
           .filter(Boolean)
           .join(" · ");
         toast({ title: t("action.failed"), description: detail, tone: "danger" });

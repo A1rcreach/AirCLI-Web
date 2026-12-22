@@ -2,7 +2,7 @@
  * 控制服务传输层：网页调用控制服务的唯一通道（POST /api/op/<op>、会话入口 POST /api/login、/api/logout，以及 GET /api/contract）。
  * 每个请求都带契约头 X-AirCreach-Contract: <构建时编进来的契约指纹>（src/contract/contract.ts）；控制服务对不上就 409 AIR-CONTRACT，
  * 这类失败在 ControlError.contractMismatch 和响应元信息里标出来，由契约守卫（contract-guard.ts）整页提示。
- * 解析统一响应信封 {result, authz_revision} / {error: {code, message, request_id}}（调用方只按 code 判断，不看消息文字），并把每次响应携带的 authz_revision 广播给订阅者（权限模块据此判断快照是否过期）。
+ * 解析统一响应信封 {result, authz_revision} / {error: {code, text, request_id}}（调用方只按 code 判断；text 是契约 messages 里的 err.detail.* 键与参数，由读者按界面语言渲染），并把每次响应携带的 authz_revision 广播给订阅者（权限模块据此判断快照是否过期）。
  * 确认档位令牌按 "<tier>:<op>" 写进确认头；档位由创建时注入的 confirmTier 解析（应用里接权限快照），调用方不传。
  */
 import { fingerprint as contractFingerprint, type ConfirmTier } from "../contract/contract";
@@ -23,6 +23,8 @@ export class ControlError extends Error {
     readonly code: string | null,
     readonly requestId: string | null,
     readonly authzRevision: number | null,
+    /** 后端错误详情：契约 messages 的键与参数；网络失败等没有信封时为 null */
+    readonly text: { key: string; args?: Record<string, string> } | null = null,
   ) {
     super(message);
     this.name = "ControlError";
@@ -88,8 +90,8 @@ const NODE_HEADER = "X-AirCreach-Node";
 interface Envelope {
   result?: unknown;
   authz_revision?: number;
-  /** code 是稳定的 AIR-* 码（契约的 ErrorCode），request_id 对应审计的请求 ID（没有时为空串） */
-  error?: { code?: string; message?: string; request_id?: string };
+  /** code 是稳定的 AIR-* 码（契约的 ErrorCode），text 是 err.detail.* 文案键，request_id 对应审计的请求 ID（没有时为空串） */
+  error?: { code?: string; text?: { key?: string; args?: Record<string, string> }; request_id?: string };
 }
 
 export function createControlTransport({ fetchImpl = (...a: Parameters<typeof fetch>) => fetch(...a), base = "", confirmTier = () => "none", fingerprint = contractFingerprint }: { fetchImpl?: typeof fetch; base?: string; confirmTier?: (op: string) => ConfirmTier; fingerprint?: string } = {}): ControlTransport {
@@ -116,7 +118,8 @@ export function createControlTransport({ fetchImpl = (...a: Parameters<typeof fe
     }
     const rev = typeof body.authz_revision === "number" ? body.authz_revision : null;
     if (!res.ok || body.error) {
-      const err = new ControlError(res.status, body.error?.message || res.statusText, body.error?.code || null, body.error?.request_id || null, rev);
+      const detail = body.error?.text?.key ? { key: body.error.text.key, args: body.error.text.args } : null;
+      const err = new ControlError(res.status, detail?.key || res.statusText, body.error?.code || null, body.error?.request_id || null, rev, detail);
       emit({ authzRevision: rev, online: !err.offline, status: res.status, contractMismatch: err.contractMismatch });
       throw err;
     }

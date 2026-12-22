@@ -1,6 +1,7 @@
 import { queryMatchers, useActionMutation } from "../../api";
 import { Cable, Download, Eraser, Hammer, MoreHorizontal, Pause, Play, Power, PowerOff, RefreshCcw, RotateCw, Skull, Square, Trash2, Unplug, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { describeCause, useAvailability } from "../../access";
@@ -275,8 +276,8 @@ function LifecyclePrimaryButton({
   variant?: "primary" | "secondary";
   onRun: () => void;
 }) {
-  const { t } = useI18n();
-  const sup = actionSupport(s, action, noCaps);
+  const { t, text } = useI18n();
+  const sup = actionSupport(s, action);
   return (
     <ActionButton
       op={`service.${action}` as const}
@@ -284,7 +285,7 @@ function LifecyclePrimaryButton({
       size="sm"
       icon={ICONS[action]}
       variant={variant ?? (action === "start" && sup.ok ? "primary" : "secondary")}
-      blocked={sup.ok ? undefined : sup.reason || noCaps}
+      blocked={sup.ok ? undefined : showBackendText(sup.reason, text, noCaps)}
       question={t(("services.confirm." + action) as MessageKey, { name: s.name })}
       onRun={onRun}
     >
@@ -294,11 +295,11 @@ function LifecyclePrimaryButton({
 }
 
 function ExtPrimaryButton({ action, service: s, onRun }: { action: ExtAction; service: Service; onRun: () => void }) {
-  const { t, tOr } = useI18n();
+  const { t, tOr, text } = useI18n();
   const label = tOr("services.ext." + action.key, action.name);
   const question = tOr("services.ext.confirm." + action.key, label + " " + s.name + "？", { name: s.name });
   const sup = s.capabilities?.ext[action.name];
-  const blocked = sup?.ok ? undefined : sup?.reason || t("services.noCaps");
+  const blocked = sup?.ok ? undefined : showBackendText(sup?.reason, text, t("services.noCaps"));
   return (
     <ActionButton op={action.op} resource={s.name} size="sm" variant="primary" icon={EXT_ICONS[action.key]} blocked={blocked} question={question} onRun={onRun}>
       {label}
@@ -320,11 +321,11 @@ function LifecycleMenuItem({
   onExec: () => void;
 }) {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, text } = i18n;
   const op = `service.${action}` as const;
   const a = useAvailability(op, s.name);
-  const sup = actionSupport(s, action, noCaps);
-  const blocked = sup.ok ? undefined : sup.reason || noCaps;
+  const sup = actionSupport(s, action);
+  const blocked = sup.ok ? undefined : showBackendText(sup.reason, text, noCaps);
   const reason = blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
   const tier = a.state === "available" ? a.confirm : "none";
   const label = t(("services.action." + action) as MessageKey);
@@ -363,12 +364,12 @@ function ExtMenuItem({
   onExec: () => void;
 }) {
   const i18n = useI18n();
-  const { t, tOr } = i18n;
+  const { t, tOr, text } = i18n;
   const a = useAvailability(action.op, s.name);
   const label = tOr("services.ext." + action.key, action.name);
   const question = tOr("services.ext.confirm." + action.key, label + " " + s.name + "？", { name: s.name });
   const sup = s.capabilities?.ext[action.name];
-  const blocked = sup?.ok ? undefined : sup?.reason || t("services.noCaps");
+  const blocked = sup?.ok ? undefined : showBackendText(sup?.reason, text, t("services.noCaps"));
   const reason = blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
   const tier = a.state === "available" ? a.confirm : "none";
   const isDanger = Boolean(danger || action.danger === "high");

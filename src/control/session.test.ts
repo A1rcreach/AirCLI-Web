@@ -68,7 +68,7 @@ describe("会话通道", () => {
     channel(probe).open("service.ext.docker.exec", {}, { onFrame: () => undefined, onEnd: (e) => ends.push(e as never) });
     const ws = SocketDouble.last as SocketDouble;
     ws.open();
-    ws.serverSend({ id: "1", ok: false, more: false, error: { code: "AIR-UNSUPPORTED", message: "not running" }, request_id: "r-1" });
+    ws.serverSend({ id: "1", ok: false, more: false, error: { code: "AIR-UNSUPPORTED", text: { key: "err.detail.unsupported" } }, request_id: "r-1" });
     ws.serverClose(1000);
     expect(ends[0]?.error?.code).toBe("AIR-UNSUPPORTED");
     channel(probe).open("service.ext.docker.exec", {}, { onFrame: () => undefined, onEnd: (e) => ends.push(e as never) });
