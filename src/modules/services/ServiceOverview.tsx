@@ -73,6 +73,22 @@ export function ServiceOverview() {
               [t("services.spec.origin"), origin(s.origin)],
               [t("services.fact.runAs"), s.runAs, { mono: true }],
               [t("services.spec.ports"), s.ports.length ? s.ports.join(", ") : null, { mono: true }],
+              [
+                t("services.fact.listeningPorts"),
+                s.listeningPorts.length ? (
+                  <span key="lp" className="inline-flex flex-wrap items-center gap-1.5" data-testid="overview-listening-ports">
+                    {s.listeningPorts.map((p) => (
+                      <Badge key={p} tone="success" dot mono>
+                        {p}
+                      </Badge>
+                    ))}
+                  </span>
+                ) : s.ports.length ? (
+                  <Badge key="lp-none" tone="warning" dot>
+                    {t("services.fact.portNotListening")}
+                  </Badge>
+                ) : null,
+              ],
               [t("services.spec.dependsOn"), s.dependsOn.length ? <Chips key="d" items={s.dependsOn} /> : null],
               [t("services.spec.target"), s.target, { mono: true }],
               [t("services.spec.revision"), "#" + s.revision, { mono: true }],

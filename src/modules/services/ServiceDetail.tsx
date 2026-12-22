@@ -113,10 +113,27 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
   const serviceSuffix = "/services/" + encodeURIComponent(s.name);
   const isServiceOverview = pathname.endsWith(serviceSuffix) || pathname.endsWith(serviceSuffix + "/");
   const condensed = short || (narrow && !isServiceOverview);
+  const livePorts = s.listeningPorts;
+  const headerPorts = livePorts.length ? (
+    <span className="inline-flex flex-wrap items-center gap-1" data-testid="service-listening-ports">
+      {livePorts.map((p) => (
+        <Badge key={p} tone="success" dot mono>
+          {p}
+        </Badge>
+      ))}
+    </span>
+  ) : dk?.ports.length ? (
+    dk.ports.map(dockerPort).join(", ")
+  ) : s.ports.length ? (
+    <span className="text-fg-tertiary">{s.ports.join(", ")}</span>
+  ) : (
+    "—"
+  );
   const facts: [string, ReactNode][] = cp
     ? [
         [t("services.fact.project"), cp.project],
         [t("services.fact.members"), cp.members.filter((m) => m.status === "running").length + " / " + cp.members.length],
+        ...(livePorts.length ? [[t("services.fact.listeningPorts"), headerPorts] as [string, ReactNode]] : []),
         [t("services.fact.workingDir"), cp.workingDir || "—"],
         [t("services.fact.configFiles"), cp.configFiles.length ? cp.configFiles.map((f) => f.split("/").pop()).join(", ") : "—"],
       ]
@@ -124,14 +141,14 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
     ? [
         [t("services.fact.image"), <ImageFact key="image" service={s} image={dk.image} />],
         [t("services.fact.restarts"), dk.restartCount],
-        [t("services.fact.ports"), dk.ports.length ? dk.ports.map(dockerPort).join(", ") : "—"],
+        [livePorts.length ? t("services.fact.listeningPorts") : t("services.fact.ports"), headerPorts],
         [t("services.fact.restartPolicy"), dk.restart || "—"],
         [t("services.fact.started"), started ? format.dateTime(started) : "—"],
       ]
     : [
     [t("services.fact.pid"), s.systemd?.mainPid ? s.systemd.mainPid : "—"],
     [t("services.fact.restarts"), s.systemd ? s.systemd.restarts : "—"],
-    [t("services.fact.ports"), s.ports.length ? s.ports.join(", ") : "—"],
+    [livePorts.length ? t("services.fact.listeningPorts") : t("services.fact.ports"), headerPorts],
     [t("services.fact.runAs"), s.runAs || s.systemd?.user || "—"],
     [t("services.fact.boot"), boot === null ? s.systemd?.unitFileState || "—" : boot ? t("services.boot.on") : t("services.boot.off")],
       ];

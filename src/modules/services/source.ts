@@ -134,6 +134,8 @@ export interface Service {
   capabilities: Capabilities | null;
   desired: Desired | null;
   ports: readonly number[];
+  /** 实际归属到该服务的宿主机 TCP 监听端口（来自主机代理 spi.PortReporter） */
+  listeningPorts: readonly number[];
   dependsOn: readonly string[];
   target: string;
   note: string;
@@ -375,7 +377,7 @@ interface WireRef { kind: string; systemd?: { unit: string }; docker?: { name: s
 interface WireDocker { id: string; name: string; status: string; health?: string; exit_code: number; oom_killed: boolean; restart_count: number; restart: string; image: string; image_id: string; started_at: string; ports: { container_port: number; proto: string; host_ip: string; host_port: number }[] | null; mounts: { type: string; source: string; destination: string; rw: boolean }[] | null; networks: string[] | null; labels: Record<string, string> | null }
 interface WireSystemd { load_state: string; load_error?: string; active_state: string; sub_state: string; unit_file_state: string; fragment_path?: string; drop_ins?: string[] | null; exec_start?: string[] | null; user?: string; group?: string; working_dir?: string; main_pid?: number; n_restarts?: number; exec_main_status?: number; can_reload: boolean }
 interface WireDesired { state: string; enabled?: boolean; policy: string }
-interface WireInfo { name: string; home?: string; group?: string; origin: string; auto?: boolean; pinned?: boolean; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: Text; native?: { systemd?: WireSystemd; docker?: WireDocker; compose?: WireCompose }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
+interface WireInfo { name: string; home?: string; group?: string; origin: string; auto?: boolean; pinned?: boolean; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: Text; native?: { systemd?: WireSystemd; docker?: WireDocker; compose?: WireCompose }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; listening_ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
 interface WireProcess { process: { pid: number; start: number }; cgroup: string; user: string; group: string; uid: number; gid: number; exe: string; argv: string[] | null; cwd: string; age_sec: number; tree: number[] | null; ports: number[] | null; stdout: string; stderr: string; env_names: string[] | null }
 interface WireSpec { name: string; home?: string; group?: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; project?: string; restart: string } }; listen_ports: number[] | null; desired: WireDesired; depends_on: string[] | null }
 interface WireMonitor { enabled?: boolean; paths: string[] | null; external_deps: string[] | null; collect: { enabled: boolean; interval_seconds?: number; metrics: string[] | null; retention_days?: number }; alerts: MonitorAlertRule[] | null }
@@ -419,7 +421,7 @@ const toService = (w: WireInfo): Service => ({
   compose: w.native?.compose ? toCompose(w.native.compose) : null,
   capabilities: w.capabilities ? { ops: pick(w.capabilities.ops, ACTIONS), read: pick(w.capabilities.read, ["logs", "logs.follow", "stats"] as const), ext: Object.fromEntries(Object.entries(w.capabilities.ext ?? {}).map(([k, v]) => [k, support(v)])), panels: w.capabilities.panels ?? [] } : null,
   desired: w.desired ? toDesired(w.desired) : null,
-  ports: w.ports ?? [], dependsOn: w.depends_on ?? [], target: w.target ?? "", note: w.note ?? "",
+  ports: w.ports ?? [], listeningPorts: w.listening_ports ?? [], dependsOn: w.depends_on ?? [], target: w.target ?? "", note: w.note ?? "",
 });
 const toSample = (s: WireSample): Sample => ({ cpuNs: s.cpu_ns, cpuRate: s.cpu_rate, memBytes: s.mem_bytes, memLimit: s.mem_limit, pids: s.pids, ioRead: s.io_read, ioWrite: s.io_write, netRx: s.net_rx, netTx: s.net_tx, at: s.at });
 const noText: Text = { key: "" };

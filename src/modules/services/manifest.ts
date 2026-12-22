@@ -10,4 +10,8 @@ export const servicesModule: ModuleManifest = {
   icon: Boxes,
   group: "operate",
   requires: "service.list",
+  resolveGate: (segments) =>
+    segments[0] && segments[0] !== "new" && segments[0] !== "adopt"
+      ? { requires: "service.show", resource: segments[0] }
+      : null,
 };

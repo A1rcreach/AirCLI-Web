@@ -174,7 +174,7 @@ export function service(p: Partial<Service> = {}): Service {
   const s: Service = {
     name, home: "services", group: "", auto: false, pinned: false, origin: "managed", runtime: "systemd", ref: unitRef("airctl-" + name + ".service"), installed: true, revision: 3, changedAt: 1_766_000_000, runAs: name, privileged: false,
     phase, reason: empty, systemd: systemdNative(), docker: null, compose: null, capabilities: capabilitiesFor(phase), desired: { state: "running", enabled: true, policy: "auto" },
-    ports: [8080], dependsOn: [], target: "", note: "", ...p,
+    ports: [8080], listeningPorts: [], dependsOn: [], target: "", note: "", ...p,
   };
   return { ...s, capabilities: s.capabilities && foldOrigin(s, s.capabilities) };
 }
