@@ -22,6 +22,8 @@ export interface Verdict {
 /** 一次授权快照：同一 authz_revision 下的全部事实 */
 export interface Snapshot {
   revision: number;
+  /** 最早的临时授权生效/过期时间（unix 秒，0 或 undefined 表示无定时切换） */
+  expiresAt?: number;
   account: string;
   roles: readonly string[];
   webReadOnly: boolean;
@@ -33,6 +35,8 @@ export interface Need {
   op: OpName;
   /** 资源名（如 nginx.service）；有资源时走 access.check */
   resource?: string;
+  /** 宿主机域请求要跑的节点；与随后真实请求的 X-AirCreach-Node 相同 */
+  node?: string;
 }
 
 /** 要说明的判定：缺省是当前账号；管理员可以问别的账号（审计详情用） */
@@ -52,7 +56,7 @@ export interface Explanation {
 
 /** 事实来源：唯一实现调用控制服务；测试用替身 */
 export interface FactSource {
-  snapshot(): Promise<Snapshot>;
+  snapshot(node?: string): Promise<Snapshot>;
   check(needs: readonly Need[]): Promise<{ revision: number; verdicts: readonly Verdict[] }>;
   explain(need: ExplainNeed): Promise<Explanation>;
   /** 后端返回的 authz_revision 或连接状态变化时回调 */

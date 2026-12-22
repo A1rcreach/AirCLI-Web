@@ -7,10 +7,12 @@ const toVerdict = (w: ContractVerdict): Verdict => ({ allow: w.allow, reasonCode
 /** FactSource 的唯一实现：access.capabilities / access.check / access.explain。 */
 export function createControlFactSource(transport: ControlTransport): FactSource {
   return {
-    async snapshot(): Promise<Snapshot> {
-      const { result } = await transport.call<CapabilitiesResult>("access.capabilities");
+    async snapshot(node?: string): Promise<Snapshot> {
+      const { result } = await transport.call<CapabilitiesResult>("access.capabilities", node ? { node } : {});
+      const expiresAt = result.authz_expires_at;
       return {
         revision: result.authz_revision,
+        ...(expiresAt && expiresAt > 0 ? { expiresAt } : {}),
         account: result.caller.account,
         roles: result.caller.roles,
         webReadOnly: result.web_read_only,
@@ -18,11 +20,18 @@ export function createControlFactSource(transport: ControlTransport): FactSource
       };
     },
     async check(needs: readonly Need[]) {
-      const { result } = await transport.call<AccessCheckResult>("access.check", { items: needs.map((n) => ({ op: n.op, resource: n.resource ?? "" })) });
+      const { result } = await transport.call<AccessCheckResult>("access.check", {
+        items: needs.map((n) => ({ op: n.op, resource: n.resource ?? "", ...(n.node ? { node: n.node } : {}) })),
+      });
       return { revision: result.authz_revision, verdicts: result.results.map(toVerdict) };
     },
     async explain(need: ExplainNeed): Promise<Explanation> {
-      const { result } = await transport.call<AccessExplainResult>("access.explain", { account: need.account ?? "", op: need.op, resource: need.resource ?? "" });
+      const { result } = await transport.call<AccessExplainResult>("access.explain", {
+        account: need.account ?? "",
+        op: need.op,
+        resource: need.resource ?? "",
+        ...(need.node ? { node: need.node } : {}),
+      });
       const d = result.decision;
       return { allow: d.allow, rule: d.rule, reasonCode: d.reason_code, roles: d.roles ?? [], trace: result.trace ?? [] };
     },

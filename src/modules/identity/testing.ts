@@ -1,3 +1,4 @@
+import type { Cond } from "../../contract/contract";
 import type { Account, IdentitySource, RemoteCert, Role, RoleRule, RoleVersion } from "./source";
 
 export function account(p: Partial<Account>): Account {
@@ -5,7 +6,14 @@ export function account(p: Partial<Account>): Account {
 }
 
 export function rule(ops: string[], names: string[] = [], homes: string[] = [], runtimes: string[] = []): RoleRule {
-  return { ops, selector: { names, homes, runtimes, plainOnly: false } };
+  const when: Cond[] = [];
+  if (names.length === 1) when.push({ eq: { left: { ref: "resource.name" }, right: { str: names[0] } } });
+  else if (names.length > 1) when.push({ in: { left: { ref: "resource.name" }, right: names } });
+  if (homes.length === 1) when.push({ eq: { left: { ref: "resource.home" }, right: { str: homes[0] } } });
+  else if (homes.length > 1) when.push({ in: { left: { ref: "resource.home" }, right: homes } });
+  if (runtimes.length === 1) when.push({ eq: { left: { ref: "resource.runtime" }, right: { str: runtimes[0] } } });
+  else if (runtimes.length > 1) when.push({ in: { left: { ref: "resource.runtime" }, right: runtimes } });
+  return { effect: "allow", ops, when, fields: [] };
 }
 
 export function roleVersion(p: Partial<RoleVersion>): RoleVersion {

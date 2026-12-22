@@ -7,10 +7,21 @@ export function verdict(allow: boolean, effect: Verdict["effect"] = "read", conf
 
 export function createTestFactSource(init: Partial<Omit<Snapshot, "ops">> & { ops?: Record<string, Verdict> } = {}) {
   const listeners = new Set<(meta: { revision: number | null; online: boolean }) => void>();
-  let snap: Snapshot = { revision: init.revision ?? 1, account: init.account ?? "zhu", roles: init.roles ?? ["member"], webReadOnly: init.webReadOnly ?? false, ops: new Map(Object.entries(init.ops ?? {})) };
-  const source: FactSource & { emit(meta: { revision: number | null; online: boolean }): void; replace(next: Partial<Snapshot>): void; checks: Need[][] } = {
+  let snap: Snapshot = {
+    revision: init.revision ?? 1,
+    ...(init.expiresAt ? { expiresAt: init.expiresAt } : {}),
+    account: init.account ?? "zhu",
+    roles: init.roles ?? ["member"],
+    webReadOnly: init.webReadOnly ?? false,
+    ops: new Map(Object.entries(init.ops ?? {})),
+  };
+  const source: FactSource & { emit(meta: { revision: number | null; online: boolean }): void; replace(next: Partial<Snapshot>): void; checks: Need[][]; snapshots: (string | undefined)[] } = {
     checks: [],
-    snapshot: async () => snap,
+    snapshots: [],
+    snapshot: async (node?: string) => {
+      source.snapshots.push(node);
+      return snap;
+    },
     check: async (needs) => {
       source.checks.push([...needs]);
       return { revision: snap.revision, verdicts: needs.map((n) => snap.ops.get(n.op + "@" + (n.resource ?? "")) ?? snap.ops.get(n.op) ?? verdict(false, "read", "none", "unknown-op")) };

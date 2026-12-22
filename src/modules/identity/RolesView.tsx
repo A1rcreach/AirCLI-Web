@@ -16,7 +16,7 @@ import { TemplateNotice } from "./TemplateNotice";
 import { IdentityScaffold } from "./IdentityScaffold";
 import type { Role } from "./source";
 
-/** /identity/roles：角色表（access.show）。admin 锁死（拥有一切、没有版本），member 有预置模板，其余是自定义角色。 */
+/** /identity/roles：角色表（access.show）。admin 锁死（锁定模板、没有版本），member 有预置模板，其余是自定义角色。 */
 export function RolesView({ detail }: { detail: ReactNode }) {
   const { t } = useI18n();
   const now = useNow();

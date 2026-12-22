@@ -1,5 +1,5 @@
 import { isUnsupportedError, type ControlTransport, type OpName } from "../../control";
-import { ChannelRemote, type ChannelCert, type ChannelCertsResult } from "../../contract/contract";
+import { ChannelRemote, type AccessGrantListResult, type ChannelCert, type ChannelCertsResult, type Cond } from "../../contract/contract";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
 export interface Account {
@@ -23,17 +23,11 @@ export interface NewAccount {
   note?: string;
 }
 
-/** 角色的服务范围：服务名、服务根（服务目录所在的根）与运行时；全空表示所有服务 */
-export interface ServiceSelector {
-  names: readonly string[];
-  homes: readonly string[];
-  runtimes: readonly string[];
-  plainOnly: boolean;
-}
-
 export interface RoleRule {
+  effect: string;
   ops: readonly string[];
-  selector: ServiceSelector;
+  when: readonly Cond[];
+  fields: readonly string[];
 }
 
 /** 角色（access.show）：admin 锁死、没有版本（version = 0）；member 有预置模板；其余自定义 */
@@ -63,7 +57,7 @@ export interface RoleVersion {
 
 export interface RoleDetail {
   role: Role;
-  /** null：admin（锁死，拥有一切，没有版本） */
+  /** null：admin（锁死，走锁定模板，没有版本） */
   current: RoleVersion | null;
 }
 
@@ -84,7 +78,7 @@ export interface RemoteCert {
   certificate: string;
 }
 
-/** 身份模块的数据源：账号、角色版本、远程命令行证书。全部 admin-only。登录会话在 src/session。 */
+/** 身份模块的数据源：账号、角色版本、远程命令行证书。登录会话在 src/session。 */
 export interface IdentitySource {
   accounts(signal?: AbortSignal): Promise<readonly Account[]>;
   createAccount(a: NewAccount): Promise<void>;
@@ -106,19 +100,21 @@ export interface IdentitySource {
 }
 
 interface WireAccount { name: string; roles: string[] | null; host?: string; host_uid?: number; disabled: boolean; password: boolean; totp: boolean; locked_until?: number; note?: string; created_at: number }
-interface WireSelector { kind?: string; attrs?: Record<string, string[] | null> | null }
-interface WireRule { effect?: string; ops: string[] | null; selector: WireSelector }
+interface WireRule { effect?: string; ops: string[] | null; when?: Cond[] | null; fields?: string[] | null }
 interface WireRole { name: string; builtin: boolean; note: string; version: number; created_by: string; created_at: number }
 interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; template_digest: string; created_by: string; created_at: number }
 
 const REMOTE_PREFIX = ChannelRemote + "/";
 
 const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
-const attr = (s: WireSelector, key: string) => s.attrs?.[key] ?? [];
-const toRule = (r: WireRule): RoleRule => ({ ops: r.ops ?? [], selector: { names: attr(r.selector, "name"), homes: attr(r.selector, "home"), runtimes: attr(r.selector, "runtime"), plainOnly: attr(r.selector, "plain").includes("true") } });
+const toRule = (r: WireRule): RoleRule => ({
+  effect: r.effect ?? "allow",
+  ops: r.ops ?? [],
+  when: r.when ?? [],
+  fields: r.fields ?? [],
+});
 const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note: r.note, version: r.version, createdBy: r.created_by, createdAt: r.created_at });
 const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });
-/** cert.remote_cli.list 的记录是内部通道 CA 签发的 ChannelCert，channel 为 remote/<名字> */
 const toRemote = (c: ChannelCert): RemoteCert => ({ name: c.channel.startsWith(REMOTE_PREFIX) ? c.channel.slice(REMOTE_PREFIX.length) : c.channel, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
 export function createControlIdentitySource(transport: ControlTransport): IdentitySource {
@@ -126,11 +122,20 @@ export function createControlIdentitySource(transport: ControlTransport): Identi
   const write = async (op: OpName, params: object) => void (await transport.call(op, params));
   return {
     accounts: async (signal) => ((await read<WireAccount[] | null>("identity.account.list", {}, signal)) ?? []).map(toAccount),
-    createAccount: (a) => write("identity.account.create", { name: a.name, roles: a.roles, ...(a.host ? { host: a.host } : {}), ...(a.note ? { note: a.note } : {}) }),
+    createAccount: async (a) => {
+      await write("identity.account.create", { name: a.name, ...(a.host ? { host: a.host } : {}), ...(a.note ? { note: a.note } : {}) });
+      for (const role of a.roles) {
+        await write("access.grant.create", { account: a.name, source: "role", role });
+      }
+    },
     deleteAccount: (name) => write("identity.account.delete", { name }),
     setDisabled: (name, disabled) => write(disabled ? "identity.account.disable" : "identity.account.enable", { name }),
-    addRole: (name, role) => write("identity.account.role.add", { name, role }),
-    removeRole: (name, role) => write("identity.account.role.remove", { name, role }),
+    addRole: (name, role) => write("access.grant.create", { account: name, source: "role", role }),
+    removeRole: async (name, role) => {
+      const list = await read<AccessGrantListResult>("access.grant.list", { account: name });
+      const grant = (list.grants ?? []).find((g) => g.source === "role" && g.role === role);
+      if (grant) await write("access.grant.revoke", { id: grant.id });
+    },
 
     roles: async (signal) => ((await read<{ roles: WireRole[] | null }>("access.show", {}, signal)).roles ?? []).map(toRole),
     role: async (name, signal) => {

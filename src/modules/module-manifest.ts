@@ -26,6 +26,8 @@ export interface ModuleManifest {
   group: NavGroup;
   /** 进入页面需要的读 op；null 表示人人可进（个人页）。无权时导航项仍显示并标注原因，直达显示无权页 */
   requires: OpName | null;
+  /** 解析模块内子路径（如详情页）所需的细粒度资源门禁；返回 null 时回退到 requires */
+  resolveGate?: (segments: readonly string[]) => { requires: OpName | null; resource?: string } | null;
   /** 规划占位页的信息结构；页面实现后删掉（只有 PlannedPage 读它） */
   sections?: readonly PlannedSection[];
   /** 规划占位页在等的后端批次（如 "S1"），写进占位说明；页面实现后与 sections 一起删掉 */

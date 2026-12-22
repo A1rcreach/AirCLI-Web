@@ -87,7 +87,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                       <AppLink to="/governance/identity/roles/$role" params={{ role: r }} className="min-w-0 truncate font-mono text-sm text-fg hover:underline">
                         {r}
                       </AppLink>
-                      <ActionButton op="identity.account.role.remove" subject={name} variant="ghost" question={t("identity.role.removeQuestion", { role: r, name })} onRun={() => void act(() => source.removeRole(name, r), t("identity.role.removed", { role: r, name }))}>
+                      <ActionButton op="access.grant.revoke" variant="ghost" question={t("identity.role.removeQuestion", { role: r, name })} onRun={() => void act(() => source.removeRole(name, r), t("identity.role.removed", { role: r, name }))}>
                         {t("identity.role.remove")}
                       </ActionButton>
                     </li>
@@ -99,7 +99,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                     <div className="min-w-0 flex-1">
                       <Select label={t("identity.role.add")} value={pick} onValueChange={setAdding} options={addable.map((r) => ({ value: r, label: r }))} />
                     </div>
-                    <ActionButton op="identity.account.role.add" subject={name} question={t("identity.role.addQuestion", { role: pick, name })} onRun={() => void act(() => source.addRole(name, pick), t("identity.role.added", { role: pick, name }), () => setAdding(""))}>
+                    <ActionButton op="access.grant.create" question={t("identity.role.addQuestion", { role: pick, name })} onRun={() => void act(() => source.addRole(name, pick), t("identity.role.added", { role: pick, name }), () => setAdding(""))}>
                       {t("identity.role.addButton")}
                     </ActionButton>
                   </div>

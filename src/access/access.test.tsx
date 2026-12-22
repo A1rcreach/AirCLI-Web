@@ -69,6 +69,56 @@ describe("AccessStore", () => {
     expect(store.availability({ op: "service.list" }).state).toBe("available");
     expect(store.availability({ op: "service.restart" }).state).toBe("unavailable");
   });
+  it("切换节点时刷新带入 node、跨节点未就绪返回 pending、且从契约识别节点本地操作", async () => {
+    const source = createTestFactSource({ ops: { "service.list": verdict(true, "read"), "access.show": verdict(true, "read") } });
+    const store = new AccessStore(source);
+    await store.refresh();
+    expect(source.snapshots).toEqual([undefined]);
+    expect(store.availability({ op: "service.list" }).state).toBe("available");
+
+    let resolveRemote!: () => void;
+    const origSnapshot = source.snapshot;
+    source.snapshot = async (node?: string) => {
+      await new Promise<void>((r) => {
+        resolveRemote = r;
+      });
+      return origSnapshot(node);
+    };
+
+    store.setNode("spoke-1");
+    // While spoke-1 snapshot is still in flight, node-local ops must be pending (not leaking hub verdict),
+    // whereas global ops continue to use the snapshot.
+    expect(store.availability({ op: "service.list" }).state).toBe("pending");
+    expect(store.availability({ op: "access.show" }).state).toBe("available");
+
+    source.replace({ revision: 2, ops: new Map([["service.list", verdict(false, "read", "none", "no-rule")], ["access.show", verdict(true, "read")]]) });
+    resolveRemote();
+    await vi.waitFor(() => expect(store.availability({ op: "service.list" })).toEqual({ state: "unavailable", cause: { kind: "policy", code: "no-rule" } }));
+    expect(source.snapshots).toEqual([undefined, "spoke-1"]);
+    expect(source.checks).toHaveLength(0);
+    // Refresh preserves current node
+    source.snapshot = origSnapshot;
+    await store.refresh();
+    expect(source.snapshots).toEqual([undefined, "spoke-1", "spoke-1"]);
+    expect(source.checks).toHaveLength(0);
+  });
+  it("临时授权到期时间触发自动刷新", async () => {
+    vi.useFakeTimers();
+    try {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const source = createTestFactSource({ ops: { "service.list": verdict(true, "read") }, expiresAt: nowSec + 5 });
+      const store = new AccessStore(source);
+      await store.refresh();
+      expect(source.snapshots).toHaveLength(1);
+      source.replace({ revision: 2, ops: new Map([["service.list", verdict(false, "read", "none", "no-rule")]]), expiresAt: undefined });
+      await vi.advanceTimersByTimeAsync(5500);
+      expect(source.snapshots).toHaveLength(2);
+      expect(store.availability({ op: "service.list" }).state).toBe("unavailable");
+      store.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("控制服务的传输与事实来源", () => {

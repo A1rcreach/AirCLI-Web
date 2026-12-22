@@ -37,6 +37,20 @@ import { useRegisteredCommands } from "../primitive/command-bus";
 import type { NodeInfo } from "../contract/contract";
 import { ShellCommands } from "./ShellCommands";
 
+function resolveModuleGate(pathname: string, scope: ReturnType<typeof parseAppScope>, module: { path: string; requires: OpName | null; resolveGate?: (segments: readonly string[]) => { requires: OpName | null; resource?: string } | null }): { requires: OpName | null; resource?: string } {
+  if (!module.resolveGate) return { requires: module.requires };
+  let segments: string[];
+  if (scope.kind === "host") {
+    segments = scope.subpath.split("/").filter(Boolean).slice(1).map(safeDecode);
+  } else {
+    const baseParts = module.path.split("/").filter(Boolean).slice(0, 2);
+    const pathParts = pathname.split("/").filter(Boolean);
+    const start = baseParts.every((seg, i) => pathParts[i] === seg) ? baseParts.length : 0;
+    segments = pathParts.slice(start).map(safeDecode);
+  }
+  return module.resolveGate(segments) ?? { requires: module.requires };
+}
+
 function safeDecode(segment: string): string {
   try {
     return decodeURIComponent(segment);
@@ -167,6 +181,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const scope = useMemo(() => parseAppScope(pathname), [pathname]);
   const access = useAccessStore();
   const accessState = useAccessState();
+  const nodeScope = useNodeScope();
   const client = useAppClient();
   const module = findModuleByPath(pathname);
   useSignedOutRedirect();
@@ -186,6 +201,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
   });
 
   useSyncNodeScopeFromRoute(scope, directoryNodes, hubStatus?.node_id);
+
+  useEffect(() => {
+    access.setNode(scope.kind === "host" ? (nodeScope.nodeId ?? "") : "");
+  }, [access, scope.kind, nodeScope.nodeId]);
 
   const currentEntry = useMemo(
     () => describeCurrentEntry(pathname, module, module ? t(module.titleKey) : undefined),
@@ -312,9 +331,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
       viewKey={scope.kind === "host" ? `host:${scope.hostId}:${scope.section}` : module?.id}
     >
       {module ? (
-        <ModuleGate requires={module.requires} title={t(module.titleKey)}>
-          {children}
-        </ModuleGate>
+        (() => {
+          const gate = resolveModuleGate(pathname, scope, module);
+          return (
+            <ModuleGate requires={gate.requires} resource={gate.resource} title={t(module.titleKey)}>
+              {children}
+            </ModuleGate>
+          );
+        })()
       ) : (
         children
       )}

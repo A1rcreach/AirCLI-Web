@@ -14,7 +14,8 @@ import { createTestSessionSource, signInSession } from "../../session/testing";
 const ADMIN_OPS = Object.fromEntries(
   [
     ["identity.account.list", verdict(true)],
-    ["identity.account.role.add", verdict(true, "write")],
+    ["access.grant.create", verdict(true, "write")],
+    ["access.grant.revoke", verdict(true, "write")],
     ["identity.account.disable", verdict(true, "write")],
     ["access.show", verdict(true)],
     ["access.role.rollback", verdict(true, "write")],
@@ -112,7 +113,7 @@ describe("身份页", () => {
 
   it("admin 角色锁死，没有版本", async () => {
     await renderRoute("/governance/identity/roles/admin", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
-    expect(await screen.findByText("admin 拥有全部权限，规则锁死，没有版本，不能编辑。")).toBeTruthy();
+    expect(await screen.findByText("admin 走锁定模板，规则锁死，没有版本，不能编辑。拒绝规则可以收回它的操作。")).toBeTruthy();
   });
 
   it("凭据与集成：远程命令行客户端证书详情与吊销；类别和地址保持一致", async () => {
