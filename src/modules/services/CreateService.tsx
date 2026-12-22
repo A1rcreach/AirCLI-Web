@@ -117,7 +117,7 @@ function CreateForm({ modes, onClose }: { modes: ReactNode; onClose: () => void 
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <ActionButton op="service.create" resource={request?.name} variant="primary" blocked={missing} question={request ? t("services.create.question", { name: request.name }) : undefined} onRun={() => void create()}>
+          <ActionButton op="service.create" resource={request?.name} params={request ? systemdSpec(request) : undefined} variant="primary" blocked={missing} question={request ? t("services.create.question", { name: request.name }) : undefined} onRun={() => void create()}>
             {t("services.create.submit")}
           </ActionButton>
         </>

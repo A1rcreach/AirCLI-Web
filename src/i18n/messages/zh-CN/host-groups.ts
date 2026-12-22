@@ -1,0 +1,16 @@
+export const hostGroups = {
+  "hostGroups.col.name": "组",
+  "hostGroups.col.gid": "GID",
+  "hostGroups.col.members": "成员",
+  "hostGroups.col.manageable": "资格",
+  "hostGroups.col.actions": "操作",
+  "hostGroups.manageable": "可管",
+  "hostGroups.readonly": "只读",
+  "hostGroups.create": "新建组",
+  "hostGroups.created": "已创建组 {name}",
+  "hostGroups.needName": "先填写名字。",
+  "hostGroups.empty": "这台主机上没有可列出的组。",
+  "hostGroups.addMember": "加减成员",
+  "hostGroups.needMember": "先选择可入组的用户。",
+  "hostGroups.removeMember": "移出 {name}",
+} as const;

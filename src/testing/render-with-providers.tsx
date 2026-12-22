@@ -116,6 +116,9 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         services: sources.servicesSource ?? createTestServicesSource(),
         runtimes: sources.runtimesSource ?? createTestRuntimesSource(),
         nodes: sources.nodesSource ?? createTestNodesSource(),
+        hostUsers: { list: async () => [], create: async () => undefined, disable: async () => undefined, enable: async () => undefined, remove: async () => undefined, grantSudo: async () => undefined, revokeSudo: async () => undefined },
+        hostGroups: { list: async () => [], create: async () => undefined, remove: async () => undefined, addMember: async () => undefined, removeMember: async () => undefined },
+        hostSSH: { list: async () => [], add: async () => undefined, revoke: async () => undefined },
         contract: sources.contractGuard ?? createTestContractGuard(),
         events: sources.eventStream ?? createTestEventStream(),
       }}

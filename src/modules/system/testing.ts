@@ -7,5 +7,9 @@ export const SAMPLE_SYSTEM: SystemInfo = {
 };
 
 export function createTestSystemSource(info: SystemInfo = SAMPLE_SYSTEM): SystemSource {
-  return { show: async () => info };
+  return {
+    show: async () => info,
+    status: async () => ({ services: [], listening_ports: [] }),
+    health: async () => ({ operations: 0, failed: 0, unfinished: 0, audit_records: 0, audit_chain: "ok" }),
+  };
 }

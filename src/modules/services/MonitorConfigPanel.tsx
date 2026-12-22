@@ -143,7 +143,7 @@ export function MonitorConfigPanel() {
         </span>
       </header>
       {editing ? (
-      <AccessFieldset op="service.update" resource={name} legend={t("services.overview.monitor")}>
+      <AccessFieldset op="service.update" resource={name} params={{ spec: detail.spec, monitor: toWireMonitor(parsed), revision }} legend={t("services.overview.monitor")}>
         <MonitorForm
           text={text}
           catalog={catalog}
@@ -250,6 +250,7 @@ function MonitorForm({
         <ActionButton
           op="service.update"
           resource={name}
+          params={{ spec: detail.spec, monitor: toWireMonitor(parsed), revision }}
           variant="primary"
           icon={<Save aria-hidden className="size-3.5" />}
           question={t("services.monitor.saveQuestion", { name, revision: String(revision) })}

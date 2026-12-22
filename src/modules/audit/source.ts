@@ -125,17 +125,18 @@ const wireQuery = (q: AuditQuery, cursor: string | null) => ({
   limit: q.limit,
 });
 
-export function createControlAuditSource(transport: ControlTransport): AuditSource {
+export function createControlAuditSource(hub: ControlTransport, host: ControlTransport = hub): AuditSource {
   return {
     async authz(query, cursor, signal) {
-      const { result } = await transport.call<AuditAuthzListResult>("audit.authz.list", wireQuery(query, cursor), { signal });
+      const { result } = await hub.call<AuditAuthzListResult>("audit.authz.list", wireQuery(query, cursor), { signal });
       return { items: (result.records ?? []).map(toDecision), next: result.next_cursor || null };
     },
     async exec(query, cursor, signal) {
-      const { result } = await transport.call<AuditExecListResult>("audit.exec.list", wireQuery(query, cursor), { signal });
+      const { result } = await host.call<AuditExecListResult>("audit.exec.list", wireQuery(query, cursor), { signal });
       return { items: (result.records ?? []).map(toExec), next: result.next_cursor || null };
     },
     async verify(layer, signal) {
+      const transport = layer === "authz" ? hub : host;
       const { result } = await transport.call<AuditVerifyResult>(layer === "authz" ? "audit.authz.verify" : "audit.exec.verify", {}, { signal });
       return { records: result.records, ok: result.ok, badSeq: result.bad_seq ?? 0, head: result.head };
     },

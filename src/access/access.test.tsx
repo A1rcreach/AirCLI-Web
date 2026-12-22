@@ -140,6 +140,16 @@ describe("控制服务的传输与事实来源", () => {
     await transport.call("service.restart", {});
     expect((calls[1]?.[1].headers as Record<string, string>)["X-AirCreach-Confirm"]).toBe("critical:service.restart");
   });
+  it("access.check 条目带 Need.node 写成 node_id", async () => {
+    const bodies: unknown[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ result: { authz_revision: 1, results: [{ allow: true, effect: "read", confirm: "none" }] }, authz_revision: 1 }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const transport = createControlTransport({ fetchImpl, confirmTier: () => "none" });
+    await createControlFactSource(transport).check([{ op: "host_user.show", resource: "bob", node: "spoke-1" }]);
+    expect(bodies[0]).toEqual({ items: [{ op: "host_user.show", resource: "bob", node_id: "spoke-1" }] });
+  });
   it("错误体转成 ControlError，网络错误视为离线", async () => {
     const t1 = createControlTransport({ fetchImpl: (async () => new Response(JSON.stringify({ error: { code: "AIR-DENIED", text: { key: "err.detail.denied" }, request_id: "r1" } }), { status: 403 })) as unknown as typeof fetch });
     await expect(t1.call("system.status")).rejects.toMatchObject({ status: 403, text: { key: "err.detail.denied" }, requestId: "r1" });

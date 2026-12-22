@@ -17,6 +17,9 @@ import type { NotificationSource } from "../modules/notifications/source";
 import type { ServicesSource } from "../modules/services/source";
 import type { RuntimesSource } from "../modules/runtimes/source";
 import type { NodesSource } from "../modules/nodes/source";
+import type { HostUsersSource } from "../modules/host-users/source";
+import type { HostGroupsSource } from "../modules/host-groups/source";
+import type { HostSSHSource } from "../modules/host-ssh/source";
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个控制服务传输层。 */
 export interface AppSources {
@@ -45,6 +48,9 @@ export interface AppSources {
   services: ServicesSource;
   runtimes: RuntimesSource;
   nodes: NodesSource;
+  hostUsers: HostUsersSource;
+  hostGroups: HostGroupsSource;
+  hostSSH: HostSSHSource;
 }
 
 export function createControlSources(): AppSources {
@@ -79,21 +85,24 @@ export function createControlSources(): AppSources {
     nodeScope,
     telemetry,
     contract: createContractGuard(transport),
-    events: createControlEventStream({ probe: whoami }),
+    events: createControlEventStream({ probe: whoami, node: () => nodeScope.get().nodeId ?? undefined }),
     access,
     settings: createControlSettingSource(transport, currentUiLocale),
     template: lazyAsyncSource(async () => (await import("../modules/identity/template")).createControlTemplateSource(transport)),
     notifications: lazyAsyncSource(async () => (await import("../modules/notifications/source")).createControlNotificationSource(transport)),
     session: createControlSessionSource(transport),
-    audit: lazyAsyncSource(async () => (await import("../modules/audit/source")).createControlAuditSource(transport)),
-    certs: lazyAsyncSource(async () => (await import("../modules/certificates/source")).createControlCertSource(hostTransport)),
+    audit: lazyAsyncSource(async () => (await import("../modules/audit/source")).createControlAuditSource(transport, hostTransport)),
+    certs: lazyAsyncSource(async () => (await import("../modules/certificates/source")).createControlCertSource(hostTransport, transport)),
     identity: lazyAsyncSource(async () => (await import("../modules/identity/source")).createControlIdentitySource(transport)),
     monitor: lazyAsyncSource(async () => (await import("../modules/monitoring/source")).createControlMonitorSource(hostTransport)),
     system: lazyAsyncSource(async () => (await import("../modules/system/source")).createControlSystemSource(hostTransport)),
     overview: lazyAsyncSource(async () => (await import("../modules/overview/source")).createControlOverviewSource(transport)),
-    gateway: lazyAsyncSource(async () => (await import("../modules/sites/source")).createControlGatewaySource(transport)),
+    gateway: lazyAsyncSource(async () => (await import("../modules/sites/source")).createControlGatewaySource(hostTransport)),
     services: lazyServicesSource(async () => (await import("../modules/services/source")).createControlServicesSource(hostTransport, hostSessionChannel)),
     runtimes: lazyAsyncSource(async () => (await import("../modules/runtimes/source")).createControlRuntimesSource(hostTransport)),
     nodes: lazyAsyncSource(async () => (await import("../modules/nodes/source")).createControlNodesSource(transport)),
+    hostUsers: lazyAsyncSource(async () => (await import("../modules/host-users/source")).createControlHostUsersSource(hostTransport)),
+    hostGroups: lazyAsyncSource(async () => (await import("../modules/host-groups/source")).createControlHostGroupsSource(hostTransport)),
+    hostSSH: lazyAsyncSource(async () => (await import("../modules/host-ssh/source")).createControlHostSSHSource(hostTransport)),
   };
 }

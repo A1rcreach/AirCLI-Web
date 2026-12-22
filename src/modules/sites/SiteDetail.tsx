@@ -8,7 +8,7 @@ import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { useListDetail } from "../../components/composite/list-detail";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
+import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
@@ -25,13 +25,13 @@ export function SiteDetail({ name, search }: { name: string; search: SiteSearch 
   const deleteSite = useActionMutation({
     mutationFn: () => source.deleteSite(name),
     success: () => t("sites.deleted", { name }),
-    invalidate: [queryKeys.hub.sites.all],
+    invalidate: [queryMatchers.hostSites],
     onSuccess: () => close(),
   });
   const { navigate } = useNavigation();
   const hostId = useCurrentHostId();
-  const sites = useDomainQuery(queryKeys.hub.sites.list, (signal) => source.sites(signal));
-  const status = useDomainQuery(queryKeys.hub.sites.status, (signal) => source.status(signal));
+  const sites = useHostQuery((n) => queryKeys.host.sites.list(n), (signal) => source.sites(signal));
+  const status = useHostQuery((n) => queryKeys.host.sites.status(n), (signal) => source.status(signal));
   const [editing, setEditing] = useState(false);
   const edit = useAvailability("gateway.site.set");
   const editReason = edit.state === "unavailable" ? describeCause(edit.cause, i18n) : undefined;

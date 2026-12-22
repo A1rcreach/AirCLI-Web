@@ -19,7 +19,6 @@ export interface Account {
 export interface NewAccount {
   name: string;
   roles: readonly string[];
-  host?: string;
   note?: string;
 }
 
@@ -123,7 +122,7 @@ export function createControlIdentitySource(transport: ControlTransport): Identi
   return {
     accounts: async (signal) => ((await read<WireAccount[] | null>("identity.account.list", {}, signal)) ?? []).map(toAccount),
     createAccount: async (a) => {
-      await write("identity.account.create", { name: a.name, ...(a.host ? { host: a.host } : {}), ...(a.note ? { note: a.note } : {}) });
+      await write("identity.account.create", { name: a.name, ...(a.note ? { note: a.note } : {}) });
       for (const role of a.roles) {
         await write("access.grant.create", { account: a.name, source: "role", role });
       }

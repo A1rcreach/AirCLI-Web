@@ -69,6 +69,22 @@ describe("事件流封装", () => {
     expect(stream.status()).toBe("connecting");
   });
 
+  it("主机工作区把当前节点写进 ?node=", () => {
+    const sources: FakeSource[] = [];
+    const stream = createControlEventStream({
+      base: "http://control",
+      fingerprint: "fp/1",
+      node: () => "spoke-1",
+      open: (url) => {
+        const s = new FakeSource(url);
+        sources.push(s);
+        return s;
+      },
+    });
+    stream.subscribe(() => undefined);
+    expect(sources.map((s) => s.url)).toEqual(["http://control/api/events?contract=fp%2F1&node=spoke-1"]);
+  });
+
   it("data 是 api.Event 的 JSON；同一个 seq 只送一次，坏数据跳过", () => {
     const { stream, sources } = harness();
     const got: ControlEvent[] = [];

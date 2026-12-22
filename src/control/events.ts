@@ -29,6 +29,8 @@ export interface EventStream {
   /** 连接状态；onStatus 和 status 配合 useSyncExternalStore */
   status(): EventStreamStatus;
   onStatus(listener: () => void): () => void;
+  /** 主机切换后按当前 ?node= 重建连接 */
+  reconnect(): void;
 }
 
 /** EventSource 里这里用到的部分（测试里换成替身） */
@@ -45,6 +47,8 @@ export interface ControlEventStreamOptions {
   fingerprint?: string;
   /** 连接被拒后探一下控制服务（走 transport，会话与契约守卫据此处理 401 和 AIR-CONTRACT）；失败不影响重连 */
   probe?: () => Promise<unknown>;
+  /** 当前主机工作区的节点；写入 GET /api/events?node= */
+  node?: () => string | undefined;
   open?: (url: string) => EventSourceLike;
   /** 重连的退避：第 n 次失败后等 min(initial * 2^(n-1), max) 毫秒 */
   backoff?: { initialMs: number; maxMs: number };
@@ -52,7 +56,7 @@ export interface ControlEventStreamOptions {
 
 const CLOSED = 2;
 
-export function createControlEventStream({ base = "", fingerprint = contractFingerprint, probe, open = (url) => new EventSource(url), backoff = { initialMs: 1000, maxMs: 30_000 } }: ControlEventStreamOptions = {}): EventStream {
+export function createControlEventStream({ base = "", fingerprint = contractFingerprint, probe, node, open = (url) => new EventSource(url), backoff = { initialMs: 1000, maxMs: 30_000 } }: ControlEventStreamOptions = {}): EventStream {
   const listeners = new Set<(e: ControlEvent) => void>();
   const statusListeners = new Set<() => void>();
   let status: EventStreamStatus = "connecting";
@@ -66,7 +70,10 @@ export function createControlEventStream({ base = "", fingerprint = contractFing
     status = next;
     statusListeners.forEach((l) => l());
   };
-  const url = () => base + "/api/events?contract=" + encodeURIComponent(fingerprint) + (lastSeq > 0 ? "&since=" + lastSeq : "");
+  const url = () => {
+    const n = node?.();
+    return base + "/api/events?contract=" + encodeURIComponent(fingerprint) + (lastSeq > 0 ? "&since=" + lastSeq : "") + (n ? "&node=" + encodeURIComponent(n) : "");
+  };
 
   const isFatalProbeError = (err: unknown) => err instanceof ControlError && (err.status === 401 || err.contractMismatch);
 
@@ -130,6 +137,17 @@ export function createControlEventStream({ base = "", fingerprint = contractFing
     onStatus(listener) {
       statusListeners.add(listener);
       return () => void statusListeners.delete(listener);
+    },
+    reconnect() {
+      if (listeners.size === 0) return;
+      clearTimeout(timer);
+      timer = undefined;
+      source?.close();
+      source = null;
+      failures = 0;
+      lastSeq = 0;
+      setStatus("connecting");
+      connect();
     },
   };
 }

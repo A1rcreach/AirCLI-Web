@@ -8,7 +8,7 @@ import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useDomainQuery, queryKeys } from "../../api";
+import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { AppLink } from "../../routing";
 import { KpiTile, MetricIcon } from "../../components/visual";
@@ -21,7 +21,9 @@ import { SPRING_SNAPPY } from "../../primitive/motion";
 export function SystemPage() {
   const { t, locale } = useI18n();
   const source = useSources().system;
-  const info = useDomainQuery(queryKeys.hub.system.config, (signal) => source.show(signal));
+  const info = useHostQuery((n) => queryKeys.host.system.config(n), (signal) => source.show(signal));
+  const status = useHostQuery((n) => queryKeys.host.system.status(n), (signal) => source.status(signal));
+  const health = useHostQuery((n) => queryKeys.host.system.health(n), (signal) => source.health(signal));
   const title = t("module.system");
   const none = <span className="text-fg-tertiary">{t("system.none")}</span>;
   return (
@@ -70,6 +72,18 @@ export function SystemPage() {
                 value={s.channels.length}
                 tone="accent"
                 icon="certificates"
+                iconTinted
+              />
+              <KpiTile
+                label={t("system.status")}
+                value={status.data ? t("system.status.count", { n: (status.data.services ?? []).length }) : "—"}
+                icon="hosts"
+                iconTinted
+              />
+              <KpiTile
+                label={t("system.health")}
+                value={health.data ? t("system.health.ops", { n: health.data.operations }) : "—"}
+                icon="security"
                 iconTinted
               />
             </m.section>

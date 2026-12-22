@@ -55,7 +55,7 @@ interface WireCert { name: string; source: string; kind: string; domains: string
 
 const toCert = (c: WireCert): SiteCert => ({ name: c.name, source: c.source, kind: c.kind, domains: c.domains ?? [], issuer: c.issuer, notBefore: c.not_before, notAfter: c.not_after, fingerprint: c.fingerprint, ...(c.chain ? { chain: c.chain } : {}) });
 
-export function createControlCertSource(transport: ControlTransport): CertSource {
+export function createControlCertSource(transport: ControlTransport, hub: ControlTransport = transport): CertSource {
   return {
     async list(signal) {
       const { result } = await transport.call<{ certs: WireCert[] | null }>("cert.list", {}, { signal });
@@ -74,7 +74,7 @@ export function createControlCertSource(transport: ControlTransport): CertSource
     },
     async listChannelCerts(signal) {
       try {
-        const { result } = await transport.call<ChannelCertsResult>("cert.channel.list", {}, { signal });
+        const { result } = await hub.call<ChannelCertsResult>("cert.channel.list", {}, { signal });
         return { configured: true, certs: (result.certs ?? []).map(toChannelCert) };
       } catch (err) {
         if (isUnsupportedError(err)) return { configured: false };
@@ -82,7 +82,7 @@ export function createControlCertSource(transport: ControlTransport): CertSource
       }
     },
     async revokeChannelCert(serial, reason) {
-      const { result } = await transport.call<CertChannelRevokeResult>("cert.channel.revoke", { channel: ChannelCTL, serial, reason } satisfies CertChannelRevokeParams);
+      const { result } = await hub.call<CertChannelRevokeResult>("cert.channel.revoke", { channel: ChannelCTL, serial, reason } satisfies CertChannelRevokeParams);
       return { revoked: toChannelCert(result.revoked), current: toChannelCert(result.current) };
     },
   };

@@ -10,10 +10,10 @@ import { describeCause } from "./reason";
  * 一组表单控件共用一个写 op 时的门禁：不可用时组仍显示，顶部写明原因（可展开服务端说明），
  * 组内控件经 useFieldsetReason 拿到同一原因，各自呈现为 aria-disabled（仍可聚焦），不用原生 disabled。
  */
-export function AccessFieldset({ op, resource, legend, children }: { op: OpName; resource?: string; legend?: ReactNode; children: ReactNode }) {
+export function AccessFieldset({ op, resource, params, legend, children }: { op: OpName; resource?: string; params?: unknown; legend?: ReactNode; children: ReactNode }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const a = useAvailability(op, resource);
+  const a = useAvailability(op, resource, params);
   const reasonId = useId();
   const [why, setWhy] = useState(false);
   const reason = a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined;
@@ -28,7 +28,7 @@ export function AccessFieldset({ op, resource, legend, children }: { op: OpName;
               {t("access.explain.why")}
             </button>
           ) : null}
-          {why ? <ExplainCard need={resource === undefined ? { op } : { op, resource }} className="mt-2" /> : null}
+          {why ? <ExplainCard need={{ op, ...(resource === undefined ? {} : { resource }), ...(params === undefined ? {} : { params }) }} className="mt-2" /> : null}
         </div>
       ) : null}
       <FieldsetReasonContext.Provider value={reason}>{children}</FieldsetReasonContext.Provider>

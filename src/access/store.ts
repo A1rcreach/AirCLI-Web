@@ -11,7 +11,7 @@ export interface AccessState {
 /** access.check 一次最多回答的条数（后端 api.AccessCheckMax） */
 const CHECK_MAX = 200;
 
-const key = (n: Need) => n.op + "\u0000" + (n.resource ?? "") + "\u0000" + (n.node ?? "");
+const key = (n: Need) => n.op + "\u0000" + (n.resource ?? "") + "\u0000" + (n.node ?? "") + "\u0000" + (n.params === undefined ? "" : JSON.stringify(n.params));
 
 /**
  * 读取契约中导出的 node_local 单一真相源，彻底移除前端手写前缀黑名单。

@@ -12,7 +12,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { TableSkeleton } from "../../primitive/loading";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
-import { useDomainQuery, queryKeys } from "../../api";
+import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
 import { daysUntil } from "../../i18n/format";
@@ -44,7 +44,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
   const now = useNow();
   const { navigate } = useNavigation();
   const hostId = useCurrentHostId();
-  const certs = useDomainQuery(queryKeys.hub.certs.list, (signal) => source.list(signal));
+  const certs = useHostQuery((n) => queryKeys.host.certs.list(n), (signal) => source.list(signal));
   const [acmeOpen, setAcmeOpen] = useState(false);
   const acme = useAvailability("cert.acme");
   const acmeReason = acme.state === "unavailable" ? describeCause(acme.cause, i18n) : undefined;
