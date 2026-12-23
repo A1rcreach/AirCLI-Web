@@ -73,8 +73,8 @@ describe("运行时页", () => {
   });
 
   it("非管理员：引擎配置、网络与卷的清单（含删除）、删镜像整个不出现", async () => {
-    const deny = verdict(false, "write", "critical", "admin-required");
-    const ops = { ...READS, ...WRITES, "runtime.ext.docker.engine.show": verdict(false, "read", "none", "admin-required"), "runtime.docker.inventory": verdict(false, "read", "none", "admin-required"), "runtime.ext.docker.volume.remove": deny, "runtime.ext.docker.network.remove": deny, "runtime.ext.docker.image.remove": deny, "runtime.ext.docker.engine.set": deny };
+    const deny = verdict(false, "write", "critical", "no-rule");
+    const ops = { ...READS, ...WRITES, "runtime.ext.docker.engine.show": verdict(false, "read", "none", "no-rule"), "runtime.docker.inventory": verdict(false, "read", "none", "no-rule"), "runtime.ext.docker.volume.remove": deny, "runtime.ext.docker.network.remove": deny, "runtime.ext.docker.image.remove": deny, "runtime.ext.docker.engine.set": deny };
     await renderRoute("/hosts/local/runtimes/docker", { runtimesSource: createTestRuntimesSource({ runtimes: docker() }), accessSource: createTestFactSource({ ops }) });
     expect(await screen.findByRole("button", { name: /新建卷/ })).toBeTruthy();
     expect(screen.queryByRole("region", { name: zh("panel.docker.engine") })).toBeNull();

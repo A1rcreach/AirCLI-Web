@@ -208,9 +208,9 @@ describe("新建服务", () => {
     expect(screen.queryByText(/这个页面在渲染或加载时出错/)).toBeNull();
   });
   it("没有 service.create 权限：对话框写原因，列表页的“新建”不可点", async () => {
-    await renderRoute("/hosts/local/services/new", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.create": verdict(false, "write", "standard", "admin-required") } }) });
+    await renderRoute("/hosts/local/services/new", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.create": verdict(false, "write", "standard", "no-rule") } }) });
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
-    expect(await within(dialog).findByText(renderBackendText("zh-CN", { key: "reason.admin-required" }), { exact: false })).toBeTruthy();
+    expect(await within(dialog).findByText(renderBackendText("zh-CN", { key: "reason.no-rule" }), { exact: false })).toBeTruthy();
   });
 });
 
@@ -286,7 +286,7 @@ describe("服务页", () => {
   });
 
   it("窄屏只显示一栏；没有候选权限时收养按钮写原因", async () => {
-    await renderRoute("/hosts/local/services", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.candidates": verdict(false, "read", "none", "admin-required") } }) });
+    await renderRoute("/hosts/local/services", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.candidates": verdict(false, "read", "none", "no-rule") } }) });
     await screen.findByText("worker");
     expect(screen.queryByRole("region", { name: "服务概况" })).toBeNull();
     expect(screen.getByRole("button", { name: /收养/ }).getAttribute("aria-disabled")).toBe("true");
@@ -313,7 +313,7 @@ describe("服务页", () => {
   });
 
   it("权限按资源裁决：能力允许但角色不覆盖这个服务时写权限原因", async () => {
-    const access = createTestFactSource({ ops: { ...READS, ...WRITES, "service.restart@web": verdict(false, "write", "none", "out-of-scope") } });
+    const access = createTestFactSource({ ops: { ...READS, ...WRITES, "service.restart@web": verdict(false, "write", "none", "no-rule") } });
     await renderRoute("/hosts/local/services/web", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: access });
     const actions = await screen.findByRole("group", { name: "服务操作" });
     await waitFor(() => expect(within(actions).getByRole("button", { name: /重启/ }).getAttribute("aria-disabled")).toBe("true"));
@@ -430,7 +430,7 @@ describe("服务页", () => {
     expect(monitorSource.queries).toEqual([]);
     unmount();
     const collecting = createTestServicesSource({ services: fleet(), details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 0, metrics: [], retentionDays: 0 }, alerts: [] } } } });
-    await renderRoute("/hosts/local/services/web/metrics", { servicesSource: collecting, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(false, "read", "none", "admin-required") } }) });
+    await renderRoute("/hosts/local/services/web/metrics", { servicesSource: collecting, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(false, "read", "none", "no-rule") } }) });
     expect(await screen.findByText("只有管理员能读采集的时序。")).toBeTruthy();
     expect(monitorSource.queries).toEqual([]);
   });
@@ -476,8 +476,8 @@ describe("服务页", () => {
   });
 
   it("Unit 面板只给管理员：没有权限写原因，有权限显示 drop-in 原文", async () => {
-    const { unmount } = await renderRoute("/hosts/local/services/web/x/systemd.unit", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.unit": verdict(false, "read", "none", "admin-required") } }) });
-    expect(await screen.findByText(renderBackendText("zh-CN", { key: "reason.admin-required" }), { exact: false })).toBeTruthy();
+    const { unmount } = await renderRoute("/hosts/local/services/web/x/systemd.unit", { servicesSource: createTestServicesSource({ services: fleet() }), accessSource: createTestFactSource({ ops: { ...READS, "service.unit": verdict(false, "read", "none", "no-rule") } }) });
+    expect(await screen.findByText(renderBackendText("zh-CN", { key: "reason.no-rule" }), { exact: false })).toBeTruthy();
     unmount();
     await renderRoute("/hosts/local/services/web/x/systemd.unit", { servicesSource: createTestServicesSource({ services: fleet(), unitText: "[Service]\nUser=web" }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     expect(await screen.findByText("[Service]")).toBeTruthy();
@@ -617,7 +617,7 @@ describe("服务页", () => {
   it("Docker 扩展动作：有参数的先在对话框里填，只带填了的；高危的按权限快照长按；没有权限的不可点并写原因", async () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({ services: [containerService({ name: "grafana-c" })] });
-    const ops = { ...READS, ...WRITES, ...EXT_WRITES, "service.ext.docker.remove": verdict(false, "write", "none", "admin-required") };
+    const ops = { ...READS, ...WRITES, ...EXT_WRITES, "service.ext.docker.remove": verdict(false, "write", "none", "no-rule") };
     await renderRoute("/hosts/local/services/grafana-c", { servicesSource, accessSource: createTestFactSource({ ops }) });
     await userEvent.click(await screen.findByRole("button", { name: "更多操作" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "发信号终止" }));

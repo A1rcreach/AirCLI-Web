@@ -99,7 +99,7 @@ describe("内部通道证书分区", () => {
 
   it("不是管理员：分区写明原因，不去读", async () => {
     const certSource = createTestCertSource([], [channelCert({})]);
-    await renderRoute("/hosts/local/certificates?view=channel", { certSource, accessSource: createTestFactSource({ ops: { "cert.list": verdict(true), "cert.channel.list": verdict(false, "read", "none", "admin-required") } }) });
+    await renderRoute("/hosts/local/certificates?view=channel", { certSource, accessSource: createTestFactSource({ ops: { "cert.list": verdict(true), "cert.channel.list": verdict(false, "read", "none", "no-rule") } }) });
     expect(await screen.findByText(/内部通道证书只有管理员能看/)).toBeTruthy();
     expect(screen.queryByRole("table", { name: "内部通道证书" })).toBeNull();
   });

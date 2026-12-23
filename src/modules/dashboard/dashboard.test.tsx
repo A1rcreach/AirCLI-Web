@@ -172,7 +172,7 @@ describe("独立大盘看板（/dashboard）", () => {
           "system.health": verdict(true),
           "node.list": verdict(true),
           "node.telemetry.latest": verdict(true),
-          "node.telemetry.series": verdict(false, "read", "none", "admin-required"),
+          "node.telemetry.series": verdict(false, "read", "none", "no-rule"),
           "service.list": verdict(true),
           "cert.list": verdict(true),
         },
@@ -184,7 +184,7 @@ describe("独立大盘看板（/dashboard）", () => {
 
     const telemetryPanel = await screen.findByRole("region", { name: "主机资源与网络遥测时序" });
     expect(within(telemetryPanel).getByText("当前账号无权查看此面板数据")).toBeTruthy();
-    expect(telemetryPanel.textContent).toContain(renderBackendText("zh-CN", { key: "reason.admin-required" }));
+    expect(telemetryPanel.textContent).toContain(renderBackendText("zh-CN", { key: "reason.no-rule" }));
   });
 
   it("布局偏好（时间窗、隐藏面板、排序、恢复默认）仅持久化到 localStorage", () => {

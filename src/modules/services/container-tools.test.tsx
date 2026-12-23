@@ -10,7 +10,7 @@ import type { BackupArchive } from "../../contract/contract";
 
 const READS = Object.fromEntries(["service.list", "service.show", "service.logs", "service.stats", "service.ext.docker.backup.list", "service.ext.docker.image.check", "service.ext.docker.top", "service.ext.docker.logs.export"].map((op) => [op, verdict(true)]));
 const ADMIN = { "service.backup": verdict(true, "write", "standard"), "service.restore": verdict(true, "write", "critical"), "service.ext.docker.exec": verdict(true, "write", "critical"), "service.create": verdict(true, "write", "standard") };
-const DENY = verdict(false, "write", "critical", "admin-required");
+const DENY = verdict(false, "write", "critical", "no-rule");
 const typed = () => createTestSettingSource({ values: { "ui.confirm_method": "type" } });
 const IMAGE = containerService().docker?.image ?? "";
 const archive = (p: Partial<BackupArchive> = {}): BackupArchive => ({ archive: "grafana-20261214-030000.tar.gz", size: 41_000_000, created_at: 1_765_681_200, container: "grafana", image: IMAGE, mounts: ["/var/lib/grafana"], ...p });

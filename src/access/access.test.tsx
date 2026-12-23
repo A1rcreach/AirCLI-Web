@@ -23,7 +23,7 @@ describe("evaluate 判定顺序", () => {
     expect(evaluate(verdict(true, "self_service"), { ...ctx, online: false })).toEqual({ state: "unavailable", cause: { kind: "offline" } });
   });
   it("策略拒绝带原因码；允许时带确认档位", () => {
-    expect(evaluate(verdict(false, "read", "none", "admin-required"), ctx)).toEqual({ state: "unavailable", cause: { kind: "policy", code: "admin-required" } });
+    expect(evaluate(verdict(false, "read", "none", "no-rule"), ctx)).toEqual({ state: "unavailable", cause: { kind: "policy", code: "no-rule" } });
     expect(evaluate(verdict(true, "write", "critical"), ctx)).toEqual({ state: "available", confirm: "critical", effect: "write" });
     expect(evaluate(undefined, ctx).state).toBe("pending");
   });

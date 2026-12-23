@@ -8,10 +8,10 @@ import { SettingsPanel } from "../settings/SettingsPanel";
 
 describe("AccessFieldset 与 ExplainCard", () => {
   it("无 setting.system.set 时系统设置组仍显示、写明原因、控件 aria-disabled；“为什么？”展开服务端说明", async () => {
-    const accessSource = createTestFactSource({ ops: { "setting.system.set": verdict(false, "write", "critical", "admin-required") } });
+    const accessSource = createTestFactSource({ ops: { "setting.system.set": verdict(false, "write", "critical", "no-rule") } });
     await renderWithProviders(<SettingsPanel category="plugins" scope="system" />, { route: "/governance/settings/plugins?scope=system", accessSource });
     const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent(renderBackendText("zh-CN", { key: "reason.admin-required" }));
+    expect(note).toHaveTextContent(renderBackendText("zh-CN", { key: "reason.no-rule" }));
     const sw = screen.getAllByRole("switch")[0] as HTMLElement;
     expect(sw).toHaveAttribute("aria-disabled", "true");
     expect(sw).not.toBeDisabled();

@@ -83,7 +83,7 @@ describe("compose 文件", () => {
   });
 
   it("没有 compose.set 权限的人看不到编辑", async () => {
-    await renderRoute("/hosts/local/services/shop/x/compose.files", { servicesSource: createTestServicesSource({ services: [composeService()], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 } }), accessSource: createTestFactSource({ ops: { ...READS, "service.compose.set": verdict(false, "write", "critical", "admin-required") } }) });
+    await renderRoute("/hosts/local/services/shop/x/compose.files", { servicesSource: createTestServicesSource({ services: [composeService()], composeVersions: [version(1, V1)], machineFiles: { [PATH]: V1 } }), accessSource: createTestFactSource({ ops: { ...READS, "service.compose.set": verdict(false, "write", "critical", "no-rule") } }) });
     const viewer = await screen.findByRole("region", { name: "文件内容" });
     expect(await within(viewer).findByText(/nginx:1\.27/)).toBeTruthy();
     expect(within(viewer).queryByRole("button", { name: /编辑/ })).toBeNull();

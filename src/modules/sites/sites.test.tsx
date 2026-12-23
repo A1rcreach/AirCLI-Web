@@ -155,7 +155,7 @@ describe("网关与站点页", () => {
   });
 
   it("没有写权限：按钮仍在，写明原因", async () => {
-    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), accessSource: createTestFactSource({ ops: { "gateway.status": verdict(true), "gateway.site.set": verdict(false, "write", "none", "admin-required"), "gateway.apply": verdict(false, "write", "none", "admin-required") } }) });
+    await renderRoute("/hosts/local/sites", { gatewaySource: createTestGatewaySource({ sites: sample() }), accessSource: createTestFactSource({ ops: { "gateway.status": verdict(true), "gateway.site.set": verdict(false, "write", "none", "no-rule"), "gateway.apply": verdict(false, "write", "none", "no-rule") } }) });
     expect((await screen.findByRole("button", { name: /^新建站点/ })).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("button", { name: /^应用到网关/ }).getAttribute("aria-disabled")).toBe("true");
   });

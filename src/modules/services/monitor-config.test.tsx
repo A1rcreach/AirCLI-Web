@@ -6,6 +6,7 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestSettingSource } from "../../settings/testing";
 import { createTestServicesSource, service } from "./testing";
 import { toWireMonitor } from "./source";
+import { renderBackendText } from "../../i18n/backend-text";
 
 const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
 const OPS = { ...READS, "service.update": verdict(true, "write", "standard"), "service.monitor.catalog": verdict(true) };
@@ -119,12 +120,12 @@ describe("服务概况：监视配置编辑", () => {
     await renderRoute("/hosts/local/services/web/monitoring", {
       servicesSource,
       accessSource: createTestFactSource({
-        ops: { ...READS, "service.update": verdict(false, "write", "none", "admin-required") },
+        ops: { ...READS, "service.update": verdict(false, "write", "none", "no-rule") },
       }),
     });
     const panel = await screen.findByRole("region", { name: "行为监视" });
     await userEvent.click(within(panel).getByRole("button", { name: "编辑监视配置" }));
-    expect(within(panel).getByRole("note").textContent).toMatch(/管理员/);
+    expect(within(panel).getByRole("note").textContent).toContain(renderBackendText("zh-CN", { key: "reason.no-rule" }));
     expect(within(panel).getByRole("button", { name: /保存监视配置/ })).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -148,7 +149,7 @@ describe("服务概况：监视配置编辑", () => {
       services: [service({ name: "web" })],
       details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 0, metrics: ["cpu"], retentionDays: 0 }, alerts: [] } } },
     });
-    await renderRoute("/hosts/local/services/web/monitoring", { servicesSource, accessSource: createTestFactSource({ ops: { ...OPS, "service.monitor.catalog": verdict(false, "read", "none", "admin-required") } }), settingSource: createTestSettingSource() });
+    await renderRoute("/hosts/local/services/web/monitoring", { servicesSource, accessSource: createTestFactSource({ ops: { ...OPS, "service.monitor.catalog": verdict(false, "read", "none", "no-rule") } }), settingSource: createTestSettingSource() });
     const panel = await screen.findByRole("region", { name: "行为监视" });
     await userEvent.click(within(panel).getByRole("button", { name: "编辑监视配置" }));
     expect(within(panel).queryByRole("checkbox", { name: /内存/ })).toBeNull();
