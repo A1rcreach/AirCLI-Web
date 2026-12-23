@@ -187,10 +187,7 @@ export function PoliciesTab() {
 
     const name = form.name.trim();
     if (!name) return setFormError(t("backups.policies.errNameRequired"));
-    const nodeId = form.source_kind === "hub_control" ? undefined : form.node_id.trim();
-    if (form.source_kind !== "hub_control" && !nodeId) {
-      return setFormError(t("backups.policies.errNodeRequired"));
-    }
+    const nodeId = form.source_kind === "hub_control" ? undefined : form.node_id.trim() || undefined;
     if (!form.target_id || !compatibleTargets.some((x) => x.id === form.target_id)) {
       return setFormError(t("backups.policies.errTargetRequired"));
     }

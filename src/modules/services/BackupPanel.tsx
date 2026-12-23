@@ -167,6 +167,16 @@ function BackupNow({ service: s }: { service: Service }) {
   );
 }
 
+function verifyStateLabel(state: string, t: ReturnType<typeof useI18n>["t"]): string {
+  switch (state) {
+    case "unverified": return t("backups.verifyState.unverified");
+    case "verified_integrity": return t("backups.verifyState.verified_integrity");
+    case "verified_restore": return t("backups.verifyState.verified_restore");
+    case "verify_failed": return t("backups.verifyState.verify_failed");
+    default: return state;
+  }
+}
+
 function SnapshotList({ service: s, snapshots }: { service: Service; snapshots: readonly BackupSnapshotInfo[] }) {
   const { t } = useI18n();
   const bytes = useBytes();
@@ -180,7 +190,7 @@ function SnapshotList({ service: s, snapshots }: { service: Service; snapshots: 
               <HashText value={snap.id} size={14} />
               {idx === 0 ? <Badge tone="neutral">{t("services.backup.newest")}</Badge> : null}
               <Badge tone={snap.verify_state === "verify_failed" ? "danger" : "neutral"} dot={snap.verify_state === "verify_failed"}>
-                {snap.verify_state}
+                {verifyStateLabel(snap.verify_state, t)}
               </Badge>
             </div>
             <div className="flex flex-wrap items-center gap-3 font-mono text-2xs tabular-nums text-fg-tertiary">

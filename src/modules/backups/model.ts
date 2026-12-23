@@ -233,7 +233,7 @@ export function decodeBackupStatus(raw: BackupStatusResult): BackupStatus {
     verified_snapshots: raw.verified_snapshots,
     inflight_runs: raw.inflight_runs,
     recovery_key_active: raw.recovery_key_active,
-    recovery_key_fp: raw.recovery_key_fp,
+    recovery_key_fp: raw.recovery_key_fp ?? undefined,
     installation_id: raw.installation_id,
   };
   if (raw.activation === "dormant") {
@@ -260,7 +260,7 @@ export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
   const base: BackupTargetBase = {
     id: raw.id,
     name: raw.name,
-    node_id: raw.node_id,
+    node_id: raw.node_id ?? undefined,
     secret_set: raw.secret_set,
     target_key_set: raw.target_key_set,
     transfer_mode: requireEnum(raw.transfer_mode, TRANSFER_MODES, "target.transfer_mode"),
@@ -269,8 +269,8 @@ export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
     retention_lock: decodeRetentionLock(raw.retention_lock),
     enabled: raw.enabled,
     probe_state: requireEnum(raw.probe_state, PROBE_STATES, "target.probe_state"),
-    probe_detail: raw.probe_detail,
-    probed_at: raw.probed_at,
+    probe_detail: raw.probe_detail ?? "",
+    probed_at: raw.probed_at ?? undefined,
     created_by: raw.created_by,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
@@ -330,7 +330,7 @@ export function decodeBackupPolicy(raw: BackupPolicyInfo): BackupPolicy {
     id: raw.id,
     name: raw.name,
     source_kind: sourceKind,
-    node_id: raw.node_id,
+    node_id: raw.node_id ?? undefined,
     source_spec: {
       service_name: typeof specObj.service_name === "string" ? specObj.service_name : undefined,
       mounts: Array.isArray(specObj.mounts) ? asStringArray(specObj.mounts) : undefined,
@@ -350,15 +350,15 @@ export function decodeBackupPolicy(raw: BackupPolicyInfo): BackupPolicy {
       max_age_days: asNumber(retObj.max_age_days, 0),
       min_keep: asNumber(retObj.min_keep, 1),
     },
-    verify_schedule_expr: raw.verify_schedule_expr,
+    verify_schedule_expr: raw.verify_schedule_expr ?? undefined,
     restore_drill_days: raw.restore_drill_days,
     failure_alert_threshold: raw.failure_alert_threshold,
     enabled: raw.enabled,
-    next_run_at: raw.next_run_at,
-    next_verify_at: raw.next_verify_at,
-    last_run_at: raw.last_run_at,
+    next_run_at: raw.next_run_at ?? undefined,
+    next_verify_at: raw.next_verify_at ?? undefined,
+    last_run_at: raw.last_run_at ?? undefined,
     consecutive_failures: raw.consecutive_failures,
-    chain_head_sha256: raw.chain_head_sha256,
+    chain_head_sha256: raw.chain_head_sha256 ?? "",
     created_by: raw.created_by,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
@@ -368,18 +368,18 @@ export function decodeBackupPolicy(raw: BackupPolicyInfo): BackupPolicy {
 export function decodeBackupRun(raw: BackupRunInfo): BackupRun {
   return {
     id: raw.id,
-    policy_id: raw.policy_id,
+    policy_id: raw.policy_id ?? undefined,
     policy_name: raw.policy_name,
-    node_id: raw.node_id,
+    node_id: raw.node_id ?? undefined,
     trigger_kind: requireEnum(raw.trigger_kind, TRIGGER_KINDS, "run.trigger_kind"),
-    scheduled_for: raw.scheduled_for,
+    scheduled_for: raw.scheduled_for ?? undefined,
     state: requireEnum(raw.state, RUN_STATES, "run.state"),
     cancel_requested: raw.cancel_requested,
-    started_at: raw.started_at,
-    finished_at: raw.finished_at,
+    started_at: raw.started_at ?? undefined,
+    finished_at: raw.finished_at ?? undefined,
     bytes_written: raw.bytes_written,
-    error_code: raw.error_code,
-    error_detail: raw.error_detail,
+    error_code: raw.error_code ?? "",
+    error_detail: raw.error_detail ?? "",
     created_at: raw.created_at,
   };
 }
@@ -393,43 +393,58 @@ export function decodeBackupSnapshot(raw: BackupSnapshotInfo): BackupSnapshot {
     object_key: raw.object_key,
     manifest_key: raw.manifest_key,
     manifest_sha256: raw.manifest_sha256,
-    prev_manifest_sha256: raw.prev_manifest_sha256,
+    prev_manifest_sha256: raw.prev_manifest_sha256 ?? "",
     ciphertext_sha256: raw.ciphertext_sha256,
     ciphertext_bytes: raw.ciphertext_bytes,
     envelope_kind: requireEnum(raw.envelope_kind, ENVELOPE_KINDS, "snapshot.envelope_kind"),
-    recovery_key_fp: raw.recovery_key_fp,
+    recovery_key_fp: raw.recovery_key_fp ?? undefined,
     verify_state: requireEnum(raw.verify_state, VERIFY_STATES, "snapshot.verify_state"),
-    verified_at: raw.verified_at,
+    verified_at: raw.verified_at ?? undefined,
     pinned: raw.pinned,
     created_at: raw.created_at,
-    deleted_at: raw.deleted_at,
-    tombstone_key: raw.tombstone_key,
+    deleted_at: raw.deleted_at ?? undefined,
+    tombstone_key: raw.tombstone_key ?? undefined,
   };
 }
 
-/** 过滤某策略可绑定的存储目标（直连目标必须与策略节点一致；hub_relay 目标不绑定 node_id）。 */
+/**
+ * 过滤某策略可绑定的存储目标（对齐后端 ValidatePolicyTargetOwnership 与 ValidateTargetSharing）：
+ * - filesystem + direct 归属特定 Spoke 节点：仅同节点非 hub_control 策略可绑定；
+ * - filesystem + hub_relay 归属 Hub 本机目录：目标不可带 node_id；
+ * - s3 / sftp 目标不带 node_id，对 hub_control 与 Spoke 策略均放行（跨策略共享冲突交由服务端裁决）。
+ */
 export function isTargetCompatibleWithPolicy(
   target: BackupTarget,
   sourceKind: SourceKind,
   policyNodeId: string | undefined,
 ): boolean {
-  if (sourceKind === "hub_control") {
-    return !target.node_id && target.transfer_mode === "hub_relay";
-  }
-  if (target.transfer_mode === "direct") {
-    return Boolean(policyNodeId) && target.node_id === policyNodeId;
+  if (target.kind === "filesystem") {
+    if (target.transfer_mode === "direct") {
+      if (sourceKind === "hub_control") return false;
+      return Boolean(policyNodeId) && target.node_id === policyNodeId;
+    }
+    return !target.node_id;
   }
   return !target.node_id;
 }
 
-/** 离线校验解密沙箱演练 CLI 命令（绝不在浏览器接收恢复私钥）。 */
-export function buildOfflineVerifyCommand(snapshotId: string, format: RecoveryKeyFormat = "bech32"): string {
+/** 离线校验解密沙箱演练 CLI 命令（纯离线执行，绝不在浏览器接收恢复私钥）。 */
+export function buildOfflineVerifyCommand(
+  snapshotId: string,
+  targetUri = "file:///path/to/target",
+  format: RecoveryKeyFormat = "bech32",
+): string {
   const flag = format === "mnemonic" ? "--mnemonic-stdin" : "--recovery-key-file ./aircreach-recovery.key";
-  return `airctl backup verify ${snapshotId} ${flag}`;
+  return `airctl backup verify ${snapshotId} --from ${targetUri} ${flag}`;
+}
+
+/** 手动向 Hub 上报离线恢复演练结果（写入 verified_restore）的 CLI 命令。 */
+export function buildDrillReportCommand(snapshotId: string): string {
+  return `airctl backup snapshot drill report ${snapshotId} --passed`;
 }
 
 /** 离线 Hub 裸机恢复 CLI 命令。 */
-export function buildRestoreHubCommand(snapshotId: string, targetUri = "<target-uri>"): string {
+export function buildRestoreHubCommand(snapshotId: string, targetUri = "file:///path/to/target"): string {
   return `airctl backup restore-hub --from ${targetUri} --snapshot ${snapshotId} --recovery-key-file ./aircreach-recovery.key --drill-only`;
 }
 
@@ -438,7 +453,7 @@ export function buildRecoveryKeyConvertCommand(): string {
   return "airctl backup recovery-key convert --in ./aircreach-recovery.key --to mnemonic";
 }
 
-/** 带 Argon2id 口令二次封装的离线初始化 CLI 命令。 */
-export function buildRecoveryKeyPassphraseCliCommand(format: RecoveryKeyFormat): string {
-  return `airctl backup recovery-key init --format ${format} --protect-passphrase-file ./passphrase.txt --out ./aircreach-recovery.key`;
+/** 使用 Argon2id 口令对离线 Recovery Key 载体进行二次封装（生成 airkp1:）的 CLI 命令。 */
+export function buildRecoveryKeyPassphraseCliCommand(): string {
+  return "airctl backup recovery-key convert --in ./aircreach-recovery.key --to protected --protect-passphrase-file ./passphrase.txt --out ./aircreach-recovery.airkp1.key";
 }

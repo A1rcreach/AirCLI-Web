@@ -37,7 +37,8 @@ const DOW_NAMES: Readonly<Record<string, number>> = {
   SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6,
 };
 
-function parseAtom(token: string, min: number, max: number, names: Readonly<Record<string, number>> | null, allowSevenAsZero: boolean): number {
+function parseAtom(token: string, min: number, max: number, names: Readonly<Record<string, number>> | null): number {
+  if (!token) throw new Error("empty value");
   const upper = token.toUpperCase();
   const named = names?.[upper];
   if (named !== undefined) {
@@ -47,7 +48,6 @@ function parseAtom(token: string, min: number, max: number, names: Readonly<Reco
     throw new Error(`invalid token "${token}"`);
   }
   const n = Number(token);
-  if (allowSevenAsZero && n === 7) return 0;
   if (n < min || n > max) {
     throw new Error(`value ${n} out of range [${min}..${max}]`);
   }
@@ -59,7 +59,7 @@ function parseField(
   min: number,
   max: number,
   names: Readonly<Record<string, number>> | null,
-  allowSevenAsZero: boolean,
+  foldSevenToZero: boolean,
 ): { values: Set<number>; wild: boolean } {
   if (!field) throw new Error("empty field");
   const values = new Set<number>();
@@ -78,33 +78,31 @@ function parseField(
       if (step <= 0) throw new Error(`step must be > 0, got ${step}`);
     }
 
+    let lo: number;
+    let hi: number;
     if (rangePart === "*") {
-      for (let v = min; v <= max; v += step) values.add(v);
-      continue;
-    }
-
-    const dashParts = rangePart.split("-");
-    if (dashParts.length > 2) throw new Error(`invalid range "${rangePart}"`);
-    if (dashParts.length === 1) {
-      const start = parseAtom(dashParts[0] ?? "", min, max, names, allowSevenAsZero);
-      if (slashParts.length === 2) {
-        for (let v = start; v <= max; v += step) values.add(v);
-      } else {
-        values.add(start);
+      lo = min;
+      hi = foldSevenToZero ? 6 : max;
+    } else if (rangePart.includes("-")) {
+      const dashParts = rangePart.split("-");
+      if (dashParts.length > 2) throw new Error(`invalid range "${rangePart}"`);
+      lo = parseAtom(dashParts[0] ?? "", min, max, names);
+      hi = parseAtom(dashParts[1] ?? "", min, max, names);
+      if (lo > hi) {
+        throw new Error(`range start ${lo} > end ${hi}`);
       }
-      continue;
+    } else {
+      const v = parseAtom(rangePart, min, max, names);
+      lo = v;
+      if (slashParts.length === 2) {
+        hi = foldSevenToZero && lo <= 6 ? 6 : max;
+      } else {
+        hi = v;
+      }
     }
 
-    const rawStart = dashParts[0] ?? "";
-    const rawEnd = dashParts[1] ?? "";
-    const start = parseAtom(rawStart, min, max, names, allowSevenAsZero);
-    // Allow MON-SUN / 5-7 where end 7 wraps to 0
-    const endRawNum = allowSevenAsZero && rawEnd === "7" ? 7 : parseAtom(rawEnd, min, max, names, false);
-    if (endRawNum < start) {
-      throw new Error(`range start ${start} > end ${endRawNum}`);
-    }
-    for (let v = start; v <= endRawNum; v += step) {
-      values.add(allowSevenAsZero && v === 7 ? 0 : v);
+    for (let v = lo; v <= hi; v += step) {
+      values.add(foldSevenToZero && v === 7 ? 0 : v);
     }
   }
   if (values.size === 0) throw new Error(`field "${field}" matched no values`);
@@ -130,7 +128,7 @@ export function parseSchedule(expr: string): ScheduleSpec {
   const hour = parseField(f1, 0, 23, null, false);
   const dom = parseField(f2, 1, 31, null, false);
   const month = parseField(f3, 1, 12, MONTH_NAMES, false);
-  const dow = parseField(f4, 0, 6, DOW_NAMES, true);
+  const dow = parseField(f4, 0, 7, DOW_NAMES, true);
 
   return {
     normalized: fields.join(" "),
@@ -158,6 +156,8 @@ export function validateSchedule(expr: string): ScheduleValidationResult {
 export function isValidTimeZone(timeZone: string): boolean {
   const tz = timeZone.trim();
   if (!tz) return false;
+  // 对齐 Go time.LoadLocation：拒绝纯数字偏移（如 "+08:00" / "-0500" / "+08"）
+  if (/^[+-]\d{2}(?::?\d{2})?$/.test(tz)) return false;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz }).format(0);
     return true;
@@ -240,6 +240,7 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
   let cursorMs = Math.floor(from.getTime() / 60_000) * 60_000 + 60_000;
   const limitMs = cursorMs + maxSearchDays * 86_400_000;
   const results: Date[] = [];
+  const seenWallKeys = new Set<string>();
 
   while (results.length < count && cursorMs <= limitMs) {
     const p = zonedParts(fmt, cursorMs);
@@ -270,7 +271,12 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
       continue;
     }
 
-    results.push(new Date(cursorMs));
+    // DST 秋季回拨同一本地墙钟时刻仅触发一次（对齐后端 schedule.go）
+    const wallKey = `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+    if (!seenWallKeys.has(wallKey)) {
+      seenWallKeys.add(wallKey);
+      results.push(new Date(cursorMs));
+    }
     cursorMs += 60_000;
   }
 

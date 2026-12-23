@@ -496,8 +496,17 @@ export const toWireMonitor = (m: ServiceDetail["monitor"]): ServiceMonitorConfig
   alerts: m.alerts.map(wireRule),
 });
 
-export function createControlServicesSource(transport: ControlTransport, channel: SessionChannel): ServicesSource {
+export function createControlServicesSource(
+  transport: ControlTransport,
+  channel: SessionChannel,
+  getNodeId?: () => string | null,
+): ServicesSource {
   const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
+  const matchesCurrentNode = (policyNodeId: string | null | undefined): boolean => {
+    const current = getNodeId?.()?.trim() || null;
+    const pNode = policyNodeId?.trim() || null;
+    return pNode === current;
+  };
   const adopt = async (req: AdoptRequest, dryRun: boolean, preview: string) =>
     toAdopt((await transport.call<WireAdopt>("service.adopt", { source: req.source, ref: wireRef(req.ref), process: req.process ? { pid: req.process.pid, start: req.process.start } : undefined, env: req.env.length ? req.env : undefined, name: req.name, ...placement(req), dry_run: dryRun, preview })).result);
   return {
@@ -535,8 +544,9 @@ export function createControlServicesSource(transport: ControlTransport, channel
       const list = (await read<BackupPolicyListResult>("backup.policy.list", {}, signal)).policies ?? [];
       return list.filter((p) => {
         if (p.source_kind !== "service_docker") return false;
+        if (!matchesCurrentNode(p.node_id)) return false;
         const spec = p.source_spec as { service_name?: string } | null | undefined;
-        return !spec?.service_name || spec.service_name === name;
+        return spec?.service_name === name;
       });
     },
     async backups(name, signal) {
@@ -546,10 +556,16 @@ export function createControlServicesSource(transport: ControlTransport, channel
       ]);
       const policyIds = new Set(
         (polRes.policies ?? [])
-          .filter((p) => p.source_kind === "service_docker" && (p.source_spec as { service_name?: string } | null)?.service_name === name)
+          .filter(
+            (p) =>
+              p.source_kind === "service_docker"
+              && matchesCurrentNode(p.node_id)
+              && (p.source_spec as { service_name?: string } | null)?.service_name === name,
+          )
           .map((p) => p.id),
       );
-      return (snapRes.snapshots ?? []).filter((s) => !s.deleted_at && (policyIds.size === 0 || policyIds.has(s.policy_id)));
+      if (policyIds.size === 0) return [];
+      return (snapRes.snapshots ?? []).filter((s) => !s.deleted_at && policyIds.has(s.policy_id));
     },
     async backup(name, policyId, mounts) {
       const r = (await transport.call<OpResult>("service.backup", { name, policy_id: policyId, mounts: [...mounts] })).result;

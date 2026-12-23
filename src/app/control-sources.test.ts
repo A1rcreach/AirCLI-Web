@@ -208,6 +208,35 @@ describe("服务的控制服务实现", () => {
       ["service.ext.docker.image.check", { name: "g" }, ""],
     ]);
   });
+  it("容器备份列表：无绑定策略时严格返回空列表，多节点同名容器按当前宿主机 node_id 隔离", async () => {
+    const policies = [
+      { id: "pol-hub-ctrl", name: "hub", source_kind: "hub_control", source_spec: {}, target_id: "t1" },
+      { id: "pol-hub-web", name: "hub-web", source_kind: "service_docker", source_spec: { service_name: "web" }, target_id: "t1" },
+      { id: "pol-node-a-web", name: "a-web", source_kind: "service_docker", node_id: "node-a", source_spec: { service_name: "web" }, target_id: "t1" },
+      { id: "pol-node-b-web", name: "b-web", source_kind: "service_docker", node_id: "node-b", source_spec: { service_name: "web" }, target_id: "t1" },
+    ];
+    const snapshots = [
+      { id: "snap-hub-ctrl", policy_id: "pol-hub-ctrl", verify_state: "verified_integrity", ciphertext_bytes: 100, created_at: 1 },
+      { id: "snap-hub-web", policy_id: "pol-hub-web", verify_state: "verified_integrity", ciphertext_bytes: 100, created_at: 2 },
+      { id: "snap-node-a-web", policy_id: "pol-node-a-web", verify_state: "verified_integrity", ciphertext_bytes: 100, created_at: 3 },
+      { id: "snap-node-b-web", policy_id: "pol-node-b-web", verify_state: "verified_integrity", ciphertext_bytes: 100, created_at: 4 },
+    ];
+    const { transport } = transportWith((op) => ({
+      result: op === "backup.policy.list" ? { policies } : op === "backup.snapshot.list" ? { snapshots } : {},
+    }));
+
+    // 未绑定策略的容器绝不回退展示全集群或 hub_control 快照
+    const hubSrc = createControlServicesSource(transport, NO_CHANNEL, () => null);
+    expect(await hubSrc.backups("unbound-app")).toEqual([]);
+    expect((await hubSrc.backupPolicies("web")).map((p) => p.id)).toEqual(["pol-hub-web"]);
+    expect((await hubSrc.backups("web")).map((s) => s.id)).toEqual(["snap-hub-web"]);
+
+    // 切换到 node-a 时仅返回 node-a 的同名容器策略与快照
+    const nodeASrc = createControlServicesSource(transport, NO_CHANNEL, () => "node-a");
+    expect((await nodeASrc.backupPolicies("web")).map((p) => p.id)).toEqual(["pol-node-a-web"]);
+    expect((await nodeASrc.backups("web")).map((s) => s.id)).toEqual(["snap-node-a-web"]);
+  });
+
   it("运行时扩展：磁盘占用、引擎配置读与预演是运行时作用域的读，写带填了的参数与确认头", async () => {
     const { transport, calls } = transportWith((op) => ({ result: op.endsWith(".df") ? { images: { count: 1, active: 1, size: 10, reclaimable: 0 } } : op.endsWith(".engine.show") ? { path: "/etc/docker/daemon.json", exists: false, config: {} } : op.endsWith(".engine.preview") ? { changes: [{ field: "debug", from: "", to: "true" }], restart: true, warning: { key: "reason.docker.engine_restart", args: { unit: "docker.service" } } } : { op_id: "o", text: { key: "result.runtime.ext_applied", args: { runtime: "docker", name: "engine.set" } } } }), { "runtime.ext.docker.engine.set": "critical", "runtime.ext.docker.volume.create": "standard" });
     const source = createControlRuntimesSource(transport);

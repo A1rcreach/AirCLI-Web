@@ -4,11 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { renderRoute } from "../../testing/render-with-providers";
 import {
+  buildDrillReportCommand,
+  buildOfflineVerifyCommand,
+  buildRecoveryKeyPassphraseCliCommand,
+  decodeBackupPolicy,
+  decodeBackupRun,
   decodeBackupSnapshot,
   decodeBackupStatus,
   decodeBackupTarget,
   isTargetCompatibleWithPolicy,
   type BackupPolicy,
+  type BackupRecoveryKeyInit,
   type BackupSnapshot,
   type BackupTarget,
 } from "./model";
@@ -152,13 +158,152 @@ describe("backups model strict decoders", () => {
     ).toThrow(/unknown snapshot.verify_state/);
   });
 
-  it("enforces direct vs hub_relay node linkage compatibility", () => {
-    const directTarget: BackupTarget = { ...sampleTarget, id: "tgt-d", transfer_mode: "direct", node_id: "node-a" };
-    expect(isTargetCompatibleWithPolicy(sampleTarget, "hub_control", undefined)).toBe(true);
-    expect(isTargetCompatibleWithPolicy(directTarget, "hub_control", undefined)).toBe(false);
-    expect(isTargetCompatibleWithPolicy(directTarget, "host_paths", "node-a")).toBe(true);
-    expect(isTargetCompatibleWithPolicy(directTarget, "host_paths", "node-b")).toBe(false);
-    expect(isTargetCompatibleWithPolicy(sampleTarget, "host_paths", "node-a")).toBe(true);
+  it("normalizes JSON null optional fields from backend to undefined", () => {
+    const st = decodeBackupStatus({
+      activation: "dormant",
+      enabled_policies: 0,
+      total_policies: 0,
+      total_targets: 0,
+      total_snapshots: 0,
+      verified_snapshots: 0,
+      inflight_runs: 0,
+      recovery_key_active: false,
+      recovery_key_fp: null as unknown as undefined,
+      installation_id: "inst-1",
+    });
+    expect(st.recovery_key_fp).toBeUndefined();
+
+    const tgt = decodeBackupTarget({
+      id: "t-null",
+      name: "t-null",
+      kind: "filesystem",
+      node_id: null as unknown as undefined,
+      config: { path: "/var/backups", prefix: "" },
+      secret_set: false,
+      target_key_set: false,
+      transfer_mode: "hub_relay",
+      network_scope: "private_allowed",
+      conditional_create: "required",
+      retention_lock: { mode: "none" },
+      enabled: false,
+      probe_state: "unprobed",
+      probe_detail: null as unknown as string,
+      probed_at: null as unknown as undefined,
+      created_by: "admin",
+      created_at: 1,
+      updated_at: 1,
+    });
+    expect(tgt.node_id).toBeUndefined();
+    expect(tgt.probed_at).toBeUndefined();
+    expect(tgt.probe_detail).toBe("");
+
+    const pol = decodeBackupPolicy({
+      ...samplePolicy,
+      node_id: null as unknown as undefined,
+      verify_schedule_expr: null as unknown as undefined,
+      next_run_at: null as unknown as undefined,
+      next_verify_at: null as unknown as undefined,
+      last_run_at: null as unknown as undefined,
+      chain_head_sha256: null as unknown as string,
+    });
+    expect(pol.node_id).toBeUndefined();
+    expect(pol.verify_schedule_expr).toBeUndefined();
+    expect(pol.next_run_at).toBeUndefined();
+    expect(pol.next_verify_at).toBeUndefined();
+    expect(pol.last_run_at).toBeUndefined();
+    expect(pol.chain_head_sha256).toBe("");
+
+    const run = decodeBackupRun({
+      id: "r-1",
+      policy_id: null as unknown as undefined,
+      policy_name: "p",
+      node_id: null as unknown as undefined,
+      trigger_kind: "manual",
+      scheduled_for: null as unknown as undefined,
+      state: "succeeded",
+      cancel_requested: false,
+      started_at: null as unknown as undefined,
+      finished_at: null as unknown as undefined,
+      bytes_written: 0,
+      error_code: null as unknown as string,
+      error_detail: null as unknown as string,
+      created_at: 1,
+    });
+    expect(run.policy_id).toBeUndefined();
+    expect(run.node_id).toBeUndefined();
+    expect(run.scheduled_for).toBeUndefined();
+    expect(run.started_at).toBeUndefined();
+    expect(run.finished_at).toBeUndefined();
+    expect(run.error_code).toBe("");
+    expect(run.error_detail).toBe("");
+
+    const snap = decodeBackupSnapshot({
+      ...sampleSnapshot,
+      prev_manifest_sha256: null as unknown as string,
+      recovery_key_fp: null as unknown as undefined,
+      verified_at: null as unknown as undefined,
+      deleted_at: null as unknown as undefined,
+      tombstone_key: null as unknown as undefined,
+    });
+    expect(snap.prev_manifest_sha256).toBe("");
+    expect(snap.recovery_key_fp).toBeUndefined();
+    expect(snap.verified_at).toBeUndefined();
+    expect(snap.deleted_at).toBeUndefined();
+    expect(snap.tombstone_key).toBeUndefined();
+  });
+
+  it("enforces ValidatePolicyTargetOwnership compatibility for filesystem vs s3/sftp targets", () => {
+    const s3Direct: BackupTarget = { ...sampleTarget, id: "tgt-s3-d", transfer_mode: "direct", node_id: undefined };
+    const sftpDirect: BackupTarget = {
+      ...sampleTarget,
+      id: "tgt-sftp-d",
+      kind: "sftp",
+      config: { host: "bk.example.com", port: 22, username: "bk", path: "/backups", prefix: "", host_key_pins: ["SHA256:abc"], auth: "private_key" },
+      transfer_mode: "direct",
+      node_id: undefined,
+    };
+    const fsDirect: BackupTarget = {
+      ...sampleTarget,
+      id: "tgt-fs-d",
+      kind: "filesystem",
+      config: { path: "/mnt/bk", prefix: "" },
+      transfer_mode: "direct",
+      node_id: "node-a",
+    };
+    const fsRelay: BackupTarget = {
+      ...sampleTarget,
+      id: "tgt-fs-r",
+      kind: "filesystem",
+      config: { path: "/var/backups", prefix: "" },
+      transfer_mode: "hub_relay",
+      node_id: undefined,
+    };
+    // S3 & SFTP direct targets have no node_id and are allowed for both hub_control and Spoke/Hub-local policies
+    expect(isTargetCompatibleWithPolicy(s3Direct, "hub_control", undefined)).toBe(true);
+    expect(isTargetCompatibleWithPolicy(s3Direct, "host_paths", "node-a")).toBe(true);
+    expect(isTargetCompatibleWithPolicy(s3Direct, "service_docker", undefined)).toBe(true);
+    expect(isTargetCompatibleWithPolicy(sftpDirect, "hub_control", undefined)).toBe(true);
+    expect(isTargetCompatibleWithPolicy(sftpDirect, "host_paths", "node-b")).toBe(true);
+    // filesystem + direct requires matching non-empty policy node_id and forbids hub_control
+    expect(isTargetCompatibleWithPolicy(fsDirect, "hub_control", undefined)).toBe(false);
+    expect(isTargetCompatibleWithPolicy(fsDirect, "host_paths", undefined)).toBe(false);
+    expect(isTargetCompatibleWithPolicy(fsDirect, "host_paths", "node-a")).toBe(true);
+    expect(isTargetCompatibleWithPolicy(fsDirect, "host_paths", "node-b")).toBe(false);
+    // filesystem + hub_relay allows any policy when target has no node_id
+    expect(isTargetCompatibleWithPolicy(fsRelay, "hub_control", undefined)).toBe(true);
+    expect(isTargetCompatibleWithPolicy(fsRelay, "host_paths", "node-a")).toBe(true);
+  });
+
+  it("builds offline CLI commands aligned with AirCLI-CTL flags", () => {
+    expect(buildRecoveryKeyPassphraseCliCommand()).toBe(
+      "airctl backup recovery-key convert --in ./aircreach-recovery.key --to protected --protect-passphrase-file ./passphrase.txt --out ./aircreach-recovery.airkp1.key",
+    );
+    expect(buildOfflineVerifyCommand("snap-1")).toBe(
+      "airctl backup verify snap-1 --from file:///path/to/target --recovery-key-file ./aircreach-recovery.key",
+    );
+    expect(buildDrillReportCommand("snap-1")).toBe(
+      "airctl backup snapshot drill report snap-1 --passed",
+    );
   });
 });
 
@@ -249,8 +394,31 @@ describe("/governance/backups 页面", () => {
     await waitFor(() => expect(backupsSource.calls).toContain("policy.create hub-weekly"));
   });
 
-  it("存储目标 Tab：支持探测能力展示与 direct 模式必填 node_id 校验", async () => {
-    const backupsSource = createTestBackupsSource({ targets: [sampleTarget] });
+  it("存储目标 Tab：S3 direct 不展示且不发 node_id，filesystem direct 必填 node_id 且编辑禁用 transfer_mode，切 kind 清密钥与锁，探测失败报错", async () => {
+    const fsDirectTarget: BackupTarget = {
+      ...sampleTarget,
+      id: "tgt-fs-direct",
+      name: "edge-fs",
+      kind: "filesystem",
+      node_id: "node-a",
+      config: { path: "/mnt/backups", prefix: "" },
+      transfer_mode: "direct",
+      retention_lock: { mode: "none" },
+    };
+    const baseSource = createTestBackupsSource({ targets: [sampleTarget, fsDirectTarget] });
+    const createdPayloads: Array<Parameters<typeof baseSource.createTarget>[0]> = [];
+    let failProbe = false;
+    const backupsSource = {
+      ...baseSource,
+      async createTarget(params: Parameters<typeof baseSource.createTarget>[0]) {
+        createdPayloads.push(params);
+        return baseSource.createTarget(params);
+      },
+      async probeTarget(id: string) {
+        if (failProbe) throw new Error("probe connection refused");
+        return baseSource.probeTarget(id);
+      },
+    };
 
     await renderRoute("/governance/backups?tab=targets", {
       backupsSource,
@@ -258,18 +426,149 @@ describe("/governance/backups 页面", () => {
     });
 
     expect(await screen.findByText("offsite-s3")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /探测/ }));
+    const firstProbeBtn = screen.getAllByRole("button", { name: /探测/ })[0];
+    if (!firstProbeBtn) throw new Error("expected probe button");
+    await userEvent.click(firstProbeBtn);
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
     await waitFor(() => expect(backupsSource.calls).toContain("target.probe tgt-s3-1"));
     expect(await screen.findByText(/最近探测能力实测/)).toBeTruthy();
 
-    // 新建目标时校验 direct 模式必填 node_id
+    // 探测失败应展示 UI 错误
+    failProbe = true;
+    const retryProbeBtn = screen.getAllByRole("button", { name: /探测/ })[0];
+    if (!retryProbeBtn) throw new Error("expected retry probe button");
+    await userEvent.click(retryProbeBtn);
+    await userEvent.click(await screen.findByRole("button", { name: "确认" }));
+    expect(await screen.findByText(/probe connection refused/)).toBeTruthy();
+
+    // 新建 S3 direct 目标：不显示 node_id，提交不带 node_id
     await userEvent.click(screen.getByRole("button", { name: /新建存储目标/ }));
     const dialog = await screen.findByRole("dialog", { name: /新建存储目标/ });
-    await userEvent.type(within(dialog).getByLabelText("目标名称"), "edge-direct");
+    await userEvent.type(within(dialog).getByLabelText("目标名称"), "s3-direct-1");
     await userEvent.click(within(dialog).getByRole("radio", { name: /节点直连/ }));
+    expect(within(dialog).queryByLabelText(/归属节点 ID/)).toBeNull();
+    await userEvent.type(within(dialog).getByLabelText(/Endpoint/), "https://s3.example.com");
+    await userEvent.type(within(dialog).getByLabelText(/Bucket/), "bk-bucket");
+    await userEvent.type(within(dialog).getByLabelText(/Access Key ID/), "AKIA123");
+    await userEvent.type(within(dialog).getByLabelText(/Secret Access Key/), "SECRET456");
+
+    // 切 kind 到 filesystem：重置 retention_lock_mode、清空已输入的 S3 密钥、显示 node_id 且必填
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "不可变保留锁" }));
+    await userEvent.click(await screen.findByRole("option", { name: /服务商托管不可变/ }));
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "存储类型" }));
+    await userEvent.click(await screen.findByRole("option", { name: /显式文件系统目录/ }));
+    const lockTrigger = within(dialog).getByRole("combobox", { name: "不可变保留锁" });
+    expect(lockTrigger.textContent).toContain("无保留锁");
+    await userEvent.click(lockTrigger);
+    const lockOptions = await screen.findAllByRole("option");
+    expect(lockOptions).toHaveLength(1);
+    const onlyLockOpt = lockOptions[0];
+    if (!onlyLockOpt) throw new Error("expected none lock option");
+    await userEvent.click(onlyLockOpt);
+    expect(within(dialog).getByLabelText(/归属节点 ID/)).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
     expect(await within(dialog).findByText(/直连模式（direct）必须填写归属节点 ID/)).toBeTruthy();
+
+    // 切回 s3：旧输入的密钥已清空
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "存储类型" }));
+    await userEvent.click(await screen.findByRole("option", { name: /S3 对象存储/ }));
+    expect((within(dialog).getByLabelText(/Access Key ID/) as HTMLInputElement).value).toBe("");
+    await userEvent.type(within(dialog).getByLabelText(/Access Key ID/), "AKIA789");
+    await userEvent.type(within(dialog).getByLabelText(/Secret Access Key/), "SECRET000");
+    await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(createdPayloads).toHaveLength(1));
+    expect(createdPayloads[0]?.kind).toBe("s3");
+    expect(createdPayloads[0]?.transfer_mode).toBe("direct");
+    expect(createdPayloads[0]?.node_id).toBeUndefined();
+
+    // 编辑 filesystem + direct 目标：禁用 transfer_mode 切换
+    const edgeRow = (await screen.findByText("edge-fs")).closest("tr");
+    if (!edgeRow) throw new Error("expected edge-fs table row");
+    await userEvent.click(within(edgeRow).getByRole("button", { name: /编辑/ }));
+    const editDialog = await screen.findByRole("dialog", { name: /编辑存储目标/ });
+    const relayRadio = within(editDialog).getByRole("radio", { name: /Hub 中转/ }) as HTMLButtonElement;
+    expect(relayRadio.disabled).toBe(true);
+  });
+
+  it("策略 Tab：S3 direct 对 hub_control 与 Spoke 均可选，非 hub_control 策略允许省略 node_id 代表 Hub 本机", async () => {
+    const s3Direct: BackupTarget = { ...sampleTarget, id: "tgt-s3-direct", name: "s3-direct", transfer_mode: "direct", node_id: undefined };
+    const baseSource = createTestBackupsSource({ targets: [s3Direct] });
+    const createdPolicies: Array<Parameters<typeof baseSource.createPolicy>[0]> = [];
+    const backupsSource = {
+      ...baseSource,
+      async createPolicy(params: Parameters<typeof baseSource.createPolicy>[0]) {
+        createdPolicies.push(params);
+        return baseSource.createPolicy(params);
+      },
+    };
+
+    await renderRoute("/governance/backups?tab=policies", {
+      backupsSource,
+      accessSource: createTestFactSource({ ops: BACKUP_ADMIN_OPS }),
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: /新建策略/ }));
+    const dialog = await screen.findByRole("dialog", { name: /新建策略/ });
+    // 默认 hub_control 下 s3-direct 可选
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "存储目标" }));
+    expect(await screen.findByRole("option", { name: /s3-direct/ })).toBeTruthy();
+    await userEvent.click(await screen.findByRole("option", { name: /s3-direct/ }));
+
+    // 切换到 service_docker 且留空 node_id（Hub 本机）仍可保存，node_id 为 undefined
+    await userEvent.type(within(dialog).getByLabelText("策略名称"), "hub-local-docker");
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "来源类型" }));
+    await userEvent.click(await screen.findByRole("option", { name: /Docker 服务/ }));
+    await userEvent.type(within(dialog).getByLabelText("服务名称"), "grafana");
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "存储目标" }));
+    await userEvent.click(await screen.findByRole("option", { name: /s3-direct/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(createdPolicies).toHaveLength(1));
+    expect(createdPolicies[0]?.source_kind).toBe("service_docker");
+    expect(createdPolicies[0]?.node_id).toBeUndefined();
+    expect(createdPolicies[0]?.target_id).toBe("tgt-s3-direct");
+  });
+
+  it("Recovery Key 弹窗：展示真实 recovery-key convert 口令封装命令，且异步关窗后不回写一次性 carrier", async () => {
+    let resolveInit!: (v: BackupRecoveryKeyInit) => void;
+    const baseSource = createTestBackupsSource();
+    const backupsSource = {
+      ...baseSource,
+      initRecoveryKey: () => new Promise<BackupRecoveryKeyInit>((res) => { resolveInit = res; }),
+    };
+
+    await renderRoute("/governance/backups", {
+      backupsSource,
+      accessSource: createTestFactSource({ ops: BACKUP_ADMIN_OPS }),
+    });
+
+    const firstInitBtn = (await screen.findAllByRole("button", { name: /初始化恢复密钥/ }))[0];
+    if (!firstInitBtn) throw new Error("expected init button");
+    await userEvent.click(firstInitBtn);
+    const dialog = await screen.findByRole("dialog", { name: /初始化离线恢复密钥/ });
+    expect(dialog.textContent).toContain("airctl backup recovery-key convert --in ./aircreach-recovery.key --to protected --protect-passphrase-file ./passphrase.txt --out ./aircreach-recovery.airkp1.key");
+    expect(dialog.textContent).not.toContain("recovery-key init --format");
+
+    // 触发异步生成，但在响应返回前关闭弹窗
+    await userEvent.click(within(dialog).getByRole("button", { name: /生成一次性密钥载体/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+
+    // 后端延迟返回一次性私钥载体
+    resolveInit({
+      pending_id: "pend-late",
+      fingerprint: "11223344aabbccdd",
+      confirm_hint: "aabbccdd",
+      carrier: "airk1secretleakedcarrier",
+      previous_snapshots: 0,
+    });
+
+    // 重新打开弹窗，不应泄露或回写刚才的 carrier
+    const reopenInitBtn = (await screen.findAllByRole("button", { name: /初始化恢复密钥/ }))[0];
+    if (!reopenInitBtn) throw new Error("expected reopen init button");
+    await userEvent.click(reopenInitBtn);
+    const reopened = await screen.findByRole("dialog", { name: /初始化离线恢复密钥/ });
+    expect(within(reopened).queryByTestId("recovery-key-carrier")).toBeNull();
+    expect(reopened.textContent).not.toContain("airk1secretleakedcarrier");
   });
 
   it("快照与演练 Tab：展示清单链与校验状态、支持校验/固定及离线 CLI 演练命令（不收私钥）", async () => {
@@ -291,8 +590,10 @@ describe("/governance/backups 页面", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /离线演练 \/ 恢复/ }));
     const dialog = await screen.findByRole("dialog", { name: /离线恢复与沙箱演练指引/ });
-    expect(dialog.textContent).toContain("airctl backup verify snap-acbk-001");
+    expect(dialog.textContent).toContain("airctl backup verify snap-acbk-001 --from file:///path/to/target --recovery-key-file ./aircreach-recovery.key");
+    expect(dialog.textContent).toContain("airctl backup snapshot drill report snap-acbk-001 --passed");
     expect(dialog.textContent).toContain("airctl backup restore-hub");
+    expect(dialog.textContent).toContain("不自动变更校验状态");
     // 浏览器中绝不出现私钥输入框
     expect(within(dialog).queryByLabelText(/私钥/)).toBeNull();
   });

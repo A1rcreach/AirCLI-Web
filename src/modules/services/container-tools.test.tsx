@@ -34,6 +34,9 @@ describe("容器备份与恢复", () => {
     await waitFor(() => expect(servicesSource.calls).toEqual(["backup grafana pol-default"]));
     const list = await screen.findByRole("list", { name: "备份归档" });
     await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
+    // verify_state 走 i18n 文案而非裸英文枚举
+    expect(list.textContent).toContain("完整性已验");
+    expect(list.textContent).not.toContain("verified_integrity");
   });
 
   it("恢复：对话框说明是合并、不是回滚，运行中的容器会短暂停止；输入名字确认后按 snapshot_id 恢复", async () => {

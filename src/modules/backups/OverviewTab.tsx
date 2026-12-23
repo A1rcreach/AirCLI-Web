@@ -115,7 +115,7 @@ export function OverviewTab({ onSwitchTab }: OverviewTabProps) {
           <span className="font-medium text-fg">{row.policy_name || row.policy_id || "—"}</span>
           {row.state === "running" ? (
             <div className="mt-1 h-[2.5px] w-28 overflow-hidden rounded-full bg-line-subtle">
-              <div className="h-full w-1/2 rounded-full bg-accent motion-safe:animate-pulse" />
+              <div className="h-full w-1/2 rounded-full bg-accent animate-breathe" />
             </div>
           ) : null}
         </div>

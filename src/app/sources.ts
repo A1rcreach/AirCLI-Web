@@ -103,7 +103,7 @@ export function createControlSources(): AppSources {
     monitor: lazyAsyncSource(async () => (await import("../modules/monitoring/source")).createControlMonitorSource(hostTransport)),
     system: lazyAsyncSource(async () => (await import("../modules/system/source")).createControlSystemSource(hostTransport)),
     gateway: lazyAsyncSource(async () => (await import("../modules/sites/source")).createControlGatewaySource(hostTransport)),
-    services: lazyServicesSource(async () => (await import("../modules/services/source")).createControlServicesSource(hostTransport, hostSessionChannel)),
+    services: lazyServicesSource(async () => (await import("../modules/services/source")).createControlServicesSource(hostTransport, hostSessionChannel, () => nodeScope.get().nodeId)),
     runtimes: lazyAsyncSource(async () => (await import("../modules/runtimes/source")).createControlRuntimesSource(hostTransport)),
     nodes: lazyAsyncSource(async () => (await import("../modules/nodes/source")).createControlNodesSource(transport)),
     hostUsers: lazyAsyncSource(async () => (await import("../modules/host-users/source")).createControlHostUsersSource(hostTransport)),

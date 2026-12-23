@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, KeyRound, ShieldCheck } from "lucide-react";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -40,10 +40,31 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
   const [confirmCode, setConfirmCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<unknown>(null);
+  const mountedRef = useRef(true);
+  const openRef = useRef(open);
+  const reqIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      reqIdRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    openRef.current = open;
+    if (!open) {
+      reqIdRef.current += 1;
+    }
+  }, [open]);
 
   const resetAndClose = (nextOpen: boolean) => {
     if (!nextOpen) {
-      // 关闭弹窗时立即清空内存中的一次性私钥载体
+      // 关闭弹窗时立即作废在途请求并清空内存中的一次性私钥载体
+      reqIdRef.current += 1;
+      openRef.current = false;
+      setGenerating(false);
       setPending(null);
       setConfirmCode("");
       setCodeError(null);
@@ -53,6 +74,7 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
   };
 
   const handleGenerate = async () => {
+    const reqId = ++reqIdRef.current;
     setApiError(null);
     setCodeError(null);
     setGenerating(true);
@@ -60,11 +82,15 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
       const result = mode === "rotate"
         ? await source.rotateRecoveryKey({ format })
         : await source.initRecoveryKey({ format });
+      if (!mountedRef.current || !openRef.current || reqIdRef.current !== reqId) return;
       setPending(result);
     } catch (err) {
+      if (!mountedRef.current || !openRef.current || reqIdRef.current !== reqId) return;
       setApiError(err);
     } finally {
-      setGenerating(false);
+      if (mountedRef.current && reqIdRef.current === reqId) {
+        setGenerating(false);
+      }
     }
   };
 
@@ -75,12 +101,15 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
       setCodeError(t("backups.rk.confirmCodeMismatch"));
       return;
     }
+    const reqId = reqIdRef.current;
     setCodeError(null);
     setApiError(null);
     try {
       await mutations.confirm.run({ pending_id: pending.pending_id, code: trimmed });
+      if (!mountedRef.current || !openRef.current || reqIdRef.current !== reqId) return;
       resetAndClose(false);
     } catch (err) {
+      if (!mountedRef.current || !openRef.current || reqIdRef.current !== reqId) return;
       setApiError(err);
     }
   };
@@ -96,7 +125,7 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
     URL.revokeObjectURL(url);
   };
 
-  const passphraseCmd = buildRecoveryKeyPassphraseCliCommand(format);
+  const passphraseCmd = buildRecoveryKeyPassphraseCliCommand();
   const convertCmd = buildRecoveryKeyConvertCommand();
 
   return (

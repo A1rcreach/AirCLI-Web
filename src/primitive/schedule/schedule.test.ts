@@ -82,6 +82,29 @@ describe("primitive/schedule", () => {
     expect(runs).toEqual([]);
   });
 
+  it("rejects inverted dow=7-5 range, folds dow=7/2 to Sunday only, and rejects offset-only time zones", () => {
+    expect(validateSchedule("0 0 * * 7-5").ok).toBe(false);
+    const stepSeven = parseSchedule("0 0 * * 7/2");
+    expect([...stepSeven.dow]).toEqual([0]);
+    expect(isValidTimeZone("+08:00")).toBe(false);
+    expect(isValidTimeZone("-05:00")).toBe(false);
+    expect(isValidTimeZone("+08")).toBe(false);
+    expect(isValidTimeZone("America/New_York")).toBe(true);
+  });
+
+  it("fires only once per local wall-clock time during DST fall-back in America/New_York", () => {
+    // 2026-11-01 01:30 occurs twice in America/New_York (05:30Z EDT and 06:30Z EST); must trigger once
+    const runs = nextRuns("30 1 * * *", {
+      from: new Date("2026-11-01T04:00:00Z"),
+      timeZone: "America/New_York",
+      count: 2,
+    });
+    expect(runs.map((d) => d.toISOString())).toEqual([
+      "2026-11-01T05:30:00.000Z",
+      "2026-11-02T06:30:00.000Z",
+    ]);
+  });
+
   it("describes common expressions in zh-CN and en", () => {
     expect(describeSchedule("0 3 * * *", "zh-CN")).toBe("每天 03:00 执行");
     expect(describeSchedule("0 3 * * *", "en")).toBe("Daily at 03:00");

@@ -15,6 +15,7 @@ import { formatBytes } from "../../i18n/format";
 import { useI18n } from "../../i18n/i18n-context";
 import {
   assertNever,
+  buildDrillReportCommand,
   buildOfflineVerifyCommand,
   buildRestoreHubCommand,
   type BackupSnapshot,
@@ -188,6 +189,7 @@ export function SnapshotsTab() {
   ];
 
   const verifyCmd = drillSnap ? buildOfflineVerifyCommand(drillSnap.id) : "";
+  const drillReportCmd = drillSnap ? buildDrillReportCommand(drillSnap.id) : "";
   const restoreHubCmd = drillSnap ? buildRestoreHubCommand(drillSnap.id) : "";
 
   return (
@@ -291,6 +293,14 @@ export function SnapshotsTab() {
                 <div className="flex items-center justify-between gap-2 rounded-md border border-line-subtle bg-page px-3 py-2 font-mono text-2xs text-fg">
                   <code className="overflow-x-auto whitespace-nowrap">{verifyCmd}</code>
                   <CopyCmdButton text={verifyCmd} label={t("backups.drill.verifyCmd")} />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="font-medium text-fg">{t("backups.drill.reportCmd")}</span>
+                <div className="flex items-center justify-between gap-2 rounded-md border border-line-subtle bg-page px-3 py-2 font-mono text-2xs text-fg">
+                  <code className="overflow-x-auto whitespace-nowrap">{drillReportCmd}</code>
+                  <CopyCmdButton text={drillReportCmd} label={t("backups.drill.reportCmd")} />
                 </div>
               </div>
 

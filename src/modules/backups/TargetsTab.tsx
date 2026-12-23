@@ -175,6 +175,7 @@ export function TargetsTab() {
   const [formError, setFormError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<unknown>(null);
   const [lastProbe, setLastProbe] = useState<{ name: string; result: BackupTargetProbe } | null>(null);
+  const [probeError, setProbeError] = useState<unknown>(null);
 
   const closeDialog = () => {
     setDialogOpen(false);
@@ -202,9 +203,14 @@ export function TargetsTab() {
   };
 
   const handleProbe = async (tgt: BackupTarget) => {
-    const res = await source.probeTarget(tgt.id);
-    setLastProbe({ name: tgt.name, result: res });
-    void targetsQ.refetch();
+    setProbeError(null);
+    try {
+      const res = await source.probeTarget(tgt.id);
+      setLastProbe({ name: tgt.name, result: res });
+      void targetsQ.refetch();
+    } catch (err) {
+      setProbeError(err);
+    }
   };
 
   const handleSave = async () => {
@@ -214,12 +220,10 @@ export function TargetsTab() {
     const name = form.name.trim();
     if (!name) return setFormError(t("backups.targets.errNameRequired"));
 
-    const nodeId = form.node_id.trim();
-    if (form.transfer_mode === "direct" && !nodeId) {
+    const isFsDirect = form.kind === "filesystem" && form.transfer_mode === "direct";
+    const nodeId = isFsDirect ? form.node_id.trim() : "";
+    if (isFsDirect && !nodeId) {
       return setFormError(t("backups.targets.errNodeRequiredDirect"));
-    }
-    if (form.transfer_mode === "hub_relay" && nodeId) {
-      return setFormError(t("backups.targets.errNodeForbiddenRelay"));
     }
 
     let config: Record<string, unknown>;
@@ -301,9 +305,11 @@ export function TargetsTab() {
     }
 
     const retentionLock =
-      form.retention_lock_mode === "s3_object_lock" && form.kind === "s3"
-        ? { mode: "s3_object_lock", lock_mode: form.s3_lock_mode, days: Math.max(1, Number.parseInt(form.s3_lock_days, 10) || 1) }
-        : { mode: form.retention_lock_mode === "s3_object_lock" ? "none" : form.retention_lock_mode };
+      form.kind !== "s3"
+        ? { mode: "none" }
+        : form.retention_lock_mode === "s3_object_lock"
+          ? { mode: "s3_object_lock", lock_mode: form.s3_lock_mode, days: Math.max(1, Number.parseInt(form.s3_lock_days, 10) || 1) }
+          : { mode: form.retention_lock_mode };
 
     try {
       if (editing) {
@@ -323,7 +329,7 @@ export function TargetsTab() {
         await mutations.create.run({
           name,
           kind: form.kind,
-          node_id: form.transfer_mode === "direct" ? nodeId : undefined,
+          node_id: isFsDirect ? nodeId : undefined,
           config,
           secret,
           generate_target_key: form.generate_target_key,
@@ -454,6 +460,7 @@ export function TargetsTab() {
       </div>
 
       {targetsQ.error ? <InlineError error={targetsQ.error} /> : null}
+      {probeError ? <InlineError error={probeError} /> : null}
 
       {lastProbe ? (
         <section className="rounded-lg border border-line-subtle bg-raised/70 px-4 py-3 text-xs">
@@ -520,7 +527,21 @@ export function TargetsTab() {
                 value={form.kind}
                 disabled={Boolean(editing)}
                 options={TARGET_KINDS.map((k) => ({ value: k, label: t(`backups.targetKind.${k}`) }))}
-                onValueChange={(v) => setForm((f) => ({ ...f, kind: v as TargetKind }))}
+                onValueChange={(v) => {
+                  const nextKind = v as TargetKind;
+                  setForm((f) => ({
+                    ...f,
+                    kind: nextKind,
+                    node_id: nextKind === "filesystem" && f.transfer_mode === "direct" ? f.node_id : "",
+                    retention_lock_mode: "none",
+                    s3_access_key: "",
+                    s3_secret_key: "",
+                    s3_session_token: "",
+                    sftp_private_key: "",
+                    sftp_passphrase: "",
+                    sftp_password: "",
+                  }));
+                }}
               />
             </div>
 
@@ -530,14 +551,19 @@ export function TargetsTab() {
                 <Segmented<TransferMode>
                   label={t("backups.targets.field.transferMode")}
                   value={form.transfer_mode}
+                  disabled={Boolean(editing) && form.kind === "filesystem"}
                   onValueChange={(v) =>
-                    setForm((f) => ({ ...f, transfer_mode: v, node_id: v === "hub_relay" ? "" : f.node_id }))
+                    setForm((f) => ({
+                      ...f,
+                      transfer_mode: v,
+                      node_id: f.kind === "filesystem" && v === "direct" ? f.node_id : "",
+                    }))
                   }
                   options={TRANSFER_MODES.map((m) => ({ value: m, label: t(`backups.transfer.${m}`) }))}
                 />
               </div>
 
-              {form.transfer_mode === "direct" ? (
+              {form.kind === "filesystem" && form.transfer_mode === "direct" ? (
                 <TextField
                   label={t("backups.targets.field.nodeId")}
                   description={t("backups.targets.field.nodeIdDirectHint")}
@@ -670,7 +696,7 @@ export function TargetsTab() {
               <Select
                 label={t("backups.targets.field.retentionLockMode")}
                 value={form.retention_lock_mode}
-                options={RETENTION_LOCK_MODES.filter((m) => form.kind === "s3" || m !== "s3_object_lock").map((m) => ({
+                options={RETENTION_LOCK_MODES.filter((m) => form.kind === "s3" || m === "none").map((m) => ({
                   value: m,
                   label: t(`backups.lockMode.${m}`),
                 }))}
