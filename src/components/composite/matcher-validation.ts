@@ -1,4 +1,5 @@
 import type { NotifyMatcherSpec } from "../../contract/contract";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 /** 与后端 internal/primitive/matcher 完全一致的运算符枚举 */
 export const MATCHER_OPS = ["=", "!=", "=~", "!~"] as const;
@@ -13,7 +14,7 @@ export interface MatcherValidationError {
 export const REGEX_MATCHER_OPS: ReadonlySet<string> = new Set(["=~", "!~"]);
 
 export function isMatcherOp(op: string): op is MatcherOp {
-  return (MATCHER_OPS as readonly string[]).includes(op);
+  return includesLiteral(MATCHER_OPS, op);
 }
 
 /** 检测 Go RE2 专有命名捕获组语法（JS RegExp 不支持，不应误报为无效正则）。 */

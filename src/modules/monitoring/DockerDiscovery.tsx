@@ -2,7 +2,7 @@ import { useState } from "react";
 import { clsx } from "clsx";
 import { ArrowDownToLine, Boxes, Container, EyeOff, Eye, Radar, Settings2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
@@ -16,9 +16,10 @@ import { useResolvedSetting, useSetSetting } from "../../settings";
 import { adoptRefOf, sortPending } from "./model";
 import { DISCOVERY_MODES, type DiscoveryMode, type DiscoveryRun, type PendingObject } from "./source";
 import { useRuleLabel } from "./labels";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 const OUTCOME_TONE: Record<string, BadgeTone> = { pending: "info", skipped: "warning", registered: "success", ignored: "neutral" };
-const OUTCOMES = ["pending", "skipped", "registered", "ignored"];
+const OUTCOMES = ["pending", "skipped", "registered", "ignored"] as const;
 
 /**
  * Docker 自动发现（发现页的 Docker 视图）：模式（设置 discovery.docker.mode，这里直接切换，其余参数在系统设置的运维分类）、立即执行一次，
@@ -55,7 +56,7 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
   const reason = write.state === "unavailable" ? describeCause(write.cause, i18n) : write.state === "pending" ? t("access.pending") : !resolved ? t("monitor.docker.modeUnknown") : undefined;
   const saveMode = useActionMutation({
     mutationFn: (mode: DiscoveryMode) => setSetting("discovery.docker.mode", mode),
-    success: (_d, mode) => t("monitor.docker.modeSaved", { mode: t(("monitor.docker.mode." + mode) as MessageKey) }),
+    success: (_d, mode) => t("monitor.docker.modeSaved", { mode: tKey(t, "monitor.docker.mode.", mode) }),
     invalidate: [queryMatchers.hostDiscoveryPending],
     onSuccess: () => setDraft(null),
   });
@@ -80,7 +81,7 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
             <Radar aria-hidden className="size-4 text-accent-fg" />
             {t("monitor.docker.title")}
           </p>
-          <p className="mt-1 max-w-2xl text-xs text-fg-tertiary">{shown ? t(("monitor.docker.mode." + shown + ".desc") as MessageKey) : t("monitor.docker.desc")}</p>
+          <p className="mt-1 max-w-2xl text-xs text-fg-tertiary">{shown ? tKey(t, "monitor.docker.mode.", shown, ".desc") : t("monitor.docker.desc")}</p>
         </div>
         <ActionButton op="service.discovery.run" icon={<Radar aria-hidden className="size-3.5" />} question={t("monitor.docker.runQuestion")} onRun={() => void runNow()}>
           {t("monitor.docker.run")}
@@ -91,12 +92,12 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
           {DISCOVERY_MODES.map((m) => (
             <button key={m} type="button" role="radio" aria-checked={shown === m} aria-disabled={reason ? true : undefined} title={reason} onClick={() => (reason ? undefined : setDraft(m === mode ? null : m))}
               className={clsx("h-7 rounded-sm px-3 text-xs transition-colors duration-fast", shown === m ? "bg-raised text-fg shadow-raised" : "text-fg-tertiary hover:text-fg", reason && "cursor-not-allowed")}>
-              {t(("monitor.docker.mode." + m) as MessageKey)}
+              {tKey(t, "monitor.docker.mode.", m)}
             </button>
           ))}
         </div>
         {draft ? (
-          <ActionButton op="setting.system.set" resource="discovery.docker.mode" subject={t(("monitor.docker.mode." + draft) as MessageKey)} variant="primary" question={t("monitor.docker.modeQuestion", { mode: t(("monitor.docker.mode." + draft) as MessageKey) })} onRun={() => void apply()}>
+          <ActionButton op="setting.system.set" resource="discovery.docker.mode" subject={tKey(t, "monitor.docker.mode.", draft)} variant="primary" question={t("monitor.docker.modeQuestion", { mode: tKey(t, "monitor.docker.mode.", draft) })} onRun={() => void apply()}>
             {t("monitor.docker.modeApply")}
           </ActionButton>
         ) : null}
@@ -157,7 +158,7 @@ function PendingTable({ rows }: { rows: readonly PendingObject[] }) {
       header: t("monitor.col.outcome"),
       cell: (o) => (
         <span className="flex flex-wrap items-center gap-1.5">
-          {o.status === "gone" ? <Badge tone="danger" dot>{t("monitor.docker.gone")}</Badge> : <Badge tone={OUTCOME_TONE[o.outcome] ?? "neutral"} dot>{OUTCOMES.includes(o.outcome) ? t(("monitor.docker.outcome." + o.outcome) as MessageKey) : o.outcome}</Badge>}
+          {o.status === "gone" ? <Badge tone="danger" dot>{t("monitor.docker.gone")}</Badge> : <Badge tone={OUTCOME_TONE[o.outcome] ?? "neutral"} dot>{includesLiteral(OUTCOMES, o.outcome) ? tKey(t, "monitor.docker.outcome.", o.outcome) : o.outcome}</Badge>}
           {o.rule ? <span className="font-mono text-2xs text-fg-tertiary" title={rule(o.rule)}>{o.rule}</span> : null}
         </span>
       ),

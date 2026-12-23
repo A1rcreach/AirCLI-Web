@@ -1,4 +1,5 @@
 import type { ServiceRoot as WireRoot } from "../../contract/contract";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 /**
  * 服务根（service.discovery.config / service.discovery.items 的 roots，后端 domain/layout）：一个目录里每个条目是一个服务，按固定的布局排开。
@@ -102,7 +103,7 @@ export function draftOf(r: ServiceRoot): RootDraft {
   return {
     name: r.name,
     path: r.path,
-    pattern: (ROOT_PATTERNS as readonly string[]).includes(r.pattern) ? (r.pattern as RootPattern) : "{service}",
+    pattern: includesLiteral(ROOT_PATTERNS, r.pattern) ? r.pattern : "{service}",
     mode: r.mode === "watch" ? "watch" : "managed",
     monitorDefault: r.monitorDefault,
     ignore: r.ignore,

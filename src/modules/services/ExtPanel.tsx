@@ -1,7 +1,6 @@
 import { RefreshCcw } from "lucide-react";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
@@ -24,11 +23,11 @@ import { fromUnixMillis } from "../../primitive/time";
  */
 export function ExtPanel({ panel }: { panel: string }) {
   const i18n = useI18n();
-  const { t, text } = i18n;
+  const { t, tOr, text } = i18n;
   const { detail } = useServiceDetail();
   const s = detail.info;
   const p = servicePanels(s).find((x) => x.id === panel);
-  const title = p ? t(p.title as MessageKey) : panel;
+  const title = p ? tOr(p.title, p.title) : panel;
   const read = panelRead(s, panel);
   const a = useAvailability(panelOf(panel)?.readOp ?? "service.show", s.name);
   if (p?.kind === "terminal")
@@ -78,7 +77,7 @@ function PanelBody({ name, panel, kind, title }: { name: string; panel: string; 
 
 function PanelContent({ panel, data }: { panel: string; data: PanelData }) {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, tOr } = i18n;
   if (data.kind === "table") {
     return data.rows.length === 0 ? (
       <p className="text-sm text-fg-tertiary">{t("services.panel.empty")}</p>
@@ -89,7 +88,7 @@ function PanelContent({ panel, data }: { panel: string; data: PanelData }) {
             <tr className="border-b border-line-subtle text-left">
               {data.columns.map((c, i) => (
                 <th key={i} scope="col" className="whitespace-nowrap px-3 py-2 font-medium text-fg-tertiary">
-                  {typeof c === "string" ? c : t(("panel." + panel + ".col." + c.key) as MessageKey)}
+                  {typeof c === "string" ? c : tOr("panel." + panel + ".col." + c.key, c.key)}
                 </th>
               ))}
             </tr>
@@ -112,7 +111,7 @@ function PanelContent({ panel, data }: { panel: string; data: PanelData }) {
   if (data.kind === "kv") {
     return (
       <Fields
-        items={data.items.map((it) => [t(("panel." + panel + "." + it.key) as MessageKey), it.value, { mono: true, key: it.key }] as const)}
+        items={data.items.map((it) => [tOr("panel." + panel + "." + it.key, it.key), it.value, { mono: true, key: it.key }] as const)}
         className="max-w-md"
       />
     );

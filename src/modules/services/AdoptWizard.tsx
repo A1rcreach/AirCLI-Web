@@ -4,7 +4,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Eye, Link2, Lock, Packag
 import { EmptyState } from "../../components/composite/EmptyState";
 import { formatDuration } from "../../i18n/format";
 import { useI18n } from "../../i18n/i18n-context";
-import type { Locale, MessageKey } from "../../i18n/locale";
+import { tKey, type Locale } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Skeleton } from "../../primitive/loading";
@@ -27,6 +27,7 @@ import { useServiceRoots } from "../monitoring/public";
 import { defaultHome, placementProblem } from "../monitoring/public";
 import { ADOPT_STEPS } from "./search";
 import { ADOPT_INTENTS, adoptTargets, candidateBlock, candidateMatches, isAutoObserved, placementText, candidateObject, commandLine, refName, serviceNameProblem, suggestedName, suggestedProcessName, type AdoptSearch, type AdoptStep } from "./model";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 /**
  * 收养向导（对话框，头和底部按钮固定、中间滚动）：选对象（systemd unit、Docker 容器或 compose 项目、工作负载、进程）→ 选目标服务（unit）或命名服务（其余）→ 预览 → 确认。
@@ -108,7 +109,7 @@ function WizardBody({ search, onClose }: { search: AdoptSearch; onClose: () => v
     candidate && name && !nameProblem && !placeProblem && (named || unitTarget) ? { source: candidate.source, ref: candidate.ref, process: proc ? { pid: proc.pid, start: proc.start } : null, env, name, home, group } : null;
   const key = request ? [request.source, object, proc?.start ?? "", request.name, request.home, request.group, env.join(",")].join("|") : "";
   const current = preview && preview.key === key ? preview.result : null;
-  const missing = !candidate ? t("services.adopt.pickObject") : nameProblem ? t(("services.name." + nameProblem) as MessageKey) : placeProblem ? t("services.placement.fix") : !request ? t("services.adopt.pickService") : undefined;
+  const missing = !candidate ? t("services.adopt.pickObject") : nameProblem ? tKey(t, "services.name.", nameProblem) : placeProblem ? t("services.placement.fix") : !request ? t("services.adopt.pickService") : undefined;
   const takeover = claimer && isAutoObserved(claimer) ? <Note>{t("services.adopt.takeover", { name: claimer.name })}</Note> : null;
 
   const runPreview = async () => {
@@ -239,7 +240,7 @@ function Stepper({ step }: { step: AdoptStep }) {
           >
             {i < at ? <Check aria-hidden className="size-3" /> : i + 1}
           </span>
-          <span className={clsx("truncate text-xs", i === at ? "font-medium text-fg" : "text-fg-tertiary")}>{t(("services.adopt.step." + s) as MessageKey)}</span>
+          <span className={clsx("truncate text-xs", i === at ? "font-medium text-fg" : "text-fg-tertiary")}>{tKey(t, "services.adopt.step.", s)}</span>
           {i < ADOPT_STEPS.length - 1 ? <span aria-hidden className={clsx("h-px flex-1", i < at ? "bg-accent" : "bg-line-subtle")} /> : null}
         </li>
       ))}
@@ -292,9 +293,9 @@ function ObjectStep({ candidates, runtimes, error, retry, search, onPick }: { ca
       ) : (
         <div role="radiogroup" aria-label={t("services.adopt.step.object")} className="flex flex-col gap-4">
           {groups.map(([src, list]) => (
-            <section key={src} aria-label={t(("services.adopt.group." + src) as MessageKey)} className="flex flex-col gap-1.5">
+            <section key={src} aria-label={tKey(t, "services.adopt.group.", src)} className="flex flex-col gap-1.5">
               <h3 className="type-overline flex items-center gap-2">
-                {t(("services.adopt.group." + src) as MessageKey)}
+                {tKey(t, "services.adopt.group.", src)}
                 <span className="font-mono text-fg-tertiary">{list.length}</span>
               </h3>
               {list.map((c) => (
@@ -394,7 +395,7 @@ function Note({ children }: { children: ReactNode }) {
  * 第二步（容器、compose 项目、工作负载、进程）：不需要先创建服务，名字由用户定；格式、保留名和是否被占用即时提示，最终以服务端为准。
  * 已被服务认领的对象名字锁定为认领它的服务（接管或换绑）。容器：名字默认取容器名；进程：名字默认取程序文件名，是已创建未安装的 managed 服务时交给它。
  */
-function NamingStep({ intro, loaded, name, nameLocked, problem, onName, error, children }: { intro: string; loaded: boolean; name: string; nameLocked: boolean; problem: string | null; onName: (v: string) => void; error: unknown; children?: ReactNode }) {
+function NamingStep({ intro, loaded, name, nameLocked, problem, onName, error, children }: { intro: string; loaded: boolean; name: string; nameLocked: boolean; problem: "format" | "taken" | "reserved" | null; onName: (v: string) => void; error: unknown; children?: ReactNode }) {
   const i18n = useI18n();
   const { t } = i18n;
   const id = useId();
@@ -418,7 +419,7 @@ function NamingStep({ intro, loaded, name, nameLocked, problem, onName, error, c
           className={clsx("h-9 rounded-sm border bg-inset px-3 font-mono text-sm text-fg outline-none transition-colors focus:border-accent read-only:opacity-70", problem ? "border-state-danger" : "border-line")}
         />
         <p id={id + "-name-hint"} className={clsx("text-xs", problem ? "text-state-danger" : "text-fg-tertiary")}>
-          {problem ? t(("services.name." + problem) as MessageKey) : nameLocked ? t("services.adopt.nameLocked") : t("services.name.hint")}
+          {problem ? tKey(t, "services.name.", problem) : nameLocked ? t("services.adopt.nameLocked") : t("services.name.hint")}
         </p>
       </div>
       {children}
@@ -459,7 +460,7 @@ function PlanSteps({ request, result }: { request: AdoptRequest; result: AdoptRe
             <span aria-hidden className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-line font-mono text-2xs text-fg-tertiary">
               {i + 1}
             </span>
-            <span>{(ADOPT_INTENTS as readonly string[]).includes(s) ? t(("services.adopt.intent." + s) as MessageKey, vars) : s}</span>
+            <span>{includesLiteral(ADOPT_INTENTS, s) ? tKey(t, "services.adopt.intent.", s, vars) : s}</span>
           </li>
         ))}
       </ol>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FolderTree, Lock, Plus, RotateCcw, Star, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { ListField } from "../../components/base/ListField";
@@ -52,7 +52,7 @@ function RootsEditor({ roots, onSaved }: { roots: readonly ServiceRoot[]; onSave
   const problems = rows.map((r, i) => (r.builtin ? null : rootProblem(r.draft, next.filter((_, j) => j !== i), base, r.default)));
   const changed = JSON.stringify(next) !== JSON.stringify(roots);
   const firstProblem = problems.find(Boolean);
-  const blocked = !changed ? t("monitor.roots.unchanged") : firstProblem ? t(("monitor.roots.problem." + firstProblem) as MessageKey) : undefined;
+  const blocked = !changed ? t("monitor.roots.unchanged") : firstProblem ? tKey(t, "monitor.roots.problem.", firstProblem) : undefined;
   const patch = (id: number, p: Partial<RootDraft>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, draft: { ...r.draft, ...p } } : r)));
   const add = () => {
     setRows((all) => [...all, { id: nextId, draft: newRootDraft(), builtin: false, default: false }]);
@@ -112,7 +112,7 @@ function RootCard({ row, root, problem, onPatch, onDefault, onRemove }: { row: R
             {t("monitor.roots.default")}
           </Badge>
         ) : null}
-        <Badge tone={d.mode === "managed" ? "success" : "info"}>{t(("monitor.roots.mode." + d.mode) as MessageKey)}</Badge>
+        <Badge tone={d.mode === "managed" ? "success" : "info"}>{tKey(t, "monitor.roots.mode.", d.mode)}</Badge>
         <span className="font-mono text-2xs text-fg-tertiary">{d.pattern}</span>
         <span className="ml-auto flex flex-wrap items-center gap-1">
           {row.default || d.mode !== "managed" ? null : (
@@ -130,13 +130,13 @@ function RootCard({ row, root, problem, onPatch, onDefault, onRemove }: { row: R
       <p className="mt-1 break-all font-mono text-xs text-fg-secondary">{root.path || "—"}</p>
       {row.builtin ? <p className="mt-1 text-xs text-fg-tertiary">{t("monitor.roots.builtinHint")}</p> : (
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <TextField label={t("monitor.roots.name")} mono spellCheck={false} autoComplete="off" value={d.name} onChange={(e) => onPatch({ name: e.target.value.trim() })} error={problem === "name" || problem === "taken" ? t(("monitor.roots.problem." + problem) as MessageKey) : undefined} />
-          <Select label={t("monitor.roots.modeLabel")} value={d.mode} onValueChange={(v) => onPatch({ mode: v === "watch" ? "watch" : "managed" })} options={ROOT_MODES.map((m) => ({ value: m, label: t(("monitor.roots.mode." + m) as MessageKey) }))} description={t(("monitor.roots.mode." + d.mode + ".desc") as MessageKey)} error={problem === "defaultWatch" ? t("monitor.roots.problem.defaultWatch") : undefined} />
-          <Select label={t("monitor.roots.pattern")} value={d.pattern} onValueChange={(v) => onPatch({ pattern: ROOT_PATTERNS.find((p) => p === v) ?? "{service}" })} options={ROOT_PATTERNS.map((p) => ({ value: p, label: p }))} description={t("monitor.roots.patternHint")} />
+          <TextField label={t("monitor.roots.name")} mono spellCheck={false} autoComplete="off" value={d.name} onChange={(e) => onPatch({ name: e.target.value.trim() })} error={problem === "name" || problem === "taken" ? tKey(t, "monitor.roots.problem.", problem) : undefined} />
+          <Select label={t("monitor.roots.modeLabel")} value={d.mode} onValueChange={(v) => onPatch({ mode: v })} options={ROOT_MODES.map((m) => ({ value: m, label: tKey(t, "monitor.roots.mode.", m) }))} description={tKey(t, "monitor.roots.mode.", d.mode, ".desc")} error={problem === "defaultWatch" ? t("monitor.roots.problem.defaultWatch") : undefined} />
+          <Select label={t("monitor.roots.pattern")} value={d.pattern} onValueChange={(v) => onPatch({ pattern: v })} options={ROOT_PATTERNS.map((p) => ({ value: p, label: p }))} description={t("monitor.roots.patternHint")} />
           {d.mode === "watch" ? (
-            <TextField label={t("monitor.roots.path")} mono spellCheck={false} autoComplete="off" placeholder="/srv/apps" value={d.path} onChange={(e) => onPatch({ path: e.target.value.trim() })} error={problem && ["path", "overlap", "airctl"].includes(problem) ? t(("monitor.roots.problem." + problem) as MessageKey) : undefined} />
+            <TextField label={t("monitor.roots.path")} mono spellCheck={false} autoComplete="off" placeholder="/srv/apps" value={d.path} onChange={(e) => onPatch({ path: e.target.value.trim() })} error={problem === "path" || problem === "overlap" || problem === "airctl" ? tKey(t, "monitor.roots.problem.", problem) : undefined} />
           ) : (
-            <TextField label={t("monitor.roots.path")} mono readOnly value={root.path} description={t("monitor.roots.managedPath")} error={problem && ["path", "overlap", "airctl"].includes(problem) ? t(("monitor.roots.problem." + problem) as MessageKey) : undefined} />
+            <TextField label={t("monitor.roots.path")} mono readOnly value={root.path} description={t("monitor.roots.managedPath")} error={problem === "path" || problem === "overlap" || problem === "airctl" ? tKey(t, "monitor.roots.problem.", problem) : undefined} />
           )}
         </div>
       )}

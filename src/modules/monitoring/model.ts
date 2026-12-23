@@ -1,4 +1,5 @@
 import { DISCOVERY_VIEWS, type DiscoveryView, type MonitorSearch } from "./search";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 export type { DiscoveryView, MonitorSearch };
 import { ITEM_CATEGORIES, managedScope, type DiscoveryObject, type Finding, type ItemCategory, type MonitorItem, type PendingObject, type ScanScope } from "./source";
@@ -52,7 +53,7 @@ export function filterItems(all: readonly MonitorItem[], s: MonitorSearch): Moni
 /** 每个分类的条目数（只算选中的服务根） */
 export function categoryCounts(all: readonly MonitorItem[], root: string | undefined): Record<ItemCategory, number> {
   const out = Object.fromEntries(ITEM_CATEGORIES.map((c) => [c, 0])) as Record<ItemCategory, number>;
-  for (const i of all) if ((!root || i.root === root) && (ITEM_CATEGORIES as readonly string[]).includes(i.category)) out[i.category as ItemCategory]++;
+  for (const i of all) if ((!root || i.root === root) && includesLiteral(ITEM_CATEGORIES, i.category)) out[i.category]++;
   return out;
 }
 
@@ -66,7 +67,7 @@ export const PENDING_OUTCOMES = ["pending", "skipped", "registered", "ignored"] 
 
 export function sortPending(all: readonly PendingObject[]): PendingObject[] {
   const rank = (o: string) => {
-    const i = (PENDING_OUTCOMES as readonly string[]).indexOf(o);
+    const i = PENDING_OUTCOMES.findIndex((x) => x === o);
     return i < 0 ? PENDING_OUTCOMES.length : i;
   };
   return [...all].sort((a, b) => Number(b.status === "gone") - Number(a.status === "gone") || rank(a.outcome) - rank(b.outcome) || a.key.localeCompare(b.key));

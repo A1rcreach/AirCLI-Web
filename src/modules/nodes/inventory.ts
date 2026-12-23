@@ -1,5 +1,6 @@
 import { PHASES } from "../services/public";
 import type { Phase } from "../services/public";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 /** 节点上报的库存摘要里的一个服务（后端 inventory_json.services[]） */
 export type InventoryService = {
@@ -48,5 +49,5 @@ export function parseInventory(raw: string): InventoryParse {
 
 /** 相位缺失或不认识时按「未知」显示，与服务列表一致 */
 export function inventoryPhase(phase: string): Phase {
-  return (PHASES as readonly string[]).includes(phase) ? (phase as Phase) : "unknown";
+  return includesLiteral(PHASES, phase) ? phase : "unknown";
 }

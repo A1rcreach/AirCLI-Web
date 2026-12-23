@@ -1,4 +1,5 @@
 import type { MessageKey } from "../i18n/locale";
+import { includesLiteral } from "../primitive/includes-literal";
 
 const BUILTIN = ["admin", "self", "owner", "anonymous", "deny"] as const;
 type Builtin = (typeof BUILTIN)[number];
@@ -10,7 +11,7 @@ export function parseRule(rule: string): RuleId {
   const slash = rule.indexOf("/");
   const source = rule.slice(0, slash);
   const name = rule.slice(slash + 1);
-  if (slash > 0 && source === "builtin" && (BUILTIN as readonly string[]).includes(name)) return { kind: "builtin", name: name as Builtin };
+  if (slash > 0 && source === "builtin" && includesLiteral(BUILTIN, name)) return { kind: "builtin", name };
   if (slash > 0 && source === "internal" && name) return { kind: "internal", principal: name };
   const role = slash > 0 && source === "role" ? /^([^@]+)@(\d+)$/.exec(name) : null;
   if (role?.[1] && role[2]) return { kind: "role", role: role[1], version: Number(role[2]) };

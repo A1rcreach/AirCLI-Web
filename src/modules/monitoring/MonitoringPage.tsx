@@ -5,7 +5,7 @@ import { Eye, RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
 import * as m from "motion/react-m";
 import { errorDetail } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -68,7 +68,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
   const view: DiscoveryView = search.view ?? "findings";
   const tab = (key: DiscoveryView) => ({
     key,
-    label: t(("monitor.view." + key) as MessageKey),
+    label: tKey(t, "monitor.view.", key),
     to: DISCOVERY_PATH,
     params: { hostId },
     search: key === "findings" ? { state: search.state, severity: search.severity, kind: search.kind, q: search.q } : key === "items" ? { view: key, category: search.category, root: search.root, q: search.q } : { view: key },
@@ -202,7 +202,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
                   variant="filter"
                   label={t("monitor.filter.severity")}
                   value={search.severity ?? ALL}
-                  onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : (v as "warning" | "info") })}
+                  onValueChange={(v) => setSearch({ severity: v === ALL ? undefined : v })}
                   options={[
                     { value: ALL, label: t("audit.filter.all") },
                     { value: "warning", label: t("monitor.severity.warning") },
@@ -216,7 +216,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
                   onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })}
                   options={[
                     { value: ALL, label: t("audit.filter.all") },
-                    ...FINDING_KINDS.map((k) => ({ value: k, label: t(("monitor.kind." + k) as MessageKey) })),
+                    ...FINDING_KINDS.map((k) => ({ value: k, label: tKey(t, "monitor.kind.", k) })),
                   ]}
                 />
               </FilterBar>

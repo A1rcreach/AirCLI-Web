@@ -1,3 +1,4 @@
+import { includesLiteral } from "../../primitive/includes-literal";
 /**
  * 服务域的地址搜索参数解析：只被路由的 validateSearch 静态引用，因此必须保持零运行时依赖
  * （不引入 source / model），避免把服务数据源拖进首屏入口。
@@ -18,7 +19,7 @@ export function parseServiceSearch(raw: Record<string, unknown>): ServiceSearch 
   const out: ServiceSearch = {};
   const q = typeof raw.q === "string" ? raw.q.trim() : "";
   if (q) out.q = q;
-  const phase = list(raw.phase).filter((p): p is Phase => (PHASES as readonly string[]).includes(p));
+  const phase = list(raw.phase).filter((p): p is Phase => includesLiteral(PHASES, p));
   if (phase.length) out.phase = [...new Set(phase)];
   const runtime = list(raw.runtime);
   if (runtime.length) out.runtime = [...new Set(runtime)];
@@ -58,6 +59,6 @@ export function parseAdoptSearch(raw: Record<string, unknown>): AdoptSearch {
   const env = list(raw.env);
   if (env.length) out.env = [...new Set(env)];
   const step = str(raw.step);
-  if (step && (ADOPT_STEPS as readonly string[]).includes(step)) out.step = step as AdoptStep;
+  if (step && includesLiteral(ADOPT_STEPS, step)) out.step = step;
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as AdoptSearch;
 }

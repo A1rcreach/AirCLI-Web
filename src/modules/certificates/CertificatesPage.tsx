@@ -134,7 +134,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
                     variant="filter"
                     label={t("cert.col.source")}
                     value={search.kind ?? ALL}
-                    onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : (v as CertSearch["kind"]) })}
+                    onValueChange={(v) => setSearch({ kind: v === ALL ? undefined : v })}
                     options={[
                       { value: ALL, label: t("audit.filter.all") },
                       { value: "acme", label: t("cert.source.acme") },
@@ -145,7 +145,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
                     variant="filter"
                     label={t("cert.filter.expiring")}
                     value={search.expiring ? String(search.expiring) : ALL}
-                    onValueChange={(v) => setSearch({ expiring: v === ALL ? undefined : (Number(v) as CertSearch["expiring"]) })}
+                    onValueChange={(v) => setSearch({ expiring: v === ALL ? undefined : EXPIRING.find((d) => String(d) === v) })}
                     options={[{ value: ALL, label: t("audit.filter.all") }, ...EXPIRING.map((d) => ({ value: String(d), label: t("cert.filter.within", { n: d }) }))]}
                   />
                 </FilterBar>

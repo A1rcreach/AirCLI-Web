@@ -1,3 +1,4 @@
+import { includesLiteral } from "../../primitive/includes-literal";
 export const ALERT_DELIVERY_TABS = ["deliveries", "channels", "routes", "policies"] as const;
 export type AlertDeliveryTab = (typeof ALERT_DELIVERY_TABS)[number];
 
@@ -6,8 +7,8 @@ export interface AlertDeliverySearch {
 }
 
 export function parseAlertDeliverySearch(raw: Record<string, unknown>): AlertDeliverySearch {
-  const tab = typeof raw.tab === "string" && (ALERT_DELIVERY_TABS as readonly string[]).includes(raw.tab)
-    ? (raw.tab as AlertDeliveryTab)
+  const tab = includesLiteral(ALERT_DELIVERY_TABS, raw.tab)
+    ? raw.tab
     : "deliveries";
   return { tab };
 }

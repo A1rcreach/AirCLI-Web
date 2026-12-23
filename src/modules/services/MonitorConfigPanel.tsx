@@ -6,7 +6,7 @@ import { Badge } from "../../components/base/Badge";
 import { Checkbox } from "../../components/base/Checkbox";
 import { Select } from "../../components/base/Select";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { AccessFieldset } from "../../access/ui";
 import { useFieldsetReason } from "../../access/ui";
 import { Switch } from "../../components/base/Switch";
@@ -206,7 +206,7 @@ function MonitorForm({
   const patchCollect = (p: Partial<MonitorDraft["collect"]>) => onDraft((d) => ({ ...d, collect: { ...d.collect, ...p } }));
   const cProblem = collectProblem(parsed.collect, catalog);
   const aProblem = alertsProblem(parsed.alerts, catalog);
-  const invalid = cProblem ? t(("services.monitor.collect.problem." + cProblem) as MessageKey) : aProblem ? t(("services.monitor.alerts.problem." + aProblem.problem) as MessageKey, { n: aProblem.index + 1 }) : undefined;
+  const invalid = cProblem ? tKey(t, "services.monitor.collect.problem.", cProblem) : aProblem ? tKey(t, "services.monitor.alerts.problem.", aProblem.problem, { n: aProblem.index + 1 }) : undefined;
 
   return (
     <div className="flex flex-col gap-4">

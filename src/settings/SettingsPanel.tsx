@@ -25,6 +25,8 @@ import { SoundscapePreference } from "./SoundscapePreference";
 import type { Resolved } from "./resolve";
 import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore } from "./settings-context";
 import { unixSeconds } from "../primitive/time";
+import { includesLiteral } from "../primitive/includes-literal";
+import { tKey } from "../i18n/locale";
 
 /**
  * 配置面板：只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识任何业务模块。
@@ -251,7 +253,7 @@ function ThemeSwatchPicker({
   const label = (v: string) => {
     const fromCatalog = desc.text[locale].values?.[v];
     if (fromCatalog) return fromCatalog;
-    if ((THEMES as readonly string[]).includes(v)) return t(`shell.theme.${v}` as Parameters<typeof t>[0]);
+    if (includesLiteral(THEMES, v)) return tKey(t, "shell.theme.", v);
     return v;
   };
   return (

@@ -188,7 +188,7 @@ export function HostUsersPage() {
             <Select
               label={t("hostUsers.col.kind")}
               value={kind}
-              onValueChange={(v) => setKind(v as HostUserKind)}
+              onValueChange={setKind}
               options={kindOptions}
             />
           </div>

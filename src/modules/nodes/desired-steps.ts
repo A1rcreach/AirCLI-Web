@@ -1,4 +1,5 @@
 import type { Step } from "../../contract/contract";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 /** Desired 可提交的计划意图（与后端 api.Intent / plan 步骤一致）。 */
 export const DESIRED_INTENTS = [
@@ -63,7 +64,7 @@ export function validateDesiredSteps(steps: readonly DesiredStepDraft[]): StepVa
     const n = i + 1;
     if (!s.intent.trim()) {
       issues.push({ index: n, message: "intent required" });
-    } else if (!(DESIRED_INTENTS as readonly string[]).includes(s.intent.trim())) {
+    } else if (!includesLiteral(DESIRED_INTENTS, s.intent.trim())) {
       issues.push({ index: n, message: "unknown intent: " + s.intent.trim() });
     }
     if (!s.target.trim()) {

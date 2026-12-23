@@ -3,7 +3,7 @@ import { Cable, Download, Eraser, Hammer, MoreHorizontal, Pause, Play, Power, Po
 import { useState, type ReactNode } from "react";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import {
@@ -62,7 +62,7 @@ export function ServiceActions({ service: s }: { service: Service }) {
   const { services: source } = useSources();
   const lifecycle = useActionMutation({
     mutationFn: (a: Action) => source.act(s.name, a),
-    success: (_d, a) => t(("services.done." + a) as MessageKey, { name: s.name }),
+    success: (_d, a) => tKey(t, "services.done.", a, { name: s.name }),
     invalidate: [queryMatchers.hostServices, queryMatchers.hostDashboardServices],
   });
   const extAction = useActionMutation({
@@ -286,10 +286,10 @@ function LifecyclePrimaryButton({
       icon={ICONS[action]}
       variant={variant ?? (action === "start" && sup.ok ? "primary" : "secondary")}
       blocked={sup.ok ? undefined : showBackendText(sup.reason, text, noCaps)}
-      question={t(("services.confirm." + action) as MessageKey, { name: s.name })}
+      question={tKey(t, "services.confirm.", action, { name: s.name })}
       onRun={onRun}
     >
-      {t(("services.action." + action) as MessageKey)}
+      {tKey(t, "services.action.", action)}
     </ActionButton>
   );
 }
@@ -328,8 +328,8 @@ function LifecycleMenuItem({
   const blocked = sup.ok ? undefined : showBackendText(sup.reason, text, noCaps);
   const reason = blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
   const tier = a.state === "available" ? a.confirm : "none";
-  const label = t(("services.action." + action) as MessageKey);
-  const question = t(("services.confirm." + action) as MessageKey, { name: s.name });
+  const label = tKey(t, "services.action.", action);
+  const question = tKey(t, "services.confirm.", action, { name: s.name });
 
   return (
     <DropdownMenuItem

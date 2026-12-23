@@ -2,7 +2,7 @@ import { useContext, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { ArrowLeft, ShieldAlert, Unplug } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../layout/viewport";
 import { Badge } from "../../components/base/Badge";
 import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
@@ -264,7 +264,7 @@ function TakeOver({ service: s }: { service: Service }) {
 }
 
 function DetailWorkbench({ service: s, search, children }: { service: Service; search: ServiceSearch; children: ReactNode }) {
-  const { t } = useI18n();
+  const { t, tOr } = useI18n();
   const hostId = useCurrentHostId();
   const { pathname } = useCurrentRoute();
   const terminalVisible = useAdminVisible("service.ext.docker.exec", s.name);
@@ -277,8 +277,8 @@ function DetailWorkbench({ service: s, search, children }: { service: Service; s
     { key: "metrics", label: t("services.tab.metrics"), to: "/hosts/$hostId/services/$name/metrics" as const, params, search: { ...search }, current: pathname === base + "/metrics" },
     { key: "monitoring", label: t("services.tab.monitoring"), to: "/hosts/$hostId/services/$name/monitoring" as const, params, search: { ...search }, current: pathname === base + "/monitoring" },
     ...[
-      ...frontPanels(s).map((id) => ({ id, label: t(("services.tab." + id) as MessageKey) })),
-      ...panels.filter((p) => p.kind !== "terminal" || terminalVisible).map((p) => ({ id: p.id, label: t(p.title as MessageKey) })),
+      ...frontPanels(s).map((id) => ({ id, label: tKey(t, "services.tab.", id) })),
+      ...panels.filter((p) => p.kind !== "terminal" || terminalVisible).map((p) => ({ id: p.id, label: tOr(p.title, p.title) })),
     ].map(({ id, label }) => ({
       key: id,
       label,

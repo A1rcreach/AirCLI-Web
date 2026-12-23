@@ -1,6 +1,6 @@
 import { Boxes, Container, Layers } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Select } from "../../components/base/Select";
 import { DataTable, type Column } from "../../components/composite/DataTable";
@@ -28,12 +28,12 @@ export function ItemsView({ data, search, setSearch }: { data: MonitorItems; sea
     <>
       <div className="mb-3">
         <FilterBar label={t("common.filter.label")} search={<SearchInput label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={(q) => setSearch({ q: q || undefined })} placeholder={t("monitor.filter.itemsPlaceholder")} />}>
-          <Select variant="filter" label={t("monitor.filter.category")} value={category} onValueChange={(v) => setSearch({ category: v === "service" ? undefined : (v as MonitorSearch["category"]) })} options={ITEM_CATEGORIES.map((c) => ({ value: c, label: t(("monitor.category." + c) as MessageKey) + " · " + counts[c] }))} />
-          <Select variant="filter" label={t("monitor.filter.root")} value={search.root ?? ALL} onValueChange={(v) => setSearch({ root: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("monitor.filter.allRoots") }, ...data.roots.map((r) => ({ value: r.name, label: r.name + " · " + t(("monitor.roots.mode." + (r.mode === "watch" ? "watch" : "managed")) as MessageKey) }))]} />
+          <Select variant="filter" label={t("monitor.filter.category")} value={category} onValueChange={(v) => setSearch({ category: v === "service" ? undefined : v })} options={ITEM_CATEGORIES.map((c) => ({ value: c, label: tKey(t, "monitor.category.", c) + " · " + counts[c] }))} />
+          <Select variant="filter" label={t("monitor.filter.root")} value={search.root ?? ALL} onValueChange={(v) => setSearch({ root: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("monitor.filter.allRoots") }, ...data.roots.map((r) => ({ value: r.name, label: r.name + " · " + tKey(t, "monitor.roots.mode.", r.mode === "watch" ? "watch" : "managed") }))]} />
         </FilterBar>
       </div>
       <p className="mb-3 text-sm text-fg-tertiary">
-        {t(("monitor.category." + category + ".desc") as MessageKey)}
+        {tKey(t, "monitor.category.", category, ".desc")}
         {root ? <span className="ml-1 font-mono text-xs">{root.path + " · " + root.pattern}</span> : null}
       </p>
       <ItemsTable rows={filterItems(data.items, search)} />

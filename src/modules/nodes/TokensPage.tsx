@@ -144,7 +144,7 @@ export function TokensPage() {
             <Select
               label={t("nodes.token.kind")}
               value={kind}
-              onValueChange={(v) => setKind(v as "once" | "reusable")}
+              onValueChange={setKind}
               options={[
                 { value: "once", label: t("nodes.token.once") },
                 { value: "reusable", label: t("nodes.token.reusable") },

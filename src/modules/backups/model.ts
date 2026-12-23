@@ -11,6 +11,7 @@ import type {
   BackupTargetProbeResult,
 } from "../../contract/contract";
 import type { RetentionPolicy } from "../../primitive/retention";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 export function assertNever(x: never): never {
   throw new Error(`unexpected value: ${String(x)}`);
@@ -201,7 +202,7 @@ export type BackupTargetProbe = BackupTargetProbeResult;
 export type BackupPolicyPreview = BackupPolicyPreviewResult;
 
 function requireEnum<T extends string>(value: string, allowed: readonly T[], field: string): T {
-  if ((allowed as readonly string[]).includes(value)) return value as T;
+  if (includesLiteral(allowed, value)) return value;
   throw new Error(`unknown ${field}: "${value}"`);
 }
 

@@ -8,6 +8,7 @@ import {
   type MaterialTierOptions,
 } from "./registry";
 import { THEMES, type MaterialTier, type ThemeManifest, type ThemeName } from "./types";
+import { includesLiteral } from "../primitive/includes-literal";
 
 export {
   THEMES,
@@ -50,7 +51,7 @@ export const REDUCED_TRANSPARENCY_QUERY = "(prefers-reduced-transparency: reduce
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 export function isThemeName(value: unknown): value is ThemeName {
-  return typeof value === "string" && (THEMES as readonly string[]).includes(value);
+  return includesLiteral(THEMES, value);
 }
 
 /** ui.theme 的值 → 实际主题（system 按系统偏好落到 dark 或 light）。 */

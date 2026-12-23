@@ -1,30 +1,31 @@
 import { useI18n } from "../../i18n/i18n-context";
 import { formatBytes } from "../../i18n/format";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { useSettingValue } from "../../settings";
 import { FINDING_KINDS } from "./model";
 import { valueKind, type ValueKind } from "./series";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 /** 认得的判定规则（R1–R8、pending、group）：写进 monitor.rule.<规则> 的文案；别的原样显示 */
-const RULES = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "pending", "group"];
+const RULES = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "pending", "group"] as const;
 
 export function useRuleLabel(): (rule: string) => string {
   const { t } = useI18n();
-  return (rule) => (RULES.includes(rule) ? t(("monitor.rule." + rule) as MessageKey) : rule);
+  return (rule) => (includesLiteral(RULES, rule) ? tKey(t, "monitor.rule.", rule) : rule);
 }
 
 /** 认得的发现类别的名字；未知类别原样显示 */
 export function useFindingKindLabel(): (kind: string) => string {
   const { t } = useI18n();
-  return (kind) => ((FINDING_KINDS as readonly string[]).includes(kind) ? t(("monitor.kind." + kind) as MessageKey) : kind);
+  return (kind) => (includesLiteral(FINDING_KINDS, kind) ? tKey(t, "monitor.kind.", kind) : kind);
 }
 
 /** 认得的指标（后端 domain/monitor Metrics）：名字写进 monitor.metric.<指标>；新指标原样显示 */
-const METRICS = ["cpu", "memory", "pids", "io_read", "io_write", "net_rx", "net_tx", "restarts", "up", "running"];
+const METRICS = ["cpu", "memory", "pids", "io_read", "io_write", "net_rx", "net_tx", "restarts", "up", "running"] as const;
 
 export function useMetricLabel(): (metric: string) => string {
   const { t } = useI18n();
-  return (metric) => (METRICS.includes(metric) ? t(("monitor.metric." + metric) as MessageKey) : metric);
+  return (metric) => (includesLiteral(METRICS, metric) ? tKey(t, "monitor.metric.", metric) : metric);
 }
 
 /**
@@ -49,5 +50,6 @@ export function useMeasure(): (value: number, unit: string, counter: boolean) =>
 /** 单位给人看的名字（告警阈值旁的提示：阈值按指标原单位填，cores 是核数、bytes 是字节） */
 export function useUnitLabel(): (unit: string) => string {
   const { t } = useI18n();
-  return (unit) => (["cores", "bytes", "count", "bool"].includes(unit) ? t(("monitor.unit." + unit) as MessageKey) : unit);
+  const UNITS = ["cores", "bytes", "count", "bool"] as const;
+  return (unit) => (includesLiteral(UNITS, unit) ? tKey(t, "monitor.unit.", unit) : unit);
 }

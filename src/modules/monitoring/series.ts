@@ -6,6 +6,7 @@
  * 这里只有类型与纯函数；时间统一为 Unix 秒（后端是毫秒，换算在 source.ts）。
  */
 import { toRule, wireRule, type AlertRule, type CollectConfig } from "../../contract/monitor";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 export { toRule, wireRule, type AlertRule, type CollectConfig };
 
@@ -114,7 +115,7 @@ export function alertsProblem(rules: readonly AlertRule[], catalog: MonitorCatal
   if (rules.length > maxAlerts) return { index: maxAlerts, problem: "count" };
   for (const [index, r] of rules.entries()) {
     if (!r.metric || (catalog && !catalog.metrics.some((d) => d.name === r.metric))) return { index, problem: "metric" };
-    if (!(ALERT_OPS as readonly string[]).includes(r.op)) return { index, problem: "op" };
+    if (!includesLiteral(ALERT_OPS, r.op)) return { index, problem: "op" };
     if (!Number.isFinite(r.threshold)) return { index, problem: "threshold" };
     if (!Number.isInteger(r.forSeconds) || r.forSeconds < 0 || r.forSeconds > maxFor) return { index, problem: "for" };
   }

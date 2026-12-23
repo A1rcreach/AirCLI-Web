@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Plug, TerminalSquare, Unplug } from "lucide-react";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
@@ -33,7 +33,7 @@ type TermState = { kind: "idle" } | { kind: "connecting" } | { kind: "live"; con
  */
 export function TerminalPanel({ service: s, panel }: { service: Service; panel: ServicePanel }) {
   const i18n = useI18n();
-  const { t, text: renderText } = i18n;
+  const { t, tOr, text: renderText } = i18n;
   const { services: source } = useSources();
   const { nodeId } = useNodeScope();
   const read = panelRead(s, panel.id);
@@ -44,7 +44,7 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
   const screenRef = useRef(screen);
   const session = useRef<TerminalSession | null>(null);
   const size = useRef({ cols: DEFAULT_COLS, rows: DEFAULT_ROWS });
-  const title = t(panel.title as MessageKey);
+  const title = tOr(panel.title, panel.title);
 
   useEffect(() => () => {
     session.current?.close();
@@ -61,7 +61,7 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
   const note = (text: string, color: number) => update((sc) => writeScreen(sc, (sc.cursor.col ? "\r\n" : "") + "\x1b[" + color + "m" + text + "\x1b[0m\r\n"));
   const endText = (end: TerminalEnd) =>
     end.kind === "result"
-      ? t(("services.terminal.ended." + (end.result.ended ?? "client")) as MessageKey, { exit: end.result.exit ?? 0 })
+      ? tOr("services.terminal.ended." + (end.result.ended ?? "client"), end.result.ended ?? "client", { exit: end.result.exit ?? 0 })
       : end.kind === "closed"
         ? end.reason
           ? i18n.text(end.reason)
@@ -114,7 +114,7 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
       </Badge>
     ) : (
       <Badge tone={state.kind === "connecting" ? "info" : state.kind === "ended" && state.end.kind !== "result" ? "warning" : "neutral"} dot={state.kind === "connecting"}>
-        {t(("services.terminal.state." + state.kind) as MessageKey)}
+        {tKey(t, "services.terminal.state.", state.kind)}
       </Badge>
     );
   return (

@@ -6,31 +6,37 @@ import { useI18n } from "../../i18n/i18n-context";
 import { FieldFrame } from "./field-frame";
 import { controlFrameClassName, describedBy } from "./field-control";
 
-export interface SelectOption {
-  value: string;
+export interface SelectOption<V extends string = string> {
+  value: V;
   label: ReactNode;
   disabled?: boolean;
 }
 
-interface SelectProps {
+interface SelectProps<V extends string = string> {
   /** field：带可见标签的表单字段；filter：工具条里的胶囊，标签写在触发器里（“角色 · 全部”），无障碍名仍是标签 */
   variant?: "field" | "filter";
   label: ReactNode;
-  options: readonly SelectOption[];
-  value?: string;
-  defaultValue?: string;
-  onValueChange?: (value: string) => void;
+  options: readonly SelectOption<V>[];
+  value?: V;
+  defaultValue?: V;
+  onValueChange?: (value: V) => void;
   placeholder?: string;
   description?: ReactNode;
   error?: ReactNode;
   disabled?: boolean;
 }
 
-export function Select({ variant = "field", label, options, value, defaultValue, onValueChange, placeholder, description, error, disabled }: SelectProps) {
+export function Select<const V extends string = string>({ variant = "field", label, options, value, defaultValue, onValueChange, placeholder, description, error, disabled }: SelectProps<V>) {
   const id = useId();
   const { t } = useI18n();
+  const handleValueChange = onValueChange
+    ? (next: string) => {
+        const matched = options.find((o) => o.value === next);
+        if (matched) onValueChange(matched.value);
+      }
+    : undefined;
   const root = (trigger: ReactNode) => (
-    <S.Root value={value} defaultValue={defaultValue} onValueChange={onValueChange} disabled={disabled}>
+    <S.Root value={value} defaultValue={defaultValue} onValueChange={handleValueChange} disabled={disabled}>
       {trigger}
       <S.Portal>
         <S.Content

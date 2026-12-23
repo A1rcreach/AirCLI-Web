@@ -588,7 +588,7 @@ export function TargetsTab() {
                       { value: "virtual", label: "virtual" },
                       { value: "path", label: "path" },
                     ]}
-                    onValueChange={(v) => setForm((f) => ({ ...f, s3_addressing: v as "virtual" | "path" }))}
+                    onValueChange={(v) => setForm((f) => ({ ...f, s3_addressing: v }))}
                   />
                   <TextField label={t("backups.targets.field.prefix")} value={form.s3_prefix} onChange={(e) => setForm((f) => ({ ...f, s3_prefix: e.target.value }))} />
                 </div>
@@ -643,7 +643,7 @@ export function TargetsTab() {
                     { value: "private_key", label: "private_key" },
                     { value: "password", label: "password" },
                   ]}
-                  onValueChange={(v) => setForm((f) => ({ ...f, sftp_auth: v as "private_key" | "password" }))}
+                  onValueChange={(v) => setForm((f) => ({ ...f, sftp_auth: v }))}
                 />
                 {form.sftp_auth === "private_key" ? (
                   <>
@@ -685,13 +685,13 @@ export function TargetsTab() {
                 label={t("backups.targets.field.networkScope")}
                 value={form.network_scope}
                 options={NETWORK_SCOPES.map((s) => ({ value: s, label: t(`backups.netScope.${s}`) }))}
-                onValueChange={(v) => setForm((f) => ({ ...f, network_scope: v as NetworkScope }))}
+                onValueChange={(v) => setForm((f) => ({ ...f, network_scope: v }))}
               />
               <Select
                 label={t("backups.targets.field.conditionalCreate")}
                 value={form.conditional_create}
                 options={CONDITIONAL_CREATE_MODES.map((c) => ({ value: c, label: t(`backups.condCreate.${c}`) }))}
-                onValueChange={(v) => setForm((f) => ({ ...f, conditional_create: v as ConditionalCreate }))}
+                onValueChange={(v) => setForm((f) => ({ ...f, conditional_create: v }))}
               />
               <Select
                 label={t("backups.targets.field.retentionLockMode")}
@@ -700,7 +700,7 @@ export function TargetsTab() {
                   value: m,
                   label: t(`backups.lockMode.${m}`),
                 }))}
-                onValueChange={(v) => setForm((f) => ({ ...f, retention_lock_mode: v as RetentionLockMode }))}
+                onValueChange={(v) => setForm((f) => ({ ...f, retention_lock_mode: v }))}
               />
             </div>
 
@@ -713,7 +713,7 @@ export function TargetsTab() {
                     { value: "governance", label: "governance" },
                     { value: "compliance", label: "compliance" },
                   ]}
-                  onValueChange={(v) => setForm((f) => ({ ...f, s3_lock_mode: v as "governance" | "compliance" }))}
+                  onValueChange={(v) => setForm((f) => ({ ...f, s3_lock_mode: v }))}
                 />
                 <TextField
                   label={t("backups.targets.field.s3LockDays")}

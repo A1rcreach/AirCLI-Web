@@ -4,6 +4,7 @@ import type { BackupPolicyInfo, BackupSnapshotInfo, Candidate as ContractCandida
 import { pickOptions, type ExtArgs, type ParamFrom } from "../../components/composite/runtime-ext";
 import { isPanelReadOp, PANEL_READERS, panelOf, type PanelData } from "./panels";
 import { toRule, wireRule, type AlertRule, type CollectConfig } from "../../contract/monitor";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 export type { PanelData } from "./panels";
 
@@ -374,7 +375,7 @@ export interface ServicesSource {
   unit(name: string, signal?: AbortSignal): Promise<{ unit: string; text: string }>;
 }
 
-const isPhase = (p: string | undefined): p is Phase => (PHASES as readonly string[]).includes(p ?? "");
+const isPhase = (p: string | undefined): p is Phase => includesLiteral(PHASES, p);
 const emptyText: Text = { key: "" };
 const asText = (t: Text | undefined): Text => (t?.key ? t : emptyText);
 const support = (w: ContractSupport): Support => ({ ok: w.ok, reason: asText(w.reason) });

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { Database, Globe, Package, PackageCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
 import { DialogContent } from "../../components/base/Dialog";
 import { Skeleton } from "../../primitive/loading";
@@ -79,7 +79,7 @@ export function TemplateCreate({ modes, onClose }: { modes: ReactNode; onClose: 
   const home = edit ? edit.home || defaultHome(roots) : "";
   const placeProblem = edit && roots ? placementProblem(roots, home, edit.group) : "root";
   const spec = template && edit ? templateSpec(template, { ...edit, home }) : null;
-  const missing = !template || !edit ? t("services.template.pickFirst") : !edit.name ? t("services.create.needName") : nameProblem ? t(("services.name." + nameProblem) as MessageKey) : placeProblem ? t("services.placement.fix") : !spec ? t("services.template.fix") : undefined;
+  const missing = !template || !edit ? t("services.template.pickFirst") : !edit.name ? t("services.create.needName") : nameProblem ? tKey(t, "services.name.", nameProblem) : placeProblem ? t("services.placement.fix") : !spec ? t("services.template.fix") : undefined;
   const pick = (tpl: ServiceTemplate) => {
     setTemplate(tpl);
     setEdit({ name: tpl.id, home: tpl.spec.home ?? "", group: tpl.spec.group ?? "", ports: (tpl.spec.runtime.docker?.ports ?? []).map((p) => String(p.host)), mounts: (tpl.spec.runtime.docker?.mounts ?? []).map((m) => m.source) });
@@ -119,7 +119,7 @@ export function TemplateCreate({ modes, onClose }: { modes: ReactNode; onClose: 
         <TemplatePicker picked={template?.id ?? null} onPick={pick} />
         {template && edit ? (
           <div className="flex flex-col gap-4">
-            <TextField label={t("services.name")} mono spellCheck={false} autoComplete="off" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} description={t("services.name.hint")} error={nameProblem ? t(("services.name." + nameProblem) as MessageKey) : undefined} />
+            <TextField label={t("services.name")} mono spellCheck={false} autoComplete="off" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} description={t("services.name.hint")} error={nameProblem ? tKey(t, "services.name.", nameProblem) : undefined} />
             <PlacementFields roots={roots} name={edit.name} home={home} group={edit.group} onChange={(p) => setEdit({ ...edit, ...p })} />
             {dk?.ports?.length ? (
               <fieldset className="flex flex-col gap-2">

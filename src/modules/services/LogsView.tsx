@@ -4,7 +4,7 @@ import { clsx } from "clsx";
 import { ArrowDown, Check, ChevronDown, Eraser, Pause, Play, RotateCw, Scissors, SlidersHorizontal } from "lucide-react";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
 import {
   DropdownMenu,
@@ -153,7 +153,7 @@ export function LogsView({ since }: { since?: number }) {
   const overflowActiveLabel = !span && String(tail) !== "500"
     ? t("services.logs.tail", { n: String(tail) })
     : range && !QUICK_RANGES.includes(range)
-      ? t(("services.logs.range." + range) as MessageKey)
+      ? tKey(t, "services.logs.range.", range)
       : null;
 
   if (!canRead.ok) {
@@ -175,7 +175,7 @@ export function LogsView({ since }: { since?: number }) {
           </Seg>
           {LOG_RANGES.filter(([r]) => QUICK_RANGES.includes(r)).map(([r, secs]) => (
             <Seg key={r} on={range === r} onClick={() => setSpan({ range: r, since: Math.floor(Date.now() / 1000) - secs })}>
-              {t(("services.logs.range." + r) as MessageKey)}
+              {tKey(t, "services.logs.range.", r)}
             </Seg>
           ))}
           <span aria-hidden className="mx-0.5 my-1 w-px self-stretch bg-line-subtle" />
@@ -222,7 +222,7 @@ export function LogsView({ since }: { since?: number }) {
                       icon={<Check aria-hidden className={clsx("size-3.5", active ? "text-accent-fg" : "opacity-0")} />}
                       onSelect={() => setSpan({ range: r, since: Math.floor(Date.now() / 1000) - secs })}
                     >
-                      {t(("services.logs.range." + r) as MessageKey)}
+                      {tKey(t, "services.logs.range.", r)}
                     </DropdownMenuItem>
                   );
                 })}

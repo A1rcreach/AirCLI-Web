@@ -1,3 +1,4 @@
+import { includesLiteral } from "../includes-literal";
 /**
  * 轨 A 性能观测浮窗的几何内核（纯函数，无 DOM、无 React）：
  * - 视口安全边距钳制（防溢出）；
@@ -37,7 +38,7 @@ export interface HudInsets {
 export const DEFAULT_PERF_HUD_PLACEMENT: PerfHudPlacement = { x: 0, y: 0, corner: "bottom-right" };
 
 export function isPerfHudCorner(value: unknown): value is PerfHudCorner {
-  return typeof value === "string" && (PERF_HUD_CORNERS as readonly string[]).includes(value);
+  return includesLiteral(PERF_HUD_CORNERS, value);
 }
 
 interface Bounds {

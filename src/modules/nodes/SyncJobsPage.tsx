@@ -203,7 +203,7 @@ export function SyncJobsPage() {
             <Select
               label={t("nodes.sync.conflict")}
               value={conflict}
-              onValueChange={(v) => setConflict(v as "reject" | "source_wins")}
+              onValueChange={setConflict}
               options={[
                 { value: "reject", label: t("nodes.sync.conflictReject") },
                 { value: "source_wins", label: t("nodes.sync.conflictSourceWins") },

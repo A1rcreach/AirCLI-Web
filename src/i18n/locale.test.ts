@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CATALOGS, detectLocale, translate } from "./locale";
+import { CATALOGS, detectLocale, isMessageKey, tKey, translate } from "./locale";
 import { zhCN } from "./messages/zh-CN";
 import { devZhCN } from "./messages/dev";
 
@@ -29,6 +29,13 @@ describe("i18n", () => {
   });
   it("占位符替换", () => {
     expect(translate("en", "confirm.holdHint", { seconds: "1.2" })).toBe("Hold for 1.2s to confirm; release to cancel. Keyboard: hold Space or Enter.");
+  });
+  it("tKey 与 isMessageKey 编译期/运行时行为", () => {
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate("en", key, vars);
+    expect(isMessageKey("shell.theme.dark")).toBe(true);
+    expect(isMessageKey("nonexistent.key.xyz")).toBe(false);
+    expect(tKey(t, "shell.theme.", "dark")).toBe(translate("en", "shell.theme.dark"));
+    expect(tKey(t, "monitor.scope.", "all", ".desc")).toBe(translate("en", "monitor.scope.all.desc"));
   });
   it("语言探测（ui.locale 为 auto）：浏览器语言以 zh 开头用中文", () => {
     expect(detectLocale(["zh-TW"])).toBe("zh-CN");
@@ -71,6 +78,7 @@ function scanSources(): { literals: Set<string>; prefixes: string[] } {
     for (const p of text.matchAll(/["']([A-Za-z][\w.-]*\.)["']\s*\+/g)) if (p[1]) prefixes.add(p[1]);
     for (const p of text.matchAll(/`([A-Za-z][\w.-]*\.)\$\{/g)) if (p[1]) prefixes.add(p[1]);
     for (const p of text.matchAll(/labelBase\s*[=:]\s*\{?\s*["']([A-Za-z][\w.-]*\.)/g)) if (p[1]) prefixes.add(p[1]);
+    for (const p of text.matchAll(/\btKey\s*\(\s*[^,]+,\s*["']([A-Za-z][\w.-]*\.)["']/g)) if (p[1]) prefixes.add(p[1]);
   }
   return { literals, prefixes: [...prefixes] };
 }

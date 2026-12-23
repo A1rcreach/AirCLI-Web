@@ -1,3 +1,4 @@
+import { includesLiteral } from "../primitive/includes-literal";
 /**
  * 配置目录的前端类型。目录（键、作用范围、类型、范围、默认值、类别、文案）归后端，经 setting.catalog 下发。
  * SettingKey 是前端有用处的键的联合：目录里有、但前端没有任何地方用得上的键不在这里，面板不显示它们（见 platform.md 第 4 节）。
@@ -77,5 +78,5 @@ export interface SettingsSnapshot {
 }
 
 export function isSettingKey(value: string): value is SettingKey {
-  return (SETTING_KEYS as readonly string[]).includes(value);
+  return includesLiteral(SETTING_KEYS, value);
 }

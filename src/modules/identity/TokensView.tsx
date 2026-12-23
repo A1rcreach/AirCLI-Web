@@ -189,7 +189,7 @@ export function TokensView() {
               label={t("tokens.field.expiry")}
               value={expiry}
               onValueChange={setExpiry}
-              options={EXPIRY_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey as Parameters<typeof t>[0]) }))}
+              options={EXPIRY_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
             />
             <div className="mt-2 flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setCreateOpen(false)}>

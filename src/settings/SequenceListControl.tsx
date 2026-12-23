@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
-import type { MessageKey } from "../i18n/locale";
+import { tKey, type MessageKey } from "../i18n/locale";
 import { findProblems, formatBinding, parseBinding, useShortcutBindings } from "../primitive/keyboard";
 
 export interface SequenceTarget {
@@ -62,7 +62,7 @@ export function SequenceListControl({ value, targets, disabled, labelId, onChang
                 <X aria-hidden className="size-3.5" />
               </button>
             </div>
-            {problem ? <p role="alert" className="text-xs text-state-danger">{t(("settings.sequences.problem." + problem) as MessageKey)}</p> : null}
+            {problem ? <p role="alert" className="text-xs text-state-danger">{tKey(t, "settings.sequences.problem.", problem)}</p> : null}
           </div>
         );
       })}

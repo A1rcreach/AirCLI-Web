@@ -1,6 +1,6 @@
 import { FolderTree } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { Select } from "../../components/base/Select";
 import { Skeleton } from "../../primitive/loading";
 import { TextField } from "../../components/base/TextField";
@@ -44,7 +44,7 @@ export function PlacementFields({ roots, name, home, group, onChange }: { roots:
             value={group}
             onChange={(e) => onChange({ home, group: e.target.value.trim() })}
             description={t("services.placement.groupHint", { n: depth })}
-            error={problem === "format" || (problem === "depth" && group) ? t(("services.placement.problem." + problem) as MessageKey, { n: depth }) : undefined}
+            error={problem === "format" || (problem === "depth" && group) ? tKey(t, "services.placement.problem.", problem, { n: depth }) : undefined}
           />
         ) : null}
       </div>

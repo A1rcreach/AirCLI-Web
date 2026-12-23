@@ -29,6 +29,7 @@ import type { GatewaySite } from "../modules/sites/source";
 import { useShell } from "../layout/shell-context";
 import { queryKeys } from "../api";
 import { useRegisterCommands, type Command } from "../primitive/command-bus";
+import { tKey } from "../i18n/locale";
 
 export function ShellCommands({
   scope,
@@ -302,7 +303,7 @@ export function ShellCommands({
 
     const actionGroup = t("command.group.actions");
     const themeCommands: Command[] = THEMES.map((name: ThemeName) => {
-      const themeLabel = t(`shell.theme.${name}` as Parameters<typeof t>[0]);
+      const themeLabel = tKey(t, "shell.theme.", name);
       return {
         id: `theme-${name}`,
         label: t("command.action.themeTo", { theme: themeLabel }),

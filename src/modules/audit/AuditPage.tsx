@@ -29,8 +29,10 @@ import { AuditDataContext, useAuthzData, useExecData } from "./audit-data";
 import { AccountLabel, ResultBadge } from "./labels";
 import { execResult, pairRequests, parseAuditKey, requestResult, type AuditRequest } from "./model";
 import { auditQuery } from "./query";
-import { AUDIT_ENTRIES, AUDIT_LIMITS, AUDIT_RANGES, AUDIT_RESULTS, hasFilter, type AuditRange, type AuditResultFilter, type AuditSearch } from "./search";
+import { AUDIT_ENTRIES, AUDIT_LIMITS, AUDIT_RANGES, AUDIT_RESULTS, hasFilter, type AuditSearch } from "./search";
 import type { AuditQuery, ChainCheck, DecisionRecord, ExecRecord } from "./source";
+import { includesLiteral } from "../../primitive/includes-literal";
+import { tKey } from "../../i18n/locale";
 
 const ALL = "all";
 const DEFAULT_RANGES = ["1h", "24h", "7d", "30d"] as const;
@@ -120,16 +122,16 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
                 variant="filter"
                 label={t("audit.filter.result")}
                 value={search.result ?? ALL}
-                onValueChange={(v) => setSearch({ result: v === ALL ? undefined : (v as AuditResultFilter) })}
-                options={[{ value: ALL, label: t("audit.filter.all") }, ...AUDIT_RESULTS.filter((r) => layer === "authz" || r !== "dry-run").map((r) => ({ value: r, label: t(("audit.result." + r) as "audit.result.ok") }))]}
+                onValueChange={(v) => setSearch({ result: v === ALL ? undefined : v })}
+                options={[{ value: ALL, label: t("audit.filter.all") }, ...AUDIT_RESULTS.filter((r) => layer === "authz" || r !== "dry-run").map((r) => ({ value: r, label: tKey(t, "audit.result.", r) }))]}
               />
               <Select
                 variant="filter"
                 label={t("audit.filter.range")}
                 value={search.range ?? defaultRange}
                 disabled={Boolean(search.from || search.to)}
-                onValueChange={(v) => setSearch({ range: v as AuditRange })}
-                options={AUDIT_RANGES.map((r) => ({ value: r, label: t(("audit.range." + r) as "audit.range.24h") }))}
+                onValueChange={(v) => setSearch({ range: v })}
+                options={AUDIT_RANGES.map((r) => ({ value: r, label: tKey(t, "audit.range.", r) }))}
               />
               <Select
                 variant="filter"
@@ -138,14 +140,14 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
                 onValueChange={(v) => setSearch({ entry: v === ALL ? undefined : v })}
                 options={[
                   { value: ALL, label: t("audit.filter.all") },
-                  ...[...AUDIT_ENTRIES, ...(search.entry && !(AUDIT_ENTRIES as readonly string[]).includes(search.entry) ? [search.entry] : [])].map((e) => ({ value: e, label: <EntryLabel via={e} /> })),
+                  ...[...AUDIT_ENTRIES, ...(search.entry && !includesLiteral(AUDIT_ENTRIES, search.entry) ? [search.entry] : [])].map((e) => ({ value: e, label: <EntryLabel via={e} /> })),
                 ]}
               />
               <Select
                 variant="filter"
                 label={t("audit.filter.limit")}
                 value={String(search.limit ?? 100)}
-                onValueChange={(v) => setSearch({ limit: Number(v) as AuditSearch["limit"] })}
+                onValueChange={(v) => setSearch({ limit: AUDIT_LIMITS.find((n) => String(n) === v) })}
                 options={AUDIT_LIMITS.map((n) => ({ value: String(n), label: t("audit.filter.limitValue", { n }) }))}
               />
               {hasFilter(search) ? (

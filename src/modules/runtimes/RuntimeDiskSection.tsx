@@ -1,7 +1,7 @@
 import * as m from "motion/react-m";
 import { HardDrive, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { HairlineMeter, KpiTile } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { Button } from "../../components/base/Button";
@@ -79,7 +79,7 @@ function DiskTiles({ disk }: { disk: DiskUsage }) {
         return (
           <KpiTile
             key={key}
-            label={t(("panel.docker.disk." + key) as MessageKey)}
+            label={tKey(t, "panel.docker.disk.", key)}
             value={bytes(u.size)}
             subtext={t("runtimes.disk.count", { n: u.count, active: u.active })}
             icon={key === "containers" ? "runtimes" : "disk"}
@@ -134,7 +134,7 @@ function DiskStack({ disk }: { disk: DiskUsage }) {
           <li key={key} className="flex items-center gap-3 px-1 py-2.5">
             <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: DISK_HUE[key] }} />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm text-fg">{t(("panel.docker.disk." + key) as MessageKey)}</span>
+              <span className="text-sm text-fg">{tKey(t, "panel.docker.disk.", key)}</span>
               <span className="truncate text-2xs text-fg-tertiary">{t("runtimes.disk.count", { n: u.count, active: u.active })}</span>
             </span>
             <span className="flex shrink-0 flex-col items-end">

@@ -25,7 +25,7 @@ import {
   validateChannelDraft,
   type ChannelDraft,
   type HeaderParseError,
-  type SmtpTlsMode,
+  SMTP_TLS_MODES,
 } from "./model";
 import {
   useChannelsQuery,
@@ -34,6 +34,7 @@ import {
   useTestChannelMutation,
   useUpdateChannelMutation,
 } from "./query";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 const KIND_LABEL_KEY = {
   webhook: "alertDelivery.channels.kind.webhook",
@@ -280,9 +281,10 @@ export function ChannelsTab() {
                   disabled={isEdit}
                   value={draft.kind}
                   onChange={(e) => {
-                    const k = e.target.value as ChannelKind;
-                    setDraft(emptyChannelDraft(k, draft.name, draft.enabled));
-                    setSubmitAttempted(false);
+                    if (includesLiteral(CHANNEL_KINDS, e.target.value)) {
+                      setDraft(emptyChannelDraft(e.target.value, draft.name, draft.enabled));
+                      setSubmitAttempted(false);
+                    }
                   }}
                   className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none disabled:opacity-60"
                 >
@@ -482,7 +484,7 @@ export function ChannelsTab() {
                     <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpTls")}</span>
                     <select
                       value={draft.config.tlsMode}
-                      onChange={(e) => setDraft({ ...draft, config: { ...draft.config, tlsMode: e.target.value as SmtpTlsMode } })}
+                      onChange={(e) => { if (includesLiteral(SMTP_TLS_MODES, e.target.value)) setDraft({ ...draft, config: { ...draft.config, tlsMode: e.target.value } }); }}
                       aria-invalid={errors.smtpTlsMode ? true : undefined}
                       className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
                     >

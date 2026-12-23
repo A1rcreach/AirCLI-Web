@@ -1,3 +1,4 @@
+import { includesLiteral } from "../includes-literal";
 /**
  * 全站状态、严重级别、投递生命周期、渠道类型与主题大类的单一真相注册表。
  * 严禁在业务组件内散落 switch-case 硬编码样式或文案键；所有映射均经 satisfies 编译期穷举校验。
@@ -85,19 +86,19 @@ export const TOPIC_CATEGORY_KEY = {
 export type TopicCategoryKey = (typeof TOPIC_CATEGORY_KEY)[TopicCategory];
 
 export function isSeverity(value: string): value is Severity {
-  return (SEVERITIES as readonly string[]).includes(value);
+  return includesLiteral(SEVERITIES, value);
 }
 
 export function isDeliveryState(value: string): value is DeliveryState {
-  return (DELIVERY_STATES as readonly string[]).includes(value);
+  return includesLiteral(DELIVERY_STATES, value);
 }
 
 export function isChannelKind(value: string): value is ChannelKind {
-  return (CHANNEL_KINDS as readonly string[]).includes(value);
+  return includesLiteral(CHANNEL_KINDS, value);
 }
 
 export function isEscalationState(value: string): value is EscalationState {
-  return (ESCALATION_STATES as readonly string[]).includes(value);
+  return includesLiteral(ESCALATION_STATES, value);
 }
 
 export function severityTone(value: string): SemanticTone {
@@ -122,7 +123,7 @@ export function escalationStateTone(value: string): SemanticTone {
 
 export function topicCategoryKey(topic: string): TopicCategoryKey | null {
   const head = topic.split(".")[0] ?? "";
-  if ((TOPIC_CATEGORIES as readonly string[]).includes(head)) {
+  if (includesLiteral(TOPIC_CATEGORIES, head)) {
     return TOPIC_CATEGORY_KEY[head as TopicCategory];
   }
   return null;

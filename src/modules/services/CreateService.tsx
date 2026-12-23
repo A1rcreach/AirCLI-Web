@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { Plus } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Skeleton } from "../../primitive/loading";
@@ -54,7 +54,7 @@ export function CreateServiceDialog() {
     <div role="tablist" aria-label={t("services.create.mode")} className="inline-flex self-start rounded-md border border-line-subtle bg-inset p-0.5">
       {(["template", "custom"] as const).map((m) => (
         <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={clsx("rounded-sm px-3 py-1 text-xs transition-colors duration-fast", mode === m ? "bg-raised text-fg shadow-sm" : "text-fg-tertiary hover:text-fg")}>
-          {t(("services.create.mode." + m) as MessageKey)}
+          {tKey(t, "services.create.mode.", m)}
         </button>
       ))}
     </div>
@@ -94,7 +94,7 @@ function CreateForm({ modes, onClose }: { modes: ReactNode; onClose: () => void 
   const commandProblem = command.trim() && !argv ? "services.create.command.unclosed" : null;
   const placeProblem = roots ? placementProblem(roots, home, place.group) : "root";
   const request: CreateRequest | null = name && !nameProblem && !placeProblem && argv && ports ? { name, home, group: place.group, description: description.trim(), argv, ports } : null;
-  const missing = !name ? t("services.create.needName") : nameProblem ? t(("services.name." + nameProblem) as MessageKey) : placeProblem ? t("services.placement.fix") : !command.trim() ? t("services.create.needCommand") : !argv ? t("services.create.command.unclosed") : !ports ? t("services.create.ports.invalid") : undefined;
+  const missing = !name ? t("services.create.needName") : nameProblem ? tKey(t, "services.name.", nameProblem) : placeProblem ? t("services.placement.fix") : !command.trim() ? t("services.create.needCommand") : !argv ? t("services.create.command.unclosed") : !ports ? t("services.create.ports.invalid") : undefined;
   const createService = useActionMutation({
     mutationFn: (req: CreateRequest) => source.create(systemdSpec(req)),
     success: (_d, req) => t("services.create.done", { name: req.name }),
@@ -125,7 +125,7 @@ function CreateForm({ modes, onClose }: { modes: ReactNode; onClose: () => void 
     >
       <div className="flex flex-col gap-4">
         {modes}
-        <TextField label={t("services.name")} mono spellCheck={false} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} description={t("services.name.hint")} error={nameProblem ? t(("services.name." + nameProblem) as MessageKey) : undefined} />
+        <TextField label={t("services.name")} mono spellCheck={false} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} description={t("services.name.hint")} error={nameProblem ? tKey(t, "services.name.", nameProblem) : undefined} />
         <PlacementFields roots={roots} name={name} home={home} group={place.group} onChange={setPlace} />
         <TextField label={t("services.create.command")} mono spellCheck={false} autoComplete="off" placeholder="./run.sh --port 8080" value={command} onChange={(e) => setCommand(e.target.value)} description={t("services.create.command.hint")} error={commandProblem ? t(commandProblem) : undefined} />
         <TextField label={t("services.create.ports")} mono optional inputMode="numeric" autoComplete="off" placeholder="8080, 9090" value={portText} onChange={(e) => setPortText(e.target.value)} error={ports ? undefined : t("services.create.ports.invalid")} />

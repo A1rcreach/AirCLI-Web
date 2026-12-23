@@ -1,7 +1,7 @@
 import { clsx } from "clsx";
 import { Boxes, ExternalLink, Play, RefreshCw, Sparkles } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
+import { tKey } from "../../i18n/locale";
 import { AdminOnly } from "../../access/ui";
 import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -19,6 +19,7 @@ import { Inventory } from "./Inventory";
 import { RuntimeDiskSection } from "./RuntimeDiskSection";
 import { RuntimeExtGroupCard } from "./RuntimeExtGroup";
 import type { RuntimeStatus } from "./source";
+import { includesLiteral } from "../../primitive/includes-literal";
 
 /**
  * /runtimes/{systemd|docker}：一个运行时的状态与引导，以及它的运行时作用域扩展（按契约声明渲染，决定 51）。
@@ -27,11 +28,11 @@ import type { RuntimeStatus } from "./source";
  */
 
 export function RuntimesPage({ kind }: { kind: string }) {
-  const { t } = useI18n();
+  const { t, tOr } = useI18n();
   const { runtimes: source } = useSources();
   const probe = useHostQuery((n) => queryKeys.host.runtimes.list(n), (signal) => source.list(signal));
   const status = probe.data;
-  const title = t(("runtimes.kind." + kind) as MessageKey);
+  const title = tOr("runtimes.kind." + kind, kind);
   return (
     <PageScaffold
       title={title}
@@ -99,7 +100,7 @@ function RuntimeBody({ kind, status }: { kind: string; status: RuntimeStatus | u
 
 /** 运行时的大卡片：状态光环、版本、端点、背后的引擎；停着的给启动（按住确认），未安装的给官方文档 */
 function RuntimeHero({ kind, status }: { kind: string; status: RuntimeStatus | undefined }) {
-  const { t, text } = useI18n();
+  const { t, tOr, text } = useI18n();
   const { runtimes: source } = useSources();
   const startRuntime = useActionMutation({
     mutationFn: () => source.start(kind),
@@ -109,7 +110,7 @@ function RuntimeHero({ kind, status }: { kind: string; status: RuntimeStatus | u
   const state = status?.state ?? "not_installed";
   const tone = runtimeTone(state);
   const color = tone === "success" ? "var(--color-state-success)" : tone === "warning" ? "var(--color-state-warning)" : tone === "danger" ? "var(--color-state-danger)" : "var(--color-fg-tertiary)";
-  const stateLabel = (RUNTIME_STATES as readonly string[]).includes(state) ? t(("runtimes.state." + state) as MessageKey) : state;
+  const stateLabel = includesLiteral(RUNTIME_STATES, state) ? tKey(t, "runtimes.state.", state) : state;
   const flavor = status?.flavor && status.flavor !== kind ? status.flavor : "";
   return (
     <section aria-label={t("runtimes.status", { runtime: kind })} className="relative overflow-hidden rounded-xl border border-line-subtle bg-surface p-4 narrow:p-6">
@@ -127,11 +128,11 @@ function RuntimeHero({ kind, status }: { kind: string; status: RuntimeStatus | u
             {flavor ? (
               <Badge tone="info">
                 <Sparkles aria-hidden className="size-3" />
-                {t("runtimes.flavor", { flavor: t(("runtimes.flavor." + flavor) as MessageKey) })}
+                {t("runtimes.flavor", { flavor: tOr("runtimes.flavor." + flavor, flavor) })}
               </Badge>
             ) : null}
           </div>
-          <h2 className="type-title text-fg narrow:type-headline">{t(("runtimes.kind." + kind) as MessageKey)}</h2>
+          <h2 className="type-title text-fg narrow:type-headline">{tOr("runtimes.kind." + kind, kind)}</h2>
           <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 narrow:flex narrow:flex-wrap narrow:gap-x-8">
             <div className="flex flex-col">
               <dt className="type-overline">{t("runtimes.version")}</dt>

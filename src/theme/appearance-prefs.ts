@@ -1,4 +1,5 @@
 import { createStorageStore, jsonCodec, STORAGE_KEYS, useStorageValue } from "../primitive/storage";
+import { includesLiteral } from "../primitive/includes-literal";
 
 export const APPEARANCE_THEMES = ["dark", "light", "glass", "system"] as const;
 export type AppearanceThemeChoice = (typeof APPEARANCE_THEMES)[number];
@@ -29,13 +30,13 @@ function validatePrefs(raw: unknown): AppearancePrefs | undefined {
     motion?: AppearanceMotionChoice;
     locale?: AppearanceLocaleChoice;
   } = {};
-  if (typeof obj.theme === "string" && (APPEARANCE_THEMES as readonly string[]).includes(obj.theme)) {
+  if (includesLiteral(APPEARANCE_THEMES, obj.theme)) {
     next.theme = obj.theme as AppearanceThemeChoice;
   }
-  if (typeof obj.density === "string" && (APPEARANCE_DENSITIES as readonly string[]).includes(obj.density)) {
+  if (includesLiteral(APPEARANCE_DENSITIES, obj.density)) {
     next.density = obj.density as AppearanceDensityChoice;
   }
-  if (typeof obj.motion === "string" && (APPEARANCE_MOTIONS as readonly string[]).includes(obj.motion)) {
+  if (includesLiteral(APPEARANCE_MOTIONS, obj.motion)) {
     next.motion = obj.motion as AppearanceMotionChoice;
   }
   if (obj.locale === "zh-CN" || obj.locale === "en") {
