@@ -34,7 +34,7 @@ export function createControlFactSource(transport: ControlTransport): FactSource
         ...(need.params !== undefined ? { params: need.params } : {}),
       });
       const d = result.decision;
-      return { allow: d.allow, rule: d.rule, reasonCode: d.reason_code, roles: d.roles ?? [], trace: result.trace ?? [] };
+      return { allow: d.allow, rule: d.rule, reasonCode: d.reason_code, roles: d.roles ?? [], fields: d.fields, trace: result.trace ?? [] };
     },
     watch(listener) {
       return transport.onResponse(({ authzRevision, online }) => listener({ revision: authzRevision, online }));

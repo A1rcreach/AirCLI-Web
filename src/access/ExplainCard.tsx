@@ -42,6 +42,14 @@ export function ExplainCard({ need, className }: { need: ExplainNeed; className?
           ) : null}
           <dt className="text-fg-tertiary">{t("access.explain.roles")}</dt>
           <dd className="font-mono text-xs text-fg-secondary">{result.roles.join(" + ") || "—"}</dd>
+          {result.fields ? (
+            <>
+              <dt className="text-fg-tertiary">fields</dt>
+              <dd className="font-mono text-xs text-fg-secondary">
+                {result.fields.all ? "*" : result.fields.list?.length ? result.fields.list.join(", ") : "∅"}
+              </dd>
+            </>
+          ) : null}
           {result.trace.length ? (
             <>
               <dt className="text-fg-tertiary">{t("access.explain.trace")}</dt>

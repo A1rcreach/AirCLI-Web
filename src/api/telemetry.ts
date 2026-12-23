@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type {
   NodeTelemetrySnapshot,
@@ -47,8 +47,6 @@ export function useNodeTelemetry(
   loading: boolean;
 } {
   const client = useAppClient();
-  const since =
-    windowMinutes > 15 ? Math.floor(Date.now() / 1000) - windowMinutes * 60 : 0;
 
   const { data: latestSeed } = useQuery({
     queryKey: queryKeys.hub.nodes.telemetryLatest,
@@ -58,16 +56,19 @@ export function useNodeTelemetry(
   });
 
   useEffect(() => {
-    if (latestSeed?.length) client.telemetry.seed(latestSeed);
+    if (Array.isArray(latestSeed) && latestSeed.length) client.telemetry.seed(latestSeed);
   }, [latestSeed, client]);
 
   const { data: history, isPending: historyPending } = useQuery({
     queryKey: queryKeys.hub.nodes.telemetrySeries(nodeId, windowMinutes),
-    queryFn: () =>
-      client.call(
+    queryFn: () => {
+      const since =
+        windowMinutes > 15 ? Math.floor(Date.now() / 1000) - windowMinutes * 60 : 0;
+      return client.call(
         "node.telemetry.series",
         since > 0 ? { node_id: nodeId, since } : { node_id: nodeId },
-      ),
+      );
+    },
     enabled: Boolean(nodeId),
     staleTime: windowMinutes <= 15 ? 10_000 : windowMinutes <= 2880 ? 30_000 : 60_000,
   });
@@ -102,8 +103,9 @@ export function useNodeTelemetry(
     return newer.length > 0 ? [...base, ...newer] : base;
   }, [history?.points, liveSeries, windowMinutes, resolution]);
 
+  const latestList = Array.isArray(latestSeed) ? latestSeed : [];
   const latest =
-    liveLatest ?? latestSeed?.find((s) => s.node_id === nodeId);
+    liveLatest ?? latestList.find((s) => s.node_id === nodeId);
 
   return {
     latest,
@@ -114,7 +116,7 @@ export function useNodeTelemetry(
 }
 
 /**
- * 按需拉取单节点 Top N 进程（绝不后台轮询，仅在用户主动触发 fetchTop 时请求）。
+ * 按需拉取单节点 Top N 进程（绝不后台轮询，仅在用户主动触发 fetchTop 时经 React Query 请求）。
  */
 export function useNodeTopProcesses(nodeId: string): {
   data: NodeTelemetryTopResult | undefined;
@@ -124,38 +126,33 @@ export function useNodeTopProcesses(nodeId: string): {
   fetchTop: (limit?: number) => Promise<void>;
 } {
   const client = useAppClient();
-  const [data, setData] = useState<NodeTelemetryTopResult | undefined>(undefined);
-  const [loading, setLoading] = useState(false);
-  const [denied, setDenied] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const limitRef = useRef(10);
 
-  useEffect(() => {
-    setData(undefined);
-    setDenied(false);
-    setError(null);
-  }, [nodeId]);
+  const query = useQuery({
+    queryKey: queryKeys.host.telemetry.top(nodeId),
+    queryFn: () => client.call("node.telemetry.top", { node_id: nodeId, limit: limitRef.current }),
+    enabled: false,
+    retry: false,
+  });
+
+  const denied =
+    query.error instanceof ControlError &&
+    (query.error.code === "AIR-DENIED" || query.error.status === 401 || query.error.status === 403);
 
   const fetchTop = useCallback(
     async (limit = 10) => {
       if (!nodeId) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await client.call("node.telemetry.top", { node_id: nodeId, limit });
-        setData(res);
-        setDenied(false);
-      } catch (e) {
-        if (e instanceof ControlError && (e.code === "AIR-DENIED" || e.status === 401 || e.status === 403)) {
-          setDenied(true);
-        } else {
-          setError(e);
-        }
-      } finally {
-        setLoading(false);
-      }
+      limitRef.current = limit;
+      await query.refetch();
     },
-    [client, nodeId],
+    [nodeId, query],
   );
 
-  return { data, loading, denied, error, fetchTop };
+  return {
+    data: query.data,
+    loading: query.isFetching,
+    denied,
+    error: denied ? null : query.error,
+    fetchTop,
+  };
 }

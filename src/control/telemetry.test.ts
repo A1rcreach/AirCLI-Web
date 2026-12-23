@@ -72,12 +72,14 @@ describe("createTelemetryStream", () => {
     const onAll = vi.fn();
     const unsub = stream.subscribeAll(onAll);
     expect(sources).toHaveLength(1);
-    sources[0]!.open();
-    expect(stream.status()).toBe("open");
+    const es = sources[0];
+    if (!es) throw new Error("expected EventSource instance");
+    es.open();
+    expect(stream.status()).toBe("live");
 
-    sources[0]!.emit("telemetry", snapshot("node-a", 102, 42));
-    sources[0]!.emit("telemetry", snapshot("node-a", 104, 55));
-    sources[0]!.emit("telemetry", snapshot("node-a", 106, 60));
+    es.emit("telemetry", snapshot("node-a", 102, 42));
+    es.emit("telemetry", snapshot("node-a", 104, 55));
+    es.emit("telemetry", snapshot("node-a", 106, 60));
 
     expect(stream.latest("node-a")?.cpu_percent).toBe(60);
     expect(stream.series("node-a")).toHaveLength(3);
@@ -85,7 +87,7 @@ describe("createTelemetryStream", () => {
     expect(onAll).toHaveBeenCalledTimes(3);
 
     unsub();
-    expect(sources[0]!.closed).toBe(true);
+    expect(es.closed).toBe(true);
     stream.close();
   });
 });

@@ -3,7 +3,7 @@
  * 后端经 air-kit/go/authz 鉴权与 FieldSet 裁剪后推送 NodeTelemetrySnapshot（事件名 telemetry）。
  * 支持按需连接、指数退避重连、标签页不可见节流与 403 优雅降级。
  */
-import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../contract/contract";
+import { fingerprint, type NodeTelemetrySnapshot, type TelemetrySeriesPoint } from "../contract/contract";
 import type { EventStreamStatus } from "./events";
 import { ControlError } from "./transport";
 
@@ -21,7 +21,6 @@ export interface TelemetryStreamOptions {
   url?: string;
   maxPoints?: number;
   factory?: TelemetrySourceFactory;
-  open?: TelemetrySourceFactory;
   probe?: () => Promise<unknown>;
   baseDelayMs?: number;
   maxDelayMs?: number;
@@ -71,13 +70,14 @@ export function snapshotToSeriesPoint(s: NodeTelemetrySnapshot): TelemetrySeries
 }
 
 export function createTelemetryStream(options: TelemetryStreamOptions = {}): TelemetryStream {
-  const url = options.url ?? DEFAULT_URL;
+  const baseUrl = options.url ?? DEFAULT_URL;
+  const url = `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}contract=${encodeURIComponent(fingerprint)}`;
   const probe = options.probe;
   const maxPoints = options.maxPoints ?? DEFAULT_MAX_POINTS;
   const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
   const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
   const factory: TelemetrySourceFactory =
-    options.open ?? options.factory ?? ((u) => new EventSource(u, { withCredentials: true }));
+    options.factory ?? ((u) => new EventSource(u, { withCredentials: true }));
 
   const latestByNode = new Map<string, NodeTelemetrySnapshot>();
   const seriesByNode = new Map<string, TelemetrySeriesPoint[]>();
@@ -184,7 +184,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
 
   const connect = () => {
     if (source) return;
-    if (typeof EventSource === "undefined" && !options.factory && !options.open) {
+    if (typeof EventSource === "undefined" && !options.factory) {
       setStatus("reconnecting");
       return;
     }

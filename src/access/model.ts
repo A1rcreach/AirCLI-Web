@@ -1,6 +1,6 @@
 import type { OpName } from "../control";
 import { hasBackendMessage, type BackendText } from "../i18n/backend-text";
-import type { ConfirmTier, Effect, ReasonCode } from "../contract/contract";
+import type { ConfirmTier, Effect, FieldSet, ReasonCode } from "../contract/contract";
 
 export type { OpName } from "../control";
 export type { ConfirmTier, Effect, ReasonCode };
@@ -52,6 +52,8 @@ export interface Explanation {
   rule: string;
   reasonCode: string;
   roles: readonly string[];
+  /** 裁决允许的字段投影（显式三态 FieldSet） */
+  fields?: FieldSet;
   /** 判定过程的逐步记录（后端 trace，文案键与参数） */
   trace: readonly BackendText[];
 }
