@@ -77,14 +77,13 @@ export const queryKeys = {
     users: {
       all: (nodeId: NodeId) => ["host", scope(nodeId), "users"] as const,
       list: (nodeId: NodeId) => ["host", scope(nodeId), "users", "list"] as const,
+      detail: (nodeId: NodeId, name: string) => ["host", scope(nodeId), "users", "detail", name] as const,
+      keys: (nodeId: NodeId, name: string) => ["host", scope(nodeId), "users", "detail", name, "keys"] as const,
+      sshd: (nodeId: NodeId) => ["host", scope(nodeId), "users", "sshd"] as const,
     },
     groups: {
       all: (nodeId: NodeId) => ["host", scope(nodeId), "groups"] as const,
       list: (nodeId: NodeId) => ["host", scope(nodeId), "groups", "list"] as const,
-    },
-    ssh: {
-      all: (nodeId: NodeId) => ["host", scope(nodeId), "ssh"] as const,
-      list: (nodeId: NodeId, user: string) => ["host", scope(nodeId), "ssh", "list", user] as const,
     },
   },
   hub: {
@@ -204,8 +203,12 @@ export const queryMatchers = {
   hostCerts: matchHostDomain("certs"),
   hostSystem: matchHostDomain("system"),
   hostUsers: matchHostDomain("users"),
+  hostUserDetail: (name: string): QueryMatcher =>
+    matchHostDomain("users", (k) => k[3] === "detail" && k[4] === name),
+  hostUserKeys: (name: string): QueryMatcher =>
+    matchHostDomain("users", (k) => k[3] === "detail" && k[4] === name && k[5] === "keys"),
+  hostSshd: matchHostDomain("users", (k) => k[3] === "sshd"),
   hostGroups: matchHostDomain("groups"),
-  hostSsh: matchHostDomain("ssh"),
   hubDomain: (domain: string): QueryMatcher => ({ queryKey }) => queryKey[0] === "hub" && queryKey[1] === domain,
   /** 大盘手动刷新：大盘自身查询 + 大盘遥测序列 + 集群最新遥测 */
   dashboardRefresh: (({ queryKey }) =>

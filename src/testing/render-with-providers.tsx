@@ -19,6 +19,10 @@ import type { CertSource } from "../modules/certificates/source";
 import { createTestCertSource } from "../modules/certificates/testing";
 import type { IdentitySource } from "../modules/identity/source";
 import { createTestIdentitySource } from "../modules/identity/testing";
+import type { HostUsersSource } from "../modules/host-users/source";
+import { createTestHostUsersSource } from "../modules/host-users/testing";
+import type { HostGroupsSource } from "../modules/host-groups/source";
+import { createTestHostGroupsSource } from "../modules/host-groups/testing";
 import type { MonitorSource } from "../modules/monitoring/source";
 import { createTestMonitorSource } from "../modules/monitoring/testing";
 import type { SystemSource } from "../modules/system/source";
@@ -49,6 +53,8 @@ export interface TestSources {
   auditSource?: AuditSource;
   certSource?: CertSource;
   identitySource?: IdentitySource;
+  hostUsersSource?: HostUsersSource;
+  hostGroupsSource?: HostGroupsSource;
   monitorSource?: MonitorSource;
   systemSource?: SystemSource;
   overviewSource?: OverviewSource;
@@ -116,9 +122,8 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         services: sources.servicesSource ?? createTestServicesSource(),
         runtimes: sources.runtimesSource ?? createTestRuntimesSource(),
         nodes: sources.nodesSource ?? createTestNodesSource(),
-        hostUsers: { list: async () => [], create: async () => undefined, disable: async () => undefined, enable: async () => undefined, remove: async () => undefined, grantSudo: async () => undefined, revokeSudo: async () => undefined },
-        hostGroups: { list: async () => [], create: async () => undefined, remove: async () => undefined, addMember: async () => undefined, removeMember: async () => undefined },
-        hostSSH: { list: async () => [], add: async () => undefined, revoke: async () => undefined },
+        hostUsers: sources.hostUsersSource ?? createTestHostUsersSource(),
+        hostGroups: sources.hostGroupsSource ?? createTestHostGroupsSource(),
         contract: sources.contractGuard ?? createTestContractGuard(),
         events: sources.eventStream ?? createTestEventStream(),
       }}

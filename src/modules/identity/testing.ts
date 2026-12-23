@@ -63,6 +63,14 @@ export function createTestIdentitySource(init: TestIdentity = {}): IdentitySourc
       calls.push("role- " + name + " " + role);
       edit(name, (a) => ({ ...a, roles: a.roles.filter((r) => r !== role) }));
     },
+    bindHost: async (name, host) => {
+      calls.push("bind " + name + " " + host);
+      edit(name, (a) => ({ ...a, host, hostUid: 1000 }));
+    },
+    unbindHost: async (name) => {
+      calls.push("unbind " + name);
+      edit(name, (a) => ({ ...a, host: "", hostUid: null }));
+    },
     roles: async () => data.roles,
     role: async (name) => {
       const role = data.roles.find((r) => r.name === name);

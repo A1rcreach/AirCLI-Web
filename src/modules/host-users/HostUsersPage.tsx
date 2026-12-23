@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { ChevronRight, Plus, RefreshCw, Shield } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
@@ -11,24 +11,33 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TableSkeleton } from "../../primitive/loading";
-import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
+import { queryKeys, queryMatchers, useActionMutation, useHostQuery } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
+import { buildHostPath, useCurrentHostId, useNavigation } from "../../routing";
+import { HOST_USER_KINDS, hostUserKindKey, type HostUserKind } from "./model";
+import { SshdDialog } from "./SshdDialog";
 import type { HostUser } from "./source";
 
-/** /hosts/$hostId/users：该节点现场用户，资格字段来自 host_user.list。停用用户不显示可授 sudo。 */
+/** /hosts/$hostId/users：该节点现场主机用户列表；点击用户进入单用户详情页管理状态、sudo、SSH 密钥与控制台绑定。 */
 export function HostUsersPage() {
   const i18n = useI18n();
   const { t } = i18n;
   const source = useSources().hostUsers;
+  const hostId = useCurrentHostId();
+  const { navigatePath } = useNavigation();
   const users = useHostQuery((n) => queryKeys.host.users.list(n), (signal) => source.list(signal));
   const createAvail = useAvailability("host_user.create");
+  const sshdAvail = useAvailability("sshd.show");
+
   const [createOpen, setCreateOpen] = useState(false);
+  const [sshdOpen, setSshdOpen] = useState(false);
   const [name, setName] = useState("");
-  const [kind, setKind] = useState("human");
+  const [kind, setKind] = useState<HostUserKind>("human");
+
   const createUser = useActionMutation({
-    mutationFn: () => source.create({ name, kind }),
-    success: () => t("hostUsers.created", { name }),
+    mutationFn: (vars: { name: string; kind: HostUserKind }) => source.create(vars),
+    success: (_data, vars) => t("hostUsers.created", { name: vars.name }),
     invalidate: [queryMatchers.hostUsers],
     onSuccess: () => {
       setCreateOpen(false);
@@ -36,85 +45,122 @@ export function HostUsersPage() {
       setKind("human");
     },
   });
+
+  const openDetail = (u: HostUser) => {
+    navigatePath(buildHostPath(hostId, "/users/" + encodeURIComponent(u.name)));
+  };
+
   const columns: Column<HostUser>[] = [
-    { key: "name", header: t("hostUsers.col.name"), priority: "primary", cell: (u) => <span className="font-mono text-sm font-medium text-fg">{u.name}</span> },
-    { key: "uid", header: t("hostUsers.col.uid"), priority: "omit", cell: (u) => <span className="font-mono text-xs text-fg-secondary">{u.uid}</span> },
-    { key: "kind", header: t("hostUsers.col.kind"), priority: "secondary", cell: (u) => <span className="text-fg-secondary">{u.kind}</span> },
-    { key: "shell", header: t("hostUsers.col.shell"), priority: "omit", cell: (u) => <span className="font-mono text-xs text-fg-secondary">{u.shell}</span> },
+    {
+      key: "name",
+      header: t("hostUsers.col.name"),
+      priority: "primary",
+      cell: (u) => <span className="font-mono text-sm font-medium text-fg">{u.name}</span>,
+    },
+    {
+      key: "uid",
+      header: t("hostUsers.col.uid"),
+      priority: "omit",
+      cell: (u) => <span className="font-mono text-xs text-fg-secondary">{u.uid}</span>,
+    },
+    {
+      key: "kind",
+      header: t("hostUsers.col.kind"),
+      priority: "secondary",
+      cell: (u) => {
+        const key = hostUserKindKey(u.kind);
+        return <span className="text-fg-secondary">{key ? t(key) : u.kind}</span>;
+      },
+    },
+    {
+      key: "shell",
+      header: t("hostUsers.col.shell"),
+      priority: "omit",
+      cell: (u) => <span className="font-mono text-xs text-fg-secondary">{u.shell || "—"}</span>,
+    },
     {
       key: "state",
       header: t("hostUsers.col.state"),
       priority: "meta",
-      cell: (u) => (u.disabled ? <Badge tone="warning">{t("hostUsers.disabled")}</Badge> : <Badge tone="success">{t("hostUsers.enabled")}</Badge>),
+      cell: (u) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          {u.disabled ? <Badge tone="warning">{t("hostUsers.disabled")}</Badge> : <Badge tone="success">{t("hostUsers.enabled")}</Badge>}
+          {u.has_sudo ? <Badge tone="accent">{t("hostUsers.hasSudo")}</Badge> : null}
+        </span>
+      ),
     },
     {
       key: "caps",
       header: t("hostUsers.col.caps"),
       priority: "secondary",
       cell: (u) => (
-        <span className="flex flex-wrap gap-1">
+        <span className="flex flex-wrap items-center gap-1">
           {u.manageable ? <Badge>{t("hostUsers.manageable")}</Badge> : <Badge tone="neutral">{u.deny || t("hostUsers.unmanaged")}</Badge>}
-          {u.can_sudo && !u.disabled ? <Badge tone="success">{t("hostUsers.canSudo")}</Badge> : null}
-          {u.can_keys ? <Badge>{t("hostUsers.canKeys")}</Badge> : null}
+          {u.can_keys ? <Badge tone="neutral">{t("hostUsers.canKeys")}</Badge> : null}
         </span>
       ),
     },
     {
-      key: "actions",
-      header: t("hostUsers.col.actions"),
-      priority: "meta",
-      cell: (u) =>
-        u.manageable ? (
-          <span className="flex flex-wrap gap-1">
-            {u.can_shell ? (
-              u.disabled ? (
-                <ActionButton op="host_user.enable" resource={u.name} size="sm" onRun={() => void source.enable(u.name).then(() => users.reload())}>
-                  {t("hostUsers.enable")}
-                </ActionButton>
-              ) : (
-                <ActionButton op="host_user.disable" resource={u.name} size="sm" onRun={() => void source.disable(u.name).then(() => users.reload())}>
-                  {t("hostUsers.disable")}
-                </ActionButton>
-              )
-            ) : null}
-            {u.can_sudo ? (
-              <ActionButton op="host_user.sudo.grant" resource={u.name} size="sm" onRun={() => void source.grantSudo(u.name).then(() => users.reload())}>
-                {t("hostUsers.grantSudo")}
-              </ActionButton>
-            ) : null}
-            <ActionButton op="host_user.sudo.revoke" resource={u.name} size="sm" onRun={() => void source.revokeSudo(u.name).then(() => users.reload())}>
-              {t("hostUsers.revokeSudo")}
-            </ActionButton>
-            <ActionButton op="host_user.delete" resource={u.name} size="sm" onRun={() => void source.remove(u.name).then(() => users.reload())}>
-              {t("common.delete")}
-            </ActionButton>
-          </span>
-        ) : (
-          <span className="text-xs text-fg-tertiary">{u.deny || t("hostUsers.unmanaged")}</span>
-        ),
+      key: "open",
+      header: "",
+      priority: "omit",
+      className: "w-8 text-right",
+      cell: () => <ChevronRight aria-hidden className="ml-auto size-4 text-fg-tertiary" />,
     },
   ];
-  const title = t("module.hostUsers");
+
+  const kindOptions = HOST_USER_KINDS.map((k) => {
+    const msgKey = hostUserKindKey(k);
+    return { value: k, label: msgKey ? t(msgKey) : k };
+  });
+
   return (
     <PageScaffold
-      title={title}
+      title={t("module.hostUsers")}
       description={t("module.hostUsers.desc")}
-      eyebrow={t("nav.host.group.accounts")}
-      regionLabel={title}
+      regionLabel={t("module.hostUsers")}
       actions={
         <>
-          <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={users.reload}>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Shield aria-hidden className="size-3.5" />}
+            unavailableReason={sshdAvail.state === "unavailable" ? describeCause(sshdAvail.cause, i18n) : sshdAvail.state === "pending" ? t("access.pending") : undefined}
+            onClick={() => setSshdOpen(true)}
+          >
+            {t("hostUsers.sshd.entry")}
+          </Button>
+          <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void users.reload()}>
             {t("common.refresh")}
           </Button>
-          <Button variant="primary" size="sm" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={createAvail.state === "unavailable" ? describeCause(createAvail.cause, i18n) : undefined} onClick={() => setCreateOpen(true)}>
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Plus aria-hidden className="size-3.5" />}
+            unavailableReason={createAvail.state === "unavailable" ? describeCause(createAvail.cause, i18n) : createAvail.state === "pending" ? t("access.pending") : undefined}
+            onClick={() => setCreateOpen(true)}
+          >
             {t("hostUsers.create")}
           </Button>
         </>
       }
     >
-      <ResourceView resource={users} skeleton={<TableSkeleton rows={6} columns={5} label={t("common.loading")} />}>
-        {(all) => <DataTable label={title} columns={columns} rows={all} rowKey={(u) => u.name} empty={t("hostUsers.empty")} />}
+      <ResourceView resource={users} skeleton={<TableSkeleton rows={6} />}>
+        {(list) =>
+          list.length === 0 ? (
+            <p className="py-10 text-center text-sm text-fg-tertiary">{t("hostUsers.empty")}</p>
+          ) : (
+            <DataTable
+              label={t("module.hostUsers")}
+              columns={columns}
+              rows={list}
+              rowKey={(u) => u.name}
+              onSelect={openDetail}
+            />
+          )
+        }
       </ResourceView>
+
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent
           title={t("hostUsers.create")}
@@ -123,7 +169,13 @@ export function HostUsersPage() {
               <Button variant="ghost" onClick={() => setCreateOpen(false)}>
                 {t("common.cancel")}
               </Button>
-              <ActionButton op="host_user.create" resource={name} variant="primary" blocked={name ? undefined : t("hostUsers.needName")} onRun={() => void createUser.run()}>
+              <ActionButton
+                op="host_user.create"
+                resource={name}
+                variant="primary"
+                blocked={name ? undefined : t("hostUsers.needName")}
+                onRun={() => void createUser.run({ name, kind })}
+              >
                 {t("hostUsers.create")}
               </ActionButton>
             </>
@@ -131,10 +183,17 @@ export function HostUsersPage() {
         >
           <div className="flex flex-col gap-3">
             <TextField label={t("hostUsers.col.name")} mono value={name} onChange={(e) => setName(e.target.value.trim())} />
-            <Select label={t("hostUsers.col.kind")} value={kind} onValueChange={setKind} options={[{ value: "human", label: "human" }, { value: "bot", label: "bot" }, { value: "system", label: "system" }]} />
+            <Select
+              label={t("hostUsers.col.kind")}
+              value={kind}
+              onValueChange={(v) => setKind(v as HostUserKind)}
+              options={kindOptions}
+            />
           </div>
         </DialogContent>
       </Dialog>
+
+      <SshdDialog open={sshdOpen} onOpenChange={setSshdOpen} />
     </PageScaffold>
   );
 }

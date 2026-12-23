@@ -19,7 +19,6 @@ export const nav = {
   "nav.host.docker": "Docker",
   "nav.host.users": "用户",
   "nav.host.groups": "用户组",
-  "nav.host.ssh": "SSH",
   "nav.host.systemInfo": "系统信息",
   "nav.host.sync": "跨机同步",
   "nav.host.restore": "恢复任务",

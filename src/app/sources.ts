@@ -19,7 +19,6 @@ import type { RuntimesSource } from "../modules/runtimes/source";
 import type { NodesSource } from "../modules/nodes/source";
 import type { HostUsersSource } from "../modules/host-users/source";
 import type { HostGroupsSource } from "../modules/host-groups/source";
-import type { HostSSHSource } from "../modules/host-ssh/source";
 
 /** 应用的全部数据源：只有这一处创建，全部经同一个控制服务传输层。 */
 export interface AppSources {
@@ -50,7 +49,6 @@ export interface AppSources {
   nodes: NodesSource;
   hostUsers: HostUsersSource;
   hostGroups: HostGroupsSource;
-  hostSSH: HostSSHSource;
 }
 
 export function createControlSources(): AppSources {
@@ -103,6 +101,5 @@ export function createControlSources(): AppSources {
     nodes: lazyAsyncSource(async () => (await import("../modules/nodes/source")).createControlNodesSource(transport)),
     hostUsers: lazyAsyncSource(async () => (await import("../modules/host-users/source")).createControlHostUsersSource(hostTransport)),
     hostGroups: lazyAsyncSource(async () => (await import("../modules/host-groups/source")).createControlHostGroupsSource(hostTransport)),
-    hostSSH: lazyAsyncSource(async () => (await import("../modules/host-ssh/source")).createControlHostSSHSource(hostTransport)),
   };
 }

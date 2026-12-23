@@ -1,5 +1,5 @@
 import { isUnsupportedError, type ControlTransport, type OpName } from "../../control";
-import { ChannelRemote, type AccessGrantListResult, type ChannelCert, type ChannelCertsResult, type Cond } from "../../contract/contract";
+import { ChannelRemote, type AccessGrantListResult, type AccountBindParams, type ChannelCert, type ChannelCertsResult, type Cond } from "../../contract/contract";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
 export interface Account {
@@ -85,6 +85,8 @@ export interface IdentitySource {
   setDisabled(name: string, disabled: boolean): Promise<void>;
   addRole(name: string, role: string): Promise<void>;
   removeRole(name: string, role: string): Promise<void>;
+  bindHost(name: string, host: string): Promise<void>;
+  unbindHost(name: string): Promise<void>;
 
   roles(signal?: AbortSignal): Promise<readonly Role[]>;
   role(name: string, signal?: AbortSignal): Promise<RoleDetail>;
@@ -135,6 +137,8 @@ export function createControlIdentitySource(transport: ControlTransport): Identi
       const grant = (list.grants ?? []).find((g) => g.source === "role" && g.role === role);
       if (grant) await write("access.grant.revoke", { id: grant.id });
     },
+    bindHost: (name, host) => write("identity.account.bind", { name, host } satisfies AccountBindParams),
+    unbindHost: (name) => write("identity.account.unbind", { name }),
 
     roles: async (signal) => ((await read<{ roles: WireRole[] | null }>("access.show", {}, signal)).roles ?? []).map(toRole),
     role: async (name, signal) => {

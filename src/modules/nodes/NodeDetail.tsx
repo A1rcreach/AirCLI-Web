@@ -37,7 +37,7 @@ export function NodeDetail({ id }: { id: string }) {
   const now = useNow();
   const { navigate } = useNavigation();
   const queryClient = useQueryClient();
-  // 从总览页已拉取的节点列表缓存秒出首帧主机概要，避免点击卡片进入 /hosts/local 时闪出一帧骨架屏
+  // 从首页已拉取的节点列表缓存秒出首帧主机概要，避免点击卡片进入 /hosts/local 时闪出一帧骨架屏
   const detail = useDomainQuery<NodeDetailData>(
     queryKeys.hub.nodes.detail(id),
     (signal) => source.show(id, signal),

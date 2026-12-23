@@ -53,7 +53,6 @@ import { monitoringModule } from "./monitoring/manifest";
 import { systemModule } from "./system/manifest";
 import { hostUsersModule } from "./host-users/manifest";
 import { hostGroupsModule } from "./host-groups/manifest";
-import { hostSSHModule } from "./host-ssh/manifest";
 import { showcaseModule } from "./showcase/manifest";
 
 /** 全部业务模块（路由直达、权限门卫与命令面板元数据来源）。 */
@@ -74,7 +73,6 @@ export const MODULES: readonly ModuleManifest[] = [
   settingsModule,
   hostUsersModule,
   hostGroupsModule,
-  hostSSHModule,
   systemModule,
   ...(import.meta.env.DEV ? [showcaseModule] : []),
 ];
@@ -148,7 +146,6 @@ export const HOST_NAV_SECTIONS: readonly HostNavSection[] = [
     items: [
       { id: "users", path: "/hosts/$hostId/users", titleKey: "nav.host.users", icon: Users, requires: "host_user.list" },
       { id: "groups", path: "/hosts/$hostId/groups", titleKey: "nav.host.groups", icon: UsersRound, requires: "group.list" },
-      { id: "ssh", path: "/hosts/$hostId/ssh", titleKey: "nav.host.ssh", icon: KeyRound, requires: "sshkey.list" },
     ],
   },
   {
@@ -231,7 +228,6 @@ export function findModuleByPath(pathname: string): ModuleManifest | undefined {
     if (sub === "/sync" || sub.startsWith("/sync/") || sub === "/restore" || sub.startsWith("/restore/")) return nodesModule;
     if (sub === "/users" || sub.startsWith("/users/")) return hostUsersModule;
     if (sub === "/groups" || sub.startsWith("/groups/")) return hostGroupsModule;
-    if (sub === "/ssh" || sub.startsWith("/ssh/")) return hostSSHModule;
     if (sub === "/system" || sub.startsWith("/system/")) return systemModule;
     return nodesModule;
   }

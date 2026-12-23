@@ -54,7 +54,11 @@ const PREFIX_RULES: RuleTable = {
   control: () => [rule("host:system", queryMatchers.hostSystem), overview],
   host_user: () => [rule("host:users", queryMatchers.hostUsers)],
   group: () => [rule("host:groups", queryMatchers.hostGroups)],
-  sshkey: () => [rule("host:ssh", queryMatchers.hostSsh)],
+  sshkey: (subject) =>
+    subject
+      ? [rule(`host:users:keys:${subject}`, queryMatchers.hostUserKeys(subject)), rule(`host:users:detail:${subject}`, queryMatchers.hostUserDetail(subject))]
+      : [rule("host:users", queryMatchers.hostUsers)],
+  sshd: () => [rule("host:users:sshd", queryMatchers.hostSshd)],
 };
 
 /**

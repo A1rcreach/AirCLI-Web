@@ -21,7 +21,6 @@ export const nav: Record<keyof typeof navZh, string> = {
   "nav.host.docker": "Docker",
   "nav.host.users": "Users",
   "nav.host.groups": "Groups",
-  "nav.host.ssh": "SSH",
   "nav.host.systemInfo": "System info",
   "nav.host.sync": "Cross-host sync",
   "nav.host.restore": "Restore jobs",

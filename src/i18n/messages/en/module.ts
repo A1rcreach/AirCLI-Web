@@ -23,8 +23,6 @@ export const module: Record<keyof typeof moduleZh, string> = {
   "module.hostUsers.desc": "Live login users on this node: capabilities, enable/disable, sudo, and delete.",
   "module.hostGroups": "Host groups",
   "module.hostGroups.desc": "Live groups and members on this node; sudo and ops groups are read-only.",
-  "module.hostSsh": "SSH keys",
-  "module.hostSsh.desc": "Manage SSH public keys on this node after naming a user.",
   "module.system": "System info",
   "module.system.desc": "Host agent and control service configuration and internal channel certificate generations.",
   "module.runtimes": "Runtimes",

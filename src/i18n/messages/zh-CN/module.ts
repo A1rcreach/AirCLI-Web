@@ -21,8 +21,6 @@ export const module = {
   "module.hostUsers.desc": "该节点现场登录用户：资格、停启用、sudo 与删除。",
   "module.hostGroups": "主机用户组",
   "module.hostGroups.desc": "该节点现场组与成员；sudo 与 ops 组只读。",
-  "module.hostSsh": "SSH 密钥",
-  "module.hostSsh.desc": "点名用户后管理该节点上的 SSH 公钥。",
   "module.system": "系统信息",
   "module.system.desc": "主机代理与控制服务的配置清单及内部通道证书代数。",
   "module.runtimes": "运行时",
