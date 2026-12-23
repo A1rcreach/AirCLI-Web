@@ -51,7 +51,7 @@ function makeSamples(nodeId: string, count = 8): NodeTelemetrySnapshot[] {
 
 function createTelemetryTestClient(seriesByNode: Record<string, NodeTelemetrySnapshot[]>, onCall?: (op: string, params: unknown) => void) {
   const telemetry = createTelemetryStream({
-    open: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }),
+    factory: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }),
   });
   const latest = Object.values(seriesByNode)
     .map((s) => s[s.length - 1])

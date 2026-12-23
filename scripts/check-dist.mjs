@@ -24,7 +24,10 @@ const failures = [];
 const fail = (message) => failures.push(message);
 
 const files = (d) =>
-  readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n)) : [join(d, n)]));
+  readdirSync(d).flatMap((n) => {
+    const p = join(d, n);
+    return statSync(p).isDirectory() ? files(p) : [p.replace(/\\/g, "/")];
+  });
 const allFiles = files(dist);
 
 const kb = (bytes) => (bytes / 1024).toFixed(2);

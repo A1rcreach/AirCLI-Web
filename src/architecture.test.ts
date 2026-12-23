@@ -440,6 +440,41 @@ describe("架构：跨模块只经 public.ts 边界引用", () => {
     for (const n of graph.keys()) visit(n, []);
     expect(cycles).toEqual([]);
   });
+
+  it("全量模块依赖图无任何双向循环依赖（不仅限于 public.ts）", () => {
+    const modGraph = new Map<string, Set<string>>();
+    for (const f of runtime) {
+      const m = /^modules\/([^/]+)\//.exec(f.rel);
+      if (!m?.[1]) continue;
+      const from = m[1];
+      let deps = modGraph.get(from);
+      if (!deps) {
+        deps = new Set<string>();
+        modGraph.set(from, deps);
+      }
+      for (const spec of importedModules(f.text)) {
+        const resolved = resolveImport(f.rel, spec);
+        if (!resolved) continue;
+        const tm = /^modules\/([^/]+)(?:\/|$)/.exec(resolved);
+        if (tm?.[1] && tm[1] !== from) deps.add(tm[1]);
+      }
+    }
+    const cycles: string[] = [];
+    const seen = new Set<string>();
+    const visit = (n: string, stack: string[]) => {
+      if (stack.includes(n)) {
+        const cyc = [...stack.slice(stack.indexOf(n)), n].join(" -> ");
+        if (!seen.has(cyc)) {
+          seen.add(cyc);
+          cycles.push(cyc);
+        }
+        return;
+      }
+      for (const next of modGraph.get(n) ?? []) visit(next, [...stack, n]);
+    };
+    for (const n of modGraph.keys()) visit(n, []);
+    expect(cycles).toEqual([]);
+  });
 });
 
 describe("架构：命令面板按需加载与命令总线", () => {
@@ -513,7 +548,7 @@ describe("架构：严格单向分层与公开/鉴权 Provider 边界", () => {
 
 describe("架构：契约级 internal 操作守卫", () => {
   const internalOps = Object.entries(ops)
-    .filter(([, meta]) => meta.class === "internal")
+    .filter(([, meta]) => meta.mode === "internal")
     .map(([op]) => op);
 
   it("运行时代码（除 contract.ts 外）绝不调用或引用任何 internal 类 op", () => {
@@ -568,6 +603,44 @@ describe("架构：加载态原语边界守卫（BrandLoader / Skeleton）", () 
     const offenders = runtime
       .filter((f) => /\b(?:OrbitalLoader|BrandBootStage|SparkSpinner)\b|components\/base\/Skeleton/.test(f.text))
       .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("架构：禁止跨模块穿透 useSources() 后门", () => {
+  const OWNER_BY_SOURCE: Readonly<Record<string, string>> = {
+    audit: "audit",
+    certs: "certificates",
+    gateway: "sites",
+    hostGroups: "host-groups",
+    hostUsers: "host-users",
+    sshKeys: "host-users",
+    sshd: "host-users",
+    identity: "identity",
+    monitor: "monitoring",
+    nodes: "nodes",
+    notifications: "notifications",
+    runtimes: "runtimes",
+    services: "services",
+    system: "system",
+    template: "identity",
+  };
+
+  it("src/modules/<A> 只能读取自己拥有的 AppSources 字段，跨模块协作必须经 public.ts", () => {
+    const offenders: string[] = [];
+    for (const f of runtime) {
+      const m = /^modules\/([^/]+)\//.exec(f.rel);
+      if (!m) continue;
+      const mod = m[1];
+      for (const hit of f.text.matchAll(/useSources\(\)\.([a-zA-Z0-9_]+)/g)) {
+        const key = hit[1];
+        if (!key) continue;
+        const owner = OWNER_BY_SOURCE[key];
+        if (owner && owner !== mod) {
+          offenders.push(`${f.rel}: useSources().${key} (owned by ${owner})`);
+        }
+      }
+    }
     expect(offenders).toEqual([]);
   });
 });

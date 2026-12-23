@@ -74,7 +74,10 @@ export function TelemetryChartGroup({ points, resolution = "raw", labels }: Tele
 
   const longSpan = useMemo(() => {
     if (points.length < 2) return resolution === "10m";
-    return points[points.length - 1]!.ts - points[0]!.ts > 86_400;
+    const first = points[0];
+    const last = points[points.length - 1];
+    if (!first || !last) return resolution === "10m";
+    return last.ts - first.ts > 86_400;
   }, [points, resolution]);
 
   const times = useMemo(
