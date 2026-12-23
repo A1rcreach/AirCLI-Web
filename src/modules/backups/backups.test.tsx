@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createTestFactSource, verdict } from "../../access/testing";
-import { renderRoute } from "../../testing/render-with-providers";
+import { renderRoute, renderWithProviders } from "../../testing/render-with-providers";
+import { RecoveryKeyDialog } from "./RecoveryKeyDialog";
 import {
   buildDrillReportCommand,
   buildOfflineVerifyCommand,
@@ -569,6 +571,44 @@ describe("/governance/backups 页面", () => {
     const reopened = await screen.findByRole("dialog", { name: /初始化离线恢复密钥/ });
     expect(within(reopened).queryByTestId("recovery-key-carrier")).toBeNull();
     expect(reopened.textContent).not.toContain("airk1secretleakedcarrier");
+  });
+
+  it("Recovery Key 弹窗：父组件直接把受控 open 置 false 后重开，旧 carrier、确认码与错误提示彻底清除", async () => {
+    function ControlledHarness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" data-testid="parent-close" onClick={() => setOpen(false)} />
+          <button type="button" data-testid="parent-open" onClick={() => setOpen(true)} />
+          <RecoveryKeyDialog open={open} mode="init" onOpenChange={setOpen} />
+        </>
+      );
+    }
+    await renderWithProviders(<ControlledHarness />, { backupsSource: createTestBackupsSource() });
+
+    const dialog = await screen.findByRole("dialog", { name: /初始化离线恢复密钥/ });
+    await userEvent.click(within(dialog).getByRole("button", { name: /生成一次性密钥载体/ }));
+    const carrierEl = await within(dialog).findByTestId("recovery-key-carrier");
+    expect(carrierEl.textContent).toMatch(/^airk1/);
+
+    // 输入错误确认码并提交，制造错误提示与已填写的确认码
+    const codeInput = within(dialog).getByLabelText(/输入确认码/);
+    await userEvent.type(codeInput, "00000000");
+    await userEvent.click(within(dialog).getByRole("button", { name: /确认已离线保存并启用公钥/ }));
+    expect(await within(dialog).findByText(/确认码与本次生成的指纹后 8 位不匹配/)).toBeTruthy();
+
+    // 不经关闭按钮，由父组件直接关闭再重新打开
+    fireEvent.click(screen.getByTestId("parent-close"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByTestId("recovery-key-carrier")).toBeNull();
+    fireEvent.click(screen.getByTestId("parent-open"));
+
+    const reopened = await screen.findByRole("dialog", { name: /初始化离线恢复密钥/ });
+    expect(within(reopened).queryByTestId("recovery-key-carrier")).toBeNull();
+    expect(reopened.textContent).not.toContain("airk1qqqq");
+    expect(within(reopened).queryByText(/确认码与本次生成的指纹后 8 位不匹配/)).toBeNull();
+    expect(within(reopened).queryByLabelText(/输入确认码/)).toBeNull();
+    expect(within(reopened).getByRole("button", { name: /生成一次性密钥载体/ })).toBeTruthy();
   });
 
   it("快照与演练 Tab：展示清单链与校验状态、支持校验/固定及离线 CLI 演练命令（不收私钥）", async () => {

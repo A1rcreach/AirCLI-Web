@@ -30,7 +30,14 @@ export interface RecoveryKeyDialogProps {
  * 2) 一次性展示私钥载体，支持下载 .key 文件与复制；
  * 3) 回输指纹后 8 位确认码后提交 confirm，落库公钥并立即清空内存中的载体。
  */
-export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialogProps) {
+export function RecoveryKeyDialog(props: RecoveryKeyDialogProps) {
+  // 关闭态直接不挂载持有状态的主体：无论经弹窗自身关闭，还是父组件直接把受控 open 置为 false，
+  // 一次性私钥载体 pending.carrier 与确认码/错误状态都会随卸载彻底释放；重新打开即是全新的初始视图。
+  // 本项目 Dialog 没有退场动画（Radix 关闭即卸载内容），因此关闭时不挂载不会截断任何动画。
+  return props.open ? <RecoveryKeyDialogBody {...props} /> : null;
+}
+
+function RecoveryKeyDialogBody({ open, mode, onOpenChange }: RecoveryKeyDialogProps) {
   const { t } = useI18n();
   const source = useSources().backups;
   const mutations = useRecoveryKeyMutations();
@@ -41,7 +48,6 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
   const [codeError, setCodeError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<unknown>(null);
   const mountedRef = useRef(true);
-  const openRef = useRef(open);
   const reqIdRef = useRef(0);
 
   useEffect(() => {
@@ -52,23 +58,10 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
     };
   }, []);
 
-  useEffect(() => {
-    openRef.current = open;
-    if (!open) {
-      reqIdRef.current += 1;
-    }
-  }, [open]);
-
   const resetAndClose = (nextOpen: boolean) => {
     if (!nextOpen) {
-      // 关闭弹窗时立即作废在途请求并清空内存中的一次性私钥载体
+      // 关闭弹窗时立即作废在途请求；主体随 open=false 卸载，内存中的一次性私钥载体随之释放
       reqIdRef.current += 1;
-      openRef.current = false;
-      setGenerating(false);
-      setPending(null);
-      setConfirmCode("");
-      setCodeError(null);
-      setApiError(null);
     }
     onOpenChange(nextOpen);
   };
@@ -82,10 +75,10 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
       const result = mode === "rotate"
         ? await source.rotateRecoveryKey({ format })
         : await source.initRecoveryKey({ format });
-      if (!mountedRef.current || !openRef.current || reqIdRef.current !== reqId) return;
+      if (!mountedRef.current || reqIdRef.current !== reqId) return;
       setPending(result);
     } catch (err) {
-      if (!mountedRef.current || !openRef.current || reqIdRef.current !== reqId) return;
+      if (!mountedRef.current || reqIdRef.current !== reqId) return;
       setApiError(err);
     } finally {
       if (mountedRef.current && reqIdRef.current === reqId) {
@@ -106,10 +99,10 @@ export function RecoveryKeyDialog({ open, mode, onOpenChange }: RecoveryKeyDialo
     setApiError(null);
     try {
       await mutations.confirm.run({ pending_id: pending.pending_id, code: trimmed });
-      if (!mountedRef.current || !openRef.current || reqIdRef.current !== reqId) return;
+      if (!mountedRef.current || reqIdRef.current !== reqId) return;
       resetAndClose(false);
     } catch (err) {
-      if (!mountedRef.current || !openRef.current || reqIdRef.current !== reqId) return;
+      if (!mountedRef.current || reqIdRef.current !== reqId) return;
       setApiError(err);
     }
   };
