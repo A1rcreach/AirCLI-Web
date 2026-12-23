@@ -5,7 +5,9 @@
  * 统一时序查询（service.monitor.query，页面与告警读同一份序列）与正在触发的告警（service.monitor.alerts）。
  * 这里只有类型与纯函数；时间统一为 Unix 秒（后端是毫秒，换算在 source.ts）。
  */
-import type { MonitorAlertRule as WireRule } from "../../contract/contract";
+import { toRule, wireRule, type AlertRule, type CollectConfig } from "../../contract/monitor";
+
+export { toRule, wireRule, type AlertRule, type CollectConfig };
 
 /** 一个指标（后端 MetricDesc）：unit 是 cores / bytes / count / bool；counter 只增不减（查询用 rate 折成每秒） */
 export interface MetricDesc {
@@ -36,21 +38,6 @@ export interface MonitorCatalog {
   limits: CollectLimits;
 }
 
-/** 一个服务的采集配置：0 / 空表表示用系统默认（intervalSeconds、retentionDays、metrics） */
-export interface CollectConfig {
-  enabled: boolean;
-  intervalSeconds: number;
-  metrics: readonly string[];
-  retentionDays: number;
-}
-
-/** 阈值告警规则：gauge 在最近 forSeconds 秒里每个点都越线才触发（0 = 最新一点）；counter 看窗口内的增量 */
-export interface AlertRule {
-  metric: string;
-  op: string;
-  threshold: number;
-  forSeconds: number;
-}
 
 /** 正在触发的告警：measure 是判定时的值，since 是开始越线的时刻（Unix 秒） */
 export interface FiringAlert {
@@ -87,8 +74,6 @@ export interface SeriesAnswer {
 
 export const ALERT_OPS = [">", "<"] as const;
 
-export const toRule = (r: WireRule): AlertRule => ({ metric: r.metric, op: r.op, threshold: r.threshold, forSeconds: r.for_seconds ?? 0 });
-export const wireRule = (r: AlertRule): WireRule => ({ metric: r.metric, op: r.op, threshold: r.threshold, ...(r.forSeconds ? { for_seconds: r.forSeconds } : {}) });
 
 /** 时序页的时间范围：每档的步长让一条曲线落在 120–170 个点 */
 export const SERIES_RANGES = [

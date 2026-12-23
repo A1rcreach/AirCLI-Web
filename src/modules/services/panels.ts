@@ -1,4 +1,12 @@
-import type { ExtComposeShowResult, ExtLogsExportResult, ExtTopResult } from "../../contract/contract";
+import {
+  extensions,
+  panels,
+  type ExtComposeShowResult,
+  type ExtLogsExportResult,
+  type ExtTopResult,
+} from "../../contract/contract";
+import type { ExtensionDescriptor } from "../../components/composite/runtime-ext";
+import type { OpName } from "../../control";
 
 /** 表格单元格：布尔和时间由页面按语言写（是 / 否、本地时间），别的原样 */
 export type PanelCell = string | number | boolean | Date;
@@ -27,3 +35,34 @@ export const PANEL_READERS: Readonly<Record<string, (result: never) => PanelData
   }),
   "service.ext.docker.logs.export": (r: ExtLogsExportResult): PanelData => ({ kind: "logs", text: r.text ?? "", cut: r.cut ?? false }),
 };
+
+type PanelDescriptor = (typeof panels)[number];
+const EXTENSIONS: readonly ExtensionDescriptor[] = extensions;
+const PANELS: readonly PanelDescriptor[] = panels;
+
+/** 前端认得的面板种类（后端只声明种类，前端不认运行时）；别的种类先不出现。terminal 是会话面板（不经 PANEL_READERS） */
+export const PANEL_KINDS = ["table", "kv", "logs", "terminal"] as const;
+export type PanelKind = (typeof PANEL_KINDS)[number];
+
+export interface ServicePanel {
+  id: string;
+  /** 标签标题的 i18n 键（后端声明） */
+  title: string;
+  kind: PanelKind;
+  /** 填充它的扩展读 op */
+  readOp: OpName;
+}
+
+const asPanel = (p: PanelDescriptor): ServicePanel | null => {
+  const kind = PANEL_KINDS.find((k) => k === p.kind);
+  const read = EXTENSIONS.find((d) => d.runtime === p.runtime && d.name === p.read);
+  return kind && read && read.scope === "service" && (kind === "terminal" ? "session" in read && read.session : read.op in PANEL_READERS)
+    ? { id: p.id, title: p.title, kind, readOp: read.op }
+    : null;
+};
+
+/** 面板的声明（按 id）；认不得的种类没有 */
+export function panelOf(id: string): ServicePanel | null {
+  const p = PANELS.find((x) => x.id === id);
+  return p ? asPanel(p) : null;
+}

@@ -1,9 +1,9 @@
 import type { ControlTransport, OpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
 import type { BackupPolicyInfo, BackupPolicyListResult, BackupSnapshotInfo, BackupSnapshotListResult, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtComposeFilesResult, ExtImageCheckResult, NodeRestoreRemap, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, MonitorAlertRule, Text } from "../../contract/contract";
-import { panelOf, pickOptions, type ExtArgs, type ParamFrom } from "./ext";
-import { PANEL_READERS, type PanelData } from "./panels";
-import { toRule, wireRule, type AlertRule, type CollectConfig } from "../monitoring/public";
+import { pickOptions, type ExtArgs, type ParamFrom } from "../../components/composite/runtime-ext";
+import { PANEL_READERS, panelOf, type PanelData } from "./panels";
+import { toRule, wireRule, type AlertRule, type CollectConfig } from "../../contract/monitor";
 
 export type { PanelData } from "./panels";
 

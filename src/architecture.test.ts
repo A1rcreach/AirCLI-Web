@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import ts from "typescript";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { THEMES } from "./theme/theme";
@@ -474,6 +475,182 @@ describe("架构：跨模块只经 public.ts 边界引用", () => {
     };
     for (const n of modGraph.keys()) visit(n, []);
     expect(cycles).toEqual([]);
+  });
+});
+
+
+describe("架构：全量 src/ 依赖图无循环（Tarjan SCC === 0）", () => {
+  const fileSet = new Set(runtime.map((f) => f.rel));
+
+  const resolveFile = (fromRel: string, spec: string): string | null => {
+    if (!spec.startsWith(".")) return null;
+    const parts = fromRel.split("/").slice(0, -1);
+    for (const seg of spec.split("/")) {
+      if (seg === "." || seg === "") continue;
+      if (seg === "..") parts.pop();
+      else parts.push(seg);
+    }
+    const base = parts.join("/");
+    const candidates = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`];
+    for (const c of candidates) {
+      if (fileSet.has(c)) return c;
+    }
+    return null;
+  };
+
+  const buildGraphs = () => {
+    const runtimeStatic = new Map<string, Set<string>>();
+    const allStatic = new Map<string, Set<string>>();
+    const runtimeWithDynamic = new Map<string, Set<string>>();
+
+    for (const f of runtime) {
+      const rt = new Set<string>();
+      const all = new Set<string>();
+      const rtDyn = new Set<string>();
+      runtimeStatic.set(f.rel, rt);
+      allStatic.set(f.rel, all);
+      runtimeWithDynamic.set(f.rel, rtDyn);
+
+      const sf = ts.createSourceFile(f.rel, f.text, ts.ScriptTarget.Latest, false);
+      const visit = (node: ts.Node) => {
+        if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+          const target = resolveFile(f.rel, node.moduleSpecifier.text);
+          if (target) {
+            all.add(target);
+            const clause = node.importClause;
+            const isTypeOnly =
+              clause !== undefined &&
+              (clause.isTypeOnly ||
+                (!clause.name &&
+                  clause.namedBindings !== undefined &&
+                  ts.isNamedImports(clause.namedBindings) &&
+                  clause.namedBindings.elements.length > 0 &&
+                  clause.namedBindings.elements.every((e) => e.isTypeOnly)));
+            if (!isTypeOnly) {
+              rt.add(target);
+              rtDyn.add(target);
+            }
+          }
+        } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+          const target = resolveFile(f.rel, node.moduleSpecifier.text);
+          if (target) {
+            all.add(target);
+            const isTypeOnly =
+              node.isTypeOnly ||
+              (node.exportClause !== undefined &&
+                ts.isNamedExports(node.exportClause) &&
+                node.exportClause.elements.length > 0 &&
+                node.exportClause.elements.every((e) => e.isTypeOnly));
+            if (!isTypeOnly) {
+              rt.add(target);
+              rtDyn.add(target);
+            }
+          }
+        } else if (
+          ts.isCallExpression(node) &&
+          node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+          node.arguments.length === 1 &&
+          node.arguments[0] &&
+          ts.isStringLiteral(node.arguments[0])
+        ) {
+          const target = resolveFile(f.rel, node.arguments[0].text);
+          if (target) rtDyn.add(target);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+    }
+
+    return { runtimeStatic, allStatic, runtimeWithDynamic };
+  };
+
+  const tarjanSCC = (adj: Map<string, Set<string>>): string[][] => {
+    let idx = 0;
+    const indices = new Map<string, number>();
+    const lowlink = new Map<string, number>();
+    const onStack = new Set<string>();
+    const stack: string[] = [];
+    const sccs: string[][] = [];
+
+    const strongconnect = (v: string) => {
+      indices.set(v, idx);
+      lowlink.set(v, idx);
+      idx++;
+      stack.push(v);
+      onStack.add(v);
+
+      for (const w of adj.get(v) ?? []) {
+        if (!indices.has(w)) {
+          strongconnect(w);
+          lowlink.set(v, Math.min(lowlink.get(v) ?? 0, lowlink.get(w) ?? 0));
+        } else if (onStack.has(w)) {
+          lowlink.set(v, Math.min(lowlink.get(v) ?? 0, indices.get(w) ?? 0));
+        }
+      }
+
+      if (lowlink.get(v) === indices.get(v)) {
+        const comp: string[] = [];
+        for (;;) {
+          const w = stack.pop();
+          if (w === undefined) break;
+          onStack.delete(w);
+          comp.push(w);
+          if (w === v) break;
+        }
+        if (comp.length > 1 || adj.get(v)?.has(v)) {
+          sccs.push(comp.sort());
+        }
+      }
+    };
+
+    for (const v of [...adj.keys()].sort()) {
+      if (!indices.has(v)) strongconnect(v);
+    }
+    return sccs;
+  };
+
+  const formatCycle = (comp: string[], adj: Map<string, Set<string>>): string => {
+    const set = new Set(comp);
+    const start = comp[0];
+    if (!start) return "";
+    // BFS 找从 start 出发回到 start 的最短环路径，便于直接定位
+    const parent = new Map<string, string>();
+    const queue: string[] = [start];
+    let hit: string | null = null;
+    while (queue.length > 0 && hit === null) {
+      const cur = queue.shift();
+      if (!cur) break;
+      for (const next of adj.get(cur) ?? []) {
+        if (!set.has(next)) continue;
+        if (next === start) {
+          hit = cur;
+          break;
+        }
+        if (!parent.has(next) && next !== start) {
+          parent.set(next, cur);
+          queue.push(next);
+        }
+      }
+    }
+    const path: string[] = [start];
+    if (hit !== null) {
+      const rev: string[] = [];
+      let cur: string | undefined = hit;
+      while (cur && cur !== start) {
+        rev.push(cur);
+        cur = parent.get(cur);
+      }
+      path.push(...rev.reverse(), start);
+    }
+    return `SCC(${comp.length}): ${path.join(" -> ")} | members=[${comp.join(", ")}]`;
+  };
+
+  it("全量 src/ 非测试源文件（含静态运行时边、import type 边及动态 import 边）Tarjan SCC 严格为 0", () => {
+    const { runtimeStatic, allStatic, runtimeWithDynamic } = buildGraphs();
+    const rtReport = tarjanSCC(runtimeStatic).map((c) => `[runtime] ${formatCycle(c, runtimeStatic)}`);
+    const allReport = tarjanSCC(allStatic).map((c) => `[all-static] ${formatCycle(c, allStatic)}`);
+    const dynReport = tarjanSCC(runtimeWithDynamic).map((c) => `[runtime+dynamic] ${formatCycle(c, runtimeWithDynamic)}`);
+    expect([...rtReport, ...allReport, ...dynReport]).toEqual([]);
   });
 });
 

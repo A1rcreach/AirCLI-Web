@@ -11,7 +11,8 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { TerminalView } from "../../components/composite/TerminalView";
 import { createScreen, resizeScreen, writeScreen, type TermScreen } from "../../primitive/terminal";
-import { panelRead, type ServicePanel } from "./ext";
+import { panelRead } from "./ext";
+import type { ServicePanel } from "./panels";
 import type { Service, TerminalEnd, TerminalSession } from "./source";
 import { useSources } from "../../app/sources-context";
 
