@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { STORAGE_KEYS } from "../primitive/storage/keys";
 import { createNodeScopeStore } from "./store";
 
 function memoryStorage(initial: Record<string, string> = {}): Storage {
@@ -31,7 +32,7 @@ describe("NodeScopeStore", () => {
     store.set({ nodeId: "node-1", label: "edge-hk" });
     expect(store.get()).toEqual({ nodeId: "node-1", label: "edge-hk" });
     expect(listener).toHaveBeenCalledTimes(1);
-    const raw = storage.getItem("airctl.node_scope");
+    const raw = storage.getItem(STORAGE_KEYS.nodeScope);
     expect(raw).not.toBeNull();
     expect(JSON.parse(raw ?? "")).toEqual({ nodeId: "node-1", label: "edge-hk" });
 
@@ -41,7 +42,7 @@ describe("NodeScopeStore", () => {
 
     store.reset();
     expect(store.get()).toEqual({ nodeId: null });
-    expect(storage.getItem("airctl.node_scope")).toBeNull();
+    expect(storage.getItem(STORAGE_KEYS.nodeScope)).toBeNull();
     expect(listener).toHaveBeenCalledTimes(2);
 
     unsub();
@@ -50,10 +51,10 @@ describe("NodeScopeStore", () => {
   });
 
   it("restores valid persisted scope and ignores corrupted storage", () => {
-    const valid = createNodeScopeStore(memoryStorage({ "airctl.node_scope": JSON.stringify({ nodeId: "n9", label: "eu-1" }) }));
+    const valid = createNodeScopeStore(memoryStorage({ [STORAGE_KEYS.nodeScope]: JSON.stringify({ nodeId: "n9", label: "eu-1" }) }));
     expect(valid.get()).toEqual({ nodeId: "n9", label: "eu-1" });
 
-    const corrupt = createNodeScopeStore(memoryStorage({ "airctl.node_scope": "{bad-json" }));
+    const corrupt = createNodeScopeStore(memoryStorage({ [STORAGE_KEYS.nodeScope]: "{bad-json" }));
     expect(corrupt.get()).toEqual({ nodeId: null });
   });
 });

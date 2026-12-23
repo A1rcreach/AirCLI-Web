@@ -69,7 +69,7 @@ describe("视差景深层次（第 6 条）", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     while (cleanups.length) cleanups.pop()?.();
-    document.querySelectorAll("main#main").forEach((el) => el.remove());
+    document.querySelectorAll("main#main, [data-stage-backdrop]").forEach((el) => el.remove());
     delete document.documentElement.dataset.motion;
   });
 
@@ -102,6 +102,7 @@ describe("视差景深层次（第 6 条）", () => {
   it("主舞台滚动区滚动时仅写入叶子视觉层，绝不污染 documentElement 触发整树样式重算", async () => {
     const { main, region, backdrop, headGlow } = stage(200);
     const off = installStageParallax();
+    cleanups.push(off, () => main.remove(), () => backdrop.remove());
     region.dispatchEvent(new Event("scroll"));
     await waitFor(() => expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("-14px"));
     expect(headGlow.style.getPropertyValue("--stage-parallax-mid")).toBe("-7px");
@@ -123,6 +124,7 @@ describe("视差景深层次（第 6 条）", () => {
     Object.defineProperty(outside, "scrollTop", { value: 300, configurable: true });
     document.body.appendChild(outside);
     const off = installStageParallax();
+    cleanups.push(off, () => main.remove(), () => backdrop.remove(), () => outside.remove());
     outside.dispatchEvent(new Event("scroll"));
     await frame();
     await frame();
@@ -138,6 +140,7 @@ describe("视差景深层次（第 6 条）", () => {
     document.documentElement.dataset.motion = "reduce";
     expect(isMotionReduced()).toBe(true);
     const off = installStageParallax();
+    cleanups.push(off, () => main.remove(), () => backdrop.remove());
     region.dispatchEvent(new Event("scroll"));
     await frame();
     await frame();
