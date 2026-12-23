@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys, useActionMutation } from "../../api";
+import { queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useI18n } from "../../i18n/i18n-context";
 import type {
@@ -17,50 +16,32 @@ const ALL_BACKUPS = [queryKeys.hub.backups.all] as const;
 
 export function useBackupStatus() {
   const source = useSources().backups;
-  return useQuery({
-    queryKey: queryKeys.hub.backups.status,
-    queryFn: ({ signal }) => source.status(signal),
-  });
+  return useDomainQuery(queryKeys.hub.backups.status, (signal) => source.status(signal));
 }
 
 export function useBackupTargets() {
   const source = useSources().backups;
-  return useQuery({
-    queryKey: queryKeys.hub.backups.targets,
-    queryFn: ({ signal }) => source.targets(signal),
-  });
+  return useDomainQuery(queryKeys.hub.backups.targets, (signal) => source.targets(signal));
 }
 
 export function useBackupPolicies() {
   const source = useSources().backups;
-  return useQuery({
-    queryKey: queryKeys.hub.backups.policies,
-    queryFn: ({ signal }) => source.policies(signal),
-  });
+  return useDomainQuery(queryKeys.hub.backups.policies, (signal) => source.policies(signal));
 }
 
 export function useBackupRuns(params: BackupRunListParams = { limit: 20 }) {
   const source = useSources().backups;
-  return useQuery({
-    queryKey: queryKeys.hub.backups.runs(params),
-    queryFn: ({ signal }) => source.runs(params, signal),
-  });
+  return useDomainQuery(queryKeys.hub.backups.runs(params), (signal) => source.runs(params, signal));
 }
 
 export function useBackupSnapshots(params: BackupSnapshotListParams = {}) {
   const source = useSources().backups;
-  return useQuery({
-    queryKey: queryKeys.hub.backups.snapshots(params),
-    queryFn: ({ signal }) => source.snapshots(params, signal),
-  });
+  return useDomainQuery(queryKeys.hub.backups.snapshots(params), (signal) => source.snapshots(params, signal));
 }
 
 export function useRecoveryKeyStatus() {
   const source = useSources().backups;
-  return useQuery({
-    queryKey: queryKeys.hub.backups.recoveryKey,
-    queryFn: ({ signal }) => source.recoveryKeyStatus(signal),
-  });
+  return useDomainQuery(queryKeys.hub.backups.recoveryKey, (signal) => source.recoveryKeyStatus(signal));
 }
 
 export function useBackupTargetMutations() {

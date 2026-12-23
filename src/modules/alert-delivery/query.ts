@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys, useActionMutation } from "../../api";
+import { queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useToast } from "../../components/base/toast-context";
 import { useI18n } from "../../i18n/i18n-context";
@@ -19,59 +18,37 @@ import { summarizeBatchOutcomes } from "./model";
 
 export function usePipelineStatusQuery() {
   const source = useSources().alertDelivery;
-  return useQuery({
-    queryKey: queryKeys.hub.alertDelivery.pipelineStatus,
-    queryFn: () => source.pipelineStatus(),
-  });
+  return useDomainQuery(queryKeys.hub.alertDelivery.pipelineStatus, (signal) => source.pipelineStatus(signal));
 }
 
 export function useDeliveriesQuery(params: NotifyDeliveryListParams) {
   const source = useSources().alertDelivery;
-  return useQuery({
-    queryKey: queryKeys.hub.alertDelivery.deliveries(params),
-    queryFn: () => source.listDeliveries(params),
-  });
+  return useDomainQuery(queryKeys.hub.alertDelivery.deliveries(params), (signal) => source.listDeliveries(params, signal));
 }
 
 export function useDeliveryDetailQuery(id: string | null) {
   const source = useSources().alertDelivery;
-  return useQuery({
-    queryKey: queryKeys.hub.alertDelivery.deliveryDetail(id ?? ""),
-    queryFn: () => source.getDelivery(id ?? ""),
-    enabled: id !== null && id.length > 0,
-  });
+  return useDomainQuery(queryKeys.hub.alertDelivery.deliveryDetail(id ?? ""), (signal) => source.getDelivery(id ?? "", signal), { enabled: id !== null && id.length > 0 });
 }
 
 export function useChannelsQuery() {
   const source = useSources().alertDelivery;
-  return useQuery({
-    queryKey: queryKeys.hub.alertDelivery.channels,
-    queryFn: () => source.listChannels(),
-  });
+  return useDomainQuery(queryKeys.hub.alertDelivery.channels, (signal) => source.listChannels(signal));
 }
 
 export function useRoutesQuery() {
   const source = useSources().alertDelivery;
-  return useQuery({
-    queryKey: queryKeys.hub.alertDelivery.routes,
-    queryFn: () => source.listRoutes(),
-  });
+  return useDomainQuery(queryKeys.hub.alertDelivery.routes, (signal) => source.listRoutes(signal));
 }
 
 export function useSilencesQuery() {
   const source = useSources().alertDelivery;
-  return useQuery({
-    queryKey: queryKeys.hub.alertDelivery.silences,
-    queryFn: () => source.listSilences(),
-  });
+  return useDomainQuery(queryKeys.hub.alertDelivery.silences, (signal) => source.listSilences(signal));
 }
 
 export function useInhibitsQuery() {
   const source = useSources().alertDelivery;
-  return useQuery({
-    queryKey: queryKeys.hub.alertDelivery.inhibits,
-    queryFn: () => source.listInhibits(),
-  });
+  return useDomainQuery(queryKeys.hub.alertDelivery.inhibits, (signal) => source.listInhibits(signal));
 }
 
 export function useReplayDeliveriesMutation() {

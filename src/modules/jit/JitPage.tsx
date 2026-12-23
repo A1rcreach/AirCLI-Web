@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { useAvailability } from "../../access";
-import { useAppClient, queryKeys } from "../../api";
+import { useAppClient, queryKeys, useDomainQuery } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -13,17 +12,16 @@ import { Select } from "../../components/base/Select";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { JitNodePanel } from "./JitNodePanel";
-import type { NodeInfo } from "../../contract/contract";
 
 export function JitPage() {
   const { t } = useI18n();
   const client = useAppClient();
   const canListNodes = useAvailability("node.list").state === "available";
-  const { data: nodes = [], isLoading, error, refetch } = useQuery<NodeInfo[]>({
-    queryKey: queryKeys.hub.nodes.directory,
-    queryFn: async () => (await client.call("node.list")).nodes ?? [],
-    enabled: canListNodes,
-  });
+  const { data: nodes = [], isLoading, error, refetch } = useDomainQuery(
+    queryKeys.hub.nodes.directory,
+    async (signal) => (await client.call("node.list", undefined, { signal })).nodes ?? [],
+    { enabled: canListNodes },
+  );
 
   const [selectedId, setSelectedId] = useState<string>("");
   const activeNodeId = selectedId || nodes[0]?.id || "";

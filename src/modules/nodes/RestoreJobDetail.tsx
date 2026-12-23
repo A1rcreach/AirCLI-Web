@@ -11,7 +11,7 @@ import { useSources } from "../../app/sources-context";
 import { AppLink, useCurrentHostId } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
-import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
+import { jobPollInterval, jobReallySucceeded, restoreReadyToConfirm } from "./model";
 import { unixSeconds } from "../../primitive/time";
 
 /** /nodes/restore/$id：恢复任务详情；本机即目标（Hub 已启用且 Hub 状态的本机节点编号等于目标节点编号）且目标已暂存时可在本机确认恢复（成功后保持停止）。 */
@@ -29,7 +29,7 @@ export function RestoreJobDetail({ id }: { id: string }) {
     success: () => t("nodes.restore.confirmed"),
     invalidate: [queryKeys.hub.nodes.restoreJob(id), queryKeys.hub.nodes.restoreJobs],
   });
-  const job = useDomainQuery(queryKeys.hub.nodes.restoreJob(id), (signal) => source.showRestore(id, signal), { refetchInterval: 3000 });
+  const job = useDomainQuery(queryKeys.hub.nodes.restoreJob(id), (signal) => source.showRestore(id, signal), { refetchInterval: jobPollInterval });
   const hub = useDomainQuery(queryKeys.hub.nodes.hubStatus, (signal) => source.hubStatus(signal));
 
   return (

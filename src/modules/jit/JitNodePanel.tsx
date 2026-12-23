@@ -1,8 +1,7 @@
 import { HairlineMeter } from "../../components/visual";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Clock, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
-import { useAppClient, queryKeys, useActionMutation } from "../../api";
+import { useAppClient, queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { Badge } from "../../components/base/Badge";
@@ -39,14 +38,14 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
   const [reason, setReason] = useState("");
   const [ttl, setTtl] = useState<number>(900);
 
-  const { data: grants = [], isLoading, error, refetch } = useQuery<JITGrantInfo[]>({
-    queryKey: queryKeys.hub.jit.grants(nodeId),
-    queryFn: async () => {
-      const res = await client.call("jit.grant.list", { node_id: nodeId });
+  const { data: grants = [], isLoading, error, refetch } = useDomainQuery(
+    queryKeys.hub.jit.grants(nodeId),
+    async (signal) => {
+      const res = await client.call("jit.grant.list", { node_id: nodeId }, { signal });
       return Array.isArray(res) ? res : [];
     },
-    enabled: Boolean(nodeId),
-  });
+    { enabled: Boolean(nodeId) },
+  );
 
   const requestGrant = useActionMutation({
     mutationFn: (user: string) =>

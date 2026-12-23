@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { useFormDraft } from "../../primitive/form";
-import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2, Users } from "lucide-react";
-import { useAppClient, queryKeys, useActionMutation } from "../../api";
+import {
+  useAppClient,
+  queryKeys,
+  useActionMutation,
+  useDomainQuery,
+} from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { TableSkeleton } from "../../primitive/loading";
 import { Badge } from "../../components/base/Badge";
@@ -29,7 +33,13 @@ interface EditGroupsDraft {
   groupsText: string;
 }
 
-const EMPTY_CREATE_ACCOUNT: CreateAccountDraft = { username: "", displayName: "", email: "", password: "", groupsText: "" };
+const EMPTY_CREATE_ACCOUNT: CreateAccountDraft = {
+  username: "",
+  displayName: "",
+  email: "",
+  password: "",
+  groupsText: "",
+};
 const EMPTY_EDIT_GROUPS: EditGroupsDraft = { groupsText: "" };
 
 export function SsoAccountsTab() {
@@ -37,15 +47,20 @@ export function SsoAccountsTab() {
   const client = useAppClient();
   const now = useNow();
 
-  const { data: accounts = [], isLoading, error, refetch } = useQuery<SSOAccountInfo[]>({
-    queryKey: queryKeys.hub.sso.accounts,
-    queryFn: () => client.call("sso.account.list"),
-  });
+  const {
+    data: accounts = [],
+    isLoading,
+    error,
+    refetch,
+  } = useDomainQuery(queryKeys.hub.sso.accounts, (signal) =>
+    client.call("sso.account.list", undefined, { signal }),
+  );
 
   const [createOpen, setCreateOpen] = useState(false);
   // 创建账号表单草稿（字段级校验与提交阻断条件保持原样）
   const createForm = useFormDraft(EMPTY_CREATE_ACCOUNT);
-  const { username, displayName, email, password, groupsText } = createForm.draft;
+  const { username, displayName, email, password, groupsText } =
+    createForm.draft;
 
   const [editUser, setEditUser] = useState<SSOAccountInfo | null>(null);
   // 编辑分组表单草稿：initial 为打开时该账号的分组文本，dirty 表示分组是否被改动
@@ -69,7 +84,11 @@ export function SsoAccountsTab() {
     },
   });
   const saveGroups = useActionMutation({
-    mutationFn: (groups: string[]) => client.call("sso.account.groups.set", { username: editUser?.username ?? "", groups }),
+    mutationFn: (groups: string[]) =>
+      client.call("sso.account.groups.set", {
+        username: editUser?.username ?? "",
+        groups,
+      }),
     success: () => t("sso.account.groupsSaved"),
     invalidate: [queryKeys.hub.sso.accounts],
     onSuccess: () => setEditUser(null),
@@ -103,7 +122,12 @@ export function SsoAccountsTab() {
         title={t("sso.tab.accounts")}
         description={t("sso.account.desc")}
         actions={
-          <Button variant="primary" size="sm" icon={<Plus aria-hidden className="size-3.5" />} onClick={() => setCreateOpen(true)}>
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Plus aria-hidden className="size-3.5" />}
+            onClick={() => setCreateOpen(true)}
+          >
             {t("sso.account.create")}
           </Button>
         }
@@ -114,16 +138,31 @@ export function SsoAccountsTab() {
         ) : isLoading ? (
           <TableSkeleton rows={5} columns={4} label={t("state.loading")} />
         ) : accounts.length === 0 ? (
-          <EmptyState icon={<Users aria-hidden className="size-5" />} title={t("sso.account.empty")} description={t("sso.account.emptyDesc")} />
+          <EmptyState
+            icon={<Users aria-hidden className="size-5" />}
+            title={t("sso.account.empty")}
+            description={t("sso.account.emptyDesc")}
+          />
         ) : (
           <div className="flex flex-col divide-y divide-line-subtle">
             {accounts.map((acc) => (
-              <div key={acc.username} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div
+                key={acc.username}
+                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-medium text-fg">{acc.username}</span>
-                    {acc.display_name ? <span className="text-xs text-fg-secondary">({acc.display_name})</span> : null}
-                    {acc.disabled ? <Badge tone="danger">{t("sso.account.disabled")}</Badge> : null}
+                    <span className="font-mono text-sm font-medium text-fg">
+                      {acc.username}
+                    </span>
+                    {acc.display_name ? (
+                      <span className="text-xs text-fg-secondary">
+                        ({acc.display_name})
+                      </span>
+                    ) : null}
+                    {acc.disabled ? (
+                      <Badge tone="danger">{t("sso.account.disabled")}</Badge>
+                    ) : null}
                     {acc.groups.map((g) => (
                       <Badge key={g} tone="neutral">
                         {g}
@@ -133,7 +172,8 @@ export function SsoAccountsTab() {
                   <div className="mt-1 flex flex-wrap gap-3 text-2xs text-fg-tertiary">
                     {acc.email ? <span>{acc.email}</span> : null}
                     <span>
-                      {t("common.createdAt")} <Time ts={unixSeconds(acc.created_at)} now={now} />
+                      {t("common.createdAt")}{" "}
+                      <Time ts={unixSeconds(acc.created_at)} now={now} />
                     </span>
                   </div>
                 </div>
@@ -154,10 +194,10 @@ export function SsoAccountsTab() {
                     size="sm"
                     className="text-fg-tertiary hover:bg-state-danger-soft hover:text-state-danger"
                     icon={<Trash2 aria-hidden className="size-3.5" />}
-                    question={t("sso.account.confirmDelete", { name: acc.username })}
-                    onRun={() =>
-                      void deleteAccount.run(acc.username)
-                    }
+                    question={t("sso.account.confirmDelete", {
+                      name: acc.username,
+                    })}
+                    onRun={() => void deleteAccount.run(acc.username)}
                   >
                     {t("action.delete")}
                   </ActionButton>
@@ -168,22 +208,68 @@ export function SsoAccountsTab() {
         )}
       </CardBody>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent title={t("sso.account.create")} description={t("sso.account.createHint")}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open);
+          // 取消、ESC、点遮罩或关闭按钮都清空草稿，明文密码不留在内存里等下次打开
+          if (!open) createForm.reset(EMPTY_CREATE_ACCOUNT);
+        }}
+      >
+        <DialogContent
+          title={t("sso.account.create")}
+          description={t("sso.account.createHint")}
+        >
           <div className="flex flex-col gap-3">
-            <TextField label={t("sso.field.username")} value={username} onChange={(e) => createForm.setField("username", e.target.value)} />
-            <TextField label={t("sso.field.displayName")} value={displayName} onChange={(e) => createForm.setField("displayName", e.target.value)} />
-            <TextField label={t("sso.field.email")} value={email} onChange={(e) => createForm.setField("email", e.target.value)} />
-            <TextField label={t("sso.field.password")} type="password" value={password} onChange={(e) => createForm.setField("password", e.target.value)} />
-            <TextField label={t("sso.field.groups")} value={groupsText} onChange={(e) => createForm.setField("groupsText", e.target.value)} placeholder="ops, devs" />
+            <TextField
+              label={t("sso.field.username")}
+              value={username}
+              onChange={(e) => createForm.setField("username", e.target.value)}
+            />
+            <TextField
+              label={t("sso.field.displayName")}
+              value={displayName}
+              onChange={(e) =>
+                createForm.setField("displayName", e.target.value)
+              }
+            />
+            <TextField
+              label={t("sso.field.email")}
+              value={email}
+              onChange={(e) => createForm.setField("email", e.target.value)}
+            />
+            <TextField
+              label={t("sso.field.password")}
+              type="password"
+              value={password}
+              onChange={(e) => createForm.setField("password", e.target.value)}
+            />
+            <TextField
+              label={t("sso.field.groups")}
+              value={groupsText}
+              onChange={(e) =>
+                createForm.setField("groupsText", e.target.value)
+              }
+              placeholder="ops, devs"
+            />
             <div className="mt-2 flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setCreateOpen(false)}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setCreateOpen(false);
+                  createForm.reset(EMPTY_CREATE_ACCOUNT);
+                }}
+              >
                 {t("action.cancel")}
               </Button>
               <ActionButton
                 op="sso.account.create"
                 variant="primary"
-                blocked={!username.trim() || password.length < 12 ? t("sso.account.createHint") : undefined}
+                blocked={
+                  !username.trim() || password.length < 12
+                    ? t("sso.account.createHint")
+                    : undefined
+                }
                 onRun={() => void handleCreate()}
               >
                 {t("action.create")}
@@ -193,15 +279,30 @@ export function SsoAccountsTab() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(editUser)} onOpenChange={(o) => !o && setEditUser(null)}>
-        <DialogContent title={t("sso.account.editGroups")} description={editUser?.username ?? ""}>
+      <Dialog
+        open={Boolean(editUser)}
+        onOpenChange={(o) => !o && setEditUser(null)}
+      >
+        <DialogContent
+          title={t("sso.account.editGroups")}
+          description={editUser?.username ?? ""}
+        >
           <div className="flex flex-col gap-3">
-            <TextField label={t("sso.field.groups")} value={editGroups} onChange={(e) => editForm.setField("groupsText", e.target.value)} placeholder="ops, devs" />
+            <TextField
+              label={t("sso.field.groups")}
+              value={editGroups}
+              onChange={(e) => editForm.setField("groupsText", e.target.value)}
+              placeholder="ops, devs"
+            />
             <div className="mt-2 flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setEditUser(null)}>
                 {t("action.cancel")}
               </Button>
-              <ActionButton op="sso.account.groups.set" variant="primary" onRun={() => void handleSaveGroups()}>
+              <ActionButton
+                op="sso.account.groups.set"
+                variant="primary"
+                onRun={() => void handleSaveGroups()}
+              >
                 {t("action.save")}
               </ActionButton>
             </div>

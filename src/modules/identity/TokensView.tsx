@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
-import { useAppClient, queryKeys, useActionMutation } from "../../api";
+import { useAppClient, queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -15,7 +14,7 @@ import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { Time } from "../../components/composite/Time";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { IdentityScaffold } from "./IdentityScaffold";
-import type { APITokenCreated, APITokenInfo } from "../../contract/contract";
+import type { APITokenCreated } from "../../contract/contract";
 
 const EXPIRY_OPTIONS = [
   { value: "0", labelKey: "tokens.expiry.never" },
@@ -29,10 +28,7 @@ export function TokensView() {
   const client = useAppClient();
   const now = useNow();
 
-  const { data: tokens = [], isLoading, error, refetch } = useQuery<APITokenInfo[]>({
-    queryKey: queryKeys.hub.identity.tokens,
-    queryFn: () => client.call("identity.token.list", {}),
-  });
+  const { data: tokens = [], isLoading, error, refetch } = useDomainQuery(queryKeys.hub.identity.tokens, (signal) => client.call("identity.token.list", {}, { signal }));
 
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");

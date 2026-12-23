@@ -72,3 +72,16 @@ export function restoreReadyToConfirm(phase: string, targets: readonly { phase: 
 export function staleHint(status: string, inventoryStale: boolean): boolean {
   return inventoryStale || asNodeStatus(status) === "offline";
 }
+
+/** 任务进入终态（succeeded / failed / cancelled）后不再变化；prepared 等 restore 确认仍可能推进，继续轮询 */
+export function isJobTerminal(phase: string): boolean {
+  return phase === "succeeded" || phase === "failed" || phase === "cancelled";
+}
+
+const JOB_POLL_MS = 3000;
+
+/** 任务详情的轮询间隔：未结束（或尚未取到）时每 3 秒，进入终态后停止。 */
+export function jobPollInterval(query: { state: { data?: { phase: string } } }): number | false {
+  const phase = query.state.data?.phase;
+  return phase !== undefined && isJobTerminal(phase) ? false : JOB_POLL_MS;
+}

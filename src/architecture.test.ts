@@ -646,3 +646,19 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("架构：业务模块的查询统一经 src/api", () => {
+  it("src/modules 非测试文件禁止直接从 @tanstack/react-query 导入 useQuery（统一用 src/api 的 useDomainQuery / useHostQuery）", () => {
+    const importsUseQuery = (text: string) =>
+      [...text.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']@tanstack\/react-query["']/g)].some((m) =>
+        (m[1] ?? "").split(",").some((n) => /^(?:type\s+)?useQuery(?:\s+as\s+\w+)?$/.test(n.trim())),
+      );
+    const moduleFiles = runtime.filter((f) => f.rel.startsWith("modules/"));
+    expect(moduleFiles.length).toBeGreaterThan(0);
+    expect(moduleFiles.filter((f) => importsUseQuery(f.text)).map((f) => f.rel)).toEqual([]);
+    // 反向用例：守卫本身能识别直接导入
+    expect(importsUseQuery('import { useQuery } from "@tanstack/react-query";')).toBe(true);
+    expect(importsUseQuery('import { useQueryClient, useQuery as q } from "@tanstack/react-query";')).toBe(true);
+    expect(importsUseQuery('import { useQueryClient } from "@tanstack/react-query";')).toBe(false);
+  });
+});

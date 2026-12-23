@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useFormDraft } from "../../primitive/form";
-import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Key, Plus } from "lucide-react";
-import { useAppClient, queryKeys, useActionMutation } from "../../api";
+import { useAppClient, queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { TableSkeleton } from "../../primitive/loading";
 import { StatBand } from "../../components/composite/StatBand";
@@ -15,7 +14,7 @@ import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import type { OIDCClientCreated, OIDCClientInfo, OIDCKeyInfo } from "../../contract/contract";
+import type { OIDCClientCreated } from "../../contract/contract";
 
 import { OidcSigningKeysCard } from "./OidcSigningKeysCard";
 
@@ -61,15 +60,9 @@ export function SsoOidcTab() {
     invalidate: [queryKeys.hub.sso.oidcKeys],
   });
 
-  const { data: clients = [], isLoading, error, refetch } = useQuery<OIDCClientInfo[]>({
-    queryKey: queryKeys.hub.sso.oidcClients,
-    queryFn: () => client.call("sso.oidc.client.list"),
-  });
+  const { data: clients = [], isLoading, error, refetch } = useDomainQuery(queryKeys.hub.sso.oidcClients, (signal) => client.call("sso.oidc.client.list", undefined, { signal }));
 
-  const { data: keys = [] } = useQuery<OIDCKeyInfo[]>({
-    queryKey: queryKeys.hub.sso.oidcKeys,
-    queryFn: () => client.call("sso.oidc.key.list", {}),
-  });
+  const { data: keys = [] } = useDomainQuery(queryKeys.hub.sso.oidcKeys, (signal) => client.call("sso.oidc.key.list", {}, { signal }));
 
   const [createOpen, setCreateOpen] = useState(false);
   // 新建 OIDC 客户端表单草稿

@@ -10,7 +10,7 @@ import { useSources } from "../../app/sources-context";
 import { AppLink, useCurrentHostId } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
-import { jobReallySucceeded } from "./model";
+import { jobPollInterval, jobReallySucceeded } from "./model";
 import { unixSeconds } from "../../primitive/time";
 
 /** /nodes/sync/$id：同步任务详情；成功仅当各目标 applied。 */
@@ -23,7 +23,7 @@ export function SyncJobDetail({ id }: { id: string }) {
     success: () => t("nodes.job.cancelled"),
     invalidate: [queryKeys.hub.nodes.syncJob(id), queryKeys.hub.nodes.syncJobs],
   });
-  const job = useDomainQuery(queryKeys.hub.nodes.syncJob(id), (signal) => source.showSync(id, signal), { refetchInterval: 3000 });
+  const job = useDomainQuery(queryKeys.hub.nodes.syncJob(id), (signal) => source.showSync(id, signal), { refetchInterval: jobPollInterval });
 
   return (
     <PageScaffold

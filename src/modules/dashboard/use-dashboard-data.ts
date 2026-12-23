@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAvailability } from "../../access";
 import { useAppClient, useDomainQuery, useHostQuery, useTelemetryCluster, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../app/sources-context";
@@ -90,12 +90,9 @@ export function useDashboardData() {
   }, [effectiveNodeId, nodeOptions]);
 
   const client = useAppClient();
-  const seriesQuery = useQuery({
-    queryKey: queryKeys.hub.nodes.dashboardSeries(prefs.windowMinutes, targetNodeIds.join(",")),
-    enabled: telemetrySeriesAllowed && targetNodeIds.length > 0,
-    staleTime: 15_000,
-    refetchInterval: refetchMs,
-    queryFn: async ({ signal }) => {
+  const seriesQuery = useDomainQuery(
+    queryKeys.hub.nodes.dashboardSeries(prefs.windowMinutes, targetNodeIds.join(",")),
+    async (signal) => {
       const since =
         prefs.windowMinutes > 15 ? Math.floor(Date.now() / 1000) - prefs.windowMinutes * 60 : 0;
       const rows = await Promise.all(
@@ -107,7 +104,8 @@ export function useDashboardData() {
       );
       return rows;
     },
-  });
+    { enabled: telemetrySeriesAllowed && targetNodeIds.length > 0, staleTime: 15_000, refetchInterval: refetchMs },
+  );
 
   const seriesByNode = useMemo(() => {
     const map = new Map<string, readonly TelemetrySeriesPoint[]>();

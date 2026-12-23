@@ -1,6 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { Key } from "lucide-react";
-import { useAppClient, queryKeys, useActionMutation } from "../../api";
+import { useAppClient, queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { TableSkeleton } from "../../primitive/loading";
 import { Badge } from "../../components/base/Badge";
@@ -10,7 +9,6 @@ import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { Time } from "../../components/composite/Time";
 import { unixSeconds, useNow } from "../../primitive/time";
-import type { SSOSessionInfo } from "../../contract/contract";
 
 export function SsoSessionsTab() {
   const { t } = useI18n();
@@ -22,10 +20,7 @@ export function SsoSessionsTab() {
     invalidate: [queryKeys.hub.sso.sessions],
   });
 
-  const { data: sessions = [], isLoading, error, refetch } = useQuery<SSOSessionInfo[]>({
-    queryKey: queryKeys.hub.sso.sessions,
-    queryFn: () => client.call("sso.session.list"),
-  });
+  const { data: sessions = [], isLoading, error, refetch } = useDomainQuery(queryKeys.hub.sso.sessions, (signal) => client.call("sso.session.list", undefined, { signal }));
 
   return (
     <Card>

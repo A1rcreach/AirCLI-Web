@@ -9,10 +9,9 @@ export function createAppQueryClient(): QueryClient {
         gcTime: 5 * 60_000,
         refetchOnWindowFocus: false,
         retry: (failureCount, error) => {
-          if (error instanceof ControlError) {
-            if (error.status === 401 || error.status === 403 || error.status === 404 || error.status === 409 || error.status === 422) {
-              return false;
-            }
+          // 4xx 是请求本身的问题，重试不会改变结果；501（AIR-UNSUPPORTED，如链路 CA 未配置）同样是确定性结果
+          if (error instanceof ControlError && ((error.status >= 400 && error.status < 500) || error.status === 501)) {
+            return false;
           }
           return failureCount < 1;
         },

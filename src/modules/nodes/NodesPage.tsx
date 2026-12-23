@@ -2,7 +2,6 @@ import { EmptyState } from "../../components/composite/EmptyState";
 import { buttonClassName } from "../../components/base/button-styles";
 import { RefreshCw, Network } from "lucide-react";
 import * as m from "motion/react-m";
-import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
@@ -18,7 +17,6 @@ import { SPRING_SNAPPY } from "../../primitive/motion";
 import { resolveHostMeta } from "../../primitive/host-meta";
 import { MetricFlow, CapabilityBadges, HairlineMeter, KpiTile, MetricIcon, OsBadge, RegionBadge } from "../../components/visual";
 import { TrafficBarChart } from "../../components/charts";
-import type { NodeTrafficMonthly } from "../../contract/contract";
 import { NodesScaffold } from "./NodesScaffold";
 import { HubPanel } from "./HubPanel";
 import { NodeStatusBadge } from "./labels";
@@ -45,11 +43,7 @@ export function NodesPage() {
   const hub = useDomainQuery(queryKeys.hub.nodes.hubStatus, (signal) => source.hubStatus(signal));
   const nodes = useDomainQuery(queryKeys.hub.nodes.list, (signal) => source.list(signal));
   const telemetry = useTelemetryCluster(true);
-  const { data: traffic = [] } = useQuery<NodeTrafficMonthly[]>({
-    queryKey: queryKeys.hub.nodes.telemetryTraffic(),
-    queryFn: () => client.call("node.telemetry.traffic", {}),
-    staleTime: 60_000,
-  });
+  const { data: traffic = [] } = useDomainQuery(queryKeys.hub.nodes.telemetryTraffic(), (signal) => client.call("node.telemetry.traffic", {}, { signal }), { staleTime: 60_000 });
 
   const reload = () => {
     hub.reload();

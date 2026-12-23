@@ -25,7 +25,8 @@ export interface PagedDomainResult<T> {
 
 export interface DomainQueryOptions<T = unknown> {
   enabled?: boolean;
-  refetchInterval?: number | false;
+  /** 固定间隔，或按查询状态决定的函数（TanStack Query v5）：返回 false 停止轮询 */
+  refetchInterval?: UseQueryOptions<T, Error, T, QueryKey>["refetchInterval"];
   staleTime?: number;
   /** 可选占位数据（如从列表缓存秒出详情首帧，避免切页闪出骨架屏）；未传时默认 keepPreviousData */
   placeholderData?: UseQueryOptions<T, Error, T>["placeholderData"];
