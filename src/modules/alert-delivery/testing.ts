@@ -86,7 +86,8 @@ export function createTestAlertDeliverySource(data: TestAlertDeliveryData = {}):
     },
     async updateChannel(p) {
       const idx = channels.findIndex((c) => c.id === p.id);
-      const cur = idx >= 0 ? channels[idx]! : {
+      const foundCh = channels[idx];
+      const cur = foundCh ?? {
         id: p.id,
         name: p.name ?? "ch",
         kind: "webhook",
@@ -138,7 +139,8 @@ export function createTestAlertDeliverySource(data: TestAlertDeliveryData = {}):
     },
     async updateRoute(p) {
       const idx = routes.findIndex((r) => r.id === p.id);
-      const cur = routes[idx]!;
+      const cur = routes[idx];
+      if (!cur) throw new Error(`route not found: ${p.id}`);
       const next: NotifyRouteInfo = {
         ...cur,
         ...p,
@@ -183,7 +185,8 @@ export function createTestAlertDeliverySource(data: TestAlertDeliveryData = {}):
     },
     async updateSilence(p) {
       const idx = silences.findIndex((s) => s.id === p.id);
-      const cur = silences[idx]!;
+      const cur = silences[idx];
+      if (!cur) throw new Error(`silence not found: ${p.id}`);
       const next: NotifySilenceInfo = { ...cur, ...p, updated_at: 1700000001 };
       silences[idx] = next;
       return next;
@@ -211,7 +214,8 @@ export function createTestAlertDeliverySource(data: TestAlertDeliveryData = {}):
     },
     async updateInhibit(p) {
       const idx = inhibits.findIndex((r) => r.id === p.id);
-      const cur = inhibits[idx]!;
+      const cur = inhibits[idx];
+      if (!cur) throw new Error(`inhibit not found: ${p.id}`);
       const next: NotifyInhibitInfo = { ...cur, ...p, updated_at: 1700000001 };
       inhibits[idx] = next;
       return next;

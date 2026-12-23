@@ -6,7 +6,7 @@ import type {
   NotifyMatcherSpec,
 } from "../../contract/contract";
 import { isChannelKind, type ChannelKind } from "../../primitive/status";
-import { shouldSendSecret } from "../../components/composite/WriteOnlySecretField";
+import { shouldSendSecret } from "../../components/composite/write-only-secret";
 
 export const SMTP_TLS_MODES = ["starttls", "smtps", "plain_local_only"] as const;
 export type SmtpTlsMode = (typeof SMTP_TLS_MODES)[number];
