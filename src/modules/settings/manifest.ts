@@ -8,6 +8,5 @@ export const settingsModule: ModuleManifest = {
   titleKey: "module.settings",
   descriptionKey: "module.settings.desc",
   icon: SlidersHorizontal,
-  group: "system",
   requires: null,
 };

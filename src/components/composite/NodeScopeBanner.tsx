@@ -1,16 +1,18 @@
 import { Globe, Undo2 } from "lucide-react";
 import { useNodeScope } from "../../node-scope";
 import { useI18n } from "../../i18n/i18n-context";
+import { useNavigation } from "../../routing";
 import { Button } from "../base/Button";
 
 /**
  * 宿主机域远端节点上下文横幅：
- * 当用户在全局节点切换器中选择了远端 Spoke 时，在服务 / 运行时 / 发现页面顶部给予清晰提示，
- * 避免误操作远端主机，同时支持一键切回本机。
+ * 当用户在远端 Spoke 主机路由下时，在页面顶部给予清晰提示，
+ * 并通过真实路由导航切回本地概览，确保 URL 与数据作用域始终一致。
  */
 export function NodeScopeBanner() {
   const { t } = useI18n();
-  const { nodeId, label, isRemote, resetNode } = useNodeScope();
+  const { nodeId, label, isRemote } = useNodeScope();
+  const { navigatePath } = useNavigation();
 
   if (!isRemote) return null;
 
@@ -22,7 +24,12 @@ export function NodeScopeBanner() {
           {t("shell.host.remoteBanner", { host: label || nodeId || "" })}
         </span>
       </div>
-      <Button size="sm" variant="ghost" icon={<Undo2 aria-hidden className="size-3.5" />} onClick={resetNode}>
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={<Undo2 aria-hidden className="size-3.5" />}
+        onClick={() => navigatePath("/overview")}
+      >
         {t("shell.host.backToLocal")}
       </Button>
     </div>

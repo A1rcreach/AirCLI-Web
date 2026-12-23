@@ -33,7 +33,15 @@ export function SystemPage() {
       eyebrow={t("nav.host.group.system")}
       regionLabel={title}
       actions={
-        <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={info.reload}>
+        <Button
+          size="sm"
+          icon={<RefreshCw aria-hidden className="size-3.5" />}
+          onClick={() => {
+            void info.reload();
+            void status.reload();
+            void health.reload();
+          }}
+        >
           {t("common.refresh")}
         </Button>
       }

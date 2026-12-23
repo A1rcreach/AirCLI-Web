@@ -38,7 +38,29 @@ import { useRegisteredCommands } from "../primitive/command-bus";
 import type { NodeInfo } from "../contract/contract";
 import { ShellCommands } from "./ShellCommands";
 
-function resolveModuleGate(pathname: string, scope: ReturnType<typeof parseAppScope>, module: { path: string; requires: OpName | null; resolveGate?: (segments: readonly string[]) => { requires: OpName | null; resource?: string } | null }): { requires: OpName | null; resource?: string } {
+function resolveModuleGate(pathname: string, scope: ReturnType<typeof parseAppScope>, module: { id: string; path: string; requires: OpName | null; resolveGate?: (segments: readonly string[]) => { requires: OpName | null; resource?: string } | null }): { requires: OpName | null; resource?: string } {
+  if (scope.kind === "host") {
+    if (module.id === "nodes") {
+      if (scope.section === "sync") return { requires: "node.sync.list" };
+      if (scope.section === "restore") return { requires: "node.restore.list" };
+      return { requires: null };
+    }
+    if (module.id === "discovery" && scope.section === "alerts") {
+      return { requires: "service.monitor.alerts" };
+    }
+  }
+  if (scope.kind === "governance") {
+    if (module.id === "audit" && pathname.startsWith("/governance/audit/exec")) {
+      return { requires: "audit.exec.list" };
+    }
+    if (module.id === "identity") {
+      if (scope.section === "identityTokens") return { requires: "identity.token.list" };
+      if (scope.section === "identityCredentials") return { requires: "cert.remote_cli.list" };
+    }
+    if (module.id === "sso" && scope.section === "ssoOidc") {
+      return { requires: "sso.oidc.client.list" };
+    }
+  }
   if (!module.resolveGate) return { requires: module.requires };
   let segments: string[];
   if (scope.kind === "host") {
@@ -92,7 +114,7 @@ function describeCurrentEntry(
  * URL 即作用域：进入 /hosts/$hostId/... 自动同步 NodeScope；
  * $hostId === "local" 或匹配本机 Hub ID 时映射为本地主机；离开单机态恢复安全默认。
  */
-function useSyncNodeScopeFromRoute(scope: AppScope, nodes: readonly NodeInfo[], hubNodeId?: string) {
+function useSyncNodeScopeFromRoute(scope: AppScope, nodes: readonly NodeInfo[], hubNodeId: string | undefined, hubKnown: boolean) {
   const { setNode, resetNode } = useNodeScope();
   const hostId = scope.kind === "host" ? scope.hostId : null;
   const matchedName = useMemo(() => {
@@ -105,8 +127,12 @@ function useSyncNodeScopeFromRoute(scope: AppScope, nodes: readonly NodeInfo[], 
       resetNode();
       return;
     }
+    if (!hubKnown) {
+      resetNode();
+      return;
+    }
     setNode(hostId, matchedName || hostId);
-  }, [hostId, hubNodeId, matchedName, resetNode, setNode]);
+  }, [hostId, hubNodeId, hubKnown, matchedName, resetNode, setNode]);
 }
 
 // 命令面板按需加载：未打开过之前不进入根壳 chunk
@@ -173,7 +199,7 @@ function LayoutDefaults() {
  * 双态作用域外框装配（由 src/routing/routes/_shell.tsx 挂载）：
  * - 全局态（global）：彻底无常驻左侧边栏，顶栏呈现总览 / 大盘 / 平台治理；
  * - 单机态（host）：顶栏呈现快速切主机锚点，左侧呈现单层静态分组单机侧栏，并自动同步 NodeScope；
- * - 治理态（governance）：顶栏返回锚点 + 左侧 7 项轻量平铺治理目录。
+ * - 治理态（governance）：顶栏返回锚点 + 左侧 4 组 10 项治理目录。
  */
 export function AppFrame({ children }: { children: ReactNode }) {
   const i18n = useI18n();
@@ -195,14 +221,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
     enabled: canListNodes,
     staleTime: 30_000,
   });
-  const { data: hubStatus } = useQuery({
-    queryKey: queryKeys.hub.nodes.hubStatus,
+  const { data: hubStatus, isSuccess: hubSucceeded } = useQuery({
+    queryKey: queryKeys.hub.nodes.hubStatusRaw,
     queryFn: () => client.call("node.hub.status"),
-    enabled: scope.kind === "host" && canListNodes,
+    enabled: canListNodes,
     staleTime: 60_000,
   });
 
-  useSyncNodeScopeFromRoute(scope, directoryNodes, hubStatus?.node_id);
+  useSyncNodeScopeFromRoute(scope, directoryNodes, hubStatus?.node_id, !canListNodes || hubSucceeded);
 
   useEffect(() => {
     access.setNode(scope.kind === "host" ? (nodeScope.nodeId ?? "") : "");

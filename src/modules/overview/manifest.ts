@@ -8,6 +8,5 @@ export const overviewModule: ModuleManifest = {
   titleKey: "module.overview",
   descriptionKey: "module.overview.desc",
   icon: Home,
-  group: "operate",
   requires: "system.health",
 };

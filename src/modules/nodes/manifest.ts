@@ -8,6 +8,5 @@ export const nodesModule: ModuleManifest = {
   titleKey: "module.nodes",
   descriptionKey: "module.nodes.desc",
   icon: Network,
-  group: "operate",
   requires: "node.list",
 };

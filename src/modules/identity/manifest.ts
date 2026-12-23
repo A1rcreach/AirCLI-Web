@@ -8,7 +8,6 @@ export const identityModule: ModuleManifest = {
   titleKey: "module.identity",
   descriptionKey: "module.identity.desc",
   icon: Users,
-  group: "security",
   requires: "identity.account.list",
   resolveGate: (segments) => {
     if (segments[0] === "roles") return { requires: "access.show" };

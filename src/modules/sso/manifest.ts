@@ -5,7 +5,6 @@ export const ssoModule: ModuleManifest = {
   id: "sso",
   scope: "governance",
   path: "/governance/sso/users",
-  group: "security",
   icon: KeyRound,
   titleKey: "nav.sso",
   descriptionKey: "module.sso.desc",

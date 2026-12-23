@@ -35,7 +35,6 @@ export const nav = {
   "nav.gov.jit": "临时提权",
   "nav.gov.audit": "审计",
   "nav.gov.settings": "设置",
-  "nav.gov.notifications": "通知渠道",
   "nav.jit": "临时提权",
   "nav.sso": "业务 SSO"
 } as const;

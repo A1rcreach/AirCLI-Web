@@ -30,8 +30,7 @@ export type GovernanceSection =
   | "ssoTickets"
   | "jit"
   | "audit"
-  | "settings"
-  | "notifications";
+  | "settings";
 
 export interface GlobalScope {
   readonly kind: "global";
@@ -79,7 +78,6 @@ const DIRECT_GOV_SECTIONS: ReadonlySet<string> = new Set<GovernanceSection>([
   "jit",
   "audit",
   "settings",
-  "notifications",
 ]);
 
 function resolveHostSection(third: string, fourth: string): HostSection {

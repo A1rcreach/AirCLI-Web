@@ -5,7 +5,6 @@ export const jitModule: ModuleManifest = {
   id: "jit",
   scope: "governance",
   path: "/governance/jit",
-  group: "security",
   icon: ShieldAlert,
   titleKey: "nav.jit",
   descriptionKey: "module.jit.desc",

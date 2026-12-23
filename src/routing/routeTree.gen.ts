@@ -18,7 +18,6 @@ import { Route as ShellOverviewRouteImport } from "./routes/_shell/overview"
 import { Route as ShellGovernanceIndexRouteImport } from "./routes/_shell/governance/index"
 import { Route as ShellGovernanceAuditRouteImport } from "./routes/_shell/governance/audit"
 import { Route as ShellGovernanceJitRouteImport } from "./routes/_shell/governance/jit"
-import { Route as ShellGovernanceNotificationsRouteImport } from "./routes/_shell/governance/notifications"
 import { Route as ShellGovernanceEnrollIndexRouteImport } from "./routes/_shell/governance/enroll/index"
 import { Route as ShellGovernanceEnrollSetupRouteImport } from "./routes/_shell/governance/enroll/setup"
 import { Route as ShellGovernanceEnrollTokensRouteImport } from "./routes/_shell/governance/enroll/tokens"
@@ -108,12 +107,6 @@ const ShellGovernanceJitRoute = ShellGovernanceJitRouteImport.update({
   path: "/governance/jit",
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellGovernanceNotificationsRoute =
-  ShellGovernanceNotificationsRouteImport.update({
-    id: "/governance/notifications",
-    path: "/governance/notifications",
-    getParentRoute: () => ShellRoute,
-  } as any)
 const ShellGovernanceEnrollIndexRoute =
   ShellGovernanceEnrollIndexRouteImport.update({
     id: "/governance/enroll/",
@@ -381,7 +374,6 @@ export interface FileRoutesByFullPath {
   "/overview": typeof ShellOverviewRoute
   "/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/governance/jit": typeof ShellGovernanceJitRoute
-  "/governance/notifications": typeof ShellGovernanceNotificationsRoute
   "/governance/": typeof ShellGovernanceIndexRoute
   "/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
   "/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
@@ -436,7 +428,6 @@ export interface FileRoutesByTo {
   "/overview": typeof ShellOverviewRoute
   "/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/governance/jit": typeof ShellGovernanceJitRoute
-  "/governance/notifications": typeof ShellGovernanceNotificationsRoute
   "/governance": typeof ShellGovernanceIndexRoute
   "/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
   "/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
@@ -491,7 +482,6 @@ export interface FileRoutesById {
   "/_shell/overview": typeof ShellOverviewRoute
   "/_shell/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/_shell/governance/jit": typeof ShellGovernanceJitRoute
-  "/_shell/governance/notifications": typeof ShellGovernanceNotificationsRoute
   "/_shell/governance/": typeof ShellGovernanceIndexRoute
   "/_shell/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
   "/_shell/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
@@ -548,7 +538,6 @@ export interface FileRouteTypes {
     | "/overview"
     | "/governance/audit"
     | "/governance/jit"
-    | "/governance/notifications"
     | "/governance/"
     | "/governance/enroll/setup"
     | "/governance/enroll/tokens"
@@ -603,7 +592,6 @@ export interface FileRouteTypes {
     | "/overview"
     | "/governance/audit"
     | "/governance/jit"
-    | "/governance/notifications"
     | "/governance"
     | "/governance/enroll/setup"
     | "/governance/enroll/tokens"
@@ -657,7 +645,6 @@ export interface FileRouteTypes {
     | "/_shell/overview"
     | "/_shell/governance/audit"
     | "/_shell/governance/jit"
-    | "/_shell/governance/notifications"
     | "/_shell/governance/"
     | "/_shell/governance/enroll/setup"
     | "/_shell/governance/enroll/tokens"
@@ -774,13 +761,6 @@ declare module "@tanstack/react-router" {
       path: "/governance/jit"
       fullPath: "/governance/jit"
       preLoaderRoute: typeof ShellGovernanceJitRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/governance/notifications": {
-      id: "/_shell/governance/notifications"
-      path: "/governance/notifications"
-      fullPath: "/governance/notifications"
-      preLoaderRoute: typeof ShellGovernanceNotificationsRouteImport
       parentRoute: typeof ShellRoute
     }
     "/_shell/governance/enroll/": {
@@ -1232,7 +1212,6 @@ interface ShellRouteChildren {
   ShellOverviewRoute: typeof ShellOverviewRoute
   ShellGovernanceAuditRoute: typeof ShellGovernanceAuditRouteWithChildren
   ShellGovernanceJitRoute: typeof ShellGovernanceJitRoute
-  ShellGovernanceNotificationsRoute: typeof ShellGovernanceNotificationsRoute
   ShellGovernanceIndexRoute: typeof ShellGovernanceIndexRoute
   ShellGovernanceEnrollSetupRoute: typeof ShellGovernanceEnrollSetupRoute
   ShellGovernanceEnrollTokensRoute: typeof ShellGovernanceEnrollTokensRoute
@@ -1271,7 +1250,6 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellOverviewRoute: ShellOverviewRoute,
   ShellGovernanceAuditRoute: ShellGovernanceAuditRouteWithChildren,
   ShellGovernanceJitRoute: ShellGovernanceJitRoute,
-  ShellGovernanceNotificationsRoute: ShellGovernanceNotificationsRoute,
   ShellGovernanceIndexRoute: ShellGovernanceIndexRoute,
   ShellGovernanceEnrollSetupRoute: ShellGovernanceEnrollSetupRoute,
   ShellGovernanceEnrollTokensRoute: ShellGovernanceEnrollTokensRoute,

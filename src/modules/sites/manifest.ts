@@ -8,6 +8,5 @@ export const sitesModule: ModuleManifest = {
   titleKey: "module.sites",
   descriptionKey: "module.sites.desc",
   icon: Waypoints,
-  group: "edge",
   requires: "gateway.status",
 };

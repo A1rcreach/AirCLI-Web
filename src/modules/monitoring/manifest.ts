@@ -9,6 +9,5 @@ export const monitoringModule: ModuleManifest = {
   titleKey: "module.discovery",
   descriptionKey: "module.discovery.desc",
   icon: ScanSearch,
-  group: "operate",
   requires: "service.discovery.items",
 };

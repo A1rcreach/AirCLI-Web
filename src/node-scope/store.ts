@@ -1,3 +1,5 @@
+import { STORAGE_KEYS } from "../primitive/storage/keys";
+
 export interface NodeScopeTarget {
   /** null 表示控制面本机（Hub / Standalone），字符串表示远端 Spoke node_id */
   nodeId: string | null;
@@ -12,7 +14,7 @@ export interface NodeScopeStore {
   subscribe(listener: () => void): () => void;
 }
 
-const STORAGE_KEY = "airctl.node_scope";
+const STORAGE_KEY = STORAGE_KEYS.nodeScope;
 
 function readInitial(storage?: Storage): NodeScopeTarget {
   if (!storage) return { nodeId: null };

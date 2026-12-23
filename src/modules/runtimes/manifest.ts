@@ -8,6 +8,5 @@ export const runtimesModule: ModuleManifest = {
   titleKey: "module.runtimes",
   descriptionKey: "module.runtimes.desc",
   icon: Cpu,
-  group: "system",
   requires: "runtime.list",
 };

@@ -8,6 +8,5 @@ export const auditModule: ModuleManifest = {
   titleKey: "module.audit",
   descriptionKey: "module.audit.desc",
   icon: ScrollText,
-  group: "security",
   requires: "audit.authz.list",
 };

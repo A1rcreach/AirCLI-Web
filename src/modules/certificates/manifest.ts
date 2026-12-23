@@ -8,7 +8,6 @@ export const certificatesModule: ModuleManifest = {
   titleKey: "module.certificates",
   descriptionKey: "module.certificates.desc",
   icon: ShieldCheck,
-  group: "edge",
   requires: "cert.list",
   resolveGate: (segments) => (segments[0] ? { requires: "cert.show", resource: segments[0] } : null),
 };

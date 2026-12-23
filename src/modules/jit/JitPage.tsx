@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
+import { useAvailability } from "../../access";
 import { useAppClient, queryKeys } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
@@ -17,9 +18,11 @@ import type { NodeInfo } from "../../contract/contract";
 export function JitPage() {
   const { t } = useI18n();
   const client = useAppClient();
+  const canListNodes = useAvailability("node.list").state === "available";
   const { data: nodes = [], isLoading, error, refetch } = useQuery<NodeInfo[]>({
     queryKey: queryKeys.hub.nodes.directory,
     queryFn: async () => (await client.call("node.list")).nodes ?? [],
+    enabled: canListNodes,
   });
 
   const [selectedId, setSelectedId] = useState<string>("");

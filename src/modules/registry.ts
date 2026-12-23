@@ -5,7 +5,6 @@ import {
   ArchiveRestore,
   ArrowLeftRight,
   Award,
-  Bell,
   BellRing,
   Container,
   Cpu,
@@ -27,7 +26,7 @@ import {
 import type { MessageKey } from "../i18n/locale";
 import type { OpName } from "../access";
 import { isPathActive, parseAppScope, type GovernanceSection, type HostSection, type RoutePath } from "../routing";
-import type { ModuleManifest, NavGroup } from "./module-manifest";
+import type { ModuleManifest } from "./module-manifest";
 import { overviewModule } from "./overview/manifest";
 import { dashboardModule } from "./dashboard/manifest";
 import { servicesModule } from "./services/manifest";
@@ -76,8 +75,6 @@ export const MODULES: readonly ModuleManifest[] = [
   systemModule,
   ...(import.meta.env.DEV ? [showcaseModule] : []),
 ];
-
-export const NAV_GROUPS: readonly NavGroup[] = ["operate", "edge", "security", "observe", "system", "develop"];
 
 export interface GlobalNavEntry {
   readonly id: "overview" | "dashboard" | "governance";
@@ -205,15 +202,10 @@ export const GOVERNANCE_NAV_SECTIONS: readonly GovernanceNavSection[] = [
     items: [
       { id: "jit", path: "/governance/jit", titleKey: "nav.gov.jit", icon: ShieldAlert, requires: "jit.grant.request" },
       { id: "audit", path: "/governance/audit", titleKey: "nav.gov.audit", icon: ScrollText, requires: "audit.authz.list" },
-      { id: "notifications", path: "/governance/notifications", titleKey: "nav.gov.notifications", icon: Bell, requires: "notify.list" },
       { id: "settings", path: "/governance/settings", titleKey: "nav.gov.settings", icon: SlidersHorizontal, requires: null },
     ],
   },
 ];
-
-export function modulesInGroup(group: NavGroup): readonly ModuleManifest[] {
-  return MODULES.filter((m) => m.group === group);
-}
 
 /** 按当前 pathname 匹配所属模块（支持单机参数路径 /hosts/:hostId/... 与治理路径 /governance/...）。 */
 export function findModuleByPath(pathname: string): ModuleManifest | undefined {
@@ -232,7 +224,6 @@ export function findModuleByPath(pathname: string): ModuleManifest | undefined {
     return nodesModule;
   }
   if (scope.kind === "governance") {
-    if (scope.section === "notifications") return notificationsModule;
     if (scope.section === "identityAccounts" || scope.section === "identityTokens" || scope.section === "identityCredentials") return identityModule;
     if (scope.section === "ssoUsers" || scope.section === "ssoOidc" || scope.section === "ssoTickets") return ssoModule;
   }

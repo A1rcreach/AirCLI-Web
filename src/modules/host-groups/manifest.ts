@@ -8,6 +8,5 @@ export const hostGroupsModule: ModuleManifest = {
   titleKey: "module.hostGroups",
   descriptionKey: "module.hostGroups.desc",
   icon: UsersRound,
-  group: "system",
   requires: "group.list",
 };

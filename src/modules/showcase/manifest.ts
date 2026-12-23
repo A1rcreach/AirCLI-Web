@@ -8,7 +8,5 @@ export const showcaseModule: ModuleManifest = {
   titleKey: "module.showcase",
   descriptionKey: "module.showcase.desc",
   icon: Palette,
-  group: "develop",
   requires: null,
-  sections: [],
 };

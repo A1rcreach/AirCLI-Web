@@ -22,7 +22,6 @@ export function NotificationsPage() {
     <PageScaffold
       title={title}
       description={t("module.notifications.desc")}
-      eyebrow={t("nav.global.governance")}
       regionLabel={title}
       meta={
         <Badge tone={state.unread > 0 ? "info" : "neutral"} dot={state.unread > 0}>

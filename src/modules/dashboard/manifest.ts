@@ -8,6 +8,5 @@ export const dashboardModule: ModuleManifest = {
   titleKey: "module.dashboard",
   descriptionKey: "module.dashboard.desc",
   icon: Gauge,
-  group: "operate",
   requires: "system.health",
 };

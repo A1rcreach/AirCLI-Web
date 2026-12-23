@@ -8,6 +8,5 @@ export const notificationsModule: ModuleManifest = {
   titleKey: "module.notifications",
   descriptionKey: "module.notifications.desc",
   icon: Bell,
-  group: "observe",
   requires: "notify.list",
 };

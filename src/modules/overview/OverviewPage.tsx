@@ -34,7 +34,7 @@ import type { OverviewSearch } from "./search";
  * - 顶部 Bento 首屏：左侧 2×3 高质感 KPI 磁贴 + 右侧轻量内联 SVG 世界主机拓扑小地图（支持地区联动筛选与直达主机）；
  * - 主视口：全部主机实时态势墙（Sentinel 级精致卡片网格 / 高密度列表双视图，偏好持久化）；
  * - 底部：按需折叠的「待处理事项」带（无异常时不渲染占位）；
- * - 1 → N 平滑演进：仅 1 台主机且未携带 ?view=all 时直达该主机单机工作区，返回时带 ?view=all 防死循环。
+ * - 1 → N 平滑演进：cluster 模式仅 1 台主机且未携带 ?view=all 时直达该主机单机工作区，返回时带 ?view=all 防死循环。
  */
 export function OverviewPage({ search }: { search?: OverviewSearch }) {
   const { t, format, locale } = useI18n();
@@ -79,17 +79,17 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
     { enabled: canServices, refetchInterval: LIST_POLL_MS },
   );
   const certsQuery = useDomainQuery(
-    queryKeys.hub.certs.list,
+    queryKeys.host.certs.list(null),
     (signal) => sources.certs.list(signal),
     { enabled: canCerts },
   );
   const gatewayQuery = useDomainQuery(
-    queryKeys.hub.sites.status,
+    queryKeys.host.sites.status(null),
     (signal) => sources.gateway.status(signal),
     { enabled: canGateway, refetchInterval: STATUS_POLL_MS },
   );
   const sitesQuery = useDomainQuery(
-    queryKeys.hub.sites.list,
+    queryKeys.host.sites.list(null),
     (signal) => sources.gateway.sites(signal),
     { enabled: canSites },
   );
