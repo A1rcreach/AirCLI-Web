@@ -3,20 +3,31 @@ import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { useAccessState } from "../access";
 import { useI18n } from "../i18n/i18n-context";
-import { hardNavigate } from "../routing";
+import { hardNavigate, useNavigation } from "../routing";
 import { useSession } from "./session-context";
+import { useClearSessionScopedState } from "./session-scope";
 
 /** 顶栏右端的账号头像：显示当前账号与角色，提供退出登录。 */
 export function AccountMenu() {
   const { t } = useI18n();
   const session = useSession();
   const { snapshot } = useAccessState();
+  const clearScoped = useClearSessionScopedState();
+  const { navigate } = useNavigation();
   const [busy, setBusy] = useState(false);
   const account = snapshot?.account ?? "";
   const signOut = () => {
     setBusy(true);
-    // 会话已失效时登出也会失败；两种情况都回登录页（整页重载清掉所有按身份缓存的状态）
-    void session.logout().finally(() => hardNavigate("/login"));
+    // 会话已失效时登出也会失败；两种情况都整页回登录页（整页重载重建内存状态）。
+    // 整页重载清不掉 sessionStorage 里的节点作用域，所以这里统一清掉按账号隔离的状态
+    // （节点作用域、查询缓存、遥测快照、权限快照）。
+    void session.logout().finally(async () => {
+      // 先软跳转到登录页让已登录壳层（及其查询观察者）卸载，再清空按账号隔离的状态，
+      // 否则仍挂载的观察者会立刻把查询缓存重新填满；最后整页跳转重建其余内存状态。
+      await navigate({ to: "/login", replace: true }).catch(() => undefined);
+      clearScoped();
+      hardNavigate("/login");
+    });
   };
   return (
     <DropdownMenu.Root>

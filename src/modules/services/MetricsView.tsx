@@ -12,7 +12,7 @@ import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";
@@ -153,7 +153,7 @@ function FiringAlerts({ name }: { name: string }) {
           <span className="font-medium">{metricLabel(a.rule.metric)}</span>
           <span className="font-mono text-xs text-fg-secondary">{ruleText(a.rule)}</span>
           <span className="ml-auto text-xs text-fg-tertiary">
-            {t("services.metrics.firingSince")} <Time ts={a.since} now={now} />
+            {t("services.metrics.firingSince")} <Time ts={unixSeconds(a.since)} now={now} />
           </span>
         </li>
       ))}

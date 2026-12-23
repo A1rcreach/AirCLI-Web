@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pencil, Plus, Send, Trash2 } from "lucide-react";
 import type { NotifyChannelInfo, NotifyChannelTestResult } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { CHANNEL_KINDS, channelKindTone, isChannelKind, type ChannelKind } from "../../primitive/status";
 import { Skeleton } from "../../primitive/loading";
 import { Badge } from "../../components/base/Badge";
@@ -168,7 +168,7 @@ export function ChannelsTab() {
     {
       key: "updated",
       header: t("alertDelivery.channels.col.updated"),
-      cell: (row) => <Time ts={row.updated_at} now={now} />,
+      cell: (row) => <Time ts={unixSeconds(row.updated_at)} now={now} />,
     },
     {
       key: "actions",

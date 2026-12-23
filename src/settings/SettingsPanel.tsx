@@ -24,6 +24,7 @@ import { OrderedListControl } from "./OrderedListControl";
 import { SoundscapePreference } from "./SoundscapePreference";
 import type { Resolved } from "./resolve";
 import { useResolvedSetting, useSettingHints, useSettingsState, useSettingsStore } from "./settings-context";
+import { unixSeconds } from "../primitive/time";
 
 /**
  * 配置面板：只读“目录 + 提示”，按作用范围与类别聚合渲染，不认识任何业务模块。
@@ -155,7 +156,7 @@ function SettingRow({ desc, offline, readOnly }: { desc: SettingDesc; offline: b
   const hint = hints.get(desc.key);
   const fmt = (v: SettingValue) => formatValue(v, desc, hint?.format, locale, t);
   const limit = store.getState().snapshot?.locks[desc.key];
-  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: limit?.updatedBy ?? "", at: limit?.updatedAt ? format.dateTime(limit.updatedAt) : "" }) : undefined;
+  const reason = offline ? t("settings.offline") : fieldReason ? fieldReason : resolved.locked ? t("settings.locked", { value: fmt(resolved.value), by: limit?.updatedBy ?? "", at: limit?.updatedAt ? format.dateTime(unixSeconds(limit.updatedAt)) : "" }) : undefined;
   const disabled = Boolean(reason) || readOnly === true;
   const save = async (value: SettingValue) => {
     try {

@@ -15,7 +15,7 @@ import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { OsBadge, RegionBadge } from "../../components/visual";
 import { resolveHostMeta } from "../../primitive/host-meta";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { LOCAL_HOST_ID } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import {
@@ -175,10 +175,10 @@ export function NodeDetail({ id }: { id: string }) {
                         items={[
                           [t("nodes.col.id"), n.id, { mono: true }],
                           [t("nodes.col.cert"), <FingerprintText key="fp" value={n.certFp} />],
-                          [t("nodes.col.joined"), n.joinedAt ? format.dateTime(n.joinedAt) : "—"],
+                          [t("nodes.col.joined"), n.joinedAt ? format.dateTime(unixSeconds(n.joinedAt)) : "—"],
                           [
                             t("nodes.col.lastSeen"),
-                            n.lastSeen ? format.dateTime(n.lastSeen) + " · " + format.relative(n.lastSeen, now) : "—",
+                            n.lastSeen ? format.dateTime(unixSeconds(n.lastSeen)) + " · " + format.relative(unixSeconds(n.lastSeen), now) : "—",
                           ],
                           [
                             t("nodes.col.generation"),
@@ -225,7 +225,7 @@ export function NodeDetail({ id }: { id: string }) {
                       ) : null}
                       <p className="text-xs text-fg-tertiary">
                         {n.inventoryAsOf
-                          ? t("nodes.inventory.asOf", { when: format.dateTime(n.inventoryAsOf) })
+                          ? t("nodes.inventory.asOf", { when: format.dateTime(unixSeconds(n.inventoryAsOf)) })
                           : t("nodes.inventory.none")}
                       </p>
                       {d.inventoryJson ? (

@@ -21,7 +21,7 @@ import { Time } from "../../components/composite/Time";
 import { pickColumns } from "../../components/composite/columns";
 import { useDomainQuery, usePagedDomainQuery, type DomainQueryResult, type PagedDomainResult, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
 import { useSettingValue } from "../../settings";
 import { ListDetailContext } from "../../components/composite/list-detail";
@@ -198,7 +198,7 @@ function AuthzBody({ search, selected }: BodyProps) {
   const records = useAuthzData();
   const requests = useMemo(() => (records.data ? pairRequests(records.data) : []), [records.data]);
   const all: Column<AuditRequest>[] = [
-    { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={r.head.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
+    { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={unixSeconds(r.head.ts)} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
     { key: "account", header: t("audit.col.account"), priority: "primary", cell: (r) => <span className="font-medium text-fg"><AccountLabel account={r.head.account} /></span> },
     { key: "entry", header: t("audit.col.entry"), priority: "omit", cell: (r) => <EntryLabel via={r.head.via} /> },
     { key: "op", header: t("audit.col.op"), priority: "secondary", cell: (r) => <span className="font-mono text-xs text-fg">{r.head.op}</span> },
@@ -264,7 +264,7 @@ function ExecBody({ search, selected }: BodyProps) {
   const records = useExecData();
   const seq: Column<ExecRecord> = { key: "seq", header: t("audit.col.seq"), cell: (r) => <span className="font-mono text-xs text-fg-tertiary">#{r.seq}</span>, className: "w-16" };
   const all: Column<ExecRecord>[] = [
-    { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={r.ts} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
+    { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={unixSeconds(r.ts)} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
     { key: "account", header: t("audit.col.account"), priority: "primary", cell: (r) => <span className="font-medium text-fg"><AccountLabel account={r.account} /></span> },
     { key: "entry", header: t("audit.col.entry"), priority: "omit", cell: (r) => <EntryLabel via={r.via} /> },
     { key: "op", header: t("audit.col.op"), priority: "secondary", cell: (r) => <span className="font-mono text-xs text-fg">{r.op}</span> },

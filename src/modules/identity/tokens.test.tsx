@@ -23,7 +23,7 @@ function tokensClient(): AppClient & { calls: Array<{ op: string; params: unknow
   ];
   return {
     calls,
-    async call(op: string, params?: unknown) {
+    async call(op: string, params?: unknown): Promise<unknown> {
       calls.push({ op, params });
       if (op === "identity.token.list") return tokens.map((item) => ({ ...item }));
       if (op === "identity.token.create") {
@@ -109,5 +109,32 @@ describe("作用域 API 令牌管理", () => {
     await waitFor(() => expect(client.calls).toContainEqual({ op: "identity.token.revoke", params: { id: "tok-1" } }));
     expect(await screen.findByText("已吊销 API 令牌")).toBeInTheDocument();
     expect(await screen.findByText("已吊销")).toBeInTheDocument();
+  });
+});
+
+describe("API 令牌时间按 Unix 秒显示与判定", () => {
+  it("已过期令牌显示过期徽标，创建与最近使用时间是令牌本身的年份", async () => {
+    const base = tokensClient();
+    const client = {
+      ...base,
+      async call(op: string, params?: unknown): Promise<unknown> {
+        if (op === "identity.token.list") {
+          return [
+            { id: "tok-old", name: "expired-ci", account: "zhu", ops: [], nodes: [], services: [], created_at: 1_700_000_000, expires_at: 1_700_000_100, revoked_at: 0, last_used_at: 1_700_000_050 },
+          ];
+        }
+        return base.call(op as never, params as never);
+      },
+    } as unknown as AppClient;
+    await renderRoute("/governance/identity/tokens", {
+      client,
+      accessSource: createTestFactSource({ ops: { "identity.token.list": verdict(true) } }),
+    });
+    const name = await screen.findByText("expired-ci");
+    const row = name.closest<HTMLElement>("div.justify-between");
+    if (!row) throw new Error("expired-ci 不在令牌行里");
+    expect(within(row).getByText("已过期")).toBeTruthy();
+    const stamps = [...row.querySelectorAll("time")].map((el) => el.getAttribute("datetime"));
+    expect(stamps).toEqual(["2023-11-14T22:13:20.000Z", "2023-11-14T22:14:10.000Z"]);
   });
 });

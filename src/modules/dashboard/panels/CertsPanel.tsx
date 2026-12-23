@@ -9,6 +9,7 @@ import { CertExpiryTimelineChart, type CertExpiryItem } from "../charts";
 
 
 import { PanelFrame, PermissionNotice } from "./panel-frame";
+import { unixSeconds } from "../../../primitive/time";
 
 export function CertsPanel({
   className,
@@ -74,7 +75,7 @@ export function CertsPanel({
                   >
                     <span className="truncate font-mono text-fg">{c.name}</span>
                     <Badge tone={c.tier === "expired" || c.tier === "d7" ? "danger" : "warning"}>
-                      {format.relative(c.notAfter, nowSec)}
+                      {format.relative(unixSeconds(c.notAfter), unixSeconds(nowSec))}
                     </Badge>
                   </AppLink>
                 </li>

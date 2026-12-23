@@ -25,6 +25,7 @@ import { servicePanels } from "./ext";
 import { ServiceDetailContext } from "./service-detail-context";
 import type { Service } from "./source";
 import { useStatsStream } from "./use-streams";
+import { unixSeconds } from "../../primitive/time";
 
 /**
  * /services/$name：详情外框。头部（名字、相位与原因、运行时、来源、操作按钮）与标签页固定，标签页内容各自滚动。
@@ -143,7 +144,7 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
         [t("services.fact.restarts"), dk.restartCount],
         [livePorts.length ? t("services.fact.listeningPorts") : t("services.fact.ports"), headerPorts],
         [t("services.fact.restartPolicy"), dk.restart || "—"],
-        [t("services.fact.started"), started ? format.dateTime(started) : "—"],
+        [t("services.fact.started"), started ? format.dateTime(unixSeconds(started)) : "—"],
       ]
     : [
     [t("services.fact.pid"), s.systemd?.mainPid ? s.systemd.mainPid : "—"],

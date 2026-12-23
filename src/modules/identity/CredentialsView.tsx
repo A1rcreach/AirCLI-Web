@@ -3,7 +3,7 @@ import { Award } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ListDetailContext } from "../../components/composite/list-detail";
@@ -32,13 +32,13 @@ export function CredentialsView({ selected, detail }: { selected?: string; detai
       cell: (r) =>
         r.revokedAt ? (
           <Badge tone="danger">{t("identity.remote.revoked")}</Badge>
-        ) : r.notAfter && r.notAfter * 1000 < now ? (
+        ) : r.notAfter && r.notAfter < now ? (
           <Badge tone="warning">{t("cert.expired")}</Badge>
         ) : (
           <Badge tone="success">{t("cert.valid")}</Badge>
         ),
     },
-    { key: "notAfter", header: t("cert.col.notAfter"), cell: (r) => <Time ts={r.notAfter * 1000} now={now} /> },
+    { key: "notAfter", header: t("cert.col.notAfter"), cell: (r) => <Time ts={unixSeconds(r.notAfter)} now={now} /> },
   ];
 
   return (

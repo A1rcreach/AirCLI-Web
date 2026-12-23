@@ -12,7 +12,7 @@ import { Disclosure } from "../../components/base/Disclosure";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
 import { ExpiryBadge } from "./labels";
 import { certKindLabel, chainLength, type CertSearch } from "./model";
@@ -54,8 +54,8 @@ export function CertificateDetail({ name, search }: { name: string; search: Cert
                 [t("cert.col.domains"), <ul key="d" className="flex flex-col gap-0.5 font-mono text-xs">{c.domains.map((d) => <li key={d}>{d}</li>)}</ul>],
                 [t("cert.col.kind"), certKindLabel(c.kind, t("cert.kind.unknown")), { mono: true }],
                 [t("cert.col.issuer"), c.issuer],
-                [t("cert.notBefore"), format.dateTime(c.notBefore), { mono: true }],
-                [t("cert.col.notAfter"), format.dateTime(c.notAfter) + " · " + format.relative(c.notAfter, now), { mono: true }],
+                [t("cert.notBefore"), format.dateTime(unixSeconds(c.notBefore)), { mono: true }],
+                [t("cert.col.notAfter"), format.dateTime(unixSeconds(c.notAfter)) + " · " + format.relative(unixSeconds(c.notAfter), now), { mono: true }],
                 [t("cert.fingerprint"), c.fingerprint.replace(/(..)(?=.)/g, "$1:"), { mono: true }],
                 [t("cert.chain"), t("cert.chainCount", { n: chainLength(c.chain) })],
               ]}

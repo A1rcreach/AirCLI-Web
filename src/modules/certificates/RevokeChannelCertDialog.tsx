@@ -10,6 +10,7 @@ import { queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { REASON_ISSUE_KEY, revokeReasonIssue } from "./model";
 import type { ChannelCert } from "./source";
+import { unixSeconds } from "../../primitive/time";
 
 /** 吊销控制服务内部通道的当前证书：理由必填；主机代理在同一步换发下一张，确认档（按住 / 点击）来自后端声明。父组件挂载它就是打开。 */
 export function RevokeChannelCertDialog({ cert, onClose, onDone }: { cert: ChannelCert; onClose: () => void; onDone: () => void }) {
@@ -53,7 +54,7 @@ export function RevokeChannelCertDialog({ cert, onClose, onDone }: { cert: Chann
             items={[
               [t("cert.channel.col.serial"), cert.serial, { mono: true }],
               [t("cert.fingerprint"), cert.fingerprint.replace(/(..)(?=.)/g, "$1:"), { mono: true }],
-              [t("cert.col.notAfter"), format.dateTime(cert.notAfter), { mono: true }],
+              [t("cert.col.notAfter"), format.dateTime(unixSeconds(cert.notAfter)), { mono: true }],
             ]}
           />
           <TextField label={t("cert.revoke.reason")} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} description={t("cert.revoke.reasonHint")} />

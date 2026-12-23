@@ -5,6 +5,7 @@ import { Time } from "../../components/composite/Time";
 import { severityDotClass } from "../../primitive/status";
 import type { Notification } from "./source";
 import { topicLabel } from "./topic";
+import { unixSeconds } from "../../primitive/time";
 
 /** 一条通知：未读带强调点；critical 附克制微徽标；存在 nodeId 时展示来源节点标识；手机上“标为已读”始终可见。 */
 export function NotificationRow({ n, now, compact, onRead }: { n: Notification; now: number; compact?: boolean; onRead: () => void }) {
@@ -52,7 +53,7 @@ export function NotificationRow({ n, now, compact, onRead }: { n: Notification; 
           <span aria-hidden>·</span>
           <span className="font-mono">{n.subject}</span>
           <span aria-hidden>·</span>
-          <Time ts={n.lastAt} now={now} />
+          <Time ts={unixSeconds(n.lastAt)} now={unixSeconds(now)} />
         </p>
       </div>
       {n.read ? null : (

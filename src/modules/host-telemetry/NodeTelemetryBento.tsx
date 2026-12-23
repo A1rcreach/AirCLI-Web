@@ -15,6 +15,7 @@ import { SharedSurface } from "../../primitive/shared-element";
 import { sharedId } from "../../primitive/shared-id";
 import { staleHint, type NodeRecord } from "../nodes/public";
 import { fmtBytes, fmtRate } from "./node-telemetry-format";
+import { unixSeconds } from "../../primitive/time";
 
 /** 磨砂水晶侧栏发丝分隔键值条目 */
 function SpecRailRow({
@@ -223,12 +224,12 @@ export function NodeTelemetryBento({
                         label={t("nodes.spec.heartbeat")}
                         value={
                           n.lastSeen ? (
-                            <span className="font-mono tabular-nums">{format.relative(n.lastSeen, now)}</span>
+                            <span className="font-mono tabular-nums">{format.relative(unixSeconds(n.lastSeen), unixSeconds(now))}</span>
                           ) : (
                             "—"
                           )
                         }
-                        subtext={n.lastSeen ? format.dateTime(n.lastSeen) : undefined}
+                        subtext={n.lastSeen ? format.dateTime(unixSeconds(n.lastSeen)) : undefined}
                       />
                     </div>
 
@@ -279,7 +280,7 @@ export function NodeTelemetryBento({
                               {n.pendingGeneration > n.appliedGeneration ? ` → #${n.pendingGeneration}` : ""}
                             </span>
                           }
-                          subtext={n.joinedAt ? format.dateTime(n.joinedAt) : undefined}
+                          subtext={n.joinedAt ? format.dateTime(unixSeconds(n.joinedAt)) : undefined}
                         />
                         <SpecRailRow
                           icon="security"

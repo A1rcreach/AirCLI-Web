@@ -22,6 +22,7 @@ import { auditKey, chainLinks, execResult, pairRequests, requestResult, savedReq
 import type { AuditSearch } from "./search";
 import type { DecisionRecord, ExecRecord } from "./source";
 import { ops } from "../../contract/contract";
+import { unixSeconds } from "../../primitive/time";
 
 /**
  * /audit/$layer/$seq：审计条目详情，放进详情面板。数据来自列表页读到的记录；这一条还没读到时接着往后翻页，
@@ -78,7 +79,7 @@ function Summary({ op, result, ts, account, via, target }: { op: string; result:
       </div>
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line-subtle bg-line-subtle text-sm">
         <SummaryCell label={t("audit.col.time")}>
-          <span className="font-mono text-xs">{format.dateTime(ts, { seconds: true })}</span>
+          <span className="font-mono text-xs">{format.dateTime(unixSeconds(ts), { seconds: true })}</span>
         </SummaryCell>
         <SummaryCell label={t("audit.col.account")}><AccountLabel account={account} /></SummaryCell>
         <SummaryCell label={t("audit.col.entry")}>{via}</SummaryCell>

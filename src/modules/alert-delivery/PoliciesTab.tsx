@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { NotifyInhibitInfo, NotifyMatcherSpec, NotifySilenceInfo } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { Skeleton } from "../../primitive/loading";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -177,7 +177,7 @@ export function PoliciesTab() {
       header: t("alertDelivery.silences.col.window"),
       cell: (row) => (
         <span className="text-xs text-fg-secondary">
-          <Time ts={row.starts_at} now={nowSec} /> → <Time ts={row.ends_at} now={nowSec} />
+          <Time ts={unixSeconds(row.starts_at)} now={nowSec} /> → <Time ts={unixSeconds(row.ends_at)} now={nowSec} />
         </span>
       ),
     },

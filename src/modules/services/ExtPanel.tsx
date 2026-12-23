@@ -14,6 +14,7 @@ import { PANEL_POLL_MS } from "./model";
 import type { PanelCell, PanelData } from "./panels";
 import { useServiceDetail } from "./service-detail-context";
 import { TerminalPanel } from "./TerminalPanel";
+import { fromUnixMillis } from "../../primitive/time";
 
 /**
  * 运行时声明的面板（capabilities.panels）：后端只说种类（table、kv、logs），前端按种类画，不认运行时。
@@ -128,6 +129,6 @@ function Cell({ value }: { value: PanelCell }) {
   const i18n = useI18n();
   const { t, format } = i18n;
   if (typeof value === "boolean") return <>{value ? t("common.yes") : t("common.no")}</>;
-  if (value instanceof Date) return <>{format.dateTime(Math.floor(value.getTime() / 1000))}</>;
+  if (value instanceof Date) return <>{format.dateTime(fromUnixMillis(value.getTime()))}</>;
   return <>{value === "" ? "—" : value}</>;
 }

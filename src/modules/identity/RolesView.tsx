@@ -9,7 +9,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { Time } from "../../components/composite/Time";
 import { useNavigation } from "../../routing";
 import { TemplateNotice } from "./TemplateNotice";
@@ -39,7 +39,7 @@ export function RolesView({ detail }: { detail: ReactNode }) {
     { key: "kind", header: t("identity.col.kind"), priority: "meta", cell: (r) => <Badge tone={r.builtin ? "accent" : "neutral"}>{t(r.builtin ? "identity.role.builtin" : "identity.role.custom")}</Badge> },
     { key: "version", header: t("identity.col.version"), priority: "meta", cell: (r) => <span className="font-mono text-xs text-fg-secondary">{r.version ? "v" + r.version : "—"}</span> },
     { key: "note", header: t("identity.create.note"), priority: "secondary", cell: (r) => <span className="text-fg-secondary">{r.note || "—"}</span> },
-    { key: "created", header: t("identity.col.created"), priority: "omit", cell: (r) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{r.createdBy ? r.createdBy + " · " : ""}<Time ts={r.createdAt} now={now} /></span> },
+    { key: "created", header: t("identity.col.created"), priority: "omit", cell: (r) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{r.createdBy ? r.createdBy + " · " : ""}<Time ts={unixSeconds(r.createdAt)} now={now} /></span> },
   ];
   return (
     <ListDetailContext.Provider value={{ reload: roles.reload, setSelected }}>

@@ -3,6 +3,7 @@ import type { NotifyDeliveryAttemptInfo } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge, type BadgeTone } from "../base/Badge";
 import { Time } from "./Time";
+import { unixSeconds } from "../../primitive/time";
 
 function outcomeTone(outcome: string): BadgeTone {
   switch (outcome) {
@@ -67,7 +68,7 @@ export function AttemptTimeline({ attempts, now }: AttemptTimelineProps) {
               ) : null}
               <span className="font-mono text-2xs text-fg-tertiary">{a.latency_ms} ms</span>
               <span className="ml-auto text-2xs text-fg-tertiary">
-                <Time ts={a.at} now={now} />
+                <Time ts={unixSeconds(a.at)} now={unixSeconds(now)} />
               </span>
             </div>
             {a.error ? (

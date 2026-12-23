@@ -7,7 +7,7 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { FilterBar } from "../../components/composite/FilterBar";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { Time } from "../../components/composite/Time";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../routing";
 import { ITEM_CATEGORIES, categoryCounts, filterItems, modeText, sortObjects, type MonitorSearch } from "./model";
 import type { DiscoveryObject, ItemCategory, MonitorItem, MonitorItems } from "./source";
@@ -72,7 +72,7 @@ function ItemsTable({ rows }: { rows: readonly MonitorItem[] }) {
     { key: "owner", header: t("monitor.col.attribution"), cell: (i) => <Attribution item={i} /> },
     { key: "uid", header: t("monitor.col.owner"), priority: "omit", cell: (i) => <span className="font-mono text-xs text-fg-secondary">{i.uid + ":" + i.gid}</span> },
     { key: "mode", header: t("monitor.col.mode"), priority: "meta", cell: (i) => <span className="whitespace-nowrap font-mono text-xs text-fg-secondary">{modeText(i.mode, i.isDir)}</span> },
-    { key: "seen", header: t("monitor.col.lastSeen"), priority: "omit", cell: (i) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{i.lastSeen ? <Time ts={i.lastSeen} now={now} /> : "—"}</span> },
+    { key: "seen", header: t("monitor.col.lastSeen"), priority: "omit", cell: (i) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{i.lastSeen ? <Time ts={unixSeconds(i.lastSeen)} now={now} /> : "—"}</span> },
   ];
   return <DataTable label={t("monitor.view.items")} columns={columns} rows={rows} rowKey={(i) => i.path} empty={t("monitor.items.empty")} />;
 }

@@ -296,7 +296,7 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
     },
     async logs(name: string, q: { tail?: number; since?: number; cursor?: string }): Promise<LogChunk> {
       self.logQueries.push(name + " " + (q.cursor ? "cursor=" + q.cursor : q.since ? "since" : "tail=" + (q.tail ?? 0)));
-      const from = q.cursor ? Number(q.cursor) : q.since ? self.log.findIndex((l) => l.at >= (q.since ?? 0) * 1e6) : Math.max(0, self.log.length - (q.tail ?? 0));
+      const from = q.cursor ? Number(q.cursor) : q.since ? self.log.findIndex((l) => l.at >= (q.since ?? 0)) : Math.max(0, self.log.length - (q.tail ?? 0));
       const lines = self.log.slice(from < 0 ? self.log.length : from);
       return { lines, cursor: String(self.log.length), cut: false };
     },

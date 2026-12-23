@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Activity, AlertTriangle, Clock, Layers, RefreshCw, RotateCcw, ServerCrash, Trash2 } from "lucide-react";
 import type { NotifyChannelInfo, NotifyDeliveryInfo } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { DELIVERY_STATES, deliveryStateTone, isDeliveryState, type DeliveryState } from "../../primitive/status";
 import { Skeleton } from "../../primitive/loading";
 import { Badge } from "../../components/base/Badge";
@@ -186,7 +186,7 @@ export function DeliveriesTab() {
       key: "updated",
       header: t("alertDelivery.deliveries.col.updated"),
       className: "w-32",
-      cell: (row) => <Time ts={row.updated_at} now={now} />,
+      cell: (row) => <Time ts={unixSeconds(row.updated_at)} now={now} />,
     },
   ];
 
@@ -396,7 +396,7 @@ export function DeliveriesTab() {
                   <div>
                     <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailNextAttempt")}</dt>
                     <dd className="text-fg">
-                      <Time ts={detailQ.data.delivery.next_attempt_at} now={now} />
+                      <Time ts={unixSeconds(detailQ.data.delivery.next_attempt_at)} now={now} />
                     </dd>
                   </div>
                 ) : null}

@@ -17,7 +17,7 @@ import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { useBytes } from "../../components/composite/runtime-ext";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { unsupportedReason } from "./model";
 import type { RuntimeStatus } from "./source";
 
@@ -142,7 +142,7 @@ function ImageList({ images }: { images: readonly DockerImage[] }) {
                       {img.created ? (
                         <>
                           <span aria-hidden>·</span>
-                          <Time ts={img.created} now={now} />
+                          <Time ts={unixSeconds(img.created)} now={now} />
                         </>
                       ) : null}
                     </span>
@@ -227,7 +227,7 @@ function NetworkRow({ network: n, status }: { network: DockerNetwork; status: Ru
   const details: Field[] = [
     [t("runtimes.inventory.driver"), n.driver],
     [t("runtimes.inventory.scope"), n.scope],
-    [t("runtimes.inventory.created"), n.created_at ? <Time ts={n.created_at} now={now} seconds /> : t("runtimes.inventory.unknown")],
+    [t("runtimes.inventory.created"), n.created_at ? <Time ts={unixSeconds(n.created_at)} now={now} seconds /> : t("runtimes.inventory.unknown")],
     [t("runtimes.inventory.subnets"), subnets.join("\n"), { mono: true }],
     [t("runtimes.inventory.labels"), labelsText(n.labels), { mono: true }],
     [t("runtimes.inventory.users"), n.users.join("\n"), { mono: true }],
@@ -260,7 +260,7 @@ function VolumeRow({ volume: v, status }: { volume: DockerVolume; status: Runtim
   const details: Field[] = [
     [t("runtimes.inventory.driver"), v.driver],
     [t("runtimes.inventory.scope"), v.scope],
-    [t("runtimes.inventory.created"), v.created_at ? <Time ts={v.created_at} now={now} seconds /> : t("runtimes.inventory.unknown")],
+    [t("runtimes.inventory.created"), v.created_at ? <Time ts={unixSeconds(v.created_at)} now={now} seconds /> : t("runtimes.inventory.unknown")],
     [t("runtimes.inventory.mountpoint"), v.mountpoint, { mono: true }],
     [t("runtimes.inventory.labels"), labelsText(v.labels), { mono: true }],
     [t("runtimes.inventory.users"), v.users.join("\n"), { mono: true }],

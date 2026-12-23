@@ -5,6 +5,7 @@ import { renderRoute, renderWithProviders } from "../testing/render-with-provide
 import { createTestSettingSource } from "./testing";
 import { Time } from "../components/composite/Time";
 import { useToast } from "../components/base/toast-context";
+import { unixSeconds } from "../primitive/time";
 
 // 2026-12-15 13:20:05 UTC
 const TS = Date.UTC(2026, 11, 15, 13, 20, 5) / 1000;
@@ -22,16 +23,16 @@ describe("界面偏好落到页面上", () => {
   });
 
   it("ui.time_relative 开：列表时间是相对的，悬停是精确时间；关：直接显示精确时间", async () => {
-    const { unmount } = await renderWithProviders(<Time ts={TS} now={TS + 300} />, { settingSource: createTestSettingSource({ values: { "ui.time_relative": true, "ui.time_zone": "UTC" } }) });
+    const { unmount } = await renderWithProviders(<Time ts={unixSeconds(TS)} now={unixSeconds(TS + 300)} />, { settingSource: createTestSettingSource({ values: { "ui.time_relative": true, "ui.time_zone": "UTC" } }) });
     const rel = await screen.findByText("5分钟前");
     expect(rel.getAttribute("title")).toBe("2026/12/15 13:20 UTC");
     unmount();
-    await renderWithProviders(<Time ts={TS} now={TS + 300} />, { settingSource: createTestSettingSource({ values: { "ui.time_relative": false, "ui.time_zone": "UTC" } }) });
+    await renderWithProviders(<Time ts={unixSeconds(TS)} now={unixSeconds(TS + 300)} />, { settingSource: createTestSettingSource({ values: { "ui.time_relative": false, "ui.time_zone": "UTC" } }) });
     expect(await screen.findByText("2026/12/15 13:20 UTC")).toBeTruthy();
   });
 
   it("ui.time_format = iso", async () => {
-    await renderWithProviders(<Time ts={TS} now={TS + 300} seconds />, { settingSource: createTestSettingSource({ values: { "ui.time_relative": false, "ui.time_zone": "UTC", "ui.time_format": "iso" } }) });
+    await renderWithProviders(<Time ts={unixSeconds(TS)} now={unixSeconds(TS + 300)} seconds />, { settingSource: createTestSettingSource({ values: { "ui.time_relative": false, "ui.time_zone": "UTC", "ui.time_format": "iso" } }) });
     expect(await screen.findByText("2026-12-15T13:20:05Z")).toBeTruthy();
   });
 

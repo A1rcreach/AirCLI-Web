@@ -167,7 +167,7 @@ export interface ServiceDetail {
 }
 
 export interface LogLine {
-  /** 写入时间（Unix 微秒） */
+  /** 写入时间（Unix 秒） */
   at: number;
   text: string;
 }

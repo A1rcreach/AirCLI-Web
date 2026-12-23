@@ -158,3 +158,28 @@ describe("单点登录（SSO）模块", () => {
     expect(await within(screen.getByRole("main")).findByRole("heading", { level: 1, name: "票据密钥" })).toBeInTheDocument();
   });
 });
+
+describe("SSO 时间按 Unix 秒显示", () => {
+  const access = () =>
+    createTestFactSource({
+      ops: {
+        "sso.account.list": verdict(true),
+        "sso.session.list": verdict(true),
+      },
+    });
+
+  it("业务用户的创建时间是账号本身的年份而不是公元 5 万余年", async () => {
+    await renderRoute("/governance/sso/users", { accessSource: access(), client: ssoClient() });
+    const row = (await screen.findByText("alice")).closest<HTMLElement>("div.justify-between");
+    if (!row) throw new Error("alice 不在账号行里");
+    expect(row.querySelector("time")?.getAttribute("datetime")).toBe("2023-11-14T22:13:20.000Z");
+  });
+
+  it("活跃会话的到期时间按 Unix 秒显示", async () => {
+    await renderRoute("/governance/sso/users?view=sessions", { accessSource: access(), client: ssoClient() });
+    const row = (await screen.findByText(/sess_hash_ab/)).closest<HTMLElement>("div");
+    if (!row) throw new Error("会话行不存在");
+    const dt = row.querySelector("time")?.getAttribute("datetime") ?? "";
+    expect(dt.startsWith("202")).toBe(true);
+  });
+});

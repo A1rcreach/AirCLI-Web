@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Clock, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useAppClient, queryKeys, useActionMutation } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { Badge } from "../../components/base/Badge";
 import { TextField } from "../../components/base/TextField";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
@@ -33,7 +33,7 @@ function fmtRemaining(sec: number): string {
 export function JitNodePanel({ nodeId }: { nodeId: string }) {
   const { t } = useI18n();
   const client = useAppClient();
-  const nowSec = Math.floor(useNow(1000) / 1000);
+  const nowSec = useNow(1000);
 
   const [hostUser, setHostUser] = useState("root");
   const [reason, setReason] = useState("");
@@ -171,7 +171,7 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
                       {g.reason ? <p className="mt-1 text-xs text-fg-secondary">{g.reason}</p> : null}
                       <div className="mt-1.5 flex flex-wrap items-center gap-3 text-2xs text-fg-tertiary">
                         <span>
-                          {t("jit.grantedAt")} <Time ts={g.granted_at * 1000} now={nowSec * 1000} />
+                          {t("jit.grantedAt")} <Time ts={unixSeconds(g.granted_at)} now={nowSec} />
                         </span>
                         {isActive ? (
                           <span className="inline-flex items-center gap-1.5 font-mono text-accent-fg">

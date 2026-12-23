@@ -237,3 +237,32 @@ describe("凭据与集成：链路 CA 未配置（AIR-UNSUPPORTED 501）", () =>
     expect(screen.queryByText(/渲染或加载时出错/)).toBeNull();
   });
 });
+
+describe("远程凭据时间按 Unix 秒显示与判定", () => {
+  it("已过期的远端证书显示过期徽标，到期时间是证书本身的年份而不是公元 5 万余年", async () => {
+    const src = createTestIdentitySource({
+      remote: [
+        { name: "old-laptop", generation: 1, serial: "0c0d", notAfter: 1_700_000_000, revokedAt: 0, fingerprint: "ab".repeat(32), certificate: "-----BEGIN CERTIFICATE-----" },
+        { name: "fresh", generation: 1, serial: "0c0e", notAfter: Math.floor(Date.now() / 1000) + 86400 * 30, revokedAt: 0, fingerprint: "cd".repeat(32), certificate: "-----BEGIN CERTIFICATE-----" },
+      ],
+    });
+    await renderRoute("/governance/identity/credentials", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    const table = await screen.findByRole("table", { name: "远程命令行客户端证书" });
+    const oldRow = (await within(table).findByText("old-laptop")).closest("tr");
+    if (!oldRow) throw new Error("old-laptop 不在表格行里");
+    expect(within(oldRow).getByText("已过期")).toBeTruthy();
+    expect(oldRow.querySelector("time")?.getAttribute("datetime")).toBe("2023-11-14T22:13:20.000Z");
+    const freshRow = within(table).getByText("fresh").closest("tr");
+    if (!freshRow) throw new Error("fresh 不在表格行里");
+    expect(within(freshRow).getByText("有效")).toBeTruthy();
+  });
+
+  it("远端证书详情的到期时间按 Unix 秒显示", async () => {
+    const src = createTestIdentitySource({
+      remote: [{ name: "old-laptop", generation: 1, serial: "0c0d", notAfter: 1_700_000_000, revokedAt: 0, fingerprint: "ab".repeat(32), certificate: "-----BEGIN CERTIFICATE-----" }],
+    });
+    await renderRoute("/governance/identity/credentials/remote/old-laptop", { identitySource: src, accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
+    await screen.findAllByText("old-laptop");
+    await waitFor(() => expect([...document.querySelectorAll("time")].some((el) => el.getAttribute("datetime") === "2023-11-14T22:13:20.000Z")).toBe(true));
+  });
+});

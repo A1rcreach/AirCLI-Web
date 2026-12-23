@@ -1,6 +1,7 @@
 import { messages, type MessageParamKind, type Text } from "../contract/contract";
 import { createFormatter, formatDuration, type Formatter } from "./format";
 import type { Locale } from "./locale";
+import { fromUnixMillis } from "../primitive/time";
 
 /**
  * 后端产生的给人看的文字（通知的标题与正文、权限说明的每一步、原因码、错误详情 err.detail.*、成功回执 result.*、采纳说明与候选原因）：后端只发文案键与参数（契约 `Text {key, args}`），
@@ -21,7 +22,7 @@ const CATALOG: ReadonlyMap<string, Entry> = new Map(messages.map((m) => [m.key, 
 function formatArg(kind: MessageParamKind | undefined, value: string, locale: Locale, format: Formatter): string {
   if (kind === "time") {
     const ms = Date.parse(value);
-    return Number.isNaN(ms) ? value : format.dateTime(Math.floor(ms / 1000));
+    return Number.isNaN(ms) ? value : format.dateTime(fromUnixMillis(ms));
   }
   if (kind === "duration") return /^\d+$/.test(value) ? formatDuration(locale, Number(value)) : value;
   return value;

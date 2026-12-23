@@ -335,7 +335,7 @@ describe("服务页", () => {
     setWidth(1440);
     const servicesSource = createTestServicesSource({
       services: [containerService({ name: "grafana-c" })],
-      log: [{ at: 1_766_000_000 * 1e6, text: "INFO ready" }],
+      log: [{ at: 1_766_000_000, text: "INFO ready" }],
     });
     await renderRoute("/hosts/local/services/grafana-c/logs", {
       servicesSource,
@@ -361,14 +361,14 @@ describe("服务页", () => {
   });
 
   it("日志：第一页按 service.logs_tail 读最后 N 行，之后带游标跟随；正则过滤", async () => {
-    const log = Array.from({ length: 30 }, (_, i) => ({ at: (1_766_000_000 + i) * 1e6, text: (i % 3 ? "GET /ok " : "ERROR boom ") + i }));
+    const log = Array.from({ length: 30 }, (_, i) => ({ at: (1_766_000_000 + i), text: (i % 3 ? "GET /ok " : "ERROR boom ") + i }));
     const servicesSource = createTestServicesSource({ services: fleet(), log });
     const settingSource = createTestSettingSource({ values: { "service.logs_tail": "100" } });
     await renderRoute("/hosts/local/services/web/logs", { servicesSource, settingSource, accessSource: createTestFactSource({ ops: READS }) });
     const region = await screen.findByRole("log", { name: "日志" });
     await within(region).findByText("GET /ok 29");
     expect(servicesSource.logQueries[0]).toBe("web tail=100");
-    servicesSource.log.push({ at: 1_766_000_100e6, text: "GET /new line" });
+    servicesSource.log.push({ at: 1_766_000_100, text: "GET /new line" });
     await within(region).findByText("GET /new line", {}, { timeout: 3000 });
     expect(servicesSource.logQueries).toContain("web cursor=30");
     await userEvent.type(screen.getByRole("searchbox", { name: "搜索日志（正则）" }), "ERROR");
@@ -377,7 +377,7 @@ describe("服务页", () => {
   });
 
   it("日志深链 ?since= 从那一刻读起", async () => {
-    const log = Array.from({ length: 30 }, (_, i) => ({ at: (1_766_000_000 + i) * 1e6, text: "line " + i }));
+    const log = Array.from({ length: 30 }, (_, i) => ({ at: (1_766_000_000 + i), text: "line " + i }));
     const servicesSource = createTestServicesSource({ services: fleet(), log });
     await renderRoute("/hosts/local/services/web/logs?since=1766000025", { servicesSource, accessSource: createTestFactSource({ ops: READS }) });
     const region = await screen.findByRole("log", { name: "日志" });

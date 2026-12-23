@@ -4,7 +4,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { InspectorContent } from "../../layout/InspectorContent";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { useNavigation } from "../../routing";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ResourceView } from "../../components/composite/ResourceView";
@@ -48,7 +48,7 @@ export function CredentialDetail({ id }: { kind: string; id: string }) {
                     [t("identity.remote.name"), cert.name, { mono: true }],
                     [t("identity.remote.generation"), String(cert.generation), { mono: true }],
                     [t("identity.remote.serial"), cert.serial, { mono: true }],
-                    [t("cert.col.notAfter"), <Time key="exp" ts={cert.notAfter * 1000} now={now} />],
+                    [t("cert.col.notAfter"), <Time key="exp" ts={unixSeconds(cert.notAfter)} now={now} />],
                     [t("cert.fingerprint"), <FingerprintText key="fp" value={cert.fingerprint} />],
                   ]}
                 />

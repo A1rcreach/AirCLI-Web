@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { expiryTier } from "./model";
 import { ExpiryBadge } from "./labels";
 import type { SiteCert } from "./source";
+import { unixSeconds } from "../../primitive/time";
 
 const SPAN = 90;
 
@@ -29,7 +30,7 @@ function TimelineList({ certs, now, className }: { certs: readonly SiteCert[]; n
         <ol className="divide-y divide-line-subtle">
           {sorted.map((c) => {
             const tier = expiryTier(c.notAfter, now);
-            const d = daysUntil(c.notAfter, now);
+            const d = daysUntil(unixSeconds(c.notAfter), unixSeconds(now));
             return (
               <li key={c.name}>
                 <AppLink
@@ -60,7 +61,7 @@ function TimelineList({ certs, now, className }: { certs: readonly SiteCert[]; n
 function TimelineAxis({ certs, now, className }: { certs: readonly SiteCert[]; now: number; className?: string }) {
   const { t } = useI18n();
   const hostId = useCurrentHostId();
-  const pos = (c: SiteCert) => Math.min(Math.max(daysUntil(c.notAfter, now), -1), SPAN + 1);
+  const pos = (c: SiteCert) => Math.min(Math.max(daysUntil(unixSeconds(c.notAfter), unixSeconds(now)), -1), SPAN + 1);
   const pct = (d: number) => ((d + 1) / (SPAN + 2)) * 100;
   const sorted = [...certs].sort((a, b) => a.notAfter - b.notAfter);
   return (

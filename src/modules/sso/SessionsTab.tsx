@@ -9,7 +9,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { Time } from "../../components/composite/Time";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import type { SSOSessionInfo } from "../../contract/contract";
 
 export function SsoSessionsTab() {
@@ -51,7 +51,7 @@ export function SsoSessionsTab() {
                     ))}
                   </div>
                   <p className="mt-1 font-mono text-2xs text-fg-tertiary">
-                    {s.id_hash.slice(0, 12)} · {t("sso.session.expires")} <Time ts={s.expires_at * 1000} now={now} />
+                    {s.id_hash.slice(0, 12)} · {t("sso.session.expires")} <Time ts={unixSeconds(s.expires_at)} now={now} />
                   </p>
                 </div>
                 <ActionButton

@@ -50,6 +50,22 @@ export class AccessStore {
     this.stopWatch();
   }
 
+  /**
+   * 登出 / 会话失效：丢弃当前账号的权限快照与资源级裁决缓存，回到“尚未取到快照”的初始状态。
+   * 递增代次，让在途的快照与裁决响应作废，不会把旧账号的结果写回来；下一个账号进入壳层时由 AccessProvider 重新取快照。
+   */
+  reset() {
+    this.generation += 1;
+    this.clearExpiryTimer();
+    this.resourceVerdicts.clear();
+    this.inflight.clear();
+    this.queued = [];
+    this.refreshing = null;
+    this.node = "";
+    this.snapshotNode = "";
+    this.set({ snapshot: null, online: this.state.online, failed: false });
+  }
+
   subscribe = (l: () => void) => {
     this.listeners.add(l);
     return () => void this.listeners.delete(l);

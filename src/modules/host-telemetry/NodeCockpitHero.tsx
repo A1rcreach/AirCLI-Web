@@ -8,6 +8,7 @@ import { CapabilityBadges, MetricFlow, OpticalRingGauge } from "../../components
 import type { ResolvedHostMeta } from "../../primitive/host-meta";
 import type { NodeRecord } from "../nodes/public";
 import { fmtBytes, fmtUptime, ringTone, splitRate } from "./node-telemetry-format";
+import { unixSeconds } from "../../primitive/time";
 
 export interface NodeCockpitHeroProps {
   node: NodeRecord;
@@ -84,7 +85,7 @@ export function NodeCockpitHero({
                       <div className="flex flex-col gap-0.5">
                         <span className="text-2xs text-fg-tertiary">{t("nodes.spec.heartbeat")}</span>
                         <span className="font-mono font-medium tabular-nums text-fg">
-                          {n.lastSeen ? format.relative(n.lastSeen, now) : "—"}
+                          {n.lastSeen ? format.relative(unixSeconds(n.lastSeen), unixSeconds(now)) : "—"}
                         </span>
                       </div>
                       <span aria-hidden className="h-5 w-px bg-line-subtle/50" />

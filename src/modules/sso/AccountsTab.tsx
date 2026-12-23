@@ -14,7 +14,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { Time } from "../../components/composite/Time";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import type { SSOAccountInfo } from "../../contract/contract";
 
 interface CreateAccountDraft {
@@ -133,7 +133,7 @@ export function SsoAccountsTab() {
                   <div className="mt-1 flex flex-wrap gap-3 text-2xs text-fg-tertiary">
                     {acc.email ? <span>{acc.email}</span> : null}
                     <span>
-                      {t("common.createdAt")} <Time ts={acc.created_at * 1000} now={now} />
+                      {t("common.createdAt")} <Time ts={unixSeconds(acc.created_at)} now={now} />
                     </span>
                   </div>
                 </div>

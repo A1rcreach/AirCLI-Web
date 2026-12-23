@@ -9,7 +9,7 @@ import { Badge } from "../../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useAppClient, useDomainQuery, queryKeys, useTelemetryCluster } from "../../api";
 import { useSources } from "../../app/sources-context";
@@ -98,7 +98,7 @@ export function NodesPage() {
     {
       key: "seen",
       header: t("nodes.col.lastSeen"),
-      cell: (n) => (n.lastSeen ? (format.prefs.relative ? format.relative(n.lastSeen, now) : format.dateTime(n.lastSeen)) : "—"),
+      cell: (n) => (n.lastSeen ? (format.prefs.relative ? format.relative(unixSeconds(n.lastSeen), now) : format.dateTime(unixSeconds(n.lastSeen))) : "—"),
       className: "text-fg-secondary",
     },
     {

@@ -9,7 +9,7 @@ import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { Sparkline } from "../../components/composite/Sparkline";
 import { Time } from "../../components/composite/Time";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../routing";
 import { PhaseText } from "./labels";
 import { useBytes, useOriginLabel } from "./use-labels";
@@ -57,7 +57,7 @@ export function ServiceOverview() {
                 [t("services.dk.exit"), <span key="e" className={clsx("font-mono text-xs", (dk.exitCode !== 0 || dk.oomKilled) && "text-state-danger")}>{dk.exitCode + (dk.oomKilled ? " · OOM" : "")}</span>],
                 [t("services.fact.restarts"), dk.restartCount, { mono: true }],
                 [t("services.fact.restartPolicy"), dk.restart, { mono: true }],
-                [t("services.fact.started"), started ? format.dateTime(started) : null],
+                [t("services.fact.started"), started ? format.dateTime(unixSeconds(started)) : null],
                 [t("services.dk.id"), <HashText key="id" value={dk.id} />],
               ]}
             />
@@ -92,7 +92,7 @@ export function ServiceOverview() {
               [t("services.spec.dependsOn"), s.dependsOn.length ? <Chips key="d" items={s.dependsOn} /> : null],
               [t("services.spec.target"), s.target, { mono: true }],
               [t("services.spec.revision"), "#" + s.revision, { mono: true }],
-              [t("services.changedAt"), s.changedAt > 0 ? <Time key="ch" ts={s.changedAt} now={now} seconds /> : null, { mono: true }],
+              [t("services.changedAt"), s.changedAt > 0 ? <Time key="ch" ts={unixSeconds(s.changedAt)} now={now} seconds /> : null, { mono: true }],
               [t("services.spec.note"), s.note],
               [t("services.spec.grants"), detail.grants.length ? <Chips key="ap" items={detail.grants} /> : null],
               [t("services.spec.artifact"), detail.artifactDigest ? <HashText key="h" value={detail.artifactDigest} /> : null],

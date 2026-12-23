@@ -15,7 +15,7 @@ import { InlineError } from "../../components/composite/InlineError";
 import { Time } from "../../components/composite/Time";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../routing";
 import type { ComposeVersionInfo } from "../../contract/contract";
 import { lineDiff, type DiffLine } from "./model";
@@ -153,7 +153,7 @@ function VersionList({ versions, shown, onPick }: { versions: readonly ComposeVe
                 <span className="mt-0.5 flex items-center gap-1.5 text-2xs text-fg-tertiary">
                   <span>{v.author}</span>
                   <span aria-hidden>·</span>
-                  <Time ts={v.created_at} now={now} />
+                  <Time ts={unixSeconds(v.created_at)} now={now} />
                 </span>
               </button>
             </li>

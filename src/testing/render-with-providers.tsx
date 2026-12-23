@@ -104,7 +104,9 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
   };
   const client = sources.client ?? createAppClient(noopTransport, noopChannel, telemetry);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
-  return render(
+  const access = createAccessStore(sources.accessSource ?? allowModules());
+  return Object.assign(
+    render(
     <AppProviders
       theme={sources.theme ?? "dark"}
       locale={sources.locale ?? "zh-CN"}
@@ -114,7 +116,7 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         client,
         nodeScope,
         telemetry,
-        access: createAccessStore(sources.accessSource ?? allowModules()),
+        access,
         settings: sources.settingSource ?? createTestSettingSource(),
         template: sources.templateSource ?? NO_TEMPLATE_UPDATE,
         notifications: sources.notificationSource ?? createTestNotificationSource(),
@@ -140,6 +142,8 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
     >
       {routed}
     </AppProviders>,
+    ),
+    { queryClient, access, nodeScope, telemetry },
   );
 }
 

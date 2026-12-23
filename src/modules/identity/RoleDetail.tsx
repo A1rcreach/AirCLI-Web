@@ -19,6 +19,7 @@ import { AppLink, useNavigation } from "../../routing";
 import { RuleRow, VersionSourceBadge } from "./labels";
 import { diffRules, templateState, type RoleSearch } from "./model";
 import type { RoleDetail as RoleDetailData, RoleVersion } from "./source";
+import { unixSeconds } from "../../primitive/time";
 
 const NONE = "none";
 const TEMPLATE = "template";
@@ -109,14 +110,14 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
             )
           ) : null}
         </div>
-        <p className="text-xs text-fg-tertiary">{t("identity.version.by", { by: current.createdBy, at: format.dateTime(current.createdAt) })}</p>
+        <p className="text-xs text-fg-tertiary">{t("identity.version.by", { by: current.createdBy, at: format.dateTime(unixSeconds(current.createdAt)) })}</p>
       </header>
       <DetailSection title={t("identity.group.integrity")} icon={<Fingerprint aria-hidden />}>
         <Fields
           items={[
             [t("identity.digest"), <FingerprintText key="d" value={current.digest} />],
             ...(current.templateDigest ? [[t("identity.templateDigest"), <FingerprintText key="f" value={current.templateDigest} />] as const] : []),
-            ...(template ? [[t("identity.template.baseline"), "v" + template.baseline.version + " · " + format.dateTime(template.baseline.createdAt)] as const] : []),
+            ...(template ? [[t("identity.template.baseline"), "v" + template.baseline.version + " · " + format.dateTime(unixSeconds(template.baseline.createdAt))] as const] : []),
           ]}
         />
       </DetailSection>
@@ -182,7 +183,7 @@ function VersionedRole({ current, history, search, setSearch, onChanged }: { cur
               >
                 <span className="w-9 font-mono text-xs text-fg">v{v.version}</span>
                 <VersionSourceBadge source={v.source} />
-                <span className="min-w-0 flex-1 truncate text-xs text-fg-tertiary">{v.createdBy + " · " + format.dateTime(v.createdAt)}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-fg-tertiary">{v.createdBy + " · " + format.dateTime(unixSeconds(v.createdAt))}</span>
                 <span className="font-mono text-2xs text-fg-tertiary">{t("identity.rulesCount", { n: v.rules.length })}</span>
               </AppLink>
             </li>

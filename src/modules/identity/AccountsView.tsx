@@ -13,7 +13,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { Time } from "../../components/composite/Time";
 import { describeCause, useAvailability } from "../../access";
 import { useNavigation } from "../../routing";
@@ -58,8 +58,8 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
     { key: "host", header: t("identity.col.host"), priority: "omit", cell: (a) => (a.host ? <span className="font-mono text-xs text-fg-secondary">{a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "")}</span> : <span className="text-fg-tertiary">—</span>) },
     { key: "totp", header: t("identity.col.totp"), priority: "meta", cell: (a) => (a.totp ? <Badge tone="success">{t("identity.totp.on")}</Badge> : <span className="text-xs text-fg-tertiary">{t("identity.totp.off")}</span>) },
     { key: "disabled", header: t("identity.col.state"), priority: "meta", cell: (a) => <AccountStateBadge state={accountState(a, now)} /> },
-    { key: "locked_until", header: t("identity.col.lockedUntil"), priority: "omit", cell: (a) => (a.lockedUntil > now ? <Time ts={a.lockedUntil} now={now} className="whitespace-nowrap font-mono text-xs text-fg-secondary" /> : <span className="text-fg-tertiary">—</span>) },
-    { key: "created_at", header: t("identity.col.created"), priority: "omit", cell: (a) => <Time ts={a.createdAt} now={now} className="whitespace-nowrap font-mono text-xs text-fg-tertiary" /> },
+    { key: "locked_until", header: t("identity.col.lockedUntil"), priority: "omit", cell: (a) => (a.lockedUntil > now ? <Time ts={unixSeconds(a.lockedUntil)} now={now} className="whitespace-nowrap font-mono text-xs text-fg-secondary" /> : <span className="text-fg-tertiary">—</span>) },
+    { key: "created_at", header: t("identity.col.created"), priority: "omit", cell: (a) => <Time ts={unixSeconds(a.createdAt)} now={now} className="whitespace-nowrap font-mono text-xs text-fg-tertiary" /> },
   ]);
 
   return (

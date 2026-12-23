@@ -14,7 +14,7 @@ import { SearchInput } from "../../components/composite/SearchInput";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
 import { EventStatusHint } from "../../events/EventStatusHint";
@@ -301,7 +301,7 @@ function ServiceCard({ service: s, search }: { service: Service; search: Service
           {s.changedAt > 0 ? (
             <span className="inline-flex items-center gap-1 font-mono text-2xs text-fg-tertiary">
               <Clock aria-hidden className="size-3 opacity-75" />
-              <Time ts={s.changedAt} now={now} />
+              <Time ts={unixSeconds(s.changedAt)} now={now} />
             </span>
           ) : null}
         </div>

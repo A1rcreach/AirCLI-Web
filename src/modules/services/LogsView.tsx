@@ -25,6 +25,7 @@ import { useSetSetting, useSettingValue } from "../../settings";
 import { extActions } from "./ext";
 import { LOG_MAX_LINES, LOG_RANGES, logMatcher, readSupport, type LogRange } from "./model";
 import type { LogLine } from "./source";
+import { toUnixMillis, unixSeconds } from "../../primitive/time";
 import { useServiceDetail } from "./service-detail-context";
 import { memberHue, splitMember } from "./model";
 import { useSources } from "../../app/sources-context";
@@ -146,7 +147,7 @@ export function LogsView({ since }: { since?: number }) {
   };
 
   const time = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, fractionalSecondDigits: 3 }), [locale]);
-  const fmt = useCallback((l: LogLine) => time.format(new Date(Math.floor(l.at / 1000))), [time]);
+  const fmt = useCallback((l: LogLine) => time.format(new Date(toUnixMillis(unixSeconds(l.at)))), [time]);
 
   // 当前选中项是否落在“更多范围”下拉里（用于触发器高亮显示当前范围）
   const overflowActiveLabel = !span && String(tail) !== "500"

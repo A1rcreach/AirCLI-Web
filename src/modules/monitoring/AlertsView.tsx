@@ -3,7 +3,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView, type ResourceState } from "../../components/composite/ResourceView";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../routing";
 import { useMetricLabel } from "./labels";
 import { sortAlerts } from "./model";
@@ -44,7 +44,7 @@ function AlertsTable({ rows }: { rows: readonly FiringAlert[] }) {
     { key: "metric", header: t("monitor.col.metric"), cell: (a) => <span className="text-fg-secondary">{metricLabel(a.rule.metric)}</span> },
     { key: "rule", header: t("monitor.col.rule"), cell: (a) => <span className="font-mono text-xs text-fg-secondary">{ruleText(a.rule)}</span> },
     { key: "measure", header: t("monitor.col.measure"), cell: (a) => <span className="font-mono text-xs text-fg">{String(Math.round(a.measure * 1000) / 1000)}</span> },
-    { key: "since", header: t("monitor.col.since"), cell: (a) => <Badge tone="warning" dot live>{t("monitor.alerts.since", { when: format.relative(a.since, now) })}</Badge> },
+    { key: "since", header: t("monitor.col.since"), cell: (a) => <Badge tone="warning" dot live>{t("monitor.alerts.since", { when: format.relative(unixSeconds(a.since), now) })}</Badge> },
   ];
   return <DataTable label={t("monitor.view.alerts")} columns={columns} rows={rows} rowKey={(a) => a.service + ":" + ruleText(a.rule)} empty={t("monitor.alerts.empty")} />;
 }

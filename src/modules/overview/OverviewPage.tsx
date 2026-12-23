@@ -7,7 +7,7 @@ import { useSources } from "../../app/sources-context";
 import { useInbox } from "../notifications/public";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { AppLink, LOCAL_HOST_ID, useNavigation } from "../../routing";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { useFavoriteHosts } from "../../primitive/host-favorites";
 import { BrandLoader, HostGridSkeleton, TableSkeleton } from "../../primitive/loading";
 import { useStaggerEntrance } from "../../motion";
@@ -295,7 +295,7 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
         title: cert.expired
           ? t("overview.attention.certExpired", { name: cert.name })
           : t("overview.attention.certExpiring", { name: cert.name }),
-        detail: format.relative(cert.notAfter, now),
+        detail: format.relative(unixSeconds(cert.notAfter), now),
         to: "/hosts/$hostId/certificates",
         params: { hostId: targetHostId },
         search: { expiring: 30 },

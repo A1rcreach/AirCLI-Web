@@ -6,6 +6,7 @@ import { ABI_BLOCKS_BIND, sandboxAbi } from "./model";
 import { StatusIndicator, type StatusState } from "../../primitive/status";
 import { PhaseBadge } from "./labels";
 import type { GatewayStatus } from "./source";
+import { unixSeconds } from "../../primitive/time";
 
 /** 网关进程状态条：紧凑横向布局，集中展示相位、代次、PID、重启、沙箱与启动时间。 */
 export function GatewayStatusCard({ status, now }: { status: GatewayStatus | null; now: number }) {
@@ -26,7 +27,7 @@ export function GatewayStatusCard({ status, now }: { status: GatewayStatus | nul
           <StatusIndicator state={gatewayPhaseToStatus(status.phase)} size="card" />
           <h2 className="text-sm font-medium text-fg">{label}</h2>
           <PhaseBadge phase={status.phase} />
-          {status.startedAt ? <span className="text-xs text-fg-tertiary">{t("sites.startedAt", { when: format.relative(status.startedAt, now) })}</span> : null}
+          {status.startedAt ? <span className="text-xs text-fg-tertiary">{t("sites.startedAt", { when: format.relative(unixSeconds(status.startedAt), unixSeconds(now)) })}</span> : null}
         </div>
         <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-xs">
           <div className="flex items-baseline gap-1.5">
@@ -50,7 +51,7 @@ export function GatewayStatusCard({ status, now }: { status: GatewayStatus | nul
 
       {backoff ? (
         <p role="status" className="rounded-md bg-state-warning-soft px-3 py-1.5 text-xs text-state-warning">
-          {status.retryAt ? t("sites.backoffAt", { when: format.relative(status.retryAt, now) }) : t("sites.backoff")}
+          {status.retryAt ? t("sites.backoffAt", { when: format.relative(unixSeconds(status.retryAt), unixSeconds(now)) }) : t("sites.backoff")}
         </p>
       ) : null}
 
@@ -80,12 +81,12 @@ export function GatewayStatusCard({ status, now }: { status: GatewayStatus | nul
         ) : null}
         {status.startedAt ? (
           <span className="text-fg-tertiary">
-            {t("sites.startedAtLabel")}: <span className="font-mono text-fg-secondary">{format.dateTime(status.startedAt, { seconds: true })}</span>
+            {t("sites.startedAtLabel")}: <span className="font-mono text-fg-secondary">{format.dateTime(unixSeconds(status.startedAt), { seconds: true })}</span>
           </span>
         ) : null}
         {backoff && status.retryAt ? (
           <span className="text-fg-tertiary">
-            {t("sites.retryAtLabel")}: <span className="font-mono text-fg-secondary">{format.dateTime(status.retryAt, { seconds: true })}</span>
+            {t("sites.retryAtLabel")}: <span className="font-mono text-fg-secondary">{format.dateTime(unixSeconds(status.retryAt), { seconds: true })}</span>
           </span>
         ) : null}
       </div>

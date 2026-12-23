@@ -10,7 +10,7 @@ import { PerfHud, PerfProvider } from "../primitive/perf";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { AppearanceEffects } from "../theme/AppearanceEffects";
 import { I18nProvider } from "../i18n/I18nProvider";
-import { SessionContext } from "../session";
+import { clearSessionScopedState, SessionContext, SessionScopeClearContext } from "../session";
 import { EventStreamContext } from "../events";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
@@ -35,6 +35,7 @@ function TooltipFromSettings({ children }: { children: ReactNode }) {
 export function AppProviders({ children, sources, theme, locale, storage, queryClient: providedQueryClient }: { children: ReactNode; sources: AppSources; theme?: ThemeName; locale?: Locale; storage?: Storage; queryClient?: QueryClient }) {
   const [s] = useState(sources);
   const [queryClient] = useState(() => providedQueryClient ?? createAppQueryClient());
+  const [clearScoped] = useState(() => () => clearSessionScopedState({ nodeScope: s.nodeScope, queryClient, telemetry: s.telemetry, access: s.access }));
   return (
     <ContractGate guard={s.contract} locale={locale} theme={theme}>
       <QueryClientProvider client={queryClient}>
@@ -48,6 +49,7 @@ export function AppProviders({ children, sources, theme, locale, storage, queryC
             <StageEffects />
             <I18nProvider forced={locale}>
               <SessionContext.Provider value={s.session}>
+              <SessionScopeClearContext.Provider value={clearScoped}>
                 <EventStreamContext.Provider value={s.events}>
                   <NodeScopeProvider store={s.nodeScope}>
                     <AppClientProvider client={s.client}>
@@ -61,6 +63,7 @@ export function AppProviders({ children, sources, theme, locale, storage, queryC
                     </AppClientProvider>
                   </NodeScopeProvider>
                 </EventStreamContext.Provider>
+              </SessionScopeClearContext.Provider>
               </SessionContext.Provider>
             </I18nProvider>
             </PerfProvider>

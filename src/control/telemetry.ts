@@ -35,6 +35,8 @@ export interface TelemetryStream {
   subscribeNode(nodeId: string, listener: () => void): () => void;
   subscribeStatus(listener: () => void): () => void;
   status(): EventStreamStatus;
+  /** 清空内存里的最新快照与序列并通知订阅者（登出 / 会话失效时调用，连接与订阅关系不变） */
+  clear(): void;
   close(): void;
 }
 
@@ -313,6 +315,18 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
 
     status() {
       return status;
+    },
+
+    clear() {
+      const nodes = new Set([...latestByNode.keys(), ...seriesByNode.keys()]);
+      latestByNode.clear();
+      seriesByNode.clear();
+      latestSnapshot = [];
+      dirtyWhileHidden = false;
+      dirtyNodesWhileHidden.clear();
+      if (nodes.size === 0) return;
+      nodes.forEach((id) => nodeListeners.get(id)?.forEach((l) => l()));
+      allListeners.forEach((l) => l());
     },
 
     close() {

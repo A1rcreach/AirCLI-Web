@@ -6,7 +6,7 @@ import { EntryLabel } from "../components/composite/EntryLabel";
 import { ResourceView } from "../components/composite/ResourceView";
 import { Time } from "../components/composite/Time";
 import { useDomainQuery, useActionMutation, queryKeys } from "../api";
-import { useNow } from "../primitive/time";
+import { unixSeconds, useNow } from "../primitive/time";
 import { useSession } from "./session-context";
 
 /**
@@ -30,7 +30,7 @@ export function SessionList({ account, label }: { account?: string; label: strin
     invalidate: [sessionKey],
   });
   const sessions = useDomainQuery(sessionKey, (signal) => source.sessions(account, signal));
-  const time = (ts: number) => <Time ts={ts} now={now} className="font-mono" />;
+  const time = (ts: number) => <Time ts={unixSeconds(ts)} now={now} className="font-mono" />;
   const revokeAll =
     account && sessions.data && sessions.data.length > 0 ? (
       <div className="flex justify-end">

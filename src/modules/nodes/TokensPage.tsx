@@ -12,7 +12,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useDomainQuery, queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { NodesScaffold } from "./NodesScaffold";
 import type { CreatedToken, JoinToken } from "./source";
 
@@ -34,7 +34,7 @@ export function TokensPage() {
     { key: "label", header: t("nodes.token.label"), cell: (x) => <span>{x.label || "—"}<span className="ml-2 font-mono text-2xs text-fg-tertiary">{x.id}</span></span> },
     { key: "kind", header: t("nodes.token.kind"), cell: (x) => <Badge tone="info">{x.kind === "reusable" ? t("nodes.token.reusable") : t("nodes.token.once")}</Badge> },
     { key: "uses", header: t("nodes.token.usesLeft"), cell: (x) => String(x.usesLeft) },
-    { key: "exp", header: t("nodes.token.expires"), cell: (x) => (x.expiresAt ? format.dateTime(x.expiresAt) : "—") },
+    { key: "exp", header: t("nodes.token.expires"), cell: (x) => (x.expiresAt ? format.dateTime(unixSeconds(x.expiresAt)) : "—") },
     {
       key: "state",
       header: t("nodes.col.status"),

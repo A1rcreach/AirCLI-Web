@@ -18,7 +18,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import type { BackupSnapshotInfo } from "../../contract/contract";
 import { useServiceDetail } from "./service-detail-context";
 import type { Service } from "./source";
@@ -195,7 +195,7 @@ function SnapshotList({ service: s, snapshots }: { service: Service; snapshots: 
             </div>
             <div className="flex flex-wrap items-center gap-3 font-mono text-2xs tabular-nums text-fg-tertiary">
               <span>{bytes(snap.ciphertext_bytes)}</span>
-              <Time ts={snap.created_at} now={now} />
+              <Time ts={unixSeconds(snap.created_at)} now={now} />
             </div>
           </div>
           <AdminOnly op="service.restore" resource={s.name}>

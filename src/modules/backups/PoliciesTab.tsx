@@ -32,6 +32,7 @@ import {
   type SourceKind,
 } from "./model";
 import { useBackupPolicies, useBackupPolicyMutations, useBackupTargets } from "./query";
+import { unixSeconds, fromUnixMillis } from "../../primitive/time";
 
 interface PolicyFormState {
   name: string;
@@ -540,7 +541,7 @@ export function PoliciesTab() {
                 </div>
                 <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-2xs tabular-nums text-fg-tertiary">
                   {localNextRuns.map((d) => (
-                    <li key={d.toISOString()}>{format.dateTime(Math.floor(d.getTime() / 1000))}</li>
+                    <li key={d.toISOString()}>{format.dateTime(fromUnixMillis(d.getTime()))}</li>
                   ))}
                 </ul>
               </div>
@@ -622,7 +623,7 @@ export function PoliciesTab() {
                 <p className="font-medium text-fg">{t("backups.policies.previewNextTitle")}</p>
                 <ul className="mt-1.5 flex flex-col gap-1 font-mono text-2xs tabular-nums text-fg-secondary">
                   {previewData.result.next_runs.map((ts) => (
-                    <li key={ts}>{format.dateTime(ts)}</li>
+                    <li key={ts}>{format.dateTime(unixSeconds(ts))}</li>
                   ))}
                 </ul>
               </div>

@@ -28,6 +28,7 @@ import {
   useRecoveryKeyStatus,
 } from "./query";
 import { RecoveryKeyDialog } from "./RecoveryKeyDialog";
+import { unixSeconds } from "../../primitive/time";
 
 function verifyBadgeTone(state: VerifyState): BadgeTone {
   switch (state) {
@@ -118,7 +119,7 @@ export function SnapshotsTab() {
       header: t("backups.snapshots.col.created"),
       cell: (row) => (
         <span className="font-mono text-xs tabular-nums text-fg-tertiary">
-          {format.dateTime(row.created_at)}
+          {format.dateTime(unixSeconds(row.created_at))}
         </span>
       ),
     },

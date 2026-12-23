@@ -20,7 +20,7 @@ import { KpiTile, MetricIcon } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { useCurrentHostId, useNavigation } from "../../routing";
 import { FINDING_KINDS, categoryCounts, filterFindings, type DiscoveryView, type MonitorSearch } from "./model";
 import { managedScope, type CheckResult, type Finding, type ObserveResult } from "./source";
@@ -88,7 +88,7 @@ export function MonitoringPage({ search }: { search: MonitorSearch }) {
       meta={
         scanInfo ? (
           <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-2xs text-fg-tertiary">
-            <span>{t("monitor.lastScan", { when: format.relative(scanInfo.finishedAt || scanInfo.startedAt, now), at: format.dateTime(scanInfo.startedAt) })}</span>
+            <span>{t("monitor.lastScan", { when: format.relative(unixSeconds(scanInfo.finishedAt || scanInfo.startedAt), now), at: format.dateTime(unixSeconds(scanInfo.startedAt)) })}</span>
             {!scanInfo.complete ? <Badge tone="warning">{t("monitor.scanIncomplete")}</Badge> : null}
             {scanInfo.error ? <span className="text-state-danger">{scanInfo.error}</span> : null}
           </span>
@@ -262,8 +262,8 @@ function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: numbe
       ),
     },
     { key: "declared", header: t("monitor.col.declared"), cell: (f) => (f.declared ? <Badge tone="neutral">{t("monitor.declared")}</Badge> : null) },
-    { key: "seen", header: t("monitor.col.seen"), cell: (f) => <span className="flex flex-col whitespace-nowrap text-xs"><span className="text-fg-secondary">{format.relative(f.lastSeen, now)}</span><span className="text-fg-tertiary">{t("monitor.firstSeen", { at: format.dateTime(f.firstSeen) })}</span></span> },
-    { key: "state", header: t("identity.col.state"), cell: (f) => (f.resolvedAt ? <Badge tone="success">{t("monitor.resolved", { when: format.relative(f.resolvedAt, now) })}</Badge> : <Badge tone="neutral" dot live>{t("monitor.state.openOne")}</Badge>) },
+    { key: "seen", header: t("monitor.col.seen"), cell: (f) => <span className="flex flex-col whitespace-nowrap text-xs"><span className="text-fg-secondary">{format.relative(unixSeconds(f.lastSeen), now)}</span><span className="text-fg-tertiary">{t("monitor.firstSeen", { at: format.dateTime(unixSeconds(f.firstSeen)) })}</span></span> },
+    { key: "state", header: t("identity.col.state"), cell: (f) => (f.resolvedAt ? <Badge tone="success">{t("monitor.resolved", { when: format.relative(unixSeconds(f.resolvedAt), now) })}</Badge> : <Badge tone="neutral" dot live>{t("monitor.state.openOne")}</Badge>) },
   ];
   return <DataTable label={t("monitor.view.findings")} columns={columns} rows={rows} rowKey={(f) => String(f.id)} rowTone={(f) => (f.resolvedAt ? "muted" : undefined)} empty={total ? t("audit.emptyFiltered") : t("monitor.findings.empty")} />;
 }

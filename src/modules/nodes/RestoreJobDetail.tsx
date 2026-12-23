@@ -12,6 +12,7 @@ import { AppLink, useCurrentHostId } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
 import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
+import { unixSeconds } from "../../primitive/time";
 
 /** /nodes/restore/$id：恢复任务详情；本机即目标（Hub 已启用且 Hub 状态的本机节点编号等于目标节点编号）且目标已暂存时可在本机确认恢复（成功后保持停止）。 */
 export function RestoreJobDetail({ id }: { id: string }) {
@@ -106,8 +107,8 @@ export function RestoreJobDetail({ id }: { id: string }) {
                       [t("nodes.restore.service"), j.serviceName, { mono: true }],
                       [t("nodes.restore.archive"), j.archive, { mono: true }],
                       [t("nodes.restore.sha"), j.contentSha256, { mono: true }],
-                      [t("nodes.job.created"), j.createdAt ? format.dateTime(j.createdAt) + " · " + j.createdBy : "—"],
-                      [t("nodes.job.updated"), j.updatedAt ? format.dateTime(j.updatedAt) : "—"],
+                      [t("nodes.job.created"), j.createdAt ? format.dateTime(unixSeconds(j.createdAt)) + " · " + j.createdBy : "—"],
+                      [t("nodes.job.updated"), j.updatedAt ? format.dateTime(unixSeconds(j.updatedAt)) : "—"],
                       ...(j.error ? [[t("nodes.job.error"), <span key="e" className="text-state-danger">{j.error}</span>] as const] : []),
                     ]}
                   />

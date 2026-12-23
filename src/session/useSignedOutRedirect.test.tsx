@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { act, render, waitFor } from "@testing-library/react";
 import { createAuthRedirectTestRouter } from "../routing/testing";
 import { SessionContext } from "./session-context";
+import { SessionScopeClearContext } from "./session-scope";
 import { createTestSessionSource } from "./testing";
 import { useSignedOutRedirect } from "./useSignedOutRedirect";
 import { parseLoginSearch } from "./redirect";
@@ -18,8 +19,10 @@ async function mountWithRouter(initialEntry: string, keepHookOnLogin = false) {
     initialEntry,
     (outlet) => (
       <SessionContext.Provider value={session}>
+        <SessionScopeClearContext.Provider value={() => undefined}>
         {keepHookOnLogin ? <Guard /> : null}
         {outlet}
+        </SessionScopeClearContext.Provider>
       </SessionContext.Provider>
     ),
     <>

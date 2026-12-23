@@ -11,6 +11,7 @@ import { AppLink, useCurrentHostId } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
 import { jobReallySucceeded } from "./model";
+import { unixSeconds } from "../../primitive/time";
 
 /** /nodes/sync/$id：同步任务详情；成功仅当各目标 applied。 */
 export function SyncJobDetail({ id }: { id: string }) {
@@ -78,8 +79,8 @@ export function SyncJobDetail({ id }: { id: string }) {
                       [t("nodes.sync.objects"), j.objects.map((o) => o.kind + ":" + o.name).join(", "), { mono: true }],
                       [t("nodes.sync.conflict"), j.conflict],
                       [t("nodes.job.payload"), j.payloadSha256 || "—", { mono: true }],
-                      [t("nodes.job.created"), j.createdAt ? format.dateTime(j.createdAt) + " · " + j.createdBy : "—"],
-                      [t("nodes.job.updated"), j.updatedAt ? format.dateTime(j.updatedAt) : "—"],
+                      [t("nodes.job.created"), j.createdAt ? format.dateTime(unixSeconds(j.createdAt)) + " · " + j.createdBy : "—"],
+                      [t("nodes.job.updated"), j.updatedAt ? format.dateTime(unixSeconds(j.updatedAt)) : "—"],
                       ...(j.error ? [[t("nodes.job.error"), <span key="e" className="text-state-danger">{j.error}</span>] as const] : []),
                     ]}
                   />
@@ -98,7 +99,7 @@ export function SyncJobDetail({ id }: { id: string }) {
                           <span className="font-mono text-xs">{tr.nodeId}</span>
                           <TargetPhaseBadge phase={tr.phase} />
                           {tr.error ? <span className="text-xs text-state-danger">{tr.error}</span> : null}
-                          {tr.updatedAt ? <span className="text-2xs text-fg-tertiary">{format.dateTime(tr.updatedAt)}</span> : null}
+                          {tr.updatedAt ? <span className="text-2xs text-fg-tertiary">{format.dateTime(unixSeconds(tr.updatedAt))}</span> : null}
                         </li>
                       ))}
                     </ul>

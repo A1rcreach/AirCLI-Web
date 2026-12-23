@@ -4,13 +4,14 @@ export type { CertSearch, Expiring };
 import { daysUntil } from "../../i18n/format";
 import type { MessageKey } from "../../i18n/locale";
 import type { ChannelCert, SiteCert } from "./source";
+import { unixSeconds } from "../../primitive/time";
 
 /** 到期分档（pages.md：30 / 14 / 7 天三档颜色 + 文字） */
 export type ExpiryTier = "expired" | "d7" | "d14" | "d30" | "ok";
 
 export function expiryTier(notAfter: number, now: number): ExpiryTier {
   if (notAfter <= now) return "expired";
-  const d = daysUntil(notAfter, now);
+  const d = daysUntil(unixSeconds(notAfter), unixSeconds(now));
   if (d <= 7) return "d7";
   if (d <= 14) return "d14";
   if (d <= 30) return "d30";
@@ -31,7 +32,7 @@ export function certKindLabel(kind: string, unknown: string): string {
 export function filterCerts(certs: readonly SiteCert[], s: CertSearch, now: number): SiteCert[] {
   const q = s.q?.toLowerCase();
   return [...certs]
-    .filter((c) => (!s.kind || c.source === s.kind) && (!s.expiring || daysUntil(c.notAfter, now) <= s.expiring) && (!q || [c.name, c.issuer, ...c.domains].some((v) => v.toLowerCase().includes(q))))
+    .filter((c) => (!s.kind || c.source === s.kind) && (!s.expiring || daysUntil(unixSeconds(c.notAfter), unixSeconds(now)) <= s.expiring) && (!q || [c.name, c.issuer, ...c.domains].some((v) => v.toLowerCase().includes(q))))
     .sort((a, b) => a.notAfter - b.notAfter);
 }
 

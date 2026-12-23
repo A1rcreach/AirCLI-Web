@@ -13,7 +13,7 @@ import { HashText } from "../../components/composite/HashText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink } from "../../routing";
 import { currentChannelCert, channelCertState, pemBlocks, pemFingerprint, type ChannelCertState } from "./model";
@@ -67,8 +67,8 @@ function ChannelCertsBody() {
             priority: "secondary",
             cell: (c) => (
               <span className="flex flex-col">
-                <span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span>
-                <span className="text-xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span>
+                <span className="font-mono text-xs text-fg-secondary">{format.dateTime(unixSeconds(c.notAfter))}</span>
+                <span className="text-xs text-fg-tertiary">{format.relative(unixSeconds(c.notAfter), now)}</span>
               </span>
             ),
           },
@@ -84,7 +84,7 @@ function ChannelCertsBody() {
                   <Badge tone={s.tone} dot>
                     {t(s.key)}
                   </Badge>
-                  {c.revokedAt ? <span className="text-xs text-fg-tertiary">{format.dateTime(c.revokedAt)}</span> : null}
+                  {c.revokedAt ? <span className="text-xs text-fg-tertiary">{format.dateTime(unixSeconds(c.revokedAt))}</span> : null}
                 </span>
               );
             },

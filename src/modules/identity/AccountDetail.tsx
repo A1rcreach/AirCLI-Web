@@ -14,7 +14,7 @@ import { Badge } from "../../components/base/Badge";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useAvailability } from "../../access";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useAccessState } from "../../access";
 import { SessionList } from "../../session/SessionList";
@@ -77,8 +77,8 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                     [t("identity.col.host"), a.host ? a.host + (a.hostUid !== null ? " · uid " + a.hostUid : "") : t("identity.hostNone"), { mono: Boolean(a.host) }],
                     [t("identity.password"), a.password ? t("identity.password.set") : t("identity.password.unset")],
                     [t("identity.col.totp"), a.totp ? t("identity.totp.on") : t("identity.totp.off")],
-                    ...(a.lockedUntil > now ? [[t("identity.lockedUntil"), format.dateTime(a.lockedUntil) + " · " + format.relative(a.lockedUntil, now)] as const] : []),
-                    [t("identity.col.created"), format.dateTime(a.createdAt), { mono: true }],
+                    ...(a.lockedUntil > now ? [[t("identity.lockedUntil"), format.dateTime(unixSeconds(a.lockedUntil)) + " · " + format.relative(unixSeconds(a.lockedUntil), now)] as const] : []),
+                    [t("identity.col.created"), format.dateTime(unixSeconds(a.createdAt)), { mono: true }],
                     ...(a.note ? [[t("identity.create.note"), a.note] as const] : []),
                   ]}
                 />

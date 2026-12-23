@@ -9,6 +9,7 @@ import { ResultBadge } from "../../audit/public";
 
 
 import { PanelFrame } from "./panel-frame";
+import { unixSeconds } from "../../../primitive/time";
 
 export function AlertsStreamPanel({
   className,
@@ -95,7 +96,7 @@ export function AlertsStreamPanel({
                     {i18n.text(item.title)}
                   </span>
                   <span className="shrink-0 font-mono text-2xs text-fg-tertiary">
-                    {format.relative(item.lastAt, nowSec)}
+                    {format.relative(unixSeconds(item.lastAt), unixSeconds(nowSec))}
                   </span>
                 </li>
               ))}

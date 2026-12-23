@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
@@ -23,7 +23,7 @@ function jitClient(hasNodes: boolean): AppClient & { calls: Array<{ op: string; 
   ];
   return {
     calls,
-    async call(op: string, params?: unknown) {
+    async call(op: string, params?: unknown): Promise<unknown> {
       calls.push({ op, params });
       if (op === "node.list") {
         return { nodes: hasNodes ? [{ id: "node-1", name: "edge-1", status: "online" }] : [] };
@@ -111,5 +111,36 @@ describe("临时提权（JIT）模块", () => {
     await user.click(revokeBtns[0] as HTMLElement);
     await user.click(await screen.findByRole("button", { name: "确认" }));
     await waitFor(() => expect(client.calls).toContainEqual({ op: "jit.grant.revoke", params: { id: "grant-1" } }));
+  });
+});
+
+describe("JIT 授权时间按 Unix 秒显示与判定", () => {
+  it("授权时间是授权本身的年份；已到期的 active 授权不再算作生效", async () => {
+    const base = jitClient(true);
+    const client = {
+      ...base,
+      async call(op: string, params?: unknown): Promise<unknown> {
+        if (op === "jit.grant.list") {
+          return [
+            { id: "grant-old", node_id: "node-1", host_user: "root", account: "zhu", reason: "", state: "active", ttl_seconds: 600, granted_at: 1_700_000_000, expires_at: 1_700_000_600, revoked_at: 0 },
+          ];
+        }
+        return base.call(op as never, params as never);
+      },
+    } as unknown as AppClient;
+    await renderRoute("/governance/jit", {
+      client,
+      accessSource: createTestFactSource({ ops: { "node.list": verdict(true), "jit.grant.list": verdict(true), "jit.grant.request": verdict(true, "write") } }),
+    });
+    const rows = await waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLElement>("div[data-state]")];
+      expect(found.length).toBe(1);
+      return found;
+    });
+    const row = rows[0];
+    if (!row) throw new Error("没有授权行");
+    expect(within(row).getByText("已过期")).toBeTruthy();
+    expect(within(row).queryByText("生效中")).toBeNull();
+    expect(row.querySelector("time")?.getAttribute("datetime")).toBe("2023-11-14T22:13:20.000Z");
   });
 });

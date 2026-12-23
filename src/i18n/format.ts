@@ -1,4 +1,5 @@
 import type { Locale } from "./locale";
+import { toUnixMillis, type UnixSeconds } from "../primitive/time";
 
 /** 时间显示偏好（配置项 ui.time_zone / ui.time_format / ui.time_relative） */
 export interface TimePrefs {
@@ -14,15 +15,15 @@ export const DEFAULT_TIME_PREFS: TimePrefs = { zone: "local", style: "locale", r
 export interface Formatter {
   prefs: TimePrefs;
   /** Unix 秒 → 日期时间；locale 风格是“年-月-日 时:分[:秒]”，iso 风格是 ISO 8601（带偏移或 Z）。 */
-  dateTime(unixSeconds: number, options?: { seconds?: boolean }): string;
+  dateTime(unixSeconds: UnixSeconds, options?: { seconds?: boolean }): string;
   /** 距离现在多久（“3 天后”“5 分钟前”），取最大的合适单位。 */
-  relative(unixSeconds: number, nowSeconds: number): string;
+  relative(unixSeconds: UnixSeconds, nowSeconds: UnixSeconds): string;
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 
-function iso(unixSeconds: number, zone: TimePrefs["zone"], seconds: boolean): string {
-  const d = new Date(unixSeconds * 1000);
+function iso(unixSeconds: UnixSeconds, zone: TimePrefs["zone"], seconds: boolean): string {
+  const d = new Date(toUnixMillis(unixSeconds));
   const utc = zone === "UTC";
   const get = {
     y: utc ? d.getUTCFullYear() : d.getFullYear(),
@@ -44,7 +45,7 @@ export function createFormatter(locale: Locale, prefs: TimePrefs = DEFAULT_TIME_
     prefs,
     dateTime(unixSeconds, { seconds = false } = {}) {
       if (prefs.style === "iso") return iso(unixSeconds, prefs.zone, seconds);
-      const text = new Date(unixSeconds * 1000).toLocaleString(locale, {
+      const text = new Date(toUnixMillis(unixSeconds)).toLocaleString(locale, {
         year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: seconds ? "2-digit" : undefined, hour12: false,
         timeZone: prefs.zone === "UTC" ? "UTC" : undefined,
       });
@@ -60,7 +61,7 @@ export function createFormatter(locale: Locale, prefs: TimePrefs = DEFAULT_TIME_
 }
 
 /** 剩余天数，不足一天按一天算（“剩 1 天”到当天结束为止）；已过的时刻为 0 或负。证书到期用。 */
-export function daysUntil(unixSeconds: number, nowSeconds: number): number {
+export function daysUntil(unixSeconds: UnixSeconds, nowSeconds: UnixSeconds): number {
   return Math.ceil((unixSeconds - nowSeconds) / 86400);
 }
 

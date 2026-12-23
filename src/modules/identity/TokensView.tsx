@@ -13,7 +13,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { Time } from "../../components/composite/Time";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { IdentityScaffold } from "./IdentityScaffold";
 import type { APITokenCreated, APITokenInfo } from "../../contract/contract";
 
@@ -137,7 +137,7 @@ export function TokensView() {
                         <span className="font-mono text-2xs text-fg-tertiary">{tok.account}</span>
                         {tok.revoked_at ? (
                           <Badge tone="danger">{t("tokens.revokedBadge")}</Badge>
-                        ) : tok.expires_at && tok.expires_at * 1000 < now ? (
+                        ) : tok.expires_at && tok.expires_at < now ? (
                           <Badge tone="warning">{t("tokens.expiredBadge")}</Badge>
                         ) : (
                           <Badge tone="success">{t("tokens.activeBadge")}</Badge>
@@ -152,11 +152,11 @@ export function TokensView() {
                         ) : null}
                       </div>
                       <p className="mt-1 text-2xs text-fg-tertiary">
-                        {t("common.createdAt")} <Time ts={tok.created_at * 1000} now={now} />
+                        {t("common.createdAt")} <Time ts={unixSeconds(tok.created_at)} now={now} />
                         {tok.last_used_at ? (
                           <>
                             {" · "}
-                            {t("tokens.lastUsed")} <Time ts={tok.last_used_at * 1000} now={now} />
+                            {t("tokens.lastUsed")} <Time ts={unixSeconds(tok.last_used_at)} now={now} />
                           </>
                         ) : null}
                       </p>

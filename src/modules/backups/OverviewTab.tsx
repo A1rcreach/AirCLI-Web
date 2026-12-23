@@ -19,6 +19,7 @@ import {
 } from "./query";
 import { RecoveryKeyDialog } from "./RecoveryKeyDialog";
 import type { BackupsTab } from "./search";
+import { unixSeconds } from "../../primitive/time";
 
 export interface OverviewTabProps {
   readonly onSwitchTab: (tab: BackupsTab) => void;
@@ -152,7 +153,7 @@ export function OverviewTab({ onSwitchTab }: OverviewTabProps) {
       header: t("backups.runs.col.time"),
       cell: (row) => (
         <span className="font-mono text-xs tabular-nums text-fg-tertiary">
-          {format.dateTime(row.started_at ?? row.created_at)}
+          {format.dateTime(unixSeconds(row.started_at ?? row.created_at))}
         </span>
       ),
     },
@@ -381,7 +382,7 @@ export function OverviewTab({ onSwitchTab }: OverviewTabProps) {
                 <HashText value={activeRk.fingerprint} size={16} />
               </div>
               <span className="font-mono text-2xs text-fg-tertiary">
-                {format.dateTime(activeRk.created_at)}
+                {format.dateTime(unixSeconds(activeRk.created_at))}
               </span>
             </div>
           ) : (

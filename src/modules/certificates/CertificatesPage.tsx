@@ -14,7 +14,7 @@ import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { daysUntil } from "../../i18n/format";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { HairlineMeter, KpiTile, type HairlineMeterTone } from "../../components/visual";
@@ -65,7 +65,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
       className: "whitespace-nowrap",
       cell: (c) => {
         const tier = expiryTier(c.notAfter, now);
-        const days = daysUntil(c.notAfter, now);
+        const days = daysUntil(unixSeconds(c.notAfter), now);
         const pct = Math.max(0, Math.min(100, (days / 90) * 100));
         const meterTone: HairlineMeterTone =
           tier === "expired" || tier === "d7" ? "danger" : tier === "d14" || tier === "d30" ? "warning" : "success";
@@ -73,8 +73,8 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
           <div className="flex min-w-36 flex-col gap-1">
             <span className="flex items-center justify-between gap-2">
               <span className="hidden flex-col narrow:flex">
-                <span className="font-mono text-xs text-fg-secondary">{format.dateTime(c.notAfter)}</span>
-                <span className="text-2xs text-fg-tertiary">{format.relative(c.notAfter, now)}</span>
+                <span className="font-mono text-xs text-fg-secondary">{format.dateTime(unixSeconds(c.notAfter))}</span>
+                <span className="text-2xs text-fg-tertiary">{format.relative(unixSeconds(c.notAfter), now)}</span>
               </span>
               <ExpiryBadge notAfter={c.notAfter} now={now} />
             </span>

@@ -12,7 +12,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { HairlineMeter, KpiTile, MetricIcon } from "../../components/visual";
@@ -67,7 +67,7 @@ export function SyncJobsPage() {
     { key: "src", header: t("nodes.sync.source"), cell: (j) => <span className="font-mono text-xs">{j.sourceNodeId}</span> },
     { key: "tg", header: t("nodes.sync.targets"), cell: (j) => <span className="font-mono text-2xs text-fg-secondary">{j.targets.join(", ") || "—"}</span> },
     { key: "obj", header: t("nodes.sync.objects"), cell: (j) => <span className="font-mono text-2xs text-fg-secondary">{j.objects.map((o) => o.kind + ":" + o.name).join(", ") || "—"}</span> },
-    { key: "upd", header: t("nodes.job.updated"), cell: (j) => (j.updatedAt ? (format.prefs.relative ? format.relative(j.updatedAt, now) : format.dateTime(j.updatedAt)) : "—") },
+    { key: "upd", header: t("nodes.job.updated"), cell: (j) => (j.updatedAt ? (format.prefs.relative ? format.relative(unixSeconds(j.updatedAt), now) : format.dateTime(unixSeconds(j.updatedAt))) : "—") },
   ];
 
   const create = async () => {

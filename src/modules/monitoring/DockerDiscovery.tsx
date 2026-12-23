@@ -10,7 +10,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { describeCause, useAvailability } from "../../access";
 import { useHostQuery, queryKeys, queryMatchers, matchHostDomain, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useNow } from "../../primitive/time";
+import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../routing";
 import { useResolvedSetting, useSetSetting } from "../../settings";
 import { adoptRefOf, sortPending } from "./model";
@@ -107,7 +107,7 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
       </div>
       <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
         {ready === null ? null : ready ? <Badge tone="success" dot>{t("monitor.docker.ready")}</Badge> : <Badge tone="warning" dot>{t("monitor.docker.notReady")}</Badge>}
-        <span>{lastRun ? t("monitor.docker.lastRun", { when: format.relative(lastRun, now) }) : t("monitor.docker.neverRun")}</span>
+        <span>{lastRun ? t("monitor.docker.lastRun", { when: format.relative(unixSeconds(lastRun), now) }) : t("monitor.docker.neverRun")}</span>
         {last ? (
           <span className="font-mono">
             {t("monitor.docker.runSummary", { registered: last.registered.length, refreshed: last.refreshed.length, removed: last.removed.length, pending: last.pending, skipped: last.skipped })}
@@ -198,8 +198,8 @@ function PendingTable({ rows }: { rows: readonly PendingObject[] }) {
       cell: (o) => (
         <span className="flex flex-col gap-0.5 text-xs">
           {o.reason ? <span className="text-fg-secondary">{o.reason}</span> : null}
-          {o.missingSince ? <span className="text-state-danger">{t("monitor.docker.missingSince", { when: format.relative(o.missingSince, now) })}</span> : null}
-          {o.outcome === "pending" && o.stableAt > now ? <span className="text-fg-tertiary">{t("monitor.docker.stableAt", { when: format.relative(o.stableAt, now) })}</span> : null}
+          {o.missingSince ? <span className="text-state-danger">{t("monitor.docker.missingSince", { when: format.relative(unixSeconds(o.missingSince), now) })}</span> : null}
+          {o.outcome === "pending" && o.stableAt > now ? <span className="text-fg-tertiary">{t("monitor.docker.stableAt", { when: format.relative(unixSeconds(o.stableAt), now) })}</span> : null}
           {!o.reason && !o.missingSince && !(o.outcome === "pending" && o.stableAt > now) ? <span className="text-fg-tertiary">—</span> : null}
         </span>
       ),
