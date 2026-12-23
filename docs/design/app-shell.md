@@ -18,7 +18,7 @@
 2. **看板**（`/dashboard`）
 3. **平台治理**（`/governance/enroll`）
 
-通知铃在顶栏。`/notifications` 是全局收件箱；治理侧栏另有 `/governance/notifications`。
+通知铃在顶栏，统一进入全局唯一收件箱 `/notifications`。
 
 ## 2. 单机工作区
 
@@ -28,7 +28,8 @@
 2. **服务**：服务清单、主机发现、服务告警（`/hosts/$hostId/services`、`/hosts/$hostId/discovery`、`/hosts/$hostId/alerts`）
 3. **边缘网关**：站点与路由、证书（`/hosts/$hostId/sites`、`/hosts/$hostId/certificates`）
 4. **运行时**：systemd、Docker（`/hosts/$hostId/runtimes/systemd`、`/hosts/$hostId/runtimes/docker`）
-5. **系统**：系统信息、配置同步、异地恢复（`/hosts/$hostId/system`、`/hosts/$hostId/sync`、`/hosts/$hostId/restore`）
+5. **账号**：主机用户、主机用户组（`/hosts/$hostId/users`、`/hosts/$hostId/groups`；单用户 SSH 密钥位于 `/hosts/$hostId/users/$name`）
+6. **系统**：系统信息、配置同步、异地恢复（`/hosts/$hostId/system`、`/hosts/$hostId/sync`、`/hosts/$hostId/restore`）
 
 `HostSwitcher` 切换目标主机时保留同级功能页（例如 `/hosts/a/services/nginx/logs` 切到 `/hosts/b/services`）。
 
@@ -39,7 +40,7 @@
 1. **主机接入**（`/governance/enroll`）
 2. **身份**：账号、API 令牌、凭据（`/governance/identity/accounts`、`/governance/identity/tokens`、`/governance/identity/credentials`）
 3. **单点登录**：用户、OIDC、票据（`/governance/sso/users`、`/governance/sso/oidc`、`/governance/sso/tickets`）
-4. **平台**：临时提权、审计、通知、设置（`/governance/jit`、`/governance/audit`、`/governance/notifications`、`/governance/settings`）
+4. **平台**：临时提权、审计、设置（`/governance/jit`、`/governance/audit`、`/governance/settings`）
 
 角色页在身份区内：`/governance/identity/roles`。设置含 `/governance/settings/sessions` 与 `/governance/settings/performance`。
 

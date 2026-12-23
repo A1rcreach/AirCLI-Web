@@ -38,7 +38,7 @@
 - **单一 Schema 源**：配置项定义、作用范围（`account` / `system`）、类型约束、默认值与中英文案均由控制服务 `setting.catalog` 下发。
 - **前端生效键清单**：`src/settings/catalog.ts` 当前注册 **46 个前端生效配置项**（`account` 级 27 项、`system` 级 19 项）；各模块仅在 `settings.ts` 登记纯数据形式（无文案、无组件）的 `SettingHint { key, control?, format? }`。
 - **目录与展现差异说明**：后端目录中包含的 3 项预设键（`notify.toast_min_severity`、`notify.desktop`、`service.columns`）与 2 项界面相关预留插件显示键（对应独立插件视图尚未启用前仅作目录配置保留）遵循既有契约规则；前端未启用的键不纳入 `SETTING_KEYS`，避免展示无效控件。
-- **缓存与乐观同步**：`localStorage["aircreach.settings"]` 仅用于消除首屏主题、语言、字号（`ui.font_scale`）与表格密度（`data-density="compact"`）闪烁及支持离线只读回显；启动后并行拉取 `setting.catalog` 与 `setting.show` 并以服务端为最终权威。修改 `account` 项走 `self_service` 效果立即保存并在失败时自动回滚；修改 `system` 项或策略锁定/下限则走管理员 `critical` 确认流程。
+- **缓存与乐观同步**：`localStorage["aircli.settings.cache"]` 仅用于消除首屏主题、语言、字号（`ui.font_scale`）与表格密度（`data-density="compact"`）闪烁及支持离线只读回显；启动后并行拉取 `setting.catalog` 与 `setting.show` 并以服务端为最终权威。修改 `account` 项走 `self_service` 效果立即保存并在失败时自动回滚；修改 `system` 项或策略锁定/下限则走管理员 `critical` 确认流程。
 
 ## 5. 构建输出与分发校验
 
