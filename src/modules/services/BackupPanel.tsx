@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, HardDriveDownload, Info, RefreshCw } from "lucide-react";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { AdminOnly } from "../../access/ui";
 import { describeCause, useAvailability } from "../../access";
@@ -10,35 +9,35 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Checkbox } from "../../components/base/Checkbox";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
+import { Select } from "../../components/base/Select";
 import { Skeleton } from "../../primitive/loading";
 import { ActionButton } from "../../components/composite/ActionButton";
+import { HashText } from "../../components/composite/HashText";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
-import type { BackupArchive } from "../../contract/contract";
+import type { BackupSnapshotInfo } from "../../contract/contract";
 import { useServiceDetail } from "./service-detail-context";
 import type { Service } from "./source";
 import { useBytes } from "./use-labels";
 
 /**
- * 容器服务的“备份”页签：归档列表（backup.list，新到旧）、“立即备份”（service.backup，选挂载点，缺省全部）、
- * 每个归档的“恢复”（service.restore，管理员、按住确认）。恢复是合并：归档里的文件回到旧内容，归档外新增的文件保留；
- * 容器在跑会被短暂停止再按原状态启动；归档的镜像必须是容器现在的镜像。登记的容器能备份、不能恢复。
- * 备份与恢复不在能力描述符里（计划步骤），按钮看这两个操作的权限与容器状态。
+ * 容器服务的“备份”页签（ACBK v1）：快照列表（backup.snapshot.list）、“立即备份”（service.backup，绑定 policy_id 与挂载点）、
+ * 每份快照的“恢复”（service.restore，管理员、critical 确认）。恢复是合并：快照里的文件回到备份内容，新增文件保留。
+ * 容器在跑会被短暂停止再按原状态启动；登记的容器能备份、不能恢复。
  */
 export function BackupPanel() {
   const i18n = useI18n();
-  const { t, text } = i18n;
+  const { t } = i18n;
   const { detail } = useServiceDetail();
   const s = detail.info;
   const { services: source } = useSources();
-  const list = s.capabilities?.ext["backup.list"] ?? { ok: false, reason: { key: "" } };
-  const read = useAvailability("service.ext.docker.backup.list", s.name);
-  const archives = useHostQuery((n) => queryKeys.host.services.backups(n, s.name), (signal) => source.backups(s.name, signal), {
-    enabled: list.ok && read.state === "available",
+  const read = useAvailability("backup.snapshot.list");
+  const snapshots = useHostQuery((n) => queryKeys.host.services.backups(n, s.name), (signal) => source.backups(s.name, signal), {
+    enabled: read.state === "available",
   });
   return (
     <ScrollRegion label={t("services.tab.docker.backup")} restorationId="services.tab">
@@ -52,19 +51,17 @@ export function BackupPanel() {
             <p className="mt-1 text-sm text-fg-secondary">{t("services.backup.desc")}</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={archives.reload}>
+            <Button variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={snapshots.reload}>
               {t("common.refresh")}
             </Button>
             <BackupNow service={s} />
           </div>
         </header>
-        {!list.ok ? (
-          <p className="text-sm text-fg-tertiary">{showBackendText(list.reason, text, t("services.noCaps"))}</p>
-        ) : read.state === "unavailable" ? (
+        {read.state === "unavailable" ? (
           <p className="text-sm text-fg-tertiary">{describeCause(read.cause, i18n)}</p>
         ) : (
-          <ResourceView resource={archives} skeleton={<Skeleton className="h-48 w-full" />}>
-            {(rows) => (rows && rows.length ? <ArchiveList service={s} archives={rows} /> : <EmptyState size="sm" icon={<Archive className="size-5" />} title={t("services.backup.empty")} />)}
+          <ResourceView resource={snapshots} skeleton={<Skeleton className="h-48 w-full" />}>
+            {(rows) => (rows && rows.length ? <SnapshotList service={s} snapshots={rows} /> : <EmptyState size="sm" icon={<Archive className="size-5" />} title={t("services.backup.empty")} />)}
           </ResourceView>
         )}
       </div>
@@ -82,12 +79,20 @@ function BackupNow({ service: s }: { service: Service }) {
   const a = useAvailability("service.backup", s.name);
   const mounts = mountPoints(s);
   const [open, setOpen] = useState(false);
+  const [policyId, setPolicyId] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<unknown>(null);
+  const policiesQ = useHostQuery(
+    (n) => [...queryKeys.host.services.backups(n, s.name), "policies"] as const,
+    (signal) => source.backupPolicies(s.name, signal),
+    { enabled: open },
+  );
+  const policies = policiesQ.data ?? [];
+  const effectivePolicyId = policyId || policies[0]?.id || "";
   const all = picked.size === mounts.length;
   const backup = useActionMutation({
-    mutationFn: () => source.backup(s.name, all ? [] : [...picked]),
-    success: (archive) => ({ title: t("services.backup.done", { name: s.name }), description: archive || undefined }),
+    mutationFn: () => source.backup(s.name, effectivePolicyId, all ? [] : [...picked]),
+    success: (snapId) => ({ title: t("services.backup.done", { name: s.name }), description: snapId || undefined }),
     errorToast: false,
     invalidate: [queryMatchers.hostServiceDetail(s.name)],
     onSuccess: () => setOpen(false),
@@ -98,9 +103,15 @@ function BackupNow({ service: s }: { service: Service }) {
     await backup.run();
   };
   const reason = a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : !s.docker ? t("services.noCaps") : undefined;
+  const blocked = !effectivePolicyId
+    ? t("services.backup.pickPolicy")
+    : mounts.length && picked.size === 0
+      ? t("services.backup.pickMount")
+      : undefined;
+
   return (
     <>
-      <Button variant="primary" icon={<HardDriveDownload aria-hidden className="size-3.5" />} unavailableReason={reason} onClick={() => (setPicked(new Set(mounts.map((m) => m.destination))), setError(null), setOpen(true))}>
+      <Button variant="primary" icon={<HardDriveDownload aria-hidden className="size-3.5" />} unavailableReason={reason} onClick={() => (setPicked(new Set(mounts.map((m) => m.destination))), setPolicyId(""), setError(null), setOpen(true))}>
         {t("services.backup.now")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -110,13 +121,23 @@ function BackupNow({ service: s }: { service: Service }) {
           footer={
             <>
               <Button onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
-              <ActionButton op="service.backup" resource={s.name} variant="primary" blocked={mounts.length && picked.size === 0 ? t("services.backup.pickMount") : undefined} question={t("services.backup.question", { name: s.name })} onRun={() => void run()}>
+              <ActionButton op="service.backup" resource={s.name} variant="primary" blocked={blocked} question={t("services.backup.question", { name: s.name })} onRun={() => void run()}>
                 {t("services.backup.start")}
               </ActionButton>
             </>
           }
         >
           <div className="flex flex-col gap-3">
+            {policies.length > 0 ? (
+              <Select
+                label={t("services.backup.policy")}
+                value={effectivePolicyId}
+                options={policies.map((p) => ({ value: p.id, label: p.name }))}
+                onValueChange={setPolicyId}
+              />
+            ) : (
+              <p className="text-sm text-fg-tertiary">{t("services.backup.noPolicy")}</p>
+            )}
             {mounts.length ? (
               <fieldset className="flex flex-col gap-0.5">
                 <legend className="type-label mb-1 text-fg-secondary">{t("services.backup.mounts")}</legend>
@@ -146,38 +167,29 @@ function BackupNow({ service: s }: { service: Service }) {
   );
 }
 
-function ArchiveList({ service: s, archives }: { service: Service; archives: readonly BackupArchive[] }) {
+function SnapshotList({ service: s, snapshots }: { service: Service; snapshots: readonly BackupSnapshotInfo[] }) {
   const { t } = useI18n();
-  const now = useNow();
   const bytes = useBytes();
+  const now = useNow(60_000);
   return (
     <ol aria-label={t("services.backup.list")} className="flex flex-col gap-2">
-      {archives.map((a, i) => (
-        <li key={a.archive} className="material-glass flex flex-wrap items-center gap-4 rounded-lg px-4 py-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-soft text-accent-fg">
-            <Archive aria-hidden className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-2">
-              <span className="truncate font-mono text-sm text-fg">{a.archive}</span>
-              {i === 0 ? <Badge tone="success">{t("services.backup.newest")}</Badge> : null}
-              {s.docker && a.image !== s.docker.image ? <Badge tone="warning">{t("services.backup.otherImage")}</Badge> : null}
-            </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-tertiary">
-              <Time ts={a.created_at} now={now} />
-              <span>{bytes(a.size)}</span>
-              <span className="font-mono">{a.image}</span>
-            </p>
-            <p className="mt-1.5 flex flex-wrap gap-1">
-              {a.mounts.map((m) => (
-                <span key={m} className="rounded-xs border border-line-subtle bg-inset px-1.5 py-0.5 font-mono text-2xs text-fg-secondary">
-                  {m}
-                </span>
-              ))}
-            </p>
+      {snapshots.map((snap, idx) => (
+        <li key={snap.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-raised/60 px-4 py-3">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <HashText value={snap.id} size={14} />
+              {idx === 0 ? <Badge tone="neutral">{t("services.backup.newest")}</Badge> : null}
+              <Badge tone={snap.verify_state === "verify_failed" ? "danger" : "neutral"} dot={snap.verify_state === "verify_failed"}>
+                {snap.verify_state}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 font-mono text-2xs tabular-nums text-fg-tertiary">
+              <span>{bytes(snap.ciphertext_bytes)}</span>
+              <Time ts={snap.created_at} now={now} />
+            </div>
           </div>
           <AdminOnly op="service.restore" resource={s.name}>
-            <Restore service={s} archive={a} />
+            <RestoreButton service={s} snapshot={snap} />
           </AdminOnly>
         </li>
       ))}
@@ -185,19 +197,20 @@ function ArchiveList({ service: s, archives }: { service: Service; archives: rea
   );
 }
 
-/** 恢复一个归档：选挂载点（缺省归档里的全部），写明合并语义与停机；镜像不同、登记的容器不能恢复 */
-function Restore({ service: s, archive: a }: { service: Service; archive: BackupArchive }) {
-  const { t } = useI18n();
+function RestoreButton({ service: s, snapshot }: { service: Service; snapshot: BackupSnapshotInfo }) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const { services: source } = useSources();
+  const mounts = mountPoints(s);
   const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(a.mounts));
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<unknown>(null);
-  const running = s.docker?.status === "running";
-  const blocked = s.origin === "registered" ? t("services.backup.registered") : s.docker && a.image !== s.docker.image ? t("services.backup.imageDiffers", { image: a.image }) : undefined;
-  const all = picked.size === a.mounts.length;
+  const registered = s.origin === "registered";
+  const blocked = registered ? t("services.backup.registered") : undefined;
+  const running = s.phase === "running";
   const restore = useActionMutation({
-    mutationFn: () => source.restore(s.name, a.archive, all ? [] : [...picked]),
-    success: () => t("services.backup.restored", { name: s.name, archive: a.archive }),
+    mutationFn: () => source.restore(s.name, snapshot.id, picked.size === mounts.length ? [] : [...picked], []),
+    success: () => ({ title: t("services.backup.restored", { archive: snapshot.id, name: s.name }) }),
     errorToast: false,
     invalidate: [queryMatchers.hostServiceDetail(s.name)],
     onSuccess: () => setOpen(false),
@@ -209,17 +222,23 @@ function Restore({ service: s, archive: a }: { service: Service; archive: Backup
   };
   return (
     <>
-      <Button icon={<ArchiveRestore aria-hidden className="size-3.5" />} unavailableReason={blocked} onClick={() => (setPicked(new Set(a.mounts)), setError(null), setOpen(true))}>
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={<ArchiveRestore aria-hidden className="size-3.5" />}
+        unavailableReason={blocked}
+        onClick={() => (setPicked(new Set(mounts.map((m) => m.destination))), setError(null), setOpen(true))}
+      >
         {t("services.backup.restore")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           title={t("services.backup.restoreTitle", { name: s.name })}
-          description={a.archive}
+          description={snapshot.id}
           footer={
             <>
               <Button onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
-              <ActionButton op="service.restore" resource={s.name} variant="danger" blocked={blocked ?? (picked.size === 0 ? t("services.backup.pickMount") : undefined)} onRun={() => void run()}>
+              <ActionButton op="service.restore" resource={s.name} variant="danger" blocked={blocked ?? (mounts.length && picked.size === 0 ? t("services.backup.pickMount") : undefined)} onRun={() => void run()}>
                 {t("services.backup.restoreConfirm")}
               </ActionButton>
             </>
@@ -234,22 +253,24 @@ function Restore({ service: s, archive: a }: { service: Service; archive: Backup
               <p>{t("services.backup.mergeDesc")}</p>
               <p>{running ? t("services.backup.stops") : t("services.backup.stopped")}</p>
             </div>
-            <fieldset className="flex flex-col gap-0.5">
-              <legend className="type-label mb-1 text-fg-secondary">{t("services.backup.restoreMounts")}</legend>
-              {a.mounts.map((m) => (
-                <Checkbox
-                  key={m}
-                  label={<span className="font-mono">{m}</span>}
-                  checked={picked.has(m)}
-                  onCheckedChange={(on) => {
-                    const next = new Set(picked);
-                    if (on) next.add(m);
-                    else next.delete(m);
-                    setPicked(next);
-                  }}
-                />
-              ))}
-            </fieldset>
+            {mounts.length > 0 ? (
+              <fieldset className="flex flex-col gap-0.5">
+                <legend className="type-label mb-1 text-fg-secondary">{t("services.backup.restoreMounts")}</legend>
+                {mounts.map((m) => (
+                  <Checkbox
+                    key={m.destination}
+                    label={<span className="font-mono">{m.destination}</span>}
+                    checked={picked.has(m.destination)}
+                    onCheckedChange={(on) => {
+                      const next = new Set(picked);
+                      if (on) next.add(m.destination);
+                      else next.delete(m.destination);
+                      setPicked(next);
+                    }}
+                  />
+                ))}
+              </fieldset>
+            ) : null}
             {error ? <InlineError error={error} /> : null}
           </div>
         </DialogContent>

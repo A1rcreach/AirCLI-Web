@@ -37,6 +37,7 @@ export const nav: Record<keyof typeof navZh, string> = {
   "nav.gov.jit": "JIT Access",
   "nav.gov.audit": "Audit",
   "nav.gov.alertDelivery": "Alert Delivery",
+  "nav.gov.backups": "Backups",
   "nav.gov.settings": "Settings",
   "nav.jit": "JIT Grants",
   "nav.sso": "Business SSO"

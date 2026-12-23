@@ -178,9 +178,9 @@ describe("服务的控制服务实现", () => {
     await source.start("docker");
     expect(calls[1]).toMatchObject({ op: "runtime.start", body: { runtime: "docker" }, confirm: "standard:runtime.start" });
   });
-  it("compose 文件、备份恢复、镜像检查、模板：op 与请求体照契约，写带确认头（全部挂载点时不带 mounts）", async () => {
+  it("compose 文件、ACBK 备份恢复、镜像检查、模板：op 与请求体照契约，写带确认头", async () => {
     const { transport, calls } = transportWith(
-      (op) => ({ result: op === "service.backup" ? { op_id: "o", text: { key: "result.service.archive", args: { path: "/aircreach/.airctl/backups/services/g/g-1.tar.gz" } }, detail: { path: "/aircreach/.airctl/backups/services/g/g-1.tar.gz", archive: "g-1.tar.gz" } } : op === "service.template.list" ? { templates: [{ id: "redis", description: "d", spec: { name: "" } }] } : op === "service.compose.history" ? { versions: [] } : op === "service.ext.docker.backup.list" ? { archives: [] } : op === "service.ext.docker.image.check" ? { image: "redis:7", local: ["redis@sha256:1"], remote: "sha256:2", update: true } : {} }),
+      (op) => ({ result: op === "service.backup" ? { op_id: "o", detail: { snapshot_id: "snap-1" } } : op === "service.template.list" ? { templates: [{ id: "redis", description: "d", spec: { name: "" } }] } : op === "service.compose.history" ? { versions: [] } : op === "backup.policy.list" ? { policies: [] } : op === "backup.snapshot.list" ? { snapshots: [] } : op === "service.ext.docker.image.check" ? { image: "redis:7", local: ["redis@sha256:1"], remote: "sha256:2", update: true } : {} }),
       { "service.compose.set": "critical", "service.compose.import": "standard", "service.backup": "standard", "service.restore": "critical" },
     );
     const source = createControlServicesSource(transport, NO_CHANNEL);
@@ -191,8 +191,8 @@ describe("服务的控制服务实现", () => {
     await source.composeImport("shop", "");
     await source.composeSet({ name: "shop", path: "/srv/shop/compose.yaml", text: "services: {}\n", expect_version: 2 });
     await source.backups("g");
-    expect(await source.backup("g", [])).toBe("g-1.tar.gz");
-    await source.restore("g", "g-1.tar.gz", ["/data"]);
+    expect(await source.backup("g", "pol-1", [])).toBe("snap-1");
+    await source.restore("g", "snap-1", ["/data"]);
     expect(await source.imageCheck("g")).toMatchObject({ update: true, remote: "sha256:2" });
     expect(calls.map((c) => [c.op, c.body, c.confirm ?? ""])).toEqual([
       ["service.template.list", {}, ""],
@@ -201,9 +201,10 @@ describe("服务的控制服务实现", () => {
       ["service.ext.docker.compose.files", { name: "shop" }, ""],
       ["service.compose.import", { name: "shop" }, "standard:service.compose.import"],
       ["service.compose.set", { name: "shop", path: "/srv/shop/compose.yaml", text: "services: {}\n", expect_version: 2 }, "critical:service.compose.set"],
-      ["service.ext.docker.backup.list", { name: "g" }, ""],
-      ["service.backup", { name: "g" }, "standard:service.backup"],
-      ["service.restore", { name: "g", archive: "g-1.tar.gz", mounts: ["/data"] }, "critical:service.restore"],
+      ["backup.policy.list", {}, ""],
+      ["backup.snapshot.list", {}, ""],
+      ["service.backup", { name: "g", policy_id: "pol-1", mounts: [] }, "standard:service.backup"],
+      ["service.restore", { name: "g", snapshot_id: "snap-1", mounts: ["/data"], remaps: [] }, "critical:service.restore"],
       ["service.ext.docker.image.check", { name: "g" }, ""],
     ]);
   });

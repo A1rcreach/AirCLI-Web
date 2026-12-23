@@ -35,4 +35,6 @@ export const module: Record<keyof typeof moduleZh, string> = {
   "module.dashboard.desc": "High-density real-time monitoring canvas: cluster telemetry series, host load matrix, service distribution, certificate expiry timeline, and alert stream.",
   "module.alertDelivery": "Alert Delivery",
   "module.alertDelivery.desc": "Outbound channels, explicit routing & escalation policies, silences/inhibits, and DLQ delivery log.",
+  "module.backups": "Backups",
+  "module.backups.desc": "Declarative backup policies, encrypted storage targets, ACBK snapshot verification, and offline recovery key ceremony.",
 };

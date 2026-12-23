@@ -1,6 +1,6 @@
 import type { ControlTransport, OpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
-import type { BackupArchive, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtBackupsResult, ExtComposeFilesResult, ExtImageCheckResult, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, MonitorAlertRule, Text } from "../../contract/contract";
+import type { BackupPolicyInfo, BackupPolicyListResult, BackupSnapshotInfo, BackupSnapshotListResult, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtComposeFilesResult, ExtImageCheckResult, NodeRestoreRemap, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, MonitorAlertRule, Text } from "../../contract/contract";
 import { panelOf, pickOptions, type ExtArgs, type ParamFrom } from "./ext";
 import { PANEL_READERS, type PanelData } from "./panels";
 import { toRule, wireRule, type AlertRule, type CollectConfig } from "../monitoring/public";
@@ -358,12 +358,14 @@ export interface ServicesSource {
   composeImport(name: string, note: string): Promise<ComposeImportResult>;
   /** 改写一个 compose 文件（service.compose.set，管理员、critical；expect_version 是改的那个文件现在的最新版本，0 = 尚无） */
   composeSet(params: ComposeSetParams): Promise<void>;
-  /** 容器服务的备份归档（service.ext.docker.backup.list，新到旧） */
-  backups(name: string, signal?: AbortSignal): Promise<readonly BackupArchive[]>;
-  /** 立即备份（service.backup）：mounts 是挂载点路径，空表 = 全部 bind / volume 挂载；返回归档名 */
-  backup(name: string, mounts: readonly string[]): Promise<string>;
-  /** 从归档恢复（service.restore，管理员、critical）：合并恢复，容器在跑会被短暂停止 */
-  restore(name: string, archive: string, mounts: readonly string[]): Promise<void>;
+  /** 绑定该容器服务的 ACBK 备份策略（backup.policy.list） */
+  backupPolicies(name: string, signal?: AbortSignal): Promise<readonly BackupPolicyInfo[]>;
+  /** 容器服务的 ACBK 加密快照（backup.snapshot.list，新到旧） */
+  backups(name: string, signal?: AbortSignal): Promise<readonly BackupSnapshotInfo[]>;
+  /** 立即备份（service.backup）：经指定 policy_id 生成 ACBK 加密快照；mounts 空表 = 全部 bind / volume 挂载 */
+  backup(name: string, policyId: string, mounts: readonly string[]): Promise<string>;
+  /** 从 ACBK 快照恢复（service.restore，管理员、critical）：合并恢复，容器在跑会被短暂停止 */
+  restore(name: string, snapshotId: string, mounts: readonly string[], remaps?: readonly NodeRestoreRemap[]): Promise<void>;
   /** 镜像有没有新版本（service.ext.docker.image.check：本机摘要与仓库摘要比较） */
   imageCheck(name: string, signal?: AbortSignal): Promise<ExtImageCheckResult>;
   /** 容器终端（service.ext.docker.exec，经会话通道；管理员、critical，确认令牌在会话请求里） */
@@ -529,13 +531,33 @@ export function createControlServicesSource(transport: ControlTransport, channel
       return { recorded: r.recorded ?? [], unchanged: r.unchanged ?? [], missing: r.missing ?? [] };
     },
     composeSet: async (params) => void (await transport.call("service.compose.set", params)),
-    backups: async (name, signal) => (await read<ExtBackupsResult>("service.ext.docker.backup.list", { name }, signal)).archives ?? [],
-    async backup(name, mounts) {
-      const r = (await transport.call<OpResult>("service.backup", mounts.length ? { name, mounts } : { name })).result;
-      const detail = r.detail as { archive?: string } | undefined;
-      return detail?.archive ?? "";
+    async backupPolicies(name, signal) {
+      const list = (await read<BackupPolicyListResult>("backup.policy.list", {}, signal)).policies ?? [];
+      return list.filter((p) => {
+        if (p.source_kind !== "service_docker") return false;
+        const spec = p.source_spec as { service_name?: string } | null | undefined;
+        return !spec?.service_name || spec.service_name === name;
+      });
     },
-    restore: async (name, archive, mounts) => void (await transport.call("service.restore", mounts.length ? { name, archive, mounts } : { name, archive })),
+    async backups(name, signal) {
+      const [polRes, snapRes] = await Promise.all([
+        read<BackupPolicyListResult>("backup.policy.list", {}, signal),
+        read<BackupSnapshotListResult>("backup.snapshot.list", {}, signal),
+      ]);
+      const policyIds = new Set(
+        (polRes.policies ?? [])
+          .filter((p) => p.source_kind === "service_docker" && (p.source_spec as { service_name?: string } | null)?.service_name === name)
+          .map((p) => p.id),
+      );
+      return (snapRes.snapshots ?? []).filter((s) => !s.deleted_at && (policyIds.size === 0 || policyIds.has(s.policy_id)));
+    },
+    async backup(name, policyId, mounts) {
+      const r = (await transport.call<OpResult>("service.backup", { name, policy_id: policyId, mounts: [...mounts] })).result;
+      const detail = r.detail as { snapshot_id?: string; run_id?: string } | undefined;
+      return detail?.snapshot_id ?? detail?.run_id ?? "";
+    },
+    restore: async (name, snapshotId, mounts, remaps = []) =>
+      void (await transport.call("service.restore", { name, snapshot_id: snapshotId, mounts: [...mounts], remaps: [...remaps] })),
     terminal(params, events) {
       const session = channel.open<ExecFrame, ExecFrame>("service.ext.docker.exec", params, {
         onFrame: (f) => (f.container ? events.onStart(f.container) : f.data ? events.onOutput(base64ToBytes(f.data)) : undefined),

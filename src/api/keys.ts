@@ -156,6 +156,15 @@ export const queryKeys = {
       all: ["hub", "jit"] as const,
       grants: (nodeId?: string) => ["hub", "jit", nodeId ?? "all"] as const,
     },
+    backups: {
+      all: ["hub", "backups"] as const,
+      status: ["hub", "backups", "status"] as const,
+      targets: ["hub", "backups", "targets"] as const,
+      policies: ["hub", "backups", "policies"] as const,
+      runs: (params: unknown) => ["hub", "backups", "runs", params] as const,
+      snapshots: (params: unknown) => ["hub", "backups", "snapshots", params] as const,
+      recoveryKey: ["hub", "backups", "recovery-key"] as const,
+    },
     alertDelivery: {
       all: ["hub", "alert-delivery"] as const,
       pipelineStatus: ["hub", "alert-delivery", "pipeline-status"] as const,

@@ -1,0 +1,444 @@
+import type {
+  BackupPolicyInfo,
+  BackupPolicyPreviewResult,
+  BackupRecoveryKeyInfo,
+  BackupRecoveryKeyInitResult,
+  BackupRecoveryKeyStatusResult,
+  BackupRunInfo,
+  BackupSnapshotInfo,
+  BackupStatusResult,
+  BackupTargetInfo,
+  BackupTargetProbeResult,
+} from "../../contract/contract";
+import type { RetentionPolicy } from "../../primitive/retention";
+
+export function assertNever(x: never): never {
+  throw new Error(`unexpected value: ${String(x)}`);
+}
+
+export const TARGET_KINDS = ["s3", "sftp", "filesystem"] as const;
+export type TargetKind = (typeof TARGET_KINDS)[number];
+
+export const TRANSFER_MODES = ["hub_relay", "direct"] as const;
+export type TransferMode = (typeof TRANSFER_MODES)[number];
+
+export const NETWORK_SCOPES = ["public", "private_allowed"] as const;
+export type NetworkScope = (typeof NETWORK_SCOPES)[number];
+
+export const CONDITIONAL_CREATE_MODES = ["required", "unsupported"] as const;
+export type ConditionalCreate = (typeof CONDITIONAL_CREATE_MODES)[number];
+
+export const PROBE_STATES = ["unprobed", "passed", "failed"] as const;
+export type ProbeState = (typeof PROBE_STATES)[number];
+
+export const SOURCE_KINDS = ["hub_control", "service_docker", "service_systemd_dir", "host_paths"] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
+
+export const MISFIRE_POLICIES = ["skip", "run_once"] as const;
+export type MisfirePolicy = (typeof MISFIRE_POLICIES)[number];
+
+export const TRIGGER_KINDS = ["scheduled", "manual", "verify"] as const;
+export type TriggerKind = (typeof TRIGGER_KINDS)[number];
+
+export const RUN_STATES = ["pending", "running", "succeeded", "failed", "cancelled", "interrupted", "skipped"] as const;
+export type RunState = (typeof RUN_STATES)[number];
+
+export const VERIFY_STATES = ["unverified", "verified_integrity", "verified_restore", "verify_failed"] as const;
+export type VerifyState = (typeof VERIFY_STATES)[number];
+
+export const ENVELOPE_KINDS = ["recovery_x25519", "target_key"] as const;
+export type EnvelopeKind = (typeof ENVELOPE_KINDS)[number];
+
+export const RETENTION_LOCK_MODES = ["none", "s3_object_lock", "provider_managed"] as const;
+export type RetentionLockMode = (typeof RETENTION_LOCK_MODES)[number];
+
+export const RECOVERY_KEY_FORMATS = ["bech32", "mnemonic"] as const;
+export type RecoveryKeyFormat = (typeof RECOVERY_KEY_FORMATS)[number];
+
+export type HealthState = "healthy" | "unverified" | "degraded";
+
+export interface BackupStatusBase {
+  readonly enabled_policies: number;
+  readonly total_policies: number;
+  readonly total_targets: number;
+  readonly total_snapshots: number;
+  readonly verified_snapshots: number;
+  readonly inflight_runs: number;
+  readonly recovery_key_active: boolean;
+  readonly recovery_key_fp?: string;
+  readonly installation_id: string;
+}
+
+export type BackupStatus =
+  | (BackupStatusBase & { readonly activation: "dormant"; readonly health: null })
+  | (BackupStatusBase & { readonly activation: "active"; readonly health: HealthState });
+
+export interface S3TargetConfig {
+  readonly endpoint: string;
+  readonly bucket: string;
+  readonly region: string;
+  readonly prefix: string;
+  readonly addressing: "virtual" | "path";
+}
+
+export interface SftpTargetConfig {
+  readonly host: string;
+  readonly port: number;
+  readonly username: string;
+  readonly path: string;
+  readonly prefix: string;
+  readonly host_key_pins: readonly string[];
+  readonly auth: "private_key" | "password";
+}
+
+export interface FilesystemTargetConfig {
+  readonly path: string;
+  readonly prefix: string;
+}
+
+export type RetentionLockConfig =
+  | { readonly mode: "none" }
+  | { readonly mode: "s3_object_lock"; readonly lock_mode: "governance" | "compliance"; readonly days: number }
+  | { readonly mode: "provider_managed" };
+
+interface BackupTargetBase {
+  readonly id: string;
+  readonly name: string;
+  readonly node_id?: string;
+  readonly secret_set: boolean;
+  readonly target_key_set: boolean;
+  readonly transfer_mode: TransferMode;
+  readonly network_scope: NetworkScope;
+  readonly conditional_create: ConditionalCreate;
+  readonly retention_lock: RetentionLockConfig;
+  readonly enabled: boolean;
+  readonly probe_state: ProbeState;
+  readonly probe_detail: string;
+  readonly probed_at?: number;
+  readonly created_by: string;
+  readonly created_at: number;
+  readonly updated_at: number;
+}
+
+export type BackupTarget =
+  | (BackupTargetBase & { readonly kind: "s3"; readonly config: S3TargetConfig })
+  | (BackupTargetBase & { readonly kind: "sftp"; readonly config: SftpTargetConfig })
+  | (BackupTargetBase & { readonly kind: "filesystem"; readonly config: FilesystemTargetConfig });
+
+export interface SourceSpec {
+  readonly service_name?: string;
+  readonly mounts?: readonly string[];
+  readonly paths?: readonly string[];
+}
+
+export interface BackupPolicy {
+  readonly id: string;
+  readonly name: string;
+  readonly source_kind: SourceKind;
+  readonly node_id?: string;
+  readonly source_spec: SourceSpec;
+  readonly target_id: string;
+  readonly schedule_expr: string;
+  readonly timezone: string;
+  readonly misfire_policy: MisfirePolicy;
+  readonly retention: RetentionPolicy;
+  readonly verify_schedule_expr?: string;
+  readonly restore_drill_days: number;
+  readonly failure_alert_threshold: number;
+  readonly enabled: boolean;
+  readonly next_run_at?: number;
+  readonly next_verify_at?: number;
+  readonly last_run_at?: number;
+  readonly consecutive_failures: number;
+  readonly chain_head_sha256: string;
+  readonly created_by: string;
+  readonly created_at: number;
+  readonly updated_at: number;
+}
+
+export interface BackupRun {
+  readonly id: string;
+  readonly policy_id?: string;
+  readonly policy_name: string;
+  readonly node_id?: string;
+  readonly trigger_kind: TriggerKind;
+  readonly scheduled_for?: number;
+  readonly state: RunState;
+  readonly cancel_requested: boolean;
+  readonly started_at?: number;
+  readonly finished_at?: number;
+  readonly bytes_written: number;
+  readonly error_code: string;
+  readonly error_detail: string;
+  readonly created_at: number;
+}
+
+export interface BackupSnapshot {
+  readonly id: string;
+  readonly policy_id: string;
+  readonly target_id: string;
+  readonly run_id: string;
+  readonly object_key: string;
+  readonly manifest_key: string;
+  readonly manifest_sha256: string;
+  readonly prev_manifest_sha256: string;
+  readonly ciphertext_sha256: string;
+  readonly ciphertext_bytes: number;
+  readonly envelope_kind: EnvelopeKind;
+  readonly recovery_key_fp?: string;
+  readonly verify_state: VerifyState;
+  readonly verified_at?: number;
+  readonly pinned: boolean;
+  readonly created_at: number;
+  readonly deleted_at?: number;
+  readonly tombstone_key?: string;
+}
+
+export type BackupRecoveryKey = BackupRecoveryKeyInfo;
+export type BackupRecoveryKeyStatus = BackupRecoveryKeyStatusResult;
+export type BackupRecoveryKeyInit = BackupRecoveryKeyInitResult;
+export type BackupTargetProbe = BackupTargetProbeResult;
+export type BackupPolicyPreview = BackupPolicyPreviewResult;
+
+function requireEnum<T extends string>(value: string, allowed: readonly T[], field: string): T {
+  if ((allowed as readonly string[]).includes(value)) return value as T;
+  throw new Error(`unknown ${field}: "${value}"`);
+}
+
+function asRecord(value: unknown, field: string): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  throw new Error(`expected object for ${field}`);
+}
+
+function asString(v: unknown, fallback = ""): string {
+  return typeof v === "string" ? v : fallback;
+}
+
+function asNumber(v: unknown, fallback = 0): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
+
+function asStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+export function decodeBackupStatus(raw: BackupStatusResult): BackupStatus {
+  const base: BackupStatusBase = {
+    enabled_policies: raw.enabled_policies,
+    total_policies: raw.total_policies,
+    total_targets: raw.total_targets,
+    total_snapshots: raw.total_snapshots,
+    verified_snapshots: raw.verified_snapshots,
+    inflight_runs: raw.inflight_runs,
+    recovery_key_active: raw.recovery_key_active,
+    recovery_key_fp: raw.recovery_key_fp,
+    installation_id: raw.installation_id,
+  };
+  if (raw.activation === "dormant") {
+    return { ...base, activation: "dormant", health: null };
+  }
+  if (raw.activation === "active") {
+    const health = requireEnum(raw.health ?? "", ["healthy", "unverified", "degraded"] as const, "backup.status.health");
+    return { ...base, activation: "active", health };
+  }
+  throw new Error(`unknown backup.status.activation: "${raw.activation}"`);
+}
+
+function decodeRetentionLock(raw: unknown): RetentionLockConfig {
+  const obj = asRecord(raw, "retention_lock");
+  const mode = requireEnum(asString(obj.mode), RETENTION_LOCK_MODES, "retention_lock.mode");
+  if (mode === "none") return { mode: "none" };
+  if (mode === "provider_managed") return { mode: "provider_managed" };
+  const lockMode = requireEnum(asString(obj.lock_mode), ["governance", "compliance"] as const, "retention_lock.lock_mode");
+  return { mode: "s3_object_lock", lock_mode: lockMode, days: asNumber(obj.days) };
+}
+
+export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
+  const kind = requireEnum(raw.kind, TARGET_KINDS, "target.kind");
+  const base: BackupTargetBase = {
+    id: raw.id,
+    name: raw.name,
+    node_id: raw.node_id,
+    secret_set: raw.secret_set,
+    target_key_set: raw.target_key_set,
+    transfer_mode: requireEnum(raw.transfer_mode, TRANSFER_MODES, "target.transfer_mode"),
+    network_scope: requireEnum(raw.network_scope, NETWORK_SCOPES, "target.network_scope"),
+    conditional_create: requireEnum(raw.conditional_create, CONDITIONAL_CREATE_MODES, "target.conditional_create"),
+    retention_lock: decodeRetentionLock(raw.retention_lock),
+    enabled: raw.enabled,
+    probe_state: requireEnum(raw.probe_state, PROBE_STATES, "target.probe_state"),
+    probe_detail: raw.probe_detail,
+    probed_at: raw.probed_at,
+    created_by: raw.created_by,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+  };
+  const cfg = asRecord(raw.config, "target.config");
+  switch (kind) {
+    case "s3": {
+      const addressing = requireEnum(asString(cfg.addressing), ["virtual", "path"] as const, "s3.addressing");
+      return {
+        ...base,
+        kind: "s3",
+        config: {
+          endpoint: asString(cfg.endpoint),
+          bucket: asString(cfg.bucket),
+          region: asString(cfg.region),
+          prefix: asString(cfg.prefix),
+          addressing,
+        },
+      };
+    }
+    case "sftp": {
+      const auth = requireEnum(asString(cfg.auth), ["private_key", "password"] as const, "sftp.auth");
+      return {
+        ...base,
+        kind: "sftp",
+        config: {
+          host: asString(cfg.host),
+          port: asNumber(cfg.port, 22),
+          username: asString(cfg.username),
+          path: asString(cfg.path),
+          prefix: asString(cfg.prefix),
+          host_key_pins: asStringArray(cfg.host_key_pins),
+          auth,
+        },
+      };
+    }
+    case "filesystem":
+      return {
+        ...base,
+        kind: "filesystem",
+        config: {
+          path: asString(cfg.path),
+          prefix: asString(cfg.prefix),
+        },
+      };
+    default:
+      return assertNever(kind);
+  }
+}
+
+export function decodeBackupPolicy(raw: BackupPolicyInfo): BackupPolicy {
+  const sourceKind = requireEnum(raw.source_kind, SOURCE_KINDS, "policy.source_kind");
+  const misfire = requireEnum(raw.misfire_policy, MISFIRE_POLICIES, "policy.misfire_policy");
+  const specObj = raw.source_spec && typeof raw.source_spec === "object" ? (raw.source_spec as Record<string, unknown>) : {};
+  const retObj = asRecord(raw.retention, "policy.retention");
+  return {
+    id: raw.id,
+    name: raw.name,
+    source_kind: sourceKind,
+    node_id: raw.node_id,
+    source_spec: {
+      service_name: typeof specObj.service_name === "string" ? specObj.service_name : undefined,
+      mounts: Array.isArray(specObj.mounts) ? asStringArray(specObj.mounts) : undefined,
+      paths: Array.isArray(specObj.paths) ? asStringArray(specObj.paths) : undefined,
+    },
+    target_id: raw.target_id,
+    schedule_expr: raw.schedule_expr,
+    timezone: raw.timezone,
+    misfire_policy: misfire,
+    retention: {
+      keep_last: asNumber(retObj.keep_last, 1),
+      hourly: asNumber(retObj.hourly, 0),
+      daily: asNumber(retObj.daily, 0),
+      weekly: asNumber(retObj.weekly, 0),
+      monthly: asNumber(retObj.monthly, 0),
+      yearly: asNumber(retObj.yearly, 0),
+      max_age_days: asNumber(retObj.max_age_days, 0),
+      min_keep: asNumber(retObj.min_keep, 1),
+    },
+    verify_schedule_expr: raw.verify_schedule_expr,
+    restore_drill_days: raw.restore_drill_days,
+    failure_alert_threshold: raw.failure_alert_threshold,
+    enabled: raw.enabled,
+    next_run_at: raw.next_run_at,
+    next_verify_at: raw.next_verify_at,
+    last_run_at: raw.last_run_at,
+    consecutive_failures: raw.consecutive_failures,
+    chain_head_sha256: raw.chain_head_sha256,
+    created_by: raw.created_by,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+  };
+}
+
+export function decodeBackupRun(raw: BackupRunInfo): BackupRun {
+  return {
+    id: raw.id,
+    policy_id: raw.policy_id,
+    policy_name: raw.policy_name,
+    node_id: raw.node_id,
+    trigger_kind: requireEnum(raw.trigger_kind, TRIGGER_KINDS, "run.trigger_kind"),
+    scheduled_for: raw.scheduled_for,
+    state: requireEnum(raw.state, RUN_STATES, "run.state"),
+    cancel_requested: raw.cancel_requested,
+    started_at: raw.started_at,
+    finished_at: raw.finished_at,
+    bytes_written: raw.bytes_written,
+    error_code: raw.error_code,
+    error_detail: raw.error_detail,
+    created_at: raw.created_at,
+  };
+}
+
+export function decodeBackupSnapshot(raw: BackupSnapshotInfo): BackupSnapshot {
+  return {
+    id: raw.id,
+    policy_id: raw.policy_id,
+    target_id: raw.target_id,
+    run_id: raw.run_id,
+    object_key: raw.object_key,
+    manifest_key: raw.manifest_key,
+    manifest_sha256: raw.manifest_sha256,
+    prev_manifest_sha256: raw.prev_manifest_sha256,
+    ciphertext_sha256: raw.ciphertext_sha256,
+    ciphertext_bytes: raw.ciphertext_bytes,
+    envelope_kind: requireEnum(raw.envelope_kind, ENVELOPE_KINDS, "snapshot.envelope_kind"),
+    recovery_key_fp: raw.recovery_key_fp,
+    verify_state: requireEnum(raw.verify_state, VERIFY_STATES, "snapshot.verify_state"),
+    verified_at: raw.verified_at,
+    pinned: raw.pinned,
+    created_at: raw.created_at,
+    deleted_at: raw.deleted_at,
+    tombstone_key: raw.tombstone_key,
+  };
+}
+
+/** 过滤某策略可绑定的存储目标（直连目标必须与策略节点一致；hub_relay 目标不绑定 node_id）。 */
+export function isTargetCompatibleWithPolicy(
+  target: BackupTarget,
+  sourceKind: SourceKind,
+  policyNodeId: string | undefined,
+): boolean {
+  if (sourceKind === "hub_control") {
+    return !target.node_id && target.transfer_mode === "hub_relay";
+  }
+  if (target.transfer_mode === "direct") {
+    return Boolean(policyNodeId) && target.node_id === policyNodeId;
+  }
+  return !target.node_id;
+}
+
+/** 离线校验解密沙箱演练 CLI 命令（绝不在浏览器接收恢复私钥）。 */
+export function buildOfflineVerifyCommand(snapshotId: string, format: RecoveryKeyFormat = "bech32"): string {
+  const flag = format === "mnemonic" ? "--mnemonic-stdin" : "--recovery-key-file ./aircreach-recovery.key";
+  return `airctl backup verify ${snapshotId} ${flag}`;
+}
+
+/** 离线 Hub 裸机恢复 CLI 命令。 */
+export function buildRestoreHubCommand(snapshotId: string, targetUri = "<target-uri>"): string {
+  return `airctl backup restore-hub --from ${targetUri} --snapshot ${snapshotId} --recovery-key-file ./aircreach-recovery.key --drill-only`;
+}
+
+/** Recovery Key 载体格式互转 CLI 命令。 */
+export function buildRecoveryKeyConvertCommand(): string {
+  return "airctl backup recovery-key convert --in ./aircreach-recovery.key --to mnemonic";
+}
+
+/** 带 Argon2id 口令二次封装的离线初始化 CLI 命令。 */
+export function buildRecoveryKeyPassphraseCliCommand(format: RecoveryKeyFormat): string {
+  return `airctl backup recovery-key init --format ${format} --protect-passphrase-file ./passphrase.txt --out ./aircreach-recovery.key`;
+}

@@ -6,14 +6,13 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestSettingSource } from "../../settings/testing";
 import { templateSpec, validPort } from "./model";
 import { TEMPLATES, containerService, createTestServicesSource } from "./testing";
-import type { BackupArchive } from "../../contract/contract";
+import type { BackupSnapshotInfo } from "../../contract/contract";
 
-const READS = Object.fromEntries(["service.list", "service.show", "service.logs", "service.stats", "service.ext.docker.backup.list", "service.ext.docker.image.check", "service.ext.docker.top", "service.ext.docker.logs.export"].map((op) => [op, verdict(true)]));
+const READS = Object.fromEntries(["service.list", "service.show", "service.logs", "service.stats", "backup.snapshot.list", "backup.policy.list", "service.ext.docker.image.check", "service.ext.docker.top", "service.ext.docker.logs.export"].map((op) => [op, verdict(true)]));
 const ADMIN = { "service.backup": verdict(true, "write", "standard"), "service.restore": verdict(true, "write", "critical"), "service.ext.docker.exec": verdict(true, "write", "critical"), "service.create": verdict(true, "write", "standard") };
 const DENY = verdict(false, "write", "critical", "no-rule");
 const typed = () => createTestSettingSource({ values: { "ui.confirm_method": "type" } });
-const IMAGE = containerService().docker?.image ?? "";
-const archive = (p: Partial<BackupArchive> = {}): BackupArchive => ({ archive: "grafana-20261214-030000.tar.gz", size: 41_000_000, created_at: 1_765_681_200, container: "grafana", image: IMAGE, mounts: ["/var/lib/grafana"], ...p });
+const snapshot = (p: Partial<BackupSnapshotInfo> = {}): BackupSnapshotInfo => ({ id: "snap-grafana-001", policy_id: "pol-default", target_id: "tgt-1", run_id: "run-1", object_key: "acbk/snap-grafana-001.acbk", manifest_key: "acbk/snap-grafana-001.manifest.json", manifest_sha256: "a".repeat(64), prev_manifest_sha256: "", ciphertext_sha256: "b".repeat(64), ciphertext_bytes: 41_000_000, envelope_kind: "recovery_x25519", verify_state: "verified_integrity", pinned: false, created_at: 1_765_681_200, ...p });
 /** 权限待定时按钮先不可点：等它可点再点 */
 async function clickReady(find: () => HTMLElement) {
   await waitFor(() => expect(find().getAttribute("aria-disabled")).toBeNull());
@@ -23,21 +22,22 @@ const restoreIn = async () => within(await screen.findByRole("list", { name: "�
 const reasonOf = (b: HTMLElement) => document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
 
 describe("容器备份与恢复", () => {
-  it("立即备份：默认全部挂载点（发空列表），完成后列表多一份最新的", async () => {
-    const servicesSource = createTestServicesSource({ services: [containerService()], archives: [archive()] });
+  it("立即备份：绑定策略且默认全部挂载点（发空列表），完成后列表多一份最新的 ACBK 快照", async () => {
+    const servicesSource = createTestServicesSource({ services: [containerService()], snapshots: [snapshot()] });
     await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     await screen.findByRole("button", { name: /立即备份/ });
     await clickReady(() => screen.getByRole("button", { name: /立即备份/ }));
     const dialog = await screen.findByRole("dialog", { name: /立即备份 grafana/ });
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: /开始备份/ }).getAttribute("aria-disabled")).toBeNull());
     await userEvent.click(within(dialog).getByRole("button", { name: /开始备份/ }));
     await userEvent.click(await screen.findByRole("button", { name: "确认" }));
-    await waitFor(() => expect(servicesSource.calls).toEqual(["backup grafana"]));
+    await waitFor(() => expect(servicesSource.calls).toEqual(["backup grafana pol-default"]));
     const list = await screen.findByRole("list", { name: "备份归档" });
     await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
   });
 
-  it("恢复：对话框说明是合并、不是回滚，运行中的容器会短暂停止；输入名字确认后恢复", async () => {
-    const servicesSource = createTestServicesSource({ services: [containerService()], archives: [archive()] });
+  it("恢复：对话框说明是合并、不是回滚，运行中的容器会短暂停止；输入名字确认后按 snapshot_id 恢复", async () => {
+    const servicesSource = createTestServicesSource({ services: [containerService()], snapshots: [snapshot()] });
     await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }), settingSource: typed() });
     const list = await screen.findByRole("list", { name: "备份归档" });
     await clickReady(() => within(list).getByRole("button", { name: /^恢复/ }));
@@ -46,23 +46,17 @@ describe("容器备份与恢复", () => {
     expect(dialog.textContent).toContain("恢复时会先停下它");
     await userEvent.click(within(dialog).getByRole("button", { name: /恢复所选挂载点/ }));
     await userEvent.type(await screen.findByLabelText(/输入下面的名字以确认/), "grafana{Enter}");
-    await waitFor(() => expect(servicesSource.calls).toEqual(["restore grafana grafana-20261214-030000.tar.gz"]));
+    await waitFor(() => expect(servicesSource.calls).toEqual(["restore grafana snap-grafana-001"]));
   });
 
-  it("归档来自别的镜像、或容器是登记的：恢复置灰写原因；非管理员看不到恢复", async () => {
-    const other = createTestServicesSource({ services: [containerService()], archives: [archive({ image: "grafana/grafana:10.4.0" })] });
-    const view = await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource: other, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
-    const restore = await restoreIn();
-    expect(restore.getAttribute("aria-disabled")).toBe("true");
-    await waitFor(() => expect(reasonOf(restore)).toContain("grafana/grafana:10.4.0"));
-    view.unmount();
-    await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource: createTestServicesSource({ services: [containerService({ origin: "registered" })], archives: [archive()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
+  it("容器是登记的：恢复置灰写原因", async () => {
+    await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource: createTestServicesSource({ services: [containerService({ origin: "registered" })], snapshots: [snapshot()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN } }) });
     const restore2 = await restoreIn();
     await waitFor(() => expect(reasonOf(restore2)).toContain("登记的容器只读"));
   });
 
   it("非管理员看不到恢复，备份照常", async () => {
-    await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource: createTestServicesSource({ services: [containerService()], archives: [archive()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.restore": DENY } }) });
+    await renderRoute("/hosts/local/services/grafana/x/docker.backup", { servicesSource: createTestServicesSource({ services: [containerService()], snapshots: [snapshot()] }), accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.restore": DENY } }) });
     const list = await screen.findByRole("list", { name: "备份归档" });
     expect(screen.getByRole("button", { name: /立即备份/ })).toBeTruthy();
     expect(within(list).queryByRole("button", { name: /^恢复/ })).toBeNull();

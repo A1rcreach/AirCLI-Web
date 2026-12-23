@@ -44,6 +44,7 @@ import { perf } from "./zh-CN/perf";
 import { hostUsers } from "./zh-CN/host-users";
 import { hostGroups } from "./zh-CN/host-groups";
 import { alertDelivery } from "./zh-CN/alert-delivery";
+import { backups } from "./zh-CN/backups";
 
 export const zhCN = {
   ...app,
@@ -92,4 +93,5 @@ export const zhCN = {
   ...hostUsers,
   ...hostGroups,
   ...alertDelivery,
+  ...backups,
 } as const;

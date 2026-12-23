@@ -33,4 +33,6 @@ export const module = {
   "module.dashboard.desc": "高密度实时监控画布：集群遥测时序、主机负载矩阵、服务态分布、证书到期时间轴与告警流。",
   "module.alertDelivery": "告警外送",
   "module.alertDelivery.desc": "外送渠道、显式路由与升级策略、静默抑制规则及死信重放流水。",
+  "module.backups": "备份",
+  "module.backups.desc": "声明式定时备份策略、异地加密存储目标、ACBK 快照校验与离线恢复密钥仪式。",
 } as const;

@@ -13,6 +13,8 @@ import { createTestSettingSource } from "../settings/testing";
 import { createTestNotificationSource } from "../modules/notifications/testing";
 import { createTestAlertDeliverySource } from "../modules/alert-delivery/testing";
 import type { AlertDeliverySource } from "../modules/alert-delivery/source";
+import { createTestBackupsSource } from "../modules/backups/testing";
+import type { BackupsSource } from "../modules/backups/source";
 import type { SessionSource } from "../session";
 import { createTestSessionSource } from "../session/testing";
 import type { AuditSource } from "../modules/audit/source";
@@ -52,6 +54,7 @@ export interface TestSources {
   templateSource?: TemplateSource;
   notificationSource?: NotificationSource;
   alertDeliverySource?: AlertDeliverySource;
+  backupsSource?: BackupsSource;
   sessionSource?: SessionSource;
   auditSource?: AuditSource;
   certSource?: CertSource;
@@ -116,6 +119,7 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         template: sources.templateSource ?? NO_TEMPLATE_UPDATE,
         notifications: sources.notificationSource ?? createTestNotificationSource(),
         alertDelivery: sources.alertDeliverySource ?? createTestAlertDeliverySource(),
+        backups: sources.backupsSource ?? createTestBackupsSource(),
         session: sources.sessionSource ?? createTestSessionSource(),
         audit: sources.auditSource ?? createTestAuditSource(),
         certs: sources.certSource ?? createTestCertSource(),

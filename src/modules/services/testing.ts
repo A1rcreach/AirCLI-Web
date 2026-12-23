@@ -5,7 +5,7 @@ import { refName } from "./model";
 import type { PanelData } from "./source";
 import type { ParamFrom } from "./ext";
 import type { OpName } from "../../control";
-import type { BackupArchive, ComposeSetParams, ComposeVersionResult, ExecParams, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceTemplate } from "../../contract/contract";
+import type { BackupPolicyInfo, BackupSnapshotInfo, ComposeSetParams, ComposeVersionResult, ExecParams, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceTemplate } from "../../contract/contract";
 
 /** 内置模板（与后端 control/domain/service/templates.go 同样的三份数据）：nginx 对外 8080，其余只绑 127.0.0.1；数据放服务目录下的 bind 挂载 */
 const tplSpec = (name: string, description: string, image: string, listenPorts: number[], docker: { ports: { container: number; host: number; proto: string; host_ip?: string }[]; mounts: { type: string; source: string; target: string; read_only?: boolean }[]; command?: string[] }): ServiceTemplate => ({
@@ -83,7 +83,6 @@ export function containerCapabilities(status: string, restart = "unless-stopped"
       "network.connect": yes,
       "network.disconnect": yes,
       "image.check": yes,
-      "backup.list": yes,
       exec: status === "running" ? yes : no("err.detail.docker.container_not_running"),
     },
     panels: ["docker.top", "docker.logs", "docker.terminal"],
@@ -150,7 +149,7 @@ export function lifecycleRefusal(s: Pick<Service, "name" | "origin" | "installed
 }
 
 /** docker 扩展里的读（其余都是写）和换掉对象的写（后端 api.Extensions） */
-const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history", "image.check", "backup.list", "compose.show", "compose.files"];
+const EXT_READS = ["top", "logs.export", "pods", "related", "hpa", "history", "image.check", "compose.show", "compose.files"];
 const EXT_REPLACES = ["remove", "purge", "recreate"];
 
 /** 把记录的来源折进运行时的能力表，和后端 capabilities() 一样：生命周期与扩展写按来源排除，读保留；受管容器的换掉对象的扩展用 install/uninstall */
@@ -242,7 +241,7 @@ function withoutText<T extends { text: string }>({ text, ...rest }: T): Omit<T, 
   return rest;
 }
 
-export function createTestServicesSource(init: { composeVersions?: ComposeVersionResult[]; machineFiles?: Record<string, string>; archives?: BackupArchive[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; runtimes?: CandidateRuntime[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
+export function createTestServicesSource(init: { composeVersions?: ComposeVersionResult[]; machineFiles?: Record<string, string>; snapshots?: BackupSnapshotInfo[]; backupPolicies?: BackupPolicyInfo[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; runtimes?: CandidateRuntime[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
   let tick = 0;
   const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container || r.ref.project) + (r.env.length ? "-" + r.env.join("+") : "");
   const find = (name: string) => {
@@ -409,24 +408,61 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
       record(p.path, p.text, "set", p.note ?? "");
       self.machineFiles[p.path] = p.text;
     },
-    archives: [...(init.archives ?? [])] as BackupArchive[],
+    snapshots: [...(init.snapshots ?? [])] as BackupSnapshotInfo[],
+    backupPoliciesList: [...(init.backupPolicies ?? [{
+      id: "pol-default",
+      name: "default-service-policy",
+      source_kind: "service_docker",
+      source_spec: { service_name: "grafana" },
+      target_id: "tgt-1",
+      schedule_expr: "0 3 * * *",
+      timezone: "UTC",
+      misfire_policy: "skip",
+      retention: { keep_last: 7, hourly: 0, daily: 7, weekly: 4, monthly: 6, yearly: 0, max_age_days: 0, min_keep: 1 },
+      restore_drill_days: 30,
+      failure_alert_threshold: 2,
+      enabled: true,
+      consecutive_failures: 0,
+      chain_head_sha256: "",
+      created_by: "admin",
+      created_at: 1_766_000_000,
+      updated_at: 1_766_000_000,
+    }])] as BackupPolicyInfo[],
+    async backupPolicies(name: string) {
+      find(name);
+      return self.backupPoliciesList;
+    },
     async backups(name: string) {
       find(name);
-      return self.archives;
+      return self.snapshots;
     },
-    async backup(name: string, mounts: readonly string[]) {
-      self.calls.push("backup " + name + (mounts.length ? " " + mounts.join(",") : ""));
-      const s = find(name);
-      const archive = name + "-20261215-221500.tar.gz";
-      self.archives = [{ archive, size: 48_213_504, created_at: 1_766_000_000, container: s.docker?.name ?? name, image: s.docker?.image ?? "", mounts: mounts.length ? [...mounts] : (s.docker?.mounts ?? []).map((m) => m.destination) }, ...self.archives];
-      return archive;
+    async backup(name: string, policyId: string, mounts: readonly string[]) {
+      self.calls.push("backup " + name + " " + policyId + (mounts.length ? " " + mounts.join(",") : ""));
+      find(name);
+      const id = "snap-" + (self.snapshots.length + 1);
+      self.snapshots = [{
+        id,
+        policy_id: policyId,
+        target_id: "tgt-1",
+        run_id: "run-1",
+        object_key: "acbk/" + id + ".acbk",
+        manifest_key: "acbk/" + id + ".manifest.json",
+        manifest_sha256: "a".repeat(64),
+        prev_manifest_sha256: "",
+        ciphertext_sha256: "b".repeat(64),
+        ciphertext_bytes: 48_213_504,
+        envelope_kind: "recovery_x25519",
+        verify_state: "unverified",
+        pinned: false,
+        created_at: 1_766_000_000,
+      }, ...self.snapshots];
+      return id;
     },
-    async restore(name: string, archive: string, mounts: readonly string[]) {
-      self.calls.push("restore " + name + " " + archive + (mounts.length ? " " + mounts.join(",") : ""));
-      const s = find(name);
-      const a = self.archives.find((x) => x.archive === archive);
-      if (!a) throw new ControlError(404, "archive " + archive + " not found", "AIR-NOT-FOUND", "req-restore", null);
-      if (s.docker && a.image !== s.docker.image) throw new ControlError(409, "archive " + archive + " was taken from image " + a.image + ", the container runs " + s.docker.image + "; recreate it with the archive's image first", "AIR-CONFLICT", "req-restore", null);
+    async restore(name: string, snapshotId: string, mounts: readonly string[]) {
+      self.calls.push("restore " + name + " " + snapshotId + (mounts.length ? " " + mounts.join(",") : ""));
+      find(name);
+      const snap = self.snapshots.find((x) => x.id === snapshotId);
+      if (!snap) throw new ControlError(404, "snapshot " + snapshotId + " not found", "AIR-NOT-FOUND", "req-restore", null);
     },
     imageUpdate: init.imageUpdate ?? false,
     async imageCheck(name: string) {

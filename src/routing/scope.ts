@@ -31,6 +31,7 @@ export type GovernanceSection =
   | "jit"
   | "audit"
   | "alert-delivery"
+  | "backups"
   | "settings";
 
 export interface GlobalScope {
@@ -79,6 +80,7 @@ const DIRECT_GOV_SECTIONS: ReadonlySet<string> = new Set<GovernanceSection>([
   "jit",
   "audit",
   "alert-delivery",
+  "backups",
   "settings",
 ]);
 
