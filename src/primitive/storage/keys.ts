@@ -21,6 +21,8 @@ export const STORAGE_KEYS = {
   soundscapeEnabled: "aircli.soundscape.enabled",
   /** 性能 HUD 与自适应降级偏好 */
   perfPrefs: "aircli.perf.prefs.v1",
+  /** 当前选中的目标节点作用域（sessionStorage） */
+  nodeScope: "aircli.node_scope",
   /** 性能诊断 JSON 快照本机持久化 */
   perfSnapshot: "aircli.perf.snapshot.v1",
   /** 独立看板布局偏好 */

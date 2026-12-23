@@ -11,11 +11,12 @@ import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TableSkeleton } from "../../primitive/loading";
-import { queryKeys, queryMatchers, useActionMutation, useHostQuery } from "../../api";
+import { queryKeys, useActionMutation, useHostQuery } from "../../api";
+import { useNodeScope } from "../../node-scope";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
 import { sshKeyStatusMeta } from "./model";
-import type { HostSSHKey, HostSSHKeyGenerated } from "./source";
+import type { HostSSHKey, HostSSHKeyGenerated } from "./ssh-keys-source";
 
 /** 单用户上下文下的 SSH 公钥生命周期管理；仅按路由参数 user 工作，不依赖 host_user.list。 */
 export function HostUserSshKeysSection({
@@ -29,8 +30,9 @@ export function HostUserSshKeysSection({
 }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const source = useSources().hostUsers;
-  const keysQuery = useHostQuery((n) => queryKeys.host.users.keys(n, user), (signal) => source.listKeys(user, signal));
+  const source = useSources().sshKeys;
+  const { nodeId } = useNodeScope();
+  const keysQuery = useHostQuery((n) => queryKeys.host.users.keys(n, user), (signal) => source.list(user, signal));
   const addAvail = useAvailability("sshkey.add", user);
   const genAvail = useAvailability("sshkey.generate", user);
 
@@ -45,10 +47,10 @@ export function HostUserSshKeysSection({
   const [rotateTarget, setRotateTarget] = useState<HostSSHKey | null>(null);
   const [rotatePubKey, setRotatePubKey] = useState("");
 
-  const invalidate = [queryMatchers.hostUserKeys(user), queryMatchers.hostUserDetail(user)];
+  const invalidate = [queryKeys.host.users.keys(nodeId, user), queryKeys.host.users.detail(nodeId, user)];
 
   const addKey = useActionMutation({
-    mutationFn: (vars: { name: string; publicKey: string }) => source.addKey({ host_user: user, name: vars.name, public_key: vars.publicKey }),
+    mutationFn: (vars: { name: string; publicKey: string }) => source.add({ host_user: user, name: vars.name, public_key: vars.publicKey }),
     success: () => t("hostUsers.keys.added"),
     invalidate,
     onSuccess: () => {
@@ -59,7 +61,7 @@ export function HostUserSshKeysSection({
   });
 
   const generateKey = useActionMutation({
-    mutationFn: (vars: { name: string }) => source.generateKey({ host_user: user, name: vars.name }),
+    mutationFn: (vars: { name: string }) => source.generate({ host_user: user, name: vars.name }),
     success: () => t("hostUsers.keys.generated"),
     invalidate,
     onSuccess: (res) => {
@@ -70,20 +72,20 @@ export function HostUserSshKeysSection({
   });
 
   const enableKey = useActionMutation({
-    mutationFn: (fingerprint: string) => source.enableKey({ host_user: user, fingerprint }),
+    mutationFn: (fingerprint: string) => source.enable({ host_user: user, fingerprint }),
     success: () => t("hostUsers.keys.enabled"),
     invalidate,
   });
 
   const disableKey = useActionMutation({
-    mutationFn: (fingerprint: string) => source.disableKey({ host_user: user, fingerprint }),
+    mutationFn: (fingerprint: string) => source.disable({ host_user: user, fingerprint }),
     success: () => t("hostUsers.keys.disabled"),
     invalidate,
   });
 
   const rotateKey = useActionMutation({
     mutationFn: (vars: { oldFingerprint: string; publicKey: string }) =>
-      source.rotateKey({ host_user: user, old_fingerprint: vars.oldFingerprint, public_key: vars.publicKey }),
+      source.rotate({ host_user: user, old_fingerprint: vars.oldFingerprint, public_key: vars.publicKey }),
     success: () => t("hostUsers.keys.rotated"),
     invalidate,
     onSuccess: () => {
@@ -93,13 +95,13 @@ export function HostUserSshKeysSection({
   });
 
   const revokeKey = useActionMutation({
-    mutationFn: (fingerprint: string) => source.revokeKey({ host_user: user, fingerprint }),
+    mutationFn: (fingerprint: string) => source.revoke({ host_user: user, fingerprint }),
     success: () => t("hostUsers.keys.revoked"),
     invalidate,
   });
 
   const pruneKeys = useActionMutation({
-    mutationFn: () => source.pruneKeys(user),
+    mutationFn: () => source.prune(user),
     success: () => t("hostUsers.keys.pruned"),
     invalidate,
   });
@@ -225,8 +227,8 @@ export function HostUserSshKeysSection({
                 op="sshkey.add"
                 resource={user}
                 variant="primary"
-                blocked={addPubKey ? undefined : t("hostUsers.keys.needKey")}
-                onRun={() => void addKey.run({ name: addName, publicKey: addPubKey })}
+                blocked={addPubKey.trim() ? undefined : t("hostUsers.keys.needKey")}
+                onRun={() => void addKey.run({ name: addName.trim(), publicKey: addPubKey.trim() })}
               >
                 {t("hostUsers.keys.add")}
               </ActionButton>
@@ -235,7 +237,7 @@ export function HostUserSshKeysSection({
         >
           <div className="flex flex-col gap-3">
             <TextField label={t("hostUsers.keys.col.name")} value={addName} onChange={(e) => setAddName(e.target.value)} />
-            <TextField label={t("hostUsers.keys.publicKey")} mono value={addPubKey} onChange={(e) => setAddPubKey(e.target.value.trim())} />
+            <TextField label={t("hostUsers.keys.publicKey")} mono value={addPubKey} onChange={(e) => setAddPubKey(e.target.value)} />
           </div>
         </DialogContent>
       </Dialog>
@@ -253,15 +255,15 @@ export function HostUserSshKeysSection({
                 op="sshkey.generate"
                 resource={user}
                 variant="primary"
-                blocked={genName ? undefined : t("hostUsers.keys.needName")}
-                onRun={() => void generateKey.run({ name: genName })}
+                blocked={genName.trim() ? undefined : t("hostUsers.keys.needName")}
+                onRun={() => void generateKey.run({ name: genName.trim() })}
               >
                 {t("hostUsers.keys.generate")}
               </ActionButton>
             </>
           }
         >
-          <TextField label={t("hostUsers.keys.col.name")} value={genName} onChange={(e) => setGenName(e.target.value.trim())} />
+          <TextField label={t("hostUsers.keys.col.name")} value={genName} onChange={(e) => setGenName(e.target.value)} />
         </DialogContent>
       </Dialog>
 
@@ -300,9 +302,9 @@ export function HostUserSshKeysSection({
                 op="sshkey.rotate"
                 resource={user}
                 variant="primary"
-                blocked={rotatePubKey ? undefined : t("hostUsers.keys.needKey")}
+                blocked={rotatePubKey.trim() ? undefined : t("hostUsers.keys.needKey")}
                 onRun={() => {
-                  if (rotateTarget) void rotateKey.run({ oldFingerprint: rotateTarget.fingerprint, publicKey: rotatePubKey });
+                  if (rotateTarget) void rotateKey.run({ oldFingerprint: rotateTarget.fingerprint, publicKey: rotatePubKey.trim() });
                 }}
               >
                 {t("hostUsers.keys.rotate")}
@@ -312,7 +314,7 @@ export function HostUserSshKeysSection({
         >
           <div className="flex flex-col gap-3">
             {rotateTarget ? <FingerprintText value={rotateTarget.fingerprint} /> : null}
-            <TextField label={t("hostUsers.keys.newPublicKey")} mono value={rotatePubKey} onChange={(e) => setRotatePubKey(e.target.value.trim())} />
+            <TextField label={t("hostUsers.keys.newPublicKey")} mono value={rotatePubKey} onChange={(e) => setRotatePubKey(e.target.value)} />
           </div>
         </DialogContent>
       </Dialog>

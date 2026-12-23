@@ -14,7 +14,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
 import type { DockerImage, DockerNetwork, DockerVolume } from "../../contract/contract";
 import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
-import { useBytes } from "../services/public";
+import { useBytes } from "../../components/composite/runtime-ext";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";

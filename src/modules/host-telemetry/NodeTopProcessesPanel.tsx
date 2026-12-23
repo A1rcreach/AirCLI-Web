@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Activity, RefreshCw, ShieldAlert } from "lucide-react";
 import { useNodeTopProcesses } from "../../api";
+import { describeCause, useAvailability } from "../../access";
 import { useI18n } from "../../i18n/i18n-context";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Button } from "../../components/base/Button";
@@ -19,12 +20,17 @@ export interface NodeTopProcessesPanelProps {
  * - 非 admin 权限被拒绝时优雅提示，不报错。
  */
 export function NodeTopProcessesPanel({ nodeId, online }: NodeTopProcessesPanelProps) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const [open, setOpen] = useState(false);
   const [sortBy, setSortBy] = useState<"cpu" | "mem">("cpu");
   const top = useNodeTopProcesses(nodeId);
+  const avail = useAvailability("node.telemetry.top", nodeId);
 
   if (!online) return null;
+
+  const isUnavailable = avail.state === "unavailable";
+  const denied = top.denied || isUnavailable;
 
   const handleOpen = () => {
     setOpen(true);
@@ -45,10 +51,14 @@ export function NodeTopProcessesPanel({ nodeId, online }: NodeTopProcessesPanelP
           }
           actions={
             !open ? (
-              <Button size="sm" onClick={handleOpen}>
+              <Button
+                size="sm"
+                unavailableReason={isUnavailable ? describeCause(avail.cause, i18n) : undefined}
+                onClick={handleOpen}
+              >
                 {t("nodes.top.open")}
               </Button>
-            ) : !top.denied ? (
+            ) : !denied ? (
               <div className="flex items-center gap-2">
                 <div role="group" className="inline-flex rounded-lg border border-line-subtle bg-inset/70 p-0.5 text-xs">
                   <button
@@ -90,7 +100,7 @@ export function NodeTopProcessesPanel({ nodeId, online }: NodeTopProcessesPanelP
         />
         {open ? (
           <CardBody>
-            {top.denied ? (
+            {denied ? (
               <div className="flex items-center gap-2 text-xs text-fg-tertiary">
                 <ShieldAlert aria-hidden className="size-4 shrink-0 text-fg-tertiary" />
                 <span>{t("nodes.top.denied")}</span>

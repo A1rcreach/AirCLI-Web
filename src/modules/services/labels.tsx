@@ -1,10 +1,11 @@
 import { clsx } from "clsx";
-import { Cog, Container, type LucideIcon } from "lucide-react";
 import { Badge } from "../../components/base/Badge";
 import { useI18n } from "../../i18n/i18n-context";
 import { isLive, phaseColor } from "./model";
 import type { Phase } from "./source";
 import { usePhaseLabel } from "./use-labels";
+
+export { RuntimeChip } from "../../components/composite/runtime-ext";
 /** 相位圆点：语义色 + 一圈同色光晕；运行中、启动中、停止中带缓慢扩散 */
 export function PhaseOrb({ phase, size = "md" }: { phase: Phase; size?: "sm" | "md" | "lg" }) {
   const color = phaseColor(phase);
@@ -30,19 +31,6 @@ export function PhaseText({ phase, className }: { phase: Phase; className?: stri
     <span className={clsx("inline-flex items-center gap-2 whitespace-nowrap", className)}>
       <PhaseOrb phase={phase} size="sm" />
       <span style={{ color: phase === "stopped" || phase === "absent" || phase === "unknown" ? undefined : phaseColor(phase) }}>{label(phase)}</span>
-    </span>
-  );
-}
-
-const RUNTIME_ICON: Record<string, LucideIcon> = { systemd: Cog, docker: Container };
-
-/** 运行时标签：名字原样显示；docker 用信息色描边和 systemd 区分 */
-export function RuntimeChip({ runtime }: { runtime: string }) {
-  const Icon = RUNTIME_ICON[runtime];
-  return (
-    <span className={clsx("inline-flex h-5 items-center gap-1 rounded-full border bg-inset px-2 font-mono text-2xs tracking-tight", runtime === "docker" ? "border-state-info/40 text-state-info" : "border-line-subtle text-fg-secondary")}>
-      {Icon ? <Icon aria-hidden className="size-3" /> : null}
-      {runtime}
     </span>
   );
 }

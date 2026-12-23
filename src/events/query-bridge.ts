@@ -58,7 +58,7 @@ const PREFIX_RULES: RuleTable = {
     subject
       ? [rule(`host:users:keys:${subject}`, queryMatchers.hostUserKeys(subject)), rule(`host:users:detail:${subject}`, queryMatchers.hostUserDetail(subject))]
       : [rule("host:users", queryMatchers.hostUsers)],
-  sshd: () => [rule("host:users:sshd", queryMatchers.hostSshd)],
+  sshd: () => [rule("host:sshd", queryMatchers.hostSshd)],
 };
 
 /**

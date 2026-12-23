@@ -1,6 +1,6 @@
 /**
  * 配置目录的前端类型。目录（键、作用范围、类型、范围、默认值、类别、文案）归后端，经 setting.catalog 下发。
- * SettingKey 是前端有用处的键的联合：目录里有、但前端没有任何地方用得上的键不在这里，面板不显示它们（见 platform.md 第 6.6 节“前端不显示的键”）。
+ * SettingKey 是前端有用处的键的联合：目录里有、但前端没有任何地方用得上的键不在这里，面板不显示它们（见 platform.md 第 4 节）。
  */
 export const SETTING_KEYS = [
   "ui.theme", "ui.density", "ui.font_scale", "ui.motion", "ui.locale", "ui.time_zone", "ui.time_format", "ui.time_relative",

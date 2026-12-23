@@ -93,7 +93,7 @@ export function NodeDetailPanels({ latest }: NodeDetailPanelsProps) {
             }
           />
           <CardBody className="divide-y divide-line-subtle/45">
-            {latest.mounts!.map((m) => {
+            {(latest.mounts ?? []).map((m) => {
               const usedPct = pct(m.used_bytes, m.total_bytes);
               return (
                 <div key={m.mount} className="flex flex-col gap-1.5 py-2.5 first:pt-0.5 last:pb-0.5">
@@ -193,7 +193,7 @@ export function NodeDetailPanels({ latest }: NodeDetailPanelsProps) {
             }
           />
           <CardBody className="divide-y divide-line-subtle/45">
-            {latest.nics!.map((nic) => {
+            {(latest.nics ?? []).map((nic) => {
               const errs = nic.rx_errs + nic.tx_errs;
               const drops = nic.rx_drop + nic.tx_drop;
               const hasIssues = errs > 0 || drops > 0;

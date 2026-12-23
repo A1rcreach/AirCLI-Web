@@ -20,15 +20,15 @@ import { createTestCertSource } from "../modules/certificates/testing";
 import type { IdentitySource } from "../modules/identity/source";
 import { createTestIdentitySource } from "../modules/identity/testing";
 import type { HostUsersSource } from "../modules/host-users/source";
-import { createTestHostUsersSource } from "../modules/host-users/testing";
+import type { SshKeysSource } from "../modules/host-users/ssh-keys-source";
+import type { SshdSource } from "../modules/host-users/sshd-source";
+import { createTestHostUsersSource, createTestSshdSource, createTestSshKeysSource } from "../modules/host-users/testing";
 import type { HostGroupsSource } from "../modules/host-groups/source";
 import { createTestHostGroupsSource } from "../modules/host-groups/testing";
 import type { MonitorSource } from "../modules/monitoring/source";
 import { createTestMonitorSource } from "../modules/monitoring/testing";
 import type { SystemSource } from "../modules/system/source";
 import { createTestSystemSource } from "../modules/system/testing";
-import type { OverviewSource } from "../modules/overview/source";
-import { createTestOverviewSource } from "../modules/overview/testing";
 import type { GatewaySource } from "../modules/sites/source";
 import { createTestGatewaySource } from "../modules/sites/testing";
 import type { ServicesSource } from "../modules/services/source";
@@ -54,10 +54,11 @@ export interface TestSources {
   certSource?: CertSource;
   identitySource?: IdentitySource;
   hostUsersSource?: HostUsersSource;
+  sshKeysSource?: SshKeysSource;
+  sshdSource?: SshdSource;
   hostGroupsSource?: HostGroupsSource;
   monitorSource?: MonitorSource;
   systemSource?: SystemSource;
-  overviewSource?: OverviewSource;
   gatewaySource?: GatewaySource;
   servicesSource?: ServicesSource;
   runtimesSource?: RuntimesSource;
@@ -82,7 +83,7 @@ export async function renderRoute(route: string, sources: TestSources = {}) {
 }
 
 function renderRouted(routed: ReactElement, sources: TestSources) {
-  const telemetry = sources.telemetryStream ?? createTelemetryStream({ open: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }) });
+  const telemetry = sources.telemetryStream ?? createTelemetryStream({ factory: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }) });
   const nodeScope = sources.nodeScope ?? createNodeScopeStore(undefined);
   const noopTransport: ControlTransport = {
     call: async <T,>() => ({ result: {} as T, authzRevision: 0 }),
@@ -117,12 +118,13 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         identity: sources.identitySource ?? createTestIdentitySource(),
         monitor: sources.monitorSource ?? createTestMonitorSource(),
         system: sources.systemSource ?? createTestSystemSource(),
-        overview: sources.overviewSource ?? createTestOverviewSource(),
         gateway: sources.gatewaySource ?? createTestGatewaySource(),
         services: sources.servicesSource ?? createTestServicesSource(),
         runtimes: sources.runtimesSource ?? createTestRuntimesSource(),
         nodes: sources.nodesSource ?? createTestNodesSource(),
         hostUsers: sources.hostUsersSource ?? createTestHostUsersSource(),
+        sshKeys: sources.sshKeysSource ?? createTestSshKeysSource(),
+        sshd: sources.sshdSource ?? createTestSshdSource(),
         hostGroups: sources.hostGroupsSource ?? createTestHostGroupsSource(),
         contract: sources.contractGuard ?? createTestContractGuard(),
         events: sources.eventStream ?? createTestEventStream(),
@@ -138,9 +140,17 @@ function memoryStorage(): Storage {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k), clear: () => m.clear(), key: () => null, get length() { return m.size; } };
 }
 
-/** 默认权限替身：所有模块的读 op 都允许 */
+/** 默认权限替身：所有模块及子页的读 op 都允许 */
 function allowModules() {
-  return createTestFactSource({ ops: Object.fromEntries(MODULES.flatMap((m) => (m.requires ? [[m.requires, verdict(true)]] : []))) });
+  const ops = Object.fromEntries(MODULES.flatMap((m) => (m.requires ? [[m.requires, verdict(true)]] : [])));
+  ops["audit.exec.list"] = verdict(true);
+  ops["cert.remote_cli.list"] = verdict(true);
+  ops["identity.token.list"] = verdict(true);
+  ops["sso.oidc.client.list"] = verdict(true);
+  ops["service.monitor.alerts"] = verdict(true);
+  ops["node.sync.list"] = verdict(true);
+  ops["node.restore.list"] = verdict(true);
+  return createTestFactSource({ ops });
 }
 
 /** 默认升级提示替身：没有待处理版本 */

@@ -10,7 +10,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { StorageDonutChart } from "../../components/charts";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { useBytes } from "../services/public";
+import { useBytes } from "../../components/composite/runtime-ext";
 import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
 import { reclaimRatio } from "./model";
 import type { DiskUsage } from "./source";

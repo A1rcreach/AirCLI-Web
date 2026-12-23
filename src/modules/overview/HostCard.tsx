@@ -19,7 +19,7 @@ import { sharedId } from "../../primitive/shared-id";
 import { toggleFavoriteHost } from "../../primitive/host-favorites";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useAppClient } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { usePrefetchNodeDetail } from "../nodes/public";
 import { useIntentPrefetch } from "../../primitive/perf";
 import { AppLink, useRoutePreload } from "../../routing";
 import {
@@ -82,7 +82,7 @@ interface MetricCellProps {
 }
 
 /** 2×2 网格中的单格：微图标 + 标签 + 等宽数值 + 2.5px HairlineMeter（在线且有真实比例时流光与尾部呼吸星点） */
-function MetricCell({ kind, label, detail, value, percent, tone, online }: MetricCellProps) {
+function MetricCell({ kind, label, detail, value, percent, hideMeter, tone, online }: MetricCellProps) {
   const live = online && percent !== undefined;
   return (
     <div className="flex min-w-0 flex-col gap-1" data-metric-cell={label}>
@@ -93,7 +93,7 @@ function MetricCell({ kind, label, detail, value, percent, tone, online }: Metri
         </span>
         <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-fg">{value}</span>
       </div>
-      <HairlineMeter value={live ? percent : undefined} tone={tone} offline={!live} size="xs" glow={live} />
+      {hideMeter ? null : <HairlineMeter value={live ? percent : undefined} tone={tone} offline={!live} size="xs" glow={live} />}
       <span className="truncate font-mono text-2xs tabular-nums text-fg-tertiary">{detail ?? " "}</span>
     </div>
   );
@@ -110,7 +110,7 @@ export function HostCard({ item }: HostCardProps) {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const client = useAppClient();
-  const nodesSource = useSources().nodes;
+  const prefetchNodeDetail = usePrefetchNodeDetail();
   const preloadRoute = useRoutePreload();
   const mapLocale = locale === "en" ? "en" : "zh";
   const { node, telemetry, meta, online } = item;
@@ -139,7 +139,7 @@ export function HostCard({ item }: HostCardProps) {
       : undefined;
   const logicalCores = telemetry?.static?.logical_cores;
   const hasLoad = online && telemetry?.load1 !== undefined;
-  const loadValue = hasLoad ? telemetry.load1!.toFixed(2) : "—";
+  const loadValue = hasLoad && telemetry?.load1 !== undefined ? telemetry.load1.toFixed(2) : "—";
   const loadDetail =
     hasLoad && logicalCores && logicalCores > 0
       ? logicalCores + "c · " + Math.round(item.loadPercent ?? 0) + "%"
@@ -164,11 +164,7 @@ export function HostCard({ item }: HostCardProps) {
     key: `host:${item.id}`,
     prefetch: () => {
       void preloadRoute({ to: "/hosts/$hostId", params: { hostId: item.id } });
-      void queryClient.prefetchQuery({
-        queryKey: queryKeys.hub.nodes.detail(item.id),
-        queryFn: ({ signal }) => nodesSource.show(item.id, signal),
-        staleTime: 15_000,
-      });
+      prefetchNodeDetail(item.id);
       if (online) {
         void queryClient.prefetchQuery({
           queryKey: queryKeys.hub.nodes.telemetrySeries(item.id, 15),

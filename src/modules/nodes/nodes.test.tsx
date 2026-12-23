@@ -463,6 +463,7 @@ describe("单机与集群 /hosts/local 主机详情", () => {
       },
       telemetry: {
         seed() {},
+        latest: (id: string) => (id === "local" ? localSample : undefined),
         latestAll: () => [localSample],
         subscribeAll: () => () => {},
         series: (id: string) => (id === "local" ? localSeries : emptySeries),

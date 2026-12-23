@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { NodeDetail } from "../../../../../modules/nodes/NodeDetail";
+import { NodeDetail } from "../../../../../modules/host-telemetry/public";
 
 export const Route = createFileRoute("/_shell/hosts/$hostId/")({
   component: function HostOverviewRoute() {

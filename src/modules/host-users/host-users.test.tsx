@@ -5,7 +5,7 @@ import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { account, createTestIdentitySource } from "../identity/testing";
 import { canGrantSudo, canRevokeSudo, hostUserKindKey, sortedSshdEntries, sshKeyStatusMeta } from "./model";
-import { createTestHostUsersSource, hostUser, sshKey } from "./testing";
+import { createTestHostUsersSource, createTestSshdSource, createTestSshKeysSource, hostUser, sshKey } from "./testing";
 
 const ALL_USER_OPS = Object.fromEntries(
   [
@@ -75,10 +75,12 @@ describe("主机用户列表页与 sshd 配置", () => {
         hostUser({ name: "ci-bot", uid: 1002, kind: "bot", has_sudo: false }),
       ],
     });
+    const sshdSource = createTestSshdSource();
 
     await renderRoute("/hosts/local/users", {
       accessSource: createTestFactSource({ ops: ALL_USER_OPS }),
       hostUsersSource,
+      sshdSource,
     });
 
     expect(await screen.findByText("alice")).toBeInTheDocument();
@@ -104,7 +106,7 @@ describe("主机用户列表页与 sshd 配置", () => {
     await user.clear(within(sshdDialog).getByLabelText("参数值"));
     await user.type(within(sshdDialog).getByLabelText("参数值"), "yes");
     await user.click(within(sshdDialog).getByRole("button", { name: "应用配置" }));
-    await waitFor(() => expect(hostUsersSource.calls).toContain("sshd.set PasswordAuthentication=yes"));
+    await waitFor(() => expect(sshdSource.calls).toContain("sshd.set PasswordAuthentication=yes"));
     expect(await screen.findByText("已更新 sshd 参数 PasswordAuthentication")).toBeInTheDocument();
   });
 
@@ -129,11 +131,13 @@ describe("主机用户列表页与 sshd 配置", () => {
   });
 });
 
-describe("单主机用户详情页（状态、sudo、SSH 密钥、控制台绑定与权限解耦）", () => {
-  it("按 has_sudo 与 disabled 状态正确渲染操作按钮，并完成启停、sudo 授收、SSH 密钥生命周期与控制台解绑", async () => {
+describe("单主机用户详情页（状态、sudo、SSH 密钥与权限解耦）", () => {
+  it("按 has_sudo 与 disabled 状态正确渲染操作按钮，并完成启停、sudo 授收与 SSH 密钥生命周期", async () => {
     const user = userEvent.setup();
     const hostUsersSource = createTestHostUsersSource({
       users: [hostUser({ name: "alice", has_sudo: false, disabled: false, can_sudo: true, can_keys: true })],
+    });
+    const sshKeysSource = createTestSshKeysSource({
       keys: {
         alice: [sshKey({ fingerprint: "SHA256:fp-active", name: "macbook", status: "active", managed: true })],
       },
@@ -148,6 +152,7 @@ describe("单主机用户详情页（状态、sudo、SSH 密钥、控制台绑�
     await renderRoute("/hosts/local/users/alice", {
       accessSource: createTestFactSource({ ops: ALL_USER_OPS }),
       hostUsersSource,
+      sshKeysSource,
       identitySource,
     });
 
@@ -174,23 +179,19 @@ describe("单主机用户详情页（状态、sudo、SSH 密钥、控制台绑�
     await user.type(within(addDialog).getByLabelText("名称"), "deploy");
     await user.type(within(addDialog).getByLabelText("公钥"), "ssh-ed25519 AAAAC3Nza deploy");
     await user.click(within(addDialog).getByRole("button", { name: "添加公钥" }));
-    await waitFor(() => expect(hostUsersSource.calls).toContain("keys.add alice deploy"));
+    await waitFor(() => expect(sshKeysSource.calls).toContain("keys.add alice deploy"));
 
     await user.click(screen.getByRole("button", { name: "生成密钥对" }));
     const genDialog = await screen.findByRole("dialog");
     await user.type(within(genDialog).getByLabelText("名称"), "botkey");
     await user.click(within(genDialog).getByRole("button", { name: "生成密钥对" }));
-    await waitFor(() => expect(hostUsersSource.calls).toContain("keys.generate alice botkey"));
+    await waitFor(() => expect(sshKeysSource.calls).toContain("keys.generate alice botkey"));
     const genResultDialog = await screen.findByRole("dialog");
     expect(within(genResultDialog).getByText("/var/lib/aircreach/keys/botkey")).toBeInTheDocument();
     const closeBtns = within(genResultDialog).getAllByRole("button", { name: "关闭" });
     if (!closeBtns[0]) throw new Error("missing close button");
     await user.click(closeBtns[0]);
-
-    // 控制台账号解绑
-    expect(screen.getByText("zhu")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "解绑" }));
-    await waitFor(() => expect(identitySource.calls).toContain("unbind zhu"));
+    expect(screen.queryByText("控制台账号绑定")).not.toBeInTheDocument();
   });
 
   it("停用用户即使 can_sudo=true 也不显示授予 sudo 按钮", async () => {
@@ -208,7 +209,7 @@ describe("单主机用户详情页（状态、sudo、SSH 密钥、控制台绑�
   });
 
   it("权限解耦：仅有 sshkey.list 权限（无 host_user.list 与 host_user.show）仍可直接管理该用户 SSH 密钥", async () => {
-    const hostUsersSource = createTestHostUsersSource({
+    const sshKeysSource = createTestSshKeysSource({
       keys: {
         alice: [sshKey({ fingerprint: "SHA256:only-ssh", name: "ci-key", status: "staged" })],
       },
@@ -221,12 +222,12 @@ describe("单主机用户详情页（状态、sudo、SSH 密钥、控制台绑�
           "sshkey.add": verdict(true, "write"),
         },
       }),
-      hostUsersSource,
+      sshKeysSource,
     });
 
     expect(await screen.findByText("ci-key")).toBeInTheDocument();
     expect(screen.getByText("暂存中")).toBeInTheDocument();
-    expect(hostUsersSource.calls).toEqual(["keys.list alice"]);
+    expect(sshKeysSource.calls).toEqual(["keys.list alice"]);
     expect(screen.queryByText("基本信息与登录状态")).not.toBeInTheDocument();
   });
 

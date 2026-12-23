@@ -9,18 +9,17 @@ import { DangerZone, DetailSection } from "../../components/composite/DetailSect
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TableSkeleton } from "../../primitive/loading";
-import { queryKeys, queryMatchers, useActionMutation, useHostQuery } from "../../api";
+import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useAvailability } from "../../access";
 import { NoAccessPage } from "../../access/ui";
 import { useNodeScope } from "../../node-scope";
 import { buildHostPath, useCurrentHostId, useNavigation } from "../../routing";
 import { canGrantSudo, canRevokeSudo, canToggleLogin, hostUserKindKey } from "./model";
-import { HostUserBindingSection } from "./HostUserBindingSection";
 import { HostUserSshKeysSection } from "./HostUserSshKeysSection";
 import type { HostUser } from "./source";
 
-/** /hosts/$hostId/users/$name：单主机用户详情页，聚合基本信息、登录/sudo 权限、SSH 密钥与控制台绑定。 */
+/** /hosts/$hostId/users/$name：单主机用户详情页，聚合基本信息、登录/sudo 权限与 SSH 密钥。 */
 export function HostUserDetailPage({ name }: { name: string }) {
   const { t } = useI18n();
   const source = useSources().hostUsers;
@@ -48,7 +47,7 @@ export function HostUserDetailPage({ name }: { name: string }) {
     },
   );
 
-  const invalidateUser = [queryMatchers.hostUsers];
+  const invalidateUser = [queryKeys.host.users.all(nodeId)];
 
   const enableUser = useActionMutation({
     mutationFn: () => source.enable(name),
@@ -77,7 +76,7 @@ export function HostUserDetailPage({ name }: { name: string }) {
   const deleteUser = useActionMutation({
     mutationFn: () => source.remove(name),
     success: () => t("hostUsers.deletedToast", { name }),
-    invalidate: [queryMatchers.hostUsers, queryMatchers.hostGroups],
+    invalidate: [queryKeys.host.users.all(nodeId), queryKeys.host.groups.all(nodeId)],
     onSuccess: () => navigatePath(buildHostPath(hostId, "/users")),
   });
 
@@ -216,8 +215,6 @@ export function HostUserDetailPage({ name }: { name: string }) {
         {canListKeys ? (
           <HostUserSshKeysSection user={name} canKeys={user?.can_keys} keysDeny={user?.keys_deny} />
         ) : null}
-
-        <HostUserBindingSection hostUser={name} />
 
         {canShowUser && user?.manageable ? (
           <DangerZone title={t("hostUsers.danger.title")} description={t("hostUsers.danger.desc", { name })}>

@@ -12,7 +12,7 @@ import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
 import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { RuntimeChip } from "../services/public";
+import { RuntimeChip } from "../../components/composite/runtime-ext";
 import { EngineConfig } from "./EngineConfig";
 import { INSTALL_DOCS, RUNTIME_STATES, runtimeExtGroups, runtimeTone } from "./model";
 import { Inventory } from "./Inventory";

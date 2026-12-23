@@ -11,9 +11,11 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TableSkeleton } from "../../primitive/loading";
-import { queryKeys, queryMatchers, useActionMutation, useHostQuery } from "../../api";
+import { queryKeys, useActionMutation, useHostQuery } from "../../api";
+import { useNodeScope } from "../../node-scope";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
+import { useHostUsersList } from "../host-users/public";
 import type { HostGroup } from "./source";
 
 /** /hosts/$hostId/groups：该节点现场用户组。sudo 与 ops 组只读；成员变更要求组 Manageable，所有写操作统一经 useActionMutation 收口。 */
@@ -21,11 +23,11 @@ export function HostGroupsPage() {
   const i18n = useI18n();
   const { t } = i18n;
   const source = useSources().hostGroups;
-  const usersSource = useSources().hostUsers;
+  const { nodeId } = useNodeScope();
   const groups = useHostQuery((n) => queryKeys.host.groups.list(n), (signal) => source.list(signal));
   const listUsersAvail = useAvailability("host_user.list");
   const canListUsers = listUsersAvail.state === "available";
-  const users = useHostQuery((n) => queryKeys.host.users.list(n), (signal) => usersSource.list(signal), { enabled: canListUsers });
+  const users = useHostUsersList(canListUsers);
   const createAvail = useAvailability("group.create");
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -36,7 +38,7 @@ export function HostGroupsPage() {
   const createGroup = useActionMutation({
     mutationFn: (groupName: string) => source.create(groupName),
     success: (_data, groupName) => t("hostGroups.created", { name: groupName }),
-    invalidate: [queryMatchers.hostGroups],
+    invalidate: [queryKeys.host.groups.all(nodeId)],
     onSuccess: () => {
       setCreateOpen(false);
       setName("");
@@ -46,20 +48,20 @@ export function HostGroupsPage() {
   const deleteGroup = useActionMutation({
     mutationFn: (groupName: string) => source.remove(groupName),
     success: (_data, groupName) => t("hostGroups.deleted", { name: groupName }),
-    invalidate: [queryMatchers.hostGroups, queryMatchers.hostUsers],
+    invalidate: [queryKeys.host.groups.all(nodeId), queryKeys.host.users.all(nodeId)],
   });
 
   const addMember = useActionMutation({
     mutationFn: (vars: { group: string; user: string }) => source.addMember(vars.group, vars.user),
     success: (_data, vars) => t("hostGroups.memberAdded", { name: vars.user, group: vars.group }),
-    invalidate: [queryMatchers.hostGroups, queryMatchers.hostUsers],
+    invalidate: [queryKeys.host.groups.all(nodeId), queryKeys.host.users.all(nodeId)],
     onSuccess: () => setSelectedUser(""),
   });
 
   const removeMember = useActionMutation({
     mutationFn: (vars: { group: string; user: string }) => source.removeMember(vars.group, vars.user),
     success: (_data, vars) => t("hostGroups.memberRemoved", { name: vars.user, group: vars.group }),
-    invalidate: [queryMatchers.hostGroups, queryMatchers.hostUsers],
+    invalidate: [queryKeys.host.groups.all(nodeId), queryKeys.host.users.all(nodeId)],
   });
 
   const activeGroup = memberGroup ? (groups.data ?? []).find((g) => g.name === memberGroup) ?? null : null;
@@ -173,17 +175,17 @@ export function HostGroupsPage() {
               </Button>
               <ActionButton
                 op="group.create"
-                resource={name}
+                resource={name.trim()}
                 variant="primary"
-                blocked={name ? undefined : t("hostGroups.needName")}
-                onRun={() => void createGroup.run(name)}
+                blocked={name.trim() ? undefined : t("hostGroups.needName")}
+                onRun={() => void createGroup.run(name.trim())}
               >
                 {t("hostGroups.create")}
               </ActionButton>
             </>
           }
         >
-          <TextField label={t("hostGroups.col.name")} mono value={name} onChange={(e) => setName(e.target.value.trim())} />
+          <TextField label={t("hostGroups.col.name")} mono value={name} onChange={(e) => setName(e.target.value)} />
         </DialogContent>
       </Dialog>
 

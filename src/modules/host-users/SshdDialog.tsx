@@ -8,21 +8,23 @@ import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TableSkeleton } from "../../primitive/loading";
-import { queryKeys, queryMatchers, useActionMutation, useHostQuery } from "../../api";
+import { queryKeys, useActionMutation, useHostQuery } from "../../api";
+import { useNodeScope } from "../../node-scope";
 import { useSources } from "../../app/sources-context";
 import { sortedSshdEntries } from "./model";
 
 export function SshdDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useI18n();
-  const source = useSources().hostUsers;
-  const sshd = useHostQuery((n) => queryKeys.host.users.sshd(n), (signal) => source.showSshd(signal), { enabled: open });
+  const source = useSources().sshd;
+  const { nodeId } = useNodeScope();
+  const sshd = useHostQuery((n) => queryKeys.host.sshd(n), (signal) => source.show(signal), { enabled: open });
   const [editKey, setEditKey] = useState("");
   const [editValue, setEditValue] = useState("");
 
   const updateSshd = useActionMutation({
-    mutationFn: (vars: { key: string; value: string }) => source.setSshd(vars),
+    mutationFn: (vars: { key: string; value: string }) => source.set(vars),
     success: (_data, vars) => t("hostUsers.sshd.updated", { key: vars.key }),
-    invalidate: [queryMatchers.hostSshd],
+    invalidate: [queryKeys.host.sshd(nodeId)],
     onSuccess: () => {
       setEditKey("");
       setEditValue("");
@@ -93,14 +95,14 @@ export function SshdDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                 label={t("hostUsers.sshd.col.key")}
                 mono
                 value={editKey}
-                onChange={(e) => setEditKey(e.target.value.trim())}
+                onChange={(e) => setEditKey(e.target.value)}
                 placeholder="PasswordAuthentication"
               />
               <TextField
                 label={t("hostUsers.sshd.col.value")}
                 mono
                 value={editValue}
-                onChange={(e) => setEditValue(e.target.value.trim())}
+                onChange={(e) => setEditValue(e.target.value)}
                 placeholder="no"
               />
             </div>
@@ -109,8 +111,8 @@ export function SshdDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                 op="sshd.set"
                 variant="primary"
                 size="sm"
-                blocked={editKey && editValue ? undefined : t("hostUsers.sshd.needKeyValue")}
-                onRun={() => void updateSshd.run({ key: editKey, value: editValue })}
+                blocked={editKey.trim() && editValue.trim() ? undefined : t("hostUsers.sshd.needKeyValue")}
+                onRun={() => void updateSshd.run({ key: editKey.trim(), value: editValue.trim() })}
               >
                 {t("hostUsers.sshd.apply")}
               </ActionButton>

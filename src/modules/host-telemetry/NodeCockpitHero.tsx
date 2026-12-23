@@ -6,7 +6,7 @@ import { SpotlightCard } from "../../motion";
 import { StatusIndicator } from "../../primitive/status";
 import { CapabilityBadges, MetricFlow, OpticalRingGauge } from "../../components/visual";
 import type { ResolvedHostMeta } from "../../primitive/host-meta";
-import type { NodeRecord } from "./source";
+import type { NodeRecord } from "../nodes/public";
 import { fmtBytes, fmtUptime, ringTone, splitRate } from "./node-telemetry-format";
 
 export interface NodeCockpitHeroProps {

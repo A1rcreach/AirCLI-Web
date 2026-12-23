@@ -1,4 +1,6 @@
-import type { HostSSHKey, HostSSHKeyGenerated, HostSshdState, HostUser, HostUsersSource } from "./source";
+import type { HostUser, HostUsersSource } from "./source";
+import type { HostSSHKey, HostSSHKeyGenerated, SshKeysSource } from "./ssh-keys-source";
+import type { HostSshdState, SshdSource } from "./sshd-source";
 
 export function hostUser(p: Partial<HostUser> = {}): HostUser {
   return {
@@ -32,24 +34,10 @@ export function sshKey(p: Partial<HostSSHKey> = {}): HostSSHKey {
   };
 }
 
-interface TestHostUsersInit {
-  users?: HostUser[];
-  keys?: Record<string, HostSSHKey[]>;
-  sshd?: HostSshdState;
-  failOn?: Partial<Record<keyof HostUsersSource, Error>>;
-}
-
 export function createTestHostUsersSource(
-  init: TestHostUsersInit = {},
-): HostUsersSource & { users: HostUser[]; keys: Record<string, HostSSHKey[]>; sshd: HostSshdState; calls: string[] } {
+  init: { users?: HostUser[]; failOn?: Partial<Record<keyof HostUsersSource, Error>> } = {},
+): HostUsersSource & { users: HostUser[]; calls: string[] } {
   const users: HostUser[] = structuredClone(init.users ?? []);
-  const keys: Record<string, HostSSHKey[]> = structuredClone(init.keys ?? {});
-  const sshd: HostSshdState = structuredClone(
-    init.sshd ?? {
-      settings: { PasswordAuthentication: "no", PermitRootLogin: "prohibit-password" },
-      managed: { PasswordAuthentication: "no" },
-    },
-  );
   const calls: string[] = [];
   const maybeFail = (method: keyof HostUsersSource) => {
     const err = init.failOn?.[method];
@@ -63,8 +51,6 @@ export function createTestHostUsersSource(
 
   return {
     users,
-    keys,
-    sshd,
     calls,
     async list() {
       calls.push("list");
@@ -79,19 +65,19 @@ export function createTestHostUsersSource(
       return { ...found };
     },
     async create(p) {
-      calls.push("create " + p.name + " " + p.kind);
+      calls.push(`create ${p.name} ${p.kind}`);
       maybeFail("create");
       users.push(hostUser({ name: p.name, kind: p.kind, uid: 1000 + users.length + 1 }));
     },
     async disable(name) {
       calls.push("disable " + name);
       maybeFail("disable");
-      editUser(name, (u) => ({ ...u, disabled: true }));
+      editUser(name, (u) => ({ ...u, disabled: true, login: false, can_sudo: false }));
     },
     async enable(name) {
       calls.push("enable " + name);
       maybeFail("enable");
-      editUser(name, (u) => ({ ...u, disabled: false }));
+      editUser(name, (u) => ({ ...u, disabled: false, login: true, can_sudo: true }));
     },
     async remove(name) {
       calls.push("delete " + name);
@@ -109,66 +95,96 @@ export function createTestHostUsersSource(
       maybeFail("revokeSudo");
       editUser(name, (u) => ({ ...u, has_sudo: false }));
     },
-    async listKeys(user) {
+  };
+}
+
+export function createTestSshKeysSource(
+  init: { keys?: Record<string, HostSSHKey[]>; failOn?: Partial<Record<keyof SshKeysSource, Error>> } = {},
+): SshKeysSource & { keys: Record<string, HostSSHKey[]>; calls: string[] } {
+  const keys: Record<string, HostSSHKey[]> = structuredClone(init.keys ?? {});
+  const calls: string[] = [];
+  const maybeFail = (method: keyof SshKeysSource) => {
+    const err = init.failOn?.[method];
+    if (err) throw err;
+  };
+  return {
+    keys,
+    calls,
+    async list(user) {
       calls.push("keys.list " + user);
-      maybeFail("listKeys");
+      maybeFail("list");
       return [...(keys[user] ?? [])];
     },
-    async addKey(p) {
-      calls.push("keys.add " + p.host_user + " " + p.name);
-      maybeFail("addKey");
-      keys[p.host_user] = [
-        ...(keys[p.host_user] ?? []),
-        sshKey({ fingerprint: "SHA256:added-" + (keys[p.host_user]?.length ?? 0), name: p.name }),
-      ];
+    async add(p) {
+      calls.push(`keys.add ${p.host_user} ${p.name}`);
+      maybeFail("add");
+      keys[p.host_user] = [...(keys[p.host_user] ?? []), sshKey({ name: p.name, fingerprint: "SHA256:new-" + p.name, comment: p.name })];
     },
-    async generateKey(p): Promise<HostSSHKeyGenerated> {
-      calls.push("keys.generate " + p.host_user + " " + p.name);
-      maybeFail("generateKey");
-      const fp = "SHA256:generated-" + p.name;
-      keys[p.host_user] = [...(keys[p.host_user] ?? []), sshKey({ fingerprint: fp, name: p.name })];
+    async generate(p): Promise<HostSSHKeyGenerated> {
+      calls.push(`keys.generate ${p.host_user} ${p.name}`);
+      maybeFail("generate");
+      const fp = "SHA256:gen-" + p.name;
+      keys[p.host_user] = [...(keys[p.host_user] ?? []), sshKey({ name: p.name, fingerprint: fp })];
       return {
-        op_id: "op-gen-1",
+        op_id: "op-gen-" + p.name,
         fingerprint: fp,
-        public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGen " + p.name,
+        public_key: "ssh-ed25519 AAAAC3Nza generated",
         private_key_path: "/var/lib/aircreach/keys/" + p.name,
       };
     },
-    async enableKey(p) {
-      calls.push("keys.enable " + p.host_user + " " + p.fingerprint);
-      maybeFail("enableKey");
-      keys[p.host_user] = (keys[p.host_user] ?? []).map((k) => (k.fingerprint === p.fingerprint ? { ...k, status: "active" } : k));
+    async enable(p) {
+      calls.push(`keys.enable ${p.host_user} ${p.fingerprint}`);
+      maybeFail("enable");
+      keys[p.host_user] = (keys[p.host_user] ?? []).map((k) => (k.fingerprint === p.fingerprint ? { ...k, status: "active", live: true } : k));
     },
-    async disableKey(p) {
-      calls.push("keys.disable " + p.host_user + " " + p.fingerprint);
-      maybeFail("disableKey");
-      keys[p.host_user] = (keys[p.host_user] ?? []).map((k) => (k.fingerprint === p.fingerprint ? { ...k, status: "disabled" } : k));
+    async disable(p) {
+      calls.push(`keys.disable ${p.host_user} ${p.fingerprint}`);
+      maybeFail("disable");
+      keys[p.host_user] = (keys[p.host_user] ?? []).map((k) => (k.fingerprint === p.fingerprint ? { ...k, status: "disabled", live: false } : k));
     },
-    async rotateKey(p) {
-      calls.push("keys.rotate " + p.host_user + " " + p.old_fingerprint);
-      maybeFail("rotateKey");
-      keys[p.host_user] = (keys[p.host_user] ?? []).map((k) =>
-        k.fingerprint === p.old_fingerprint ? { ...k, fingerprint: "SHA256:rotated-key" } : k,
-      );
+    async rotate(p) {
+      calls.push(`keys.rotate ${p.host_user} ${p.old_fingerprint}`);
+      maybeFail("rotate");
+      keys[p.host_user] = (keys[p.host_user] ?? []).map((k) => (k.fingerprint === p.old_fingerprint ? { ...k, fingerprint: "SHA256:rotated" } : k));
     },
-    async revokeKey(p) {
-      calls.push("keys.revoke " + p.host_user + " " + p.fingerprint);
-      maybeFail("revokeKey");
-      keys[p.host_user] = (keys[p.host_user] ?? []).map((k) => (k.fingerprint === p.fingerprint ? { ...k, status: "revoked" } : k));
+    async revoke(p) {
+      calls.push(`keys.revoke ${p.host_user} ${p.fingerprint}`);
+      maybeFail("revoke");
+      keys[p.host_user] = (keys[p.host_user] ?? []).map((k) => (k.fingerprint === p.fingerprint ? { ...k, status: "revoked", live: false } : k));
     },
-    async pruneKeys(user) {
+    async prune(user) {
       calls.push("keys.prune " + user);
-      maybeFail("pruneKeys");
+      maybeFail("prune");
       keys[user] = (keys[user] ?? []).filter((k) => k.status !== "revoked");
     },
-    async showSshd() {
-      calls.push("sshd.show");
-      maybeFail("showSshd");
-      return { settings: { ...sshd.settings }, managed: { ...sshd.managed } };
+  };
+}
+
+export function createTestSshdSource(
+  init: { sshd?: HostSshdState; failOn?: Partial<Record<keyof SshdSource, Error>> } = {},
+): SshdSource & { sshd: HostSshdState; calls: string[] } {
+  const sshd: HostSshdState = structuredClone(
+    init.sshd ?? {
+      settings: { PasswordAuthentication: "no", PermitRootLogin: "prohibit-password" },
+      managed: { PasswordAuthentication: "no" },
     },
-    async setSshd(p) {
-      calls.push("sshd.set " + p.key + "=" + p.value);
-      maybeFail("setSshd");
+  );
+  const calls: string[] = [];
+  const maybeFail = (method: keyof SshdSource) => {
+    const err = init.failOn?.[method];
+    if (err) throw err;
+  };
+  return {
+    sshd,
+    calls,
+    async show() {
+      calls.push("sshd.show");
+      maybeFail("show");
+      return structuredClone(sshd);
+    },
+    async set(p) {
+      calls.push(`sshd.set ${p.key}=${p.value}`);
+      maybeFail("set");
       sshd.settings[p.key] = p.value;
       sshd.managed[p.key] = p.value;
     },

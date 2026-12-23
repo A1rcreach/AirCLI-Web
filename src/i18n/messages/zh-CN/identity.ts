@@ -162,4 +162,11 @@ export const identity = {
   "identity.remote.revokedDone": "已吊销 {name}",
   "identity.credentialGone": "{id} 不存在或已删除。",
   "identity.tokens": "API 令牌",
+  "identity.binding.bind": "绑定本机账号",
+  "identity.binding.unbind": "解绑本机账号",
+  "identity.binding.hint": "仅绑定 Hub 控制面所在本机的 OS 账号，不影响远端节点。",
+  "identity.binding.placeholder": "输入本机 OS 用户名",
+  "identity.binding.needHost": "先输入要绑定的本机 OS 用户名。",
+  "identity.binding.boundToast": "已将账号 {account} 绑定到本机账号 {host}",
+  "identity.binding.unboundToast": "已解绑账号 {account} 的本机账号",
 } as const;

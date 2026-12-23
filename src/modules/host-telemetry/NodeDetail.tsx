@@ -1,10 +1,8 @@
 import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { FilePenLine, RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { useDomainQuery, useNodeTelemetry, queryKeys, useActionMutation } from "../../api";
+import { useNodeTelemetry } from "../../api";
 import { useAvailability } from "../../access";
-import { useSources } from "../../app/sources-context";
 import { JitNodePanel } from "../jit/public";
 import { KpiGridSkeleton, ListSkeleton, TelemetryChartGroupSkeleton } from "../../primitive/loading";
 import { useStaggerEntrance } from "../../motion";
@@ -18,56 +16,29 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { OsBadge, RegionBadge } from "../../components/visual";
 import { resolveHostMeta } from "../../primitive/host-meta";
 import { useNow } from "../../primitive/time";
-import { LOCAL_HOST_ID, useNavigation } from "../../routing";
+import { LOCAL_HOST_ID } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";
-import { InventoryList } from "./InventoryList";
-import { NodeStatusBadge } from "./labels";
-import { asNodeStatus, staleHint } from "./model";
-import { NodeEditDialog } from "./NodeEditDialog";
-import { DesiredDialog } from "./DesiredDialog";
+import {
+  asNodeStatus,
+  DesiredDialog,
+  InventoryList,
+  NodeEditDialog,
+  NodeStatusBadge,
+  staleHint,
+  useNodeDetailGovernance,
+} from "../nodes/public";
 import { NodeCockpitHero } from "./NodeCockpitHero";
 import { NodeTelemetryBento } from "./NodeTelemetryBento";
 import { NodeDetailPanels } from "./NodeDetailPanels";
 import { NodeCapabilitiesPanel } from "./NodeCapabilitiesPanel";
 import { NodeTopProcessesPanel } from "./NodeTopProcessesPanel";
-import type { NodeDetail as NodeDetailData, NodeRecord } from "./source";
 import { pct } from "./node-telemetry-format";
 
 export function NodeDetail({ id }: { id: string }) {
   const { t, format, locale } = useI18n();
   const mapLocale = locale === "en" ? "en" : "zh";
-  const source = useSources().nodes;
   const now = useNow();
-  const { navigate } = useNavigation();
-  const queryClient = useQueryClient();
-  // 从首页已拉取的节点列表缓存秒出首帧主机概要，避免点击卡片进入 /hosts/local 时闪出一帧骨架屏
-  const detail = useDomainQuery<NodeDetailData>(
-    queryKeys.hub.nodes.detail(id),
-    (signal) => source.show(id, signal),
-    {
-      placeholderData: (prev) => {
-        if (prev) return prev;
-        const cachedList = queryClient.getQueryData<readonly NodeRecord[]>(queryKeys.hub.nodes.list);
-        if (!cachedList?.length) return undefined;
-        const matched =
-          cachedList.find((item) => item.id === id) ??
-          (id === LOCAL_HOST_ID && cachedList.length === 1 ? cachedList[0] : undefined);
-        return matched ? { node: matched, inventoryJson: "" } : undefined;
-      },
-    },
-  );
-  const resolvedNodeId = detail.status === "success" ? detail.data.node.id : id;
-  const leaveNode = useActionMutation({
-    mutationFn: () => source.leave(resolvedNodeId),
-    success: () => t("nodes.danger.left"),
-    invalidate: [queryKeys.hub.nodes.all],
-    onSuccess: () => void navigate({ to: "/overview" }),
-  });
-  const revokeNode = useActionMutation({
-    mutationFn: () => source.revoke(resolvedNodeId),
-    success: () => t("nodes.danger.revoked"),
-    invalidate: [queryKeys.hub.nodes.all],
-  });
+  const { detail, resolvedNodeId, leaveNode, revokeNode } = useNodeDetailGovernance(id);
   const desiredSubmitAvail = useAvailability("node.desired.submit");
   const [editing, setEditing] = useState(false);
   const [desiredOpen, setDesiredOpen] = useState(false);

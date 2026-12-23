@@ -164,4 +164,11 @@ export const identity: Record<keyof typeof identityZh, string> = {
   "identity.remote.revokedDone": "Revoked {name}",
   "identity.credentialGone": "{id} does not exist or was deleted.",
   "identity.tokens": "API Tokens",
+  "identity.binding.bind": "Bind local user",
+  "identity.binding.unbind": "Unbind local user",
+  "identity.binding.hint": "Maps only to a local OS user on the Hub host; remote spokes are unaffected.",
+  "identity.binding.placeholder": "Enter local OS username",
+  "identity.binding.needHost": "Enter a local OS username to bind first.",
+  "identity.binding.boundToast": "Bound account {account} to local user {host}",
+  "identity.binding.unboundToast": "Unbound local user from account {account}",
 };

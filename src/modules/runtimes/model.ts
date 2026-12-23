@@ -1,6 +1,6 @@
 import type { BadgeTone } from "../../components/base/Badge";
 import type { ExtDiskUse } from "../../contract/contract";
-import { writeExtensions, type ExtAction } from "../services/public";
+import { writeExtensions, type ExtAction } from "../../components/composite/runtime-ext";
 import type { Text } from "../../contract/contract";
 import type { RuntimeStatus } from "./source";
 

@@ -13,8 +13,7 @@ import { CapabilityBadges, MetricFlow, MetricIcon, OsBadge, RegionBadge, type Me
 import type { ResolvedHostMeta } from "../../primitive/host-meta";
 import { SharedSurface } from "../../primitive/shared-element";
 import { sharedId } from "../../primitive/shared-id";
-import { staleHint } from "./model";
-import type { NodeRecord } from "./source";
+import { staleHint, type NodeRecord } from "../nodes/public";
 import { fmtBytes, fmtRate } from "./node-telemetry-format";
 
 /** 磨砂水晶侧栏发丝分隔键值条目 */

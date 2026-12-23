@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { NodeTelemetrySnapshot, NodeTelemetryTopResult } from "../../contract/contract";
 import { renderWithProviders } from "../../testing/render-with-providers";
+import { createTestFactSource, verdict } from "../../access/testing";
 import { createAppClient } from "../../api";
 import { createTelemetryStream, type ControlTransport, type SessionChannel } from "../../control";
 import { ControlError } from "../../control/transport";
@@ -12,7 +13,7 @@ import { NodeTopProcessesPanel } from "./NodeTopProcessesPanel";
 
 function makeClient(onCall: (op: string, params: unknown) => Promise<unknown>) {
   const telemetry = createTelemetryStream({
-    open: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }),
+    factory: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }),
   });
   const transport: ControlTransport = {
     call: async <T,>(op: string, params?: unknown) => ({ result: (await onCall(op, params)) as T, authzRevision: 1 }),
@@ -100,7 +101,10 @@ describe("Sentinel Batch 3 驾驶舱组件", () => {
       return topRes;
     });
 
-    await await renderWithProviders(<NodeTopProcessesPanel nodeId="n-1" online />, { client });
+    await renderWithProviders(<NodeTopProcessesPanel nodeId="n-1" online />, {
+      client,
+      accessSource: createTestFactSource({ ops: { "node.telemetry.top": verdict(true) } }),
+    });
     expect(calls).toEqual([]);
 
     const user = userEvent.setup();
@@ -116,7 +120,10 @@ describe("Sentinel Batch 3 驾驶舱组件", () => {
     });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      renderWithProviders(<NodeTopProcessesPanel nodeId="n-1" online />, { client });
+      await renderWithProviders(<NodeTopProcessesPanel nodeId="n-1" online />, {
+      client,
+      accessSource: createTestFactSource({ ops: { "node.telemetry.top": verdict(true) } }),
+    });
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "查看进程" }));
       expect(await screen.findByText("仅管理员可按需查看宿主机进程列表。")).toBeTruthy();
@@ -128,7 +135,7 @@ describe("Sentinel Batch 3 驾驶舱组件", () => {
 
 import { HostCard } from "../overview/HostCard";
 import { buildHostWallItems, resolveOverviewHostDirectory } from "../overview/model";
-import type { NodeRecord } from "./source";
+import type { NodeRecord } from "../nodes/public";
 
 function makeTestNode(id: string, status: NodeRecord["status"] = "online"): NodeRecord {
   return {
@@ -195,22 +202,22 @@ describe("HostCard 2×2 核心指标与缺失态", () => {
     );
 
     // n-cores: CPU 42.5%, Load 2.00 (4c · 50%), Disk /data
-    const coresCard = container.querySelector('[data-host-card="n-cores"]')!;
-    expect(coresCard.textContent).toContain("42.5%");
-    expect(coresCard.textContent).toContain("2.00");
-    expect(coresCard.textContent).toContain("4c · 50%");
-    expect(coresCard.textContent).toContain("/data");
+    const coresCard = container.querySelector('[data-host-card="n-cores"]');
+    expect(coresCard?.textContent).toContain("42.5%");
+    expect(coresCard?.textContent).toContain("2.00");
+    expect(coresCard?.textContent).toContain("4c · 50%");
+    expect(coresCard?.textContent).toContain("/data");
 
     // n-nocores: 缺核数时仅显 load1 数值 1.50，且负载格不画 HairlineMeter 进度条，缺失 CPU/Mem/Disk 严格显示 —
-    const noCoresCard = container.querySelector('[data-host-card="n-nocores"]')!;
-    const loadCell = noCoresCard.querySelector('[data-metric-cell="负载"]')!;
-    expect(loadCell.textContent).toContain("1.50");
-    expect(loadCell.querySelector('[role="progressbar"]')).toBeNull();
-    expect(noCoresCard.querySelector('[data-metric-cell="CPU 使用率"]')!.textContent).toContain("—");
+    const noCoresCard = container.querySelector('[data-host-card="n-nocores"]');
+    const loadCell = noCoresCard?.querySelector('[data-metric-cell="负载"]');
+    expect(loadCell?.textContent).toContain("1.50");
+    expect(loadCell?.querySelector('[role="progressbar"]')).toBeNull();
+    expect(noCoresCard?.querySelector('[data-metric-cell="CPU 使用率"]')?.textContent).toContain("—");
 
     // n-off: 离线严格显示 —
-    const offCard = container.querySelector('[data-host-card="n-off"]')!;
-    expect(offCard.querySelector('[data-metric-cell="CPU 使用率"]')!.textContent).toContain("—");
-    expect(offCard.querySelector('[data-metric-cell="负载"]')!.textContent).toContain("—");
+    const offCard = container.querySelector('[data-host-card="n-off"]');
+    expect(offCard?.querySelector('[data-metric-cell="CPU 使用率"]')?.textContent).toContain("—");
+    expect(offCard?.querySelector('[data-metric-cell="负载"]')?.textContent).toContain("—");
   });
 });

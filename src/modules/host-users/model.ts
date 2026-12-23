@@ -1,6 +1,7 @@
 import type { BadgeTone } from "../../components/base/Badge";
 import type { MessageKey } from "../../i18n/locale";
-import type { HostSshdState, HostUser } from "./source";
+import type { HostUser } from "./source";
+import type { HostSshdState } from "./sshd-source";
 
 export const HOST_USER_KINDS = ["human", "bot", "system"] as const;
 export type HostUserKind = (typeof HOST_USER_KINDS)[number];

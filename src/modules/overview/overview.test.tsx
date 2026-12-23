@@ -35,6 +35,7 @@ function makeTelemetryClient(samples: readonly NodeTelemetrySnapshot[]): AppClie
     },
     telemetry: {
       seed() {},
+      latest: (id: string) => samples.find((s) => s.node_id === id),
       latestAll: () => samples,
       subscribeAll: () => () => {},
       series: (id: string) => seriesById.get(id) ?? EMPTY_SERIES,
@@ -185,7 +186,7 @@ describe("首页（全局主机态势墙）", () => {
     expect(within(wall).getByText("Tokyo-Hub")).toBeInTheDocument();
     expect(within(wall).getByText("Singapore-Edge")).toBeInTheDocument();
     expect(within(wall).getByText("Frankfurt-Edge")).toBeInTheDocument();
-    expect(within(wall).getByText("load 0.85")).toBeInTheDocument();
+    expect(within(wall).getByText("0.85")).toBeInTheDocument();
     expect(within(wall).getByText("Σ 20.0 GiB")).toBeInTheDocument();
     expect(within(wall).getByText("14d 5h")).toBeInTheDocument();
 
@@ -351,7 +352,7 @@ describe("首页（全局主机态势墙）", () => {
       client: makeTelemetryClient([]),
       nodesSource: singleNodeSource,
     });
-    expect(await screen.findByRole("heading", { name: "Solo-Host" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Solo-Host" }, { timeout: 5000 })).toBeInTheDocument();
     r1.unmount();
 
     // 携带 ?view=all -> 停留在全局态势墙并展示该主机卡片

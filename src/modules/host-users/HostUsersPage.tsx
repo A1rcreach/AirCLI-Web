@@ -11,7 +11,8 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TableSkeleton } from "../../primitive/loading";
-import { queryKeys, queryMatchers, useActionMutation, useHostQuery } from "../../api";
+import { queryKeys, useActionMutation, useHostQuery } from "../../api";
+import { useNodeScope } from "../../node-scope";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
 import { buildHostPath, useCurrentHostId, useNavigation } from "../../routing";
@@ -19,12 +20,13 @@ import { HOST_USER_KINDS, hostUserKindKey, type HostUserKind } from "./model";
 import { SshdDialog } from "./SshdDialog";
 import type { HostUser } from "./source";
 
-/** /hosts/$hostId/users：该节点现场主机用户列表；点击用户进入单用户详情页管理状态、sudo、SSH 密钥与控制台绑定。 */
+/** /hosts/$hostId/users：该节点现场主机用户列表；点击用户进入单用户详情页管理状态、sudo 与 SSH 密钥。 */
 export function HostUsersPage() {
   const i18n = useI18n();
   const { t } = i18n;
   const source = useSources().hostUsers;
   const hostId = useCurrentHostId();
+  const { nodeId } = useNodeScope();
   const { navigatePath } = useNavigation();
   const users = useHostQuery((n) => queryKeys.host.users.list(n), (signal) => source.list(signal));
   const createAvail = useAvailability("host_user.create");
@@ -38,7 +40,7 @@ export function HostUsersPage() {
   const createUser = useActionMutation({
     mutationFn: (vars: { name: string; kind: HostUserKind }) => source.create(vars),
     success: (_data, vars) => t("hostUsers.created", { name: vars.name }),
-    invalidate: [queryMatchers.hostUsers],
+    invalidate: [queryKeys.host.users.all(nodeId)],
     onSuccess: () => {
       setCreateOpen(false);
       setName("");
@@ -171,10 +173,10 @@ export function HostUsersPage() {
               </Button>
               <ActionButton
                 op="host_user.create"
-                resource={name}
+                resource={name.trim()}
                 variant="primary"
-                blocked={name ? undefined : t("hostUsers.needName")}
-                onRun={() => void createUser.run({ name, kind })}
+                blocked={name.trim() ? undefined : t("hostUsers.needName")}
+                onRun={() => void createUser.run({ name: name.trim(), kind })}
               >
                 {t("hostUsers.create")}
               </ActionButton>
@@ -182,7 +184,7 @@ export function HostUsersPage() {
           }
         >
           <div className="flex flex-col gap-3">
-            <TextField label={t("hostUsers.col.name")} mono value={name} onChange={(e) => setName(e.target.value.trim())} />
+            <TextField label={t("hostUsers.col.name")} mono value={name} onChange={(e) => setName(e.target.value)} />
             <Select
               label={t("hostUsers.col.kind")}
               value={kind}

@@ -79,11 +79,14 @@ export const queryKeys = {
       list: (nodeId: NodeId) => ["host", scope(nodeId), "users", "list"] as const,
       detail: (nodeId: NodeId, name: string) => ["host", scope(nodeId), "users", "detail", name] as const,
       keys: (nodeId: NodeId, name: string) => ["host", scope(nodeId), "users", "detail", name, "keys"] as const,
-      sshd: (nodeId: NodeId) => ["host", scope(nodeId), "users", "sshd"] as const,
     },
+    sshd: (nodeId: NodeId) => ["host", scope(nodeId), "sshd"] as const,
     groups: {
       all: (nodeId: NodeId) => ["host", scope(nodeId), "groups"] as const,
       list: (nodeId: NodeId) => ["host", scope(nodeId), "groups", "list"] as const,
+    },
+    telemetry: {
+      top: (nodeId: NodeId) => ["host", scope(nodeId), "telemetry", "top"] as const,
     },
   },
   hub: {
@@ -107,6 +110,8 @@ export const queryKeys = {
       /** 节点目录（控制面原始 NodeInfo[]，经 client.call("node.list")；与 list 形状不同，必须分开缓存） */
       directory: ["hub", "nodes", "directory"] as const,
       hubStatus: ["hub", "nodes", "hub"] as const,
+      /** 控制面原始 node.hub.status（AppFrame 作用域解析用；与 mapped HubStatus 形状不同） */
+      hubStatusRaw: ["hub", "nodes", "hub-raw"] as const,
       detail: (id: string) => ["hub", "nodes", "detail", id] as const,
       tokens: ["hub", "nodes", "tokens"] as const,
       syncJobs: ["hub", "nodes", "sync"] as const,
@@ -207,7 +212,7 @@ export const queryMatchers = {
     matchHostDomain("users", (k) => k[3] === "detail" && k[4] === name),
   hostUserKeys: (name: string): QueryMatcher =>
     matchHostDomain("users", (k) => k[3] === "detail" && k[4] === name && k[5] === "keys"),
-  hostSshd: matchHostDomain("users", (k) => k[3] === "sshd"),
+  hostSshd: matchHostDomain("sshd"),
   hostGroups: matchHostDomain("groups"),
   hubDomain: (domain: string): QueryMatcher => ({ queryKey }) => queryKey[0] === "hub" && queryKey[1] === domain,
   /** 大盘手动刷新：大盘自身查询 + 大盘遥测序列 + 集群最新遥测 */

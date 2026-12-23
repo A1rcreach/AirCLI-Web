@@ -20,8 +20,8 @@ import { ActionConfirmDialog, type PendingMenuAction } from "../../components/co
 import { InlineError } from "../../components/composite/InlineError";
 import { queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
-import type { ExtAction } from "../services/public";
-import { ExtFields, useExtForm } from "../services/public";
+import type { ExtAction } from "../../components/composite/runtime-ext";
+import { ExtFields, useExtForm } from "../../components/composite/runtime-ext";
 import { unsupportedReason } from "./model";
 import type { RuntimeStatus } from "./source";
 

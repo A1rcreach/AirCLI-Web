@@ -20,6 +20,7 @@ const ADMIN_OPS = Object.fromEntries(
     ["access.show", verdict(true)],
     ["access.role.rollback", verdict(true, "write")],
     ["access.role.reset", verdict(true, "write")],
+    ["cert.remote_cli.list", verdict(true)],
     ["cert.remote_cli.revoke", verdict(true, "write")],
   ] as const,
 );
@@ -96,6 +97,25 @@ describe("身份页", () => {
     await userEvent.click(screen.getByRole("button", { name: "停用" }));
     await waitFor(() => expect(src.calls).toContain("disable li"));
     expect(await screen.findAllByText("已停用")).not.toHaveLength(0);
+  });
+
+  it("账号详情：绑定与解绑 Hub 本机 OS 账号", async () => {
+    const src = identity();
+    const bindOps = {
+      ...ADMIN_OPS,
+      "identity.account.bind": verdict(true, "write"),
+      "identity.account.unbind": verdict(true, "write"),
+    };
+    const r1 = await renderRoute("/governance/identity/accounts/li", { identitySource: src, accessSource: createTestFactSource({ ops: bindOps }) });
+    expect(await screen.findByText("仅绑定 Hub 控制面所在本机的 OS 账号，不影响远端节点。")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("本机账号"), "ops-local");
+    await userEvent.click(screen.getByRole("button", { name: "绑定本机账号" }));
+    await waitFor(() => expect(src.calls).toContain("bind li ops-local"));
+    r1.unmount();
+
+    await renderRoute("/governance/identity/accounts/zhu", { identitySource: src, accessSource: createTestFactSource({ ops: bindOps }) });
+    await userEvent.click(await screen.findByRole("button", { name: "解绑本机账号" }));
+    await waitFor(() => expect(src.calls).toContain("unbind zhu"));
   });
 
   it("角色详情：与预置模板的值比较，回滚到旧版本", async () => {

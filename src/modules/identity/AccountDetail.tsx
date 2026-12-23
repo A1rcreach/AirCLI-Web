@@ -9,9 +9,11 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Select } from "../../components/base/Select";
+import { TextField } from "../../components/base/TextField";
 import { Badge } from "../../components/base/Badge";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useAvailability } from "../../access";
 import { useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useAccessState } from "../../access";
@@ -30,6 +32,8 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
   const accounts = useDomainQuery(queryKeys.hub.identity.accounts, (signal) => source.accounts(signal));
   const roles = useDomainQuery(queryKeys.hub.identity.roles, (signal) => source.roles(signal));
   const [adding, setAdding] = useState("");
+  const [hostInput, setHostInput] = useState("");
+  const canBind = useAvailability("identity.account.bind", name).state === "available";
   // 自己的会话只在设置页“我的登录会话”里管理，这里只管别人的
   const self = useAccessState().snapshot?.account === name;
   const close = useCallback(() => void navigate({ to: "/governance/identity/accounts", search: { ...search } }), [navigate, search]);
@@ -78,6 +82,48 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                     ...(a.note ? [[t("identity.create.note"), a.note] as const] : []),
                   ]}
                 />
+                {a.host ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
+                    <span className="text-xs text-fg-tertiary">{t("identity.binding.hint")}</span>
+                    <ActionButton
+                      op="identity.account.unbind"
+                      resource={name}
+                      size="sm"
+                      variant="ghost"
+                      onRun={() => void act(() => source.unbindHost(name), t("identity.binding.unboundToast", { account: name }))}
+                    >
+                      {t("identity.binding.unbind")}
+                    </ActionButton>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex flex-col gap-2 border-t border-line-subtle pt-3">
+                    <div className="flex items-end gap-2">
+                      <div className="min-w-0 flex-1">
+                        <TextField
+                          label={t("identity.col.host")}
+                          mono
+                          value={hostInput}
+                          onChange={(e) => setHostInput(e.target.value)}
+                          placeholder={t("identity.binding.placeholder")}
+                        />
+                      </div>
+                      <ActionButton
+                        op="identity.account.bind"
+                        resource={name}
+                        size="sm"
+                        variant="secondary"
+                        blocked={canBind && !hostInput.trim() ? t("identity.binding.needHost") : undefined}
+                        onRun={() => {
+                          const target = hostInput.trim();
+                          if (target) void act(() => source.bindHost(name, target), t("identity.binding.boundToast", { account: name, host: target }), () => setHostInput(""));
+                        }}
+                      >
+                        {t("identity.binding.bind")}
+                      </ActionButton>
+                    </div>
+                    <p className="text-xs text-fg-tertiary">{t("identity.binding.hint")}</p>
+                  </div>
+                )}
               </DetailSection>
               <DetailSection title={t("identity.col.roles")} icon={<Shield aria-hidden />} aside={<span className="font-mono">{a.roles.length}</span>}>
                 <p className="mb-2.5 text-xs text-fg-tertiary">{t("identity.rolesUnion")}</p>
