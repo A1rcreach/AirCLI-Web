@@ -15,8 +15,10 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Switch } from "../../components/base/Switch";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { MatcherEditor, validateMatchers } from "../../components/composite/MatcherEditor";
-import { formatMatchersSummary, parseListItems } from "./model";
+import { MatcherEditor } from "../../components/composite/MatcherEditor";
+import { validateMatchers } from "../../components/composite/matcher-validation";
+import { ChannelChipPicker, FormDialogFooter } from "./FormPrimitives";
+import { formatMatchersSummary, parseListItems, parseStrictInt, validateEntityName } from "./model";
 import {
   useChannelsQuery,
   useCreateRouteMutation,
@@ -26,32 +28,35 @@ import {
   useUpdateRouteMutation,
 } from "./query";
 
+const MAX_GROUP_WAIT_SEC = 3600;
+const MAX_REPEAT_OR_ESCALATE_SEC = 86400 * 7;
+
 interface RouteDraft {
   name: string;
-  priority: number;
+  priorityText: string;
   enabled: boolean;
   matchers: readonly NotifyMatcherSpec[];
   channelIds: readonly string[];
   continueChain: boolean;
   groupByText: string;
-  groupWaitSec: number;
-  repeatIntervalSec: number;
-  escalateAfterSec: number;
+  groupWaitText: string;
+  repeatIntervalText: string;
+  escalateAfterText: string;
   escalateChannelIds: readonly string[];
 }
 
 function emptyRouteDraft(): RouteDraft {
   return {
     name: "",
-    priority: 100,
+    priorityText: "100",
     enabled: true,
     matchers: [],
     channelIds: [],
     continueChain: false,
     groupByText: "",
-    groupWaitSec: 30,
-    repeatIntervalSec: 3600,
-    escalateAfterSec: 0,
+    groupWaitText: "30",
+    repeatIntervalText: "3600",
+    escalateAfterText: "0",
     escalateChannelIds: [],
   };
 }
@@ -59,15 +64,15 @@ function emptyRouteDraft(): RouteDraft {
 function routeToDraft(r: NotifyRouteInfo): RouteDraft {
   return {
     name: r.name,
-    priority: r.priority,
+    priorityText: String(r.priority),
     enabled: r.enabled,
     matchers: r.matchers,
     channelIds: r.channel_ids,
     continueChain: r.continue_chain,
     groupByText: (r.group_by ?? []).join(", "),
-    groupWaitSec: r.group_wait_sec,
-    repeatIntervalSec: r.repeat_interval_sec,
-    escalateAfterSec: r.escalate_after_sec ?? 0,
+    groupWaitText: String(r.group_wait_sec),
+    repeatIntervalText: String(r.repeat_interval_sec),
+    escalateAfterText: String(r.escalate_after_sec ?? 0),
     escalateChannelIds: r.escalate_channel_ids ?? [],
   };
 }
@@ -88,6 +93,7 @@ export function RoutesTab() {
 
   const [editing, setEditing] = useState<{ mode: "create" } | { mode: "edit"; info: NotifyRouteInfo } | null>(null);
   const [draft, setDraft] = useState<RouteDraft>(emptyRouteDraft);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   // 路由预览器状态
   const [previewLabels, setPreviewLabels] = useState<readonly LabelPair[]>([
@@ -97,8 +103,8 @@ export function RoutesTab() {
   const [previewFp, setPreviewFp] = useState("");
   const [previewResult, setPreviewResult] = useState<NotifyRoutePreviewResult | null>(null);
 
-  const channels = channelsQ.data ?? [];
-  const routes = routesQ.data ?? [];
+  const channels = useMemo(() => channelsQ.data ?? [], [channelsQ.data]);
+  const routes = useMemo(() => routesQ.data ?? [], [routesQ.data]);
 
   const channelById = useMemo(() => {
     const m = new Map<string, NotifyChannelInfo>();
@@ -114,44 +120,75 @@ export function RoutesTab() {
 
   const enabledRoutesCount = useMemo(() => routes.filter((r) => r.enabled).length, [routes]);
 
+  const closeModal = () => {
+    setEditing(null);
+    setSubmitAttempted(false);
+  };
+
   const openCreate = () => {
     setDraft(emptyRouteDraft());
+    setSubmitAttempted(false);
     setEditing({ mode: "create" });
   };
 
   const openEdit = (info: NotifyRouteInfo) => {
     setDraft(routeToDraft(info));
+    setSubmitAttempted(false);
     setEditing({ mode: "edit", info });
   };
 
+  const nameErr = validateEntityName(draft.name);
+  const priorityVal = parseStrictInt(draft.priorityText);
+  const groupWaitVal = parseStrictInt(draft.groupWaitText);
+  const repeatIntervalVal = parseStrictInt(draft.repeatIntervalText);
+  const escalateAfterVal = parseStrictInt(draft.escalateAfterText);
   const matcherErrors = validateMatchers(draft.matchers);
-  const canSubmit = draft.name.trim().length > 0 && draft.channelIds.length > 0 && matcherErrors.length === 0;
+
+  const priorityInvalid = priorityVal === null;
+  const groupWaitInvalid = groupWaitVal === null || groupWaitVal < 0 || groupWaitVal > MAX_GROUP_WAIT_SEC;
+  const repeatIntervalInvalid =
+    repeatIntervalVal === null || repeatIntervalVal < 0 || repeatIntervalVal > MAX_REPEAT_OR_ESCALATE_SEC;
+  const escalateAfterInvalid =
+    escalateAfterVal === null || escalateAfterVal < 0 || escalateAfterVal > MAX_REPEAT_OR_ESCALATE_SEC;
+  const channelsMissing = draft.channelIds.length === 0;
+  const escalateChannelsMissing =
+    escalateAfterVal !== null && escalateAfterVal > 0 && draft.escalateChannelIds.length === 0;
+
+  const isValid =
+    !nameErr &&
+    !priorityInvalid &&
+    !groupWaitInvalid &&
+    !repeatIntervalInvalid &&
+    !escalateAfterInvalid &&
+    !channelsMissing &&
+    !escalateChannelsMissing &&
+    matcherErrors.length === 0;
 
   const submitRoute = async () => {
-    if (!editing || !canSubmit) return;
+    if (!editing) return;
+    setSubmitAttempted(true);
+    if (!isValid || priorityVal === null || groupWaitVal === null || repeatIntervalVal === null || escalateAfterVal === null) {
+      return;
+    }
     const groupBy = parseListItems(draft.groupByText);
-    const base = {
+    const payload = {
       name: draft.name.trim(),
-      priority: draft.priority,
+      priority: priorityVal,
       enabled: draft.enabled,
       matchers: [...draft.matchers],
       channel_ids: [...draft.channelIds],
       continue_chain: draft.continueChain,
-      ...(groupBy.length > 0 ? { group_by: groupBy } : {}),
-      group_wait_sec: draft.groupWaitSec,
-      repeat_interval_sec: draft.repeatIntervalSec,
-      ...(draft.escalateAfterSec > 0 && draft.escalateChannelIds.length > 0
-        ? {
-            escalate_after_sec: draft.escalateAfterSec,
-            escalate_channel_ids: [...draft.escalateChannelIds],
-          }
-        : {}),
+      group_by: groupBy,
+      group_wait_sec: groupWaitVal,
+      repeat_interval_sec: repeatIntervalVal,
+      escalate_after_sec: escalateAfterVal,
+      escalate_channel_ids: escalateAfterVal > 0 ? [...draft.escalateChannelIds] : [],
     };
     const ok =
       editing.mode === "create"
-        ? await createMut.run(base)
-        : await updateMut.run({ id: editing.info.id, ...base });
-    if (ok) setEditing(null);
+        ? await createMut.run(payload)
+        : await updateMut.run({ id: editing.info.id, ...payload });
+    if (ok) closeModal();
   };
 
   const runPreview = async () => {
@@ -169,6 +206,11 @@ export function RoutesTab() {
     } catch {
       // useActionMutation 已弹出错误提示
     }
+  };
+
+  const updatePreviewLabels = (updater: (prev: readonly LabelPair[]) => readonly LabelPair[]) => {
+    setPreviewLabels(updater);
+    setPreviewResult(null);
   };
 
   const toggleId = (list: readonly string[], id: string): readonly string[] =>
@@ -250,7 +292,7 @@ export function RoutesTab() {
       header: t("alertDelivery.routes.col.actions"),
       cell: (row) => (
         <div className="flex items-center justify-end gap-1">
-          <Button type="button" variant="ghost" size="sm" onClick={() => openEdit(row)}>
+          <Button type="button" variant="ghost" size="sm" aria-label={t("alertDelivery.routes.edit")} onClick={() => openEdit(row)}>
             <Pencil aria-hidden className="size-3.5" />
           </Button>
           <ConfirmButton
@@ -339,7 +381,7 @@ export function RoutesTab() {
                   value={pair.key}
                   placeholder="label"
                   onChange={(e) =>
-                    setPreviewLabels((prev) => prev.map((p, i) => (i === idx ? { ...p, key: e.target.value } : p)))
+                    updatePreviewLabels((prev) => prev.map((p, i) => (i === idx ? { ...p, key: e.target.value } : p)))
                   }
                   className="h-8 rounded-md border border-line bg-page px-2.5 font-mono text-xs text-fg focus:border-accent focus:outline-none"
                 />
@@ -348,14 +390,14 @@ export function RoutesTab() {
                   value={pair.value}
                   placeholder="value"
                   onChange={(e) =>
-                    setPreviewLabels((prev) => prev.map((p, i) => (i === idx ? { ...p, value: e.target.value } : p)))
+                    updatePreviewLabels((prev) => prev.map((p, i) => (i === idx ? { ...p, value: e.target.value } : p)))
                   }
                   className="h-8 rounded-md border border-line bg-page px-2.5 font-mono text-xs text-fg focus:border-accent focus:outline-none"
                 />
                 <button
                   type="button"
                   aria-label={t("matcher.remove")}
-                  onClick={() => setPreviewLabels((prev) => prev.filter((_, i) => i !== idx))}
+                  onClick={() => updatePreviewLabels((prev) => prev.filter((_, i) => i !== idx))}
                   className="grid size-8 place-items-center rounded-md text-fg-tertiary hover:bg-hover hover:text-state-danger"
                 >
                   <Trash2 aria-hidden className="size-3.5" />
@@ -367,7 +409,7 @@ export function RoutesTab() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setPreviewLabels((prev) => [...prev, { key: "", value: "" }])}
+                onClick={() => updatePreviewLabels((prev) => [...prev, { key: "", value: "" }])}
               >
                 <Plus aria-hidden className="size-3.5" />
                 {t("alertDelivery.preview.addLabel")}
@@ -376,7 +418,10 @@ export function RoutesTab() {
                 type="text"
                 value={previewFp}
                 placeholder={t("alertDelivery.preview.fingerprint")}
-                onChange={(e) => setPreviewFp(e.target.value)}
+                onChange={(e) => {
+                  setPreviewFp(e.target.value);
+                  setPreviewResult(null);
+                }}
                 className="h-8 min-w-0 flex-1 rounded-md border border-line bg-page px-2.5 font-mono text-xs text-fg placeholder:text-fg-tertiary focus:border-accent focus:outline-none"
               />
             </div>
@@ -387,7 +432,7 @@ export function RoutesTab() {
               <p className="text-xs text-fg-tertiary">{t("alertDelivery.preview.desc")}</p>
             ) : previewResult.matched_route_ids.length === 0 ? (
               <div className="flex items-center gap-2 text-xs text-fg-secondary">
-                <Badge tone="neutral">{t("alertDelivery.routes.noEscalation")}</Badge>
+                <Badge tone="neutral">{t("alertDelivery.preview.noMatchBadge")}</Badge>
                 <span>{t("alertDelivery.preview.noMatch")}</span>
               </div>
             ) : (
@@ -397,15 +442,17 @@ export function RoutesTab() {
                     <Badge tone="warning" dot>
                       {t("alertDelivery.preview.silenced", { id: previewResult.silence_id ?? "" })}
                     </Badge>
-                  ) : previewResult.inhibited ? (
+                  ) : null}
+                  {previewResult.inhibited ? (
                     <Badge tone="warning" dot>
                       {t("alertDelivery.preview.inhibited", { id: previewResult.inhibit_rule_id ?? "" })}
                     </Badge>
-                  ) : (
+                  ) : null}
+                  {!previewResult.silenced && !previewResult.inhibited ? (
                     <Badge tone="success" dot>
                       {t("alertDelivery.preview.active")}
                     </Badge>
-                  )}
+                  ) : null}
                 </div>
                 <div>
                   <span className="text-fg-tertiary">{t("alertDelivery.preview.matchedRoutes")}: </span>
@@ -440,170 +487,170 @@ export function RoutesTab() {
       </section>
 
       {/* 创建 / 编辑路由弹窗 */}
-      <Dialog open={editing !== null} onOpenChange={(open) => {
-          if (!open) setEditing(null);
-        }}>
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open) closeModal();
+        }}
+      >
         <DialogContent
           title={editing?.mode === "edit" ? t("alertDelivery.routes.edit") : t("alertDelivery.routes.create")}
           width="lg"
           footer={
-          <>
-            <Button type="button" variant="ghost" onClick={() => setEditing(null)}
+            <FormDialogFooter
+              onCancel={closeModal}
+              onSave={() => void submitRoute()}
+              saveDisabled={createMut.isPending || updateMut.isPending}
+            />
+          }
         >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!canSubmit || createMut.isPending || updateMut.isPending}
-              onClick={() => void submitRoute()}
-            >
-              {t("alertDelivery.save")}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-3 narrow:grid-cols-3">
-            <label className="flex flex-col gap-1 narrow:col-span-2">
-              <span className="type-label text-fg">{t("alertDelivery.routes.field.name")}</span>
-              <input
-                type="text"
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.routes.field.priority")}</span>
-              <input
-                type="number"
-                value={draft.priority}
-                onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) || 0 })}
-                className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-              />
-            </label>
-          </div>
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-3 narrow:grid-cols-3">
+              <label className="flex flex-col gap-1 narrow:col-span-2">
+                <span className="type-label text-fg">{t("alertDelivery.routes.field.name")}</span>
+                <input
+                  type="text"
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  aria-invalid={(submitAttempted || draft.name.length > 0) && nameErr ? true : undefined}
+                  className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
+                />
+                {(submitAttempted || draft.name.length > 0) && nameErr ? (
+                  <span role="alert" className="text-2xs text-state-danger">
+                    {nameErr === "control" ? t("alertDelivery.err.nameControl") : t("alertDelivery.err.nameLength")}
+                  </span>
+                ) : null}
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.routes.field.priority")}</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={draft.priorityText}
+                  onChange={(e) => setDraft({ ...draft, priorityText: e.target.value })}
+                  aria-invalid={priorityInvalid ? true : undefined}
+                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                />
+                {priorityInvalid ? (
+                  <span role="alert" className="text-2xs text-state-danger">
+                    {t("alertDelivery.err.intRequired")}
+                  </span>
+                ) : null}
+              </label>
+            </div>
 
-          <div className="flex flex-col gap-2">
-            <Switch
-              label={t("alertDelivery.routes.field.enabled")}
-              checked={draft.enabled}
-              onCheckedChange={(checked) => setDraft({ ...draft, enabled: checked })}
-            />
-            <Switch
-              label={t("alertDelivery.routes.field.continueChain")}
-              checked={draft.continueChain}
-              onCheckedChange={(checked) => setDraft({ ...draft, continueChain: checked })}
-            />
-          </div>
-
-          <div className="border-t border-line-subtle pt-3">
-            <MatcherEditor
-              label={t("alertDelivery.routes.field.matchers")}
-              value={draft.matchers}
-              onChange={(matchers) => setDraft({ ...draft, matchers })}
-              allowEmpty
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5 border-t border-line-subtle pt-3">
-            <span className="type-label text-fg">{t("alertDelivery.routes.field.channels")}</span>
-            {channels.length === 0 ? (
-              <p className="text-xs text-fg-tertiary">{t("alertDelivery.routes.noChannelsHint")}</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {channels.map((ch) => {
-                  const checked = draft.channelIds.includes(ch.id);
-                  return (
-                    <label
-                      key={ch.id}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-line-subtle bg-page px-2.5 py-1.5 text-xs text-fg"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => setDraft({ ...draft, channelIds: toggleId(draft.channelIds, ch.id) })}
-                        className="size-3.5 accent-accent"
-                      />
-                      <span>{ch.name}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 border-t border-line-subtle pt-3 narrow:grid-cols-3">
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.routes.field.groupBy")}</span>
-              <input
-                type="text"
-                value={draft.groupByText}
-                placeholder="topic, node_id"
-                onChange={(e) => setDraft({ ...draft, groupByText: e.target.value })}
-                className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+            <div className="flex flex-col gap-2">
+              <Switch
+                label={t("alertDelivery.routes.field.enabled")}
+                checked={draft.enabled}
+                onCheckedChange={(checked) => setDraft({ ...draft, enabled: checked })}
               />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.routes.field.groupWait")}</span>
-              <input
-                type="number"
-                min={0}
-                value={draft.groupWaitSec}
-                onChange={(e) => setDraft({ ...draft, groupWaitSec: Number(e.target.value) || 0 })}
-                className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+              <Switch
+                label={t("alertDelivery.routes.field.continueChain")}
+                checked={draft.continueChain}
+                onCheckedChange={(checked) => setDraft({ ...draft, continueChain: checked })}
               />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.routes.field.repeatInterval")}</span>
-              <input
-                type="number"
-                min={60}
-                value={draft.repeatIntervalSec}
-                onChange={(e) => setDraft({ ...draft, repeatIntervalSec: Number(e.target.value) || 60 })}
-                className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-              />
-            </label>
-          </div>
+            </div>
 
-          <div className="flex flex-col gap-2 border-t border-line-subtle pt-3">
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.routes.field.escalateAfter")}</span>
-              <input
-                type="number"
-                min={0}
-                value={draft.escalateAfterSec}
-                onChange={(e) => setDraft({ ...draft, escalateAfterSec: Number(e.target.value) || 0 })}
-                className="h-9 max-w-52 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+            <div className="border-t border-line-subtle pt-3">
+              <MatcherEditor
+                label={t("alertDelivery.routes.field.matchers")}
+                value={draft.matchers}
+                onChange={(matchers) => setDraft({ ...draft, matchers })}
+                allowEmpty
               />
-            </label>
-            {draft.escalateAfterSec > 0 && channels.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                <span className="type-label text-fg">{t("alertDelivery.routes.field.escalateChannels")}</span>
-                <div className="flex flex-wrap gap-2">
-                  {channels.map((ch) => (
-                    <label
-                      key={ch.id}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-line-subtle bg-page px-2.5 py-1.5 text-xs text-fg"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={draft.escalateChannelIds.includes(ch.id)}
-                        onChange={() =>
-                          setDraft({ ...draft, escalateChannelIds: toggleId(draft.escalateChannelIds, ch.id) })
-                        }
-                        className="size-3.5 accent-accent"
-                      />
-                      <span>{ch.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+            </div>
+
+            <div className="border-t border-line-subtle pt-3">
+              <ChannelChipPicker
+                label={t("alertDelivery.routes.field.channels")}
+                channels={channels}
+                selectedIds={draft.channelIds}
+                onToggle={(id) => setDraft({ ...draft, channelIds: toggleId(draft.channelIds, id) })}
+                emptyHint={t("alertDelivery.routes.noChannelsHint")}
+                error={submitAttempted && channelsMissing ? t("alertDelivery.err.minOneChannel") : undefined}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 border-t border-line-subtle pt-3 narrow:grid-cols-3">
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.routes.field.groupBy")}</span>
+                <input
+                  type="text"
+                  value={draft.groupByText}
+                  placeholder="topic, node_id"
+                  onChange={(e) => setDraft({ ...draft, groupByText: e.target.value })}
+                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.routes.field.groupWait")}</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={draft.groupWaitText}
+                  onChange={(e) => setDraft({ ...draft, groupWaitText: e.target.value })}
+                  aria-invalid={groupWaitInvalid ? true : undefined}
+                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                />
+                {groupWaitInvalid ? (
+                  <span role="alert" className="text-2xs text-state-danger">
+                    {t("alertDelivery.err.intRange", { min: 0, max: MAX_GROUP_WAIT_SEC })}
+                  </span>
+                ) : null}
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.routes.field.repeatInterval")}</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={draft.repeatIntervalText}
+                  onChange={(e) => setDraft({ ...draft, repeatIntervalText: e.target.value })}
+                  aria-invalid={repeatIntervalInvalid ? true : undefined}
+                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                />
+                {repeatIntervalInvalid ? (
+                  <span role="alert" className="text-2xs text-state-danger">
+                    {t("alertDelivery.err.intRange", { min: 0, max: MAX_REPEAT_OR_ESCALATE_SEC })}
+                  </span>
+                ) : null}
+              </label>
+            </div>
+
+            <div className="flex flex-col gap-2 border-t border-line-subtle pt-3">
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.routes.field.escalateAfter")}</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={draft.escalateAfterText}
+                  onChange={(e) => setDraft({ ...draft, escalateAfterText: e.target.value })}
+                  aria-invalid={escalateAfterInvalid ? true : undefined}
+                  className="h-9 max-w-52 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                />
+                {escalateAfterInvalid ? (
+                  <span role="alert" className="text-2xs text-state-danger">
+                    {t("alertDelivery.err.intRange", { min: 0, max: MAX_REPEAT_OR_ESCALATE_SEC })}
+                  </span>
+                ) : null}
+              </label>
+              {escalateAfterVal !== null && escalateAfterVal > 0 ? (
+                <ChannelChipPicker
+                  label={t("alertDelivery.routes.field.escalateChannels")}
+                  channels={channels}
+                  selectedIds={draft.escalateChannelIds}
+                  onToggle={(id) =>
+                    setDraft({ ...draft, escalateChannelIds: toggleId(draft.escalateChannelIds, id) })
+                  }
+                  emptyHint={t("alertDelivery.routes.noChannelsHint")}
+                  error={
+                    escalateChannelsMissing ? t("alertDelivery.err.escalateChannelsRequired") : undefined
+                  }
+                />
+              ) : null}
+            </div>
           </div>
-        </div>
-      </DialogContent>
+        </DialogContent>
       </Dialog>
     </div>
   );

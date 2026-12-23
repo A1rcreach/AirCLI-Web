@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useToast } from "../../components/base/toast-context";
 import { useI18n } from "../../i18n/i18n-context";
 import type {
   NotifyChannelCreateParams,
@@ -14,6 +15,7 @@ import type {
   NotifySilenceCreateParams,
   NotifySilenceUpdateParams,
 } from "../../contract/contract";
+import { summarizeBatchOutcomes } from "./model";
 
 export function usePipelineStatusQuery() {
   const source = useSources().alertDelivery;
@@ -35,7 +37,7 @@ export function useDeliveryDetailQuery(id: string | null) {
   const source = useSources().alertDelivery;
   return useQuery({
     queryKey: queryKeys.hub.alertDelivery.deliveryDetail(id ?? ""),
-    queryFn: () => source.getDelivery(id!),
+    queryFn: () => source.getDelivery(id ?? ""),
     enabled: id !== null && id.length > 0,
   });
 }
@@ -74,21 +76,61 @@ export function useInhibitsQuery() {
 
 export function useReplayDeliveriesMutation() {
   const source = useSources().alertDelivery;
+  const toast = useToast();
   const { t } = useI18n();
   return useActionMutation({
     mutationFn: (ids: readonly string[]) => source.replayDeliveries(ids),
-    success: (_data, ids) => t("alertDelivery.deliveries.replaySuccess", { count: ids.length }),
     invalidate: [queryKeys.hub.alertDelivery.all],
+    onSuccess: (data) => {
+      const { succeeded, skipped, reasons } = summarizeBatchOutcomes(data.outcomes, "replayed");
+      const description =
+        reasons.length > 0 ? t("alertDelivery.deliveries.skippedReasons", { reasons: reasons.join("; ") }) : undefined;
+      if (succeeded > 0 && skipped === 0) {
+        toast({ tone: "success", title: t("alertDelivery.deliveries.replaySuccess", { count: succeeded }) });
+      } else if (succeeded > 0) {
+        toast({
+          tone: "warning",
+          title: t("alertDelivery.deliveries.replayPartial", { succeeded, skipped }),
+          description,
+        });
+      } else {
+        toast({
+          tone: "warning",
+          title: t("alertDelivery.deliveries.replayAllSkipped", { skipped }),
+          description,
+        });
+      }
+    },
   });
 }
 
 export function useDiscardDeliveriesMutation() {
   const source = useSources().alertDelivery;
+  const toast = useToast();
   const { t } = useI18n();
   return useActionMutation({
     mutationFn: (vars: { ids: readonly string[]; reason?: string }) => source.discardDeliveries(vars.ids, vars.reason),
-    success: (_data, vars) => t("alertDelivery.deliveries.discardSuccess", { count: vars.ids.length }),
     invalidate: [queryKeys.hub.alertDelivery.all],
+    onSuccess: (data) => {
+      const { succeeded, skipped, reasons } = summarizeBatchOutcomes(data.outcomes, "discarded");
+      const description =
+        reasons.length > 0 ? t("alertDelivery.deliveries.skippedReasons", { reasons: reasons.join("; ") }) : undefined;
+      if (succeeded > 0 && skipped === 0) {
+        toast({ tone: "success", title: t("alertDelivery.deliveries.discardSuccess", { count: succeeded }) });
+      } else if (succeeded > 0) {
+        toast({
+          tone: "warning",
+          title: t("alertDelivery.deliveries.discardPartial", { succeeded, skipped }),
+          description,
+        });
+      } else {
+        toast({
+          tone: "warning",
+          title: t("alertDelivery.deliveries.discardAllSkipped", { skipped }),
+          description,
+        });
+      }
+    },
   });
 }
 
@@ -118,7 +160,7 @@ export function useDeleteChannelMutation() {
   return useActionMutation({
     mutationFn: (id: string) => source.deleteChannel(id),
     success: () => t("alertDelivery.channels.deleted"),
-    invalidate: [queryKeys.hub.alertDelivery.channels, queryKeys.hub.alertDelivery.pipelineStatus],
+    invalidate: [queryKeys.hub.alertDelivery.all],
   });
 }
 

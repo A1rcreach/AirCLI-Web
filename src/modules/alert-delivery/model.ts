@@ -2,12 +2,18 @@ import type {
   NotifyChannelCreateParams,
   NotifyChannelInfo,
   NotifyChannelUpdateParams,
+  NotifyDeliveryBatchOutcome,
   NotifyMatcherSpec,
 } from "../../contract/contract";
-import type { ChannelKind } from "../../primitive/status";
+import { isChannelKind, type ChannelKind } from "../../primitive/status";
 import { shouldSendSecret } from "../../components/composite/WriteOnlySecretField";
 
-export type SmtpTlsMode = "starttls" | "smtps" | "plain_local_only";
+export const SMTP_TLS_MODES = ["starttls", "smtps", "plain_local_only"] as const;
+export type SmtpTlsMode = (typeof SMTP_TLS_MODES)[number];
+
+export function isSmtpTlsMode(value: unknown): value is SmtpTlsMode {
+  return typeof value === "string" && (SMTP_TLS_MODES as readonly string[]).includes(value);
+}
 
 export interface WebhookConfigModel {
   readonly url: string;
@@ -27,7 +33,7 @@ export interface TelegramConfigModel {
 
 export interface SmtpConfigModel {
   readonly host: string;
-  readonly port: number;
+  readonly portText: string;
   readonly from: string;
   readonly toText: string;
   readonly username: string;
@@ -97,19 +103,26 @@ export function emptyChannelDraft(kind: ChannelKind, name = "", enabled = true):
         kind: "smtp",
         name,
         enabled,
-        config: { host: "", port: 587, from: "", toText: "", username: "", tlsMode: "starttls", locale: "" },
+        config: { host: "", portText: "587", from: "", toText: "", username: "", tlsMode: "starttls", locale: "" },
         secret: { password: "" },
       };
+    default: {
+      const _exhaustive: never = kind;
+      throw new Error(`Unsupported channel kind: ${String(_exhaustive)}`);
+    }
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+function requireRecord(value: unknown, context: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Expected object for ${context}`);
+  }
+  return value as Record<string, unknown>;
 }
 
-function strField(obj: Record<string, unknown>, key: string, fallback = ""): string {
+function strField(obj: Record<string, unknown>, key: string): string {
   const v = obj[key];
-  return typeof v === "string" ? v : fallback;
+  return typeof v === "string" ? v : "";
 }
 
 function strArrayField(obj: Record<string, unknown>, key: string): string[] {
@@ -118,10 +131,11 @@ function strArrayField(obj: Record<string, unknown>, key: string): string[] {
 }
 
 function strMapField(obj: Record<string, unknown>, key: string): Record<string, string> {
-  const rec = asRecord(obj[key]);
+  const v = obj[key];
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(rec)) {
-    if (typeof v === "string") out[k] = v;
+  for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+    if (typeof val === "string") out[k] = val;
   }
   return out;
 }
@@ -133,18 +147,75 @@ export function formatHeaderLines(headers?: Record<string, string>): string {
     .join("\n");
 }
 
-export function parseHeaderLines(raw: string): Record<string, string> | undefined {
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+// eslint-disable-next-line no-control-regex
+const CRLF_OR_NUL_RE = /[\r\n\u0000]/;
+const TELEGRAM_BOT_TOKEN_RE = /^[0-9A-Za-z:_-]+$/;
+const STRICT_INT_RE = /^-?\d+$/;
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "::1"]);
+
+export function hasControlChars(s: string): boolean {
+  return CONTROL_CHAR_RE.test(s);
+}
+
+export function hasCrlfOrNul(s: string): boolean {
+  return CRLF_OR_NUL_RE.test(s);
+}
+
+export function parseStrictInt(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!STRICT_INT_RE.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+export type NameValidationCode = "length" | "control";
+
+/** 与后端 ValidateChannelName 对齐：1..64 字符且不含控制字符（渠道 / 路由 / 抑制规则共用）。 */
+export function validateEntityName(raw: string): NameValidationCode | null {
+  const name = raw.trim();
+  if (name.length === 0 || name.length > 64) return "length";
+  if (hasControlChars(name)) return "control";
+  return null;
+}
+
+export type HeaderParseError =
+  | { readonly code: "missing_colon"; readonly line: number }
+  | { readonly code: "invalid_name"; readonly line: number }
+  | { readonly code: "invalid_value"; readonly line: number }
+  | { readonly code: "too_many" };
+
+export type ParseHeadersResult =
+  | { readonly ok: true; readonly headers?: Record<string, string> }
+  | { readonly ok: false; readonly error: HeaderParseError };
+
+/** 严格解析自定义请求头：禁止静默丢弃无冒号行，校验数量 ≤ 16 及键/值合法性。 */
+export function parseHeaderLines(raw: string): ParseHeadersResult {
   const out: Record<string, string> = {};
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const idx = trimmed.indexOf(":");
-    if (idx <= 0) continue;
-    const k = trimmed.slice(0, idx).trim();
-    const v = trimmed.slice(idx + 1).trim();
-    if (k) out[k] = v;
+  const lines = raw.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const lineRaw = lines[i] ?? "";
+    if (!lineRaw.trim()) continue;
+    const idx = lineRaw.indexOf(":");
+    if (idx <= 0) {
+      return { ok: false, error: { code: "missing_colon", line: i + 1 } };
+    }
+    const k = lineRaw.slice(0, idx).trim();
+    const v = lineRaw.slice(idx + 1).trim();
+    if (!k || k.length > 64 || /\s/.test(k) || hasControlChars(k)) {
+      return { ok: false, error: { code: "invalid_name", line: i + 1 } };
+    }
+    if (hasCrlfOrNul(v)) {
+      return { ok: false, error: { code: "invalid_value", line: i + 1 } };
+    }
+    out[k] = v;
   }
-  return Object.keys(out).length > 0 ? out : undefined;
+  const keys = Object.keys(out);
+  if (keys.length > 16) {
+    return { ok: false, error: { code: "too_many" } };
+  }
+  return { ok: true, headers: keys.length > 0 ? out : undefined };
 }
 
 export function parseListItems(raw: string): string[] {
@@ -154,16 +225,145 @@ export function parseListItems(raw: string): string[] {
     .filter(Boolean);
 }
 
-/** 将后端返回的 NotifyChannelInfo 转为表单草稿；所有 secret 字段始终置空，绝不回显或预填。 */
+/** 校验 HTTPS URL（Webhook 额外禁止 userinfo 与含 % 的非法主机名）。 */
+export function validateHttpsUrl(
+  raw: string,
+  options: { readonly forbidUserinfo?: boolean } = {},
+): "https_required" | "userinfo" | "invalid_host" | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return "https_required";
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return "https_required";
+  }
+  if (parsed.protocol !== "https:") return "https_required";
+  if (options.forbidUserinfo && (parsed.username !== "" || parsed.password !== "")) {
+    return "userinfo";
+  }
+  if (!parsed.hostname || parsed.hostname.includes("%")) {
+    return "invalid_host";
+  }
+  return null;
+}
+
+export interface ChannelValidationErrors {
+  readonly name?: NameValidationCode;
+  readonly webhookUrl?: "https_required" | "userinfo" | "invalid_host";
+  readonly webhookHeaders?: HeaderParseError;
+  readonly webhookTemplate?: "too_large";
+  readonly slackWebhook?: "required" | "https_required";
+  readonly telegramChatId?: "required" | "invalid";
+  readonly telegramToken?: "required" | "invalid";
+  readonly smtpHost?: "required" | "invalid";
+  readonly smtpPort?: "range";
+  readonly smtpFrom?: "invalid";
+  readonly smtpTo?: "count" | "invalid";
+  readonly smtpUsername?: "invalid";
+  readonly smtpTlsMode?: "plain_loopback";
+}
+
+export function hasChannelValidationErrors(errors: ChannelValidationErrors): boolean {
+  return Object.keys(errors).length > 0;
+}
+
+/** 与后端 alert.go 完全对齐的渠道草稿前置校验。 */
+export function validateChannelDraft(draft: ChannelDraft, mode: "create" | "edit"): ChannelValidationErrors {
+  const errors: Record<string, unknown> = {};
+  const nameErr = validateEntityName(draft.name);
+  if (nameErr) errors.name = nameErr;
+
+  switch (draft.kind) {
+    case "webhook": {
+      const urlErr = validateHttpsUrl(draft.config.url, { forbidUserinfo: true });
+      if (urlErr) errors.webhookUrl = urlErr;
+      const hdr = parseHeaderLines(draft.config.headersText);
+      if (!hdr.ok) errors.webhookHeaders = hdr.error;
+      if (draft.config.payloadTemplate) {
+        const bytes = new TextEncoder().encode(draft.config.payloadTemplate).length;
+        if (bytes > 8192) errors.webhookTemplate = "too_large";
+      }
+      break;
+    }
+    case "slack": {
+      const raw = draft.secret.webhookUrl.trim();
+      if (mode === "create" && !raw) {
+        errors.slackWebhook = "required";
+      } else if (raw) {
+        const urlErr = validateHttpsUrl(raw);
+        if (urlErr) errors.slackWebhook = "https_required";
+      }
+      break;
+    }
+    case "telegram": {
+      const chatId = draft.config.chatId.trim();
+      if (!chatId) {
+        errors.telegramChatId = "required";
+      } else if (hasCrlfOrNul(chatId)) {
+        errors.telegramChatId = "invalid";
+      }
+      const token = draft.secret.botToken.trim();
+      if (mode === "create" && !token) {
+        errors.telegramToken = "required";
+      } else if (token && !TELEGRAM_BOT_TOKEN_RE.test(token)) {
+        errors.telegramToken = "invalid";
+      }
+      break;
+    }
+    case "smtp": {
+      const host = draft.config.host.trim();
+      if (!host) {
+        errors.smtpHost = "required";
+      } else if (hasCrlfOrNul(host)) {
+        errors.smtpHost = "invalid";
+      }
+      const port = parseStrictInt(draft.config.portText);
+      if (port === null || port < 1 || port > 65535) {
+        errors.smtpPort = "range";
+      }
+      const from = draft.config.from.trim();
+      if (!from || !from.includes("@") || hasCrlfOrNul(from)) {
+        errors.smtpFrom = "invalid";
+      }
+      const to = parseListItems(draft.config.toText);
+      if (to.length < 1 || to.length > 50) {
+        errors.smtpTo = "count";
+      } else if (to.some((addr) => !addr.includes("@") || hasCrlfOrNul(addr))) {
+        errors.smtpTo = "invalid";
+      }
+      if (hasCrlfOrNul(draft.config.username)) {
+        errors.smtpUsername = "invalid";
+      }
+      if (draft.config.tlsMode === "plain_local_only" && host && !LOOPBACK_HOSTS.has(host.toLowerCase())) {
+        errors.smtpTlsMode = "plain_loopback";
+      }
+      break;
+    }
+    default: {
+      const _exhaustive: never = draft;
+      throw new Error(`Unsupported channel draft: ${String(_exhaustive)}`);
+    }
+  }
+
+  return errors as ChannelValidationErrors;
+}
+
+/** 将后端返回的 NotifyChannelInfo 转为表单草稿；严禁旧顶层字段回退或静默默认值，所有 secret 始终置空。 */
 export function channelInfoToDraft(info: NotifyChannelInfo): ChannelDraft {
-  const cfg = asRecord(info.config);
-  switch (info.kind) {
+  if (!isChannelKind(info.kind)) {
+    throw new Error(`Unknown channel kind: ${info.kind}`);
+  }
+  const cfg = requireRecord(info.config, `channel(${info.id}).config`);
+  const kind: ChannelKind = info.kind;
+
+  switch (kind) {
     case "slack":
       return {
         kind: "slack",
         name: info.name,
         enabled: info.enabled,
-        config: { locale: strField(cfg, "locale", info.locale ?? "") },
+        config: { locale: strField(cfg, "locale") },
         secret: { webhookUrl: "" },
       };
     case "telegram":
@@ -173,48 +373,51 @@ export function channelInfoToDraft(info: NotifyChannelInfo): ChannelDraft {
         enabled: info.enabled,
         config: {
           chatId: strField(cfg, "chat_id"),
-          locale: strField(cfg, "locale", info.locale ?? ""),
+          locale: strField(cfg, "locale"),
         },
         secret: { botToken: "" },
       };
     case "smtp": {
-      const tlsRaw = strField(cfg, "tls_mode", "starttls");
-      const tlsMode: SmtpTlsMode =
-        tlsRaw === "smtps" || tlsRaw === "plain_local_only" ? tlsRaw : "starttls";
-      const portRaw = typeof cfg.port === "number" && Number.isFinite(cfg.port) ? cfg.port : 587;
+      if (!isSmtpTlsMode(cfg.tls_mode)) {
+        throw new Error(`Invalid smtp tls_mode for channel ${info.id}: ${String(cfg.tls_mode)}`);
+      }
+      if (typeof cfg.port !== "number" || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
+        throw new Error(`Invalid smtp port for channel ${info.id}: ${String(cfg.port)}`);
+      }
       return {
         kind: "smtp",
         name: info.name,
         enabled: info.enabled,
         config: {
           host: strField(cfg, "host"),
-          port: portRaw,
+          portText: String(cfg.port),
           from: strField(cfg, "from"),
           toText: strArrayField(cfg, "to").join(", "),
           username: strField(cfg, "username"),
-          tlsMode,
-          locale: strField(cfg, "locale", info.locale ?? ""),
+          tlsMode: cfg.tls_mode,
+          locale: strField(cfg, "locale"),
         },
         secret: { password: "" },
       };
     }
-    case "webhook":
-    default: {
-      const headers = Object.keys(strMapField(cfg, "headers")).length > 0
-        ? strMapField(cfg, "headers")
-        : info.headers;
+    case "webhook": {
+      const headers = strMapField(cfg, "headers");
       return {
         kind: "webhook",
         name: info.name,
         enabled: info.enabled,
         config: {
-          url: strField(cfg, "url", info.url ?? ""),
-          locale: strField(cfg, "locale", info.locale ?? ""),
-          headersText: formatHeaderLines(headers),
-          payloadTemplate: strField(cfg, "payload_template", info.payload_template ?? ""),
+          url: strField(cfg, "url"),
+          locale: strField(cfg, "locale"),
+          headersText: formatHeaderLines(Object.keys(headers).length > 0 ? headers : undefined),
+          payloadTemplate: strField(cfg, "payload_template"),
         },
         secret: { signingSecret: "" },
       };
+    }
+    default: {
+      const _exhaustive: never = kind;
+      throw new Error(`Unhandled channel kind: ${String(_exhaustive)}`);
     }
   }
 }
@@ -222,10 +425,13 @@ export function channelInfoToDraft(info: NotifyChannelInfo): ChannelDraft {
 function buildChannelWireConfig(draft: ChannelDraft): Record<string, unknown> {
   switch (draft.kind) {
     case "webhook": {
-      const headers = parseHeaderLines(draft.config.headersText);
+      const parsed = parseHeaderLines(draft.config.headersText);
+      if (!parsed.ok) {
+        throw new Error(`Invalid webhook headers: ${parsed.error.code}`);
+      }
       const out: Record<string, unknown> = { url: draft.config.url.trim() };
       if (draft.config.locale) out.locale = draft.config.locale;
-      if (headers) out.headers = headers;
+      if (parsed.headers) out.headers = parsed.headers;
       if (draft.config.payloadTemplate.trim()) out.payload_template = draft.config.payloadTemplate;
       return out;
     }
@@ -240,9 +446,13 @@ function buildChannelWireConfig(draft: ChannelDraft): Record<string, unknown> {
       return out;
     }
     case "smtp": {
+      const port = parseStrictInt(draft.config.portText);
+      if (port === null || port < 1 || port > 65535) {
+        throw new Error(`Invalid smtp port: ${draft.config.portText}`);
+      }
       const out: Record<string, unknown> = {
         host: draft.config.host.trim(),
-        port: draft.config.port,
+        port,
         from: draft.config.from.trim(),
         to: parseListItems(draft.config.toText),
         tls_mode: draft.config.tlsMode,
@@ -250,6 +460,10 @@ function buildChannelWireConfig(draft: ChannelDraft): Record<string, unknown> {
       if (draft.config.username.trim()) out.username = draft.config.username.trim();
       if (draft.config.locale) out.locale = draft.config.locale;
       return out;
+    }
+    default: {
+      const _exhaustive: never = draft;
+      throw new Error(`Unhandled channel draft: ${String(_exhaustive)}`);
     }
   }
 }
@@ -272,6 +486,10 @@ function buildChannelWireSecret(draft: ChannelDraft): Record<string, unknown> | 
       return shouldSendSecret(draft.secret.password)
         ? { password: draft.secret.password }
         : undefined;
+    default: {
+      const _exhaustive: never = draft;
+      throw new Error(`Unhandled channel draft: ${String(_exhaustive)}`);
+    }
   }
 }
 
@@ -298,10 +516,15 @@ export function draftToUpdateParams(id: string, draft: ChannelDraft): NotifyChan
 }
 
 export function channelTargetSummary(info: NotifyChannelInfo): string {
-  const cfg = asRecord(info.config);
-  switch (info.kind) {
+  if (!isChannelKind(info.kind)) {
+    throw new Error(`Unknown channel kind: ${info.kind}`);
+  }
+  const cfg = requireRecord(info.config, `channel(${info.id}).config`);
+  const kind: ChannelKind = info.kind;
+
+  switch (kind) {
     case "webhook":
-      return strField(cfg, "url", info.url ?? "—");
+      return strField(cfg, "url") || "—";
     case "slack":
       return "Incoming Webhook";
     case "telegram": {
@@ -310,13 +533,41 @@ export function channelTargetSummary(info: NotifyChannelInfo): string {
     }
     case "smtp": {
       const host = strField(cfg, "host");
-      const port = typeof cfg.port === "number" ? cfg.port : 587;
+      const port = typeof cfg.port === "number" && Number.isInteger(cfg.port) ? cfg.port : null;
       const to = strArrayField(cfg, "to");
-      return host ? `${host}:${port} (${to.length})` : "—";
+      if (!host) return "—";
+      return port !== null ? `${host}:${port} (${to.length})` : `${host} (${to.length})`;
     }
-    default:
-      return "—";
+    default: {
+      const _exhaustive: never = kind;
+      throw new Error(`Unhandled channel kind: ${String(_exhaustive)}`);
+    }
   }
+}
+
+export interface BatchOutcomeSummary {
+  readonly succeeded: number;
+  readonly skipped: number;
+  readonly reasons: readonly string[];
+}
+
+/** 统计批量重放 / 放弃响应中的真实执行数与跳过原因。 */
+export function summarizeBatchOutcomes(
+  outcomes: readonly NotifyDeliveryBatchOutcome[],
+  successStatus: "replayed" | "discarded",
+): BatchOutcomeSummary {
+  let succeeded = 0;
+  let skipped = 0;
+  const reasonSet = new Set<string>();
+  for (const item of outcomes) {
+    if (item.status === successStatus) {
+      succeeded++;
+    } else {
+      skipped++;
+      if (item.reason?.trim()) reasonSet.add(item.reason.trim());
+    }
+  }
+  return { succeeded, skipped, reasons: [...reasonSet] };
 }
 
 export function formatMatchersSummary(matchers: readonly NotifyMatcherSpec[]): string {

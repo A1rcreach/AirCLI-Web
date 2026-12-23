@@ -13,6 +13,7 @@ import { CursorPager } from "../../components/composite/CursorPager";
 import { AttemptTimeline } from "../../components/composite/AttemptTimeline";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { Time } from "../../components/composite/Time";
+import { FormDialogFooter } from "./FormPrimitives";
 import { DELIVERY_BATCH_LIMIT } from "./model";
 import {
   useChannelsQuery,
@@ -101,11 +102,15 @@ export function DeliveriesTab() {
         ? await replayMut.run(ids)
         : await discardMut.run({ ids, reason: discardReason.trim() || undefined });
     if (ok) {
-      setSelectedIds(new Set());
+      resetPaging();
       setBatchAction(null);
       setDiscardReason("");
     }
   };
+
+  const detailState = detailQ.data?.delivery.state;
+  const canReplayOne = detailState === "dead";
+  const canDiscardOne = detailState === "dead" || detailState === "queued" || detailState === "failed";
 
   const queuedCount = statusQ.data?.queue_by_state?.queued ?? 0;
   const kpiItems = [
@@ -317,138 +322,140 @@ export function DeliveriesTab() {
       )}
 
       {/* 投递详情抽屉：含 AttemptTimeline 与单条重放/放弃 */}
-      <Dialog open={activeId !== null} onOpenChange={(open) => {
+      <Dialog
+        open={activeId !== null}
+        onOpenChange={(open) => {
           if (!open) setActiveId(null);
-        }}>
+        }}
+      >
         <DialogContent
           title={t("alertDelivery.deliveries.detailTitle")}
           width="lg"
           footer={
-          activeId ? (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={replayMut.isPending}
-                onClick={async () => {
-                  const ok = await replayMut.run([activeId]);
-                  if (ok) void detailQ.refetch();
-                }}
+            activeId ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!canReplayOne || replayMut.isPending}
+                  onClick={async () => {
+                    const ok = await replayMut.run([activeId]);
+                    if (ok) void detailQ.refetch();
+                  }}
+                >
+                  <RotateCcw aria-hidden className="size-3.5" />
+                  {t("alertDelivery.deliveries.replayOne")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={!canDiscardOne || discardMut.isPending}
+                  onClick={async () => {
+                    const ok = await discardMut.run({ ids: [activeId] });
+                    if (ok) setActiveId(null);
+                  }}
+                >
+                  <Trash2 aria-hidden className="size-3.5" />
+                  {t("alertDelivery.deliveries.discardOne")}
+                </Button>
+              </>
+            ) : undefined
+          }
         >
-                <RotateCcw aria-hidden className="size-3.5" />
-                {t("alertDelivery.deliveries.replayOne")}
-              </Button>
-              <Button
-                type="button"
-                variant="danger"
-                disabled={discardMut.isPending}
-                onClick={async () => {
-                  const ok = await discardMut.run({ ids: [activeId] });
-                  if (ok) setActiveId(null);
-                }}
-              >
-                <Trash2 aria-hidden className="size-3.5" />
-                {t("alertDelivery.deliveries.discardOne")}
-              </Button>
-            </>
-          ) : undefined
-        }
-      >
-        {detailQ.isPending ? (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-5 w-48" />
-            <Skeleton className="h-20 w-full" />
-          </div>
-        ) : detailQ.data ? (
-          <div className="flex flex-col gap-4">
-            <dl className="grid grid-cols-1 gap-x-4 gap-y-2 border-b border-line-subtle pb-3 text-xs narrow:grid-cols-2">
-              <div>
-                <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailId")}</dt>
-                <dd className="font-mono text-fg">{detailQ.data.delivery.id}</dd>
-              </div>
-              <div>
-                <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.col.state")}</dt>
-                <dd className="mt-0.5">
-                  <Badge tone={deliveryStateTone(detailQ.data.delivery.state)} dot>
-                    {isDeliveryState(detailQ.data.delivery.state)
-                      ? t(STATE_LABEL_KEY[detailQ.data.delivery.state])
-                      : detailQ.data.delivery.state}
-                  </Badge>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailSignal")}</dt>
-                <dd className="font-mono text-fg">{detailQ.data.delivery.signal_id}</dd>
-              </div>
-              <div>
-                <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailGroup")}</dt>
-                <dd className="font-mono break-all text-fg">{detailQ.data.delivery.group_key}</dd>
-              </div>
-              {detailQ.data.delivery.next_attempt_at > 0 ? (
+          {detailQ.isPending ? (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          ) : detailQ.data ? (
+            <div className="flex flex-col gap-4">
+              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 border-b border-line-subtle pb-3 text-xs narrow:grid-cols-2">
                 <div>
-                  <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailNextAttempt")}</dt>
-                  <dd className="text-fg">
-                    <Time ts={detailQ.data.delivery.next_attempt_at} now={now} />
+                  <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailId")}</dt>
+                  <dd className="font-mono text-fg">{detailQ.data.delivery.id}</dd>
+                </div>
+                <div>
+                  <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.col.state")}</dt>
+                  <dd className="mt-0.5">
+                    <Badge tone={deliveryStateTone(detailQ.data.delivery.state)} dot>
+                      {isDeliveryState(detailQ.data.delivery.state)
+                        ? t(STATE_LABEL_KEY[detailQ.data.delivery.state])
+                        : detailQ.data.delivery.state}
+                    </Badge>
                   </dd>
                 </div>
-              ) : null}
-            </dl>
-            <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-medium text-fg">{t("alertDelivery.deliveries.detailAttempts")}</h3>
-              <AttemptTimeline attempts={detailQ.data.attempts} now={now} />
+                <div>
+                  <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailSignal")}</dt>
+                  <dd className="font-mono text-fg">{detailQ.data.delivery.signal_id}</dd>
+                </div>
+                <div>
+                  <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailGroup")}</dt>
+                  <dd className="font-mono break-all text-fg">{detailQ.data.delivery.group_key}</dd>
+                </div>
+                {detailQ.data.delivery.next_attempt_at > 0 ? (
+                  <div>
+                    <dt className="text-fg-tertiary">{t("alertDelivery.deliveries.detailNextAttempt")}</dt>
+                    <dd className="text-fg">
+                      <Time ts={detailQ.data.delivery.next_attempt_at} now={now} />
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+              <div className="flex flex-col gap-2">
+                <h3 className="text-xs font-medium text-fg">{t("alertDelivery.deliveries.detailAttempts")}</h3>
+                <AttemptTimeline attempts={detailQ.data.attempts} now={now} />
+              </div>
             </div>
-          </div>
-        ) : null}
-      </DialogContent>
+          ) : null}
+        </DialogContent>
       </Dialog>
 
       {/* 批量操作确认弹窗 */}
-      <Dialog open={batchAction !== null} onOpenChange={(open) => {
+      <Dialog
+        open={batchAction !== null}
+        onOpenChange={(open) => {
           if (!open) {
             setBatchAction(null);
             setDiscardReason("");
           }
-        }}>
+        }}
+      >
         <DialogContent
           title={
-          batchAction === "replay"
-            ? t("alertDelivery.deliveries.batchReplay")
-            : t("alertDelivery.deliveries.batchDiscard")
-        }
+            batchAction === "replay"
+              ? t("alertDelivery.deliveries.batchReplay")
+              : t("alertDelivery.deliveries.batchDiscard")
+          }
           footer={
-          <>
-            <Button type="button" variant="ghost" onClick={() => setBatchAction(null)}
-        >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant={batchAction === "discard" ? "danger" : "primary"}
-              disabled={replayMut.isPending || discardMut.isPending}
-              onClick={() => void runBatch()}
-            >
-              {t("alertDelivery.confirm")}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-fg-secondary">
-            {batchAction === "replay"
-              ? t("alertDelivery.deliveries.batchReplayConfirm", { count: selectedIds.size })
-              : t("alertDelivery.deliveries.batchDiscardConfirm", { count: selectedIds.size })}
-          </p>
-          {batchAction === "discard" ? (
-            <input
-              type="text"
-              value={discardReason}
-              onChange={(e) => setDiscardReason(e.target.value)}
-              placeholder={t("alertDelivery.deliveries.discardReason")}
-              className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg placeholder:text-fg-tertiary focus:border-accent focus:outline-none"
+            <FormDialogFooter
+              onCancel={() => {
+                setBatchAction(null);
+                setDiscardReason("");
+              }}
+              onSave={() => void runBatch()}
+              saveDisabled={replayMut.isPending || discardMut.isPending}
+              saveLabel={t("alertDelivery.confirm")}
+              saveVariant={batchAction === "discard" ? "danger" : "primary"}
             />
-          ) : null}
-        </div>
-      </DialogContent>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-fg-secondary">
+              {batchAction === "replay"
+                ? t("alertDelivery.deliveries.batchReplayConfirm", { count: selectedIds.size })
+                : t("alertDelivery.deliveries.batchDiscardConfirm", { count: selectedIds.size })}
+            </p>
+            {batchAction === "discard" ? (
+              <input
+                type="text"
+                value={discardReason}
+                onChange={(e) => setDiscardReason(e.target.value)}
+                placeholder={t("alertDelivery.deliveries.discardReason")}
+                className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg placeholder:text-fg-tertiary focus:border-accent focus:outline-none"
+              />
+            ) : null}
+          </div>
+        </DialogContent>
       </Dialog>
     </div>
   );

@@ -4,50 +4,13 @@ import { Plus, Trash2 } from "lucide-react";
 import type { NotifyMatcherSpec } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../base/Button";
-
-/** 与后端 internal/primitive/matcher 完全一致的运算符枚举 */
-export const MATCHER_OPS = ["=", "!=", "=~", "!~"] as const;
-export type MatcherOp = (typeof MATCHER_OPS)[number];
-
-export interface MatcherValidationError {
-  readonly index: number;
-  readonly field: "name" | "op" | "pattern";
-  readonly code: "empty_name" | "invalid_op" | "invalid_regex";
-}
-
-const REGEX_OPS: ReadonlySet<string> = new Set(["=~", "!~"]);
-
-export function isMatcherOp(op: string): op is MatcherOp {
-  return (MATCHER_OPS as readonly string[]).includes(op);
-}
-
-/** 校验单条匹配器规格（非空标签名、合法运算符、正则语法可编译）。 */
-export function validateMatcher(spec: NotifyMatcherSpec, index: number): MatcherValidationError | null {
-  if (!spec.name.trim()) {
-    return { index, field: "name", code: "empty_name" };
-  }
-  if (!isMatcherOp(spec.op)) {
-    return { index, field: "op", code: "invalid_op" };
-  }
-  if (REGEX_OPS.has(spec.op)) {
-    try {
-      new RegExp("^(?:" + spec.pattern + ")$");
-    } catch {
-      return { index, field: "pattern", code: "invalid_regex" };
-    }
-  }
-  return null;
-}
-
-/** 校验匹配器列表，返回全部错误项。 */
-export function validateMatchers(specs: readonly NotifyMatcherSpec[]): readonly MatcherValidationError[] {
-  const out: MatcherValidationError[] = [];
-  for (let i = 0; i < specs.length; i++) {
-    const err = validateMatcher(specs[i]!, i);
-    if (err) out.push(err);
-  }
-  return out;
-}
+import {
+  MATCHER_OPS,
+  REGEX_MATCHER_OPS,
+  hasRe2NamedGroup,
+  validateMatchers,
+  type MatcherValidationError,
+} from "./matcher-validation";
 
 const SUGGESTED_LABELS = ["topic", "severity", "node_id", "scope", "subject"] as const;
 
@@ -63,7 +26,7 @@ export interface MatcherEditorProps {
 
 /**
  * 复用型标签匹配器编辑器：严格对齐契约 NotifyMatcherSpec（name / op / pattern）。
- * 支持 =、!=、=~、!~ 四种运算符与实时正则语法校验。
+ * 支持 =、!=、=~、!~ 四种运算符与实时正则语法校验，并明确提示后端 Go RE2 语法边界。
  */
 export function MatcherEditor({
   label,
@@ -78,6 +41,7 @@ export function MatcherEditor({
   const errors = validateMatchers(value);
   const errorByIndex = new Map<number, MatcherValidationError>();
   for (const e of errors) errorByIndex.set(e.index, e);
+  const hasRegexRow = value.some((r) => REGEX_MATCHER_OPS.has(r.op));
 
   const updateAt = (idx: number, patch: Partial<NotifyMatcherSpec>) => {
     const next = value.map((item, i) => (i === idx ? { ...item, ...patch } : item));
@@ -119,6 +83,7 @@ export function MatcherEditor({
         <ul className="flex flex-col gap-2">
           {value.map((row, idx) => {
             const err = errorByIndex.get(idx);
+            const isRe2Named = REGEX_MATCHER_OPS.has(row.op) && hasRe2NamedGroup(row.pattern);
             return (
               <li key={idx} className="flex flex-col gap-1">
                 <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1.4fr)_auto] items-center gap-1.5">
@@ -153,7 +118,7 @@ export function MatcherEditor({
                     type="text"
                     disabled={disabled}
                     value={row.pattern}
-                    placeholder={REGEX_OPS.has(row.op) ? t("matcher.regexPlaceholder") : t("matcher.patternPlaceholder")}
+                    placeholder={REGEX_MATCHER_OPS.has(row.op) ? t("matcher.regexPlaceholder") : t("matcher.patternPlaceholder")}
                     aria-label={t("matcher.patternLabel", { index: idx + 1 })}
                     aria-invalid={err?.field === "pattern" ? true : undefined}
                     onChange={(e) => updateAt(idx, { pattern: e.target.value })}
@@ -180,12 +145,16 @@ export function MatcherEditor({
                         ? t("matcher.err.invalidRegex")
                         : t("matcher.err.invalidOp")}
                   </p>
+                ) : isRe2Named ? (
+                  <p className="text-2xs text-fg-tertiary">{t("matcher.re2NamedGroupHint")}</p>
                 ) : null}
               </li>
             );
           })}
         </ul>
       )}
+
+      {hasRegexRow ? <p className="text-2xs text-fg-tertiary">{t("matcher.re2Hint")}</p> : null}
     </div>
   );
 }

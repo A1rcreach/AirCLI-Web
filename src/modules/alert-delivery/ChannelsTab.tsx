@@ -14,13 +14,17 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { Time } from "../../components/composite/Time";
 import { WriteOnlySecretField } from "../../components/composite/WriteOnlySecretField";
+import { FormDialogFooter } from "./FormPrimitives";
 import {
   channelInfoToDraft,
   channelTargetSummary,
   draftToCreateParams,
   draftToUpdateParams,
   emptyChannelDraft,
+  hasChannelValidationErrors,
+  validateChannelDraft,
   type ChannelDraft,
+  type HeaderParseError,
   type SmtpTlsMode,
 } from "./model";
 import {
@@ -50,26 +54,56 @@ export function ChannelsTab() {
 
   const [editing, setEditing] = useState<{ mode: "create" } | { mode: "edit"; info: NotifyChannelInfo } | null>(null);
   const [draft, setDraft] = useState<ChannelDraft>(() => emptyChannelDraft("webhook"));
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [testResults, setTestResults] = useState<Record<string, NotifyChannelTestResult>>({});
   const [testingId, setTestingId] = useState<string | null>(null);
 
+  const closeModal = () => {
+    setEditing(null);
+    setDraft(emptyChannelDraft("webhook"));
+    setSubmitAttempted(false);
+  };
+
   const openCreate = () => {
     setDraft(emptyChannelDraft("webhook"));
+    setSubmitAttempted(false);
     setEditing({ mode: "create" });
   };
 
   const openEdit = (info: NotifyChannelInfo) => {
     setDraft(channelInfoToDraft(info));
+    setSubmitAttempted(false);
     setEditing({ mode: "edit", info });
   };
 
+  const isEdit = editing?.mode === "edit";
+  const hasExistingSecret = isEdit ? editing.info.has_secret : false;
+  const secretFieldKey = `${isEdit ? editing.info.id : "new"}:${draft.kind}`;
+  const errors = validateChannelDraft(draft, isEdit ? "edit" : "create");
+
+  const headerErrorMessage = (err: HeaderParseError | undefined): string | undefined => {
+    if (!err) return undefined;
+    switch (err.code) {
+      case "missing_colon":
+        return t("alertDelivery.err.headersMissingColon", { line: err.line });
+      case "invalid_name":
+        return t("alertDelivery.err.headersInvalidName", { line: err.line });
+      case "invalid_value":
+        return t("alertDelivery.err.headersInvalidValue", { line: err.line });
+      case "too_many":
+        return t("alertDelivery.err.headersTooMany");
+    }
+  };
+
   const submitForm = async () => {
-    if (!editing || !draft.name.trim()) return;
+    if (!editing) return;
+    setSubmitAttempted(true);
+    if (hasChannelValidationErrors(errors)) return;
     const ok =
       editing.mode === "create"
         ? await createMut.run(draftToCreateParams(draft))
         : await updateMut.run(draftToUpdateParams(editing.info.id, draft));
-    if (ok) setEditing(null);
+    if (ok) closeModal();
   };
 
   const runTest = async (id: string) => {
@@ -154,7 +188,7 @@ export function ChannelsTab() {
                 <Send aria-hidden className="size-3.5" />
                 {t("alertDelivery.channels.test")}
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => openEdit(row)}>
+              <Button type="button" variant="ghost" size="sm" aria-label={t("alertDelivery.channels.edit")} onClick={() => openEdit(row)}>
                 <Pencil aria-hidden className="size-3.5" />
               </Button>
               <ConfirmButton
@@ -179,8 +213,7 @@ export function ChannelsTab() {
     },
   ];
 
-  const isEdit = editing?.mode === "edit";
-  const hasExistingSecret = isEdit ? editing.info.has_secret : false;
+  const showError = (hasVal: boolean) => submitAttempted || hasVal;
 
   return (
     <div className="flex flex-col gap-3">
@@ -206,233 +239,319 @@ export function ChannelsTab() {
         />
       )}
 
-      <Dialog open={editing !== null} onOpenChange={(open) => {
-          if (!open) setEditing(null);
-        }}>
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open) closeModal();
+        }}
+      >
         <DialogContent
           title={isEdit ? t("alertDelivery.channels.edit") : t("alertDelivery.channels.create")}
           width="lg"
           footer={
-          <>
-            <Button type="button" variant="ghost" onClick={() => setEditing(null)}
+            <FormDialogFooter
+              onCancel={closeModal}
+              onSave={() => void submitForm()}
+              saveDisabled={createMut.isPending || updateMut.isPending}
+            />
+          }
         >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!draft.name.trim() || createMut.isPending || updateMut.isPending}
-              onClick={() => void submitForm()}
-            >
-              {t("alertDelivery.save")}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.channels.field.name")}</span>
-              <input
-                type="text"
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
-              />
-            </label>
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.channels.field.name")}</span>
+                <input
+                  type="text"
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  aria-invalid={showError(draft.name.length > 0) && errors.name ? true : undefined}
+                  className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
+                />
+                {showError(draft.name.length > 0) && errors.name ? (
+                  <span role="alert" className="text-2xs text-state-danger">
+                    {errors.name === "control" ? t("alertDelivery.err.nameControl") : t("alertDelivery.err.nameLength")}
+                  </span>
+                ) : null}
+              </label>
 
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.channels.field.kind")}</span>
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.channels.field.kind")}</span>
+                <select
+                  disabled={isEdit}
+                  value={draft.kind}
+                  onChange={(e) => {
+                    const k = e.target.value as ChannelKind;
+                    setDraft(emptyChannelDraft(k, draft.name, draft.enabled));
+                    setSubmitAttempted(false);
+                  }}
+                  className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none disabled:opacity-60"
+                >
+                  {CHANNEL_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {t(KIND_LABEL_KEY[k])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <Switch
+              label={t("alertDelivery.channels.field.enabled")}
+              checked={draft.enabled}
+              onCheckedChange={(checked) => setDraft({ ...draft, enabled: checked })}
+            />
+
+            {/* 按 Discriminated Union 严格拆分各渠道 config 与 write-only secret */}
+            {draft.kind === "webhook" ? (
+              <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-fg">{t("alertDelivery.channels.field.webhookUrl")}</span>
+                  <input
+                    type="url"
+                    value={draft.config.url}
+                    placeholder="https://hooks.example.com/alerts"
+                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, url: e.target.value } })}
+                    aria-invalid={showError(draft.config.url.length > 0) && errors.webhookUrl ? true : undefined}
+                    className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                  />
+                  {showError(draft.config.url.length > 0) && errors.webhookUrl ? (
+                    <span role="alert" className="text-2xs text-state-danger">
+                      {errors.webhookUrl === "userinfo"
+                        ? t("alertDelivery.err.urlUserinfo")
+                        : errors.webhookUrl === "invalid_host"
+                          ? t("alertDelivery.err.urlHost")
+                          : t("alertDelivery.err.httpsUrlRequired")}
+                    </span>
+                  ) : null}
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-fg">{t("alertDelivery.channels.field.webhookHeaders")}</span>
+                  <textarea
+                    rows={2}
+                    value={draft.config.headersText}
+                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, headersText: e.target.value } })}
+                    aria-invalid={errors.webhookHeaders ? true : undefined}
+                    className="rounded-md border border-line bg-page p-2.5 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                  />
+                  {errors.webhookHeaders ? (
+                    <span role="alert" className="text-2xs text-state-danger">
+                      {headerErrorMessage(errors.webhookHeaders)}
+                    </span>
+                  ) : null}
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-fg">{t("alertDelivery.channels.field.webhookTemplate")}</span>
+                  <textarea
+                    rows={2}
+                    value={draft.config.payloadTemplate}
+                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, payloadTemplate: e.target.value } })}
+                    aria-invalid={errors.webhookTemplate ? true : undefined}
+                    className="rounded-md border border-line bg-page p-2.5 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                  />
+                  {errors.webhookTemplate ? (
+                    <span role="alert" className="text-2xs text-state-danger">
+                      {t("alertDelivery.err.templateTooLarge")}
+                    </span>
+                  ) : null}
+                </label>
+                <WriteOnlySecretField
+                  key={secretFieldKey}
+                  hasSecret={hasExistingSecret}
+                  value={draft.secret.signingSecret}
+                  onChange={(v) => setDraft({ ...draft, secret: { signingSecret: v } })}
+                  label={t("alertDelivery.channels.field.webhookSecret")}
+                />
+              </div>
+            ) : null}
+
+            {draft.kind === "slack" ? (
+              <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
+                <WriteOnlySecretField
+                  key={secretFieldKey}
+                  hasSecret={hasExistingSecret}
+                  required={!isEdit}
+                  value={draft.secret.webhookUrl}
+                  onChange={(v) => setDraft({ ...draft, secret: { webhookUrl: v } })}
+                  label={t("alertDelivery.channels.field.slackWebhook")}
+                  placeholder="https://hooks.slack.com/services/..."
+                  error={
+                    showError(draft.secret.webhookUrl.length > 0) && errors.slackWebhook
+                      ? errors.slackWebhook === "required"
+                        ? t("alertDelivery.err.slackWebhookRequired")
+                        : t("alertDelivery.err.httpsUrlRequired")
+                      : undefined
+                  }
+                />
+              </div>
+            ) : null}
+
+            {draft.kind === "telegram" ? (
+              <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-fg">{t("alertDelivery.channels.field.telegramChatId")}</span>
+                  <input
+                    type="text"
+                    value={draft.config.chatId}
+                    placeholder="-1001234567890"
+                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, chatId: e.target.value } })}
+                    aria-invalid={showError(draft.config.chatId.length > 0) && errors.telegramChatId ? true : undefined}
+                    className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                  />
+                  {showError(draft.config.chatId.length > 0) && errors.telegramChatId ? (
+                    <span role="alert" className="text-2xs text-state-danger">
+                      {errors.telegramChatId === "invalid"
+                        ? t("alertDelivery.err.telegramChatIdInvalid")
+                        : t("alertDelivery.err.telegramChatIdRequired")}
+                    </span>
+                  ) : null}
+                </label>
+                <WriteOnlySecretField
+                  key={secretFieldKey}
+                  hasSecret={hasExistingSecret}
+                  required={!isEdit}
+                  value={draft.secret.botToken}
+                  onChange={(v) => setDraft({ ...draft, secret: { botToken: v } })}
+                  label={t("alertDelivery.channels.field.telegramToken")}
+                  error={
+                    showError(draft.secret.botToken.length > 0) && errors.telegramToken
+                      ? errors.telegramToken === "required"
+                        ? t("alertDelivery.err.telegramTokenRequired")
+                        : t("alertDelivery.err.telegramTokenInvalid")
+                      : undefined
+                  }
+                />
+              </div>
+            ) : null}
+
+            {draft.kind === "smtp" ? (
+              <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
+                <div className="grid grid-cols-1 gap-3 narrow:grid-cols-3">
+                  <label className="flex flex-col gap-1 narrow:col-span-2">
+                    <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpHost")}</span>
+                    <input
+                      type="text"
+                      value={draft.config.host}
+                      placeholder="smtp.example.com"
+                      onChange={(e) => setDraft({ ...draft, config: { ...draft.config, host: e.target.value } })}
+                      aria-invalid={showError(draft.config.host.length > 0) && errors.smtpHost ? true : undefined}
+                      className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                    />
+                    {showError(draft.config.host.length > 0) && errors.smtpHost ? (
+                      <span role="alert" className="text-2xs text-state-danger">
+                        {errors.smtpHost === "invalid"
+                          ? t("alertDelivery.err.smtpHostInvalid")
+                          : t("alertDelivery.err.smtpHostRequired")}
+                      </span>
+                    ) : null}
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpPort")}</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={draft.config.portText}
+                      onChange={(e) => setDraft({ ...draft, config: { ...draft.config, portText: e.target.value } })}
+                      aria-invalid={errors.smtpPort ? true : undefined}
+                      className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                    />
+                    {errors.smtpPort ? (
+                      <span role="alert" className="text-2xs text-state-danger">
+                        {t("alertDelivery.err.smtpPortRange")}
+                      </span>
+                    ) : null}
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpFrom")}</span>
+                    <input
+                      type="email"
+                      value={draft.config.from}
+                      placeholder="alerts@example.com"
+                      onChange={(e) => setDraft({ ...draft, config: { ...draft.config, from: e.target.value } })}
+                      aria-invalid={showError(draft.config.from.length > 0) && errors.smtpFrom ? true : undefined}
+                      className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                    />
+                    {showError(draft.config.from.length > 0) && errors.smtpFrom ? (
+                      <span role="alert" className="text-2xs text-state-danger">
+                        {t("alertDelivery.err.smtpFromInvalid")}
+                      </span>
+                    ) : null}
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpTls")}</span>
+                    <select
+                      value={draft.config.tlsMode}
+                      onChange={(e) => setDraft({ ...draft, config: { ...draft.config, tlsMode: e.target.value as SmtpTlsMode } })}
+                      aria-invalid={errors.smtpTlsMode ? true : undefined}
+                      className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
+                    >
+                      <option value="starttls">{t("alertDelivery.channels.tls.starttls")}</option>
+                      <option value="smtps">{t("alertDelivery.channels.tls.smtps")}</option>
+                      <option value="plain_local_only">{t("alertDelivery.channels.tls.plain_local_only")}</option>
+                    </select>
+                    {errors.smtpTlsMode ? (
+                      <span role="alert" className="text-2xs text-state-danger">
+                        {t("alertDelivery.err.smtpPlainLoopback")}
+                      </span>
+                    ) : null}
+                  </label>
+                </div>
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpTo")}</span>
+                  <input
+                    type="text"
+                    value={draft.config.toText}
+                    placeholder="oncall@example.com, ops@example.com"
+                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, toText: e.target.value } })}
+                    aria-invalid={showError(draft.config.toText.length > 0) && errors.smtpTo ? true : undefined}
+                    className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                  />
+                  {showError(draft.config.toText.length > 0) && errors.smtpTo ? (
+                    <span role="alert" className="text-2xs text-state-danger">
+                      {errors.smtpTo === "count" ? t("alertDelivery.err.smtpToCount") : t("alertDelivery.err.smtpToInvalid")}
+                    </span>
+                  ) : null}
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpUsername")}</span>
+                  <input
+                    type="text"
+                    value={draft.config.username}
+                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, username: e.target.value } })}
+                    aria-invalid={errors.smtpUsername ? true : undefined}
+                    className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                  />
+                  {errors.smtpUsername ? (
+                    <span role="alert" className="text-2xs text-state-danger">
+                      {t("alertDelivery.err.smtpUsernameInvalid")}
+                    </span>
+                  ) : null}
+                </label>
+                <WriteOnlySecretField
+                  key={secretFieldKey}
+                  hasSecret={hasExistingSecret}
+                  value={draft.secret.password}
+                  onChange={(v) => setDraft({ ...draft, secret: { password: v } })}
+                  label={t("alertDelivery.channels.field.smtpPassword")}
+                />
+              </div>
+            ) : null}
+
+            <label className="flex flex-col gap-1 border-t border-line-subtle pt-3">
+              <span className="type-label text-fg">{t("alertDelivery.channels.field.locale")}</span>
               <select
-                disabled={isEdit}
-                value={draft.kind}
-                onChange={(e) => {
-                  const k = e.target.value as ChannelKind;
-                  setDraft(emptyChannelDraft(k, draft.name, draft.enabled));
-                }}
-                className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none disabled:opacity-60"
+                value={draft.config.locale}
+                onChange={(e) => setDraft({ ...draft, config: { ...draft.config, locale: e.target.value } } as ChannelDraft)}
+                className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
               >
-                {CHANNEL_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {t(KIND_LABEL_KEY[k])}
-                  </option>
-                ))}
+                <option value="">{t("alertDelivery.channels.field.localeDefault")}</option>
+                <option value="zh-CN">简体中文 (zh-CN)</option>
+                <option value="en">English (en)</option>
               </select>
             </label>
           </div>
-
-          <Switch
-            label={t("alertDelivery.channels.field.enabled")}
-            checked={draft.enabled}
-            onCheckedChange={(checked) => setDraft({ ...draft, enabled: checked })}
-          />
-
-          {/* 按 Discriminated Union 严格拆分各渠道 config 与 write-only secret */}
-          {draft.kind === "webhook" ? (
-            <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
-              <label className="flex flex-col gap-1">
-                <span className="type-label text-fg">{t("alertDelivery.channels.field.webhookUrl")}</span>
-                <input
-                  type="url"
-                  value={draft.config.url}
-                  placeholder="https://hooks.example.com/alerts"
-                  onChange={(e) => setDraft({ ...draft, config: { ...draft.config, url: e.target.value } })}
-                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="type-label text-fg">{t("alertDelivery.channels.field.webhookHeaders")}</span>
-                <textarea
-                  rows={2}
-                  value={draft.config.headersText}
-                  onChange={(e) => setDraft({ ...draft, config: { ...draft.config, headersText: e.target.value } })}
-                  className="rounded-md border border-line bg-page p-2.5 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="type-label text-fg">{t("alertDelivery.channels.field.webhookTemplate")}</span>
-                <textarea
-                  rows={2}
-                  value={draft.config.payloadTemplate}
-                  onChange={(e) => setDraft({ ...draft, config: { ...draft.config, payloadTemplate: e.target.value } })}
-                  className="rounded-md border border-line bg-page p-2.5 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                />
-              </label>
-              <WriteOnlySecretField
-                hasSecret={hasExistingSecret}
-                value={draft.secret.signingSecret}
-                onChange={(v) => setDraft({ ...draft, secret: { signingSecret: v } })}
-                label={t("alertDelivery.channels.field.webhookSecret")}
-              />
-            </div>
-          ) : null}
-
-          {draft.kind === "slack" ? (
-            <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
-              <WriteOnlySecretField
-                hasSecret={hasExistingSecret}
-                required={!isEdit}
-                value={draft.secret.webhookUrl}
-                onChange={(v) => setDraft({ ...draft, secret: { webhookUrl: v } })}
-                label={t("alertDelivery.channels.field.slackWebhook")}
-                placeholder="https://hooks.slack.com/services/..."
-              />
-            </div>
-          ) : null}
-
-          {draft.kind === "telegram" ? (
-            <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
-              <label className="flex flex-col gap-1">
-                <span className="type-label text-fg">{t("alertDelivery.channels.field.telegramChatId")}</span>
-                <input
-                  type="text"
-                  value={draft.config.chatId}
-                  placeholder="-1001234567890"
-                  onChange={(e) => setDraft({ ...draft, config: { ...draft.config, chatId: e.target.value } })}
-                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                />
-              </label>
-              <WriteOnlySecretField
-                hasSecret={hasExistingSecret}
-                required={!isEdit}
-                value={draft.secret.botToken}
-                onChange={(v) => setDraft({ ...draft, secret: { botToken: v } })}
-                label={t("alertDelivery.channels.field.telegramToken")}
-              />
-            </div>
-          ) : null}
-
-          {draft.kind === "smtp" ? (
-            <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
-              <div className="grid grid-cols-1 gap-3 narrow:grid-cols-3">
-                <label className="flex flex-col gap-1 narrow:col-span-2">
-                  <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpHost")}</span>
-                  <input
-                    type="text"
-                    value={draft.config.host}
-                    placeholder="smtp.example.com"
-                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, host: e.target.value } })}
-                    className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpPort")}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={65535}
-                    value={draft.config.port}
-                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, port: Number(e.target.value) || 587 } })}
-                    className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                  />
-                </label>
-              </div>
-              <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
-                <label className="flex flex-col gap-1">
-                  <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpFrom")}</span>
-                  <input
-                    type="email"
-                    value={draft.config.from}
-                    placeholder="alerts@example.com"
-                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, from: e.target.value } })}
-                    className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpTls")}</span>
-                  <select
-                    value={draft.config.tlsMode}
-                    onChange={(e) => setDraft({ ...draft, config: { ...draft.config, tlsMode: e.target.value as SmtpTlsMode } })}
-                    className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
-                  >
-                    <option value="starttls">{t("alertDelivery.channels.tls.starttls")}</option>
-                    <option value="smtps">{t("alertDelivery.channels.tls.smtps")}</option>
-                    <option value="plain_local_only">{t("alertDelivery.channels.tls.plain_local_only")}</option>
-                  </select>
-                </label>
-              </div>
-              <label className="flex flex-col gap-1">
-                <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpTo")}</span>
-                <input
-                  type="text"
-                  value={draft.config.toText}
-                  placeholder="oncall@example.com, ops@example.com"
-                  onChange={(e) => setDraft({ ...draft, config: { ...draft.config, toText: e.target.value } })}
-                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="type-label text-fg">{t("alertDelivery.channels.field.smtpUsername")}</span>
-                <input
-                  type="text"
-                  value={draft.config.username}
-                  onChange={(e) => setDraft({ ...draft, config: { ...draft.config, username: e.target.value } })}
-                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                />
-              </label>
-              <WriteOnlySecretField
-                hasSecret={hasExistingSecret}
-                value={draft.secret.password}
-                onChange={(v) => setDraft({ ...draft, secret: { password: v } })}
-                label={t("alertDelivery.channels.field.smtpPassword")}
-              />
-            </div>
-          ) : null}
-
-          <label className="flex flex-col gap-1 border-t border-line-subtle pt-3">
-            <span className="type-label text-fg">{t("alertDelivery.channels.field.locale")}</span>
-            <select
-              value={draft.config.locale}
-              onChange={(e) => setDraft({ ...draft, config: { ...draft.config, locale: e.target.value } } as ChannelDraft)}
-              className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
-            >
-              <option value="">{t("alertDelivery.channels.field.localeDefault")}</option>
-              <option value="zh-CN">简体中文 (zh-CN)</option>
-              <option value="en">English (en)</option>
-            </select>
-          </label>
-        </div>
-      </DialogContent>
+        </DialogContent>
       </Dialog>
     </div>
   );

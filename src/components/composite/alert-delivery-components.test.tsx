@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event";
 import type { NotifyMatcherSpec } from "../../contract/contract";
 import { renderWithProviders } from "../../testing/render-with-providers";
 import { WriteOnlySecretField, shouldSendSecret } from "./WriteOnlySecretField";
-import { MatcherEditor, validateMatchers } from "./MatcherEditor";
+import { MatcherEditor } from "./MatcherEditor";
+import { validateMatchers } from "./matcher-validation";
 import { CursorPager } from "./CursorPager";
 import { AttemptTimeline } from "./AttemptTimeline";
 

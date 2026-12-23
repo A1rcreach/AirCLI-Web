@@ -11,9 +11,11 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Switch } from "../../components/base/Switch";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { MatcherEditor, validateMatchers } from "../../components/composite/MatcherEditor";
+import { MatcherEditor } from "../../components/composite/MatcherEditor";
+import { validateMatchers } from "../../components/composite/matcher-validation";
 import { Time } from "../../components/composite/Time";
-import { formatMatchersSummary, parseListItems } from "./model";
+import { FormDialogFooter } from "./FormPrimitives";
+import { formatMatchersSummary, parseListItems, parseStrictInt, validateEntityName } from "./model";
 import {
   useCreateInhibitMutation,
   useCreateSilenceMutation,
@@ -32,8 +34,8 @@ function silenceStatus(s: NotifySilenceInfo, nowSec: number): "active" | "schedu
 
 export function PoliciesTab() {
   const { t } = useI18n();
-  const now = useNow();
-  const nowSec = Math.floor(now / 1000);
+  // useNow() 已返回 Unix 秒级时间戳，不可再除以 1000
+  const nowSec = useNow();
 
   const silencesQ = useSilencesQuery();
   const inhibitsQ = useInhibitsQuery();
@@ -48,8 +50,9 @@ export function PoliciesTab() {
   const [silenceMatchers, setSilenceMatchers] = useState<readonly NotifyMatcherSpec[]>([
     { name: "node_id", op: "=", pattern: "" },
   ]);
-  const [silenceMinutes, setSilenceMinutes] = useState(60);
+  const [silenceMinutesText, setSilenceMinutesText] = useState("60");
   const [silenceComment, setSilenceComment] = useState("");
+  const [silenceAttempted, setSilenceAttempted] = useState(false);
 
   // Inhibit modal state
   const [inhibitEdit, setInhibitEdit] = useState<{ mode: "create" } | { mode: "edit"; info: NotifyInhibitInfo } | null>(null);
@@ -62,27 +65,45 @@ export function PoliciesTab() {
     { name: "topic", op: "=~", pattern: "monitor\\..*" },
   ]);
   const [equalLabelsText, setEqualLabelsText] = useState("node_id");
+  const [inhibitAttempted, setInhibitAttempted] = useState(false);
 
-  const silenceValid = silenceMatchers.length > 0 && validateMatchers(silenceMatchers).length === 0 && silenceMinutes > 0;
+  const silenceMinutesVal = parseStrictInt(silenceMinutesText);
+  const silenceDurationInvalid = silenceMinutesVal === null || silenceMinutesVal < 1;
+  const silenceValid =
+    silenceMatchers.length > 0 && validateMatchers(silenceMatchers).length === 0 && !silenceDurationInvalid;
+
+  const inhibitNameErr = validateEntityName(inhibitName);
   const inhibitValid =
-    inhibitName.trim().length > 0 &&
+    !inhibitNameErr &&
     sourceMatchers.length > 0 &&
     targetMatchers.length > 0 &&
     validateMatchers(sourceMatchers).length === 0 &&
     validateMatchers(targetMatchers).length === 0;
 
+  const closeSilenceModal = () => {
+    setSilenceOpen(false);
+    setSilenceAttempted(false);
+  };
+
+  const closeInhibitModal = () => {
+    setInhibitEdit(null);
+    setInhibitAttempted(false);
+  };
+
   const submitSilence = async () => {
-    if (!silenceValid) return;
+    setSilenceAttempted(true);
+    if (!silenceValid || silenceMinutesVal === null) return;
     const startSec = Math.floor(Date.now() / 1000);
     const ok = await createSilenceMut.run({
       matchers: [...silenceMatchers],
       starts_at: startSec,
-      ends_at: startSec + silenceMinutes * 60,
+      ends_at: startSec + silenceMinutesVal * 60,
       ...(silenceComment.trim() ? { comment: silenceComment.trim() } : {}),
     });
     if (ok) {
-      setSilenceOpen(false);
+      closeSilenceModal();
       setSilenceComment("");
+      setSilenceMinutesText("60");
     }
   };
 
@@ -92,6 +113,7 @@ export function PoliciesTab() {
     setSourceMatchers([{ name: "topic", op: "=", pattern: "node.offline" }]);
     setTargetMatchers([{ name: "topic", op: "=~", pattern: "monitor\\..*" }]);
     setEqualLabelsText("node_id");
+    setInhibitAttempted(false);
     setInhibitEdit({ mode: "create" });
   };
 
@@ -101,24 +123,27 @@ export function PoliciesTab() {
     setSourceMatchers(info.source_matchers);
     setTargetMatchers(info.target_matchers);
     setEqualLabelsText((info.equal_labels ?? []).join(", "));
+    setInhibitAttempted(false);
     setInhibitEdit({ mode: "edit", info });
   };
 
   const submitInhibit = async () => {
-    if (!inhibitEdit || !inhibitValid) return;
+    if (!inhibitEdit) return;
+    setInhibitAttempted(true);
+    if (!inhibitValid) return;
     const eq = parseListItems(equalLabelsText);
     const payload = {
       name: inhibitName.trim(),
       enabled: inhibitEnabled,
       source_matchers: [...sourceMatchers],
       target_matchers: [...targetMatchers],
-      ...(eq.length > 0 ? { equal_labels: eq } : {}),
+      equal_labels: eq,
     };
     const ok =
       inhibitEdit.mode === "create"
         ? await createInhibitMut.run(payload)
         : await updateInhibitMut.run({ id: inhibitEdit.info.id, ...payload });
-    if (ok) setInhibitEdit(null);
+    if (ok) closeInhibitModal();
   };
 
   const silenceColumns: Column<NotifySilenceInfo>[] = [
@@ -152,7 +177,7 @@ export function PoliciesTab() {
       header: t("alertDelivery.silences.col.window"),
       cell: (row) => (
         <span className="text-xs text-fg-secondary">
-          <Time ts={row.starts_at} now={now} /> → <Time ts={row.ends_at} now={now} />
+          <Time ts={row.starts_at} now={nowSec} /> → <Time ts={row.ends_at} now={nowSec} />
         </span>
       ),
     },
@@ -236,7 +261,7 @@ export function PoliciesTab() {
       header: t("alertDelivery.inhibits.col.actions"),
       cell: (row) => (
         <div className="flex items-center justify-end gap-1">
-          <Button type="button" variant="ghost" size="sm" onClick={() => openEditInhibit(row)}>
+          <Button type="button" variant="ghost" size="sm" aria-label={t("alertDelivery.inhibits.edit")} onClick={() => openEditInhibit(row)}>
             <Pencil aria-hidden className="size-3.5" />
           </Button>
           <ConfirmButton
@@ -306,126 +331,128 @@ export function PoliciesTab() {
       </section>
 
       {/* 新建静默弹窗 */}
-      <Dialog open={silenceOpen} onOpenChange={setSilenceOpen}>
+      <Dialog
+        open={silenceOpen}
+        onOpenChange={(open) => {
+          if (!open) closeSilenceModal();
+        }}
+      >
         <DialogContent
           title={t("alertDelivery.silences.create")}
           width="lg"
           footer={
-          <>
-            <Button type="button" variant="ghost" onClick={() => setSilenceOpen(false)}
+            <FormDialogFooter
+              onCancel={closeSilenceModal}
+              onSave={() => void submitSilence()}
+              saveDisabled={createSilenceMut.isPending}
+            />
+          }
         >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!silenceValid || createSilenceMut.isPending}
-              onClick={() => void submitSilence()}
-            >
-              {t("alertDelivery.save")}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <MatcherEditor
-            label={t("alertDelivery.silences.col.matchers")}
-            value={silenceMatchers}
-            onChange={setSilenceMatchers}
-            allowEmpty={false}
-          />
-          <div className="grid grid-cols-1 gap-3 border-t border-line-subtle pt-3 narrow:grid-cols-2">
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.silences.field.duration")}</span>
-              <input
-                type="number"
-                min={1}
-                value={silenceMinutes}
-                onChange={(e) => setSilenceMinutes(Number(e.target.value) || 60)}
-                className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="type-label text-fg">{t("alertDelivery.silences.field.comment")}</span>
-              <input
-                type="text"
-                value={silenceComment}
-                onChange={(e) => setSilenceComment(e.target.value)}
-                className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
-              />
-            </label>
+          <div className="flex flex-col gap-4">
+            <MatcherEditor
+              label={t("alertDelivery.silences.col.matchers")}
+              value={silenceMatchers}
+              onChange={setSilenceMatchers}
+              allowEmpty={false}
+            />
+            <div className="grid grid-cols-1 gap-3 border-t border-line-subtle pt-3 narrow:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.silences.field.duration")}</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={silenceMinutesText}
+                  onChange={(e) => setSilenceMinutesText(e.target.value)}
+                  aria-invalid={(silenceAttempted || silenceMinutesText.length > 0) && silenceDurationInvalid ? true : undefined}
+                  className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+                />
+                {(silenceAttempted || silenceMinutesText.length > 0) && silenceDurationInvalid ? (
+                  <span role="alert" className="text-2xs text-state-danger">
+                    {t("alertDelivery.err.silenceDuration")}
+                  </span>
+                ) : null}
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="type-label text-fg">{t("alertDelivery.silences.field.comment")}</span>
+                <input
+                  type="text"
+                  value={silenceComment}
+                  onChange={(e) => setSilenceComment(e.target.value)}
+                  className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
+                />
+              </label>
+            </div>
           </div>
-        </div>
-      </DialogContent>
+        </DialogContent>
       </Dialog>
 
       {/* 新建 / 编辑抑制规则弹窗 */}
-      <Dialog open={inhibitEdit !== null} onOpenChange={(open) => {
-          if (!open) setInhibitEdit(null);
-        }}>
+      <Dialog
+        open={inhibitEdit !== null}
+        onOpenChange={(open) => {
+          if (!open) closeInhibitModal();
+        }}
+      >
         <DialogContent
           title={inhibitEdit?.mode === "edit" ? t("alertDelivery.inhibits.edit") : t("alertDelivery.inhibits.create")}
           width="lg"
           footer={
-          <>
-            <Button type="button" variant="ghost" onClick={() => setInhibitEdit(null)}
+            <FormDialogFooter
+              onCancel={closeInhibitModal}
+              onSave={() => void submitInhibit()}
+              saveDisabled={createInhibitMut.isPending || updateInhibitMut.isPending}
+            />
+          }
         >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!inhibitValid || createInhibitMut.isPending || updateInhibitMut.isPending}
-              onClick={() => void submitInhibit()}
-            >
-              {t("alertDelivery.save")}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="type-label text-fg">{t("alertDelivery.inhibits.field.name")}</span>
-            <input
-              type="text"
-              value={inhibitName}
-              onChange={(e) => setInhibitName(e.target.value)}
-              className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1">
+              <span className="type-label text-fg">{t("alertDelivery.inhibits.field.name")}</span>
+              <input
+                type="text"
+                value={inhibitName}
+                onChange={(e) => setInhibitName(e.target.value)}
+                aria-invalid={(inhibitAttempted || inhibitName.length > 0) && inhibitNameErr ? true : undefined}
+                className="h-9 rounded-md border border-line bg-page px-3 text-xs text-fg focus:border-accent focus:outline-none"
+              />
+              {(inhibitAttempted || inhibitName.length > 0) && inhibitNameErr ? (
+                <span role="alert" className="text-2xs text-state-danger">
+                  {inhibitNameErr === "control" ? t("alertDelivery.err.nameControl") : t("alertDelivery.err.nameLength")}
+                </span>
+              ) : null}
+            </label>
+            <Switch
+              label={t("alertDelivery.inhibits.field.enabled")}
+              checked={inhibitEnabled}
+              onCheckedChange={setInhibitEnabled}
             />
-          </label>
-          <Switch
-            label={t("alertDelivery.inhibits.field.enabled")}
-            checked={inhibitEnabled}
-            onCheckedChange={setInhibitEnabled}
-          />
-          <div className="border-t border-line-subtle pt-3">
-            <MatcherEditor
-              label={t("alertDelivery.inhibits.field.source")}
-              value={sourceMatchers}
-              onChange={setSourceMatchers}
-              allowEmpty={false}
-            />
+            <div className="border-t border-line-subtle pt-3">
+              <MatcherEditor
+                label={t("alertDelivery.inhibits.field.source")}
+                value={sourceMatchers}
+                onChange={setSourceMatchers}
+                allowEmpty={false}
+              />
+            </div>
+            <div className="border-t border-line-subtle pt-3">
+              <MatcherEditor
+                label={t("alertDelivery.inhibits.field.target")}
+                value={targetMatchers}
+                onChange={setTargetMatchers}
+                allowEmpty={false}
+              />
+            </div>
+            <label className="flex flex-col gap-1 border-t border-line-subtle pt-3">
+              <span className="type-label text-fg">{t("alertDelivery.inhibits.field.equal")}</span>
+              <input
+                type="text"
+                value={equalLabelsText}
+                placeholder="node_id"
+                onChange={(e) => setEqualLabelsText(e.target.value)}
+                className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+              />
+            </label>
           </div>
-          <div className="border-t border-line-subtle pt-3">
-            <MatcherEditor
-              label={t("alertDelivery.inhibits.field.target")}
-              value={targetMatchers}
-              onChange={setTargetMatchers}
-              allowEmpty={false}
-            />
-          </div>
-          <label className="flex flex-col gap-1 border-t border-line-subtle pt-3">
-            <span className="type-label text-fg">{t("alertDelivery.inhibits.field.equal")}</span>
-            <input
-              type="text"
-              value={equalLabelsText}
-              placeholder="node_id"
-              onChange={(e) => setEqualLabelsText(e.target.value)}
-              className="h-9 rounded-md border border-line bg-page px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-            />
-          </label>
-        </div>
-      </DialogContent>
+        </DialogContent>
       </Dialog>
     </div>
   );
