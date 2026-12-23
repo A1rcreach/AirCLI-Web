@@ -90,6 +90,8 @@ export const identity: Record<keyof typeof identityZh, string> = {
   "identity.selector.all": "All resources",
   "identity.rule.allow": "Allow",
   "identity.rule.deny": "Deny",
+  "identity.rule.fields.all": "All fields",
+  "identity.rule.fields.none": "No fields",
   "identity.rule.fields": "Fields: {list}",
   "identity.selector.names": "Services {list}",
   "identity.selector.homes": "Service roots {list}",

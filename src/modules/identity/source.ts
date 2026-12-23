@@ -1,5 +1,5 @@
 import { isUnsupportedError, type ControlTransport, type OpName } from "../../control";
-import { ChannelRemote, type AccessGrantListResult, type AccountBindParams, type ChannelCert, type ChannelCertsResult, type Cond } from "../../contract/contract";
+import { ChannelRemote, type AccessGrantListResult, type AccountBindParams, type ChannelCert, type ChannelCertsResult, type Cond, type FieldSet } from "../../contract/contract";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
 export interface Account {
@@ -26,7 +26,8 @@ export interface RoleRule {
   effect: string;
   ops: readonly string[];
   when: readonly Cond[];
-  fields: readonly string[];
+  /** 显式字段投影：全部 / 指定列表 / 零字段 */
+  fields: FieldSet;
 }
 
 /** 角色（access.show）：admin 锁死、没有版本（version = 0）；member 有预置模板；其余自定义 */
@@ -101,18 +102,33 @@ export interface IdentitySource {
 }
 
 interface WireAccount { name: string; roles: string[] | null; host?: string; host_uid?: number; disabled: boolean; password: boolean; totp: boolean; locked_until?: number; note?: string; created_at: number }
-interface WireRule { effect?: string; ops: string[] | null; when?: Cond[] | null; fields?: string[] | null }
+interface WireRule { effect?: string; ops: string[] | null; when?: Cond[] | null; fields?: FieldSet | null }
 interface WireRole { name: string; builtin: boolean; note: string; version: number; created_by: string; created_at: number }
 interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; template_digest: string; created_by: string; created_at: number }
 
 const REMOTE_PREFIX = ChannelRemote + "/";
 
 const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
+/** 契约要求 fields 必填且为显式对象；缺失或旧数组编码视为错误。 */
+function toFields(f: FieldSet | null | undefined): FieldSet {
+  if (f == null || typeof f !== "object" || Array.isArray(f)) {
+    throw new Error("rule.fields must be an explicit FieldSet object");
+  }
+  if (f.all === true) {
+    if (f.list !== undefined) throw new Error("rule.fields: all:true must not include list");
+    return { all: true };
+  }
+  if (!Array.isArray(f.list)) {
+    throw new Error("rule.fields must be {all:true} or {list:[...]}");
+  }
+  return { list: [...f.list] };
+}
+
 const toRule = (r: WireRule): RoleRule => ({
   effect: r.effect ?? "allow",
   ops: r.ops ?? [],
   when: r.when ?? [],
-  fields: r.fields ?? [],
+  fields: toFields(r.fields),
 });
 const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note: r.note, version: r.version, createdBy: r.created_by, createdAt: r.created_at });
 const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });

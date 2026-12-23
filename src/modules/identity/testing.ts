@@ -13,7 +13,7 @@ export function rule(ops: string[], names: string[] = [], homes: string[] = [], 
   else if (homes.length > 1) when.push({ in: { left: { ref: "resource.home" }, right: homes } });
   if (runtimes.length === 1) when.push({ eq: { left: { ref: "resource.runtime" }, right: { str: runtimes[0] } } });
   else if (runtimes.length > 1) when.push({ in: { left: { ref: "resource.runtime" }, right: runtimes } });
-  return { effect: "allow", ops, when, fields: [] };
+  return { effect: "allow", ops, when, fields: { all: true } };
 }
 
 export function roleVersion(p: Partial<RoleVersion>): RoleVersion {

@@ -50,8 +50,13 @@ export const isCredentialKind = (v: string): v is CredentialKind => v === "remot
 const sorted = (xs: readonly string[]) => [...xs].sort();
 
 /** 规则的规范形式（与后端 Canonical 一样：列表排序），用于比较两个版本 */
+function fieldKey(f: RoleRule["fields"]): unknown {
+  if (f.all) return ["all"] as const;
+  return ["list", sorted(f.list ?? [])] as const;
+}
+
 export function ruleKey(r: RoleRule): string {
-  return JSON.stringify([r.effect, sorted(r.ops), r.when, sorted(r.fields)]);
+  return JSON.stringify([r.effect, sorted(r.ops), r.when, fieldKey(r.fields)]);
 }
 
 export interface RulesDiff {

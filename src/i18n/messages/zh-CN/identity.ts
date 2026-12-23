@@ -88,6 +88,8 @@ export const identity = {
   "identity.selector.all": "所有资源",
   "identity.rule.allow": "允许",
   "identity.rule.deny": "拒绝",
+  "identity.rule.fields.all": "全部字段",
+  "identity.rule.fields.none": "零字段",
   "identity.rule.fields": "字段：{list}",
   "identity.selector.names": "服务 {list}",
   "identity.selector.homes": "服务根 {list}",

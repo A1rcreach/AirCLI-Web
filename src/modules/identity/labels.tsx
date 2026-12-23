@@ -86,7 +86,13 @@ export function RuleRow({ rule, tone }: { rule: RoleRule; tone?: "added" | "remo
       <span className="font-mono text-xs text-fg-secondary">
         {rule.when.length ? rule.when.map(formatCond).join(" · ") : t("identity.selector.all")}
       </span>
-      {rule.fields.length ? <span className="text-xs text-fg-secondary">{t("identity.rule.fields", { list: rule.fields.join(", ") })}</span> : null}
+      <span className="text-xs text-fg-secondary">
+        {rule.fields.all
+          ? t("identity.rule.fields.all")
+          : (rule.fields.list ?? []).length === 0
+            ? t("identity.rule.fields.none")
+            : t("identity.rule.fields", { list: (rule.fields.list ?? []).join(", ") })}
+      </span>
     </li>
   );
 }
