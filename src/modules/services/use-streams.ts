@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNodeScope } from "../../node-scope";
 import { LOG_FOLLOW_MS, STATS_POLL_MS, STATS_WINDOW_MS, type TimedSample } from "./model";
 import type { LogLine, LogQuery, ServicesSource } from "./source";
 
@@ -13,9 +14,11 @@ interface StatsState {
 
 /**
  * 资源采样：每 STATS_POLL_MS 读一次 service.stats，最近 STATS_WINDOW_MS 的样本只留在内存（不落盘、离开页面即丢）。
- * enabled 为 false（能力描述符说不支持）时不发请求；窗口不可见时跳过这一拍。
+ * key 纳入当前 nodeId，切换节点立即取消旧节点轮询并清空缓冲；enabled 为 false 时不发请求；窗口不可见时跳过这一拍。
  */
 export function useStatsStream(source: ServicesSource, name: string, enabled: boolean): { samples: readonly TimedSample[]; error: unknown } {
+  const { nodeId } = useNodeScope();
+  const key = `${nodeId ?? "local"}|${name}`;
   const [state, setState] = useState<StatsState>({ key: "", samples: [], error: null });
   useEffect(() => {
     if (!enabled) return;
@@ -29,11 +32,15 @@ export function useStatsStream(source: ServicesSource, name: string, enabled: bo
           busy = false;
           if (aborter.signal.aborted) return;
           const now = Date.now();
-          setState((prev) => ({ key: name, error: null, samples: [...(prev.key === name ? prev.samples : []), { sample, receivedAt: now }].filter((s) => now - s.receivedAt <= STATS_WINDOW_MS) }));
+          setState((prev) => ({
+            key,
+            error: null,
+            samples: [...(prev.key === key ? prev.samples : []), { sample, receivedAt: now }].filter((s) => now - s.receivedAt <= STATS_WINDOW_MS),
+          }));
         },
         (error: unknown) => {
           busy = false;
-          if (!aborter.signal.aborted) setState((prev) => ({ key: name, samples: prev.key === name ? prev.samples : [], error }));
+          if (!aborter.signal.aborted) setState((prev) => ({ key, samples: prev.key === key ? prev.samples : [], error }));
         },
       );
     };
@@ -43,8 +50,8 @@ export function useStatsStream(source: ServicesSource, name: string, enabled: bo
       aborter.abort();
       clearInterval(id);
     };
-  }, [source, name, enabled]);
-  return state.key === name ? state : { samples: [], error: null };
+  }, [source, name, key, enabled]);
+  return state.key === key ? state : { samples: [], error: null };
 }
 
 interface LogState {
@@ -60,10 +67,11 @@ interface LogState {
 
 /**
  * 日志：先按 query 读一页（最后 tail 行，或 since 之后），之后 follow 时每 LOG_FOLLOW_MS 带游标读新行接在后面。
- * 游标由后端给（service.logs 的 cursor），前端不解析它；内存里最多留 LOG_BUFFER 行。
+ * key 纳入当前 nodeId，切换节点立即取消旧节点订阅、作废旧游标并清空日志缓冲；内存里最多留 LOG_BUFFER 行。
  */
 export function useLogStream(source: ServicesSource, name: string, query: LogQuery, follow: boolean) {
-  const key = name + "|" + (query.since ? "since:" + query.since : "tail:" + (query.tail ?? 0));
+  const { nodeId } = useNodeScope();
+  const key = `${nodeId ?? "local"}|${name}|${query.since ? "since:" + query.since : "tail:" + (query.tail ?? 0)}`;
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<LogState>({ key: "", lines: [], cursor: "", cut: false, error: null, arrived: 0, done: false });
   const cursor = useRef<{ key: string; value: string }>({ key: "", value: "" });

@@ -1,6 +1,6 @@
 import { createContractGuard, createControlEventStream, createControlSessionChannel, createControlTransport, createTelemetryStream, type ContractGuard, type EventStream, type TelemetryStream } from "../control";
 import { createAppClient, type AppClient } from "../api";
-import { lazyAsyncSource, lazyServicesSource } from "./lazy-source";
+import { lazyAsyncSource, lazyHostSource, lazyServicesSource } from "./lazy-source";
 import { createNodeScopeStore, type NodeScopeStore } from "../node-scope";
 import { createAccessStore, createControlFactSource, type AccessStore } from "../access";
 import { createControlSettingSource, currentUiLocale, type SettingSource } from "../settings";
@@ -69,19 +69,24 @@ export function createControlSources(): AppSources {
   const nodeScope = createNodeScopeStore();
   const client = createAppClient(transport, sessionChannel, telemetry);
 
-  // 宿主机域专属代理：自动将当前全局选中的远端节点 ID 注入 X-AirCreach-Node 与 WS 首帧 node_id
-  const hostTransport: typeof transport = {
-    ...transport,
-    call(op, params, options) {
-      const target = nodeScope.get().nodeId ?? undefined;
-      return transport.call(op, params, { ...options, nodeId: options?.nodeId ?? target });
-    },
+  // 宿主机域请求级节点绑定：为指定 nodeId 构造固定传输层与会话通道，绝不在异步等待后回读可变全局 nodeScope
+  const currentNodeId = () => nodeScope.get().nodeId;
+  const hostTransportFor = (pinnedNodeId: string | null): typeof transport => {
+    const target = pinnedNodeId ?? undefined;
+    return {
+      ...transport,
+      call(op, params, options) {
+        return transport.call(op, params, { ...options, nodeId: options?.nodeId ?? target });
+      },
+    };
   };
-  const hostSessionChannel: typeof sessionChannel = {
-    open(op, params, handlers, options) {
-      const target = nodeScope.get().nodeId ?? undefined;
-      return sessionChannel.open(op, params, handlers, { ...options, nodeId: options?.nodeId ?? target });
-    },
+  const hostSessionChannelFor = (pinnedNodeId: string | null): typeof sessionChannel => {
+    const target = pinnedNodeId ?? undefined;
+    return {
+      open(op, params, handlers, options) {
+        return sessionChannel.open(op, params, handlers, { ...options, nodeId: options?.nodeId ?? target });
+      },
+    };
   };
 
   return {
@@ -97,18 +102,51 @@ export function createControlSources(): AppSources {
     alertDelivery: lazyAsyncSource(async () => (await import("../modules/alert-delivery/source")).createControlAlertDeliverySource(transport)),
     backups: lazyAsyncSource(async () => (await import("../modules/backups/source")).createControlBackupsSource(transport)),
     session: createControlSessionSource(transport),
-    audit: lazyAsyncSource(async () => (await import("../modules/audit/source")).createControlAuditSource(transport, hostTransport)),
-    certs: lazyAsyncSource(async () => (await import("../modules/certificates/source")).createControlCertSource(hostTransport, transport)),
+    audit: lazyHostSource(currentNodeId, async () => {
+      const { createControlAuditSource } = await import("../modules/audit/source");
+      return (nodeId) => createControlAuditSource(transport, hostTransportFor(nodeId));
+    }),
+    certs: lazyHostSource(currentNodeId, async () => {
+      const { createControlCertSource } = await import("../modules/certificates/source");
+      return (nodeId) => createControlCertSource(hostTransportFor(nodeId), transport);
+    }),
     identity: lazyAsyncSource(async () => (await import("../modules/identity/source")).createControlIdentitySource(transport)),
-    monitor: lazyAsyncSource(async () => (await import("../modules/monitoring/source")).createControlMonitorSource(hostTransport)),
-    system: lazyAsyncSource(async () => (await import("../modules/system/source")).createControlSystemSource(hostTransport)),
-    gateway: lazyAsyncSource(async () => (await import("../modules/sites/source")).createControlGatewaySource(hostTransport)),
-    services: lazyServicesSource(async () => (await import("../modules/services/source")).createControlServicesSource(hostTransport, hostSessionChannel, () => nodeScope.get().nodeId)),
-    runtimes: lazyAsyncSource(async () => (await import("../modules/runtimes/source")).createControlRuntimesSource(hostTransport)),
+    monitor: lazyHostSource(currentNodeId, async () => {
+      const { createControlMonitorSource } = await import("../modules/monitoring/source");
+      return (nodeId) => createControlMonitorSource(hostTransportFor(nodeId));
+    }),
+    system: lazyHostSource(currentNodeId, async () => {
+      const { createControlSystemSource } = await import("../modules/system/source");
+      return (nodeId) => createControlSystemSource(hostTransportFor(nodeId));
+    }),
+    gateway: lazyHostSource(currentNodeId, async () => {
+      const { createControlGatewaySource } = await import("../modules/sites/source");
+      return (nodeId) => createControlGatewaySource(hostTransportFor(nodeId));
+    }),
+    services: lazyServicesSource(currentNodeId, async () => {
+      const { createControlServicesSource } = await import("../modules/services/source");
+      return (nodeId) => createControlServicesSource(hostTransportFor(nodeId), hostSessionChannelFor(nodeId), () => nodeId);
+    }),
+    runtimes: lazyHostSource(currentNodeId, async () => {
+      const { createControlRuntimesSource } = await import("../modules/runtimes/source");
+      return (nodeId) => createControlRuntimesSource(hostTransportFor(nodeId));
+    }),
     nodes: lazyAsyncSource(async () => (await import("../modules/nodes/source")).createControlNodesSource(transport)),
-    hostUsers: lazyAsyncSource(async () => (await import("../modules/host-users/source")).createControlHostUsersSource(hostTransport)),
-    sshKeys: lazyAsyncSource(async () => (await import("../modules/host-users/ssh-keys-source")).createControlSshKeysSource(hostTransport)),
-    sshd: lazyAsyncSource(async () => (await import("../modules/host-users/sshd-source")).createControlSshdSource(hostTransport)),
-    hostGroups: lazyAsyncSource(async () => (await import("../modules/host-groups/source")).createControlHostGroupsSource(hostTransport)),
+    hostUsers: lazyHostSource(currentNodeId, async () => {
+      const { createControlHostUsersSource } = await import("../modules/host-users/source");
+      return (nodeId) => createControlHostUsersSource(hostTransportFor(nodeId));
+    }),
+    sshKeys: lazyHostSource(currentNodeId, async () => {
+      const { createControlSshKeysSource } = await import("../modules/host-users/ssh-keys-source");
+      return (nodeId) => createControlSshKeysSource(hostTransportFor(nodeId));
+    }),
+    sshd: lazyHostSource(currentNodeId, async () => {
+      const { createControlSshdSource } = await import("../modules/host-users/sshd-source");
+      return (nodeId) => createControlSshdSource(hostTransportFor(nodeId));
+    }),
+    hostGroups: lazyHostSource(currentNodeId, async () => {
+      const { createControlHostGroupsSource } = await import("../modules/host-groups/source");
+      return (nodeId) => createControlHostGroupsSource(hostTransportFor(nodeId));
+    }),
   };
 }

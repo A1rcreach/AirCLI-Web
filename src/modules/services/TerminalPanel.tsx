@@ -15,6 +15,7 @@ import { panelRead } from "./ext";
 import type { ServicePanel } from "./panels";
 import type { Service, TerminalEnd, TerminalSession } from "./source";
 import { useSources } from "../../app/sources-context";
+import { useNodeScope } from "../../node-scope";
 
 /** 可选的命令：镜像里常见的几个 shell */
 const SHELLS = ["/bin/sh", "/bin/bash", "/bin/ash"] as const;
@@ -34,6 +35,7 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
   const i18n = useI18n();
   const { t, text: renderText } = i18n;
   const { services: source } = useSources();
+  const { nodeId } = useNodeScope();
   const read = panelRead(s, panel.id);
   const [shell, setShell] = useState<string>(SHELLS[0]);
   const [user, setUser] = useState("");
@@ -44,7 +46,10 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
   const size = useRef({ cols: DEFAULT_COLS, rows: DEFAULT_ROWS });
   const title = t(panel.title as MessageKey);
 
-  useEffect(() => () => session.current?.close(), []);
+  useEffect(() => () => {
+    session.current?.close();
+    session.current = null;
+  }, [nodeId, s.name]);
 
   /** 改屏幕；程序的查询（设备属性、光标位置……）产生的回答原样发回给它 */
   const update = useCallback((change: (sc: TermScreen) => TermScreen) => {

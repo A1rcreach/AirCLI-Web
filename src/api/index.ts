@@ -4,6 +4,7 @@ export { queryKeys, queryMatchers, matchKey, matchAny, matchHostDomain, type Que
 export { AppClientProvider } from "./client";
 export { createAppClient, useAppClient, type AppClient } from "./client-context";
 export {
+  keepPreviousDataWithinNode,
   useDomainQuery,
   useHostQuery,
   usePagedDomainQuery,

@@ -26,14 +26,58 @@ export function lazyAsyncSource<T extends object>(load: () => Promise<T>): T {
   });
 }
 
+function makeNodeImplResolver<T>(
+  loadFactory: () => Promise<(nodeId: string | null) => T>,
+): (pinnedNodeId: string | null) => Promise<T> {
+  const getFactory = once(loadFactory);
+  const byNode = new Map<string, T>();
+  return (pinnedNodeId) =>
+    getFactory().then((factory) => {
+      const key = pinnedNodeId ?? "";
+      let impl = byNode.get(key);
+      if (!impl) {
+        impl = factory(pinnedNodeId);
+        byNode.set(key, impl);
+      }
+      return impl;
+    });
+}
+
 /**
- * 服务域代理：terminal 同步返回会话句柄，因此单独做成「先返回转发句柄、实现加载完成后接上真实会话」。
+ * 宿主机域按需代理：在方法被调用的同步时刻立即锁定当前 nodeId，再异步加载实现并按节点复用绑定实例。
+ * 即使动态 import 或请求链路期间全局 nodeScope 切到别的节点，该次调用始终命中发起时刻锁定的节点。
+ */
+export function lazyHostSource<T extends object>(
+  getNodeId: () => string | null,
+  loadFactory: () => Promise<(nodeId: string | null) => T>,
+): T {
+  const resolveImpl = makeNodeImplResolver(loadFactory);
+  return new Proxy(Object.create(null) as T, {
+    get(_target, prop) {
+      if (typeof prop === "symbol" || prop === "then") return undefined;
+      return (...args: unknown[]) => {
+        const pinnedNodeId = getNodeId();
+        return resolveImpl(pinnedNodeId).then((impl) => {
+          const method = (impl as Record<string, unknown>)[prop];
+          if (typeof method !== "function") throw new Error("数据源没有方法 " + prop);
+          return (method as (...a: unknown[]) => unknown).apply(impl, args);
+        });
+      };
+    },
+  });
+}
+
+/**
+ * 服务域宿主机代理：同步锁定发起时刻的 nodeId；terminal 同步返回转发句柄，实现加载完成后接上同一节点的真实会话。
  * 加载完成前的输入与尺寸调整按序缓存；close 立即生效且不会再打开会话。实现加载失败按连接异常（1006）结束。
  */
-export function lazyServicesSource(load: () => Promise<ServicesSource>): ServicesSource {
-  const get = once(load);
-  const base = lazyAsyncSource(get);
+export function lazyServicesSource(
+  getNodeId: () => string | null,
+  loadFactory: () => Promise<(nodeId: string | null) => ServicesSource>,
+): ServicesSource {
+  const resolveImpl = makeNodeImplResolver(loadFactory);
   const terminal: ServicesSource["terminal"] = (params, events) => {
+    const pinnedNodeId = getNodeId();
     let real: TerminalSession | null = null;
     let closed = false;
     const queued: ((s: TerminalSession) => void)[] = [];
@@ -42,7 +86,7 @@ export function lazyServicesSource(load: () => Promise<ServicesSource>): Service
       if (real) op(real);
       else queued.push(op);
     };
-    void get().then(
+    void resolveImpl(pinnedNodeId).then(
       (impl) => {
         if (closed) return;
         real = impl.terminal(params, events);
@@ -62,10 +106,18 @@ export function lazyServicesSource(load: () => Promise<ServicesSource>): Service
       },
     };
   };
-  return new Proxy(base, {
-    get(target, prop, receiver) {
+  return new Proxy(Object.create(null) as ServicesSource, {
+    get(_target, prop) {
+      if (typeof prop === "symbol" || prop === "then") return undefined;
       if (prop === "terminal") return terminal;
-      return Reflect.get(target, prop, receiver);
+      return (...args: unknown[]) => {
+        const pinnedNodeId = getNodeId();
+        return resolveImpl(pinnedNodeId).then((impl) => {
+          const method = (impl as unknown as Record<string, unknown>)[prop];
+          if (typeof method !== "function") throw new Error("数据源没有方法 " + prop);
+          return (method as (...a: unknown[]) => unknown).apply(impl, args);
+        });
+      };
     },
   });
 }
