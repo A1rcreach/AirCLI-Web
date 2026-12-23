@@ -1,27 +1,13 @@
 import type { ControlTransport } from "../../control";
 import type {
   BackupPolicyCreateParams,
-  BackupPolicyInfo,
-  BackupPolicyListResult,
-  BackupPolicyPreviewResult,
   BackupPolicyUpdateParams,
   BackupRecoveryKeyConfirmParams,
-  BackupRecoveryKeyInfo,
   BackupRecoveryKeyInitParams,
-  BackupRecoveryKeyInitResult,
-  BackupRecoveryKeyStatusResult,
-  BackupRunInfo,
   BackupRunListParams,
-  BackupRunListResult,
   BackupSnapshotDrillReportParams,
-  BackupSnapshotInfo,
   BackupSnapshotListParams,
-  BackupSnapshotListResult,
-  BackupStatusResult,
   BackupTargetCreateParams,
-  BackupTargetInfo,
-  BackupTargetListResult,
-  BackupTargetProbeResult,
   BackupTargetUpdateParams,
 } from "../../contract/contract";
 import {
@@ -78,61 +64,61 @@ export interface BackupsSource {
 export function createControlBackupsSource(transport: ControlTransport): BackupsSource {
   return {
     async status(signal) {
-      const r = (await transport.call<BackupStatusResult>("backup.status", {}, { signal })).result;
+      const r = (await transport.call("backup.status", {}, { signal })).result;
       return decodeBackupStatus(r);
     },
     async targets(signal) {
-      const r = (await transport.call<BackupTargetListResult>("backup.target.list", {}, { signal })).result;
+      const r = (await transport.call("backup.target.list", {}, { signal })).result;
       return (r.targets ?? []).map(decodeBackupTarget);
     },
     async createTarget(params) {
-      const r = (await transport.call<BackupTargetInfo>("backup.target.create", params)).result;
+      const r = (await transport.call("backup.target.create", params)).result;
       return decodeBackupTarget(r);
     },
     async updateTarget(params) {
-      const r = (await transport.call<BackupTargetInfo>("backup.target.update", params)).result;
+      const r = (await transport.call("backup.target.update", params)).result;
       return decodeBackupTarget(r);
     },
     async deleteTarget(id) {
       await transport.call("backup.target.delete", { id });
     },
     async probeTarget(id) {
-      return (await transport.call<BackupTargetProbeResult>("backup.target.probe", { id })).result;
+      return (await transport.call("backup.target.probe", { id })).result;
     },
 
     async policies(signal) {
-      const r = (await transport.call<BackupPolicyListResult>("backup.policy.list", {}, { signal })).result;
+      const r = (await transport.call("backup.policy.list", {}, { signal })).result;
       return (r.policies ?? []).map(decodeBackupPolicy);
     },
     async createPolicy(params) {
-      const r = (await transport.call<BackupPolicyInfo>("backup.policy.create", params)).result;
+      const r = (await transport.call("backup.policy.create", params)).result;
       return decodeBackupPolicy(r);
     },
     async updatePolicy(params) {
-      const r = (await transport.call<BackupPolicyInfo>("backup.policy.update", params)).result;
+      const r = (await transport.call("backup.policy.update", params)).result;
       return decodeBackupPolicy(r);
     },
     async enablePolicy(id) {
-      const r = (await transport.call<BackupPolicyInfo>("backup.policy.enable", { id })).result;
+      const r = (await transport.call("backup.policy.enable", { id })).result;
       return decodeBackupPolicy(r);
     },
     async disablePolicy(id) {
-      const r = (await transport.call<BackupPolicyInfo>("backup.policy.disable", { id })).result;
+      const r = (await transport.call("backup.policy.disable", { id })).result;
       return decodeBackupPolicy(r);
     },
     async deletePolicy(id) {
       await transport.call("backup.policy.delete", { id });
     },
     async previewPolicy(id, signal) {
-      return (await transport.call<BackupPolicyPreviewResult>("backup.policy.preview", { id }, { signal })).result;
+      return (await transport.call("backup.policy.preview", { id }, { signal })).result;
     },
 
     async runs(params = {}, signal) {
-      const r = (await transport.call<BackupRunListResult>("backup.run.list", params, { signal })).result;
+      const r = (await transport.call("backup.run.list", params, { signal })).result;
       return (r.runs ?? []).map(decodeBackupRun);
     },
     async startRun(policyId) {
-      const r = (await transport.call<BackupRunInfo>("backup.run.start", { policy_id: policyId })).result;
+      const r = (await transport.call("backup.run.start", { policy_id: policyId })).result;
       return decodeBackupRun(r);
     },
     async cancelRun(id) {
@@ -140,41 +126,41 @@ export function createControlBackupsSource(transport: ControlTransport): Backups
     },
 
     async snapshots(params = {}, signal) {
-      const r = (await transport.call<BackupSnapshotListResult>("backup.snapshot.list", params, { signal })).result;
+      const r = (await transport.call("backup.snapshot.list", params, { signal })).result;
       return (r.snapshots ?? []).map(decodeBackupSnapshot);
     },
     async verifySnapshot(id) {
-      const r = (await transport.call<BackupSnapshotInfo>("backup.snapshot.verify", { id })).result;
+      const r = (await transport.call("backup.snapshot.verify", { id })).result;
       return decodeBackupSnapshot(r);
     },
     async pinSnapshot(id) {
-      const r = (await transport.call<BackupSnapshotInfo>("backup.snapshot.pin", { id })).result;
+      const r = (await transport.call("backup.snapshot.pin", { id })).result;
       return decodeBackupSnapshot(r);
     },
     async unpinSnapshot(id) {
-      const r = (await transport.call<BackupSnapshotInfo>("backup.snapshot.unpin", { id })).result;
+      const r = (await transport.call("backup.snapshot.unpin", { id })).result;
       return decodeBackupSnapshot(r);
     },
     async deleteSnapshot(id) {
       await transport.call("backup.snapshot.delete", { id });
     },
     async reportDrill(params) {
-      const r = (await transport.call<BackupSnapshotInfo>("backup.snapshot.drill.report", params)).result;
+      const r = (await transport.call("backup.snapshot.drill.report", params)).result;
       return decodeBackupSnapshot(r);
     },
 
     async recoveryKeyStatus(signal) {
-      const r = (await transport.call<BackupRecoveryKeyStatusResult>("backup.recovery_key.status", {}, { signal })).result;
+      const r = (await transport.call("backup.recovery_key.status", {}, { signal })).result;
       return { active: r.active, keys: r.keys ?? [] };
     },
     async initRecoveryKey(params) {
-      return (await transport.call<BackupRecoveryKeyInitResult>("backup.recovery_key.init", params)).result;
+      return (await transport.call("backup.recovery_key.init", params)).result;
     },
     async rotateRecoveryKey(params) {
-      return (await transport.call<BackupRecoveryKeyInitResult>("backup.recovery_key.rotate", params)).result;
+      return (await transport.call("backup.recovery_key.rotate", params)).result;
     },
     async confirmRecoveryKey(params) {
-      return (await transport.call<BackupRecoveryKeyInfo>("backup.recovery_key.confirm", params)).result;
+      return (await transport.call("backup.recovery_key.confirm", params)).result;
     },
   };
 }

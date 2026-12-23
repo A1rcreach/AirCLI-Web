@@ -5,7 +5,7 @@ import { renderWithProviders } from "../../testing/render-with-providers";
 import { MatcherEditor } from "../../components/composite/MatcherEditor";
 import { validateMatcher } from "../../components/composite/matcher-validation";
 import { createControlNotificationSource } from "../notifications/source";
-import type { ControlTransport } from "../../control";
+import { createFakeTransport } from "../../testing/fake-transport";
 import { createTestAlertDeliverySource } from "./testing";
 import {
   channelInfoToDraft,
@@ -204,9 +204,7 @@ describe("alert-delivery/model", () => {
   });
 
   it("notifications/source 不再把未知 severity 静默吞成 info", async () => {
-    const transport = {
-      call: vi.fn(async () => ({
-        result: {
+    const transport = createFakeTransport(() => ({
           notifications: [
             {
               id: 1,
@@ -223,9 +221,7 @@ describe("alert-delivery/model", () => {
               read_at: 0,
             },
           ],
-        },
-      })),
-    } as unknown as ControlTransport;
+        }));
 
     const source = createControlNotificationSource(transport);
     await expect(source.list(10)).rejects.toThrow(/Invalid notification severity/);

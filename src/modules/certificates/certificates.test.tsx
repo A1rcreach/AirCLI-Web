@@ -9,7 +9,8 @@ import { parseCertSearch } from "./search";
 import type { SiteCert } from "./source";
 import { createTestCertSource, channelCert, siteCert } from "./testing";
 import { createControlCertSource } from "./source";
-import { ControlError, type ControlTransport } from "../../control";
+import { ControlError } from "../../control";
+import { createFakeTransport } from "../../testing/fake-transport";
 
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -161,16 +162,7 @@ describe("证书表的列", () => {
 });
 describe("内部通道证书：链路 CA 未配置（AIR-UNSUPPORTED 501）", () => {
   it("真实数据源将 cert.channel.list 的 AIR-UNSUPPORTED 翻译为 configured=false，其余错误继续抛出", async () => {
-    const mkTransport = (err: ControlError): ControlTransport => ({
-      fingerprint: "fp",
-      login: async () => ({ account: "admin", expiresAt: 0 }),
-      logout: async () => undefined,
-      contract: async () => "fp",
-      onResponse: () => () => undefined,
-      call: async () => {
-        throw err;
-      },
-    });
+    const mkTransport = (err: ControlError) => createFakeTransport(() => { throw err; }, { fingerprint: "fp" });
     const unsupported = createControlCertSource(
       mkTransport(new ControlError(501, "no link CA", "AIR-UNSUPPORTED", "r-1", null)),
     );

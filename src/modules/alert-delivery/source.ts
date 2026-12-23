@@ -2,7 +2,6 @@ import type { ControlTransport } from "../../control";
 import type {
   NotifyChannelCreateParams,
   NotifyChannelInfo,
-  NotifyChannelListResult,
   NotifyChannelTestResult,
   NotifyChannelUpdateParams,
   NotifyDeliveryBatchResult,
@@ -11,18 +10,15 @@ import type {
   NotifyDeliveryListResult,
   NotifyInhibitCreateParams,
   NotifyInhibitInfo,
-  NotifyInhibitListResult,
   NotifyInhibitUpdateParams,
   NotifyPipelineStatusResult,
   NotifyRouteCreateParams,
   NotifyRouteInfo,
-  NotifyRouteListResult,
   NotifyRoutePreviewParams,
   NotifyRoutePreviewResult,
   NotifyRouteUpdateParams,
   NotifySilenceCreateParams,
   NotifySilenceInfo,
-  NotifySilenceListResult,
   NotifySilenceUpdateParams,
 } from "../../contract/contract";
 
@@ -59,23 +55,23 @@ export interface AlertDeliverySource {
 export function createControlAlertDeliverySource(transport: ControlTransport): AlertDeliverySource {
   return {
     async pipelineStatus(signal) {
-      const { result } = await transport.call<NotifyPipelineStatusResult>("notify.pipeline.status", {}, { signal });
+      const { result } = await transport.call("notify.pipeline.status", {}, { signal });
       return result;
     },
     async listDeliveries(params, signal) {
-      const { result } = await transport.call<NotifyDeliveryListResult>("notify.delivery.list", params, { signal });
+      const { result } = await transport.call("notify.delivery.list", params, { signal });
       return result;
     },
     async getDelivery(id, signal) {
-      const { result } = await transport.call<NotifyDeliveryGetResult>("notify.delivery.get", { id }, { signal });
+      const { result } = await transport.call("notify.delivery.get", { id }, { signal });
       return result;
     },
     async replayDeliveries(ids) {
-      const { result } = await transport.call<NotifyDeliveryBatchResult>("notify.delivery.replay", { ids: [...ids] });
+      const { result } = await transport.call("notify.delivery.replay", { ids: [...ids] });
       return result;
     },
     async discardDeliveries(ids, reason) {
-      const { result } = await transport.call<NotifyDeliveryBatchResult>("notify.delivery.discard", {
+      const { result } = await transport.call("notify.delivery.discard", {
         ids: [...ids],
         ...(reason ? { reason } : {}),
       });
@@ -83,55 +79,55 @@ export function createControlAlertDeliverySource(transport: ControlTransport): A
     },
 
     async listChannels(signal) {
-      const { result } = await transport.call<NotifyChannelListResult>("notify.channel.list", {}, { signal });
+      const { result } = await transport.call("notify.channel.list", {}, { signal });
       return result.channels;
     },
     async createChannel(params) {
-      const { result } = await transport.call<NotifyChannelInfo>("notify.channel.create", params);
+      const { result } = await transport.call("notify.channel.create", params);
       return result;
     },
     async updateChannel(params) {
-      const { result } = await transport.call<NotifyChannelInfo>("notify.channel.update", params);
+      const { result } = await transport.call("notify.channel.update", params);
       return result;
     },
     async deleteChannel(id) {
       await transport.call("notify.channel.delete", { id });
     },
     async testChannel(id) {
-      const { result } = await transport.call<NotifyChannelTestResult>("notify.channel.test", { id });
+      const { result } = await transport.call("notify.channel.test", { id });
       return result;
     },
 
     async listRoutes(signal) {
-      const { result } = await transport.call<NotifyRouteListResult>("notify.route.list", {}, { signal });
+      const { result } = await transport.call("notify.route.list", {}, { signal });
       return result.routes;
     },
     async createRoute(params) {
-      const { result } = await transport.call<NotifyRouteInfo>("notify.route.create", params);
+      const { result } = await transport.call("notify.route.create", params);
       return result;
     },
     async updateRoute(params) {
-      const { result } = await transport.call<NotifyRouteInfo>("notify.route.update", params);
+      const { result } = await transport.call("notify.route.update", params);
       return result;
     },
     async deleteRoute(id) {
       await transport.call("notify.route.delete", { id });
     },
     async previewRoute(params) {
-      const { result } = await transport.call<NotifyRoutePreviewResult>("notify.route.preview", params);
+      const { result } = await transport.call("notify.route.preview", params);
       return result;
     },
 
     async listSilences(signal) {
-      const { result } = await transport.call<NotifySilenceListResult>("notify.silence.list", {}, { signal });
+      const { result } = await transport.call("notify.silence.list", {}, { signal });
       return result.silences;
     },
     async createSilence(params) {
-      const { result } = await transport.call<NotifySilenceInfo>("notify.silence.create", params);
+      const { result } = await transport.call("notify.silence.create", params);
       return result;
     },
     async updateSilence(params) {
-      const { result } = await transport.call<NotifySilenceInfo>("notify.silence.update", params);
+      const { result } = await transport.call("notify.silence.update", params);
       return result;
     },
     async deleteSilence(id) {
@@ -139,15 +135,15 @@ export function createControlAlertDeliverySource(transport: ControlTransport): A
     },
 
     async listInhibits(signal) {
-      const { result } = await transport.call<NotifyInhibitListResult>("notify.inhibit.list", {}, { signal });
+      const { result } = await transport.call("notify.inhibit.list", {}, { signal });
       return result.rules;
     },
     async createInhibit(params) {
-      const { result } = await transport.call<NotifyInhibitInfo>("notify.inhibit.create", params);
+      const { result } = await transport.call("notify.inhibit.create", params);
       return result;
     },
     async updateInhibit(params) {
-      const { result } = await transport.call<NotifyInhibitInfo>("notify.inhibit.update", params);
+      const { result } = await transport.call("notify.inhibit.update", params);
       return result;
     },
     async deleteInhibit(id) {

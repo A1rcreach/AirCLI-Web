@@ -1,5 +1,5 @@
 import type { ControlTransport } from "../../control";
-import type { AuditAuthzListResult, AuditExecListResult, AuditRecord, AuditVerifyResult, DecisionRecord as WireDecision } from "../../contract/contract";
+import type { AuditQuery as ContractAuditQuery, AuditRecord, DecisionRecord as WireDecision } from "../../contract/contract";
 import type { Page } from "../../api";
 
 /** 授权审计的一条记录（控制服务的决定链）：intent 是谁在哪个入口要做什么、裁决和依据；result 是随后的结果。 */
@@ -112,32 +112,33 @@ const toExec = (r: AuditRecord): ExecRecord => ({
   outcome: r.outcome, code: r.code, opId: r.op_id, requestId: r.request_id, phase: r.phase, prevHash: r.prev_hash, hash: r.hash,
 });
 
-const wireQuery = (q: AuditQuery, cursor: string | null) => ({
-  ...(q.account ? { account: q.account } : {}),
-  ...(q.op ? { op: q.op } : {}),
-  ...(q.outcome ? { outcome: q.outcome } : {}),
-  ...(q.target ? { target: q.target } : {}),
-  ...(q.via ? { via: q.via } : {}),
-  ...(q.requestId ? { request_id: q.requestId } : {}),
-  ...(q.since !== undefined ? { since: q.since } : {}),
-  ...(q.until !== undefined ? { until: q.until } : {}),
-  ...(cursor ? { cursor } : {}),
+const wireQuery = (q: AuditQuery, cursor: string | null): ContractAuditQuery => ({
+  kind: "",
+  account: q.account ?? "",
+  op: q.op ?? "",
+  outcome: q.outcome ?? "",
+  target: q.target ?? "",
+  via: q.via ?? "",
+  request_id: q.requestId ?? "",
+  since: q.since ?? 0,
+  until: q.until ?? 0,
+  cursor: cursor ?? "",
   limit: q.limit,
 });
 
 export function createControlAuditSource(hub: ControlTransport, host: ControlTransport = hub): AuditSource {
   return {
     async authz(query, cursor, signal) {
-      const { result } = await hub.call<AuditAuthzListResult>("audit.authz.list", wireQuery(query, cursor), { signal });
+      const { result } = await hub.call("audit.authz.list", wireQuery(query, cursor), { signal });
       return { items: (result.records ?? []).map(toDecision), next: result.next_cursor || null };
     },
     async exec(query, cursor, signal) {
-      const { result } = await host.call<AuditExecListResult>("audit.exec.list", wireQuery(query, cursor), { signal });
+      const { result } = await host.call("audit.exec.list", wireQuery(query, cursor), { signal });
       return { items: (result.records ?? []).map(toExec), next: result.next_cursor || null };
     },
     async verify(layer, signal) {
       const transport = layer === "authz" ? hub : host;
-      const { result } = await transport.call<AuditVerifyResult>(layer === "authz" ? "audit.authz.verify" : "audit.exec.verify", {}, { signal });
+      const { result } = await transport.call(layer === "authz" ? "audit.authz.verify" : "audit.exec.verify", {}, { signal });
       return { records: result.records, ok: result.ok, badSeq: result.bad_seq ?? 0, head: result.head };
     },
   };

@@ -6,7 +6,7 @@
  * 确认档位令牌按 "<tier>:<op>" 写进确认头；档位由创建时注入的 confirmTier 解析（应用里接权限快照），调用方不传。
  */
 import { fingerprint as contractFingerprint, type ConfirmTier } from "../contract/contract";
-import type { OpName } from "./ops";
+import type { ExtCallParams, ExtOpName, OpName, OpParams, OpResults } from "./ops";
 
 export type { ConfirmTier };
 
@@ -69,8 +69,18 @@ export interface LoginResult {
   expiresAt: number;
 }
 
+/**
+ * 若 op 的参数类型所有字段都可选（或为 Empty），调用时可省略 params；
+ * 否则 params 必填且由契约 OpParams[K] 精确约束。
+ */
+export type OpCallArgs<K extends OpName> = Record<never, never> extends OpParams[K]
+  ? [params?: OpParams[K], options?: ControlCallOptions]
+  : [params: OpParams[K], options?: ControlCallOptions];
+
 export interface ControlTransport {
-  call<T>(op: OpName, params?: unknown, options?: ControlCallOptions): Promise<ControlResponse<T>>;
+  call<K extends OpName>(op: K, ...args: OpCallArgs<K>): Promise<ControlResponse<OpResults[K]>>;
+  /** 契约驱动的运行时/服务扩展调用（仅限 extensions 声明的 runtime.ext.* / service.ext.*） */
+  callExt<K extends ExtOpName>(op: K, params: ExtCallParams, options?: ControlCallOptions): Promise<ControlResponse<OpResults[K]>>;
   /** 用密码（和验证码）开会话；会话令牌由后端写进 HttpOnly cookie，网页拿不到 */
   login(params: LoginParams): Promise<LoginResult>;
   /** 结束当前会话并清掉 cookie */
@@ -127,13 +137,21 @@ export function createControlTransport({ fetchImpl = (...a: Parameters<typeof fe
     return { result: body.result as T, authzRevision: rev };
   }
 
+  const dispatchOp = <K extends OpName>(op: K, params: unknown, options: ControlCallOptions): Promise<ControlResponse<OpResults[K]>> => {
+    const tier = confirmTier(op);
+    const extra: Record<string, string> = {};
+    if (tier !== "none") extra[CONFIRM_HEADER] = tier + ":" + op;
+    if (options.nodeId) extra[NODE_HEADER] = options.nodeId;
+    return send<OpResults[K]>("/api/op/" + op, params, extra, options.signal);
+  };
+
   return {
-    call<T>(op: OpName, params: unknown = {}, options: ControlCallOptions = {}) {
-      const tier = confirmTier(op);
-      const extra: Record<string, string> = {};
-      if (tier !== "none") extra[CONFIRM_HEADER] = tier + ":" + op;
-      if (options.nodeId) extra[NODE_HEADER] = options.nodeId;
-      return send<T>("/api/op/" + op, params, extra, options.signal);
+    call<K extends OpName>(op: K, ...args: OpCallArgs<K>): Promise<ControlResponse<OpResults[K]>> {
+      const [params = {}, options = {}] = args;
+      return dispatchOp(op, params, options);
+    },
+    callExt<K extends ExtOpName>(op: K, params: ExtCallParams, options: ControlCallOptions = {}): Promise<ControlResponse<OpResults[K]>> {
+      return dispatchOp(op, params, options);
     },
     async login(params) {
       const { result } = await send<{ account: string; expires_at: number }>("/api/login", params, {});
@@ -150,6 +168,23 @@ export function createControlTransport({ fetchImpl = (...a: Parameters<typeof fe
     onResponse(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+  };
+}
+
+/** 为指定节点构造固定路由的传输层（同步绑定 nodeId，绝不在异步等待后回读可变全局作用域） */
+export function bindTransportNode(transport: ControlTransport, pinnedNodeId: string | null): ControlTransport {
+  const target = pinnedNodeId ?? undefined;
+  const withNode = (options?: ControlCallOptions): ControlCallOptions =>
+    target ? { ...options, nodeId: options?.nodeId ?? target } : (options ?? {});
+  return {
+    ...transport,
+    call<K extends OpName>(op: K, ...args: OpCallArgs<K>): Promise<ControlResponse<OpResults[K]>> {
+      const [params, options] = args;
+      return transport.call(op, ...([params, withNode(options)] as OpCallArgs<K>));
+    },
+    callExt<K extends ExtOpName>(op: K, params: ExtCallParams, options?: ControlCallOptions): Promise<ControlResponse<OpResults[K]>> {
+      return transport.callExt(op, params, withNode(options));
     },
   };
 }

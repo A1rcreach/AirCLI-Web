@@ -28,8 +28,6 @@ export interface SessionSource {
   onSignedOut(listener: () => void): () => void;
 }
 
-interface WireSession { id: string; account: string; via: string; created_at: number; last_seen_at: number; expires_at: number; current: boolean }
-
 export function createControlSessionSource(transport: ControlTransport): SessionSource {
   let signedOut = false;
   const listeners = new Set<() => void>();
@@ -46,7 +44,7 @@ export function createControlSessionSource(transport: ControlTransport): Session
     },
     logout: () => transport.logout(),
     async sessions(account, signal) {
-      const { result } = await transport.call<{ sessions: WireSession[] | null }>("identity.session.list", account ? { account } : {}, { signal });
+      const { result } = await transport.call("identity.session.list", { account: account ?? "" }, { signal });
       return (result.sessions ?? []).map((s) => ({ id: s.id, account: s.account, via: s.via, createdAt: s.created_at, lastSeenAt: s.last_seen_at, expiresAt: s.expires_at, current: s.current }));
     },
     revoke: async (id) => void (await transport.call("identity.session.revoke", { id })),

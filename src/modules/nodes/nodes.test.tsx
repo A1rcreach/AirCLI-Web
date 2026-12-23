@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createControlNodesSource } from "./source";
-import type { ControlTransport } from "../../control";
+import { createFakeTransport } from "../../testing/fake-transport";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
@@ -484,16 +484,9 @@ describe("单机与集群 /hosts/local 主机详情", () => {
 
   it("真实数据源 show(\"local\") 调用 node.show { id: \"local\" } 且不暴露任何 internal op 调用", async () => {
     const called: { op: string; params: unknown }[] = [];
-    const transport: ControlTransport = {
-      fingerprint: "fp",
-      login: async () => ({ account: "admin", expiresAt: 0 }),
-      logout: async () => undefined,
-      contract: async () => "fp",
-      onResponse: () => () => undefined,
-      call: async <T,>(op: string, params?: unknown) => {
-        called.push({ op, params });
-        return {
-          result: {
+    const transport = createFakeTransport((op, params) => {
+      called.push({ op, params });
+      return {
             node: {
               id: "local",
               name: "box-1",
@@ -509,11 +502,8 @@ describe("单机与集群 /hosts/local 主机详情", () => {
               capabilities: [],
             },
             inventory_json: "",
-          } as T,
-          authzRevision: 1,
-        };
-      },
-    };
+          };
+    }, { fingerprint: "fp" });
     const src = createControlNodesSource(transport);
     const res = await src.show("local");
     expect(res.node.id).toBe("local");

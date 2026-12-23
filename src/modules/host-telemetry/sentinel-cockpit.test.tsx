@@ -5,7 +5,8 @@ import type { NodeTelemetrySnapshot, NodeTelemetryTopResult } from "../../contra
 import { renderWithProviders } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createAppClient } from "../../api";
-import { createTelemetryStream, type ControlTransport, type SessionChannel } from "../../control";
+import { createTelemetryStream, type SessionChannel } from "../../control";
+import { createFakeTransport } from "../../testing/fake-transport";
 import { ControlError } from "../../control/transport";
 import { NodeDetailPanels } from "./NodeDetailPanels";
 import { NodeCapabilitiesPanel } from "./NodeCapabilitiesPanel";
@@ -15,14 +16,7 @@ function makeClient(onCall: (op: string, params: unknown) => Promise<unknown>) {
   const telemetry = createTelemetryStream({
     factory: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }),
   });
-  const transport: ControlTransport = {
-    call: async <T,>(op: string, params?: unknown) => ({ result: (await onCall(op, params)) as T, authzRevision: 1 }),
-    login: async () => ({ account: "admin", expiresAt: 0 }),
-    logout: async () => undefined,
-    contract: async () => "",
-    fingerprint: "test",
-    onResponse: () => () => false,
-  };
+  const transport = createFakeTransport((op, params) => onCall(op, params));
   const channel: SessionChannel = { open: () => ({ input: () => undefined, close: () => undefined }) };
   return createAppClient(transport, channel, telemetry);
 }

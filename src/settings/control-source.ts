@@ -1,4 +1,5 @@
-import { ControlError, type ControlTransport, type OpName } from "../control";
+import { ControlError, type ControlTransport, type OpCallArgs, type OpName } from "../control";
+import type { SettingItem } from "../contract/contract";
 import { isSettingKey, type Catalog, type SettingDesc, type SettingKey, type SettingLocale, type SettingLock, type SettingsSnapshot, type SettingValue } from "./catalog";
 import { renderBackendText } from "../i18n/backend-text";
 import { detectLocale, isLocale, type Locale } from "../i18n/locale";
@@ -16,26 +17,72 @@ export function currentUiLocale(): Locale {
   return detectLocale(globalThis.navigator?.languages ?? []);
 }
 
-/** setting.* 的线上形状（后端 api/setting.go，044f1de）。 */
-interface WireText { title: string; help: string; values?: Record<string, string> }
-interface WireDesc {
-  key: string; scope: "account" | "system"; kind: SettingDesc["kind"]; default: SettingValue;
-  min?: number; max?: number; step?: number; values?: string[]; pattern?: string; max_items?: number;
-  category: string; order: number; security: boolean; lockable: boolean; floor: boolean; public: boolean;
-  text: Record<SettingLocale, WireText>;
+const SETTING_KINDS = new Set<string>(["int", "bool", "enum", "list"]);
+
+function isSettingValue(v: unknown): v is SettingValue {
+  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return true;
+  return Array.isArray(v) && v.every((x) => typeof x === "string");
 }
-interface WireCatalog { digest: string; unchanged: boolean; items?: WireDesc[]; categories?: Catalog["categories"] }
-interface WireLock { lock?: SettingValue; floor?: number; updated_by: string; updated_at: number }
-interface WireShow { account: string; catalog_digest: string; revision: number; values: Record<string, SettingValue>; locks: Record<string, WireLock>; system_effective: Record<string, SettingValue> }
-interface WireSystemShow { items: { key: string; current: SettingValue }[] }
 
-const known = <V,>(rec: Record<string, V>): Partial<Record<SettingKey, V>> => Object.fromEntries(Object.entries(rec).filter(([k]) => isSettingKey(k))) as Partial<Record<SettingKey, V>>;
+function knownValues(rec: Record<string, unknown> | undefined): Partial<Record<SettingKey, SettingValue>> {
+  const out: Partial<Record<SettingKey, SettingValue>> = {};
+  if (!rec) return out;
+  for (const [k, v] of Object.entries(rec)) {
+    if (isSettingKey(k) && isSettingValue(v)) out[k] = v;
+  }
+  return out;
+}
 
-function toDesc(w: WireDesc & { key: SettingKey }): SettingDesc {
-  return {
-    key: w.key, scope: w.scope, kind: w.kind, default: w.default, min: w.min, max: w.max, step: w.step, values: w.values, pattern: w.pattern, maxItems: w.max_items,
-    category: w.category, order: w.order, security: w.security, lockable: w.lockable, floor: w.floor, public: w.public, text: w.text,
+function knownLocks(rec: Record<string, { lock?: unknown; floor?: number; updated_by: string; updated_at: number }> | undefined): Partial<Record<SettingKey, SettingLock>> {
+  const out: Partial<Record<SettingKey, SettingLock>> = {};
+  if (!rec) return out;
+  for (const [k, p] of Object.entries(rec)) {
+    if (!isSettingKey(k) || !p) continue;
+    out[k] = {
+      ...(isSettingValue(p.lock) ? { lock: p.lock } : {}),
+      ...(p.floor !== undefined ? { floor: p.floor } : {}),
+      updatedBy: p.updated_by ?? "",
+      updatedAt: p.updated_at ?? 0,
+    };
+  }
+  return out;
+}
+
+function toDesc(w: SettingItem & { key: SettingKey }): SettingDesc {
+  const scope: SettingDesc["scope"] = w.scope === "system" ? "system" : "account";
+  const kind: SettingDesc["kind"] = SETTING_KINDS.has(w.kind) ? (w.kind as SettingDesc["kind"]) : "enum";
+  const text: Record<SettingLocale, { title: string; help: string; values?: Record<string, string> }> = {
+    "zh-CN": w.text["zh-CN"] ?? { title: w.key, help: "" },
+    en: w.text.en ?? { title: w.key, help: "" },
   };
+  return {
+    key: w.key,
+    scope,
+    kind,
+    default: isSettingValue(w.default) ? w.default : "",
+    min: w.min,
+    max: w.max,
+    step: w.step,
+    values: w.values,
+    pattern: w.pattern,
+    maxItems: w.max_items,
+    category: w.category,
+    order: w.order,
+    security: w.security,
+    lockable: w.lockable,
+    floor: w.floor,
+    public: w.public,
+    text,
+  };
+}
+
+function toCategories(raw: Record<string, Record<string, string>> | undefined): Catalog["categories"] {
+  const out: Record<string, Record<SettingLocale, string>> = {};
+  if (!raw) return out;
+  for (const [cat, labels] of Object.entries(raw)) {
+    out[cat] = { "zh-CN": labels["zh-CN"] ?? cat, en: labels.en ?? cat };
+  }
+  return out;
 }
 
 /** ControlError → SettingRejected：未连接统一为 AIR-UNAVAILABLE，其余按后端 AIR-* 码。 */
@@ -56,9 +103,9 @@ export function createControlSettingSource(transport: ControlTransport, locale: 
   const show = () =>
     rejecting(locale, async () => {
       const [{ result: s }, system] = await Promise.all([
-        transport.call<WireShow>("setting.show"),
+        transport.call("setting.show"),
         // 只有管理员能读全部 system 项；被拒绝时只用 setting.show 里 Public 的那几项
-        transport.call<WireSystemShow>("setting.system.show").then(
+        transport.call("setting.system.show").then(
           (r) => r.result,
           (e: unknown) => {
             if (e instanceof ControlError && e.status === 403) return null;
@@ -66,22 +113,22 @@ export function createControlSettingSource(transport: ControlTransport, locale: 
           },
         ),
       ]);
-      const locks = Object.fromEntries(Object.entries(known(s.locks)).map(([k, p]) => [k, { lock: p?.lock, floor: p?.floor, updatedBy: p?.updated_by ?? "", updatedAt: p?.updated_at ?? 0 } satisfies SettingLock]));
-      const systemValues = system ? known(Object.fromEntries(system.items.map((i) => [i.key, i.current]))) : known(s.system_effective);
-      return { account: s.account, catalogDigest: s.catalog_digest, revision: s.revision, values: known(s.values), locks, systemValues } satisfies SettingsSnapshot;
+      const locks = knownLocks(s.locks);
+      const systemValues = system ? knownValues(Object.fromEntries(system.items.map((i) => [i.key, i.current]))) : knownValues(s.system_effective);
+      return { account: s.account, catalogDigest: s.catalog_digest, revision: s.revision, values: knownValues(s.values), locks, systemValues } satisfies SettingsSnapshot;
     });
-  const then = <T,>(op: OpName, params: unknown) => rejecting(locale, () => transport.call<T>(op, params)).then(show);
+  const then = <K extends OpName>(op: K, ...args: OpCallArgs<K>) => rejecting(locale, () => transport.call(op, ...args)).then(show);
   return {
     catalog: (cachedDigest) =>
       rejecting(locale, async () => {
-        const { result } = await transport.call<WireCatalog>("setting.catalog", cachedDigest ? { digest: cachedDigest } : {});
+        const { result } = await transport.call("setting.catalog", cachedDigest ? { digest: cachedDigest } : {});
         if (result.unchanged) return { unchanged: true as const, digest: result.digest };
-        const items = (result.items ?? []).filter((d): d is WireDesc & { key: SettingKey } => isSettingKey(d.key)).map(toDesc);
-        return { unchanged: false as const, catalog: { digest: result.digest, items, categories: result.categories ?? {} } };
+        const items = (result.items ?? []).filter((d): d is SettingItem & { key: SettingKey } => isSettingKey(d.key)).map(toDesc);
+        return { unchanged: false as const, catalog: { digest: result.digest, items, categories: toCategories(result.categories) } };
       }),
     show,
     set: (key, value) => then("setting.set", { key, value }),
-    reset: (keys) => then("setting.reset", { keys }),
+    reset: (keys) => then("setting.reset", { keys: [...keys] }),
     setSystem: (key, value) => then("setting.system.set", { key, value }),
     setLock: (key, limit) => then("setting.lock.set", { key, ...limit }),
     clearLock: (key) => then("setting.lock.clear", { key }),

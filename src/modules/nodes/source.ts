@@ -7,7 +7,6 @@ import type {
   NodeRestoreRemap,
   NodeSyncJob,
   NodeSyncObjectRef,
-  NodeTokenCreateResult,
   NodeTokenInfo,
 } from "../../contract/contract";
 
@@ -216,11 +215,11 @@ function mapToken(t: NodeTokenInfo): JoinToken {
 export function createControlNodesSource(transport: ControlTransport): NodesSource {
   return {
     async hubStatus(signal) {
-      const { result } = await transport.call<NodeHubStatusResult>("node.hub.status", {}, { signal });
+      const { result } = await transport.call("node.hub.status", {}, { signal });
       return mapHub(result);
     },
     async enableHub({ heartbeatSec, offlineSec, listen }) {
-      const { result } = await transport.call<NodeHubStatusResult>("node.hub.enable", {
+      const { result } = await transport.call("node.hub.enable", {
         heartbeat_sec: heartbeatSec,
         offline_sec: offlineSec,
         listen,
@@ -228,15 +227,15 @@ export function createControlNodesSource(transport: ControlTransport): NodesSour
       return mapHub(result);
     },
     async disableHub() {
-      const { result } = await transport.call<NodeHubStatusResult>("node.hub.disable", {});
+      const { result } = await transport.call("node.hub.disable", {});
       return mapHub(result);
     },
     async list(signal) {
-      const { result } = await transport.call<{ nodes: NodeInfo[] }>("node.list", {}, { signal });
+      const { result } = await transport.call("node.list", {}, { signal });
       return (result.nodes ?? []).map(mapNode);
     },
     async show(id, signal) {
-      const { result } = await transport.call<{ node: NodeInfo; inventory_json: string }>("node.show", { id }, { signal });
+      const { result } = await transport.call("node.show", { id }, { signal });
       return { node: mapNode(result.node), inventoryJson: result.inventory_json ?? "" };
     },
     async rename(id, name) {
@@ -252,12 +251,7 @@ export function createControlNodesSource(transport: ControlTransport): NodesSour
       await transport.call("node.revoke", { id });
     },
     async enroll({ hubEndpoint, caFingerprint, token, name, labels }) {
-      const { result } = await transport.call<{
-        node_id: string;
-        hub_endpoint: string;
-        heartbeat_sec: number;
-        offline_sec: number;
-      }>("node.enroll", {
+      const { result } = await transport.call("node.enroll", {
         hub_endpoint: hubEndpoint,
         ca_fingerprint: caFingerprint,
         token,
@@ -272,11 +266,11 @@ export function createControlNodesSource(transport: ControlTransport): NodesSour
       };
     },
     async listTokens(signal) {
-      const { result } = await transport.call<{ tokens: NodeTokenInfo[] }>("node.token.list", {}, { signal });
+      const { result } = await transport.call("node.token.list", {}, { signal });
       return (result.tokens ?? []).map(mapToken);
     },
     async createToken({ kind, label, expiresIn, uses }) {
-      const { result } = await transport.call<NodeTokenCreateResult>("node.token.create", {
+      const { result } = await transport.call("node.token.create", {
         kind,
         label,
         expires_in: expiresIn,
@@ -295,7 +289,7 @@ export function createControlNodesSource(transport: ControlTransport): NodesSour
       await transport.call("node.token.revoke", { id });
     },
     async submitDesired(nodeId, intentsJson, ttlSec) {
-      const { result } = await transport.call<{ envelope: NodeDesiredEnvelope }>("node.desired.submit", {
+      const { result } = await transport.call("node.desired.submit", {
         node_id: nodeId,
         intents_json: intentsJson,
         ttl_sec: ttlSec,
@@ -303,15 +297,15 @@ export function createControlNodesSource(transport: ControlTransport): NodesSour
       return result.envelope;
     },
     async listSync(signal) {
-      const { result } = await transport.call<{ jobs: NodeSyncJob[] }>("node.sync.list", {}, { signal });
+      const { result } = await transport.call("node.sync.list", {}, { signal });
       return (result.jobs ?? []).map(mapSync);
     },
     async showSync(id, signal) {
-      const { result } = await transport.call<NodeSyncJob>("node.sync.show", { id }, { signal });
+      const { result } = await transport.call("node.sync.show", { id }, { signal });
       return mapSync(result);
     },
     async createSync({ sourceNodeId, targets, objects, conflict }) {
-      const { result } = await transport.call<{ job: NodeSyncJob }>("node.sync.create", {
+      const { result } = await transport.call("node.sync.create", {
         source_node_id: sourceNodeId,
         targets: [...targets],
         objects: objects.map((o) => ({ kind: o.kind, name: o.name })),
@@ -323,15 +317,15 @@ export function createControlNodesSource(transport: ControlTransport): NodesSour
       await transport.call("node.sync.cancel", { id });
     },
     async listRestore(signal) {
-      const { result } = await transport.call<{ jobs: NodeRestoreJob[] }>("node.restore.list", {}, { signal });
+      const { result } = await transport.call("node.restore.list", {}, { signal });
       return (result.jobs ?? []).map(mapRestore);
     },
     async showRestore(id, signal) {
-      const { result } = await transport.call<NodeRestoreJob>("node.restore.show", { id }, { signal });
+      const { result } = await transport.call("node.restore.show", { id }, { signal });
       return mapRestore(result);
     },
     async createRestore(params) {
-      const { result } = await transport.call<{ job: NodeRestoreJob }>("node.restore.create", {
+      const { result } = await transport.call("node.restore.create", {
         source_node_id: params.sourceNodeId,
         target_node_id: params.targetNodeId,
         service_name: params.serviceName,

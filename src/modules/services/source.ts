@@ -1,8 +1,8 @@
-import type { ControlTransport, OpName, SessionChannel, SessionEnd } from "../../control";
+import type { ControlTransport, ExtOpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
-import type { BackupPolicyInfo, BackupPolicyListResult, BackupSnapshotInfo, BackupSnapshotListResult, ComposeImportResult, ComposeNative as WireCompose, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, ExecFrame, ExecParams, ExtComposeFilesResult, ExtImageCheckResult, NodeRestoreRemap, OpResult, ServiceTemplate, ServiceTemplateListResult, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceMonitorConfig, MonitorAlertRule, Text } from "../../contract/contract";
+import type { BackupPolicyInfo, BackupSnapshotInfo, Candidate as ContractCandidate, ComposeImportResult, ComposeNative as ContractComposeNative, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, DesiredState, DockerNative as ContractDockerNative, ExecFrame, ExecParams, ExtComposeFilesResult, ExtImageCheckResult, NodeRestoreRemap, ProcessSnapshot, RuntimeRef as ContractRuntimeRef, Sample as ContractSample, ServiceAdoptResult, ServiceCreateParams, ServiceInfo, ServiceMonitorConfig, ServiceSpec, ServiceTemplate, ServiceUpdateParams, Support as ContractSupport, SystemdNative as ContractSystemdNative, Text } from "../../contract/contract";
 import { pickOptions, type ExtArgs, type ParamFrom } from "../../components/composite/runtime-ext";
-import { PANEL_READERS, panelOf, type PanelData } from "./panels";
+import { isPanelReadOp, PANEL_READERS, panelOf, type PanelData } from "./panels";
 import { toRule, wireRule, type AlertRule, type CollectConfig } from "../../contract/monitor";
 
 export type { PanelData } from "./panels";
@@ -332,11 +332,11 @@ export interface ServicesSource {
   stats(name: string, signal?: AbortSignal): Promise<Sample>;
   act(name: string, action: Action): Promise<void>;
   /** 扩展写（service.ext.<运行时>.<名字>，op 来自契约的声明）；params 是那个扩展的参数（不含服务名） */
-  ext(name: string, op: OpName, params: ExtArgs): Promise<void>;
+  ext(name: string, op: ExtOpName, params: ExtArgs): Promise<void>;
   /** 扩展面板的内容：读填充它的扩展，按面板种类整理（panels.ts） */
   panel(name: string, panel: string, signal?: AbortSignal): Promise<PanelData>;
   /** 扩展参数的可选值：读 op（契约 from.read 对应的扩展读），按 from 取值（ext.ts 的 pickOptions） */
-  paramOptions(name: string, op: OpName, from: ParamFrom, signal?: AbortSignal): Promise<readonly string[]>;
+  paramOptions(name: string, op: ExtOpName, from: ParamFrom, signal?: AbortSignal): Promise<readonly string[]>;
   candidates(signal?: AbortSignal): Promise<CandidateList>;
   /** dry run：只预览 */
   previewAdopt(req: AdoptRequest): Promise<AdoptResult>;
@@ -374,24 +374,11 @@ export interface ServicesSource {
   unit(name: string, signal?: AbortSignal): Promise<{ unit: string; text: string }>;
 }
 
-interface WireSupport { ok: boolean; reason?: Text }
-interface WireRef { kind: string; systemd?: { unit: string }; docker?: { name: string; id: string; project?: string } }
-interface WireDocker { id: string; name: string; status: string; health?: string; exit_code: number; oom_killed: boolean; restart_count: number; restart: string; image: string; image_id: string; started_at: string; ports: { container_port: number; proto: string; host_ip: string; host_port: number }[] | null; mounts: { type: string; source: string; destination: string; rw: boolean }[] | null; networks: string[] | null; labels: Record<string, string> | null }
-interface WireSystemd { load_state: string; load_error?: string; active_state: string; sub_state: string; unit_file_state: string; fragment_path?: string; drop_ins?: string[] | null; exec_start?: string[] | null; user?: string; group?: string; working_dir?: string; main_pid?: number; n_restarts?: number; exec_main_status?: number; can_reload: boolean }
-interface WireDesired { state: string; enabled?: boolean; policy: string }
-interface WireInfo { name: string; home?: string; group?: string; origin: string; auto?: boolean; pinned?: boolean; runtime: string; ref: WireRef; installed: boolean; revision: number; changed_at: number; run_as: string; privileged: boolean; phase?: string; reason?: Text; native?: { systemd?: WireSystemd; docker?: WireDocker; compose?: WireCompose }; capabilities?: { ops: Record<string, WireSupport> | null; read: Record<string, WireSupport> | null; ext: Record<string, WireSupport> | null; panels: string[] | null }; desired?: WireDesired; ports?: number[] | null; listening_ports?: number[] | null; depends_on?: string[] | null; target?: string; note?: string }
-interface WireProcess { process: { pid: number; start: number }; cgroup: string; user: string; group: string; uid: number; gid: number; exe: string; argv: string[] | null; cwd: string; age_sec: number; tree: number[] | null; ports: number[] | null; stdout: string; stderr: string; env_names: string[] | null }
-interface WireSpec { name: string; home?: string; group?: string; description: string; runtime: { kind: string; systemd?: { unit?: { name?: string }; run?: { user: string; group: string }; exec?: { argv: string[] | null; working_dir: string; env: Record<string, string> | null } }; docker?: { container: string; id: string; project?: string; restart: string } }; listen_ports: number[] | null; desired: WireDesired; depends_on: string[] | null }
-interface WireMonitor { enabled?: boolean; paths: string[] | null; external_deps: string[] | null; collect: { enabled: boolean; interval_seconds?: number; metrics: string[] | null; retention_days?: number }; alerts: MonitorAlertRule[] | null }
-interface WireShow { info: WireInfo; spec: WireSpec; monitor: WireMonitor; plain: boolean; grants: string[] | null; artifact_digest?: string; stale: boolean; expected: { installed_digest?: string; exec_start?: string[] | null; uid: number; gid: number } }
-interface WireSample { cpu_ns: number; cpu_rate: number; mem_bytes: number; mem_limit: number; pids: number; io_read: number; io_write: number; net_rx: number; net_tx: number; at: number }
-interface WireAdopt { op_id?: string; text: Text; preview: string; spec: WireSpec; process?: WireProcess; notes?: Text[] | null; steps: string[] | null }
-
 const isPhase = (p: string | undefined): p is Phase => (PHASES as readonly string[]).includes(p ?? "");
 const emptyText: Text = { key: "" };
 const asText = (t: Text | undefined): Text => (t?.key ? t : emptyText);
-const support = (w: WireSupport): Support => ({ ok: w.ok, reason: asText(w.reason) });
-const pick = <K extends string>(m: Record<string, WireSupport> | null | undefined, keys: readonly K[]): Partial<Record<K, Support>> => {
+const support = (w: ContractSupport): Support => ({ ok: w.ok, reason: asText(w.reason) });
+const pick = <K extends string>(m: Record<string, ContractSupport> | null | undefined, keys: readonly K[]): Partial<Record<K, Support>> => {
   const out: Partial<Record<K, Support>> = {};
   for (const k of keys) {
     const v = m?.[k];
@@ -399,23 +386,23 @@ const pick = <K extends string>(m: Record<string, WireSupport> | null | undefine
   }
   return out;
 };
-const toRef = (r: WireRef): RuntimeRef => ({ kind: r.kind, unit: r.systemd?.unit ?? "", container: r.docker?.name ?? "", containerId: r.docker?.id ?? "", project: r.docker?.project ?? "" });
-const toDocker = (d: WireDocker): DockerNative => ({
+const toRef = (r: ContractRuntimeRef): RuntimeRef => ({ kind: r.kind, unit: r.systemd?.unit ?? "", container: r.docker?.name ?? "", containerId: r.docker?.id ?? "", project: r.docker?.project ?? "" });
+const toDocker = (d: ContractDockerNative): DockerNative => ({
   id: d.id, name: d.name, status: d.status, health: d.health ?? "", exitCode: d.exit_code, oomKilled: d.oom_killed, restartCount: d.restart_count, restart: d.restart, image: d.image, imageId: d.image_id, startedAt: d.started_at,
   ports: (d.ports ?? []).map((p) => ({ containerPort: p.container_port, proto: p.proto, hostIp: p.host_ip, hostPort: p.host_port })),
   mounts: d.mounts ?? [], networks: d.networks ?? [], labels: d.labels ?? {},
 });
-const toCompose = (c: WireCompose): ComposeNative => ({
+const toCompose = (c: ContractComposeNative): ComposeNative => ({
   project: c.project, workingDir: c.working_dir, configFiles: c.config_files ?? [],
   members: (c.members ?? []).map((m) => ({ service: m.service, name: m.name, id: m.id, status: m.status, health: m.health ?? "", exitCode: m.exit_code, image: m.image })),
 });
-const toDesired = (d: WireDesired): Desired => ({ state: d.state, enabled: d.enabled ?? null, policy: d.policy });
-const toSystemd = (s: WireSystemd): SystemdNative => ({
+const toDesired = (d: DesiredState): Desired => ({ state: d.state, enabled: d.enabled ?? null, policy: d.policy });
+const toSystemd = (s: ContractSystemdNative): SystemdNative => ({
   loadState: s.load_state, loadError: s.load_error ?? "", activeState: s.active_state, subState: s.sub_state, unitFileState: s.unit_file_state,
   fragmentPath: s.fragment_path ?? "", dropIns: s.drop_ins ?? [], execStart: s.exec_start ?? [], user: s.user ?? "", group: s.group ?? "", workingDir: s.working_dir ?? "",
   mainPid: s.main_pid ?? 0, restarts: s.n_restarts ?? 0, exitStatus: s.exec_main_status ?? 0, canReload: s.can_reload,
 });
-const toService = (w: WireInfo): Service => ({
+const toService = (w: ServiceInfo): Service => ({
   name: w.name, home: w.home ?? "", group: w.group ?? "", origin: w.origin, auto: w.auto ?? false, pinned: w.pinned ?? false, runtime: w.runtime, ref: toRef(w.ref), installed: w.installed, revision: w.revision, changedAt: w.changed_at, runAs: w.run_as, privileged: w.privileged,
   phase: isPhase(w.phase) ? w.phase : "unknown", reason: asText(w.reason),
   systemd: w.native?.systemd ? toSystemd(w.native.systemd) : null,
@@ -425,18 +412,17 @@ const toService = (w: WireInfo): Service => ({
   desired: w.desired ? toDesired(w.desired) : null,
   ports: w.ports ?? [], listeningPorts: w.listening_ports ?? [], dependsOn: w.depends_on ?? [], target: w.target ?? "", note: w.note ?? "",
 });
-const toSample = (s: WireSample): Sample => ({ cpuNs: s.cpu_ns, cpuRate: s.cpu_rate, memBytes: s.mem_bytes, memLimit: s.mem_limit, pids: s.pids, ioRead: s.io_read, ioWrite: s.io_write, netRx: s.net_rx, netTx: s.net_tx, at: s.at });
+const toSample = (s: ContractSample): Sample => ({ cpuNs: s.cpu_ns, cpuRate: s.cpu_rate, memBytes: s.mem_bytes, memLimit: s.mem_limit, pids: s.pids, ioRead: s.io_read, ioWrite: s.io_write, netRx: s.net_rx, netTx: s.net_tx, at: s.at });
 const noText: Text = { key: "" };
-interface WireCandidate { source: string; ref: WireRef; process?: WireProcess; summary: Text; blocked?: Text; observed?: Text; service?: string; docker?: { project?: string; image?: string; status: string; members?: { name: string }[] | null } }
-const toCandidate = (c: WireCandidate): Candidate => ({
+const toCandidate = (c: ContractCandidate): Candidate => ({
   source: c.source, ref: toRef(c.ref), process: c.process ? toProcess(c.process) : null, summary: c.summary ?? noText, blocked: c.blocked ?? noText, observed: c.observed ?? noText, service: c.service ?? "",
   docker: c.docker ? { project: c.docker.project ?? "", image: c.docker.image ?? "", status: c.docker.status, members: (c.docker.members ?? []).map((m) => m.name) } : null,
 });
-const toProcess = (p: WireProcess): ProcessInfo => ({
+const toProcess = (p: ProcessSnapshot): ProcessInfo => ({
   pid: p.process.pid, start: p.process.start, user: p.user, group: p.group, uid: p.uid, gid: p.gid, exe: p.exe, argv: p.argv ?? [], cwd: p.cwd, ageSec: p.age_sec,
   tree: p.tree ?? [], ports: p.ports ?? [], stdout: p.stdout, stderr: p.stderr, envNames: p.env_names ?? [], cgroup: p.cgroup,
 });
-const toAdopt = (w: WireAdopt): AdoptResult => ({
+const toAdopt = (w: ServiceAdoptResult): AdoptResult => ({
   text: w.text, preview: w.preview, opId: w.op_id ?? "",
   spec: { home: w.spec.home ?? "", group: w.spec.group ?? "", description: w.spec.description, desired: toDesired(w.spec.desired), dependsOn: w.spec.depends_on ?? [], unit: w.spec.runtime.systemd?.unit?.name ?? "", container: w.spec.runtime.docker?.container ?? "", containerId: w.spec.runtime.docker?.id ?? "", project: w.spec.runtime.docker?.project ?? "", restart: w.spec.runtime.docker?.restart ?? "" },
   // 契约里的 env 是 名字 → <redacted>（后端预览不带值）：只要名字
@@ -445,7 +431,7 @@ const toAdopt = (w: WireAdopt): AdoptResult => ({
   notes: w.notes ?? [],
   steps: w.steps ?? [],
 });
-const wireRef = (r: RuntimeRef): WireRef =>
+const wireRef = (r: RuntimeRef): ContractRuntimeRef =>
   r.kind === "systemd" ? { kind: r.kind, systemd: { unit: r.unit } } : r.kind === "docker" ? { kind: r.kind, docker: r.project ? { name: "", id: "", project: r.project } : { name: r.container, id: r.containerId } } : { kind: r.kind };
 
 /** 服务目录的位置：空的 home、group 不写（后端的省略即空；没有 home 的受管服务落在内建根 services） */
@@ -466,16 +452,16 @@ export const systemdSpec = (r: CreateRequest): ServiceCreateParams => ({
 /** 一条 session.input 的原始字节上限（契约：≤32 KiB） */
 const INPUT_CHUNK = 32 * 1024;
 
-const toSpec = (s: WireSpec): ServiceSpec => ({
+const toSpec = (s: ServiceSpec): ServiceSpec => ({
   name: s.name,
   ...placement({ home: s.home ?? "", group: s.group ?? "" }),
   description: s.description,
-  runtime: s.runtime as ServiceSpec["runtime"],
+  runtime: s.runtime,
   listen_ports: s.listen_ports ?? [],
   desired: { state: s.desired.state, policy: s.desired.policy, ...(s.desired.enabled !== undefined ? { enabled: s.desired.enabled } : {}) },
   depends_on: s.depends_on ?? [],
 });
-const toMonitor = (m: WireMonitor): ServiceDetail["monitor"] => ({
+const toMonitor = (m: ServiceMonitorConfig): ServiceDetail["monitor"] => ({
   enabled: m.enabled ?? null,
   paths: m.paths ?? [],
   externalDeps: m.external_deps ?? [],
@@ -501,18 +487,17 @@ export function createControlServicesSource(
   channel: SessionChannel,
   getNodeId?: () => string | null,
 ): ServicesSource {
-  const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
   const matchesCurrentNode = (policyNodeId: string | null | undefined): boolean => {
     const current = getNodeId?.()?.trim() || null;
     const pNode = policyNodeId?.trim() || null;
     return pNode === current;
   };
   const adopt = async (req: AdoptRequest, dryRun: boolean, preview: string) =>
-    toAdopt((await transport.call<WireAdopt>("service.adopt", { source: req.source, ref: wireRef(req.ref), process: req.process ? { pid: req.process.pid, start: req.process.start } : undefined, env: req.env.length ? req.env : undefined, name: req.name, ...placement(req), dry_run: dryRun, preview })).result);
+    toAdopt((await transport.call("service.adopt", { source: req.source, ref: wireRef(req.ref), process: req.process ? { pid: req.process.pid, start: req.process.start } : undefined, env: req.env.length ? [...req.env] : undefined, name: req.name, ...placement(req), dry_run: dryRun, preview })).result);
   return {
-    list: async (signal) => ((await read<{ services: WireInfo[] | null }>("service.list", {}, signal)).services ?? []).map(toService),
+    list: async (signal) => (((await transport.call("service.list", {}, { signal })).result).services ?? []).map(toService),
     async show(name, signal) {
-      const r = await read<WireShow>("service.show", { name }, signal);
+      const r = (await transport.call("service.show", { name }, { signal })).result;
       return {
         info: toService(r.info), description: r.spec.description,
         spec: toSpec(r.spec),
@@ -522,26 +507,26 @@ export function createControlServicesSource(
       };
     },
     async logs(name, q, signal) {
-      const r = await read<{ lines: { at: number; text: string }[] | null; cursor: string; cut: boolean }>("service.logs", { name, tail: q.tail ?? 0, since: q.since ?? 0, cursor: q.cursor ?? "" }, signal);
+      const r = (await transport.call("service.logs", { name, tail: q.tail ?? 0, since: q.since ?? 0, cursor: q.cursor ?? "" }, { signal })).result;
       return { lines: r.lines ?? [], cursor: r.cursor, cut: r.cut };
     },
-    stats: async (name, signal) => toSample(await read<WireSample>("service.stats", { name }, signal)),
+    stats: async (name, signal) => toSample((await transport.call("service.stats", { name }, { signal })).result),
     create: async (spec) => void (await transport.call("service.create", spec)),
     update: async (params) => void (await transport.call("service.update", params)),
-    templates: async (signal) => (await read<ServiceTemplateListResult>("service.template.list", {}, signal)).templates ?? [],
-    composeHistory: async (name, signal) => (await read<{ versions: ComposeVersionInfo[] | null }>("service.compose.history", { name }, signal)).versions ?? [],
-    composeShow: (name, version, signal) => read<ComposeVersionResult>("service.compose.show", { name, version }, signal),
+    templates: async (signal) => ((await transport.call("service.template.list", {}, { signal })).result).templates ?? [],
+    composeHistory: async (name, signal) => ((await transport.call("service.compose.history", { name }, { signal })).result).versions ?? [],
+    composeShow: async (name, version, signal) => (await transport.call("service.compose.show", { name, version }, { signal })).result,
     async composeFiles(name, signal) {
-      const r = await read<ExtComposeFilesResult>("service.ext.docker.compose.files", { name }, signal);
+      const r = (await transport.call("service.ext.docker.compose.files", { name }, { signal })).result;
       return { ...r, files: r.files ?? [], missing: r.missing ?? [] };
     },
     async composeImport(name, note) {
-      const r = (await transport.call<ComposeImportResult>("service.compose.import", note ? { name, note } : { name })).result;
+      const r = (await transport.call("service.compose.import", note ? { name, note } : { name })).result;
       return { recorded: r.recorded ?? [], unchanged: r.unchanged ?? [], missing: r.missing ?? [] };
     },
     composeSet: async (params) => void (await transport.call("service.compose.set", params)),
     async backupPolicies(name, signal) {
-      const list = (await read<BackupPolicyListResult>("backup.policy.list", {}, signal)).policies ?? [];
+      const list = ((await transport.call("backup.policy.list", {}, { signal })).result).policies ?? [];
       return list.filter((p) => {
         if (p.source_kind !== "service_docker") return false;
         if (!matchesCurrentNode(p.node_id)) return false;
@@ -550,9 +535,9 @@ export function createControlServicesSource(
       });
     },
     async backups(name, signal) {
-      const [polRes, snapRes] = await Promise.all([
-        read<BackupPolicyListResult>("backup.policy.list", {}, signal),
-        read<BackupSnapshotListResult>("backup.snapshot.list", {}, signal),
+      const [{ result: polRes }, { result: snapRes }] = await Promise.all([
+        transport.call("backup.policy.list", {}, { signal }),
+        transport.call("backup.snapshot.list", {}, { signal }),
       ]);
       const policyIds = new Set(
         (polRes.policies ?? [])
@@ -568,7 +553,7 @@ export function createControlServicesSource(
       return (snapRes.snapshots ?? []).filter((s) => !s.deleted_at && policyIds.has(s.policy_id));
     },
     async backup(name, policyId, mounts) {
-      const r = (await transport.call<OpResult>("service.backup", { name, policy_id: policyId, mounts: [...mounts] })).result;
+      const r = (await transport.call("service.backup", { name, policy_id: policyId, mounts: [...mounts] })).result;
       const detail = r.detail as { snapshot_id?: string; run_id?: string } | undefined;
       return detail?.snapshot_id ?? detail?.run_id ?? "";
     },
@@ -586,24 +571,30 @@ export function createControlServicesSource(
       };
     },
     imageCheck: async (name, signal) => {
-      const r = await read<ExtImageCheckResult>("service.ext.docker.image.check", { name }, signal);
+      const r = (await transport.call("service.ext.docker.image.check", { name }, { signal })).result;
       return { ...r, local: r.local ?? [] };
     },
     act: async (name, action) => void (await transport.call(`service.${action}` as const, { name })),
-    ext: async (name, op, params) => void (await transport.call(op, { name, ...params })),
+    ext: async (name, op, params) => void (await transport.callExt(op, { name, ...params })),
     async panel(name, id, signal) {
       const p = panelOf(id);
-      const reader = p && PANEL_READERS[p.readOp];
-      if (!p || !reader) throw new Error("unknown panel " + id);
-      return reader(await read<never>(p.readOp, { name }, signal));
+      if (!p || !isPanelReadOp(p.readOp)) throw new Error("unknown panel " + id);
+      switch (p.readOp) {
+        case "service.ext.docker.top":
+          return PANEL_READERS[p.readOp]((await transport.call(p.readOp, { name }, { signal })).result);
+        case "service.ext.docker.compose.show":
+          return PANEL_READERS[p.readOp]((await transport.call(p.readOp, { name }, { signal })).result);
+        case "service.ext.docker.logs.export":
+          return PANEL_READERS[p.readOp]((await transport.call(p.readOp, { name }, { signal })).result);
+      }
     },
-    paramOptions: async (name, op, from, signal) => pickOptions(await read<unknown>(op, { name }, signal), from),
+    paramOptions: async (name, op, from, signal) => pickOptions((await transport.callExt(op, { name }, { signal })).result, from),
     async candidates(signal) {
-      const r = await read<{ candidates: WireCandidate[] | null; runtimes: { kind: string; listed: boolean; error?: Text }[] | null }>("service.candidates", {}, signal);
+      const r = (await transport.call("service.candidates", {}, { signal })).result;
       return { candidates: (r.candidates ?? []).map(toCandidate), runtimes: (r.runtimes ?? []).map((x) => ({ kind: x.kind, listed: x.listed, error: asText(x.error) })) };
     },
     previewAdopt: (req) => adopt(req, true, ""),
     adopt: (req, preview) => adopt(req, false, preview),
-    unit: (name, signal) => read<{ unit: string; text: string }>("service.unit", { name }, signal),
+    unit: async (name, signal) => (await transport.call("service.unit", { name }, { signal })).result,
   };
 }

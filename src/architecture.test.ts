@@ -839,3 +839,22 @@ describe("架构：业务模块的查询统一经 src/api", () => {
     expect(importsUseQuery('import { useQueryClient } from "@tanstack/react-query";')).toBe(false);
   });
 });
+
+describe("架构：契约泛型传输层与零手写 Wire* 守卫", () => {
+  it("生产代码禁止手写 interface Wire* / type Wire*（直接使用 src/contract/contract.ts 生成类型或 OpResults[K] 推导）", () => {
+    const hasWireDecl = (text: string) => /\b(?:interface|type)\s+Wire\w*\b/.test(text);
+    const offenders = runtime.filter((f) => hasWireDecl(f.text)).map((f) => f.rel);
+    expect(offenders).toEqual([]);
+    // 反向用例
+    expect(hasWireDecl("interface WireInfo { name: string }")).toBe(true);
+    expect(hasWireDecl("type WireStatus = { ok: boolean }")).toBe(true);
+    expect(hasWireDecl("export const toWireMonitor = () => ({})")).toBe(false);
+  });
+
+  it("src/modules 生产代码禁止使用 as unknown as 绕过契约与类型检查", () => {
+    const hasDoubleCast = (text: string) => /\bas\s+unknown\s+as\b/.test(text);
+    const offenders = runtime.filter((f) => f.rel.startsWith("modules/") && hasDoubleCast(f.text)).map((f) => f.rel);
+    expect(offenders).toEqual([]);
+    expect(hasDoubleCast("const x = y as unknown as Foo;")).toBe(true);
+  });
+});

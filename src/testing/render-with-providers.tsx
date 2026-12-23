@@ -41,7 +41,8 @@ import { createTestRuntimesSource } from "../modules/runtimes/testing";
 import type { NodesSource } from "../modules/nodes/source";
 import { createTestNodesSource } from "../modules/nodes/testing";
 import { createAppClient, type AppClient } from "../api";
-import { createTelemetryStream, type ContractGuard, type ControlTransport, type EventStream, type SessionChannel, type TelemetryStream } from "../control";
+import { createTelemetryStream, type ContractGuard, type EventStream, type SessionChannel, type TelemetryStream } from "../control";
+import { createFakeTransport } from "./fake-transport";
 import { createNodeScopeStore, type NodeScopeStore } from "../node-scope";
 import { createTestContractGuard } from "../control/testing";
 import { createTestEventStream } from "../events/testing";
@@ -91,14 +92,7 @@ export async function renderRoute(route: string, sources: TestSources = {}) {
 function renderRouted(routed: ReactElement, sources: TestSources) {
   const telemetry = sources.telemetryStream ?? createTelemetryStream({ factory: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }) });
   const nodeScope = sources.nodeScope ?? createNodeScopeStore(undefined);
-  const noopTransport: ControlTransport = {
-    call: async <T,>() => ({ result: {} as T, authzRevision: 0 }),
-    login: async () => ({ account: "test", expiresAt: 0 }),
-    logout: async () => undefined,
-    contract: async () => "",
-    fingerprint: "test",
-    onResponse: () => () => false,
-  };
+  const noopTransport = createFakeTransport(() => ({}), { authzRevision: 0 });
   const noopChannel: SessionChannel = {
     open: () => ({ input: () => undefined, close: () => undefined }),
   };

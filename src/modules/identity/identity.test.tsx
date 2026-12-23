@@ -8,7 +8,8 @@ import { accountState, diffRules, templateState, filterAccounts, parseRoleSearch
 import { parseAccountSearch } from "./search";
 import { account, createTestIdentitySource, roleVersion, rule } from "./testing";
 import { createControlIdentitySource } from "./source";
-import { ControlError, type ControlTransport } from "../../control";
+import { ControlError } from "../../control";
+import { createFakeTransport } from "../../testing/fake-transport";
 import { createTestSessionSource, signInSession } from "../../session/testing";
 
 const ADMIN_OPS = Object.fromEntries(
@@ -205,16 +206,7 @@ describe("账号表的列", () => {
 });
 describe("凭据与集成：链路 CA 未配置（AIR-UNSUPPORTED 501）", () => {
   it("真实数据源将 cert.remote_cli.list 的 AIR-UNSUPPORTED 翻译为 configured=false，其余错误继续抛出", async () => {
-    const mkTransport = (err: ControlError): ControlTransport => ({
-      fingerprint: "fp",
-      login: async () => ({ account: "admin", expiresAt: 0 }),
-      logout: async () => undefined,
-      contract: async () => "fp",
-      onResponse: () => () => undefined,
-      call: async () => {
-        throw err;
-      },
-    });
+    const mkTransport = (err: ControlError) => createFakeTransport(() => { throw err; }, { fingerprint: "fp" });
     const unsupported = createControlIdentitySource(
       mkTransport(new ControlError(501, "no link CA", "AIR-UNSUPPORTED", "r-1", null)),
     );

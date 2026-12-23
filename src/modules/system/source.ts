@@ -23,17 +23,11 @@ export interface SystemSource {
   health(signal?: AbortSignal): Promise<HealthResult>;
 }
 
-interface Wire {
-  agent: { root: string; socket: string; unit_dir: string; control_unit: string; control_user: string };
-  control: { configured: boolean; session_ttl_seconds: number; read_only: boolean; channel_mode: string; channel_listen: string; oidc_issuer: string; remote_cli_listen: string; remote_cli_session_ttl_seconds: number };
-  channels: { channel: string; current: number }[] | null;
-}
-
 /** system.config.show（后端 api/setting.go）：只读；运行时可改的设置不在这里，它们是 setting.* 的 system 项，只在设置面板里改。 */
 export function createControlSystemSource(transport: ControlTransport): SystemSource {
   return {
     async show(signal) {
-      const { result: r } = await transport.call<Wire>("system.config.show", {}, { signal });
+      const { result: r } = await transport.call("system.config.show", {}, { signal });
       return {
         agent: { root: r.agent.root, socket: r.agent.socket, unitDir: r.agent.unit_dir, controlUnit: r.agent.control_unit, controlUser: r.agent.control_user },
         control: {
@@ -50,11 +44,11 @@ export function createControlSystemSource(transport: ControlTransport): SystemSo
       };
     },
     async status(signal) {
-      const { result } = await transport.call<StatusResult>("system.status", {}, { signal });
+      const { result } = await transport.call("system.status", {}, { signal });
       return result;
     },
     async health(signal) {
-      const { result } = await transport.call<HealthResult>("system.health", {}, { signal });
+      const { result } = await transport.call("system.health", {}, { signal });
       return result;
     },
   };

@@ -1,5 +1,5 @@
-import type { ControlTransport, OpName } from "../../control";
-import type { DockerInventory, ExtDFResult, ExtEnginePreviewResult, ExtEngineShowResult, RuntimeListResult, Text } from "../../contract/contract";
+import type { ControlTransport, ExtOpName } from "../../control";
+import type { DockerInventory, ExtDFResult, ExtEnginePreviewResult, ExtEngineShowResult, Text } from "../../contract/contract";
 import type { ExtArgs } from "../../components/composite/runtime-ext";
 
 /**
@@ -29,7 +29,7 @@ export interface RuntimesSource {
   /** 启动已安装但停着的运行时引擎（runtime.start，admin-only） */
   start(kind: string): Promise<void>;
   /** 运行时作用域的扩展写（op 来自契约的声明）；args 是那个扩展的参数 */
-  ext(op: OpName, args: ExtArgs): Promise<void>;
+  ext(op: ExtOpName, args: ExtArgs): Promise<void>;
   /** 磁盘占用（runtime.ext.docker.df，面板 docker.disk） */
   disk(signal?: AbortSignal): Promise<DiskUsage>;
   /** 网络与卷的清单（runtime.docker.inventory，admin-only）：每项带使用它的容器名；删除网络、删除卷从这里选 */
@@ -41,22 +41,22 @@ export interface RuntimesSource {
 }
 
 export function createControlRuntimesSource(transport: ControlTransport): RuntimesSource {
-  const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
+
   return {
     async list(signal) {
-      const r = await read<RuntimeListResult>("runtime.list", {}, signal);
+      const r = (await transport.call("runtime.list", {}, { signal })).result;
       return Object.fromEntries(Object.entries(r.runtimes ?? {}).map(([k, v]) => [k, { state: v.state, version: v.version ?? "", endpoint: v.endpoint ?? "", reason: v.reason?.key ? v.reason : { key: "" }, flavor: v.flavor ?? "", unsupported: v.unsupported ?? {} }]));
     },
     start: async (kind) => void (await transport.call("runtime.start", { runtime: kind })),
-    ext: async (op, args) => void (await transport.call(op, args)),
-    disk: (signal) => read<DiskUsage>("runtime.ext.docker.df", {}, signal),
-    inventory: (signal) => read<DockerInventory>("runtime.docker.inventory", {}, signal),
+    ext: async (op, args) => void (await transport.callExt(op, args)),
+    disk: async (signal) => (await transport.call("runtime.ext.docker.df", {}, { signal })).result,
+    inventory: async (signal) => (await transport.call("runtime.docker.inventory", {}, { signal })).result,
     async engine(signal) {
-      const r = await read<EngineShow>("runtime.ext.docker.engine.show", {}, signal);
+      const r = (await transport.call("runtime.ext.docker.engine.show", {}, { signal })).result;
       return { ...r, other: r.other ?? [] };
     },
     async previewEngine(args, signal) {
-      const r = await read<EnginePreview>("runtime.ext.docker.engine.preview", args, signal);
+      const r = (await transport.callExt("runtime.ext.docker.engine.preview", args, { signal })).result;
       return { ...r, changes: r.changes ?? [] };
     },
   };

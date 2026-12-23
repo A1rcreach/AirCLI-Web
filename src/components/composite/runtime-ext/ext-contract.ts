@@ -1,5 +1,5 @@
 import { extensions, type Danger, type ExtScope, type Undo } from "../../../contract/contract";
-import type { OpName } from "../../../control";
+import type { ExtCallParams, ExtOpName } from "../../../control";
 
 export type ExtensionDescriptor = (typeof extensions)[number];
 const EXTENSIONS: readonly ExtensionDescriptor[] = extensions;
@@ -24,14 +24,14 @@ export interface ExtParam {
 export interface ExtAction {
   name: string;
   key: string;
-  op: OpName;
+  op: ExtOpName;
   danger: Danger;
   undo: Undo;
   replaces: boolean;
   params: readonly ExtParam[];
 }
 
-export type ExtArgs = Readonly<Record<string, string | boolean | number | readonly string[]>>;
+export type ExtArgs = ExtCallParams;
 export type ParamValue = string | boolean | readonly string[];
 export type ParamCheck = { send?: string | boolean | number | readonly string[]; problem?: "required" | "int" | "min" | "max" | "enum" };
 
@@ -46,7 +46,7 @@ export function initialParams(params: readonly ExtParam[], current: Readonly<Rec
   );
 }
 
-export function paramSourceOp(runtime: string, p: ExtParam): OpName | null {
+export function paramSourceOp(runtime: string, p: ExtParam): ExtOpName | null {
   if (!p.from) return null;
   const read = p.from.read;
   return EXTENSIONS.find((d) => d.runtime === runtime && d.name === read && d.effect === "read")?.op ?? null;
@@ -95,7 +95,7 @@ export function writeExtensions(runtime: string, scope: ExtScope): ExtAction[] {
     .map((d): ExtAction => ({
       name: d.name,
       key: d.runtime + "." + d.name,
-      op: d.op as OpName,
+      op: d.op,
       danger: ("danger" in d && d.danger === "high" ? "high" : "normal") satisfies Danger,
       undo: ("undo" in d && d.undo === "reversible" ? "reversible" : "final") satisfies Undo,
       replaces: Boolean("replaces" in d && d.replaces),

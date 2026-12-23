@@ -1,5 +1,5 @@
 import { isUnsupportedError, type ControlTransport } from "../../control";
-import { ChannelCTL, type CertChannelRevokeParams, type CertChannelRevokeResult, type ChannelCertsResult, type ChannelCert as WireChannelCert } from "../../contract/contract";
+import { ChannelCTL, type CertChannelRevokeParams, type ChannelCert as ContractChannelCert, type SiteCert as ContractSiteCert } from "../../contract/contract";
 
 /** 站点证书的公开记录（cert.list / cert.show；私钥只在主机代理） */
 export interface SiteCert {
@@ -32,7 +32,7 @@ export interface ChannelCert {
   certificate: string;
 }
 
-export const toChannelCert = (c: WireChannelCert): ChannelCert => ({ channel: c.channel, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
+export const toChannelCert = (c: ContractChannelCert): ChannelCert => ({ channel: c.channel, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
 /** 内部通道证书列表状态：configured=false 表示控制服务未配置内部链路 CA（AIR-UNSUPPORTED）。 */
 export type ChannelCertsState =
@@ -51,22 +51,20 @@ export interface CertSource {
   revokeChannelCert(serial: string, reason: string): Promise<{ revoked: ChannelCert; current: ChannelCert }>;
 }
 
-interface WireCert { name: string; source: string; kind: string; domains: string[] | null; issuer: string; not_before: number; not_after: number; fingerprint: string; chain?: string }
-
-const toCert = (c: WireCert): SiteCert => ({ name: c.name, source: c.source, kind: c.kind, domains: c.domains ?? [], issuer: c.issuer, notBefore: c.not_before, notAfter: c.not_after, fingerprint: c.fingerprint, ...(c.chain ? { chain: c.chain } : {}) });
+const toCert = (c: ContractSiteCert): SiteCert => ({ name: c.name, source: c.source, kind: c.kind, domains: c.domains ?? [], issuer: c.issuer, notBefore: c.not_before, notAfter: c.not_after, fingerprint: c.fingerprint, ...(c.chain ? { chain: c.chain } : {}) });
 
 export function createControlCertSource(transport: ControlTransport, hub: ControlTransport = transport): CertSource {
   return {
     async list(signal) {
-      const { result } = await transport.call<{ certs: WireCert[] | null }>("cert.list", {}, { signal });
+      const { result } = await transport.call("cert.list", {}, { signal });
       return (result.certs ?? []).map(toCert);
     },
     async show(name, signal) {
-      const { result } = await transport.call<WireCert>("cert.show", { name }, { signal });
+      const { result } = await transport.call("cert.show", { name }, { signal });
       return toCert(result);
     },
     async acme(name, domains) {
-      const { result } = await transport.call<{ op_id: string; cert: WireCert }>("cert.acme", { name, domains });
+      const { result } = await transport.call("cert.acme", { name, domains: [...domains] });
       return toCert(result.cert);
     },
     async remove(name) {
@@ -74,7 +72,7 @@ export function createControlCertSource(transport: ControlTransport, hub: Contro
     },
     async listChannelCerts(signal) {
       try {
-        const { result } = await hub.call<ChannelCertsResult>("cert.channel.list", {}, { signal });
+        const { result } = await hub.call("cert.channel.list", {}, { signal });
         return { configured: true, certs: (result.certs ?? []).map(toChannelCert) };
       } catch (err) {
         if (isUnsupportedError(err)) return { configured: false };
@@ -82,7 +80,7 @@ export function createControlCertSource(transport: ControlTransport, hub: Contro
       }
     },
     async revokeChannelCert(serial, reason) {
-      const { result } = await hub.call<CertChannelRevokeResult>("cert.channel.revoke", { channel: ChannelCTL, serial, reason } satisfies CertChannelRevokeParams);
+      const { result } = await hub.call("cert.channel.revoke", { channel: ChannelCTL, serial, reason } satisfies CertChannelRevokeParams);
       return { revoked: toChannelCert(result.revoked), current: toChannelCert(result.current) };
     },
   };

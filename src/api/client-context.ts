@@ -1,13 +1,13 @@
 import { createContext, useContext } from "react";
-import type { OpName, OpParams, OpResults } from "../contract/contract";
-import type { ControlCallOptions, ControlTransport, SessionChannel, TelemetryStream } from "../control";
+import type { OpName, OpResults } from "../contract/contract";
+import type { ControlTransport, OpCallArgs, SessionChannel, TelemetryStream } from "../control";
 
 export interface AppClient {
   transport: ControlTransport;
   sessionChannel: SessionChannel;
   telemetry: TelemetryStream;
   /** 类型安全的 RPC 调用封装 */
-  call<K extends OpName>(op: K, params?: OpParams[K], options?: ControlCallOptions): Promise<OpResults[K]>;
+  call<K extends OpName>(op: K, ...args: OpCallArgs<K>): Promise<OpResults[K]>;
 }
 
 export function createAppClient(transport: ControlTransport, sessionChannel: SessionChannel, telemetry: TelemetryStream): AppClient {
@@ -15,8 +15,8 @@ export function createAppClient(transport: ControlTransport, sessionChannel: Ses
     transport,
     sessionChannel,
     telemetry,
-    async call<K extends OpName>(op: K, params?: OpParams[K], options?: ControlCallOptions): Promise<OpResults[K]> {
-      const { result } = await transport.call<OpResults[K]>(op, params ?? {}, options);
+    async call<K extends OpName>(op: K, ...args: OpCallArgs<K>): Promise<OpResults[K]> {
+      const { result } = await transport.call(op, ...args);
       return result;
     },
   };

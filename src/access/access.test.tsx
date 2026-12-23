@@ -137,7 +137,7 @@ describe("控制服务的传输与事实来源", () => {
     expect(snap.revision).toBe(7);
     expect(snap.webReadOnly).toBe(true);
     expect(seen).toEqual([7]);
-    await transport.call("service.restart", {});
+    await transport.call("service.restart", { name: "app" });
     expect((calls[1]?.[1].headers as Record<string, string>)["X-AirCreach-Confirm"]).toBe("critical:service.restart");
   });
   it("access.check 条目带 Need.node 写成 node_id", async () => {

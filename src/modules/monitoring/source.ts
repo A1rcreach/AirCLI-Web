@@ -1,5 +1,5 @@
 import type { ControlTransport } from "../../control";
-import type { DiscoveryObject as WireObject, DiscoveryPendingItem as WirePending, DiscoveryPendingResult, DiscoveryRunResult, MonitorAlertsResult, MonitorCatalogResult, MonitorItem as WireItem, MonitorItemsResult, MonitorQueryParams, MonitorQueryResult, MonitorScanInfo as WireScan, MonitorScanParams, ServiceRoot as WireRoot } from "../../contract/contract";
+import type { DiscoveryObject as WireObject, DiscoveryPendingItem as WirePending, MonitorCatalogResult, MonitorCheckItem, MonitorFinding, MonitorItem as WireItem, MonitorQueryParams, MonitorScanInfo as WireScan, MonitorScanParams, ServiceRoot as WireRoot } from "../../contract/contract";
 import { toRoot, wireRoot, type ServiceRoot } from "./roots";
 import { toRule, type FiringAlert, type MonitorCatalog, type SeriesAnswer, type SeriesQuery } from "./series";
 
@@ -215,23 +215,7 @@ const toScan = (s: WireScan): ScanInfo => ({
   maxEntries: s.max_entries ?? 0,
   budgetMs: s.budget_ms ?? 0,
 });
-interface WireFinding {
-  id: number;
-  kind: string;
-  subject: string;
-  detail: string;
-  severity: string;
-  declared: boolean;
-  first_seen: number;
-  last_seen: number;
-  resolved_at: number;
-}
-interface WireCheckItem {
-  name: string;
-  status: string;
-  detail: string;
-}
-const toFinding = (f: WireFinding): Finding => ({
+const toFinding = (f: MonitorFinding): Finding => ({
   id: f.id,
   kind: f.kind,
   subject: f.subject,
@@ -242,7 +226,7 @@ const toFinding = (f: WireFinding): Finding => ({
   lastSeen: sec(f.last_seen),
   resolvedAt: sec(f.resolved_at),
 });
-const toChecks = (checks: WireCheckItem[] | null | undefined) => checks ?? [];
+const toChecks = (checks: MonitorCheckItem[] | null | undefined) => checks ?? [];
 const toPending = (p: WirePending): PendingObject => ({
   key: p.key,
   kind: p.kind,
@@ -285,55 +269,55 @@ export const DEFAULT_CHECK_WINDOW_SECONDS = 10;
 export function createControlMonitorSource(transport: ControlTransport): MonitorSource {
   return {
     async items(signal) {
-      const { result } = await transport.call<MonitorItemsResult>("service.discovery.items", { category: "", root: "" }, { signal });
+      const { result } = await transport.call("service.discovery.items", { category: "", root: "" }, { signal });
       return { roots: roots(result), items: (result.items ?? []).map(toItem), objects: (result.objects ?? []).map(toObject), lastScan: result.last_scan ? toScan(result.last_scan) : null };
     },
     async findings(openOnly, signal) {
-      const { result } = await transport.call<{ findings: WireFinding[] | null }>("service.monitor.findings", { open: openOnly }, { signal });
+      const { result } = await transport.call("service.monitor.findings", { open: openOnly }, { signal });
       return (result.findings ?? []).map(toFinding);
     },
     async scan(scope) {
-      return toScan((await transport.call<WireScan>("service.monitor.scan", wireScope(scope))).result);
+      return toScan((await transport.call("service.monitor.scan", wireScope(scope))).result);
     },
     async check(service, windowSeconds = DEFAULT_CHECK_WINDOW_SECONDS) {
-      const { result } = await transport.call<{ service: string; status: string; checks: WireCheckItem[] | null }>("service.monitor.check", {
+      const { result } = await transport.call("service.monitor.check", {
         name: service,
         window_seconds: windowSeconds,
       });
       return { service: result.service, status: result.status, checks: toChecks(result.checks) };
     },
     async observe(path) {
-      const { result } = await transport.call<{ path: string; status: string; checks: WireCheckItem[] | null }>("service.monitor.observe", { path });
+      const { result } = await transport.call("service.monitor.observe", { path });
       return { path: result.path, status: result.status, checks: toChecks(result.checks) };
     },
     async catalog(signal) {
-      return toCatalog((await transport.call<MonitorCatalogResult>("service.monitor.catalog", {}, { signal })).result);
+      return toCatalog((await transport.call("service.monitor.catalog", {}, { signal })).result);
     },
     async query(name, q, signal) {
       const params: MonitorQueryParams = { name, ...(q.metrics.length ? { metrics: [...q.metrics] } : {}), last_seconds: q.lastSeconds, ...(q.stepSeconds ? { step_seconds: q.stepSeconds } : {}), ...(q.agg ? { agg: q.agg } : {}) };
-      const { result } = await transport.call<MonitorQueryResult>("service.monitor.query", params, { signal });
+      const { result } = await transport.call("service.monitor.query", params, { signal });
       return { since: sec(result.since), until: sec(result.until), series: (result.series ?? []).map((x) => ({ metric: x.metric, unit: x.unit, points: (x.points ?? []).map((p) => ({ at: sec(p.at), value: p.measure })) })) };
     },
     async alerts(signal) {
-      const { result } = await transport.call<MonitorAlertsResult>("service.monitor.alerts", {}, { signal });
+      const { result } = await transport.call("service.monitor.alerts", {}, { signal });
       return (result.alerts ?? []).map((a) => ({ service: a.service, rule: toRule(a.rule), measure: a.measure, since: sec(a.since) }));
     },
     async roots(signal) {
-      return roots((await transport.call<{ roots: WireRoot[] | null }>("service.discovery.config.get", {}, { signal })).result);
+      return roots((await transport.call("service.discovery.config.get", {}, { signal })).result);
     },
     async setRoots(next) {
-      return roots((await transport.call<{ roots: WireRoot[] | null }>("service.discovery.config.set", { roots: next.map(wireRoot) })).result);
+      return roots((await transport.call("service.discovery.config.set", { roots: next.map(wireRoot) })).result);
     },
     async pending(signal) {
-      const { result } = await transport.call<DiscoveryPendingResult>("service.discovery.pending", {}, { signal });
+      const { result } = await transport.call("service.discovery.pending", {}, { signal });
       return { mode: result.mode, ready: result.ready, lastRun: result.last_run, items: (result.items ?? []).map(toPending) };
     },
     async ignore(key, unignore) {
-      const { result } = await transport.call<{ ignored: string[] | null }>("service.discovery.ignore", unignore ? { key, unignore: true } : { key });
+      const { result } = await transport.call("service.discovery.ignore", unignore ? { key, unignore: true } : { key });
       return result.ignored ?? [];
     },
     async runDiscovery() {
-      const { result } = await transport.call<DiscoveryRunResult>("service.discovery.run", {});
+      const { result } = await transport.call("service.discovery.run", {});
       return { mode: result.mode, ready: result.ready, registered: result.registered ?? [], refreshed: result.refreshed ?? [], removed: result.removed ?? [], pending: result.pending, skipped: result.skipped, errors: result.errors ?? [] };
     },
   };

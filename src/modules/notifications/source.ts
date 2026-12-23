@@ -1,5 +1,4 @@
 import type { ControlTransport } from "../../control";
-import type { NotificationInfo } from "../../contract/contract";
 import type { BackendText } from "../../i18n/backend-text";
 import { isSeverity, type Severity } from "../../primitive/status";
 
@@ -33,11 +32,11 @@ function parseSeverity(raw: string): Severity {
 export function createControlNotificationSource(transport: ControlTransport): NotificationSource {
   return {
     async count() {
-      const { result } = await transport.call<{ total: number; unread: number }>("notify.count");
+      const { result } = await transport.call("notify.count");
       return { total: result.total, unread: result.unread };
     },
     async list(limit) {
-      const { result } = await transport.call<{ notifications: NotificationInfo[] }>("notify.list", { limit });
+      const { result } = await transport.call("notify.list", { unread_only: false, topic: "", severity: "", before_id: 0, limit });
       return result.notifications.map((n) => ({
         id: n.id,
         nodeId: n.node_id || undefined,
@@ -52,7 +51,7 @@ export function createControlNotificationSource(transport: ControlTransport): No
       }));
     },
     async read(ids) {
-      await transport.call("notify.read", { ids });
+      await transport.call("notify.read", { ids: [...ids] });
     },
     async readAll() {
       await transport.call("notify.read_all");

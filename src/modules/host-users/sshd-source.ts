@@ -11,7 +11,7 @@ export interface SshdSource {
 export function createControlSshdSource(transport: ControlTransport): SshdSource {
   return {
     async show(signal) {
-      const { result } = await transport.call<SshdResult>("sshd.show", {}, { signal });
+      const { result } = await transport.call("sshd.show", {}, { signal });
       return { settings: result?.settings ?? {}, managed: result?.managed ?? {} };
     },
     async set(p) {

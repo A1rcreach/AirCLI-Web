@@ -1,4 +1,4 @@
-import { createContractGuard, createControlEventStream, createControlSessionChannel, createControlTransport, createTelemetryStream, type ContractGuard, type EventStream, type TelemetryStream } from "../control";
+import { bindTransportNode, createContractGuard, createControlEventStream, createControlSessionChannel, createControlTransport, createTelemetryStream, type ContractGuard, type EventStream, type TelemetryStream } from "../control";
 import { createAppClient, type AppClient } from "../api";
 import { lazyAsyncSource, lazyHostSource, lazyServicesSource } from "./lazy-source";
 import { createNodeScopeStore, type NodeScopeStore } from "../node-scope";
@@ -71,15 +71,7 @@ export function createControlSources(): AppSources {
 
   // 宿主机域请求级节点绑定：为指定 nodeId 构造固定传输层与会话通道，绝不在异步等待后回读可变全局 nodeScope
   const currentNodeId = () => nodeScope.get().nodeId;
-  const hostTransportFor = (pinnedNodeId: string | null): typeof transport => {
-    const target = pinnedNodeId ?? undefined;
-    return {
-      ...transport,
-      call(op, params, options) {
-        return transport.call(op, params, { ...options, nodeId: options?.nodeId ?? target });
-      },
-    };
-  };
+  const hostTransportFor = (pinnedNodeId: string | null) => bindTransportNode(transport, pinnedNodeId);
   const hostSessionChannelFor = (pinnedNodeId: string | null): typeof sessionChannel => {
     const target = pinnedNodeId ?? undefined;
     return {

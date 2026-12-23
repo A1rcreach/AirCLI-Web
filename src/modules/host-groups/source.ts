@@ -1,4 +1,4 @@
-import type { ControlTransport } from "../../control";
+import type { ControlTransport, OpCallArgs, OpName } from "../../control";
 import type { GroupInfo, GroupMemberParams } from "../../contract/contract";
 
 export type HostGroup = GroupInfo;
@@ -12,10 +12,10 @@ export interface HostGroupsSource {
 }
 
 export function createControlHostGroupsSource(transport: ControlTransport): HostGroupsSource {
-  const write = async (op: Parameters<ControlTransport["call"]>[0], params: object) => void (await transport.call(op, params));
+  const write = async <K extends OpName>(op: K, ...args: OpCallArgs<K>) => void (await transport.call(op, ...args));
   return {
     async list(signal) {
-      const { result } = await transport.call<GroupInfo[] | null>("group.list", {}, { signal });
+      const { result } = await transport.call("group.list", {}, { signal });
       return result ?? [];
     },
     create: (name) => write("group.create", { name }),

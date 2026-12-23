@@ -20,8 +20,6 @@ export interface TemplateSource {
   dismiss(digest: string): Promise<void>;
 }
 
-interface Wire { digest: string; version: number; current_version: number; added: string[] | null; dropped: string[] | null; state: "pending" | "dismissed" | "adopted"; decided_by?: string; decided_at?: number }
-
 /** 带预置模板的角色：只有 member 有（后端的模板提示只针对它）。 */
 const TEMPLATE_ROLE = "member";
 
@@ -29,7 +27,7 @@ const TEMPLATE_ROLE = "member";
 export function createControlTemplateSource(transport: ControlTransport): TemplateSource {
   return {
     async show() {
-      const { result: w } = await transport.call<Wire>("access.template.show");
+      const { result: w } = await transport.call("access.template.show");
       return w.state === "pending" ? { role: TEMPLATE_ROLE, digest: w.digest, version: w.version, currentVersion: w.current_version, added: w.added ?? [], dropped: w.dropped ?? [] } : null;
     },
     async dismiss(digest) {

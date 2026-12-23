@@ -1,5 +1,5 @@
-import { isUnsupportedError, type ControlTransport, type OpName } from "../../control";
-import { ChannelRemote, type AccessGrantListResult, type AccountBindParams, type ChannelCert, type ChannelCertsResult, type Cond, type FieldSet } from "../../contract/contract";
+import { isUnsupportedError, type ControlTransport, type OpCallArgs, type OpName } from "../../control";
+import { ChannelRemote, type AccountBindParams, type AccountInfo, type ChannelCert, type Cond, type FieldSet, type Role as ContractRole, type RoleRule as ContractRoleRule, type RoleVersion as ContractRoleVersion } from "../../contract/contract";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
 export interface Account {
@@ -101,14 +101,9 @@ export interface IdentitySource {
   revokeRemote(name: string, reason: string): Promise<void>;
 }
 
-interface WireAccount { name: string; roles: string[] | null; host?: string; host_uid?: number; disabled: boolean; password: boolean; totp: boolean; locked_until?: number; note?: string; created_at: number }
-interface WireRule { effect?: string; ops: string[] | null; when?: Cond[] | null; fields?: FieldSet | null }
-interface WireRole { name: string; builtin: boolean; note: string; version: number; created_by: string; created_at: number }
-interface WireVersion { role: string; version: number; rules: WireRule[] | null; digest: string; source: string; template_digest: string; created_by: string; created_at: number }
-
 const REMOTE_PREFIX = ChannelRemote + "/";
 
-const toAccount = (a: WireAccount): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
+const toAccount = (a: AccountInfo): Account => ({ name: a.name, roles: a.roles ?? [], host: a.host ?? "", hostUid: a.host ? (a.host_uid ?? null) : null, disabled: a.disabled, password: a.password, totp: a.totp, lockedUntil: a.locked_until ?? 0, note: a.note ?? "", createdAt: a.created_at });
 /** 契约要求 fields 必填且为显式对象；缺失或旧数组编码视为错误。 */
 function toFields(f: FieldSet | null | undefined): FieldSet {
   if (f == null || typeof f !== "object" || Array.isArray(f)) {
@@ -124,21 +119,20 @@ function toFields(f: FieldSet | null | undefined): FieldSet {
   return { list: [...f.list] };
 }
 
-const toRule = (r: WireRule): RoleRule => ({
+const toRule = (r: ContractRoleRule): RoleRule => ({
   effect: r.effect ?? "allow",
   ops: r.ops ?? [],
   when: r.when ?? [],
   fields: toFields(r.fields),
 });
-const toRole = (r: WireRole): Role => ({ name: r.name, builtin: r.builtin, note: r.note, version: r.version, createdBy: r.created_by, createdAt: r.created_at });
-const toVersion = (v: WireVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });
+const toRole = (r: ContractRole): Role => ({ name: r.name, builtin: r.builtin, note: r.note, version: r.version, createdBy: r.created_by, createdAt: r.created_at });
+const toVersion = (v: ContractRoleVersion): RoleVersion => ({ role: v.role, version: v.version, rules: (v.rules ?? []).map(toRule), digest: v.digest, source: v.source, templateDigest: v.template_digest, createdBy: v.created_by, createdAt: v.created_at });
 const toRemote = (c: ChannelCert): RemoteCert => ({ name: c.channel.startsWith(REMOTE_PREFIX) ? c.channel.slice(REMOTE_PREFIX.length) : c.channel, generation: c.generation, serial: c.serial, notAfter: c.not_after, revokedAt: c.revoked_at ?? 0, fingerprint: c.fingerprint, certificate: c.certificate });
 
 export function createControlIdentitySource(transport: ControlTransport): IdentitySource {
-  const read = async <T>(op: OpName, params: object, signal?: AbortSignal) => (await transport.call<T>(op, params, { signal })).result;
-  const write = async (op: OpName, params: object) => void (await transport.call(op, params));
+  const write = async <K extends OpName>(op: K, ...args: OpCallArgs<K>) => void (await transport.call(op, ...args));
   return {
-    accounts: async (signal) => ((await read<WireAccount[] | null>("identity.account.list", {}, signal)) ?? []).map(toAccount),
+    accounts: async (signal) => (((await transport.call("identity.account.list", {}, { signal })).result) ?? []).map(toAccount),
     createAccount: async (a) => {
       await write("identity.account.create", { name: a.name, ...(a.note ? { note: a.note } : {}) });
       for (const role of a.roles) {
@@ -149,25 +143,25 @@ export function createControlIdentitySource(transport: ControlTransport): Identi
     setDisabled: (name, disabled) => write(disabled ? "identity.account.disable" : "identity.account.enable", { name }),
     addRole: (name, role) => write("access.grant.create", { account: name, source: "role", role }),
     removeRole: async (name, role) => {
-      const list = await read<AccessGrantListResult>("access.grant.list", { account: name });
+      const list = (await transport.call("access.grant.list", { account: name })).result;
       const grant = (list.grants ?? []).find((g) => g.source === "role" && g.role === role);
       if (grant) await write("access.grant.revoke", { id: grant.id });
     },
     bindHost: (name, host) => write("identity.account.bind", { name, host } satisfies AccountBindParams),
     unbindHost: (name) => write("identity.account.unbind", { name }),
 
-    roles: async (signal) => ((await read<{ roles: WireRole[] | null }>("access.show", {}, signal)).roles ?? []).map(toRole),
+    roles: async (signal) => (((await transport.call("access.show", {}, { signal })).result).roles ?? []).map(toRole),
     role: async (name, signal) => {
-      const r = await read<{ role: WireRole; current: WireVersion | null }>("access.role.show", { name }, signal);
+      const r = (await transport.call("access.role.show", { name }, { signal })).result;
       return { role: toRole(r.role), current: r.current ? toVersion(r.current) : null };
     },
-    history: async (name, signal) => ((await read<{ versions: WireVersion[] | null }>("access.role.history", { name }, signal)).versions ?? []).map(toVersion),
+    history: async (name, signal) => (((await transport.call("access.role.history", { name }, { signal })).result).versions ?? []).map(toVersion),
     rollback: (name, to, expectVersion) => write("access.role.rollback", { name, to, expect_version: expectVersion }),
     reset: (name, expectVersion) => write("access.role.reset", { name, expect_version: expectVersion }),
 
     remoteCerts: async (signal) => {
       try {
-        const res = await read<ChannelCertsResult>("cert.remote_cli.list", {}, signal);
+        const res = (await transport.call("cert.remote_cli.list", {}, { signal })).result;
         return { configured: true, certs: (res.certs ?? []).map(toRemote) };
       } catch (err) {
         if (isUnsupportedError(err)) return { configured: false };

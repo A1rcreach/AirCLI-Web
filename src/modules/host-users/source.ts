@@ -1,4 +1,4 @@
-import type { ControlTransport } from "../../control";
+import type { ControlTransport, OpCallArgs, OpName } from "../../control";
 import type { UserCreateParams, UserInfo, UserListParams } from "../../contract/contract";
 
 export type HostUser = UserInfo;
@@ -15,14 +15,14 @@ export interface HostUsersSource {
 }
 
 export function createControlHostUsersSource(transport: ControlTransport): HostUsersSource {
-  const write = async (op: Parameters<ControlTransport["call"]>[0], params: object) => void (await transport.call(op, params));
+  const write = async <K extends OpName>(op: K, ...args: OpCallArgs<K>) => void (await transport.call(op, ...args));
   return {
     async list(signal) {
-      const { result } = await transport.call<UserInfo[] | null>("host_user.list", { kind: "", group: "" } satisfies UserListParams, { signal });
+      const { result } = await transport.call("host_user.list", { kind: "", group: "" } satisfies UserListParams, { signal });
       return result ?? [];
     },
     async show(name, signal) {
-      const { result } = await transport.call<UserInfo>("host_user.show", { name }, { signal });
+      const { result } = await transport.call("host_user.show", { name }, { signal });
       return result;
     },
     create: (p) => write("host_user.create", p),

@@ -9,7 +9,8 @@ import { createTestCertSource, siteCert } from "../certificates/testing";
 import { createTestMonitorSource, finding } from "../monitoring/testing";
 import { createTestAuditSource, decision } from "../audit/testing";
 import { createAppClient } from "../../api";
-import { createTelemetryStream, type ControlTransport, type SessionChannel } from "../../control";
+import { createTelemetryStream, type SessionChannel } from "../../control";
+import { createFakeTransport } from "../../testing/fake-transport";
 import { renderBackendText } from "../../i18n/backend-text";
 import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../../contract/contract";
 import {
@@ -57,10 +58,9 @@ function createTelemetryTestClient(seriesByNode: Record<string, NodeTelemetrySna
     .map((s) => s[s.length - 1])
     .filter((s): s is NodeTelemetrySnapshot => Boolean(s));
 
-  const transport: ControlTransport = {
-    call: async <T,>(op: string, params?: unknown) => {
+  const transport = createFakeTransport((op, params) => {
       onCall?.(op, params);
-      if (op === "node.telemetry.latest") return { result: latest as unknown as T, authzRevision: 1 };
+      if (op === "node.telemetry.latest") return latest;
       if (op === "node.telemetry.series") {
         const nodeId = (params as { node_id?: string } | undefined)?.node_id ?? "";
         const points: TelemetrySeriesPoint[] = (seriesByNode[nodeId] ?? []).map((s) => ({
@@ -78,16 +78,10 @@ function createTelemetryTestClient(seriesByNode: Record<string, NodeTelemetrySna
           net_tx_bps_avg: s.net_tx_bps,
           net_tx_bps_max: s.net_tx_bps,
         }));
-        return { result: { node_id: nodeId, resolution: "raw", points } as unknown as T, authzRevision: 1 };
+        return { node_id: nodeId, resolution: "raw", points };
       }
-      return { result: {} as T, authzRevision: 1 };
-    },
-    login: async () => ({ account: "test", expiresAt: 0 }),
-    logout: async () => undefined,
-    contract: async () => "",
-    fingerprint: "test",
-    onResponse: () => () => false,
-  };
+      return {};
+  });
   const channel: SessionChannel = { open: () => ({ input: () => undefined, close: () => undefined }) };
   return { client: createAppClient(transport, channel, telemetry), telemetry };
 }

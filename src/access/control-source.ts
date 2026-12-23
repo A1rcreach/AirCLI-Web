@@ -1,5 +1,5 @@
 import type { ControlTransport } from "../control";
-import type { AccessCheckResult, AccessExplainResult, CapabilitiesResult, Verdict as ContractVerdict } from "../contract/contract";
+import type { Verdict as ContractVerdict } from "../contract/contract";
 import { isReasonCode, type Explanation, type ExplainNeed, type FactSource, type Need, type Snapshot, type Verdict } from "./model";
 
 const toVerdict = (w: ContractVerdict): Verdict => ({ allow: w.allow, reasonCode: !w.allow && isReasonCode(w.reason_code) ? w.reason_code : null, effect: w.effect, confirm: w.confirm });
@@ -8,7 +8,7 @@ const toVerdict = (w: ContractVerdict): Verdict => ({ allow: w.allow, reasonCode
 export function createControlFactSource(transport: ControlTransport): FactSource {
   return {
     async snapshot(node?: string): Promise<Snapshot> {
-      const { result } = await transport.call<CapabilitiesResult>("access.capabilities", node ? { node_id: node } : {});
+      const { result } = await transport.call("access.capabilities", node ? { node_id: node } : {});
       const expiresAt = result.authz_expires_at;
       return {
         revision: result.authz_revision,
@@ -20,13 +20,13 @@ export function createControlFactSource(transport: ControlTransport): FactSource
       };
     },
     async check(needs: readonly Need[]) {
-      const { result } = await transport.call<AccessCheckResult>("access.check", {
+      const { result } = await transport.call("access.check", {
         items: needs.map((n) => ({ op: n.op, resource: n.resource ?? "", ...(n.node ? { node_id: n.node } : {}), ...(n.params !== undefined ? { params: n.params } : {}) })),
       });
       return { revision: result.authz_revision, verdicts: result.results.map(toVerdict) };
     },
     async explain(need: ExplainNeed): Promise<Explanation> {
-      const { result } = await transport.call<AccessExplainResult>("access.explain", {
+      const { result } = await transport.call("access.explain", {
         account: need.account ?? "",
         op: need.op,
         resource: need.resource ?? "",

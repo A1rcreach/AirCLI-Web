@@ -26,7 +26,7 @@ export type PanelData =
 /**
  * 每个扩展读的结果怎样整理成面板内容。
  */
-export const PANEL_READERS: Readonly<Record<string, (result: never) => PanelData>> = {
+export const PANEL_READERS = {
   "service.ext.docker.top": (r: ExtTopResult): PanelData => ({ kind: "table", columns: r.titles ?? [], rows: r.processes ?? [] }),
   "service.ext.docker.compose.show": (r: ExtComposeShowResult): PanelData => ({
     kind: "table",
@@ -34,7 +34,13 @@ export const PANEL_READERS: Readonly<Record<string, (result: never) => PanelData
     rows: (r.members ?? []).map((m) => [m.service, m.container, m.status, m.health ?? "", m.image, m.id.slice(0, 12)]),
   }),
   "service.ext.docker.logs.export": (r: ExtLogsExportResult): PanelData => ({ kind: "logs", text: r.text ?? "", cut: r.cut ?? false }),
-};
+} as const;
+
+export type PanelReadOp = keyof typeof PANEL_READERS;
+
+export function isPanelReadOp(op: OpName): op is PanelReadOp {
+  return op in PANEL_READERS;
+}
 
 type PanelDescriptor = (typeof panels)[number];
 const EXTENSIONS: readonly ExtensionDescriptor[] = extensions;
@@ -56,7 +62,7 @@ export interface ServicePanel {
 const asPanel = (p: PanelDescriptor): ServicePanel | null => {
   const kind = PANEL_KINDS.find((k) => k === p.kind);
   const read = EXTENSIONS.find((d) => d.runtime === p.runtime && d.name === p.read);
-  return kind && read && read.scope === "service" && (kind === "terminal" ? "session" in read && read.session : read.op in PANEL_READERS)
+  return kind && read && read.scope === "service" && (kind === "terminal" ? "session" in read && read.session : isPanelReadOp(read.op))
     ? { id: p.id, title: p.title, kind, readOp: read.op }
     : null;
 };

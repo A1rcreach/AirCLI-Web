@@ -1,4 +1,4 @@
-import type { ControlTransport } from "../../control";
+import type { ControlTransport, OpCallArgs, OpName } from "../../control";
 import type {
   SSHKeyAddParams,
   SSHKeyGenerateParams,
@@ -25,15 +25,15 @@ export interface SshKeysSource {
 }
 
 export function createControlSshKeysSource(transport: ControlTransport): SshKeysSource {
-  const write = async (op: Parameters<ControlTransport["call"]>[0], params: object) => void (await transport.call(op, params));
+  const write = async <K extends OpName>(op: K, ...args: OpCallArgs<K>) => void (await transport.call(op, ...args));
   return {
     async list(user, signal) {
-      const { result } = await transport.call<SSHKeyInfo[] | null>("sshkey.list", { host_user: user } satisfies SSHKeyListParams, { signal });
+      const { result } = await transport.call("sshkey.list", { host_user: user } satisfies SSHKeyListParams, { signal });
       return result ?? [];
     },
     add: (p) => write("sshkey.add", p),
     async generate(p) {
-      const { result } = await transport.call<SSHKeyGenerateResult>("sshkey.generate", p);
+      const { result } = await transport.call("sshkey.generate", p);
       return result;
     },
     enable: (p) => write("sshkey.enable", p),

@@ -1,4 +1,5 @@
 import { isUnsupportedError, type ControlTransport } from "../../control";
+import type { GatewaySite as ContractGatewaySite } from "../../contract/contract";
 
 /** 网关进程（控制服务的子进程）的状态（gateway.status，所有登录账号可读） */
 export interface GatewayStatus {
@@ -55,27 +56,13 @@ export interface GatewaySource {
   apply(): Promise<void>;
 }
 
-interface WireStatus {
-  phase: string;
-  generation: number;
-  pid: number;
-  started_at: number;
-  restarts: number;
-  retry_at?: number;
-  last_exit?: string;
-  sandbox: string;
-  sites: number;
-  certs: { name: string; target: string; fingerprint: string; previous_target?: string; previous_fingerprint?: string }[] | null;
-}
-interface WireSite { name: string; hosts: string[] | null; cert: string; routes: GatewayRoute[] | null }
-
-const toSite = (s: WireSite): GatewaySite => ({ name: s.name, hosts: s.hosts ?? [], cert: s.cert, routes: s.routes ?? [] });
+const toSite = (s: ContractGatewaySite): GatewaySite => ({ name: s.name, hosts: s.hosts ?? [], cert: s.cert, routes: s.routes ?? [] });
 
 export function createControlGatewaySource(transport: ControlTransport): GatewaySource {
   return {
     async status(signal) {
       try {
-        const { result: r } = await transport.call<WireStatus>("gateway.status", {}, { signal });
+        const { result: r } = await transport.call("gateway.status", {}, { signal });
         return {
           phase: r.phase,
           generation: r.generation,
@@ -94,11 +81,11 @@ export function createControlGatewaySource(transport: ControlTransport): Gateway
       }
     },
     async sites(signal) {
-      const { result } = await transport.call<{ sites: WireSite[] | null }>("gateway.site.list", {}, { signal });
+      const { result } = await transport.call("gateway.site.list", {}, { signal });
       return (result.sites ?? []).map(toSite);
     },
     async setSite(site) {
-      await transport.call("gateway.site.set", { site: { name: site.name, hosts: site.hosts, cert: site.cert, routes: site.routes } });
+      await transport.call("gateway.site.set", { site: { name: site.name, hosts: [...site.hosts], cert: site.cert, routes: site.routes.map((r) => ({ ...r })) } });
     },
     async deleteSite(name) {
       await transport.call("gateway.site.delete", { name });
