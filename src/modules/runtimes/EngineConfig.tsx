@@ -16,7 +16,7 @@ import { ExtFields } from "../../components/composite/runtime-ext";
 import { useExtForm } from "../../components/composite/runtime-ext";
 import { unsupportedReason } from "./model";
 import type { EnginePreview, EngineShow, RuntimeStatus } from "./source";
-import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
+import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
 import { Disclosure } from "../../components/base/Disclosure";
 
 const SET = extensionOf("docker", "engine.set");

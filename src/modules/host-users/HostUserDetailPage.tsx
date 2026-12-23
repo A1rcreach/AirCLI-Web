@@ -12,7 +12,7 @@ import { TableSkeleton } from "../../primitive/loading";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useAvailability } from "../../access";
-import { NoAccessPage } from "../../access/ui";
+import { NoAccessPage } from "../../layout/NoAccessPage";
 import { useNodeScope } from "../../node-scope";
 import { buildHostPath, useCurrentHostId, useNavigation } from "../../routing";
 import { canGrantSudo, canRevokeSudo, canToggleLogin, hostUserKindKey } from "./model";

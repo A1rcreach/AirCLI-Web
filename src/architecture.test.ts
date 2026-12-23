@@ -267,8 +267,8 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
   });
 
   it("轨 A 观测浮窗（壳与懒加载主体）是纯观测者：不引用 quality 治理或 render 写入接口，不反向触发降档", () => {
-    const hudFiles = runtime.filter((f) => /^primitive\/perf\/(PerfHud|PerfHudPanel)\.tsx$/.test(f.rel));
-    expect(hudFiles.map((f) => f.rel).sort()).toEqual(["primitive/perf/PerfHud.tsx", "primitive/perf/PerfHudPanel.tsx"]);
+    const hudFiles = runtime.filter((f) => /^layout\/(PerfHud|PerfHudPanel)\.tsx$/.test(f.rel));
+    expect(hudFiles.map((f) => f.rel).sort()).toEqual(["layout/PerfHud.tsx", "layout/PerfHudPanel.tsx"]);
     for (const hudFile of hudFiles) {
       expect(hudFile.text).not.toContain("./quality");
       expect(hudFile.text).not.toContain("restoreAutoTier");
@@ -279,11 +279,11 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
   });
 
   it("轨 A 浮窗主体只能经 PerfHud 壳动态 import() 懒加载，且壳在关闭态不静态引入面板代码", () => {
-    const shell = runtime.find((f) => f.rel === "primitive/perf/PerfHud.tsx")?.text ?? "";
+    const shell = runtime.find((f) => f.rel === "layout/PerfHud.tsx")?.text ?? "";
     expect(shell).toMatch(/import\("\.\/PerfHudPanel"\)/);
     expect(importedModules(shell)).not.toContain("./PerfHudPanel");
     const staticImporters = runtime
-      .filter((f) => f.rel !== "primitive/perf/PerfHud.tsx")
+      .filter((f) => f.rel !== "layout/PerfHud.tsx")
       .filter((f) => importedModules(f.text).some((imp) => /PerfHudPanel$/.test(imp)));
     expect(staticImporters.map((f) => f.rel)).toEqual([]);
   });
@@ -685,25 +685,92 @@ describe("架构：命令面板按需加载与命令总线", () => {
   });
 });
 
-describe("架构：严格单向分层与公开/鉴权 Provider 边界", () => {
-  it("src/primitive（除 perf 内核）不反向依赖 theme / app / modules / layout / session / control / settings / components", () => {
-    const offenders = runtime
-      .filter((f) => f.rel.startsWith("primitive/") && !f.rel.startsWith("primitive/perf/"))
-      .filter((f) =>
-        importedModules(f.text).some((imp) =>
-          /\.\.\/(?:theme|app|modules|layout|session|control|settings|components|routing)(?:\/|$)/.test(imp),
-        ),
-      );
-    expect(offenders.map((f) => f.rel)).toEqual([]);
-  });
+describe("架构：严格单向分层（零白名单有向分层矩阵）与公开/鉴权 Provider 边界", () => {
+  /**
+   * 全仓顶层目录允许的跨层依赖矩阵（零文件级白名单豁免）：
+   * - 底层原语：contract / brand / primitive（零 theme/i18n/components/layout/api 依赖）
+   * - 传输与数据：control / node-scope / api（零 components/i18n 依赖）/ access（零 layout/components 依赖）/ events
+   * - 外观与交互：theme / motion / i18n / components（零 layout/modules/app 依赖）/ layout（零 modules/app 依赖）/ session / settings
+   * - 业务与装配：modules / app / routing / (root)
+   */
+  const LAYER_ALLOWED_DEPS: Readonly<Record<string, readonly string[]>> = {
+    brand: [],
+    contract: [],
+    primitive: ["brand"],
+    control: ["contract"],
+    "node-scope": ["primitive"],
+    api: ["contract", "control", "node-scope"],
+    access: ["contract", "control", "i18n", "primitive"],
+    events: ["api", "control", "i18n"],
+    theme: ["primitive", "settings"],
+    motion: ["primitive", "settings", "theme"],
+    i18n: ["contract", "primitive", "settings", "theme"],
+    components: ["access", "contract", "control", "i18n", "motion", "node-scope", "primitive", "routing", "settings", "theme"],
+    layout: ["access", "api", "brand", "components", "contract", "events", "i18n", "motion", "node-scope", "primitive", "routing", "settings", "theme"],
+    session: ["access", "api", "components", "control", "i18n", "primitive", "routing"],
+    settings: ["access", "components", "contract", "control", "i18n", "layout", "primitive", "routing", "theme"],
+    modules: ["access", "api", "app", "brand", "components", "contract", "control", "events", "i18n", "layout", "motion", "node-scope", "primitive", "routing", "session", "settings", "theme"],
+    app: ["access", "api", "components", "contract", "control", "events", "i18n", "layout", "modules", "motion", "node-scope", "primitive", "routing", "session", "settings", "theme"],
+    routing: ["app", "modules", "primitive", "session"],
+    "(root)": ["app", "routing"],
+  };
 
-  it("src/components 不反向依赖 src/modules 或 src/app", () => {
-    const offenders = runtime
-      .filter((f) => f.rel.startsWith("components/"))
-      .filter((f) =>
-        importedModules(f.text).some((imp) => /\.\.\/(?:modules|app)(?:\/|$)/.test(imp)),
-      );
-    expect(offenders.map((f) => f.rel)).toEqual([]);
+  const fileSet = new Set(runtime.map((f) => f.rel));
+  const resolveFile = (fromRel: string, spec: string): string | null => {
+    if (!spec.startsWith(".")) return null;
+    const parts = fromRel.split("/").slice(0, -1);
+    for (const seg of spec.split("/")) {
+      if (seg === "." || seg === "") continue;
+      if (seg === "..") parts.pop();
+      else parts.push(seg);
+    }
+    const base = parts.join("/");
+    for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
+      if (fileSet.has(c)) return c;
+    }
+    return null;
+  };
+  const layerOf = (rel: string): string => (rel.includes("/") ? rel.split("/")[0] ?? "(root)" : "(root)");
+
+  it("全量 src/ 非测试文件每条跨层 import 严格遵守零白名单有向分层矩阵", () => {
+    const violations: string[] = [];
+    const unknownLayers = new Set<string>();
+    for (const f of runtime) {
+      if (f.rel.startsWith("testing/")) continue;
+      const fromLayer = layerOf(f.rel);
+      const allowed = LAYER_ALLOWED_DEPS[fromLayer];
+      if (!allowed) {
+        unknownLayers.add(fromLayer);
+        continue;
+      }
+      const allowedSet = new Set(allowed);
+      const sf = ts.createSourceFile(f.rel, f.text, ts.ScriptTarget.Latest, false);
+      const checkSpec = (spec: string) => {
+        const target = resolveFile(f.rel, spec);
+        if (!target) return;
+        const toLayer = layerOf(target);
+        if (toLayer === fromLayer) return;
+        if (!allowedSet.has(toLayer)) {
+          violations.push(`${f.rel} (${fromLayer}) -> ${target} (${toLayer})`);
+        }
+      };
+      const visit = (node: ts.Node) => {
+        if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) checkSpec(node.moduleSpecifier.text);
+        else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) checkSpec(node.moduleSpecifier.text);
+        else if (
+          ts.isCallExpression(node) &&
+          node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+          node.arguments[0] &&
+          ts.isStringLiteral(node.arguments[0])
+        ) {
+          checkSpec(node.arguments[0].text);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+    }
+    expect([...unknownLayers]).toEqual([]);
+    expect(violations).toEqual([]);
   });
 
   it("全局 AppProviders 严禁挂载任何触发已认证请求的同步器，全部收口到 /_shell 的 AuthenticatedProviders", () => {

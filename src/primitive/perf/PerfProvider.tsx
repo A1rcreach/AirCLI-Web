@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useOptionalTheme } from "../../theme/theme-context";
-import type { MaterialTier, SurfaceMode, ThemeName } from "../../theme/types";
+import type { MaterialTier, SurfaceMode, ThemeName } from "../theme/types";
 import { isMotionReduced, useMotionReduced } from "../reduced-motion";
 import { defaultRenderRegistry, getRenderCapability, type RenderCapability, type RenderStrategyId } from "../render";
 import {
@@ -218,19 +217,26 @@ class PerfEngine {
   }
 }
 
-export function PerfProvider({ children }: { children: ReactNode }) {
+export interface PerfThemeInput {
+  readonly theme: ThemeName;
+  readonly surfaceMode: SurfaceMode;
+  readonly materialTier: MaterialTier;
+  readonly renderCapability?: RenderCapability;
+  readonly setMaterialTierCeiling?: (tier: MaterialTier | null) => void;
+}
+
+export function PerfProvider({ children, themeInput }: { children: ReactNode; themeInput?: PerfThemeInput }) {
   const queryClient = useQueryClient();
-  const themeCtx = useOptionalTheme();
   const prefs = usePerfPrefs();
   const reducedMotion = useMotionReduced();
   const [liveRetainers, setLiveRetainers] = useState(0);
 
-  const activeTheme: ThemeName = themeCtx?.theme ?? "dark";
-  const activeSurfaceMode: SurfaceMode = themeCtx?.manifest.surfaceMode ?? "solid";
-  const activeMaterialTier: MaterialTier = themeCtx?.materialTier ?? 1;
-  const activeCapability: RenderCapability = themeCtx?.renderCapability ?? getRenderCapability();
+  const activeTheme: ThemeName = themeInput?.theme ?? "dark";
+  const activeSurfaceMode: SurfaceMode = themeInput?.surfaceMode ?? "solid";
+  const activeMaterialTier: MaterialTier = themeInput?.materialTier ?? 1;
+  const activeCapability: RenderCapability = themeInput?.renderCapability ?? getRenderCapability();
   const boundStrategyId: RenderStrategyId = defaultRenderRegistry.getBoundStrategy().id;
-  const setCeiling = themeCtx?.setMaterialTierCeiling;
+  const setCeiling = themeInput?.setMaterialTierCeiling;
 
   const [engine] = useState(
     () =>

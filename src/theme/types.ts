@@ -1,17 +1,10 @@
 import type { ButtonHTMLAttributes, ComponentType, HTMLAttributes, ReactNode, Ref } from "react";
+import { THEMES, type MaterialTier, type SurfaceMode, type ThemeName } from "../primitive/theme/types";
+export { THEMES, type MaterialTier, type SurfaceMode, type ThemeName };
 
 /** 主题引擎公开类型契约：集中声明外观、材质管线、舞台光影、动效性格、声景预设与 Tier C 受控皮肤接口。 */
 
-export const THEMES = ["light", "dark", "glass", "violet", "slate"] as const;
-export type ThemeName = (typeof THEMES)[number];
-
 export type ColorScheme = "dark" | "light";
-
-/** 表面材质模式：solid 为实色基底，frosted 为多层模糊玻璃，refractive 为阶段 3 预留的光学折射管线。 */
-export type SurfaceMode = "solid" | "frosted" | "refractive";
-
-/** 材质渲染降级档位：0 = 实色/减弱透明降级，1 = 标准光学模糊玻璃，2 = 运行时能力探测折射玻璃。 */
-export type MaterialTier = 0 | 1 | 2;
 
 export type StageAmbient = "aurora" | "daylight" | "none";
 

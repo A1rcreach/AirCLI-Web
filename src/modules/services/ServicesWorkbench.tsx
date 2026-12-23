@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
+import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Tooltip } from "../../components/base/Tooltip";
 import { ListDetailContext } from "../../components/composite/list-detail";

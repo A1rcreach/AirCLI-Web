@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
-import type { MaterialTier } from "../../theme/types";
+import type { MaterialTier } from "../theme/types";
 import {
   createStandaloneHydrationSnapshot,
   type HydrationSnapshot,

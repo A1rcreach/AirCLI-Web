@@ -10,7 +10,7 @@ import { useShortcut } from "../primitive/keyboard";
 import { Dialog as D } from "radix-ui";
 import { clsx } from "clsx";
 import { ShellContext, type InspectorMeta } from "./shell-context";
-import { BREAKPOINTS, useViewportWidth } from "./viewport";
+import { BREAKPOINTS, useViewportWidth } from "../primitive/viewport";
 import { StageView } from "../motion";
 import { useNodeScope } from "../node-scope";
 import { useOptionalTheme, useThemeStage } from "../theme/theme-context";

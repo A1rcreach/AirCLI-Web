@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n/i18n-context";
-import { useAvailability } from "./access-context";
-import type { OpName } from "./model";
+import { useAvailability, type OpName } from "../access";
 import { NoAccessPage } from "./NoAccessPage";
 
 /** 页面级门禁：路由装配处用它包住页面；待定时不渲染内容（不闪无权页），无权时渲染 NoAccessPage。 */

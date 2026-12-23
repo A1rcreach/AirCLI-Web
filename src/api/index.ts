@@ -14,3 +14,4 @@ export {
   type PagedDomainResult,
 } from "./use-domain-query";
 export { useTelemetryCluster, useNodeTelemetry, useNodeTopProcesses } from "./telemetry";
+export { ActionFeedbackContext, useActionFeedback, type ActionFeedback } from "./action-feedback";

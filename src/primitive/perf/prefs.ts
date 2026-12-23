@@ -1,4 +1,4 @@
-import type { MaterialTier } from "../../theme/types";
+import type { MaterialTier } from "../theme/types";
 import { STORAGE_KEYS, createStorageStore, jsonCodec, useStorageValue, type StorageBackend } from "../storage";
 import type { PerfPrefs } from "./types";
 import { DEFAULT_PERF_HUD_PLACEMENT, isPerfHudCorner, type PerfHudPlacement } from "./hudPlacement";

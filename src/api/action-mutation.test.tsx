@@ -2,23 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { I18nProvider } from "../i18n/I18nProvider";
-import { ToastProvider } from "../components/base/ToastProvider";
-import { SettingsProvider } from "../settings/SettingsProvider";
-import { createTestSettingSource } from "../settings/testing";
 import { ControlError } from "../control";
+import { ActionFeedbackContext, type ActionFeedback } from "./action-feedback";
 import { useActionMutation, normalizeActionError } from "./action-mutation";
 import { queryKeys, queryMatchers } from "./keys";
 
-function wrapper(qc: QueryClient) {
+function wrapper(qc: QueryClient, feedback?: ActionFeedback) {
   return ({ children }: { children: ReactNode }) => (
-    <SettingsProvider source={createTestSettingSource()} hints={[]}>
-      <I18nProvider>
-        <ToastProvider>
-          <QueryClientProvider client={qc}>{children}</QueryClientProvider>
-        </ToastProvider>
-      </I18nProvider>
-    </SettingsProvider>
+    <QueryClientProvider client={qc}>
+      {feedback ? <ActionFeedbackContext.Provider value={feedback}>{children}</ActionFeedbackContext.Provider> : children}
+    </QueryClientProvider>
   );
 }
 
@@ -119,6 +112,29 @@ describe("useActionMutation 标准写操作管道", () => {
     });
     expect(invalid(qc, queryKeys.host.services.detail(null, "web"))).toBe(true);
     expect(invalid(qc, queryKeys.host.services.list(null))).toBe(false);
+  });
+
+  it("通过 ActionFeedbackContext 回调上报成功与失败反馈，无耦合 UI 依赖", async () => {
+    const qc = seeded();
+    const feedback: ActionFeedback = { onSuccess: vi.fn(), onError: vi.fn() };
+    const { result: okHook } = renderHook(
+      () => useActionMutation({ mutationFn: async () => "ok", success: "saved" }),
+      { wrapper: wrapper(qc, feedback) },
+    );
+    await act(async () => {
+      await okHook.current.run(undefined);
+    });
+    expect(feedback.onSuccess).toHaveBeenCalledWith("saved");
+
+    const failure = new ControlError(500, "内部错误", "AIR-INTERNAL", "req-2", null);
+    const { result: errHook } = renderHook(
+      () => useActionMutation({ mutationFn: async () => { throw failure; } }),
+      { wrapper: wrapper(qc, feedback) },
+    );
+    await act(async () => {
+      await errHook.current.run(undefined);
+    });
+    expect(feedback.onError).toHaveBeenCalledWith(expect.objectContaining({ code: "AIR-INTERNAL", requestId: "req-2" }));
   });
 
   it("normalizeActionError 对非 ControlError 也给出稳定形状", () => {

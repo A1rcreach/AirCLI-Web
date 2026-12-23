@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { BREAKPOINTS } from "../layout/viewport";
+import { BREAKPOINTS } from "../primitive/viewport";
 
 const root = join(import.meta.dirname, "..");
 const tokens = readFileSync(join(root, "styles/tokens.css"), "utf8");

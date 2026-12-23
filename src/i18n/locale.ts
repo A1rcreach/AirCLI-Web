@@ -23,7 +23,7 @@ export function isLocale(value: unknown): value is Locale {
 
 /** 运行时判断任意字符串是否是已知文案键（含开发文案键） */
 export function isMessageKey(key: string): key is MessageKey {
-  return key in zhCN || key in devZhCN;
+  return key in CATALOGS["zh-CN"];
 }
 
 /**

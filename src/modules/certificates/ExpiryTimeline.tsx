@@ -2,7 +2,7 @@ import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { daysUntil } from "../../i18n/format";
 import { AppLink, useCurrentHostId } from "../../routing";
-import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
+import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { expiryTier } from "./model";
 import { ExpiryBadge } from "./labels";

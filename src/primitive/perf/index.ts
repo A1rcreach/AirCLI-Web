@@ -74,5 +74,4 @@ export {
   useRetainPerfSampling,
   type PerfController,
 } from "./perf-context";
-export { PerfProvider } from "./PerfProvider";
-export { PerfHud } from "./PerfHud";
+export { PerfProvider, type PerfThemeInput } from "./PerfProvider";

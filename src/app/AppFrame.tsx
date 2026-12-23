@@ -10,7 +10,7 @@ import {
   useNavigation,
   type AppScope,
 } from "../routing";
-import { ModuleGate } from "../access/ui";
+import { ModuleGate } from "../layout/ModuleGate";
 import { describeCause, useAccessState, useAccessStore, type OpName } from "../access";
 import { useI18n } from "../i18n/i18n-context";
 import { useNodeScope } from "../node-scope";

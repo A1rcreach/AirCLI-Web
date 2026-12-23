@@ -11,7 +11,7 @@ import { StorageDonutChart } from "../../components/charts";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useBytes } from "../../components/composite/runtime-ext";
-import { BREAKPOINTS, useViewportWidth } from "../../layout/viewport";
+import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
 import { reclaimRatio } from "./model";
 import type { DiskUsage } from "./source";
 

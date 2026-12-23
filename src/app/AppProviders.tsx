@@ -1,19 +1,24 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { AppClientProvider, createAppQueryClient } from "../api";
+import { ActionFeedbackContext, AppClientProvider, createAppQueryClient, type ActionFeedback } from "../api";
+import { ControlError } from "../control";
 import { AppSourcesContext } from "./sources-context";
 import { NodeScopeProvider } from "../node-scope";
 import { MotionProvider } from "../motion/MotionProvider";
 import { SoundscapeEffects } from "../primitive/soundscape";
 import { StageEffects } from "../theme/StageEffects";
-import { PerfHud, PerfProvider } from "../primitive/perf";
+import { PerfProvider, type PerfThemeInput } from "../primitive/perf";
+import { PerfHud } from "../layout/PerfHud";
 import { ThemeProvider } from "../theme/ThemeProvider";
+import { useOptionalTheme } from "../theme/theme-context";
 import { AppearanceEffects } from "../theme/AppearanceEffects";
 import { I18nProvider } from "../i18n/I18nProvider";
+import { useI18n } from "../i18n/i18n-context";
 import { clearSessionScopedState, SessionContext, SessionScopeClearContext } from "../session";
 import { EventStreamContext } from "../events";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
+import { useToast } from "../components/base/toast-context";
 import { ShortcutProvider } from "../primitive/keyboard";
 import { CommandBusProvider } from "../primitive/command-bus";
 import { SettingsProvider, useSettingValue } from "../settings";
@@ -25,6 +30,41 @@ import { ContractGate } from "./ContractGate";
 
 function TooltipFromSettings({ children }: { children: ReactNode }) {
   return <TooltipProvider delayDuration={useSettingValue("ui.tooltip_delay_ms", 300)}>{children}</TooltipProvider>;
+}
+
+function PerfProviderWithTheme({ children }: { children: ReactNode }) {
+  const themeCtx = useOptionalTheme();
+  const themeInput: PerfThemeInput | undefined = themeCtx
+    ? {
+        theme: themeCtx.theme,
+        surfaceMode: themeCtx.manifest.surfaceMode,
+        materialTier: themeCtx.materialTier,
+        renderCapability: themeCtx.renderCapability,
+        setMaterialTierCeiling: themeCtx.setMaterialTierCeiling,
+      }
+    : undefined;
+  return <PerfProvider themeInput={themeInput}>{children}</PerfProvider>;
+}
+
+function ActionFeedbackBridge({ children }: { children: ReactNode }) {
+  const toast = useToast();
+  const { t, text } = useI18n();
+  const feedback = useMemo<ActionFeedback>(
+    () => ({
+      onSuccess: (message) => {
+        toast(typeof message === "string" ? { title: message, tone: "success" } : { ...message, tone: "success" });
+      },
+      onError: (error) => {
+        const rendered = error.cause instanceof ControlError && error.cause.text ? text(error.cause.text) : error.message;
+        const detail = [rendered, error.code, error.requestId && t("error.requestId", { id: error.requestId })]
+          .filter(Boolean)
+          .join(" · ");
+        toast({ title: t("action.failed"), description: detail, tone: "danger" });
+      },
+    }),
+    [toast, t, text],
+  );
+  return <ActionFeedbackContext.Provider value={feedback}>{children}</ActionFeedbackContext.Provider>;
 }
 
 /**
@@ -43,7 +83,7 @@ export function AppProviders({ children, sources, theme, locale, storage, queryC
         <SettingsProvider source={s.settings} hints={SETTING_HINTS} storage={storage} sync={false}>
           <MotionProvider>
             <ThemeProvider forced={theme}>
-            <PerfProvider>
+            <PerfProviderWithTheme>
             <AppearanceEffects />
             <SoundscapeEffects />
             <StageEffects />
@@ -56,7 +96,7 @@ export function AppProviders({ children, sources, theme, locale, storage, queryC
                       <CommandBusProvider>
                       <ShortcutProvider>
                         <TooltipFromSettings>
-                          <ToastProvider>{children}<PerfHud /></ToastProvider>
+                          <ToastProvider><ActionFeedbackBridge>{children}</ActionFeedbackBridge><PerfHud /></ToastProvider>
                         </TooltipFromSettings>
                       </ShortcutProvider>
                       </CommandBusProvider>
@@ -66,7 +106,7 @@ export function AppProviders({ children, sources, theme, locale, storage, queryC
               </SessionScopeClearContext.Provider>
               </SessionContext.Provider>
             </I18nProvider>
-            </PerfProvider>
+            </PerfProviderWithTheme>
             </ThemeProvider>
           </MotionProvider>
         </SettingsProvider>

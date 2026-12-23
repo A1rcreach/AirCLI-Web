@@ -3,7 +3,7 @@ import { clsx } from "clsx";
 import { ArrowLeft, ShieldAlert, Unplug } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
-import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../layout/viewport";
+import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../primitive/viewport";
 import { Badge } from "../../components/base/Badge";
 import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { clsx } from "clsx";
 import { Activity, Download, GripHorizontal, Maximize2, Minimize2, X } from "lucide-react";
-import { useI18n } from "../../i18n/i18n-context";
-import { useToast } from "../../components/base/toast-context";
-import { updatePerfPrefs, usePerfPrefs } from "./prefs";
-import { usePerfController, usePerfSnapshot } from "./perf-context";
+import { useI18n } from "../i18n/i18n-context";
+import { useToast } from "../components/base/toast-context";
+import { updatePerfPrefs, usePerfPrefs } from "../primitive/perf/prefs";
+import { usePerfController, usePerfSnapshot } from "../primitive/perf/perf-context";
 import {
   clampHudPosition,
   resolveHudPlacement,
@@ -13,7 +13,7 @@ import {
   type HudSize,
   type HudViewport,
   type PerfHudPlacement,
-} from "./hudPlacement";
+} from "../primitive/perf/hudPlacement";
 
 /** 视口四边与壳层之间的额外留白 */
 const EDGE_GAP = 12;

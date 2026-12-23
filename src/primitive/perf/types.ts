@@ -1,4 +1,4 @@
-import type { MaterialTier, SurfaceMode, ThemeName } from "../../theme/types";
+import type { MaterialTier, SurfaceMode, ThemeName } from "../theme/types";
 import type { RenderStrategyId } from "../render";
 import type { RenderQualityLevel } from "./quality";
 import type { PerfHudPlacement } from "./hudPlacement";

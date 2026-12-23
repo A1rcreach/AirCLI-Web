@@ -1,19 +1,11 @@
 import { useCallback } from "react";
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
-import { useI18n } from "../i18n/i18n-context";
-import { useToast } from "../components/base/toast-context";
+import { useActionFeedback, type ActionError, type ActionSuccessMessage } from "./action-feedback";
+export type { ActionError, ActionSuccessMessage };
 import { ControlError } from "../control";
 import type { QueryMatcher } from "./keys";
 
 /** 规范化后的写操作错误：界面与日志只消费这一形状。 */
-export interface ActionError {
-  readonly message: string;
-  readonly code: string | null;
-  readonly requestId: string | null;
-  readonly status: number | null;
-  readonly cause: unknown;
-}
-
 export function normalizeActionError(err: unknown): ActionError {
   if (err instanceof ControlError) {
     return { message: err.message, code: err.code, requestId: err.requestId, status: err.status, cause: err };
@@ -31,7 +23,6 @@ export function normalizeActionError(err: unknown): ActionError {
 export type InvalidationTarget = readonly (QueryKey | QueryMatcher)[];
 
 /** 成功提示：标题字符串，或带描述的 { title, description }。 */
-export type ActionSuccessMessage = string | { readonly title: string; readonly description?: string };
 type Message<TData, TVars> = ActionSuccessMessage | ((data: TData, vars: TVars) => ActionSuccessMessage);
 
 export interface ActionMutationOptions<TData, TVars> {
@@ -80,8 +71,7 @@ export function useActionMutation<TData = unknown, TVars = void>(
   options: ActionMutationOptions<TData, TVars>,
 ): ActionMutationResult<TData, TVars> {
   const qc = useQueryClient();
-  const toast = useToast();
-  const { t, text } = useI18n();
+  const feedback = useActionFeedback();
   const { mutationFn, success, errorToast = true, invalidate, invalidateOnError, onSuccess, onError, onSettled } = options;
 
   const mutation = useMutation<TData, unknown, TVars>({
@@ -89,7 +79,7 @@ export function useActionMutation<TData = unknown, TVars = void>(
     onSuccess: async (data, vars) => {
       const message = resolve(success, data, vars);
       if (message !== undefined) {
-        toast(typeof message === "string" ? { title: message, tone: "success" } : { ...message, tone: "success" });
+        feedback.onSuccess(message);
       }
       await invalidateTargets(qc, typeof invalidate === "function" ? invalidate(data, vars) : invalidate);
       await onSuccess?.(data, vars);
@@ -100,11 +90,7 @@ export function useActionMutation<TData = unknown, TVars = void>(
         await invalidateTargets(qc, typeof invalidateOnError === "function" ? invalidateOnError(error, vars) : invalidateOnError);
       }
       if (errorToast) {
-        const rendered = error.cause instanceof ControlError && error.cause.text ? text(error.cause.text) : error.message;
-        const detail = [rendered, error.code, error.requestId && t("error.requestId", { id: error.requestId })]
-          .filter(Boolean)
-          .join(" · ");
-        toast({ title: t("action.failed"), description: detail, tone: "danger" });
+        feedback.onError(error);
       }
       onError?.(error, vars);
     },

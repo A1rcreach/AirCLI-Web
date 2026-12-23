@@ -1,4 +1,4 @@
-import type { MaterialTier } from "../../theme/types";
+import type { MaterialTier } from "../theme/types";
 import { isMotionReduced } from "../reduced-motion";
 import { getRenderCapability, type RenderCapability } from "../render";
 
