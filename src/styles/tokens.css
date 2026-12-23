@@ -564,6 +564,13 @@
 [data-theme="glass"] {
   color-scheme: light;
 
+  /* 设置页玻璃主题预览卡：底层两团彩色光斑 + 前景磨砂玻璃片（仅 glass 预览卡渲染） */
+  --theme-preview-frost-blob-a: rgb(56 189 248 / 0.90);
+  --theme-preview-frost-blob-b: rgb(45 212 191 / 0.80);
+  --theme-preview-frost-pane-bg: rgb(255 255 255 / 0.48);
+  --theme-preview-frost-pane-border: rgb(255 255 255 / 0.82);
+  --theme-preview-frost-pane-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.92), 0 4px 10px -4px rgb(12 74 110 / 0.25);
+
   /* Brand 语义令牌（全部为天蓝 / 薄荷 / 冰川色相，不含紫 / 靛） */
   --brand-ribbon-start: #0ea5e9;
   --brand-ribbon-mid: #22d3ee;

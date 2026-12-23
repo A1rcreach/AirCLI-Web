@@ -307,22 +307,13 @@ function ThemeSwatchPicker({
                 <>
                   <span
                     className="absolute -left-1 -top-1 size-7 rounded-full blur-[6px]"
-                    style={{ background: "rgb(56 189 248 / 0.90)" }}
+                    style={{ background: "var(--theme-preview-frost-blob-a)" }}
                   />
                   <span
                     className="absolute -bottom-1 right-1 size-7 rounded-full blur-[6px]"
-                    style={{ background: "rgb(45 212 191 / 0.80)" }}
+                    style={{ background: "var(--theme-preview-frost-blob-b)" }}
                   />
-                  <span
-                    className="absolute inset-x-1.5 bottom-1.5 top-2 rounded-sm border"
-                    style={{
-                      background: "rgb(255 255 255 / 0.48)",
-                      backdropFilter: "blur(8px) saturate(200%)",
-                      WebkitBackdropFilter: "blur(8px) saturate(200%)",
-                      borderColor: "rgb(255 255 255 / 0.82)",
-                      boxShadow: "inset 0 1px 0 0 rgb(255 255 255 / 0.92), 0 4px 10px -4px rgb(12 74 110 / 0.25)",
-                    }}
-                  />
+                  <span className="ac-theme-preview-frost-pane absolute inset-x-1.5 bottom-1.5 top-2 rounded-sm border" />
                 </>
               ) : null}
               <span

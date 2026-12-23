@@ -1,165 +1,19 @@
 import { useState } from "react";
 import { Pencil, Plus, Radar, Trash2 } from "lucide-react";
-import { Badge, type BadgeTone } from "../../components/base/Badge";
+import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
-import { Checkbox } from "../../components/base/Checkbox";
-import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { Segmented } from "../../components/base/Segmented";
-import { Select } from "../../components/base/Select";
-import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
-import { WriteOnlySecretField } from "../../components/composite/WriteOnlySecretField";
 import { shouldSendSecret } from "../../components/composite/write-only-secret";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { useI18n } from "../../i18n/i18n-context";
-import {
-  CONDITIONAL_CREATE_MODES,
-  NETWORK_SCOPES,
-  RETENTION_LOCK_MODES,
-  TARGET_KINDS,
-  TRANSFER_MODES,
-  assertNever,
-  type BackupTarget,
-  type BackupTargetProbe,
-  type ConditionalCreate,
-  type NetworkScope,
-  type ProbeState,
-  type RetentionLockMode,
-  type TargetKind,
-  type TransferMode,
-} from "./model";
+import { assertNever, type BackupTarget, type BackupTargetProbe } from "./model";
 import { useSources } from "../../app/sources-context";
 import { useBackupTargetMutations, useBackupTargets } from "./query";
-
-interface TargetFormState {
-  name: string;
-  kind: TargetKind;
-  transfer_mode: TransferMode;
-  node_id: string;
-  network_scope: NetworkScope;
-  conditional_create: ConditionalCreate;
-  retention_lock_mode: RetentionLockMode;
-  s3_lock_mode: "governance" | "compliance";
-  s3_lock_days: string;
-  generate_target_key: boolean;
-  enabled: boolean;
-  // S3
-  s3_endpoint: string;
-  s3_bucket: string;
-  s3_region: string;
-  s3_prefix: string;
-  s3_addressing: "virtual" | "path";
-  s3_access_key: string;
-  s3_secret_key: string;
-  s3_session_token: string;
-  // SFTP
-  sftp_host: string;
-  sftp_port: string;
-  sftp_username: string;
-  sftp_path: string;
-  sftp_prefix: string;
-  sftp_host_key_pins: string;
-  sftp_auth: "private_key" | "password";
-  sftp_private_key: string;
-  sftp_passphrase: string;
-  sftp_password: string;
-  // Filesystem
-  fs_path: string;
-  fs_prefix: string;
-}
-
-function emptyTargetForm(): TargetFormState {
-  return {
-    name: "",
-    kind: "s3",
-    transfer_mode: "hub_relay",
-    node_id: "",
-    network_scope: "public",
-    conditional_create: "required",
-    retention_lock_mode: "none",
-    s3_lock_mode: "governance",
-    s3_lock_days: "30",
-    generate_target_key: true,
-    enabled: false,
-    s3_endpoint: "",
-    s3_bucket: "",
-    s3_region: "us-east-1",
-    s3_prefix: "",
-    s3_addressing: "virtual",
-    s3_access_key: "",
-    s3_secret_key: "",
-    s3_session_token: "",
-    sftp_host: "",
-    sftp_port: "22",
-    sftp_username: "",
-    sftp_path: "",
-    sftp_prefix: "",
-    sftp_host_key_pins: "",
-    sftp_auth: "private_key",
-    sftp_private_key: "",
-    sftp_passphrase: "",
-    sftp_password: "",
-    fs_path: "",
-    fs_prefix: "",
-  };
-}
-
-function formFromTarget(tgt: BackupTarget): TargetFormState {
-  const base = emptyTargetForm();
-  base.name = tgt.name;
-  base.kind = tgt.kind;
-  base.transfer_mode = tgt.transfer_mode;
-  base.node_id = tgt.node_id ?? "";
-  base.network_scope = tgt.network_scope;
-  base.conditional_create = tgt.conditional_create;
-  base.retention_lock_mode = tgt.retention_lock.mode;
-  if (tgt.retention_lock.mode === "s3_object_lock") {
-    base.s3_lock_mode = tgt.retention_lock.lock_mode;
-    base.s3_lock_days = String(tgt.retention_lock.days);
-  }
-  base.enabled = tgt.enabled;
-
-  switch (tgt.kind) {
-    case "s3":
-      base.s3_endpoint = tgt.config.endpoint;
-      base.s3_bucket = tgt.config.bucket;
-      base.s3_region = tgt.config.region;
-      base.s3_prefix = tgt.config.prefix;
-      base.s3_addressing = tgt.config.addressing;
-      break;
-    case "sftp":
-      base.sftp_host = tgt.config.host;
-      base.sftp_port = String(tgt.config.port);
-      base.sftp_username = tgt.config.username;
-      base.sftp_path = tgt.config.path;
-      base.sftp_prefix = tgt.config.prefix;
-      base.sftp_host_key_pins = tgt.config.host_key_pins.join("\n");
-      base.sftp_auth = tgt.config.auth;
-      break;
-    case "filesystem":
-      base.fs_path = tgt.config.path;
-      base.fs_prefix = tgt.config.prefix;
-      break;
-    default:
-      assertNever(tgt);
-  }
-  return base;
-}
-
-function probeTone(state: ProbeState): BadgeTone {
-  switch (state) {
-    case "passed":
-      return "success";
-    case "failed":
-      return "danger";
-    case "unprobed":
-      return "neutral";
-    default:
-      return assertNever(state);
-  }
-}
+import { emptyTargetForm, formFromTarget, probeTone, type TargetFormState } from "./target-form";
+import { TargetFormDialog } from "./TargetFormDialog";
+import { TargetProbePanel } from "./TargetProbePanel";
 
 /** Tab 3：存储目标（按 kind 判别表单、WriteOnlySecretField 密钥只写、direct/hub_relay 节点归属联动、能力探测）。 */
 export function TargetsTab() {
@@ -449,7 +303,7 @@ export function TargetsTab() {
     },
   ];
 
-  const secretKeyPrefix = editing?.id ?? "new";
+
 
   return (
     <div className="flex flex-col gap-4">
@@ -462,30 +316,8 @@ export function TargetsTab() {
       {targetsQ.error ? <InlineError error={targetsQ.error} /> : null}
       {probeError ? <InlineError error={probeError} /> : null}
 
-      {lastProbe ? (
-        <section className="rounded-lg border border-line-subtle bg-raised/70 px-4 py-3 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium text-fg">
-              {t("backups.targets.probePanelTitle")} · {lastProbe.name}
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={lastProbe.result.reachable ? "success" : "danger"} dot>
-                {t("backups.targets.probeReachable")}: {lastProbe.result.reachable ? t("backups.targets.yes") : t("backups.targets.no")}
-              </Badge>
-              <Badge tone="neutral">
-                {t("backups.targets.probeCondCreate")}: {lastProbe.result.conditional_create_supported ? t("backups.targets.yes") : t("backups.targets.no")}
-              </Badge>
-              <Badge tone="neutral">
-                {t("backups.targets.probeObjLock")}: {lastProbe.result.object_lock_supported ? t("backups.targets.yes") : t("backups.targets.no")}
-              </Badge>
-              <Badge tone="neutral">
-                {t("backups.targets.probeFsync")}: {lastProbe.result.fsync_supported ? t("backups.targets.yes") : t("backups.targets.no")}
-              </Badge>
-            </div>
-          </div>
-          {lastProbe.result.detail ? <p className="mt-1.5 font-mono text-2xs text-fg-tertiary">{lastProbe.result.detail}</p> : null}
-        </section>
-      ) : null}
+
+      {lastProbe ? <TargetProbePanel probe={lastProbe} /> : null}
 
       <DataTable
         rows={targets}
@@ -495,256 +327,17 @@ export function TargetsTab() {
         empty={<EmptyState title={t("backups.targets.empty")} />}
       />
 
-      <Dialog open={dialogOpen} onOpenChange={(o) => !o && closeDialog()}>
-        <DialogContent
-          width="lg"
-          title={editing ? t("backups.targets.edit") : t("backups.targets.create")}
-          footer={
-            <>
-              <Button type="button" variant="ghost" onClick={closeDialog}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                disabled={mutations.create.isPending || mutations.update.isPending}
-                onClick={() => void handleSave()}
-              >
-                {t("backups.save")}
-              </Button>
-            </>
-          }
-        >
-          <div className="flex flex-col gap-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField
-                label={t("backups.targets.field.name")}
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
-              <Select
-                label={t("backups.targets.field.kind")}
-                value={form.kind}
-                disabled={Boolean(editing)}
-                options={TARGET_KINDS.map((k) => ({ value: k, label: t(`backups.targetKind.${k}`) }))}
-                onValueChange={(v) => {
-                  const nextKind = v as TargetKind;
-                  setForm((f) => ({
-                    ...f,
-                    kind: nextKind,
-                    node_id: nextKind === "filesystem" && f.transfer_mode === "direct" ? f.node_id : "",
-                    retention_lock_mode: "none",
-                    s3_access_key: "",
-                    s3_secret_key: "",
-                    s3_session_token: "",
-                    sftp_private_key: "",
-                    sftp_passphrase: "",
-                    sftp_password: "",
-                  }));
-                }}
-              />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <span className="type-label text-fg">{t("backups.targets.field.transferMode")}</span>
-                <Segmented<TransferMode>
-                  label={t("backups.targets.field.transferMode")}
-                  value={form.transfer_mode}
-                  disabled={Boolean(editing) && form.kind === "filesystem"}
-                  onValueChange={(v) =>
-                    setForm((f) => ({
-                      ...f,
-                      transfer_mode: v,
-                      node_id: f.kind === "filesystem" && v === "direct" ? f.node_id : "",
-                    }))
-                  }
-                  options={TRANSFER_MODES.map((m) => ({ value: m, label: t(`backups.transfer.${m}`) }))}
-                />
-              </div>
-
-              {form.kind === "filesystem" && form.transfer_mode === "direct" ? (
-                <TextField
-                  label={t("backups.targets.field.nodeId")}
-                  description={t("backups.targets.field.nodeIdDirectHint")}
-                  disabled={Boolean(editing)}
-                  value={form.node_id}
-                  onChange={(e) => setForm((f) => ({ ...f, node_id: e.target.value }))}
-                />
-              ) : null}
-            </div>
-
-            {/* 按 kind 判别的后端配置与只写密钥 */}
-            {form.kind === "s3" ? (
-              <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <TextField label={t("backups.targets.field.s3Endpoint")} placeholder="https://s3.amazonaws.com" value={form.s3_endpoint} onChange={(e) => setForm((f) => ({ ...f, s3_endpoint: e.target.value }))} />
-                  <TextField label={t("backups.targets.field.s3Bucket")} value={form.s3_bucket} onChange={(e) => setForm((f) => ({ ...f, s3_bucket: e.target.value }))} />
-                  <TextField label={t("backups.targets.field.s3Region")} value={form.s3_region} onChange={(e) => setForm((f) => ({ ...f, s3_region: e.target.value }))} />
-                  <Select
-                    label={t("backups.targets.field.s3Addressing")}
-                    value={form.s3_addressing}
-                    options={[
-                      { value: "virtual", label: "virtual" },
-                      { value: "path", label: "path" },
-                    ]}
-                    onValueChange={(v) => setForm((f) => ({ ...f, s3_addressing: v }))}
-                  />
-                  <TextField label={t("backups.targets.field.prefix")} value={form.s3_prefix} onChange={(e) => setForm((f) => ({ ...f, s3_prefix: e.target.value }))} />
-                </div>
-
-                <WriteOnlySecretField
-                  key={`${secretKeyPrefix}-s3-ak`}
-                  label={t("backups.targets.field.s3AccessKey")}
-                  hasSecret={Boolean(editing?.secret_set)}
-                  value={form.s3_access_key}
-                  onChange={(v) => setForm((f) => ({ ...f, s3_access_key: v }))}
-                />
-                <WriteOnlySecretField
-                  key={`${secretKeyPrefix}-s3-sk`}
-                  label={t("backups.targets.field.s3SecretKey")}
-                  hasSecret={Boolean(editing?.secret_set)}
-                  value={form.s3_secret_key}
-                  onChange={(v) => setForm((f) => ({ ...f, s3_secret_key: v }))}
-                />
-                <WriteOnlySecretField
-                  key={`${secretKeyPrefix}-s3-st`}
-                  label={t("backups.targets.field.s3SessionToken")}
-                  hasSecret={Boolean(editing?.secret_set)}
-                  value={form.s3_session_token}
-                  onChange={(v) => setForm((f) => ({ ...f, s3_session_token: v }))}
-                />
-              </div>
-            ) : form.kind === "sftp" ? (
-              <div className="flex flex-col gap-3 border-t border-line-subtle pt-3">
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <TextField label={t("backups.targets.field.sftpHost")} value={form.sftp_host} onChange={(e) => setForm((f) => ({ ...f, sftp_host: e.target.value }))} />
-                  <TextField label={t("backups.targets.field.sftpPort")} type="number" min={1} max={65535} value={form.sftp_port} onChange={(e) => setForm((f) => ({ ...f, sftp_port: e.target.value }))} />
-                  <TextField label={t("backups.targets.field.sftpUser")} value={form.sftp_username} onChange={(e) => setForm((f) => ({ ...f, sftp_username: e.target.value }))} />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <TextField label={t("backups.targets.field.sftpPath")} placeholder="/backups" value={form.sftp_path} onChange={(e) => setForm((f) => ({ ...f, sftp_path: e.target.value }))} />
-                  <TextField label={t("backups.targets.field.prefix")} value={form.sftp_prefix} onChange={(e) => setForm((f) => ({ ...f, sftp_prefix: e.target.value }))} />
-                </div>
-                <label className="flex flex-col gap-1">
-                  <span className="type-label text-fg">{t("backups.targets.field.sftpHostKeyPins")}</span>
-                  <textarea
-                    rows={2}
-                    placeholder="SHA256:..."
-                    value={form.sftp_host_key_pins}
-                    onChange={(e) => setForm((f) => ({ ...f, sftp_host_key_pins: e.target.value }))}
-                    className="rounded-md border border-line bg-page px-3 py-1.5 font-mono text-xs text-fg focus:border-accent focus:outline-none"
-                  />
-                </label>
-                <Select
-                  label={t("backups.targets.field.sftpAuth")}
-                  value={form.sftp_auth}
-                  options={[
-                    { value: "private_key", label: "private_key" },
-                    { value: "password", label: "password" },
-                  ]}
-                  onValueChange={(v) => setForm((f) => ({ ...f, sftp_auth: v }))}
-                />
-                {form.sftp_auth === "private_key" ? (
-                  <>
-                    <WriteOnlySecretField
-                      key={`${secretKeyPrefix}-sftp-pk`}
-                      label={t("backups.targets.field.sftpPrivateKey")}
-                      hasSecret={Boolean(editing?.secret_set)}
-                      value={form.sftp_private_key}
-                      onChange={(v) => setForm((f) => ({ ...f, sftp_private_key: v }))}
-                    />
-                    <WriteOnlySecretField
-                      key={`${secretKeyPrefix}-sftp-pp`}
-                      label={t("backups.targets.field.sftpPassphrase")}
-                      hasSecret={Boolean(editing?.secret_set)}
-                      value={form.sftp_passphrase}
-                      onChange={(v) => setForm((f) => ({ ...f, sftp_passphrase: v }))}
-                    />
-                  </>
-                ) : (
-                  <WriteOnlySecretField
-                    key={`${secretKeyPrefix}-sftp-pw`}
-                    label={t("backups.targets.field.sftpPassword")}
-                    hasSecret={Boolean(editing?.secret_set)}
-                    value={form.sftp_password}
-                    onChange={(v) => setForm((f) => ({ ...f, sftp_password: v }))}
-                  />
-                )}
-              </div>
-            ) : (
-              <div className="grid gap-3 border-t border-line-subtle pt-3 sm:grid-cols-2">
-                <TextField label={t("backups.targets.field.fsPath")} placeholder="/mnt/backups" value={form.fs_path} onChange={(e) => setForm((f) => ({ ...f, fs_path: e.target.value }))} />
-                <TextField label={t("backups.targets.field.prefix")} value={form.fs_prefix} onChange={(e) => setForm((f) => ({ ...f, fs_prefix: e.target.value }))} />
-              </div>
-            )}
-
-            {/* 安全边界与不可变锁 */}
-            <div className="grid gap-3 border-t border-line-subtle pt-3 sm:grid-cols-3">
-              <Select
-                label={t("backups.targets.field.networkScope")}
-                value={form.network_scope}
-                options={NETWORK_SCOPES.map((s) => ({ value: s, label: t(`backups.netScope.${s}`) }))}
-                onValueChange={(v) => setForm((f) => ({ ...f, network_scope: v }))}
-              />
-              <Select
-                label={t("backups.targets.field.conditionalCreate")}
-                value={form.conditional_create}
-                options={CONDITIONAL_CREATE_MODES.map((c) => ({ value: c, label: t(`backups.condCreate.${c}`) }))}
-                onValueChange={(v) => setForm((f) => ({ ...f, conditional_create: v }))}
-              />
-              <Select
-                label={t("backups.targets.field.retentionLockMode")}
-                value={form.retention_lock_mode}
-                options={RETENTION_LOCK_MODES.filter((m) => form.kind === "s3" || m === "none").map((m) => ({
-                  value: m,
-                  label: t(`backups.lockMode.${m}`),
-                }))}
-                onValueChange={(v) => setForm((f) => ({ ...f, retention_lock_mode: v }))}
-              />
-            </div>
-
-            {form.kind === "s3" && form.retention_lock_mode === "s3_object_lock" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Select
-                  label={t("backups.targets.field.s3LockMode")}
-                  value={form.s3_lock_mode}
-                  options={[
-                    { value: "governance", label: "governance" },
-                    { value: "compliance", label: "compliance" },
-                  ]}
-                  onValueChange={(v) => setForm((f) => ({ ...f, s3_lock_mode: v }))}
-                />
-                <TextField
-                  label={t("backups.targets.field.s3LockDays")}
-                  type="number"
-                  min={1}
-                  value={form.s3_lock_days}
-                  onChange={(e) => setForm((f) => ({ ...f, s3_lock_days: e.target.value }))}
-                />
-              </div>
-            ) : null}
-
-            <div className="flex flex-col gap-2">
-              {!editing ? (
-                <Checkbox
-                  label={t("backups.targets.field.generateTargetKey")}
-                  checked={form.generate_target_key}
-                  onCheckedChange={(on) => setForm((f) => ({ ...f, generate_target_key: on }))}
-                />
-              ) : null}
-              <Checkbox
-                label={t("backups.targets.field.enabledOptIn")}
-                checked={form.enabled}
-                onCheckedChange={(on) => setForm((f) => ({ ...f, enabled: on }))}
-              />
-            </div>
-
-            {formError ? <p role="alert" className="text-xs text-state-danger">{formError}</p> : null}
-            {apiError ? <InlineError error={apiError} /> : null}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <TargetFormDialog
+        open={dialogOpen}
+        editing={editing}
+        form={form}
+        setForm={setForm}
+        formError={formError}
+        apiError={apiError}
+        saving={mutations.create.isPending || mutations.update.isPending}
+        onClose={closeDialog}
+        onSave={() => void handleSave()}
+      />
     </div>
   );
 }

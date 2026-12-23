@@ -43,6 +43,27 @@ describe("设计 token", () => {
     expect(css).not.toMatch(/\.ac-topology-link\b/);
   });
 
+  it("src/settings 与 src/modules 的 TSX 不内联 backdropFilter，也不写 rgb()/rgba()/hsl()/#hex 字面色值；内联 boxShadow 不得含字面色值（允许 var(--…) 令牌或由令牌变量推导的动态色，如相位光晕）", () => {
+    const files = [...walk(join(root, "settings")), ...walk(join(root, "modules"))].filter(
+      (f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"),
+    );
+    const literalColor = /\b(?:rgba?|hsla?|hwb|lab|lch)\(|#[0-9a-fA-F]{3,8}\b/;
+    const offenders: string[] = [];
+    for (const f of files) {
+      const text = readFileSync(f, "utf8");
+      const rel = f.slice(root.length + 1);
+      if (/\b(?:Webkit)?[Bb]ackdropFilter\s*[:=]/.test(text)) offenders.push(rel + ": backdropFilter");
+      for (const m of text.matchAll(/\b(?:Webkit)?[Bb]oxShadow\s*:\s*(`[^`]*`|"[^"]*"|'[^']*')/g)) {
+        const value = m[1] ?? "";
+        if (literalColor.test(value)) offenders.push(rel + ": boxShadow " + value.trim());
+      }
+      // 去掉注释后检查字面色值（含 className 任意值与内联 style）
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+      if (literalColor.test(code)) offenders.push(rel + ": literal color");
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it("不存在杂物目录", () => {
     const dirs = walk(root).map((f) => f.slice(root.length));
     expect(dirs.some((d) => /\/(common|utils|helpers|misc|shared)\//.test(d))).toBe(false);
