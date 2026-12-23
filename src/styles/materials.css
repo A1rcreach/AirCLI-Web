@@ -282,20 +282,6 @@
     animation: none !important;
   }
 
-  .ac-topology-link {
-    stroke: var(--brand-edge-glow);
-    transition: stroke var(--motion-duration-fast) var(--motion-ease-out);
-  }
-  .ac-topology-link[data-tone="warning"] {
-    stroke: var(--color-warning);
-  }
-  .ac-topology-link[data-tone="danger"] {
-    stroke: var(--color-danger);
-  }
-  .ac-topology-link[data-tone="success"] {
-    stroke: var(--color-success);
-  }
-
   /* 网关拓扑光学流线（纯 SVG stroke-dashoffset 合成，全令牌色，支持减弱动效与降档静态降级） */
   .ac-topology-track {
     stroke: var(--color-border-subtle);

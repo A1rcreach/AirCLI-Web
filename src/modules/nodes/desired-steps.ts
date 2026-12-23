@@ -37,8 +37,6 @@ export const DESIRED_INTENTS = [
   "cert.remove",
 ] as const;
 
-export type DesiredIntent = (typeof DESIRED_INTENTS)[number];
-
 export type DesiredStepDraft = {
   intent: string;
   target: string;

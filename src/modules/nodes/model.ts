@@ -3,12 +3,6 @@ import type { BadgeTone } from "../../components/base/Badge";
 /** 节点名录状态（契约 NodeInfo.status） */
 export type NodeStatus = "joining" | "online" | "offline" | "revoked";
 
-/** 任务总相位（sync / restore 共用） */
-export type JobPhase = "pending" | "preparing" | "prepared" | "committing" | "succeeded" | "failed" | "cancelled";
-
-/** 单目标相位 */
-export type TargetPhase = "pending" | "staged" | "applied" | "failed";
-
 export function asNodeStatus(s: string): NodeStatus {
   if (s === "joining" || s === "online" || s === "offline" || s === "revoked") return s;
   return "offline";

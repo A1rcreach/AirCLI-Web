@@ -26,6 +26,23 @@ describe("设计 token", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("样式入口不再声明 dark 变体，零 [data-theme] 兼容分支；主题只由 tokens.css 的 [data-theme] 令牌块定义", () => {
+    const appCss = readFileSync(join(root, "styles/app.css"), "utf8");
+    expect(appCss).not.toMatch(/@custom-variant\s+dark\b/);
+    expect(appCss).not.toMatch(/\[data-theme=/);
+    const offenders = walk(root)
+      .filter((f) => /\.(tsx?|css|html)$/.test(f) && !/\.(test)\./.test(f))
+      .filter((f) => /\bdark:[a-z[!-]/.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+
+  it("已退场的死令牌与死样式不回潮：--blur-lg、--raw-nebula-600、.ac-topology-link", () => {
+    expect(tokens).not.toMatch(/--blur-lg\s*:/);
+    expect(tokens).not.toMatch(/--raw-nebula-600\s*:/);
+    const css = walk(join(root, "styles")).filter((f) => f.endsWith(".css")).map((f) => readFileSync(f, "utf8")).join("\n");
+    expect(css).not.toMatch(/\.ac-topology-link\b/);
+  });
+
   it("不存在杂物目录", () => {
     const dirs = walk(root).map((f) => f.slice(root.length));
     expect(dirs.some((d) => /\/(common|utils|helpers|misc|shared)\//.test(d))).toBe(false);

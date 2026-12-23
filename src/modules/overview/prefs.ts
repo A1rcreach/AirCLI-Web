@@ -37,7 +37,3 @@ export function useOverviewMapMode(): OverviewMapMode {
 export function setOverviewMapMode(mode: OverviewMapMode): void {
   overviewMapModeStore.set(mode);
 }
-
-export function resetOverviewMapMode(): void {
-  overviewMapModeStore.remove();
-}

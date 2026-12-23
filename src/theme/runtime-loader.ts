@@ -9,11 +9,6 @@ interface LoadedRuntime {
 const preloadedBundles = new WeakMap<ThemePlugin, ThemeRuntimeBundle>();
 const inflightLoads = new WeakMap<ThemePlugin, Promise<ThemeRuntimeBundle | null>>();
 
-/** 读取已预加载缓存的主题运行时包（未预加载或纯 Token 主题返回 null）。 */
-export function getPreloadedThemeRuntime(plugin: ThemePlugin): ThemeRuntimeBundle | null {
-  return preloadedBundles.get(plugin) ?? null;
-}
-
 /**
  * 预加载主题懒加载运行时包（如 glass 折射皮肤与 glass-pack.css）：
  * 供 ThemeTransitionOrchestrator 在截图与切换前作为就绪门控调用，彻底消除懒包切换时的 FOUC。

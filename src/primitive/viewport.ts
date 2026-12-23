@@ -6,15 +6,6 @@ export const BREAKPOINTS = { narrow: 640, compact: 960, inspector: 1280, wide: 1
 /** 矮视口（手机横屏等）的高度上限：与 app.css 的 short 变体一致 */
 export const SHORT_VIEWPORT = 560;
 
-export type ViewportClass = "narrow" | "compact" | "regular" | "wide";
-
-export function classifyWidth(width: number): ViewportClass {
-  if (width < BREAKPOINTS.narrow) return "narrow";
-  if (width < BREAKPOINTS.compact) return "compact";
-  if (width < BREAKPOINTS.wide) return "regular";
-  return "wide";
-}
-
 function subscribe(callback: () => void) {
   window.addEventListener("resize", callback);
   return () => window.removeEventListener("resize", callback);

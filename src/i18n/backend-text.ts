@@ -31,11 +31,6 @@ function formatArg(kind: MessageParamKind | undefined, value: string, locale: Lo
 /** 没有文字的后端文案（能力允许、没有原因） */
 export const NO_BACKEND_TEXT: BackendText = { key: "" };
 
-/** 线上可能省略的 Text：缺键就是没有文字 */
-export function asBackendText(text: BackendText | undefined | null): BackendText {
-  return text?.key ? text : NO_BACKEND_TEXT;
-}
-
 /** 有键就按目录渲染，否则用界面自己的兜底句 */
 export function showBackendText(text: BackendText | undefined | null, render: (t: BackendText) => string, fallback = ""): string {
   return text?.key ? render(text) : fallback;

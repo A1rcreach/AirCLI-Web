@@ -79,15 +79,6 @@ export function resolveHostDirectory<R extends HostDirectoryRecord>(
   };
 }
 
-/** 根据主机目录把 node_id 解析为可读主机名，未命中时诚实回退为原始 id */
-export function resolveHostName(
-  nodes: readonly { readonly id: string; readonly name?: string }[],
-  nodeId: string,
-): string {
-  const matched = nodes.find((n) => n.id === nodeId);
-  return matched?.name || nodeId;
-}
-
 /**
  * 目录项对应的真实遥测样本：按统一契约 node_id 精确匹配，不猜、不造假。
  */

@@ -12,7 +12,6 @@ import type {
   NotifyRoutePreviewParams,
   NotifyRouteUpdateParams,
   NotifySilenceCreateParams,
-  NotifySilenceUpdateParams,
 } from "../../contract/contract";
 import { summarizeBatchOutcomes } from "./model";
 
@@ -193,14 +192,6 @@ export function useCreateSilenceMutation() {
   return useActionMutation({
     mutationFn: (params: NotifySilenceCreateParams) => source.createSilence(params),
     success: () => t("alertDelivery.silences.created"),
-    invalidate: [queryKeys.hub.alertDelivery.silences],
-  });
-}
-
-export function useUpdateSilenceMutation() {
-  const source = useSources().alertDelivery;
-  return useActionMutation({
-    mutationFn: (params: NotifySilenceUpdateParams) => source.updateSilence(params),
     invalidate: [queryKeys.hub.alertDelivery.silences],
   });
 }

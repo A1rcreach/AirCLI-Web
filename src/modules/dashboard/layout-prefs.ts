@@ -149,10 +149,6 @@ export function resetDashboardPrefs(): DashboardPrefs {
   return DEFAULT_DASHBOARD_PREFS;
 }
 
-export function subscribeDashboardPrefs(listener: () => void): () => void {
-  return prefsStore.subscribe(listener);
-}
-
 export function useDashboardPrefs(): DashboardPrefs {
   return useStorageValue(prefsStore);
 }

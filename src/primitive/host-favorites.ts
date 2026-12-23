@@ -33,10 +33,6 @@ export function readFavoriteHosts(): readonly string[] {
   return favoritesStore.get();
 }
 
-export function isHostFavorite(hostId: string): boolean {
-  return readFavoriteHosts().includes(hostId);
-}
-
 export function toggleFavoriteHost(hostId: string): boolean {
   const id = hostId.trim();
   if (!id) return false;

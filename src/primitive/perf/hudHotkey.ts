@@ -6,9 +6,6 @@
 /** 登记到唯一快捷键分发器的按键串：Alt+Shift + 物理键码 KeyP（避开 macOS Option 特殊字符与 Ctrl/Cmd+Shift+P） */
 export const PERF_HUD_HOTKEY = "alt+shift+p";
 
-/** 展示文案（命令面板与设置说明共用） */
-export const PERF_HUD_HOTKEY_LABEL = "Alt+Shift+P";
-
 export interface HotkeyEventLike {
   code: string;
   altKey: boolean;

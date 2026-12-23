@@ -39,7 +39,6 @@ export function parseRoleSearch(raw: Record<string, unknown>): RoleSearch {
 }
 
 export type CredentialKind = "remote";
-export const CREDENTIAL_KINDS: readonly CredentialKind[] = ["remote"];
 
 export function parseCredentialSearch(): Record<string, never> {
   return {};

@@ -12,8 +12,5 @@
 @import "./materials.css";
 @import "./motion.css";
 
-/* 主题切换走主题引擎写入的 data-color-scheme（同时兼容孤立预览色卡上的 data-theme）；glass 为亮色玻璃，归入亮色语义 */
-@custom-variant dark (&:where([data-color-scheme="dark"], [data-color-scheme="dark"] *, [data-theme="dark"], [data-theme="dark"] *, [data-theme="violet"], [data-theme="violet"] *, [data-theme="slate"], [data-theme="slate"] *));
-
 /* 矮视口（手机横屏等，高度不足 560px）：页头与外壳收紧，让首屏留给内容 */
 @custom-variant short (@media (max-height: 560px));

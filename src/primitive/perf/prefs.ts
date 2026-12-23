@@ -72,10 +72,6 @@ export function getPerfPrefs(): PerfPrefs {
   return perfStore.get();
 }
 
-export function subscribePerfPrefs(listener: () => void): () => void {
-  return perfStore.subscribe(listener);
-}
-
 export function updatePerfPrefs(patch: Partial<PerfPrefs>, storage?: StorageBackend | null): PerfPrefs {
   const next: PerfPrefs = { ...perfStore.get(), ...patch };
   if (storage === undefined) {

@@ -37,7 +37,6 @@
   --blur-*: initial;
   --blur-sm: 8px;
   --blur-md: 16px;
-  --blur-lg: 24px;
 
   --breakpoint-*: initial;
   --breakpoint-narrow: 640px;
@@ -104,7 +103,6 @@
   --raw-aurora-700: #2b1be0;
   --raw-nebula-400: #8a72ff;
   --raw-nebula-500: #6a4cff;
-  --raw-nebula-600: #5538eb;
   --raw-indigo-400: #5076ff;
   --raw-indigo-500: #2d58ff;
   --raw-frost-100: #ddf1ff;

@@ -13,8 +13,6 @@ import { isMotionReduced } from "./reduced-motion";
  * - 钳制后值未变化时零 DOM 写操作；减弱动态效果时归零并停止监听。
  */
 
-export const STAGE_PARALLAX_VARS = ["--stage-parallax-back", "--stage-parallax-mid"] as const;
-
 export const PARALLAX = {
   back: { rate: 0.07, max: 26 },
   mid: { rate: 0.035, max: 12 },

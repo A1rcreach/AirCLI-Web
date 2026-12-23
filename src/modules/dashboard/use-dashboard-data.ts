@@ -11,12 +11,6 @@ import { useInbox } from "../notifications/public";
 import type { TelemetrySeriesPoint } from "../../contract/contract";
 import { useDashboardPrefs } from "./layout-prefs";
 
-export interface DashboardNodeOption {
-  id: string;
-  name: string;
-  status: NodeStatus;
-}
-
 /**
  * 看板数据聚合：布局偏好 → 刷新节拍 → 各域查询（按权限启用）→ 节点范围 → 遥测序列合并 → KPI 汇总。
  * 只负责数据，不渲染任何视图。
