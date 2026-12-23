@@ -11,6 +11,8 @@ import type { NotificationSource } from "../modules/notifications/source";
 import { createTestFactSource, verdict } from "../access/testing";
 import { createTestSettingSource } from "../settings/testing";
 import { createTestNotificationSource } from "../modules/notifications/testing";
+import { createTestAlertDeliverySource } from "../modules/alert-delivery/testing";
+import type { AlertDeliverySource } from "../modules/alert-delivery/source";
 import type { SessionSource } from "../session";
 import { createTestSessionSource } from "../session/testing";
 import type { AuditSource } from "../modules/audit/source";
@@ -49,6 +51,7 @@ export interface TestSources {
   accessSource?: FactSource;
   templateSource?: TemplateSource;
   notificationSource?: NotificationSource;
+  alertDeliverySource?: AlertDeliverySource;
   sessionSource?: SessionSource;
   auditSource?: AuditSource;
   certSource?: CertSource;
@@ -112,6 +115,7 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         settings: sources.settingSource ?? createTestSettingSource(),
         template: sources.templateSource ?? NO_TEMPLATE_UPDATE,
         notifications: sources.notificationSource ?? createTestNotificationSource(),
+        alertDelivery: sources.alertDeliverySource ?? createTestAlertDeliverySource(),
         session: sources.sessionSource ?? createTestSessionSource(),
         audit: sources.auditSource ?? createTestAuditSource(),
         certs: sources.certSource ?? createTestCertSource(),

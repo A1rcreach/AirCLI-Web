@@ -13,6 +13,7 @@ import type { SystemSource } from "../modules/system/source";
 import type { GatewaySource } from "../modules/sites/source";
 import { createControlSessionSource, type SessionSource } from "../session";
 import type { NotificationSource } from "../modules/notifications/source";
+import type { AlertDeliverySource } from "../modules/alert-delivery/source";
 import type { ServicesSource } from "../modules/services/source";
 import type { RuntimesSource } from "../modules/runtimes/source";
 import type { NodesSource } from "../modules/nodes/source";
@@ -37,6 +38,7 @@ export interface AppSources {
   settings: SettingSource;
   template: TemplateSource;
   notifications: NotificationSource;
+  alertDelivery: AlertDeliverySource;
   session: SessionSource;
   audit: AuditSource;
   certs: CertSource;
@@ -90,6 +92,7 @@ export function createControlSources(): AppSources {
     settings: createControlSettingSource(transport, currentUiLocale),
     template: lazyAsyncSource(async () => (await import("../modules/identity/template")).createControlTemplateSource(transport)),
     notifications: lazyAsyncSource(async () => (await import("../modules/notifications/source")).createControlNotificationSource(transport)),
+    alertDelivery: lazyAsyncSource(async () => (await import("../modules/alert-delivery/source")).createControlAlertDeliverySource(transport)),
     session: createControlSessionSource(transport),
     audit: lazyAsyncSource(async () => (await import("../modules/audit/source")).createControlAuditSource(transport, hostTransport)),
     certs: lazyAsyncSource(async () => (await import("../modules/certificates/source")).createControlCertSource(hostTransport, transport)),

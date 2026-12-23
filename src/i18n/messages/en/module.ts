@@ -33,4 +33,6 @@ export const module: Record<keyof typeof moduleZh, string> = {
   "module.sso.desc": "Business-plane SSO user directory, sessions, OIDC clients, and forward-auth ticket keys.",
   "module.dashboard": "Dashboard",
   "module.dashboard.desc": "High-density real-time monitoring canvas: cluster telemetry series, host load matrix, service distribution, certificate expiry timeline, and alert stream.",
+  "module.alertDelivery": "Alert Delivery",
+  "module.alertDelivery.desc": "Outbound channels, explicit routing & escalation policies, silences/inhibits, and DLQ delivery log.",
 };

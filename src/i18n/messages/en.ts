@@ -45,6 +45,7 @@ import { dashboard } from "./en/dashboard";
 import { perf } from "./en/perf";
 import { hostUsers } from "./en/host-users";
 import { hostGroups } from "./en/host-groups";
+import { alertDelivery } from "./en/alert-delivery";
 
 export const en: Record<keyof typeof zhCN, string> = {
   ...app,
@@ -92,4 +93,5 @@ export const en: Record<keyof typeof zhCN, string> = {
   ...perf,
   ...hostUsers,
   ...hostGroups,
+  ...alertDelivery,
 };

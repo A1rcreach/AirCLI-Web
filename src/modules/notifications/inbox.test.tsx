@@ -49,4 +49,25 @@ describe("通知入口与收件箱共用一份状态", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "通知" })).toHaveAttribute("aria-disabled", "true"));
     expect(screen.getByRole("button", { name: "通知" })).toHaveAccessibleDescription(renderBackendText("zh-CN", { key: "reason.no-role" }));
   });
+
+  it("展示 critical 严重级别徽标、来源 nodeId 与通知外送主题大类", async () => {
+    const source = createTestNotificationSource([
+      {
+        id: 99,
+        nodeId: "edge-tokyo-01",
+        topic: "notify.spoke.overflow",
+        severity: "critical",
+        subject: "edge-tokyo-01",
+        title: { key: "notify.spoke.overflow.title", args: {} },
+        body: { key: "notify.spoke.overflow.body", args: {} },
+        count: 1,
+        lastAt: 1700000000,
+        read: false,
+      },
+    ]);
+    await renderWithProviders(<NotificationsPage />, { notificationSource: source });
+    expect(await screen.findByText("严重")).toBeInTheDocument();
+    expect(screen.getAllByText("edge-tokyo-01").length).toBeGreaterThan(0);
+    expect(screen.getByText("通知外送")).toBeInTheDocument();
+  });
 });

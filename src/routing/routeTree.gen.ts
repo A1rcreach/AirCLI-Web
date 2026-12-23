@@ -16,6 +16,7 @@ import { Route as ShellDashboardRouteImport } from "./routes/_shell/dashboard"
 import { Route as ShellNotificationsRouteImport } from "./routes/_shell/notifications"
 import { Route as ShellOverviewRouteImport } from "./routes/_shell/overview"
 import { Route as ShellGovernanceIndexRouteImport } from "./routes/_shell/governance/index"
+import { Route as ShellGovernanceAlertDeliveryRouteImport } from "./routes/_shell/governance/alert-delivery"
 import { Route as ShellGovernanceAuditRouteImport } from "./routes/_shell/governance/audit"
 import { Route as ShellGovernanceJitRouteImport } from "./routes/_shell/governance/jit"
 import { Route as ShellGovernanceEnrollIndexRouteImport } from "./routes/_shell/governance/enroll/index"
@@ -97,6 +98,12 @@ const ShellGovernanceIndexRoute = ShellGovernanceIndexRouteImport.update({
   path: "/governance/",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellGovernanceAlertDeliveryRoute =
+  ShellGovernanceAlertDeliveryRouteImport.update({
+    id: "/governance/alert-delivery",
+    path: "/governance/alert-delivery",
+    getParentRoute: () => ShellRoute,
+  } as any)
 const ShellGovernanceAuditRoute = ShellGovernanceAuditRouteImport.update({
   id: "/governance/audit",
   path: "/governance/audit",
@@ -372,6 +379,7 @@ export interface FileRoutesByFullPath {
   "/dashboard": typeof ShellDashboardRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
+  "/governance/alert-delivery": typeof ShellGovernanceAlertDeliveryRoute
   "/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/governance/jit": typeof ShellGovernanceJitRoute
   "/governance/": typeof ShellGovernanceIndexRoute
@@ -426,6 +434,7 @@ export interface FileRoutesByTo {
   "/dashboard": typeof ShellDashboardRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
+  "/governance/alert-delivery": typeof ShellGovernanceAlertDeliveryRoute
   "/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/governance/jit": typeof ShellGovernanceJitRoute
   "/governance": typeof ShellGovernanceIndexRoute
@@ -480,6 +489,7 @@ export interface FileRoutesById {
   "/_shell/dashboard": typeof ShellDashboardRoute
   "/_shell/notifications": typeof ShellNotificationsRoute
   "/_shell/overview": typeof ShellOverviewRoute
+  "/_shell/governance/alert-delivery": typeof ShellGovernanceAlertDeliveryRoute
   "/_shell/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/_shell/governance/jit": typeof ShellGovernanceJitRoute
   "/_shell/governance/": typeof ShellGovernanceIndexRoute
@@ -536,6 +546,7 @@ export interface FileRouteTypes {
     | "/dashboard"
     | "/notifications"
     | "/overview"
+    | "/governance/alert-delivery"
     | "/governance/audit"
     | "/governance/jit"
     | "/governance/"
@@ -590,6 +601,7 @@ export interface FileRouteTypes {
     | "/dashboard"
     | "/notifications"
     | "/overview"
+    | "/governance/alert-delivery"
     | "/governance/audit"
     | "/governance/jit"
     | "/governance"
@@ -643,6 +655,7 @@ export interface FileRouteTypes {
     | "/_shell/dashboard"
     | "/_shell/notifications"
     | "/_shell/overview"
+    | "/_shell/governance/alert-delivery"
     | "/_shell/governance/audit"
     | "/_shell/governance/jit"
     | "/_shell/governance/"
@@ -747,6 +760,13 @@ declare module "@tanstack/react-router" {
       path: "/governance"
       fullPath: "/governance/"
       preLoaderRoute: typeof ShellGovernanceIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/governance/alert-delivery": {
+      id: "/_shell/governance/alert-delivery"
+      path: "/governance/alert-delivery"
+      fullPath: "/governance/alert-delivery"
+      preLoaderRoute: typeof ShellGovernanceAlertDeliveryRouteImport
       parentRoute: typeof ShellRoute
     }
     "/_shell/governance/audit": {
@@ -1210,6 +1230,7 @@ interface ShellRouteChildren {
   ShellDashboardRoute: typeof ShellDashboardRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
   ShellOverviewRoute: typeof ShellOverviewRoute
+  ShellGovernanceAlertDeliveryRoute: typeof ShellGovernanceAlertDeliveryRoute
   ShellGovernanceAuditRoute: typeof ShellGovernanceAuditRouteWithChildren
   ShellGovernanceJitRoute: typeof ShellGovernanceJitRoute
   ShellGovernanceIndexRoute: typeof ShellGovernanceIndexRoute
@@ -1248,6 +1269,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellDashboardRoute: ShellDashboardRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,
   ShellOverviewRoute: ShellOverviewRoute,
+  ShellGovernanceAlertDeliveryRoute: ShellGovernanceAlertDeliveryRoute,
   ShellGovernanceAuditRoute: ShellGovernanceAuditRouteWithChildren,
   ShellGovernanceJitRoute: ShellGovernanceJitRoute,
   ShellGovernanceIndexRoute: ShellGovernanceIndexRoute,

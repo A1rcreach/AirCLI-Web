@@ -1,14 +1,15 @@
 import type { ControlTransport } from "../../control";
 import type { BackendText } from "../../i18n/backend-text";
+import { isSeverity, type Severity } from "../../primitive/status";
 
-export type Severity = "info" | "warning" | "error";
+export type { Severity };
 
 export interface Notification {
   id: number;
+  nodeId?: string;
   topic: string;
   severity: Severity;
   subject: string;
-  /** 后端只给文案键与参数（notify.<主题>.title / .body），按界面语言用 i18n.text 渲染 */
   title: BackendText;
   body: BackendText;
   count: number;
@@ -16,7 +17,6 @@ export interface Notification {
   read: boolean;
 }
 
-/** 站内收件箱的数据源：唯一实现调用后端现有的 notify.count / list / read / read_all；测试用 notifications/testing 的替身。 */
 export interface NotificationSource {
   count(): Promise<{ total: number; unread: number }>;
   list(limit: number): Promise<readonly Notification[]>;
@@ -24,7 +24,18 @@ export interface NotificationSource {
   readAll(): Promise<void>;
 }
 
-interface WireNotification { id: number; topic: string; severity: Severity; subject: string; title: BackendText; body: BackendText; count: number; last_at: number; read: boolean }
+interface WireNotification {
+  id: number;
+  node_id?: string;
+  topic: string;
+  severity: string;
+  subject: string;
+  title: BackendText;
+  body: BackendText;
+  count: number;
+  last_at: number;
+  read: boolean;
+}
 
 export function createControlNotificationSource(transport: ControlTransport): NotificationSource {
   return {
@@ -34,7 +45,18 @@ export function createControlNotificationSource(transport: ControlTransport): No
     },
     async list(limit) {
       const { result } = await transport.call<{ notifications: WireNotification[] }>("notify.list", { limit });
-      return result.notifications.map((n) => ({ id: n.id, topic: n.topic, severity: n.severity, subject: n.subject, title: n.title, body: n.body, count: n.count, lastAt: n.last_at, read: n.read }));
+      return result.notifications.map((n) => ({
+        id: n.id,
+        nodeId: n.node_id || undefined,
+        topic: n.topic,
+        severity: isSeverity(n.severity) ? n.severity : "info",
+        subject: n.subject,
+        title: n.title,
+        body: n.body,
+        count: n.count,
+        lastAt: n.last_at,
+        read: n.read,
+      }));
     },
     async read(ids) {
       await transport.call("notify.read", { ids });

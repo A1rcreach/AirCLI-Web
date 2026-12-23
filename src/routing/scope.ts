@@ -30,6 +30,7 @@ export type GovernanceSection =
   | "ssoTickets"
   | "jit"
   | "audit"
+  | "alert-delivery"
   | "settings";
 
 export interface GlobalScope {
@@ -77,6 +78,7 @@ const DIRECT_GOV_SECTIONS: ReadonlySet<string> = new Set<GovernanceSection>([
   "enroll",
   "jit",
   "audit",
+  "alert-delivery",
   "settings",
 ]);
 

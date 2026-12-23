@@ -47,6 +47,7 @@ import { identityModule } from "./identity/manifest";
 import { ssoModule } from "./sso/manifest";
 import { jitModule } from "./jit/manifest";
 import { auditModule } from "./audit/manifest";
+import { alertDeliveryModule } from "./alert-delivery/manifest";
 import { notificationsModule } from "./notifications/manifest";
 import { monitoringModule } from "./monitoring/manifest";
 import { systemModule } from "./system/manifest";
@@ -68,6 +69,7 @@ export const MODULES: readonly ModuleManifest[] = [
   ssoModule,
   jitModule,
   auditModule,
+  alertDeliveryModule,
   notificationsModule,
   settingsModule,
   hostUsersModule,
@@ -202,6 +204,7 @@ export const GOVERNANCE_NAV_SECTIONS: readonly GovernanceNavSection[] = [
     items: [
       { id: "jit", path: "/governance/jit", titleKey: "nav.gov.jit", icon: ShieldAlert, requires: "jit.grant.request" },
       { id: "audit", path: "/governance/audit", titleKey: "nav.gov.audit", icon: ScrollText, requires: "audit.authz.list" },
+      { id: "alert-delivery", path: "/governance/alert-delivery", titleKey: "nav.gov.alertDelivery", icon: BellRing, requires: "notify.pipeline.status" },
       { id: "settings", path: "/governance/settings", titleKey: "nav.gov.settings", icon: SlidersHorizontal, requires: null },
     ],
   },

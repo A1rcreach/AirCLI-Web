@@ -609,6 +609,7 @@ describe("架构：加载态原语边界守卫（BrandLoader / Skeleton）", () 
 
 describe("架构：禁止跨模块穿透 useSources() 后门", () => {
   const OWNER_BY_SOURCE: Readonly<Record<string, string>> = {
+    alertDelivery: "alert-delivery",
     audit: "audit",
     certs: "certificates",
     gateway: "sites",

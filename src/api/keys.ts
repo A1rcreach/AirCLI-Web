@@ -156,6 +156,16 @@ export const queryKeys = {
       all: ["hub", "jit"] as const,
       grants: (nodeId?: string) => ["hub", "jit", nodeId ?? "all"] as const,
     },
+    alertDelivery: {
+      all: ["hub", "alert-delivery"] as const,
+      pipelineStatus: ["hub", "alert-delivery", "pipeline-status"] as const,
+      deliveries: (params: unknown) => ["hub", "alert-delivery", "deliveries", params] as const,
+      deliveryDetail: (id: string) => ["hub", "alert-delivery", "delivery", id] as const,
+      channels: ["hub", "alert-delivery", "channels"] as const,
+      routes: ["hub", "alert-delivery", "routes"] as const,
+      silences: ["hub", "alert-delivery", "silences"] as const,
+      inhibits: ["hub", "alert-delivery", "inhibits"] as const,
+    },
     audit: {
       all: ["hub", "audit"] as const,
       verify: (layer: string) => ["hub", "audit", "verify", layer] as const,
