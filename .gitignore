@@ -8,3 +8,6 @@ __pycache__/
 *.blend2
 brand-kit/**/scratch/
 brand-kit/**/preview/
+
+# IDE
+.idea/
