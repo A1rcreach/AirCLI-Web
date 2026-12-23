@@ -1,4 +1,4 @@
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { NodeTelemetrySnapshot } from "../../contract/contract";
 import { resolveHostMeta, type ResolvedHostMeta } from "../../primitive/host-meta";
 import type { HairlineMeterTone } from "../../components/visual";
 import { asNodeStatus, type NodeRecord, type NodeStatus } from "../nodes/public";
@@ -20,7 +20,7 @@ export interface HostWallItem {
   readonly status: NodeStatus;
   readonly online: boolean;
   /** 仅在线主机暴露实时遥测，避免离线主机误显示过期百分比 */
-  readonly telemetry?: NodeTelemetrySample;
+  readonly telemetry?: NodeTelemetrySnapshot;
   readonly isLocal: boolean;
   readonly isHub: boolean;
   readonly isSpoke: boolean;
@@ -28,6 +28,7 @@ export interface HostWallItem {
   readonly cpuPercent?: number;
   readonly memPercent?: number;
   readonly diskPercent?: number;
+  readonly loadPercent?: number;
   readonly isHighLoad: boolean;
   readonly needsAttention: boolean;
   readonly attentionReason?: HostAttentionReason;
@@ -123,7 +124,7 @@ export function resolveOverviewHostDirectory(params: {
 /** 由统一主机目录生成主机墙条目 */
 export function buildHostWallItems(params: {
   directory: HostDirectory<NodeRecord>;
-  telemetry: readonly NodeTelemetrySample[];
+  telemetry: readonly NodeTelemetrySnapshot[];
   favorites: readonly string[];
   hubFailedServices: number;
 }): HostWallItem[] {
@@ -137,9 +138,20 @@ export function buildHostWallItems(params: {
     const isLocal = entry.local;
     const isHub = entry.hub;
     const isSpoke = entry.spoke;
-    const cpuPercent = sample ? Math.max(0, Math.min(100, sample.cpu_percent)) : undefined;
-    const memPercent = sample ? pct(sample.mem_used_bytes, sample.mem_total_bytes) : undefined;
-    const diskPercent = sample ? pct(sample.disk_used_bytes, sample.disk_total_bytes) : undefined;
+    const cpuPercent =
+      sample?.cpu_percent !== undefined ? Math.max(0, Math.min(100, sample.cpu_percent)) : undefined;
+    const memPercent =
+      sample?.mem_used_bytes !== undefined && sample?.mem_total_bytes !== undefined
+        ? pct(sample.mem_used_bytes, sample.mem_total_bytes)
+        : undefined;
+    const diskPercent =
+      sample?.disk_used_bytes !== undefined && sample?.disk_total_bytes !== undefined
+        ? pct(sample.disk_used_bytes, sample.disk_total_bytes)
+        : undefined;
+    const loadPercent =
+      sample?.load1 !== undefined && sample?.static?.logical_cores && sample.static.logical_cores > 0
+        ? Math.max(0, Math.min(100, (sample.load1 / sample.static.logical_cores) * 100))
+        : undefined;
     const isHighLoad = Boolean(
       online &&
         sample &&
@@ -184,6 +196,7 @@ export function buildHostWallItems(params: {
       cpuPercent,
       memPercent,
       diskPercent,
+      loadPercent,
       isHighLoad,
       needsAttention: attentionReason !== undefined,
       attentionReason,

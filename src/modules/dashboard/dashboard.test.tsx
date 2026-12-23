@@ -11,7 +11,7 @@ import { createTestAuditSource, decision } from "../audit/testing";
 import { createAppClient } from "../../api";
 import { createTelemetryStream, type ControlTransport, type SessionChannel } from "../../control";
 import { renderBackendText } from "../../i18n/backend-text";
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../../contract/contract";
 import {
   _resetDashboardPrefsCacheForTest,
   DASHBOARD_PREFS_STORAGE_KEY,
@@ -25,10 +25,11 @@ import {
 
 const now = () => Math.floor(Date.now() / 1000);
 
-function makeSamples(nodeId: string, count = 8): NodeTelemetrySample[] {
+function makeSamples(nodeId: string, count = 8): NodeTelemetrySnapshot[] {
   const base = now() - count * 15;
   return Array.from({ length: count }, (_, i) => ({
     node_id: nodeId,
+    online: true,
     ts: base + i * 15,
     cpu_percent: 25 + i * 3,
     load1: 0.8 + i * 0.05,
@@ -48,13 +49,13 @@ function makeSamples(nodeId: string, count = 8): NodeTelemetrySample[] {
   }));
 }
 
-function createTelemetryTestClient(seriesByNode: Record<string, NodeTelemetrySample[]>, onCall?: (op: string, params: unknown) => void) {
+function createTelemetryTestClient(seriesByNode: Record<string, NodeTelemetrySnapshot[]>, onCall?: (op: string, params: unknown) => void) {
   const telemetry = createTelemetryStream({
     open: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }),
   });
   const latest = Object.values(seriesByNode)
     .map((s) => s[s.length - 1])
-    .filter((s): s is NodeTelemetrySample => Boolean(s));
+    .filter((s): s is NodeTelemetrySnapshot => Boolean(s));
 
   const transport: ControlTransport = {
     call: async <T,>(op: string, params?: unknown) => {
@@ -62,7 +63,22 @@ function createTelemetryTestClient(seriesByNode: Record<string, NodeTelemetrySam
       if (op === "node.telemetry.latest") return { result: latest as unknown as T, authzRevision: 1 };
       if (op === "node.telemetry.series") {
         const nodeId = (params as { node_id?: string } | undefined)?.node_id ?? "";
-        return { result: (seriesByNode[nodeId] ?? []) as unknown as T, authzRevision: 1 };
+        const points: TelemetrySeriesPoint[] = (seriesByNode[nodeId] ?? []).map((s) => ({
+          ts: s.ts,
+          sample_count: 1,
+          cpu_avg: s.cpu_percent,
+          cpu_max: s.cpu_percent,
+          mem_used_avg: s.mem_used_bytes,
+          mem_used_max: s.mem_used_bytes,
+          mem_total: s.mem_total_bytes,
+          disk_used_max: s.disk_used_bytes,
+          disk_total: s.disk_total_bytes,
+          net_rx_bps_avg: s.net_rx_bps,
+          net_rx_bps_max: s.net_rx_bps,
+          net_tx_bps_avg: s.net_tx_bps,
+          net_tx_bps_max: s.net_tx_bps,
+        }));
+        return { result: { node_id: nodeId, resolution: "raw", points } as unknown as T, authzRevision: 1 };
       }
       return { result: {} as T, authzRevision: 1 };
     },

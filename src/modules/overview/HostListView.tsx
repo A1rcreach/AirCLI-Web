@@ -180,7 +180,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
                       ? t("nodes.status.joining")
                       : t("shell.host.offline")}
                 </span>
-                {online && telemetry && telemetry.uptime_sec > 0 ? (
+                {online && telemetry?.uptime_sec !== undefined && telemetry.uptime_sec > 0 ? (
                   <span className="inline-flex items-center gap-1 font-mono text-2xs tabular-nums text-fg-tertiary">
                     <Clock aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
                     <span>{formatUptime(telemetry.uptime_sec)}</span>
@@ -199,11 +199,11 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
               <div className="flex flex-col font-mono text-2xs tabular-nums">
                 <span className="inline-flex items-center gap-1 text-fg-secondary">
                   <ArrowDown aria-hidden strokeWidth={1.75} className="size-3 shrink-0 text-state-success" />
-                  <span>{online && telemetry ? formatRate(telemetry.net_rx_bps) : "—"}</span>
+                  <span>{online && telemetry?.net_rx_bps !== undefined ? formatRate(telemetry.net_rx_bps) : "—"}</span>
                 </span>
                 <span className="inline-flex items-center gap-1 text-fg-secondary">
                   <ArrowUp aria-hidden strokeWidth={1.75} className="size-3 shrink-0 text-accent-fg" />
-                  <span>{online && telemetry ? formatRate(telemetry.net_tx_bps) : "—"}</span>
+                  <span>{online && telemetry?.net_tx_bps !== undefined ? formatRate(telemetry.net_tx_bps) : "—"}</span>
                 </span>
               </div>
 

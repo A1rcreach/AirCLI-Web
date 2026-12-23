@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import * as m from "motion/react-m";
 import { Pencil } from "lucide-react";
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
 import { TelemetryChartGroup } from "../../components/charts";
 import { TelemetryChartGroupSkeleton } from "../../primitive/loading";
@@ -50,8 +50,9 @@ export interface NodeTelemetryBentoProps {
   meta: ResolvedHostMeta;
   mapLocale: "zh" | "en";
   online: boolean;
-  latest: NodeTelemetrySample | undefined;
-  series: readonly NodeTelemetrySample[];
+  latest: NodeTelemetrySnapshot | undefined;
+  series: readonly TelemetrySeriesPoint[];
+  resolution?: "raw" | "1m" | "10m";
   telemetryLoading?: boolean;
   totalTraffic: number | undefined;
   cpuModelText: string;
@@ -69,6 +70,7 @@ export function NodeTelemetryBento({
   online,
   latest,
   series,
+  resolution = "raw",
   telemetryLoading = false,
   totalTraffic,
   cpuModelText,
@@ -98,20 +100,19 @@ export function NodeTelemetryBento({
                         <span className="inline-flex items-center gap-1.5 font-mono text-fg">
                           <MetricIcon kind="cpu" size="xs" />
                           <span>
-                            CPU <MetricFlow value={latest.cpu_percent} decimals={1} suffix="%" />
+                            CPU {latest.cpu_percent !== undefined ? <MetricFlow value={latest.cpu_percent} decimals={1} suffix="%" /> : "—"}
                           </span>
                         </span>
                         <span className="font-mono text-fg-secondary">
-                          Load {latest.load1.toFixed(2)} / {latest.load5.toFixed(2)} / {latest.load15.toFixed(2)}
+                          Load {latest.load1 !== undefined ? latest.load1.toFixed(2) : "—"} / {latest.load5 !== undefined ? latest.load5.toFixed(2) : "—"} / {latest.load15 !== undefined ? latest.load15.toFixed(2) : "—"}
                         </span>
                         <span className="inline-flex items-center gap-1.5 font-mono text-fg-secondary">
                           <MetricIcon kind="memory" size="xs" />
                           <span>
                             Mem{" "}
-                            {latest.mem_total_bytes > 0
-                              ? ((latest.mem_used_bytes / latest.mem_total_bytes) * 100).toFixed(1)
-                              : "0"}
-                            %
+                            {latest.mem_used_bytes !== undefined && latest.mem_total_bytes !== undefined && latest.mem_total_bytes > 0
+                              ? ((latest.mem_used_bytes / latest.mem_total_bytes) * 100).toFixed(1) + "%"
+                              : "—"}
                           </span>
                         </span>
                       </>
@@ -126,7 +127,7 @@ export function NodeTelemetryBento({
                     aria-label={t("nodes.telemetry.windowAria")}
                     className="inline-flex rounded-lg border border-line-subtle bg-inset/70 p-0.5"
                   >
-                    {([15, 60, 360, 1440] as const).map((mins) => {
+                    {([15, 60, 360, 1440, 10080, 43200] as const).map((mins) => {
                       const active = windowMinutes === mins;
                       return (
                         <button
@@ -147,7 +148,7 @@ export function NodeTelemetryBento({
                               className="absolute inset-0 rounded-md bg-(--card-bg) shadow-(--card-shadow)"
                             />
                           ) : null}
-                          <span className="relative z-1">{mins < 60 ? `${mins}m` : `${mins / 60}h`}</span>
+                          <span className="relative z-1">{mins < 60 ? `${mins}m` : mins < 1440 ? `${mins / 60}h` : `${mins / 1440}d`}</span>
                         </button>
                       );
                     })}
@@ -155,7 +156,8 @@ export function NodeTelemetryBento({
                 </div>
                 {telemetry.series.length > 0 ? (
                   <TelemetryChartGroup
-                    samples={telemetry.series}
+                    points={telemetry.series}
+                    resolution={resolution}
                     labels={{
                       cpu: t("nodes.telemetry.cpu"),
                       memory: t("nodes.telemetry.memory"),
@@ -241,16 +243,16 @@ export function NodeTelemetryBento({
                           icon="network"
                           label={t("nodes.spec.liveRate")}
                           value={
-                            latest ? (
+                            latest && (latest.net_tx_bps !== undefined || latest.net_rx_bps !== undefined) ? (
                               <span className="font-mono tabular-nums">
-                                ↑ {fmtRate(latest.net_tx_bps)} · ↓ {fmtRate(latest.net_rx_bps)}
+                                ↑ {latest.net_tx_bps !== undefined ? fmtRate(latest.net_tx_bps) : "—"} · ↓ {latest.net_rx_bps !== undefined ? fmtRate(latest.net_rx_bps) : "—"}
                               </span>
                             ) : (
                               "—"
                             )
                           }
                           subtext={
-                            latest && latest.swap_total_bytes > 0
+                            latest?.swap_used_bytes !== undefined && latest?.swap_total_bytes !== undefined && latest.swap_total_bytes > 0
                               ? `${t("nodes.spec.swap")} ${fmtBytes(latest.swap_used_bytes)} / ${fmtBytes(latest.swap_total_bytes)}`
                               : undefined
                           }
@@ -264,7 +266,7 @@ export function NodeTelemetryBento({
                             </span>
                           }
                           subtext={
-                            latest
+                            latest?.net_tx_total_bytes !== undefined && latest?.net_rx_total_bytes !== undefined
                               ? `↑ ${fmtBytes(latest.net_tx_total_bytes)} · ↓ ${fmtBytes(latest.net_rx_total_bytes)}`
                               : undefined
                           }

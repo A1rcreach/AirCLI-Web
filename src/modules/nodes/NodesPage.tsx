@@ -217,8 +217,8 @@ export function NodesPage() {
                       </div>
                       <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
                         {telemetry.map((sample) => {
-                          const memPct = sample.mem_total_bytes > 0 ? (sample.mem_used_bytes / sample.mem_total_bytes) * 100 : 0;
-                          const diskPct = sample.disk_total_bytes > 0 ? (sample.disk_used_bytes / sample.disk_total_bytes) * 100 : 0;
+                          const memPct = sample.mem_used_bytes !== undefined && sample.mem_total_bytes !== undefined && sample.mem_total_bytes > 0 ? (sample.mem_used_bytes / sample.mem_total_bytes) * 100 : 0;
+                          const diskPct = sample.disk_used_bytes !== undefined && sample.disk_total_bytes !== undefined && sample.disk_total_bytes > 0 ? (sample.disk_used_bytes / sample.disk_total_bytes) * 100 : 0;
                           const nodeInfo = fleet.find((n) => n.id === sample.node_id);
                           const meta = resolveHostMeta({
                             id: sample.node_id,
@@ -246,8 +246,8 @@ export function NodesPage() {
                                   </div>
                                   <p className="mt-0.5 font-mono text-2xs text-fg-tertiary">{sample.node_id}</p>
                                 </div>
-                                <Badge tone={sample.cpu_percent >= 90 || memPct >= 90 ? "warning" : "success"}>
-                                  {t("nodes.telemetry.load", { load: sample.load1.toFixed(2) })}
+                                <Badge tone={(sample.cpu_percent ?? 0) >= 90 || memPct >= 90 ? "warning" : "success"}>
+                                  {t("nodes.telemetry.load", { load: sample.load1 !== undefined ? sample.load1.toFixed(2) : "—" })}
                                 </Badge>
                               </div>
                               <div className="mt-3 grid grid-cols-2 gap-x-3.5 gap-y-2.5 text-xs">
@@ -261,7 +261,7 @@ export function NodesPage() {
                                       <MetricFlow value={sample.cpu_percent} decimals={1} suffix="%" />
                                     </span>
                                   </div>
-                                  <HairlineMeter value={sample.cpu_percent} tone={sample.cpu_percent >= 90 ? "danger" : sample.cpu_percent >= 75 ? "warning" : "cpu"} size="xs" label="CPU" />
+                                  <HairlineMeter value={sample.cpu_percent ?? 0} tone={(sample.cpu_percent ?? 0) >= 90 ? "danger" : (sample.cpu_percent ?? 0) >= 75 ? "warning" : "cpu"} size="xs" label="CPU" />
                                 </div>
                                 <div className="flex flex-col gap-0.5">
                                   <div className="flex items-center justify-between gap-1">
@@ -282,7 +282,7 @@ export function NodesPage() {
                                       {t("nodes.telemetry.disk")}
                                     </span>
                                     <span className="font-mono text-2xs tabular-nums text-fg-secondary">
-                                      {fmtGiB(sample.disk_used_bytes)} ({diskPct.toFixed(0)}%)
+                                      {sample.disk_used_bytes !== undefined ? fmtGiB(sample.disk_used_bytes) : "—"} ({diskPct.toFixed(0)}%)
                                     </span>
                                   </div>
                                   <HairlineMeter value={diskPct} tone={diskPct >= 90 ? "danger" : diskPct >= 75 ? "warning" : "disk"} size="xs" label={t("nodes.telemetry.disk")} />
@@ -295,11 +295,11 @@ export function NodesPage() {
                                   <p className="flex flex-wrap items-center gap-x-2 font-mono text-2xs tabular-nums text-fg-secondary">
                                     <span className="inline-flex items-center gap-0.5">
                                       <MetricIcon kind="download" size="xs" />
-                                      {fmtRate(sample.net_rx_bps)}
+                                      {sample.net_rx_bps !== undefined ? fmtRate(sample.net_rx_bps) : "—"}
                                     </span>
                                     <span className="inline-flex items-center gap-0.5">
                                       <MetricIcon kind="upload" size="xs" />
-                                      {fmtRate(sample.net_tx_bps)}
+                                      {sample.net_tx_bps !== undefined ? fmtRate(sample.net_tx_bps) : "—"}
                                     </span>
                                   </p>
                                 </div>

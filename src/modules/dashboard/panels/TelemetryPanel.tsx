@@ -4,7 +4,7 @@ import { useI18n } from "../../../i18n/i18n-context";
 import { describeCause } from "../../../access";
 import { TelemetryChartSkeleton } from "../../../primitive/loading";
 import { fmtWindowLabel } from "../format";
-import type { NodeTelemetrySample } from "../../../contract/contract";
+import type { TelemetrySeriesPoint } from "../../../contract/contract";
 import { type DashboardWindowMinutes } from "../layout-prefs";
 import { NetworkThroughputChart, ResourceTimelineChart } from "../charts";
 import { aggregateTelemetrySeries, fmtBytesRate } from "../model";
@@ -23,7 +23,7 @@ export function TelemetryPanel({
   unavailableReason,
 }: {
   className?: string;
-  seriesByNode: ReadonlyMap<string, readonly NodeTelemetrySample[]>;
+  seriesByNode: ReadonlyMap<string, readonly TelemetrySeriesPoint[]>;
   selectedNodeId: string;
   selectedNodeLabel: string;
   windowMinutes: DashboardWindowMinutes;

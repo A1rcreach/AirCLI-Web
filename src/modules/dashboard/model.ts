@@ -1,4 +1,4 @@
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { TelemetrySeriesPoint } from "../../contract/contract";
 import type { DashboardWindowMinutes } from "./layout-prefs";
 
 export interface AggregatedTelemetryPoint {
@@ -33,7 +33,7 @@ export function fmtBytesRate(bps: number): string {
 
 /** 将多节点或单节点遥测样本按时间桶聚合为统一时序点（CPU/内存/磁盘取均值，网络 RX/TX 求和）。 */
 export function aggregateTelemetrySeries(
-  seriesByNode: ReadonlyMap<string, readonly NodeTelemetrySample[]>,
+  seriesByNode: ReadonlyMap<string, readonly TelemetrySeriesPoint[]>,
   selectedNodeId: string,
   windowMinutes: DashboardWindowMinutes,
 ): readonly AggregatedTelemetryPoint[] {
@@ -54,13 +54,13 @@ export function aggregateTelemetrySeries(
     for (const s of samples) {
       const bucketTs = Math.floor(s.ts / bucketSec) * bucketSec;
       const cur = buckets.get(bucketTs) ?? { cpuSum: 0, memSum: 0, diskSum: 0, rxSum: 0, txSum: 0, count: 0 };
-      const memPct = s.mem_total_bytes > 0 ? (s.mem_used_bytes / s.mem_total_bytes) * 100 : 0;
-      const diskPct = s.disk_total_bytes > 0 ? (s.disk_used_bytes / s.disk_total_bytes) * 100 : 0;
-      cur.cpuSum += s.cpu_percent;
+      const memPct = s.mem_total && s.mem_total > 0 && s.mem_used_avg !== undefined ? (s.mem_used_avg / s.mem_total) * 100 : 0;
+      const diskPct = s.disk_total && s.disk_total > 0 && s.disk_used_max !== undefined ? (s.disk_used_max / s.disk_total) * 100 : 0;
+      cur.cpuSum += s.cpu_avg ?? 0;
       cur.memSum += memPct;
       cur.diskSum += diskPct;
-      cur.rxSum += s.net_rx_bps;
-      cur.txSum += s.net_tx_bps;
+      cur.rxSum += s.net_rx_bps_avg ?? 0;
+      cur.txSum += s.net_tx_bps_avg ?? 0;
       cur.count += 1;
       buckets.set(bucketTs, cur);
     }

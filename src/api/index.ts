@@ -12,4 +12,4 @@ export {
   type DomainQueryOptions,
   type PagedDomainResult,
 } from "./use-domain-query";
-export { useTelemetryCluster, useNodeTelemetry } from "./telemetry";
+export { useTelemetryCluster, useNodeTelemetry, useNodeTopProcesses } from "./telemetry";

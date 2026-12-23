@@ -13,15 +13,15 @@ import { resetFavoriteHosts } from "../../primitive/host-favorites";
 import { resetOverviewHostView } from "./prefs";
 import { STORAGE_KEYS } from "../../primitive/storage";
 import type { AppClient } from "../../api";
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../../contract/contract";
 
 const now = () => Math.floor(Date.now() / 1000);
 
-const EMPTY_SERIES: readonly NodeTelemetrySample[] = [];
+const EMPTY_SERIES: readonly TelemetrySeriesPoint[] = [];
 
-function makeTelemetryClient(samples: readonly NodeTelemetrySample[]): AppClient {
-  const seriesById = new Map<string, readonly NodeTelemetrySample[]>(
-    samples.map((s) => [s.node_id, [s]]),
+function makeTelemetryClient(samples: readonly NodeTelemetrySnapshot[]): AppClient {
+  const seriesById = new Map<string, readonly TelemetrySeriesPoint[]>(
+    samples.map((s) => [s.node_id, [{ ts: s.ts, sample_count: 1, cpu_avg: s.cpu_percent, mem_used_avg: s.mem_used_bytes, mem_total: s.mem_total_bytes }]]),
   );
   return {
     async call(op: string) {
@@ -98,9 +98,10 @@ describe("首页（全局主机态势墙）", () => {
       ],
     });
 
-    const samples: NodeTelemetrySample[] = [
+    const samples: NodeTelemetrySnapshot[] = [
       {
         node_id: "hub-tokyo",
+      online: true,
         ts: t,
         cpu_percent: 32.5,
         load1: 0.85,
@@ -120,6 +121,7 @@ describe("首页（全局主机态势墙）", () => {
       },
       {
         node_id: "edge-sg",
+      online: true,
         ts: t,
         cpu_percent: 88.2,
         load1: 4.12,
@@ -244,9 +246,10 @@ describe("首页（全局主机态势墙）", () => {
     });
 
     // 故意给离线主机也塞一条陈旧遥测样本，验证卡片绝不误显示 9.9%
-    const samples: NodeTelemetrySample[] = [
+    const samples: NodeTelemetrySnapshot[] = [
       {
         node_id: "hub-tokyo",
+      online: true,
         ts: t,
         cpu_percent: 42.3,
         load1: 1.51,
@@ -266,6 +269,7 @@ describe("首页（全局主机态势墙）", () => {
       },
       {
         node_id: "edge-fukuoka",
+      online: true,
         ts: t - 3600,
         cpu_percent: 9.9,
         load1: 0.36,
@@ -387,8 +391,9 @@ describe("首页（全局主机态势墙）", () => {
 
   it("单机模式首页本机卡片只消费 node_id=local 的 Sentinel 遥测样本", async () => {
     const t = now();
-    const localSample = (id: string, cpu: number): NodeTelemetrySample => ({
+    const localSample = (id: string, cpu: number): NodeTelemetrySnapshot => ({
       node_id: id,
+      online: true,
       ts: t,
       cpu_percent: cpu,
       load1: 0.4,

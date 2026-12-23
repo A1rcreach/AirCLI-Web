@@ -9,7 +9,7 @@ import { createTestNodesSource, sampleNode, SAMPLE_HUB } from "./testing";
 import { jobReallySucceeded, restoreReadyToConfirm } from "./model";
 import type { RestoreJob } from "./source";
 import type { AppClient } from "../../api";
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../../contract/contract";
 
 const NODE_OPS = Object.fromEntries(
   [
@@ -415,8 +415,9 @@ describe("单机与集群 /hosts/local 主机详情", () => {
 
   it("单机模式 /hosts/local 遥测面板以 node_id=local 拉取序列并渲染该样本", async () => {
     const seriesParams: unknown[] = [];
-    const localSample: NodeTelemetrySample = {
+    const localSample: NodeTelemetrySnapshot = {
       node_id: "local",
+      online: true,
       ts: Math.floor(Date.now() / 1000),
       cpu_percent: 21.5,
       load1: 1.25,
@@ -434,13 +435,25 @@ describe("单机与集群 /hosts/local 主机详情", () => {
       net_tx_total_bytes: 0,
       uptime_sec: 7200,
     };
-    const localSeries: readonly NodeTelemetrySample[] = [localSample];
-    const emptySeries: readonly NodeTelemetrySample[] = [];
+    const localPoint: TelemetrySeriesPoint = {
+      ts: localSample.ts,
+      sample_count: 1,
+      cpu_avg: localSample.cpu_percent,
+      mem_used_avg: localSample.mem_used_bytes,
+      mem_total: localSample.mem_total_bytes,
+      disk_used_max: localSample.disk_used_bytes,
+      disk_total: localSample.disk_total_bytes,
+      net_rx_bps_avg: localSample.net_rx_bps,
+      net_tx_bps_avg: localSample.net_tx_bps,
+    };
+    const localSeries: readonly TelemetrySeriesPoint[] = [localPoint];
+    const emptySeries: readonly TelemetrySeriesPoint[] = [];
     const client = {
       async call(op: string, params?: unknown) {
         if (op === "node.telemetry.series") {
           seriesParams.push(params);
-          return (params as { node_id?: string } | undefined)?.node_id === "local" ? [localSample] : [];
+          const nid = (params as { node_id?: string } | undefined)?.node_id ?? "";
+          return { node_id: nid, resolution: "raw", points: nid === "local" ? [localPoint] : [] };
         }
         if (op === "node.telemetry.latest") return [localSample];
         return {};

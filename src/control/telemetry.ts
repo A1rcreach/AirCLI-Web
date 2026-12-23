@@ -1,62 +1,99 @@
 /**
- * 宿主机实时遥测流：GET /api/nodes/telemetry/stream（text/event-stream）。
- * 后端每 2 秒推送一次各在线节点的 NodeTelemetrySample（事件名 `telemetry`）。
- * 采用按节点分桶的 450 点定长环形缓存（约 15 分钟）+ 精确订阅，避免高频帧触发整棵 React 树重渲染。
+ * Sentinel 实时遥测流（GET /api/nodes/telemetry/stream，SSE）：
+ * 后端经 air-kit/go/authz 鉴权与 FieldSet 裁剪后推送 NodeTelemetrySnapshot（事件名 telemetry）。
+ * 支持按需连接、指数退避重连、标签页不可见节流与 403 优雅降级。
  */
-import type { NodeTelemetrySample } from "../contract/contract";
-import type { EventSourceLike, EventStreamStatus } from "./events";
+import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../contract/contract";
+import type { EventStreamStatus } from "./events";
 import { ControlError } from "./transport";
 
-export interface TelemetrySourceLike extends EventSourceLike {
-  addEventListener?(type: string, listener: (e: MessageEvent<string>) => void): void;
-  removeEventListener?(type: string, listener: (e: MessageEvent<string>) => void): void;
+export interface TelemetrySourceLike {
+  onopen: ((ev: Event) => void) | null;
+  onmessage?: ((ev: MessageEvent) => void) | null;
+  onerror: ((ev: Event) => void) | null;
+  addEventListener?: (type: string, listener: (ev: MessageEvent) => void) => void;
+  close(): void;
 }
 
+export type TelemetrySourceFactory = (url: string) => TelemetrySourceLike;
+
 export interface TelemetryStreamOptions {
-  base?: string;
-  /** 连接被拒后探一下控制服务（401 或契约不一致时停止继续重连） */
-  probe?: () => Promise<unknown>;
-  open?: (url: string) => TelemetrySourceLike;
-  backoff?: { initialMs: number; maxMs: number };
+  url?: string;
   maxPoints?: number;
+  factory?: TelemetrySourceFactory;
+  open?: TelemetrySourceFactory;
+  probe?: () => Promise<unknown>;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
 }
 
 export interface TelemetryStream {
-  /** 写入初始种子（如首次拉取 node.telemetry.latest / series 的历史点） */
-  seed(samples: readonly NodeTelemetrySample[]): void;
-  /** 读取所有节点最新一条样本 */
-  latestAll(): readonly NodeTelemetrySample[];
-  /** 读取指定节点的最新样本 */
-  latest(nodeId: string): NodeTelemetrySample | undefined;
-  /** 读取指定节点的环形缓存序列 */
-  series(nodeId: string): readonly NodeTelemetrySample[];
-  /** 订阅指定节点的更新（用于 useSyncExternalStore） */
-  subscribeNode(nodeId: string, listener: () => void): () => void;
-  /** 订阅全集群最新样本变化（用于总览与节点矩阵） */
+  seed(snapshots: readonly NodeTelemetrySnapshot[]): void;
+  latestAll(): readonly NodeTelemetrySnapshot[];
+  latest(nodeId: string): NodeTelemetrySnapshot | undefined;
+  series(nodeId: string): readonly TelemetrySeriesPoint[];
   subscribeAll(listener: () => void): () => void;
+  subscribeNode(nodeId: string, listener: () => void): () => void;
+  subscribeStatus(listener: () => void): () => void;
   status(): EventStreamStatus;
-  onStatus(listener: () => void): () => void;
+  close(): void;
 }
 
-const CLOSED = 2;
-const DEFAULT_MAX_POINTS = 450;
+const DEFAULT_URL = "/api/nodes/telemetry/stream";
+const DEFAULT_MAX_POINTS = 450; // 15 分钟 @ 2s
+const DEFAULT_BASE_DELAY_MS = 1_500;
+const DEFAULT_MAX_DELAY_MS = 30_000;
+const EMPTY_SERIES: readonly TelemetrySeriesPoint[] = [];
 
-export function createTelemetryStream({
-  base = "",
-  probe,
-  open = (url) => new EventSource(url),
-  backoff = { initialMs: 1500, maxMs: 30_000 },
-  maxPoints = DEFAULT_MAX_POINTS,
-}: TelemetryStreamOptions = {}): TelemetryStream {
-  const buckets = new Map<string, NodeTelemetrySample[]>();
-  const nodeListeners = new Map<string, Set<() => void>>();
+export function snapshotToSeriesPoint(s: NodeTelemetrySnapshot): TelemetrySeriesPoint {
+  return {
+    ts: s.ts,
+    sample_count: 1,
+    ...(s.cpu_percent !== undefined ? { cpu_avg: s.cpu_percent, cpu_max: s.cpu_percent } : {}),
+    ...(s.cpu_iowait_pct !== undefined ? { cpu_iowait_avg: s.cpu_iowait_pct } : {}),
+    ...(s.cpu_steal_pct !== undefined ? { cpu_steal_avg: s.cpu_steal_pct } : {}),
+    ...(s.load1 !== undefined ? { load1_avg: s.load1, load1_max: s.load1 } : {}),
+    ...(s.mem_used_bytes !== undefined ? { mem_used_avg: s.mem_used_bytes, mem_used_max: s.mem_used_bytes } : {}),
+    ...(s.mem_total_bytes !== undefined ? { mem_total: s.mem_total_bytes } : {}),
+    ...(s.swap_used_bytes !== undefined ? { swap_used_max: s.swap_used_bytes } : {}),
+    ...(s.swap_total_bytes !== undefined ? { swap_total: s.swap_total_bytes } : {}),
+    ...(s.disk_used_bytes !== undefined ? { disk_used_max: s.disk_used_bytes } : {}),
+    ...(s.disk_total_bytes !== undefined ? { disk_total: s.disk_total_bytes } : {}),
+    ...(s.disk_io_util_pct !== undefined ? { disk_io_util_avg: s.disk_io_util_pct } : {}),
+    ...(s.disk_read_bps !== undefined ? { disk_read_bps_avg: s.disk_read_bps } : {}),
+    ...(s.disk_write_bps !== undefined ? { disk_write_bps_avg: s.disk_write_bps } : {}),
+    ...(s.net_rx_bps !== undefined ? { net_rx_bps_avg: s.net_rx_bps, net_rx_bps_max: s.net_rx_bps } : {}),
+    ...(s.net_tx_bps !== undefined ? { net_tx_bps_avg: s.net_tx_bps, net_tx_bps_max: s.net_tx_bps } : {}),
+    ...(s.tcp_established !== undefined ? { tcp_estab_max: s.tcp_established } : {}),
+    ...(s.psi_cpu_some !== undefined ? { psi_cpu_avg: s.psi_cpu_some } : {}),
+    ...(s.psi_io_some !== undefined ? { psi_io_avg: s.psi_io_some } : {}),
+  };
+}
+
+export function createTelemetryStream(options: TelemetryStreamOptions = {}): TelemetryStream {
+  const url = options.url ?? DEFAULT_URL;
+  const probe = options.probe;
+  const maxPoints = options.maxPoints ?? DEFAULT_MAX_POINTS;
+  const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
+  const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
+  const factory: TelemetrySourceFactory =
+    options.open ?? options.factory ?? ((u) => new EventSource(u, { withCredentials: true }));
+
+  const latestByNode = new Map<string, NodeTelemetrySnapshot>();
+  const seriesByNode = new Map<string, TelemetrySeriesPoint[]>();
   const allListeners = new Set<() => void>();
+  const nodeListeners = new Map<string, Set<() => void>>();
   const statusListeners = new Set<() => void>();
-  let latestSnapshot: NodeTelemetrySample[] = [];
+  let latestSnapshot: NodeTelemetrySnapshot[] = [];
   let status: EventStreamStatus = "connecting";
   let source: TelemetrySourceLike | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let dirtyWhileHidden = false;
+  const dirtyNodesWhileHidden = new Set<string>();
+
+  const isHidden = () =>
+    typeof document !== "undefined" && document.visibilityState === "hidden";
 
   const setStatus = (next: EventStreamStatus) => {
     if (status === next) return;
@@ -65,29 +102,57 @@ export function createTelemetryStream({
   };
 
   const rebuildLatest = () => {
-    latestSnapshot = [...buckets.values()]
-      .map((arr) => arr[arr.length - 1])
-      .filter((s): s is NodeTelemetrySample => Boolean(s))
-      .sort((a, b) => a.node_id.localeCompare(b.node_id));
+    latestSnapshot = [...latestByNode.values()].sort((a, b) => a.node_id.localeCompare(b.node_id));
   };
 
-  const pushSample = (sample: NodeTelemetrySample, notify = true) => {
-    const existing = buckets.get(sample.node_id) ?? [];
+  const flushHiddenNotifications = () => {
+    if (!dirtyWhileHidden) return;
+    dirtyWhileHidden = false;
+    const nodes = [...dirtyNodesWhileHidden];
+    dirtyNodesWhileHidden.clear();
+    for (const id of nodes) {
+      nodeListeners.get(id)?.forEach((l) => l());
+    }
+    allListeners.forEach((l) => l());
+  };
+
+  const onVisibilityChange = () => {
+    if (!isHidden()) {
+      flushHiddenNotifications();
+    }
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibilityChange);
+  }
+
+  const pushSnapshot = (snap: NodeTelemetrySnapshot, notify = true) => {
+    const prev = latestByNode.get(snap.node_id);
+    if (prev && snap.ts < prev.ts) return;
+    latestByNode.set(snap.node_id, snap);
+
+    const pt = snapshotToSeriesPoint(snap);
+    const existing = seriesByNode.get(snap.node_id) ?? [];
     const last = existing[existing.length - 1];
-    let next: NodeTelemetrySample[];
-    if (last && last.ts === sample.ts) {
-      next = [...existing.slice(0, -1), sample];
-    } else if (last && sample.ts < last.ts) {
-      return;
+    let next: TelemetrySeriesPoint[];
+    if (last && last.ts === pt.ts) {
+      next = [...existing.slice(0, -1), pt];
+    } else if (last && pt.ts < last.ts) {
+      next = existing;
     } else {
-      const appended = [...existing, sample];
+      const appended = [...existing, pt];
       next = appended.length > maxPoints ? appended.slice(appended.length - maxPoints) : appended;
     }
-    buckets.set(sample.node_id, next);
+    seriesByNode.set(snap.node_id, next);
     rebuildLatest();
+
     if (notify) {
-      nodeListeners.get(sample.node_id)?.forEach((l) => l());
-      allListeners.forEach((l) => l());
+      if (isHidden()) {
+        dirtyWhileHidden = true;
+        dirtyNodesWhileHidden.add(snap.node_id);
+      } else {
+        nodeListeners.get(snap.node_id)?.forEach((l) => l());
+        allListeners.forEach((l) => l());
+      }
     }
   };
 
@@ -109,80 +174,121 @@ export function createTelemetryStream({
     if (Array.isArray(parsed)) {
       for (const item of parsed) {
         if (item && typeof item === "object" && "node_id" in item) {
-          pushSample(item as NodeTelemetrySample);
+          pushSnapshot(item as NodeTelemetrySnapshot);
         }
       }
     } else if (parsed && typeof parsed === "object" && "node_id" in parsed) {
-      pushSample(parsed as NodeTelemetrySample);
+      pushSnapshot(parsed as NodeTelemetrySnapshot);
     }
   };
 
   const connect = () => {
-    timer = undefined;
-    const es = open(base + "/api/nodes/telemetry/stream");
+    if (source) return;
+    if (typeof EventSource === "undefined" && !options.factory && !options.open) {
+      setStatus("reconnecting");
+      return;
+    }
+    setStatus(failures > 0 ? "reconnecting" : "connecting");
+    const es = factory(url);
     source = es;
+
     es.onopen = () => {
       failures = 0;
       setStatus("live");
     };
-    const onTelemetry = (m: MessageEvent<string>) => handleMessage(m.data);
-    es.addEventListener?.("telemetry", onTelemetry);
-    es.onmessage = onTelemetry;
+
+    const onTelemetry = (ev: MessageEvent) => {
+      if (typeof ev.data === "string") handleMessage(ev.data);
+    };
+    if (es.addEventListener) {
+      es.addEventListener("telemetry", onTelemetry);
+    } else {
+      es.onmessage = onTelemetry;
+    }
+
     es.onerror = () => {
-      setStatus("reconnecting");
-      if (es.readyState !== CLOSED || source !== es) return;
-      es.removeEventListener?.("telemetry", onTelemetry);
       es.close();
       source = null;
+      if (!hasSubscribers()) {
+        setStatus("reconnecting");
+        return;
+      }
       failures += 1;
-      const pending = setTimeout(connect, Math.min(backoff.initialMs * 2 ** (failures - 1), backoff.maxMs));
-      timer = pending;
-      void probe?.().catch((err: unknown) => {
-        if (err instanceof ControlError && (err.status === 401 || err.contractMismatch) && timer === pending) {
-          clearTimeout(pending);
-          timer = undefined;
-        }
-      });
+      setStatus("reconnecting");
+      const schedule = () => {
+        const delay = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, Math.min(failures - 1, 5)));
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (hasSubscribers()) connect();
+        }, delay);
+      };
+      if (probe) {
+        void probe()
+          .then(() => {
+            if (hasSubscribers()) schedule();
+          })
+          .catch((err: unknown) => {
+            if (err instanceof ControlError && (err.code === "AIR-DENIED" || err.status === 403)) {
+              return;
+            }
+            if (hasSubscribers()) schedule();
+          });
+        return;
+      }
+      schedule();
     };
   };
 
-  const stop = () => {
+  const disconnect = () => {
     clearTimeout(timer);
     timer = undefined;
-    source?.close();
-    source = null;
-    failures = 0;
-    setStatus("connecting");
+    if (source) {
+      source.close();
+      source = null;
+    }
+    setStatus("reconnecting");
   };
 
   const ensureConnected = () => {
-    if (hasSubscribers() && !source && timer === undefined) connect();
+    if (!source && hasSubscribers()) connect();
   };
 
-  const maybeStop = () => {
-    if (!hasSubscribers()) stop();
+  const maybeDisconnect = () => {
+    if (!hasSubscribers()) disconnect();
   };
 
   return {
-    seed(samples) {
-      if (samples.length === 0) return;
-      const sorted = [...samples].sort((a, b) => a.ts - b.ts);
+    seed(snapshots) {
       const touched = new Set<string>();
-      for (const s of sorted) {
-        pushSample(s, false);
+      for (const s of snapshots) {
+        pushSnapshot(s, false);
         touched.add(s.node_id);
       }
-      for (const id of touched) {
-        nodeListeners.get(id)?.forEach((l) => l());
-      }
-      allListeners.forEach((l) => l());
+      touched.forEach((id) => nodeListeners.get(id)?.forEach((l) => l()));
+      if (touched.size > 0) allListeners.forEach((l) => l());
     },
-    latestAll: () => latestSnapshot,
-    latest: (nodeId) => {
-      const list = buckets.get(nodeId);
-      return list?.[list.length - 1];
+
+    latestAll() {
+      return latestSnapshot;
     },
-    series: (nodeId) => buckets.get(nodeId) ?? EMPTY_SERIES,
+
+    latest(nodeId) {
+      return latestByNode.get(nodeId);
+    },
+
+    series(nodeId) {
+      return seriesByNode.get(nodeId) ?? EMPTY_SERIES;
+    },
+
+    subscribeAll(listener) {
+      allListeners.add(listener);
+      ensureConnected();
+      return () => {
+        allListeners.delete(listener);
+        maybeDisconnect();
+      };
+    },
+
     subscribeNode(nodeId, listener) {
       let set = nodeListeners.get(nodeId);
       if (!set) {
@@ -192,25 +298,31 @@ export function createTelemetryStream({
       set.add(listener);
       ensureConnected();
       return () => {
-        set.delete(listener);
-        if (set.size === 0) nodeListeners.delete(nodeId);
-        maybeStop();
+        set?.delete(listener);
+        if (set?.size === 0) nodeListeners.delete(nodeId);
+        maybeDisconnect();
       };
     },
-    subscribeAll(listener) {
-      allListeners.add(listener);
-      ensureConnected();
-      return () => {
-        allListeners.delete(listener);
-        maybeStop();
-      };
-    },
-    status: () => status,
-    onStatus(listener) {
+
+    subscribeStatus(listener) {
       statusListeners.add(listener);
-      return () => void statusListeners.delete(listener);
+      return () => {
+        statusListeners.delete(listener);
+      };
+    },
+
+    status() {
+      return status;
+    },
+
+    close() {
+      allListeners.clear();
+      nodeListeners.clear();
+      statusListeners.clear();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
+      disconnect();
     },
   };
 }
-
-const EMPTY_SERIES: readonly NodeTelemetrySample[] = [];

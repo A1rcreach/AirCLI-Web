@@ -6,7 +6,7 @@ import { AppLink } from "../../../routing";
 import { Skeleton } from "../../../primitive/loading";
 import { asNodeStatus } from "../../nodes/public";
 import { NodeStatusBadge } from "../../nodes/public";
-import type { NodeTelemetrySample } from "../../../contract/contract";
+import type { NodeTelemetrySnapshot } from "../../../contract/contract";
 
 
 import { HairlineMeter, MetricIcon, type HairlineMeterTone, type MetricIconKind } from "../../../components/visual";
@@ -27,7 +27,7 @@ export function NodesMatrixPanel({
   loading: boolean;
   error: boolean;
   allowed: boolean;
-  latestTelemetry: readonly NodeTelemetrySample[];
+  latestTelemetry: readonly NodeTelemetrySnapshot[];
   selectedNodeId: string;
   onFocusNode: (nodeId: string) => void;
 }) {
@@ -38,8 +38,8 @@ export function NodesMatrixPanel({
     const list = (nodes ?? []).map((n) => {
       const sample = sampleMap.get(n.id);
       const cpu = sample?.cpu_percent ?? 0;
-      const mem = sample && sample.mem_total_bytes > 0 ? (sample.mem_used_bytes / sample.mem_total_bytes) * 100 : 0;
-      const disk = sample && sample.disk_total_bytes > 0 ? (sample.disk_used_bytes / sample.disk_total_bytes) * 100 : 0;
+      const mem = sample?.mem_used_bytes !== undefined && sample?.mem_total_bytes !== undefined && sample.mem_total_bytes > 0 ? (sample.mem_used_bytes / sample.mem_total_bytes) * 100 : 0;
+      const disk = sample?.disk_used_bytes !== undefined && sample?.disk_total_bytes !== undefined && sample.disk_total_bytes > 0 ? (sample.disk_used_bytes / sample.disk_total_bytes) * 100 : 0;
       return {
         id: n.id,
         name: n.name || n.id,

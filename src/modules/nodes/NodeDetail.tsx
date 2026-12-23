@@ -27,6 +27,9 @@ import { NodeEditDialog } from "./NodeEditDialog";
 import { DesiredDialog } from "./DesiredDialog";
 import { NodeCockpitHero } from "./NodeCockpitHero";
 import { NodeTelemetryBento } from "./NodeTelemetryBento";
+import { NodeDetailPanels } from "./NodeDetailPanels";
+import { NodeCapabilitiesPanel } from "./NodeCapabilitiesPanel";
+import { NodeTopProcessesPanel } from "./NodeTopProcessesPanel";
 import type { NodeDetail as NodeDetailData, NodeRecord } from "./source";
 import { pct } from "./node-telemetry-format";
 
@@ -106,10 +109,10 @@ export function NodeDetail({ id }: { id: string }) {
         const title = n.name || n.id;
 
         const latest = online ? telemetry.latest : undefined;
-        const cpuPct = latest ? Math.max(0, Math.min(100, latest.cpu_percent)) : undefined;
-        const memPct = latest ? pct(latest.mem_used_bytes, latest.mem_total_bytes) : undefined;
-        const diskPct = latest ? pct(latest.disk_used_bytes, latest.disk_total_bytes) : undefined;
-        const totalTraffic = latest
+        const cpuPct = latest?.cpu_percent !== undefined ? Math.max(0, Math.min(100, latest.cpu_percent)) : undefined;
+        const memPct = latest?.mem_used_bytes !== undefined && latest?.mem_total_bytes !== undefined ? pct(latest.mem_used_bytes, latest.mem_total_bytes) : undefined;
+        const diskPct = latest?.disk_used_bytes !== undefined && latest?.disk_total_bytes !== undefined ? pct(latest.disk_used_bytes, latest.disk_total_bytes) : undefined;
+        const totalTraffic = latest?.net_rx_total_bytes !== undefined && latest?.net_tx_total_bytes !== undefined
           ? latest.net_rx_total_bytes + latest.net_tx_total_bytes
           : undefined;
 
@@ -170,6 +173,7 @@ export function NodeDetail({ id }: { id: string }) {
                 online={online}
                 latest={latest}
                 series={telemetry.series}
+                resolution={telemetry.resolution}
                 telemetryLoading={telemetry.loading}
                 totalTraffic={totalTraffic}
                 cpuModelText={cpuModelText}
@@ -178,6 +182,10 @@ export function NodeDetail({ id }: { id: string }) {
                 onWindowMinutesChange={setWindowMinutes}
                 onEdit={() => setEditing(true)}
               />
+
+              <NodeDetailPanels latest={latest} />
+              <NodeCapabilitiesPanel capabilities={latest?.capabilities} />
+              <NodeTopProcessesPanel nodeId={n.id} online={online} />
 
               {/* 3. 身份凭据、库存快照、JIT 与期望/危险区 */}
               <div className={isStandaloneLocal ? "flex flex-col gap-6" : "grid grid-cols-1 gap-6 inspector:grid-cols-[minmax(0,1fr)_340px]"}>

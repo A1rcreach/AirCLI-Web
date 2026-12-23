@@ -33,7 +33,6 @@ import {
   formatRate,
   formatUptime,
   meterToneForMetric,
-  pct,
   type HostWallItem,
 } from "./model";
 
@@ -74,8 +73,10 @@ interface MetricCellProps {
   readonly kind: "cpu" | "memory" | "disk";
   readonly label: string;
   readonly detail?: string;
+  readonly detailTitle?: string;
   readonly value: string;
   readonly percent?: number;
+  readonly hideMeter?: boolean;
   readonly tone: ReturnType<typeof meterToneForMetric>;
   readonly online: boolean;
 }
@@ -125,7 +126,7 @@ export function HostCard({ item }: HostCardProps) {
         ? "critical"
         : "offline";
   const statusText = online
-    ? telemetry && telemetry.uptime_sec > 0
+    ? telemetry?.uptime_sec !== undefined && telemetry.uptime_sec > 0
       ? formatUptime(telemetry.uptime_sec)
       : t("overview.wall.online")
     : isJoining
@@ -133,27 +134,29 @@ export function HostCard({ item }: HostCardProps) {
       : t("shell.host.offline");
 
   const cpuDetail =
-    online && telemetry
-      ? `load ${telemetry.load1.toFixed(2)}`
+    online && telemetry?.cpu_iowait_pct !== undefined
+      ? "iowait " + telemetry.cpu_iowait_pct.toFixed(1) + "%"
       : undefined;
+  const logicalCores = telemetry?.static?.logical_cores;
+  const hasLoad = online && telemetry?.load1 !== undefined;
+  const loadValue = hasLoad ? telemetry.load1!.toFixed(2) : "—";
+  const loadDetail =
+    hasLoad && logicalCores && logicalCores > 0
+      ? logicalCores + "c · " + Math.round(item.loadPercent ?? 0) + "%"
+      : hasLoad && telemetry?.load5 !== undefined
+        ? "5m " + telemetry.load5.toFixed(2)
+        : undefined;
   const memDetail =
-    online && telemetry
-      ? `${formatBytes(telemetry.mem_used_bytes)} / ${formatBytes(telemetry.mem_total_bytes)}`
+    online && telemetry?.mem_used_bytes !== undefined && telemetry?.mem_total_bytes !== undefined
+      ? formatBytes(telemetry.mem_used_bytes) + " / " + formatBytes(telemetry.mem_total_bytes)
       : undefined;
+  const diskMount = telemetry?.disk_mount;
   const diskDetail =
-    online && telemetry
-      ? `${formatBytes(telemetry.disk_used_bytes)} / ${formatBytes(telemetry.disk_total_bytes)}`
-      : undefined;
-  const swapPercent =
-    online && telemetry && telemetry.swap_total_bytes > 0
-      ? pct(telemetry.swap_used_bytes, telemetry.swap_total_bytes)
-      : undefined;
-  const swapDetail =
-    swapPercent !== undefined && telemetry
-      ? `${formatBytes(telemetry.swap_used_bytes)} / ${formatBytes(telemetry.swap_total_bytes)}`
+    online && telemetry?.disk_used_bytes !== undefined && telemetry?.disk_total_bytes !== undefined
+      ? (diskMount ? diskMount + " · " : "") + formatBytes(telemetry.disk_used_bytes) + " / " + formatBytes(telemetry.disk_total_bytes)
       : undefined;
   const totalTrafficBytes =
-    online && telemetry
+    online && telemetry?.net_rx_total_bytes !== undefined && telemetry?.net_tx_total_bytes !== undefined
       ? telemetry.net_rx_total_bytes + telemetry.net_tx_total_bytes
       : undefined;
 
@@ -275,6 +278,16 @@ export function HostCard({ item }: HostCardProps) {
             online={online}
           />
           <MetricCell
+            kind="cpu"
+            label={t("nodes.spec.load")}
+            detail={loadDetail}
+            value={loadValue}
+            percent={online ? item.loadPercent : undefined}
+            hideMeter={hasLoad && !(logicalCores && logicalCores > 0)}
+            tone={meterToneForMetric(item.loadPercent, "cpu")}
+            online={online}
+          />
+          <MetricCell
             kind="memory"
             label={t("nodes.telemetry.memory")}
             detail={memDetail}
@@ -287,18 +300,10 @@ export function HostCard({ item }: HostCardProps) {
             kind="disk"
             label={t("nodes.telemetry.disk")}
             detail={diskDetail}
+            detailTitle={diskMount}
             value={online && item.diskPercent !== undefined ? `${item.diskPercent.toFixed(1)}%` : "—"}
             percent={online ? item.diskPercent : undefined}
             tone={meterToneForMetric(item.diskPercent, "disk")}
-            online={online}
-          />
-          <MetricCell
-            kind="memory"
-            label={t("nodes.spec.swap")}
-            detail={swapDetail}
-            value={swapPercent !== undefined ? `${swapPercent.toFixed(1)}%` : "—"}
-            percent={swapPercent}
-            tone={meterToneForMetric(swapPercent, "memory")}
             online={online}
           />
         </AppLink>
@@ -311,12 +316,12 @@ export function HostCard({ item }: HostCardProps) {
         >
           <div className="flex min-w-0 items-center gap-1.5" data-host-network="">
             <span className="ac-net-capsule inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-fg-secondary">
-              <ArrowDown aria-hidden strokeWidth={1.75} className={clsx("size-3 shrink-0", online && telemetry ? "text-state-success" : "text-fg-tertiary")} />
-              <span>{online && telemetry ? formatRate(telemetry.net_rx_bps) : "—"}</span>
+              <ArrowDown aria-hidden strokeWidth={1.75} className={clsx("size-3 shrink-0", online && telemetry?.net_rx_bps !== undefined ? "text-state-success" : "text-fg-tertiary")} />
+              <span>{online && telemetry?.net_rx_bps !== undefined ? formatRate(telemetry.net_rx_bps) : "—"}</span>
             </span>
             <span className="ac-net-capsule inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-fg-secondary">
-              <ArrowUp aria-hidden strokeWidth={1.75} className={clsx("size-3 shrink-0", online && telemetry ? "text-accent-fg" : "text-fg-tertiary")} />
-              <span>{online && telemetry ? formatRate(telemetry.net_tx_bps) : "—"}</span>
+              <ArrowUp aria-hidden strokeWidth={1.75} className={clsx("size-3 shrink-0", online && telemetry?.net_tx_bps !== undefined ? "text-accent-fg" : "text-fg-tertiary")} />
+              <span>{online && telemetry?.net_tx_bps !== undefined ? formatRate(telemetry.net_tx_bps) : "—"}</span>
             </span>
           </div>
 

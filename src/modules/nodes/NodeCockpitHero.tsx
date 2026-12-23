@@ -1,6 +1,6 @@
 import { clsx } from "clsx";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { NodeTelemetrySnapshot } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
 import { SpotlightCard } from "../../motion";
 import { StatusIndicator } from "../../primitive/status";
@@ -13,7 +13,7 @@ export interface NodeCockpitHeroProps {
   node: NodeRecord;
   meta: ResolvedHostMeta;
   online: boolean;
-  latest: NodeTelemetrySample | undefined;
+  latest: NodeTelemetrySnapshot | undefined;
   cpuPct: number | undefined;
   memPct: number | undefined;
   diskPct: number | undefined;
@@ -60,7 +60,7 @@ export function NodeCockpitHero({
 
                       <div className="flex items-baseline gap-3">
                         <span className="font-mono text-3xl font-semibold tracking-tight tabular-nums text-fg sm:text-[2.25rem]">
-                          {latest ? fmtUptime(latest.uptime_sec) : "—"}
+                          {latest?.uptime_sec !== undefined ? fmtUptime(latest.uptime_sec) : "—"}
                         </span>
                         <span className="text-xs text-fg-tertiary">
                           {t("nodes.kpi.uptimeNet")}
@@ -70,9 +70,9 @@ export function NodeCockpitHero({
                       <p className="font-mono text-xs tabular-nums text-fg-secondary">
                         {latest
                           ? t("nodes.kpi.loadSub", {
-                              l1: latest.load1.toFixed(2),
-                              l5: latest.load5.toFixed(2),
-                              l15: latest.load15.toFixed(2),
+                              l1: latest.load1 !== undefined ? latest.load1.toFixed(2) : "—",
+                              l5: latest.load5 !== undefined ? latest.load5.toFixed(2) : "—",
+                              l15: latest.load15 !== undefined ? latest.load15.toFixed(2) : "—",
                             })
                           : !online
                             ? t("nodes.kpi.offlineSub")
@@ -111,7 +111,7 @@ export function NodeCockpitHero({
                         label={t("nodes.kpi.cpu")}
                         value={cpuPct}
                         subtext={
-                          latest
+                          latest?.load1 !== undefined
                             ? `Load ${latest.load1.toFixed(2)}`
                             : !online
                               ? t("nodes.kpi.offlineSub")
@@ -125,7 +125,7 @@ export function NodeCockpitHero({
                         label={t("nodes.kpi.memory")}
                         value={memPct}
                         subtext={
-                          latest && latest.mem_total_bytes > 0
+                          latest?.mem_used_bytes !== undefined && latest?.mem_total_bytes !== undefined && latest.mem_total_bytes > 0
                             ? `${fmtBytes(latest.mem_used_bytes)} / ${fmtBytes(latest.mem_total_bytes)}`
                             : "—"
                         }
@@ -137,7 +137,7 @@ export function NodeCockpitHero({
                         label={t("nodes.kpi.disk")}
                         value={diskPct}
                         subtext={
-                          latest && latest.disk_total_bytes > 0
+                          latest?.disk_used_bytes !== undefined && latest?.disk_total_bytes !== undefined && latest.disk_total_bytes > 0
                             ? `${fmtBytes(latest.disk_used_bytes)} / ${fmtBytes(latest.disk_total_bytes)}`
                             : "—"
                         }
@@ -160,7 +160,7 @@ export function NodeCockpitHero({
                           />
                           <ArrowDownRight aria-hidden className="size-3.5 text-accent-fg" />
                           <span className="font-semibold">
-                            {latest ? (
+                            {latest?.net_rx_bps !== undefined ? (
                               <>
                                 <MetricFlow value={splitRate(latest.net_rx_bps).value} decimals={splitRate(latest.net_rx_bps).decimals} />
                                 <span className="ml-1 text-2xs font-normal text-fg-tertiary">{splitRate(latest.net_rx_bps).unit}</span>
@@ -173,7 +173,7 @@ export function NodeCockpitHero({
                         <span className="inline-flex items-center gap-1.5 text-fg-secondary">
                           <ArrowUpRight aria-hidden className="size-3.5 text-fg-tertiary" />
                           <span>
-                            {latest ? (
+                            {latest?.net_tx_bps !== undefined ? (
                               <>
                                 <MetricFlow value={splitRate(latest.net_tx_bps).value} decimals={splitRate(latest.net_tx_bps).decimals} />
                                 <span className="ml-1 text-2xs font-normal text-fg-tertiary">{splitRate(latest.net_tx_bps).unit}</span>

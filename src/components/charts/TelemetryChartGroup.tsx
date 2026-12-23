@@ -1,36 +1,55 @@
 import { useId, useMemo, type ReactNode } from "react";
 import * as m from "motion/react-m";
 import type { EChartsCoreOption } from "echarts/core";
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { TelemetrySeriesPoint } from "../../contract/contract";
 import { SPRING_STAGE } from "../../motion";
 import { MetricIcon, type MetricIconKind } from "../visual";
 import { EChartBox } from "./EChartBox";
 import { useChartTheme } from "./useChartTheme";
 
-function fmtTime(tsSec: number): string {
+function fmtTime(tsSec: number, longSpan: boolean, showSec: boolean): string {
   const d = new Date(tsSec * 1000);
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
+  if (longSpan) return mo + "-" + dd + " " + hh + ":" + mm;
+  if (!showSec) return hh + ":" + mm;
   const ss = String(d.getSeconds()).padStart(2, "0");
-  return `${hh}:${mm}:${ss}`;
+  return hh + ":" + mm + ":" + ss;
 }
 
-function fmtBytesRate(bps: number): string {
-  if (!Number.isFinite(bps) || bps <= 0) return "0 B/s";
-  if (bps < 1024) return `${bps.toFixed(0)} B/s`;
-  if (bps < 1024 * 1024) return `${(bps / 1024).toFixed(1)} KB/s`;
-  if (bps < 1024 * 1024 * 1024) return `${(bps / (1024 * 1024)).toFixed(2)} MB/s`;
-  return `${(bps / (1024 * 1024 * 1024)).toFixed(2)} GB/s`;
+function fmtBytesRate(bps: number | null | undefined): string {
+  if (bps === null || bps === undefined || !Number.isFinite(bps)) return "—";
+  if (bps <= 0) return "0 B/s";
+  if (bps < 1024) return bps.toFixed(0) + " B/s";
+  if (bps < 1024 * 1024) return (bps / 1024).toFixed(1) + " KB/s";
+  if (bps < 1024 * 1024 * 1024) return (bps / (1024 * 1024)).toFixed(2) + " MB/s";
+  return (bps / (1024 * 1024 * 1024)).toFixed(2) + " GB/s";
 }
 
-function fmtGiB(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 GiB";
+function fmtGiB(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
+  if (bytes <= 0) return "0 GiB";
   const gib = bytes / (1024 * 1024 * 1024);
-  return `${gib >= 100 ? gib.toFixed(0) : gib.toFixed(1)} GiB`;
+  return (gib >= 100 ? gib.toFixed(0) : gib.toFixed(1)) + " GiB";
 }
 
-interface TelemetryChartGroupProps {
-  samples: readonly NodeTelemetrySample[];
+function pctOrNull(used?: number, total?: number): number | null {
+  if (used === undefined || total === undefined || !Number.isFinite(used) || !Number.isFinite(total) || total <= 0) {
+    return null;
+  }
+  return Number(Math.max(0, Math.min(100, (used / total) * 100)).toFixed(1));
+}
+
+function roundOrNull(v?: number, digits = 1): number | null {
+  if (v === undefined || !Number.isFinite(v)) return null;
+  return Number(v.toFixed(digits));
+}
+
+export interface TelemetryChartGroupProps {
+  points: readonly TelemetrySeriesPoint[];
+  resolution?: "raw" | "1m" | "10m";
   labels: {
     cpu: string;
     memory: string;
@@ -39,19 +58,30 @@ interface TelemetryChartGroupProps {
     rx: string;
     tx: string;
     threshold: string;
+    peak?: string;
   };
 }
 
 /**
  * Sentinel 宿主机多图联动遥测面板：
- * CPU（含 95% 阈值线）、内存、网络双向流速、磁盘，每卡顶栏配备 MetricIcon 彩色微光徽章与实时当前值。
+ * 严格区分缺失（null 断线）与 0；历史聚合窗口（1m / 10m）叠加克制虚线峰值包络（max）。
  */
-export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProps) {
+export function TelemetryChartGroup({ points, resolution = "raw", labels }: TelemetryChartGroupProps) {
   const theme = useChartTheme();
   const groupId = "telemetry-" + useId();
+  const showPeak = resolution !== "raw";
+  const peakSuffix = labels.peak ?? "max";
 
-  const times = useMemo(() => samples.map((s) => fmtTime(s.ts)), [samples]);
-  const latest = samples.length > 0 ? samples[samples.length - 1] : undefined;
+  const longSpan = useMemo(() => {
+    if (points.length < 2) return resolution === "10m";
+    return points[points.length - 1]!.ts - points[0]!.ts > 86_400;
+  }, [points, resolution]);
+
+  const times = useMemo(
+    () => points.map((s) => fmtTime(s.ts, longSpan, resolution === "raw")),
+    [points, longSpan, resolution],
+  );
+  const latest = points.length > 0 ? points[points.length - 1] : undefined;
 
   const baseAxis = useMemo(
     () => ({
@@ -84,13 +114,18 @@ export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProp
         splitLine: { lineStyle: { color: theme.gridLine } },
         axisLabel: { color: theme.textMuted, fontSize: 10, formatter: "{value}%" },
       },
+      tooltip: {
+        ...baseAxis.tooltip,
+        valueFormatter: (val: unknown) => (typeof val === "number" ? val.toFixed(1) + "%" : "—"),
+      },
       series: [
         {
           name: labels.cpu,
           type: "line",
           smooth: 0.25,
           showSymbol: false,
-          data: samples.map((s) => Number(s.cpu_percent.toFixed(1))),
+          connectNulls: false,
+          data: points.map((s) => roundOrNull(s.cpu_avg)),
           lineStyle: { width: 2, color: theme.accent },
           areaStyle: {
             color: {
@@ -113,9 +148,22 @@ export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProp
             data: [{ yAxis: 95 }],
           },
         },
+        ...(showPeak
+          ? [
+              {
+                name: labels.cpu + " (" + peakSuffix + ")",
+                type: "line",
+                smooth: 0.25,
+                showSymbol: false,
+                connectNulls: false,
+                data: points.map((s) => roundOrNull(s.cpu_max)),
+                lineStyle: { width: 1.25, type: "dashed" as const, color: theme.accent, opacity: 0.5 },
+              },
+            ]
+          : []),
       ],
     }),
-    [baseAxis, samples, theme, labels.cpu, labels.threshold],
+    [baseAxis, points, showPeak, peakSuffix, theme, labels.cpu, labels.threshold],
   );
 
   const memOption = useMemo<EChartsCoreOption>(
@@ -130,7 +178,7 @@ export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProp
       },
       tooltip: {
         ...baseAxis.tooltip,
-        valueFormatter: (val: unknown) => `${val}%`,
+        valueFormatter: (val: unknown) => (typeof val === "number" ? val.toFixed(1) + "%" : "—"),
       },
       series: [
         {
@@ -138,9 +186,8 @@ export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProp
           type: "line",
           smooth: 0.25,
           showSymbol: false,
-          data: samples.map((s) =>
-            s.mem_total_bytes > 0 ? Number(((s.mem_used_bytes / s.mem_total_bytes) * 100).toFixed(1)) : 0,
-          ),
+          connectNulls: false,
+          data: points.map((s) => pctOrNull(s.mem_used_avg, s.mem_total)),
           lineStyle: { width: 2, color: theme.info },
           areaStyle: { color: theme.info, opacity: 0.14 },
           markLine: {
@@ -151,9 +198,22 @@ export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProp
             data: [{ yAxis: 95 }],
           },
         },
+        ...(showPeak
+          ? [
+              {
+                name: labels.memory + " (" + peakSuffix + ")",
+                type: "line",
+                smooth: 0.25,
+                showSymbol: false,
+                connectNulls: false,
+                data: points.map((s) => pctOrNull(s.mem_used_max, s.mem_total)),
+                lineStyle: { width: 1.25, type: "dashed" as const, color: theme.info, opacity: 0.5 },
+              },
+            ]
+          : []),
       ],
     }),
-    [baseAxis, samples, theme, labels.memory, labels.threshold],
+    [baseAxis, points, showPeak, peakSuffix, theme, labels.memory, labels.threshold],
   );
 
   const diskOption = useMemo<EChartsCoreOption>(
@@ -165,47 +225,44 @@ export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProp
         axisLabel: {
           color: theme.textMuted,
           fontSize: 10,
-          formatter: (v: number) => `${(v / (1024 * 1024 * 1024)).toFixed(0)}G`,
+          formatter: (v: number) => (v / (1024 * 1024 * 1024)).toFixed(0) + "G",
         },
       },
       tooltip: {
         ...baseAxis.tooltip,
-        valueFormatter: (val: unknown) => (typeof val === "number" ? fmtGiB(val) : String(val)),
+        valueFormatter: (val: unknown) => (typeof val === "number" ? fmtGiB(val) : "—"),
       },
       series: [
         {
           name: labels.disk,
           type: "line",
-          smooth: 0.2,
+          smooth: 0.25,
           showSymbol: false,
-          data: samples.map((s) => s.disk_used_bytes),
-          lineStyle: { width: 2, color: theme.warm },
-          areaStyle: { color: theme.warm, opacity: 0.12 },
+          connectNulls: false,
+          data: points.map((s) => (s.disk_used_max !== undefined ? s.disk_used_max : null)),
+          lineStyle: { width: 2, color: theme.warning },
+          areaStyle: { color: theme.warning, opacity: 0.14 },
         },
       ],
     }),
-    [baseAxis, samples, theme, labels.disk],
+    [baseAxis, points, theme, labels.disk],
   );
 
   const netOption = useMemo<EChartsCoreOption>(
     () => ({
       ...baseAxis,
-      grid: { top: 28, right: 16, bottom: 26, left: 64 },
-      legend: {
-        top: 0,
-        right: 8,
-        textStyle: { color: theme.textMuted, fontSize: 11 },
-        itemWidth: 10,
-        itemHeight: 6,
-      },
       yAxis: {
         type: "value",
         splitLine: { lineStyle: { color: theme.gridLine } },
-        axisLabel: { color: theme.textMuted, fontSize: 10, formatter: (v: number) => fmtBytesRate(v) },
+        axisLabel: {
+          color: theme.textMuted,
+          fontSize: 10,
+          formatter: (v: number) => fmtBytesRate(v),
+        },
       },
       tooltip: {
         ...baseAxis.tooltip,
-        valueFormatter: (val: unknown) => (typeof val === "number" ? fmtBytesRate(val) : String(val)),
+        valueFormatter: (val: unknown) => (typeof val === "number" ? fmtBytesRate(val) : "—"),
       },
       series: [
         {
@@ -213,7 +270,8 @@ export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProp
           type: "line",
           smooth: 0.25,
           showSymbol: false,
-          data: samples.map((s) => s.net_rx_bps),
+          connectNulls: false,
+          data: points.map((s) => (s.net_rx_bps_avg !== undefined ? s.net_rx_bps_avg : null)),
           lineStyle: { width: 2, color: theme.success },
           areaStyle: { color: theme.success, opacity: 0.12 },
         },
@@ -222,83 +280,91 @@ export function TelemetryChartGroup({ samples, labels }: TelemetryChartGroupProp
           type: "line",
           smooth: 0.25,
           showSymbol: false,
-          data: samples.map((s) => s.net_tx_bps),
+          connectNulls: false,
+          data: points.map((s) => (s.net_tx_bps_avg !== undefined ? s.net_tx_bps_avg : null)),
           lineStyle: { width: 2, color: theme.accent },
-          areaStyle: { color: theme.accentSoft },
+          areaStyle: { color: theme.accent, opacity: 0.1 },
         },
+        ...(showPeak
+          ? [
+              {
+                name: labels.rx + " (" + peakSuffix + ")",
+                type: "line",
+                smooth: 0.25,
+                showSymbol: false,
+                connectNulls: false,
+                data: points.map((s) => (s.net_rx_bps_max !== undefined ? s.net_rx_bps_max : null)),
+                lineStyle: { width: 1.1, type: "dashed" as const, color: theme.success, opacity: 0.45 },
+              },
+              {
+                name: labels.tx + " (" + peakSuffix + ")",
+                type: "line",
+                smooth: 0.25,
+                showSymbol: false,
+                connectNulls: false,
+                data: points.map((s) => (s.net_tx_bps_max !== undefined ? s.net_tx_bps_max : null)),
+                lineStyle: { width: 1.1, type: "dashed" as const, color: theme.accent, opacity: 0.45 },
+              },
+            ]
+          : []),
       ],
     }),
-    [baseAxis, samples, theme, labels.rx, labels.tx],
+    [baseAxis, points, showPeak, peakSuffix, theme, labels.rx, labels.tx],
   );
 
-  const cpuValue = latest ? `${latest.cpu_percent.toFixed(1)}%` : "—";
-  const memPct =
-    latest && latest.mem_total_bytes > 0
-      ? ((latest.mem_used_bytes / latest.mem_total_bytes) * 100).toFixed(1)
-      : null;
-  const memValue =
-    latest && memPct !== null ? `${fmtGiB(latest.mem_used_bytes)} · ${memPct}%` : "—";
-  const netValue = latest ? (
-    <span className="inline-flex items-center gap-2">
-      <span className="text-state-success">↓ {fmtBytesRate(latest.net_rx_bps)}</span>
-      <span className="text-state-info">↑ {fmtBytesRate(latest.net_tx_bps)}</span>
-    </span>
-  ) : (
-    "—"
-  );
-  const diskPct =
-    latest && latest.disk_total_bytes > 0
-      ? ((latest.disk_used_bytes / latest.disk_total_bytes) * 100).toFixed(1)
-      : null;
-  const diskValue =
-    latest && diskPct !== null ? `${fmtGiB(latest.disk_used_bytes)} · ${diskPct}%` : "—";
+  const cpuNow = latest?.cpu_avg !== undefined ? latest.cpu_avg.toFixed(1) + "%" : "—";
+  const memPct = latest ? pctOrNull(latest.mem_used_avg, latest.mem_total) : null;
+  const memNow = memPct !== null ? memPct.toFixed(1) + "%" : "—";
+  const diskNow = latest?.disk_used_max !== undefined ? fmtGiB(latest.disk_used_max) : "—";
+  const netNow =
+    latest && (latest.net_rx_bps_avg !== undefined || latest.net_tx_bps_avg !== undefined)
+      ? "↓ " + fmtBytesRate(latest.net_rx_bps_avg) + " · ↑ " + fmtBytesRate(latest.net_tx_bps_avg)
+      : "—";
 
   return (
     <div className="grid grid-cols-1 gap-4 compact:grid-cols-2">
-      <ChartCard title={labels.cpu} icon="cpu" current={cpuValue} delay={0}>
-        <EChartBox option={cpuOption} group={groupId} height={210} />
+      <ChartCard kind="cpu" title={labels.cpu} current={cpuNow} index={0}>
+        <EChartBox option={cpuOption} group={groupId} height={188} />
       </ChartCard>
-      <ChartCard title={labels.memory} icon="memory" current={memValue} delay={0.04}>
-        <EChartBox option={memOption} group={groupId} height={210} />
+      <ChartCard kind="memory" title={labels.memory} current={memNow} index={1}>
+        <EChartBox option={memOption} group={groupId} height={188} />
       </ChartCard>
-      <ChartCard title={labels.network} icon="network" current={netValue} delay={0.08}>
-        <EChartBox option={netOption} group={groupId} height={210} />
+      <ChartCard kind="network" title={labels.network} current={netNow} index={2}>
+        <EChartBox option={netOption} group={groupId} height={188} />
       </ChartCard>
-      <ChartCard title={labels.disk} icon="disk" current={diskValue} delay={0.12}>
-        <EChartBox option={diskOption} group={groupId} height={210} />
+      <ChartCard kind="disk" title={labels.disk} current={diskNow} index={3}>
+        <EChartBox option={diskOption} group={groupId} height={188} />
       </ChartCard>
     </div>
   );
 }
 
 function ChartCard({
+  kind,
   title,
-  icon,
   current,
-  delay,
+  index,
   children,
 }: {
-  readonly title: string;
-  readonly icon: MetricIconKind;
-  readonly current: ReactNode;
-  readonly delay: number;
-  readonly children: ReactNode;
+  kind: MetricIconKind;
+  title: string;
+  current: string;
+  index: number;
+  children: ReactNode;
 }) {
   return (
     <m.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...SPRING_STAGE, delay }}
-      className="rounded-xl border border-line-subtle/50 bg-inset/35 p-4"
+      transition={{ ...SPRING_STAGE, delay: index * 0.04 }}
+      className="ac-chart-card rounded-xl p-3.5"
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
         <div className="flex min-w-0 items-center gap-2">
-          <MetricIcon kind={icon} tinted size="sm" />
-          <p className="truncate text-xs font-medium text-fg-secondary">{title}</p>
+          <MetricIcon kind={kind} size="xs" />
+          <span className="truncate text-xs font-medium tracking-wide text-fg-secondary">{title}</span>
         </div>
-        <div className="shrink-0 font-mono text-xs font-semibold tabular-nums text-fg">
-          {current}
-        </div>
+        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-fg">{current}</span>
       </div>
       {children}
     </m.div>

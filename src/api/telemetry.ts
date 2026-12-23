@@ -1,13 +1,20 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { NodeTelemetrySample } from "../contract/contract";
+import type {
+  NodeTelemetrySnapshot,
+  NodeTelemetryTopResult,
+  TelemetrySeriesPoint,
+} from "../contract/contract";
+import { ControlError } from "../control/transport";
 import { useAppClient } from "./client-context";
 import { queryKeys } from "./keys";
 
+export type TelemetryResolution = "raw" | "1m" | "10m";
+
 /**
- * 订阅全集群最新实时遥测（先用 node.telemetry.latest 播种，再由 SSE 流 2s 推送更新）。
+ * 订阅全集群最新实时遥测（先用 node.telemetry.latest 播种，再由 SSE 流推送更新）。
  */
-export function useTelemetryCluster(enabled = true): readonly NodeTelemetrySample[] {
+export function useTelemetryCluster(enabled = true): readonly NodeTelemetrySnapshot[] {
   const client = useAppClient();
   const { data: initial } = useQuery({
     queryKey: queryKeys.hub.nodes.telemetryLatest,
@@ -28,29 +35,42 @@ export function useTelemetryCluster(enabled = true): readonly NodeTelemetrySampl
 }
 
 /**
- * 订阅单台节点的实时遥测序列（支持 15 分钟环形缓存或指定历史窗口 1m rollup）。
+ * 订阅单节点实时快照 + 历史序列（<=15m raw / <=48h 1m / >48h 10m 自动路由）。
  */
-export function useNodeTelemetry(nodeId: string, windowMinutes = 15): {
-  latest: NodeTelemetrySample | undefined;
-  series: readonly NodeTelemetrySample[];
+export function useNodeTelemetry(
+  nodeId: string,
+  windowMinutes = 15,
+): {
+  latest: NodeTelemetrySnapshot | undefined;
+  series: readonly TelemetrySeriesPoint[];
+  resolution: TelemetryResolution;
   loading: boolean;
 } {
   const client = useAppClient();
-  const { data: historical, isLoading } = useQuery({
-    queryKey: queryKeys.hub.nodes.telemetrySeries(nodeId, windowMinutes),
-    queryFn: () => {
-      const since = windowMinutes > 15 ? Math.floor(Date.now() / 1000) - windowMinutes * 60 : 0;
-      return client.call("node.telemetry.series", since > 0 ? { node_id: nodeId, since } : { node_id: nodeId });
-    },
+  const since =
+    windowMinutes > 15 ? Math.floor(Date.now() / 1000) - windowMinutes * 60 : 0;
+
+  const { data: latestSeed } = useQuery({
+    queryKey: queryKeys.hub.nodes.telemetryLatest,
+    queryFn: () => client.call("node.telemetry.latest"),
     enabled: Boolean(nodeId),
-    staleTime: 15_000,
+    staleTime: 10_000,
   });
 
   useEffect(() => {
-    if (historical?.length && windowMinutes <= 15) {
-      client.telemetry.seed(historical);
-    }
-  }, [historical, windowMinutes, client]);
+    if (latestSeed?.length) client.telemetry.seed(latestSeed);
+  }, [latestSeed, client]);
+
+  const { data: history, isPending: historyPending } = useQuery({
+    queryKey: queryKeys.hub.nodes.telemetrySeries(nodeId, windowMinutes),
+    queryFn: () =>
+      client.call(
+        "node.telemetry.series",
+        since > 0 ? { node_id: nodeId, since } : { node_id: nodeId },
+      ),
+    enabled: Boolean(nodeId),
+    staleTime: windowMinutes <= 15 ? 10_000 : windowMinutes <= 2880 ? 30_000 : 60_000,
+  });
 
   const liveSeries = useSyncExternalStore(
     (cb) => (nodeId ? client.telemetry.subscribeNode(nodeId, cb) : () => {}),
@@ -58,8 +78,84 @@ export function useNodeTelemetry(nodeId: string, windowMinutes = 15): {
     () => client.telemetry.series(nodeId),
   );
 
-  const series = windowMinutes > 15 ? (historical ?? liveSeries) : liveSeries;
-  const latest = liveSeries[liveSeries.length - 1] ?? series[series.length - 1];
+  const liveLatest = useSyncExternalStore(
+    (cb) => (nodeId ? client.telemetry.subscribeNode(nodeId, cb) : () => {}),
+    () => client.telemetry.latest(nodeId),
+    () => client.telemetry.latest(nodeId),
+  );
 
-  return { latest, series, loading: isLoading && series.length === 0 };
+  const resolution: TelemetryResolution =
+    history?.resolution === "1m" || history?.resolution === "10m"
+      ? history.resolution
+      : windowMinutes <= 15
+        ? "raw"
+        : windowMinutes <= 2880
+          ? "1m"
+          : "10m";
+
+  const series = useMemo<readonly TelemetrySeriesPoint[]>(() => {
+    const base = history?.points ?? [];
+    if (windowMinutes > 15 || resolution !== "raw") return base;
+    if (base.length === 0) return liveSeries;
+    const lastTs = base[base.length - 1]?.ts ?? 0;
+    const newer = liveSeries.filter((p) => p.ts > lastTs);
+    return newer.length > 0 ? [...base, ...newer] : base;
+  }, [history?.points, liveSeries, windowMinutes, resolution]);
+
+  const latest =
+    liveLatest ?? latestSeed?.find((s) => s.node_id === nodeId);
+
+  return {
+    latest,
+    series,
+    resolution,
+    loading: Boolean(nodeId) && historyPending && series.length === 0,
+  };
+}
+
+/**
+ * 按需拉取单节点 Top N 进程（绝不后台轮询，仅在用户主动触发 fetchTop 时请求）。
+ */
+export function useNodeTopProcesses(nodeId: string): {
+  data: NodeTelemetryTopResult | undefined;
+  loading: boolean;
+  denied: boolean;
+  error: unknown;
+  fetchTop: (limit?: number) => Promise<void>;
+} {
+  const client = useAppClient();
+  const [data, setData] = useState<NodeTelemetryTopResult | undefined>(undefined);
+  const [loading, setLoading] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    setData(undefined);
+    setDenied(false);
+    setError(null);
+  }, [nodeId]);
+
+  const fetchTop = useCallback(
+    async (limit = 10) => {
+      if (!nodeId) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await client.call("node.telemetry.top", { node_id: nodeId, limit });
+        setData(res);
+        setDenied(false);
+      } catch (e) {
+        if (e instanceof ControlError && (e.code === "AIR-DENIED" || e.status === 401 || e.status === 403)) {
+          setDenied(true);
+        } else {
+          setError(e);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [client, nodeId],
+  );
+
+  return { data, loading, denied, error, fetchTop };
 }

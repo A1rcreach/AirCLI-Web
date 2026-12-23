@@ -187,9 +187,9 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
     let total = 0;
     for (const item of wallItems) {
       if (!item.online || !item.telemetry) continue;
-      rx += item.telemetry.net_rx_bps;
-      tx += item.telemetry.net_tx_bps;
-      total += item.telemetry.net_rx_total_bytes + item.telemetry.net_tx_total_bytes;
+      rx += item.telemetry.net_rx_bps ?? 0;
+      tx += item.telemetry.net_tx_bps ?? 0;
+      total += (item.telemetry.net_rx_total_bytes ?? 0) + (item.telemetry.net_tx_total_bytes ?? 0);
     }
     return { totalRxBps: rx, totalTxBps: tx, totalTrafficBytes: total };
   }, [wallItems]);

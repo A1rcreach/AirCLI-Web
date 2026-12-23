@@ -8,7 +8,7 @@ import { asNodeStatus, type NodeStatus } from "../nodes/public";
 import { phaseCounts } from "../services/public";
 import { expiryTier } from "../certificates/public";
 import { useInbox } from "../notifications/public";
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { TelemetrySeriesPoint } from "../../contract/contract";
 import { useDashboardPrefs } from "./layout-prefs";
 
 export interface DashboardNodeOption {
@@ -101,8 +101,8 @@ export function useDashboardData() {
       const rows = await Promise.all(
         targetNodeIds.map(async (nodeId) => {
           const params = since > 0 ? { node_id: nodeId, since } : { node_id: nodeId };
-          const samples = await client.call("node.telemetry.series", params, { signal });
-          return [nodeId, samples] as const;
+          const res = await client.call("node.telemetry.series", params, { signal });
+          return [nodeId, res.points] as const;
         }),
       );
       return rows;
@@ -110,7 +110,7 @@ export function useDashboardData() {
   });
 
   const seriesByNode = useMemo(() => {
-    const map = new Map<string, readonly NodeTelemetrySample[]>();
+    const map = new Map<string, readonly TelemetrySeriesPoint[]>();
     for (const [id, samples] of seriesQuery.data ?? []) {
       map.set(id, samples);
     }
@@ -162,9 +162,10 @@ export function useDashboardData() {
       effectiveNodeId === "all"
         ? latestTelemetry
         : latestTelemetry.filter((s) => s.node_id === effectiveNodeId);
+    const cpuSamples = relevantSamples.filter((s) => s.cpu_percent !== undefined);
     const avgCpu =
-      relevantSamples.length > 0
-        ? relevantSamples.reduce((acc, s) => acc + s.cpu_percent, 0) / relevantSamples.length
+      cpuSamples.length > 0
+        ? cpuSamples.reduce((acc, s) => acc + (s.cpu_percent ?? 0), 0) / cpuSamples.length
         : null;
 
     const allServices = servicesQuery.data ?? [];

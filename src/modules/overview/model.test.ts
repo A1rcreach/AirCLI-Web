@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NodeRecord } from "../nodes/public";
-import type { NodeTelemetrySample } from "../../contract/contract";
+import type { NodeTelemetrySnapshot } from "../../contract/contract";
 import { buildHostWallItems, filterHostWall, resolveOverviewHostDirectory } from "./model";
 
 function makeNode(partial: Partial<NodeRecord> & { id: string }): NodeRecord {
@@ -20,8 +20,8 @@ function makeNode(partial: Partial<NodeRecord> & { id: string }): NodeRecord {
   };
 }
 
-const sample = (id: string, cpu = 12): NodeTelemetrySample => ({
-  node_id: id, ts: 1, cpu_percent: cpu, load1: 0.42, load5: 0.3, load15: 0.2,
+const sample = (id: string, cpu = 12): NodeTelemetrySnapshot => ({
+  node_id: id, ts: 1, online: true, cpu_percent: cpu, load1: 0.42, load5: 0.3, load15: 0.2,
   mem_used_bytes: 1, mem_total_bytes: 4, swap_used_bytes: 0, swap_total_bytes: 0,
   disk_used_bytes: 1, disk_total_bytes: 2, net_rx_bps: 0, net_tx_bps: 0,
   net_rx_total_bytes: 0, net_tx_total_bytes: 0, uptime_sec: 10,
