@@ -32,6 +32,7 @@ export const shell: Record<keyof typeof shellZh, string> = {
   "shell.theme.glass": "Glass",
   "shell.theme.violet": "Violet",
   "shell.theme.slate": "Slate",
+  "shell.theme.lumen": "Lumen",
   "shell.account": "Account",
   "shell.host.allHosts": "All Hosts",
   "shell.host.localHost": "Local",

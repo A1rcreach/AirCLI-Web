@@ -53,11 +53,11 @@ describe("StatusIndicator 一等状态指示原语", () => {
     const start = css.indexOf("一等状态指示原语");
     const block = css.slice(start);
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(\s*\d/);
-    for (const theme of ["dark", "light", "glass", "violet", "slate"]) {
+    for (const theme of ["dark", "light", "glass", "violet", "slate", "lumen"]) {
       expect(tokens).toContain(`[data-theme="${theme}"]`);
     }
-    expect(tokens.match(/--status-online:/g)?.length).toBe(5);
-    expect(tokens.match(/--hub-crown-gold:/g)?.length).toBe(5);
+    expect(tokens.match(/--status-online:/g)?.length).toBe(6);
+    expect(tokens.match(/--hub-crown-gold:/g)?.length).toBe(6);
   });
 
   it("六态动效节奏互不相同：心跳 / 静止 / 慢脉冲 / 锐脉冲 / 环绕扫动 / 虚线环", () => {

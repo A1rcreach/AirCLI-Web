@@ -1,0 +1,129 @@
+/*
+ * 曜光主题（lumen）：以暗色主题为底的光学实验主题，只在 [data-theme="lumen"] 下生效。
+ * 收口的高阶技法：全局单一光源与统一受光角度、微菲涅尔边缘、透射彩色阴影、SDF 圆角透镜置换、
+ * subgrid 卡片行对齐、容器查询、滚动驱动动画、@starting-style 入场、transition-behavior: allow-discrete。
+ * 所有光学量走本文件在 [data-theme="lumen"] 上声明的 --lumen-* 令牌，便于主题实验面板调节。
+ */
+
+@layer theme-override {
+  [data-theme="lumen"] {
+    /* 全局单一光源：左上入射，角度与卡片描边渐变 148deg 一致 */
+    --lumen-light-angle: 148deg;
+    --lumen-light-x: -0.53;
+    --lumen-light-y: -0.85;
+    /* 微菲涅尔边缘强度 */
+    --lumen-fresnel-strength: 0.42;
+    /* 透射彩色阴影：光穿过卡片后投在背光侧的染色 */
+    --lumen-transmit-color: rgb(120 170 255 / 0.22);
+    --lumen-transmit-warm: rgb(255 190 215 / 0.12);
+    --lumen-transmit-distance: 14px;
+    --lumen-transmit-blur: 28px;
+    /* SDF 圆角透镜：边缘折射后的轻微饱和提升 */
+    --lumen-lens-saturate: 135%;
+  }
+
+  /* ── 全局单一光源 + 微菲涅尔边缘 + 透射彩色阴影：主机卡片与抬升条共用同一受光方向 ── */
+  [data-theme="lumen"] .ac-host-card,
+  [data-theme="lumen"] .ac-elevated-strip,
+  [data-theme="lumen"] .ac-map-stage {
+    box-shadow:
+      inset calc(var(--lumen-light-x) * -1px) calc(var(--lumen-light-y) * -1px) 0 0
+        rgb(255 255 255 / var(--lumen-fresnel-strength)),
+      inset calc(var(--lumen-light-x) * 1px) calc(var(--lumen-light-y) * 1px) 0 0
+        rgb(255 255 255 / calc(var(--lumen-fresnel-strength) * 0.18)),
+      calc(var(--lumen-light-x) * -1 * var(--lumen-transmit-distance))
+        calc(var(--lumen-light-y) * -1 * var(--lumen-transmit-distance))
+        var(--lumen-transmit-blur) -6px var(--lumen-transmit-color),
+      calc(var(--lumen-light-x) * -0.5 * var(--lumen-transmit-distance))
+        calc(var(--lumen-light-y) * -0.5 * var(--lumen-transmit-distance))
+        calc(var(--lumen-transmit-blur) * 0.6) -4px var(--lumen-transmit-warm),
+      var(--elevation-2);
+  }
+
+  /* ── SDF 圆角透镜置换：卡片背后的光场在圆角斜面处被折射 ── */
+  @supports (backdrop-filter: url("#aircreach-lumen-lens")) {
+    [data-theme="lumen"]:not([data-material-tier="0"]) .ac-host-card {
+      backdrop-filter: url(#aircreach-lumen-lens)
+        blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1)))
+        saturate(var(--lumen-lens-saturate));
+    }
+  }
+
+  /* ── subgrid：同一行主机卡片的卡头、徽章、指标、底栏按行对齐 ── */
+  @supports (grid-template-rows: subgrid) {
+    [data-theme="lumen"] [data-host-grid] > *,
+    [data-theme="lumen"] [data-host-grid] > * > .ac-host-card {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 4;
+    }
+    [data-theme="lumen"] [data-host-grid] {
+      grid-auto-rows: auto;
+    }
+    /* 卡片类名带 justify-between：改成 grid 后它作用在列轴上，会让自适应列收缩到内容宽度；显式给一条撑满的列 */
+    [data-theme="lumen"] [data-host-grid] > * > .ac-host-card {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* ── 容器查询：卡片内区域变窄时，指标区改为单列，底栏网络区允许换行 ──
+     容器不能声明在卡片或它的外层包裹上：container-type 会让该元素的 grid-template-rows: subgrid 失效，
+     因此把容器声明在卡片内部的指标区与底栏自身，并用子项跨列来实现单列。 */
+  [data-theme="lumen"] .ac-host-card > .grid-cols-2 {
+    container-type: inline-size;
+    container-name: lumen-host-metrics;
+  }
+  [data-theme="lumen"] .ac-host-card > :has(> [data-host-network]) {
+    container-type: inline-size;
+    container-name: lumen-host-footer;
+  }
+  @container lumen-host-metrics (max-width: 248px) {
+    [data-theme="lumen"] .ac-host-card > .grid-cols-2 > * {
+      grid-column: 1 / -1;
+    }
+  }
+  @container lumen-host-footer (max-width: 248px) {
+    [data-theme="lumen"] .ac-host-card [data-host-network] {
+      flex-wrap: wrap;
+    }
+  }
+
+  /* ── 滚动驱动动画：主机卡片进入视口时随滚动进度显现并轻微归位 ── */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      :root[data-theme="lumen"]:not([data-motion="reduce"]) [data-host-grid] > * {
+        animation: lumen-scroll-reveal linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 60%;
+      }
+    }
+  }
+  @keyframes lumen-scroll-reveal {
+    from {
+      opacity: 0.35;
+      transform: translateY(18px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* ── @starting-style + allow-discrete：浮层与对话框从 display:none 进入时也能过渡 ── */
+  [data-theme="lumen"] [role="dialog"],
+  [data-theme="lumen"] [role="menu"],
+  [data-theme="lumen"] [role="listbox"] {
+    transition-property: opacity, transform, overlay, display;
+    transition-duration: var(--motion-duration-normal);
+    transition-timing-function: var(--motion-ease-out);
+    transition-behavior: allow-discrete;
+  }
+  @starting-style {
+    [data-theme="lumen"] [role="dialog"],
+    [data-theme="lumen"] [role="menu"],
+    [data-theme="lumen"] [role="listbox"] {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+  }
+}

@@ -30,6 +30,7 @@ export const shell = {
   "shell.theme.glass": "玻璃",
   "shell.theme.violet": "紫暗",
   "shell.theme.slate": "冷灰暗",
+  "shell.theme.lumen": "曜光",
   "shell.account": "账号",
   "shell.host.allHosts": "全部主机",
   "shell.host.localHost": "本机",

@@ -72,6 +72,23 @@ const THEME_PLUGINS: Readonly<Record<ThemeName, ThemePlugin>> = {
       soundscapePreset: "studio",
     },
   },
+  lumen: {
+    manifest: {
+      id: "lumen",
+      colorScheme: "dark",
+      surfaceMode: "solid",
+      materialTierCap: 2,
+      stagePreset: {
+        ambient: "aurora",
+        grain: true,
+        parallax: true,
+        lightFollow: true,
+      },
+      motionPreset: "crisp",
+      soundscapePreset: "studio",
+    },
+    loadRuntime: () => import("./packs/lumen"),
+  },
   slate: {
     manifest: {
       id: "slate",

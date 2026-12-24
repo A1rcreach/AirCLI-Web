@@ -1,4 +1,4 @@
-export const THEMES = ["light", "dark", "glass", "violet", "slate"] as const;
+export const THEMES = ["light", "dark", "glass", "violet", "slate", "lumen"] as const;
 export type ThemeName = (typeof THEMES)[number];
 
 /** 表面材质模式：solid 为实色基底，frosted 为多层模糊玻璃，refractive 为阶段 3 预留的光学折射管线。 */
