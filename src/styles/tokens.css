@@ -215,8 +215,25 @@
 
   /* 1px 光学渐变描边（顶部冷暖受光，底部沉静收拢） */
   --border-gradient-subtle: linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.02) 100%);
-  --border-gradient-card: linear-gradient(148deg, rgb(194 237 255 / 0.26) 0%, rgb(255 255 255 / 0.09) 34%, rgb(255 255 255 / 0.04) 68%, rgb(255 210 227 / 0.16) 100%);
-  --border-gradient-card-hover: linear-gradient(148deg, rgb(194 237 255 / 0.44) 0%, rgb(255 228 237 / 0.26) 44%, rgb(255 255 255 / 0.10) 76%, rgb(159 216 255 / 0.28) 100%);
+  --border-gradient-card-angle: 148deg;
+  --border-gradient-card-stop-1: rgb(194 237 255 / 0.26);
+  --border-gradient-card-stop-1-pos: 0%;
+  --border-gradient-card-stop-2: rgb(255 255 255 / 0.09);
+  --border-gradient-card-stop-2-pos: 34%;
+  --border-gradient-card-stop-3: rgb(255 255 255 / 0.04);
+  --border-gradient-card-stop-3-pos: 68%;
+  --border-gradient-card-stop-4: rgb(255 210 227 / 0.16);
+  --border-gradient-card-stop-4-pos: 100%;
+  --border-gradient-card: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-stop-1) var(--border-gradient-card-stop-1-pos), var(--border-gradient-card-stop-2) var(--border-gradient-card-stop-2-pos), var(--border-gradient-card-stop-3) var(--border-gradient-card-stop-3-pos), var(--border-gradient-card-stop-4) var(--border-gradient-card-stop-4-pos));
+  --border-gradient-card-hover-stop-1: rgb(194 237 255 / 0.44);
+  --border-gradient-card-hover-stop-1-pos: 0%;
+  --border-gradient-card-hover-stop-2: rgb(255 228 237 / 0.26);
+  --border-gradient-card-hover-stop-2-pos: 44%;
+  --border-gradient-card-hover-stop-3: rgb(255 255 255 / 0.10);
+  --border-gradient-card-hover-stop-3-pos: 76%;
+  --border-gradient-card-hover-stop-4: rgb(159 216 255 / 0.28);
+  --border-gradient-card-hover-stop-4-pos: 100%;
+  --border-gradient-card-hover: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-hover-stop-1) var(--border-gradient-card-hover-stop-1-pos), var(--border-gradient-card-hover-stop-2) var(--border-gradient-card-hover-stop-2-pos), var(--border-gradient-card-hover-stop-3) var(--border-gradient-card-hover-stop-3-pos), var(--border-gradient-card-hover-stop-4) var(--border-gradient-card-hover-stop-4-pos));
   --border-gradient-elevated: linear-gradient(135deg, rgb(255 228 237 / 0.34) 0%, rgb(194 237 255 / 0.28) 38%, rgb(255 255 255 / 0.08) 72%, rgb(159 216 255 / 0.20) 100%);
 
   /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
@@ -521,8 +538,25 @@
     0 4px 12px rgb(13 18 54 / 0.06),
     0 20px 44px -14px rgb(76 62 255 / 0.16);
   --border-gradient-subtle: linear-gradient(180deg, rgb(255 255 255 / 0.92) 0%, rgb(13 18 54 / 0.08) 100%);
-  --border-gradient-card: linear-gradient(148deg, rgb(255 255 255 / 0.96) 0%, rgb(194 237 255 / 0.62) 38%, rgb(13 18 54 / 0.08) 72%, rgb(255 210 227 / 0.58) 100%);
-  --border-gradient-card-hover: linear-gradient(148deg, rgb(255 255 255 / 1) 0%, rgb(159 216 255 / 0.85) 42%, rgb(76 62 255 / 0.22) 74%, rgb(255 196 220 / 0.72) 100%);
+  --border-gradient-card-angle: 148deg;
+  --border-gradient-card-stop-1: rgb(255 255 255 / 0.96);
+  --border-gradient-card-stop-1-pos: 0%;
+  --border-gradient-card-stop-2: rgb(194 237 255 / 0.62);
+  --border-gradient-card-stop-2-pos: 38%;
+  --border-gradient-card-stop-3: rgb(13 18 54 / 0.08);
+  --border-gradient-card-stop-3-pos: 72%;
+  --border-gradient-card-stop-4: rgb(255 210 227 / 0.58);
+  --border-gradient-card-stop-4-pos: 100%;
+  --border-gradient-card: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-stop-1) var(--border-gradient-card-stop-1-pos), var(--border-gradient-card-stop-2) var(--border-gradient-card-stop-2-pos), var(--border-gradient-card-stop-3) var(--border-gradient-card-stop-3-pos), var(--border-gradient-card-stop-4) var(--border-gradient-card-stop-4-pos));
+  --border-gradient-card-hover-stop-1: rgb(255 255 255 / 1);
+  --border-gradient-card-hover-stop-1-pos: 0%;
+  --border-gradient-card-hover-stop-2: rgb(159 216 255 / 0.85);
+  --border-gradient-card-hover-stop-2-pos: 42%;
+  --border-gradient-card-hover-stop-3: rgb(76 62 255 / 0.22);
+  --border-gradient-card-hover-stop-3-pos: 74%;
+  --border-gradient-card-hover-stop-4: rgb(255 196 220 / 0.72);
+  --border-gradient-card-hover-stop-4-pos: 100%;
+  --border-gradient-card-hover: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-hover-stop-1) var(--border-gradient-card-hover-stop-1-pos), var(--border-gradient-card-hover-stop-2) var(--border-gradient-card-hover-stop-2-pos), var(--border-gradient-card-hover-stop-3) var(--border-gradient-card-hover-stop-3-pos), var(--border-gradient-card-hover-stop-4) var(--border-gradient-card-hover-stop-4-pos));
   --border-gradient-elevated: linear-gradient(135deg, rgb(255 255 255 / 0.98) 0%, rgb(255 210 227 / 0.55) 44%, rgb(194 237 255 / 0.65) 100%);
 
   /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
@@ -771,8 +805,25 @@
     0 14px 36px -12px rgb(12 74 110 / 0.32),
     0 32px 68px -30px rgb(2 132 199 / 0.34);
   --border-gradient-subtle: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(12 74 110 / 0.10) 100%);
-  --border-gradient-card: linear-gradient(148deg, rgb(255 255 255 / 0.96) 0%, rgb(194 237 255 / 0.72) 40%, rgb(12 74 110 / 0.10) 74%, rgb(255 216 232 / 0.65) 100%);
-  --border-gradient-card-hover: linear-gradient(148deg, #ffffff 0%, rgb(159 216 255 / 0.90) 44%, rgb(2 132 199 / 0.24) 76%, rgb(255 204 226 / 0.78) 100%);
+  --border-gradient-card-angle: 148deg;
+  --border-gradient-card-stop-1: rgb(255 255 255 / 0.96);
+  --border-gradient-card-stop-1-pos: 0%;
+  --border-gradient-card-stop-2: rgb(194 237 255 / 0.72);
+  --border-gradient-card-stop-2-pos: 40%;
+  --border-gradient-card-stop-3: rgb(12 74 110 / 0.10);
+  --border-gradient-card-stop-3-pos: 74%;
+  --border-gradient-card-stop-4: rgb(255 216 232 / 0.65);
+  --border-gradient-card-stop-4-pos: 100%;
+  --border-gradient-card: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-stop-1) var(--border-gradient-card-stop-1-pos), var(--border-gradient-card-stop-2) var(--border-gradient-card-stop-2-pos), var(--border-gradient-card-stop-3) var(--border-gradient-card-stop-3-pos), var(--border-gradient-card-stop-4) var(--border-gradient-card-stop-4-pos));
+  --border-gradient-card-hover-stop-1: #ffffff;
+  --border-gradient-card-hover-stop-1-pos: 0%;
+  --border-gradient-card-hover-stop-2: rgb(159 216 255 / 0.90);
+  --border-gradient-card-hover-stop-2-pos: 44%;
+  --border-gradient-card-hover-stop-3: rgb(2 132 199 / 0.24);
+  --border-gradient-card-hover-stop-3-pos: 76%;
+  --border-gradient-card-hover-stop-4: rgb(255 204 226 / 0.78);
+  --border-gradient-card-hover-stop-4-pos: 100%;
+  --border-gradient-card-hover: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-hover-stop-1) var(--border-gradient-card-hover-stop-1-pos), var(--border-gradient-card-hover-stop-2) var(--border-gradient-card-hover-stop-2-pos), var(--border-gradient-card-hover-stop-3) var(--border-gradient-card-hover-stop-3-pos), var(--border-gradient-card-hover-stop-4) var(--border-gradient-card-hover-stop-4-pos));
   --border-gradient-elevated: linear-gradient(135deg, #ffffff 0%, rgb(194 237 255 / 0.80) 46%, rgb(255 216 232 / 0.70) 100%);
 
   /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */

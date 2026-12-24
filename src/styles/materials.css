@@ -1,3 +1,53 @@
+@property --ac-host-rim-stop-1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --ac-host-rim-stop-1-pos {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+@property --ac-host-rim-stop-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --ac-host-rim-stop-2-pos {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 33%;
+}
+
+@property --ac-host-rim-stop-3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --ac-host-rim-stop-3-pos {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 66%;
+}
+
+@property --ac-host-rim-stop-4 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --ac-host-rim-stop-4-pos {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+
+/* ↑ 主机卡片描边色标：注册为可插值的 <color> / <percentage>，悬停时由浏览器插值出中间帧。 */
+
 /*
  * 光学材质、精密切角与品牌表面工具类。
  * 选择器扁平、克制：状态与变体统一走 data-state / data-tone / data-surface。
@@ -829,8 +879,79 @@
     transform: translateY(-1px);
   }
 
-  .ac-host-card:hover::before {
-    background: var(--border-gradient-card-hover);
+  /* 主方案：支持 @property 的浏览器，把描边色标与位置登记为可插值自定义属性，悬停时过渡这些数值。 */
+  @supports at-rule(@property) {
+    .ac-host-card {
+      --ac-host-rim-stop-1: var(--border-gradient-card-stop-1);
+      --ac-host-rim-stop-1-pos: var(--border-gradient-card-stop-1-pos);
+      --ac-host-rim-stop-2: var(--border-gradient-card-stop-2);
+      --ac-host-rim-stop-2-pos: var(--border-gradient-card-stop-2-pos);
+      --ac-host-rim-stop-3: var(--border-gradient-card-stop-3);
+      --ac-host-rim-stop-3-pos: var(--border-gradient-card-stop-3-pos);
+      --ac-host-rim-stop-4: var(--border-gradient-card-stop-4);
+      --ac-host-rim-stop-4-pos: var(--border-gradient-card-stop-4-pos);
+      transition:
+        transform var(--motion-duration-fast) var(--motion-ease-out),
+        border-color var(--motion-duration-fast) var(--motion-ease-out),
+      --ac-host-rim-stop-1 var(--motion-duration-normal) var(--motion-ease-out),
+      --ac-host-rim-stop-1-pos var(--motion-duration-normal) var(--motion-ease-out),
+      --ac-host-rim-stop-2 var(--motion-duration-normal) var(--motion-ease-out),
+      --ac-host-rim-stop-2-pos var(--motion-duration-normal) var(--motion-ease-out),
+      --ac-host-rim-stop-3 var(--motion-duration-normal) var(--motion-ease-out),
+      --ac-host-rim-stop-3-pos var(--motion-duration-normal) var(--motion-ease-out),
+      --ac-host-rim-stop-4 var(--motion-duration-normal) var(--motion-ease-out),
+      --ac-host-rim-stop-4-pos var(--motion-duration-normal) var(--motion-ease-out);
+    }
+
+    .ac-host-card::before {
+      background: linear-gradient(
+        var(--border-gradient-card-angle),
+        var(--ac-host-rim-stop-1) var(--ac-host-rim-stop-1-pos),
+        var(--ac-host-rim-stop-2) var(--ac-host-rim-stop-2-pos),
+        var(--ac-host-rim-stop-3) var(--ac-host-rim-stop-3-pos),
+        var(--ac-host-rim-stop-4) var(--ac-host-rim-stop-4-pos)
+      );
+    }
+
+    .ac-host-card:hover {
+      --ac-host-rim-stop-1: var(--border-gradient-card-hover-stop-1);
+      --ac-host-rim-stop-1-pos: var(--border-gradient-card-hover-stop-1-pos);
+      --ac-host-rim-stop-2: var(--border-gradient-card-hover-stop-2);
+      --ac-host-rim-stop-2-pos: var(--border-gradient-card-hover-stop-2-pos);
+      --ac-host-rim-stop-3: var(--border-gradient-card-hover-stop-3);
+      --ac-host-rim-stop-3-pos: var(--border-gradient-card-hover-stop-3-pos);
+      --ac-host-rim-stop-4: var(--border-gradient-card-hover-stop-4);
+      --ac-host-rim-stop-4-pos: var(--border-gradient-card-hover-stop-4-pos);
+    }
+  }
+
+  /* 兜底：不支持 @property 的浏览器，::after 叠一层 hover 渐变描边（同样 mask 裁边），
+   * 静止 opacity 0，悬停过渡到 1，同时 ::before 静止描边淡出到 0，只过渡 opacity，终态与 hover 描边一致。
+   * 骨架屏同时带 material-rim（其 ::after 自带方向性描边），故排除 .material-rim。 */
+  @supports not at-rule(@property) {
+    .ac-host-card:not(.material-rim)::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: var(--border-gradient-card-hover);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
+    }
+
+    .ac-host-card:not(.material-rim):hover::before {
+      opacity: 0;
+    }
+
+    .ac-host-card:not(.material-rim):hover::after {
+      opacity: 1;
+    }
   }
 
   /* Hub 皇冠徽标：饱和温暖琥珀金 + 柔和微光（全部走 --hub-crown-* 主题令牌） */
