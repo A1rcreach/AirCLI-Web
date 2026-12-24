@@ -60,14 +60,14 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
   return (
     <D.Root open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-(--z-overlay) bg-scrim animate-overlay-in" />
+        <D.Overlay className="material-scrim fixed inset-0 z-(--z-overlay) animate-overlay-in" />
         <D.Content asChild>
           <m.div
             data-surface="overlay"
             initial={{ opacity: 0, scale: 0.96, y: -10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={SPRING_POPOVER}
-            className="fixed inset-x-0 top-0 z-(--z-overlay) flex max-h-[min(92dvh,640px)] w-full flex-col overflow-hidden rounded-b-2xl border border-transparent border-t-0 material-overlay material-rim shadow-overlay outline-none pt-[env(safe-area-inset-top)] narrow:inset-x-auto narrow:left-1/2 narrow:top-[12vh] narrow:max-h-[min(540px,74dvh)] narrow:w-[min(640px,calc(100vw-32px))] narrow:-translate-x-1/2 narrow:rounded-xl narrow:border narrow:pt-0"
+            className="fixed inset-x-0 top-0 z-(--z-overlay) flex max-h-[min(92dvh,640px)] w-full flex-col overflow-hidden rounded-b-2xl border border-transparent border-t-0 material-overlay outline-none pt-[env(safe-area-inset-top)] narrow:inset-x-auto narrow:left-1/2 narrow:top-[12vh] narrow:max-h-[min(540px,74dvh)] narrow:w-[min(640px,calc(100vw-32px))] narrow:-translate-x-1/2 narrow:rounded-xl narrow:border narrow:pt-0"
           >
             <D.Title className="sr-only">{title}</D.Title>
             <D.Description className="sr-only">{placeholder}</D.Description>
@@ -96,7 +96,7 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
                 const header = command.group !== results[index - 1]?.group ? command.group : null;
                 return (
                   <li key={command.id} role="presentation">
-                    {header ? <p className="type-overline px-3 pb-1 pt-2">{header}</p> : null}
+                    {header ? <p className="type-overline px-3 pb-1 pt-2.5 text-fg-tertiary opacity-80">{header}</p> : null}
                     <div
                       id={`${listId}-${command.id}`}
                       role="option"
@@ -117,7 +117,7 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
                           layoutId={`cmd-active-${listId}`}
                           transition={SPRING_SNAPPY}
                           aria-hidden
-                          className="pointer-events-none absolute inset-0 rounded-md bg-selected shadow-highlight"
+                          className="pointer-events-none absolute inset-0 rounded-md bg-(image:--overlay-active-bg) shadow-(--overlay-active-shadow)"
                         />
                       ) : null}
                       <span className="relative z-1 min-w-0 truncate">{command.label}</span>
@@ -129,7 +129,7 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
                         <span className="flex-1" />
                       )}
                       {command.badge ? (
-                        <span className="relative z-1 shrink-0 rounded-full border border-line-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-fg-tertiary">
+                        <span className="relative z-1 shrink-0 rounded-full bg-hover px-1.5 py-0.5 font-mono text-2xs leading-none text-fg-tertiary">
                           {command.badge}
                         </span>
                       ) : null}

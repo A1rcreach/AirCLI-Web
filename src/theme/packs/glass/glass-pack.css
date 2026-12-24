@@ -164,16 +164,11 @@
   }
 
   [data-surface-mode="refractive"][data-material-tier="1"] [data-surface="overlay"][data-glass-skin="overlay"] {
-    background:
-      linear-gradient(160deg, rgb(255 255 255 / 0.58) 0%, rgb(255 255 255 / 0.16) 45%, rgb(240 249 255 / 0.24) 100%),
-      rgb(255 255 255 / 0.72);
-    backdrop-filter: blur(calc(42px * var(--perf-blur-scale, 1))) saturate(210%);
-    border: 1px solid rgb(255 255 255 / 0.88);
-    box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.96),
-      inset 1px 0 0 0 rgb(255 255 255 / 0.62),
-      0 18px 46px -14px rgb(12 74 110 / 0.28),
-      0 4px 14px -4px rgb(2 132 199 / 0.14);
+    background-color: var(--overlay-bg);
+    background-image: var(--overlay-sheen);
+    backdrop-filter: blur(calc(var(--overlay-blur) * var(--perf-blur-scale, 1))) saturate(var(--overlay-saturate));
+    border-color: var(--overlay-border);
+    box-shadow: var(--overlay-shadow);
   }
 
   /* ==========================================================================
@@ -205,17 +200,11 @@
   }
 
   [data-surface-mode="refractive"][data-material-tier="2"] [data-surface="overlay"][data-glass-skin="overlay"] {
-    background:
-      linear-gradient(155deg, rgb(255 255 255 / 0.62) 0%, rgb(255 255 255 / 0.18) 46%, rgb(224 242 254 / 0.28) 100%),
-      rgb(255 255 255 / 0.70);
-    backdrop-filter: url(#aircreach-liquid-refract) blur(calc(40px * var(--perf-blur-scale, 1))) saturate(220%);
-    border: 1px solid rgb(255 255 255 / 0.92);
-    box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.98),
-      inset 1px 0 0 0 rgb(186 230 253 / 0.74),
-      inset -1px 0 0 0 rgb(153 246 228 / 0.48),
-      0 20px 50px -14px rgb(12 74 110 / 0.30),
-      0 6px 16px -4px rgb(2 132 199 / 0.16);
+    background-color: var(--overlay-bg);
+    background-image: var(--overlay-sheen);
+    backdrop-filter: url(#aircreach-liquid-refract) blur(calc(var(--overlay-blur) * var(--perf-blur-scale, 1))) saturate(var(--overlay-saturate));
+    border-color: var(--overlay-border);
+    box-shadow: var(--overlay-shadow);
   }
 
   /* ==========================================================================

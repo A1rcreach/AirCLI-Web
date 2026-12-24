@@ -27,8 +27,11 @@ export function useTelemetryCluster(enabled = true): readonly NodeTelemetrySnaps
     if (initial?.length) client.telemetry.seed(initial);
   }, [initial, client]);
 
+  // useSyncExternalStore 以 subscribe 的引用判断是否重新订阅；引用每次渲染都变会反复退订 / 重订，最后一个订阅者退订时会断开 SSE，随后又重连
+  const subscribeAll = useCallback((cb: () => void) => (enabled ? client.telemetry.subscribeAll(cb) : () => {}), [client, enabled]);
+
   return useSyncExternalStore(
-    (cb) => (enabled ? client.telemetry.subscribeAll(cb) : () => {}),
+    subscribeAll,
     () => client.telemetry.latestAll(),
     () => client.telemetry.latestAll(),
   );
@@ -73,14 +76,16 @@ export function useNodeTelemetry(
     staleTime: windowMinutes <= 15 ? 10_000 : windowMinutes <= 2880 ? 30_000 : 60_000,
   });
 
+  const subscribeNode = useCallback((cb: () => void) => (nodeId ? client.telemetry.subscribeNode(nodeId, cb) : () => {}), [client, nodeId]);
+
   const liveSeries = useSyncExternalStore(
-    (cb) => (nodeId ? client.telemetry.subscribeNode(nodeId, cb) : () => {}),
+    subscribeNode,
     () => client.telemetry.series(nodeId),
     () => client.telemetry.series(nodeId),
   );
 
   const liveLatest = useSyncExternalStore(
-    (cb) => (nodeId ? client.telemetry.subscribeNode(nodeId, cb) : () => {}),
+    subscribeNode,
     () => client.telemetry.latest(nodeId),
     () => client.telemetry.latest(nodeId),
   );

@@ -15,9 +15,17 @@ export function NotificationRow({ n, now, compact, onRead }: { n: Notification; 
   return (
     <li
       className={clsx(
-        "group flex gap-3 rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) shadow-(--card-shadow) transition-colors duration-fast",
-        compact ? "px-2.5 py-2" : "px-3.5 py-2.5",
-        n.read ? "opacity-75" : "hairline-top border-accent/30 bg-[color-mix(in_oklab,var(--color-accent)_8%,var(--card-bg))]",
+        "group flex gap-3 transition-colors duration-fast",
+        compact
+          ? // 弹层内的紧凑行：不做卡片描边与投影（避免浮层里框套框），行间只用细分隔线，未读以轻色调底衬提示
+            clsx(
+              "rounded-md px-2.5 py-2 hover:bg-hover",
+              n.read ? "opacity-75" : "bg-(image:--overlay-row-unread-bg)",
+            )
+          : clsx(
+              "rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) px-3.5 py-2.5 shadow-(--card-shadow)",
+              n.read ? "opacity-75" : "hairline-top border-accent/30 bg-[color-mix(in_oklab,var(--color-accent)_8%,var(--card-bg))]",
+            ),
       )}
     >
       <span

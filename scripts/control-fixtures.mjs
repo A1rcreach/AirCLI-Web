@@ -4,6 +4,7 @@
  * /api/contract 另由 createContractFixture 拦截（网页打开时先核对契约指纹）。
  */
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 
 const allow = (effect = "read", confirm = "none") => ({ allow: true, effect, confirm });
 const deny = (reason_code, effect = "read") => ({ allow: false, reason_code, effect, confirm: "none" });
@@ -591,6 +592,42 @@ export function createEventsFixture() {
   return () => {};
 }
 
+/**
+ * GET /api/nodes/telemetry/stream（SSE）的替身服务器：Playwright 的 route.fulfill 只能一次给完整响应，流一结束 EventSource 就会触发错误并重连；
+ * 这里起一个本机 HTTP 服务保持连接不断开，按后端 serveSSE 的格式先发 ": open" 注释，再推一轮各节点 NodeTelemetrySnapshot（event: telemetry），
+ * 之后每 15 秒发一行 ": keep-alive" 注释。调用方用 route.continue({ url }) 把页面的同源请求转给它，并在结束时 close()。
+ */
+export function startTelemetryStreamFixture(nodeIds = ["hub-1", "n-edge-a", "n-edge-b"]) {
+  const clients = new Set();
+  const server = createServer((req, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "access-control-allow-origin": req.headers.origin || "*", "access-control-allow-credentials": "true" });
+    res.write(": open\n\n");
+    for (const id of nodeIds) {
+      const series = makeNodeTelemetrySeries(id);
+      res.write("event: telemetry\ndata: " + JSON.stringify({ ...series[series.length - 1], online: true }) + "\n\n");
+    }
+    const timer = setInterval(() => res.write(": keep-alive\n\n"), 15000);
+    clients.add(res);
+    res.on("close", () => {
+      clearInterval(timer);
+      clients.delete(res);
+    });
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      resolve({
+        url: "http://127.0.0.1:" + port + "/api/nodes/telemetry/stream",
+        close: () =>
+          new Promise((done) => {
+            for (const res of clients) res.destroy();
+            server.close(() => done());
+          }),
+      });
+    });
+  });
+}
+
 /** 契约头对不上时控制服务的应答（409 AIR-CONTRACT，dispatch 的原文） */
 export function contractMismatchFixture(theirs) {
   return (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "AIR-CONTRACT", text: { key: "err.detail.contract_mismatch", args: { console: CONTRACT_FINGERPRINT, service: theirs } }, request_id: "r-c0n7" }, authz_revision: 42 }) });
@@ -674,6 +711,8 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
   const values = { "ui.theme": theme };
   let revision = 1;
   let unreadIds = new Set([1, 2, 3]);
+  // 通知时间相对当前时刻偏移（秒）：分别约 2 分钟、18 分钟、1 小时、3 小时前，模拟数据始终新鲜
+  const NOTIFY_AGE_SEC = [120, 18 * 60, 64 * 60, 3 * 3600];
   const notes = [
     { id: 1, topic: "cert.renewal_failed", severity: "warning", subject: "aircreach.dev", title: { key: "notify.cert.renewal_failed.title", args: { name: "aircreach.dev" } }, body: { key: "notify.cert.renewal_failed.body", args: { error: "acme: rate limited", not_after: "2026-12-24T08:00:00Z", next: "2026-12-16T08:00:00Z" } }, count: 2 },
     { id: 2, topic: "service.drifted", severity: "error", subject: "nginx", title: { key: "notify.service.drifted.title", args: { service: "nginx" } }, body: { key: "notify.service.drifted.body", args: { drift: "phase failed, desired running" } }, count: 3 },
@@ -881,6 +920,8 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       channels: [{ channel: "ctl", current: 3 }],
     }),
     "identity.account.list": () => IDENTITY.accounts,
+    // 当前调用者身份（WhoamiResult）；遥测流与事件流断开时用它探测会话是否仍有效
+    "identity.whoami": () => ({ uid: 1000, account: "zhu", roles: admin ? ["admin"] : ["member", "ops"], host: "zhu", unread: unreadIds.size, via: "web" }),
     "identity.session.list": (p) => ({ sessions: SESSIONS.filter((s) => s.account === (p.account || "zhu")).sort((a, b) => b.created_at - a.created_at) }),
     "identity.session.revoke_all": (p) => {
       SESSIONS.splice(0, SESSIONS.length, ...SESSIONS.filter((s) => s.account !== p.account));
@@ -961,13 +1002,18 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "access.template.show": () => ({ digest: "8c21de9f0a6b13ce77aa", version: 4, current_version: 4, added: ["service.logs"], dropped: ["service.restart"], state: "pending" }),
     "setting.catalog": (p) => (p.digest === CATALOG.digest ? { digest: CATALOG.digest, unchanged: true } : CATALOG),
     "setting.show": () => ({ account: "zhu", catalog_digest: CATALOG.digest, revision, values, locks: {}, effective: values, system_effective: {} }),
+    // 管理员读取全部 system 作用域设置项（SystemSettingValue：key / current / default）
+    "setting.system.show": () => ({ items: CATALOG.items.filter((it) => it.scope === "system").map((it) => ({ key: it.key, current: it.default, default: it.default })) }),
     "setting.set": (p) => {
       values[p.key] = p.value;
       revision++;
       return { revision };
     },
     "notify.count": () => ({ total: notes.length, unread: unreadIds.size }),
-    "notify.list": () => ({ notifications: notes.map((n, i) => ({ ...n, last_at: 1765630000 - i * 5400, read: !unreadIds.has(n.id) })) }),
+    "notify.list": () => {
+      const now = Math.floor(Date.now() / 1000);
+      return { notifications: notes.map((n, i) => ({ ...n, last_at: now - NOTIFY_AGE_SEC[i], read: !unreadIds.has(n.id) })) };
+    },
     "notify.read": (p) => ((unreadIds = new Set([...unreadIds].filter((id) => !p.ids.includes(id)))), { changed: 1 }),
     "notify.read_all": () => ((unreadIds = new Set()), { changed: 1 }),
   };

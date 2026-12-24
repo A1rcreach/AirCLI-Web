@@ -211,7 +211,7 @@ export function PerfHudPanel() {
       onBlurCapture={scheduleIdle}
       style={{ left: position.x, top: position.y }}
       className={clsx(
-        "fixed z-(--z-popover) select-none rounded-xl border border-line material-overlay text-xs text-fg shadow-floating transition-[opacity,left,top] duration-fast ease-out",
+        "fixed z-(--z-popover) select-none rounded-xl border border-transparent material-overlay text-xs text-fg transition-[opacity,left,top] duration-fast ease-out",
         "data-[hud-dragging=true]:cursor-grabbing data-[hud-dragging=true]:transition-none",
         "data-[hud-idle=true]:opacity-[0.72] hover:opacity-100 focus-within:opacity-100",
         hudMinimized ? "rounded-full px-2.5 py-1" : "w-72 px-3 py-2.5",

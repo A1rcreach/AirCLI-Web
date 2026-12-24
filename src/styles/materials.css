@@ -26,14 +26,37 @@
   box-shadow: inset 0 1px 0 0 var(--color-border-highlight), var(--shadow-md);
 }
 
-/* 浮层光学表面（命令面板、通知弹层、观测浮窗等悬浮在内容之上的瞬态层）：
- * 复用浮层语义令牌 --overlay-bg / --overlay-border / --overlay-shadow，比常规卡片 material-glass 更实，保证底下内容不会穿透干扰阅读；
- * 模糊半径取 --surface-blur 并随渲染质量缩放；玻璃 / 折射模式与 Tier 0、降低透明度降级由下方 @layer materials 的浮层规则统一接管。 */
+/* 浮层光学表面（命令面板、对话框、通知弹层、观测浮窗等悬浮在内容之上的瞬态层）：
+ * 光学配方全部来自分主题标定的浮层令牌：半透底色 --overlay-bg 叠斜向表面光泽 --overlay-sheen，
+ * 折射模糊 --overlay-blur 与饱和 --overlay-saturate 随渲染质量缩放；1px 方向性高光丝边由 ::after 以 mask 异或裁出（--overlay-rim），
+ * 顶沿发丝高光、内嵌折痕与贴地接触影 + 宽幅环境影收在 --overlay-shadow。组件配合 border-transparent 使用，避免实线边框与丝边叠成双线。
+ * 降低透明度 / 不支持 backdrop-filter 时 --overlay-bg 退为近实色；Tier 0 关闭模糊。 */
 @utility material-overlay {
-  background: var(--overlay-bg);
+  background-color: var(--overlay-bg);
+  background-image: var(--overlay-sheen);
   border: 1px solid var(--overlay-border);
   box-shadow: var(--overlay-shadow);
-  backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(var(--blur-saturate));
+  backdrop-filter: blur(calc(var(--overlay-blur) * var(--perf-blur-scale, 1))) saturate(var(--overlay-saturate));
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--overlay-rim);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 2;
+  }
+}
+
+/* 模态遮罩：让背景安静退后（适度压暗 + 轻微柔化），浮层本体因此可以保持通透而不靠实心底色硬压对比度 */
+@utility material-scrim {
+  background-color: var(--scrim-bg);
+  backdrop-filter: blur(var(--scrim-blur));
 }
 
 @utility surface-stage {
@@ -619,15 +642,17 @@
   }
 
   /* 厚光学玻璃浮层：弹层、下拉菜单、选择器、提示框与命令面板 */
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="overlay"],
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="dialog"],
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="menu"],
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="listbox"],
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="tooltip"] {
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="overlay"]:not(.material-overlay),
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="dialog"]:not(.material-overlay),
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="menu"]:not(.material-overlay),
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="listbox"]:not(.material-overlay),
+  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="tooltip"]:not(.material-overlay) {
     backdrop-filter: blur(calc(40px * var(--perf-blur-scale, 1))) saturate(210%);
   }
 
   /* Tier 0 材质降级：减弱透明或低性能降级时关闭所有表面模糊，退化为高可读实面 */
+  [data-material-tier="0"] .material-overlay,
+  [data-material-tier="0"] .material-scrim,
   [data-material-tier="0"] [data-surface="chrome"],
   [data-material-tier="0"] [data-surface="panel"],
   [data-material-tier="0"] [data-surface="elevated"],
@@ -643,6 +668,10 @@
   }
 
   @media (prefers-reduced-transparency: reduce) {
+    .material-overlay,
+    .material-scrim {
+      backdrop-filter: none;
+    }
     :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"],
     :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="panel"],
     :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="elevated"],
