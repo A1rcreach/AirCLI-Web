@@ -7,3 +7,6 @@ export { PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 export { extensionOf, writeExtensions, type ExtAction, type ExtArgs, type ExtParam } from "./ext";
 export { ExtFields } from "./ExtForm";
 export { useExtForm } from "./ext-form";
+
+/** 跨模块取用本模块数据源的唯一入口（模块内部仍可直接 useSources()）。 */
+export { useServicesSource } from "./use-services-source";

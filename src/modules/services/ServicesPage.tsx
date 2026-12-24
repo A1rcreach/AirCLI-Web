@@ -26,7 +26,7 @@ import { sharedId } from "../../primitive/shared-id";
 import { NewServiceButton } from "./CreateService";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { usePhaseLabel } from "./use-labels";
-import { installedRuntimes } from "../runtimes/public";
+import { installedRuntimes, useRuntimesSource } from "../runtimes/public";
 import { LIST_POLL_MS, bootEnabled, filterServices, isAutoObserved, openCandidates, isDrifted, phaseColor, phaseCounts, refName, type ServiceSearch } from "./model";
 import { PHASES } from "./search";
 import { type Phase, type Service } from "./source";
@@ -36,7 +36,8 @@ import { type Phase, type Service } from "./source";
  */
 export function ServicesPage({ search }: { search: ServiceSearch }) {
   const { t, text } = useI18n();
-  const { services: source, runtimes: runtimeSource } = useSources();
+  const { services: source } = useSources();
+  const runtimeSource = useRuntimesSource();
   const { navigate } = useNavigation();
   const hostId = useCurrentHostId();
   const phaseLabel = usePhaseLabel();

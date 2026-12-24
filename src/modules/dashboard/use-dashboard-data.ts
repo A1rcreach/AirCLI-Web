@@ -2,14 +2,15 @@ import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAvailability } from "../../access";
 import { useAppClient, useDomainQuery, useHostQuery, useTelemetryCluster, queryKeys, queryMatchers } from "../../api";
-import { useSources } from "../../app/sources-context";
 import { useNow } from "../../primitive/time";
-import { asNodeStatus, type NodeStatus } from "../nodes/public";
-import { phaseCounts } from "../services/public";
-import { expiryTier } from "../certificates/public";
+import { asNodeStatus, useNodesSource, type NodeStatus } from "../nodes/public";
+import { phaseCounts, useServicesSource } from "../services/public";
+import { expiryTier, useCertsSource } from "../certificates/public";
 import { useInbox } from "../notifications/public";
 import type { TelemetrySeriesPoint } from "../../contract/contract";
 import { useDashboardPrefs } from "./layout-prefs";
+import { useMonitorSource } from "../monitoring/public";
+import { useAuditSource } from "../audit/public";
 
 /**
  * 看板数据聚合：布局偏好 → 刷新节拍 → 各域查询（按权限启用）→ 节点范围 → 遥测序列合并 → KPI 汇总。
@@ -21,7 +22,11 @@ export function useDashboardData() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(() => Date.now());
 
-  const { nodes: nodesSource, services: servicesSource, certs: certsSource, monitor: monitorSource, audit: auditSource } = useSources();
+  const nodesSource = useNodesSource();
+  const servicesSource = useServicesSource();
+  const certsSource = useCertsSource();
+  const monitorSource = useMonitorSource();
+  const auditSource = useAuditSource();
 
   const refetchMs: number | false = prefs.refreshSec > 0 ? prefs.refreshSec * 1000 : false;
 

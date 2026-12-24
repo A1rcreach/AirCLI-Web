@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestNodesSource, SAMPLE_HUB } from "./testing";
+import { ControlError } from "../../control";
 import { isJobTerminal, jobPollInterval } from "./model";
 import type { RestoreJob, SyncJob } from "./source";
 
@@ -53,6 +54,8 @@ const restoreJob = (phase: string): RestoreJob => ({
 afterEach(() => {
   vi.useRealTimers();
 });
+
+const JOB = 3000;
 
 describe("任务详情轮询", () => {
   it("终态枚举：succeeded / failed / cancelled 为终态，prepared 等仍在推进", () => {
@@ -151,5 +154,27 @@ describe("任务详情轮询", () => {
     await vi.waitFor(() => expect(preparedCalls).toBe(1));
     await vi.advanceTimersByTimeAsync(9500);
     expect(preparedCalls).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("任务详情轮询：读取失败时的停止条件", () => {
+  const err = (status: number) => new ControlError(status, "probe", null, null, null);
+
+  it.each([401, 403, 404, 501])("尚未取到数据且 HTTP %i 这类不可重试错误：停止 3 秒轮询", (status) => {
+    expect(jobPollInterval({ state: { status: "error", error: err(status) } })).toBe(false);
+  });
+
+  it.each([408, 429, 500, 503])("HTTP %i 这类短暂失败：继续每 3 秒轮询", (status) => {
+    expect(jobPollInterval({ state: { status: "error", error: err(status) } })).toBe(JOB);
+  });
+
+  it("已有数据后刷新遇到 404 也停止；遇到 500 时按数据是否终态决定", () => {
+    expect(jobPollInterval({ state: { status: "error", error: err(404), data: { phase: "committing" } } })).toBe(false);
+    expect(jobPollInterval({ state: { status: "error", error: err(500), data: { phase: "committing" } } })).toBe(JOB);
+    expect(jobPollInterval({ state: { status: "success", data: { phase: "succeeded" } } })).toBe(false);
+  });
+
+  it("非 HTTP 错误（网络异常）继续轮询", () => {
+    expect(jobPollInterval({ state: { status: "error", error: new Error("offline") } })).toBe(JOB);
   });
 });

@@ -13,12 +13,14 @@ import { PageScaffold } from "../../layout/PageScaffold";
 import { JobPhaseBadge, TargetPhaseBadge } from "./labels";
 import { jobPollInterval, jobReallySucceeded, restoreReadyToConfirm } from "./model";
 import { unixSeconds } from "../../primitive/time";
+import { useServicesSource } from "../services/public";
 
 /** /nodes/restore/$id：恢复任务详情；本机即目标（Hub 已启用且 Hub 状态的本机节点编号等于目标节点编号）且目标已暂存时可在本机确认恢复（成功后保持停止）。 */
 export function RestoreJobDetail({ id }: { id: string }) {
   const { t, format } = useI18n();
   const hostId = useCurrentHostId();
-  const { nodes: source, services } = useSources();
+  const { nodes: source } = useSources();
+  const services = useServicesSource();
   const cancelRestore = useActionMutation({
     mutationFn: () => source.cancelRestore(id),
     success: () => t("nodes.job.cancelled"),

@@ -117,7 +117,7 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
                           layoutId={`cmd-active-${listId}`}
                           transition={SPRING_SNAPPY}
                           aria-hidden
-                          className="pointer-events-none absolute inset-0 rounded-md bg-selected shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
+                          className="pointer-events-none absolute inset-0 rounded-md bg-selected shadow-highlight"
                         />
                       ) : null}
                       <span className="relative z-1 min-w-0 truncate">{command.label}</span>

@@ -4,6 +4,18 @@ import { join } from "node:path";
 import { BREAKPOINTS } from "../primitive/viewport";
 
 const root = join(import.meta.dirname, "..");
+
+/**
+ * 字面色值：十六进制色，或颜色函数后紧跟数字 / 小数的写法。
+ * 边界用 (?<![a-zA-Z0-9-]) 而不是 \b，这样 Tailwind 任意值里以下划线相连的写法（shadow-[inset_0_1px_0_rgb(...)]、bg-[rgb(...)]）也能识别；
+ * 覆盖 rgb/rgba/hsl/hsla/hwb/lab/lch/oklab/oklch。运行时拼接的 "rgb(" + x 不含字面数值，不算字面色值。
+ */
+const LITERAL_COLOR = /(?<![a-zA-Z0-9-])(?:(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]|#[0-9a-fA-F]{3,8}\b)/;
+
+function hasLiteralColor(text: string): boolean {
+  const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  return LITERAL_COLOR.test(code);
+}
 const tokens = readFileSync(join(root, "styles/tokens.css"), "utf8");
 
 function walk(dir: string): string[] {
@@ -22,7 +34,7 @@ describe("设计 token", () => {
 
   it("组件与布局里不出现字面量色值，只用变量", () => {
     const files = [...walk(join(root, "components")), ...walk(join(root, "layout"))].filter((f) => /\.(tsx?|css)$/.test(f) && !f.endsWith(".test.tsx"));
-    const offenders = files.filter((f) => /#[0-9a-fA-F]{3,8}\b|\brgb\(\s*\d/.test(readFileSync(f, "utf8").replace(/rgb\(255_255_255\/0\.28\)|rgb\(0_0_0\/0\.12\)/g, "")));
+    const offenders = files.filter((f) => hasLiteralColor(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 1));
     expect(offenders).toEqual([]);
   });
 
@@ -47,7 +59,7 @@ describe("设计 token", () => {
     const files = [...walk(join(root, "settings")), ...walk(join(root, "modules"))].filter(
       (f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"),
     );
-    const literalColor = /\b(?:rgba?|hsla?|hwb|lab|lch)\(|#[0-9a-fA-F]{3,8}\b/;
+    const literalColor = LITERAL_COLOR;
     const offenders: string[] = [];
     for (const f of files) {
       const text = readFileSync(f, "utf8");
@@ -62,6 +74,52 @@ describe("设计 token", () => {
       if (literalColor.test(code)) offenders.push(rel + ": literal color");
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("字面色值守卫识别 Tailwind 任意值（下划线相连）、oklch/oklab 与模板字符串，且不误伤 color-mix 与运行时拼接", () => {
+    for (const bad of [
+      "shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]",
+      "bg-[rgb(255_255_255/0.28)]",
+      "shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)]",
+      "color: oklch(0.7 0.1 120)",
+      "color: oklab(0.7 0.1 0.1)",
+      "style={{ color: `oklch(0.78 0.12 ${hue})` }}",
+      "border-color: rgba(0, 0, 0, 0.2)",
+      "color: #fff",
+    ]) expect(hasLiteralColor(bad), bad).toBe(true);
+    for (const ok of [
+      "color-mix(in oklab, currentColor 13%, transparent)",
+      'return "rgb(" + level(v) + " " + level(v) + " " + level(v) + ")";',
+      "shadow-(--overlay-shadow)",
+      "bg-hold-progress shadow-well",
+    ]) expect(hasLiteralColor(ok), ok).toBe(false);
+  });
+
+  it("主题预览磨砂令牌在 :root 有默认值，glass 主题可覆写，任何主题都不会静默透明", () => {
+    const rootStart = tokens.indexOf("@layer tokens {\n:root {");
+    expect(rootStart).toBeGreaterThan(-1);
+    const rootBlock = tokens.slice(rootStart, tokens.indexOf("\n}", rootStart));
+    for (const tok of ["--theme-preview-frost-blob-a", "--theme-preview-frost-blob-b", "--theme-preview-frost-pane-bg", "--theme-preview-frost-pane-border", "--theme-preview-frost-pane-shadow"]) {
+      expect(rootBlock, tok).toMatch(new RegExp(tok + ":\\s*[^;]+;"));
+    }
+  });
+
+  it("合并日志成员标签的亮度 / 彩度按主题定义，浅色与玻璃主题更暗以保证对比度", () => {
+    const block = (sel: string) => {
+      const i = tokens.indexOf(sel + " {");
+      expect(i, sel).toBeGreaterThan(-1);
+      return tokens.slice(i, tokens.indexOf("\n}", i));
+    };
+    const lOf = (b: string) => Number(/--log-member-l:\s*([\d.]+)/.exec(b)?.[1]);
+    const dark = lOf(block(':root,\n[data-theme="dark"]'));
+    expect(dark).toBeGreaterThan(0.6);
+    for (const sel of ['[data-theme="light"]', '[data-theme="glass"]']) {
+      const l = lOf(block(sel));
+      expect(l, sel).toBeGreaterThan(0);
+      expect(l, sel).toBeLessThan(0.6);
+    }
+    const materials = readFileSync(join(root, "styles/materials.css"), "utf8");
+    expect(materials).toContain("oklch(var(--log-member-l) var(--log-member-c) var(--log-member-hue, 0))");
   });
 
   it("不存在杂物目录", () => {

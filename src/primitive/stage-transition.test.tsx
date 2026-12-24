@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, screen, waitFor } from "@testing-library/react";
@@ -13,6 +13,41 @@ import { installStageParallax, parallaxOffset, PARALLAX } from "./stage-parallax
 import { Button } from "../components/base/Button";
 
 const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
+/**
+ * 确定性帧推进：把 requestAnimationFrame 换成手动队列，测试自己推进帧，
+ * 不再依赖真实 rAF 在并行高负载下能否于 waitFor 超时前执行。afterEach 还原。
+ */
+function installManualFrames() {
+  let nextId = 1;
+  const queue = new Map<number, FrameRequestCallback>();
+  const raf = vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((cb) => {
+    const id = nextId++;
+    queue.set(id, cb);
+    return id;
+  });
+  const caf = vi.spyOn(globalThis, "cancelAnimationFrame").mockImplementation((id) => {
+    queue.delete(id);
+  });
+  return {
+    /** 执行当前已排队的全部帧（帧内新排的帧留到下一次推进） */
+    flush() {
+      const pending = [...queue.values()];
+      queue.clear();
+      for (const cb of pending) cb(performance.now());
+    },
+    get pending() {
+      return queue.size;
+    },
+    restore() {
+      raf.mockRestore();
+      caf.mockRestore();
+    },
+  };
+}
+
+/** 连续挂载两棵完整路由树的用例：并行负载下挂载本身可能超过默认异步等待，放宽等待上限但不放宽断言 */
+const ROUTE_MOUNT_WAIT = { timeout: 8000 };
+
 const motionCss = readFileSync(join(import.meta.dirname, "../styles/motion.css"), "utf8");
 
 afterEach(() => {
@@ -53,13 +88,13 @@ describe("共享元素无缝变形（第 5 条）", () => {
     const servicesSource = createTestServicesSource({ services: [service({ name: "web" })] });
     const accessSource = createTestFactSource({ ops: READS });
     const { unmount } = await renderRoute("/hosts/local/services", { servicesSource, accessSource });
-    await screen.findByText("web");
+    await screen.findByText("web", undefined, ROUTE_MOUNT_WAIT);
     expect(document.querySelectorAll('[data-shared-motion="on"]').length).toBeGreaterThanOrEqual(3);
     unmount();
 
     await renderRoute("/hosts/local/services/web", { servicesSource, accessSource });
-    await waitFor(() => expect(document.querySelector("[data-shared-dest]")).not.toBeNull());
-    await waitFor(() => expect(document.querySelectorAll('[data-shared-motion="on"]').length).toBeGreaterThanOrEqual(3));
+    await waitFor(() => expect(document.querySelector("[data-shared-dest]")).not.toBeNull(), ROUTE_MOUNT_WAIT);
+    await waitFor(() => expect(document.querySelectorAll('[data-shared-motion="on"]').length).toBeGreaterThanOrEqual(3), ROUTE_MOUNT_WAIT);
     // 页头表面 + 状态球 + 名称
     expect(document.querySelectorAll('[data-shared-motion="on"]').length).toBeGreaterThanOrEqual(3);
   });
@@ -67,8 +102,13 @@ describe("共享元素无缝变形（第 5 条）", () => {
 
 describe("视差景深层次（第 6 条）", () => {
   const cleanups: Array<() => void> = [];
+  let frames: ReturnType<typeof installManualFrames>;
+  beforeEach(() => {
+    frames = installManualFrames();
+  });
   afterEach(() => {
     while (cleanups.length) cleanups.pop()?.();
+    frames.restore();
     document.querySelectorAll("main#main, [data-stage-backdrop]").forEach((el) => el.remove());
     delete document.documentElement.dataset.motion;
   });
@@ -89,7 +129,6 @@ describe("视差景深层次（第 6 条）", () => {
     document.body.appendChild(main);
     return { main, region, backdrop, headGlow };
   }
-  const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 
   it("位移与滚动方向相反、随滚动增大并被上限钳制", () => {
     expect(parallaxOffset(0, 0.07, 26)).toBe(0);
@@ -104,7 +143,9 @@ describe("视差景深层次（第 6 条）", () => {
     const off = installStageParallax();
     cleanups.push(off, () => main.remove(), () => backdrop.remove());
     region.dispatchEvent(new Event("scroll"));
-    await waitFor(() => expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("-14px"));
+    expect(frames.pending).toBe(1);
+    frames.flush();
+    expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("-14px");
     expect(headGlow.style.getPropertyValue("--stage-parallax-mid")).toBe("-7px");
     // 防闪守卫：绝不向 <html> 写任何滚动 CSS 变量
     expect(document.documentElement.style.getPropertyValue("--stage-scroll-y")).toBe("");
@@ -126,8 +167,8 @@ describe("视差景深层次（第 6 条）", () => {
     const off = installStageParallax();
     cleanups.push(off, () => main.remove(), () => backdrop.remove(), () => outside.remove());
     outside.dispatchEvent(new Event("scroll"));
-    await frame();
-    await frame();
+    frames.flush();
+    frames.flush();
     expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
     off();
     main.remove();
@@ -142,8 +183,8 @@ describe("视差景深层次（第 6 条）", () => {
     const off = installStageParallax();
     cleanups.push(off, () => main.remove(), () => backdrop.remove());
     region.dispatchEvent(new Event("scroll"));
-    await frame();
-    await frame();
+    frames.flush();
+    frames.flush();
     expect(backdrop.style.getPropertyValue("--stage-parallax-back")).toBe("0px");
     expect(headGlow.style.getPropertyValue("--stage-parallax-mid")).toBe("0px");
     off();
@@ -161,6 +202,13 @@ describe("视差景深层次（第 6 条）", () => {
 
 describe("光影交互编排（第 7 条）", () => {
   // 光影监听已由 AppProviders 的 StageEffects 在渲染时全局安装
+  let frames: ReturnType<typeof installManualFrames>;
+  beforeEach(() => {
+    frames = installManualFrames();
+  });
+  afterEach(() => {
+    frames.restore();
+  });
   const rect = (left: number, top: number) => ({ left, top, width: 100, height: 40, right: left + 100, bottom: top + 40, x: left, y: top, toJSON: () => ({}) });
 
   it("按钮带有光影层，指针移动写入 --pointer-x / --pointer-y", async () => {
@@ -170,7 +218,9 @@ describe("光影交互编排（第 7 条）", () => {
     expect(btn.querySelector(":scope > [data-light-layer]")).not.toBeNull();
     vi.spyOn(btn, "getBoundingClientRect").mockReturnValue(rect(10, 20));
     btn.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 40, clientY: 30 }));
-    await waitFor(() => expect(btn.style.getPropertyValue("--pointer-x")).toBe("30.0px"));
+    expect(frames.pending).toBeGreaterThanOrEqual(1);
+    act(() => frames.flush());
+    expect(btn.style.getPropertyValue("--pointer-x")).toBe("30.0px");
     expect(btn.style.getPropertyValue("--pointer-y")).toBe("10.0px");
   });
 

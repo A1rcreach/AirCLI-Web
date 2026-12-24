@@ -77,7 +77,7 @@ export function TabLinks({
     <nav
       ref={rail}
       aria-label={label}
-      className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-line-subtle bg-inset p-1 shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)]"
+      className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-line-subtle bg-inset p-1 shadow-well"
     >
       {tabs.map((tab) => (
         <AppLink

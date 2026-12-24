@@ -76,7 +76,7 @@ export function HoldToConfirmButton({ children, onConfirm, holdMs, size = "md", 
     >
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 origin-left bg-[rgb(255_255_255/0.28)]"
+        className="pointer-events-none absolute inset-0 origin-left bg-hold-progress"
         style={{
           transform: phase === "idle" ? "scaleX(0)" : "scaleX(1)",
           transitionProperty: "transform",

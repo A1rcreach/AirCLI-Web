@@ -35,7 +35,7 @@ export function ListField({ label, description, error, optional, placeholder, mo
     <FieldFrame id={id} label={label} description={description} error={error} optional={optional}>
       <div
         className={clsx(
-          "flex min-h-8 w-full flex-wrap items-center gap-1 rounded-sm border border-line bg-(--input-bg) px-1.5 py-1 text-sm text-fg shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)] transition-[border-color,box-shadow] duration-fast hover:border-line-strong focus-within:border-(--color-focus) focus-within:shadow-[0_0_0_3px_var(--color-accent-tint)] data-[invalid=true]:border-state-danger",
+          "flex min-h-8 w-full flex-wrap items-center gap-1 rounded-sm border border-line bg-(--input-bg) px-1.5 py-1 text-sm text-fg shadow-well transition-[border-color,box-shadow] duration-fast hover:border-line-strong focus-within:border-(--color-focus) focus-within:shadow-[0_0_0_3px_var(--color-accent-tint)] data-[invalid=true]:border-state-danger",
           disabled && "opacity-60",
         )}
         data-invalid={Boolean(error)}

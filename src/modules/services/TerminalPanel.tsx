@@ -43,13 +43,37 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
   const [screen, setScreenState] = useState<TermScreen>(() => writeScreen(createScreen(DEFAULT_COLS, DEFAULT_ROWS), "\x1b[2m" + t("services.terminal.idleHint", { cmd: SHELLS[0] }) + "\x1b[0m"));
   const screenRef = useRef(screen);
   const session = useRef<TerminalSession | null>(null);
+  /**
+   * 会话代际：每次新建会话或作用域（节点 / 服务）切换都递增。回调只在自己那一代仍是当前代时才生效，
+   * 旧会话迟到的 onStart / onOutput / onEnd 不会污染新节点或新服务的屏幕与状态。
+   */
+  const generation = useRef(0);
   const size = useRef({ cols: DEFAULT_COLS, rows: DEFAULT_ROWS });
   const title = tOr(panel.title, panel.title);
+  /** 未连接时的初始屏幕：一句浅色提示（与首次挂载时一致） */
+  const idleScreen = useCallback(
+    () => writeScreen(createScreen(size.current.cols, size.current.rows), "\x1b[2m" + t("services.terminal.idleHint", { cmd: SHELLS[0] }) + "\x1b[0m"),
+    [t],
+  );
+  // 清理函数只读取最新的初始屏幕，不把 idleScreen 放进依赖：切换语言不应断开当前会话
+  const idleScreenRef = useRef(idleScreen);
+  useEffect(() => {
+    idleScreenRef.current = idleScreen;
+  }, [idleScreen]);
 
-  useEffect(() => () => {
-    session.current?.close();
-    session.current = null;
-  }, [nodeId, s.name]);
+  // 作用域切换（换节点或换服务）：关掉旧会话，状态复位为未连接，屏幕回到初始提示
+  useEffect(
+    () => () => {
+      generation.current += 1;
+      session.current?.close();
+      session.current = null;
+      setState({ kind: "idle" });
+      const next = idleScreenRef.current();
+      screenRef.current = next;
+      setScreenState(next);
+    },
+    [nodeId, s.name],
+  );
 
   /** 改屏幕；程序的查询（设备属性、光标位置……）产生的回答原样发回给它 */
   const update = useCallback((change: (sc: TermScreen) => TermScreen) => {
@@ -71,7 +95,11 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
         : null;
 
   const connect = () => {
-    session.current?.close();
+    const gen = ++generation.current;
+    const previous = session.current;
+    session.current = null;
+    previous?.close();
+    const current = () => generation.current === gen;
     const decoder = new TextDecoder();
     const { cols, rows } = size.current;
     update(() => createScreen(cols, rows));
@@ -80,14 +108,17 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
       { name: s.name, cmd: [shell], user, tty: true, rows, cols },
       {
         onStart: (container) => {
+          if (!current()) return;
           setState({ kind: "live", container });
           note(t("services.terminal.started", { container: container.slice(0, 12) }), 2);
         },
         onOutput: (bytes) => {
+          if (!current()) return;
           const text = decoder.decode(bytes, { stream: true });
           update((sc) => writeScreen(sc, text));
         },
         onEnd: (end) => {
+          if (!current()) return;
           session.current = null;
           setState({ kind: "ended", end });
           const text = endText(end);

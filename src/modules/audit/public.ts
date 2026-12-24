@@ -2,3 +2,6 @@
 export { pairRequests, requestResult, type RequestResult } from "./model";
 export { ResultBadge } from "./labels";
 export type { DecisionRecord } from "./source";
+
+/** 跨模块取用本模块数据源的唯一入口（模块内部仍可直接 useSources()）。 */
+export { useAuditSource } from "./use-audit-source";

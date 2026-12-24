@@ -69,7 +69,7 @@ export function lazyHostSource<T extends object>(
 
 /**
  * 服务域宿主机代理：同步锁定发起时刻的 nodeId；terminal 同步返回转发句柄，实现加载完成后接上同一节点的真实会话。
- * 加载完成前的输入与尺寸调整按序缓存；close 立即生效且不会再打开会话。实现加载失败按连接异常（1006）结束。
+ * 加载完成前的输入与尺寸调整按序缓存；close 立即生效且不会再打开会话，实现尚未接上时 close 以客户端关闭（1000）结束。实现加载失败按连接异常（1006）结束。
  */
 export function lazyServicesSource(
   getNodeId: () => string | null,
@@ -100,9 +100,12 @@ export function lazyServicesSource(
       write: (text) => forward((s) => s.write(text)),
       resize: (rows, cols) => forward((s) => s.resize(rows, cols)),
       close: () => {
+        if (closed) return;
         closed = true;
         queued.length = 0;
-        real?.close();
+        // 真实会话已接上时由它的关闭回调结束；尚未接上（实现仍在加载）时直接以客户端关闭结束，调用方不会停在连接中
+        if (real) real.close();
+        else events.onEnd({ kind: "closed", code: 1000, reason: null });
       },
     };
   };

@@ -6,3 +6,6 @@ export { InventoryList } from "./InventoryList";
 export { NodeEditDialog } from "./NodeEditDialog";
 export { DesiredDialog } from "./DesiredDialog";
 export { usePrefetchNodeDetail, useNodeDetailGovernance } from "./use-node-prefetch";
+
+/** 跨模块取用本模块数据源的唯一入口（模块内部仍可直接 useSources()）。 */
+export { useNodesSource } from "./use-nodes-source";

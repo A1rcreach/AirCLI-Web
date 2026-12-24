@@ -1,5 +1,5 @@
 import { useActionMutation } from "../../api";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type UIEvent } from "react";
 import { clsx } from "clsx";
 import { ArrowDown, Check, ChevronDown, Eraser, Pause, Play, RotateCw, Scissors, SlidersHorizontal } from "lucide-react";
 import { showBackendText } from "../../i18n/backend-text";
@@ -412,7 +412,7 @@ function MemberLine({ text, members, wrap, pattern }: { text: string; members: r
   return (
     <>
       {split ? (
-        <span className="w-32 shrink-0 truncate select-none" style={{ color: `oklch(0.78 0.12 ${hue})` }} title={split.member}>
+        <span className="ac-log-member w-32 shrink-0 truncate select-none" style={{ "--log-member-hue": hue } as CSSProperties} title={split.member}>
           {split.member}
         </span>
       ) : null}

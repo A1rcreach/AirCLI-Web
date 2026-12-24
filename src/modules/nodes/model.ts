@@ -1,3 +1,4 @@
+import { isNonRetryableHttpError } from "../../api/retry";
 import type { BadgeTone } from "../../components/base/Badge";
 
 /** 节点名录状态（契约 NodeInfo.status） */
@@ -74,8 +75,13 @@ export function isJobTerminal(phase: string): boolean {
 
 const JOB_POLL_MS = 3000;
 
-/** 任务详情的轮询间隔：未结束（或尚未取到）时每 3 秒，进入终态后停止。 */
-export function jobPollInterval(query: { state: { data?: { phase: string } } }): number | false {
+/**
+ * 任务详情的轮询间隔：未结束（或尚未取到）时每 3 秒，进入终态后停止。
+ * 最近一次读取以不可重试的 HTTP 错误失败（如 401 / 403 / 404 / 501）时也停止：再轮询只会重复同一个确定性失败；
+ * 408 / 429 / 5xx 等短暂失败仍继续轮询。
+ */
+export function jobPollInterval(query: { state: { data?: { phase: string }; status?: string; error?: unknown } }): number | false {
+  if (query.state.status === "error" && isNonRetryableHttpError(query.state.error)) return false;
   const phase = query.state.data?.phase;
   return phase !== undefined && isJobTerminal(phase) ? false : JOB_POLL_MS;
 }

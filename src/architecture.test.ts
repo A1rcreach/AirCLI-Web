@@ -863,31 +863,192 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
     sshKeys: "host-users",
     sshd: "host-users",
     identity: "identity",
+    template: "identity",
     monitor: "monitoring",
     nodes: "nodes",
     notifications: "notifications",
     runtimes: "runtimes",
     services: "services",
     system: "system",
-    template: "identity",
   };
 
-  it("src/modules/<A> 只能读取自己拥有的 AppSources 字段，跨模块协作必须经 public.ts", () => {
+  /**
+   * 用 TypeScript AST 找出一个文件里对 useSources() 结果的全部字段读取，覆盖：
+   * - 直接读取：useSources().foo、useSources()["foo"]、useSources()?.foo
+   * - 解构：const { foo, bar: b, ...rest } = useSources()（含默认值、嵌套不涉及）
+   * - 别名：const s = useSources(); s.foo / s["foo"] / const { foo } = s / const t = s; t.foo / s = useSources()
+   * - 导入别名与命名空间导入：import { useSources as u }、import * as ctx; ctx.useSources()
+   * 无法静态判定字段的整体逃逸（把 useSources() 作为参数传递、放进数组/对象、动态下标）记为 <escape>，在模块内一律视为违规。
+   */
+  function sourceReads(rel: string, text: string): { field: string; line: number }[] {
+    if (!text.includes("useSources")) return [];
+    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const hookNames = new Set<string>();
+    const namespaces = new Set<string>();
+    for (const st of sf.statements) {
+      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !/sources-context$/.test(st.moduleSpecifier.text)) continue;
+      const nb = st.importClause?.namedBindings;
+      if (nb && ts.isNamedImports(nb)) {
+        for (const el of nb.elements) if ((el.propertyName ?? el.name).text === "useSources") hookNames.add(el.name.text);
+      } else if (nb && ts.isNamespaceImport(nb)) namespaces.add(nb.name.text);
+    }
+    if (hookNames.size === 0 && namespaces.size === 0) return [];
+
+    const unwrap = (n: ts.Node): ts.Node => {
+      let cur = n;
+      while (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur) || ts.isNonNullExpression(cur) || ts.isSatisfiesExpression(cur)) cur = cur.expression;
+      return cur;
+    };
+    const isHookCall = (n: ts.Node): boolean => {
+      const e = unwrap(n);
+      if (!ts.isCallExpression(e)) return false;
+      const callee = unwrap(e.expression);
+      if (ts.isIdentifier(callee)) return hookNames.has(callee.text);
+      return ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && namespaces.has(callee.expression.text) && callee.name.text === "useSources";
+    };
+
+    // 收集持有 useSources() 结果的变量别名（不动点迭代，覆盖别名的别名）
+    const aliases = new Set<string>();
+    const isAliasRef = (n: ts.Node): boolean => {
+      const e = unwrap(n);
+      return ts.isIdentifier(e) && aliases.has(e.text);
+    };
+    const isSourcesValue = (n: ts.Node): boolean => isHookCall(n) || isAliasRef(n);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      const visit = (n: ts.Node) => {
+        if (ts.isVariableDeclaration(n) && n.initializer && isSourcesValue(n.initializer) && ts.isIdentifier(n.name) && !aliases.has(n.name.text)) {
+          aliases.add(n.name.text);
+          changed = true;
+        }
+        if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken && isSourcesValue(n.right) && ts.isIdentifier(n.left) && !aliases.has(n.left.text)) {
+          aliases.add(n.left.text);
+          changed = true;
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+
+    const reads: { field: string; line: number }[] = [];
+    const lineOf = (n: ts.Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+    const record = (field: string, n: ts.Node) => reads.push({ field, line: lineOf(n) });
+    const bindingName = (p: ts.BindingElement): string | null => {
+      const key = p.propertyName ?? p.name;
+      if (ts.isIdentifier(key) || ts.isStringLiteral(key)) return key.text;
+      return null;
+    };
+
+    /** 处理一次“拿到 sources 对象”的表达式：根据它被怎样使用记录字段读取 */
+    const consume = (value: ts.Node) => {
+      let parent: ts.Node = value.parent;
+      let current: ts.Node = value;
+      while (parent && (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isNonNullExpression(parent) || ts.isSatisfiesExpression(parent))) {
+        current = parent;
+        parent = parent.parent;
+      }
+      void current;
+      if (ts.isPropertyAccessExpression(parent) && unwrap(parent.expression) === unwrap(value)) return record(parent.name.text, value);
+      if (ts.isElementAccessExpression(parent) && unwrap(parent.expression) === unwrap(value)) {
+        const arg = unwrap(parent.argumentExpression);
+        if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) return record(arg.text, value);
+        return record("<escape>", value);
+      }
+      if (ts.isVariableDeclaration(parent) && parent.initializer && unwrap(parent.initializer) === unwrap(value)) {
+        if (ts.isIdentifier(parent.name)) return; // 别名本身，后续使用时再记录
+        if (ts.isObjectBindingPattern(parent.name)) {
+          for (const el of parent.name.elements) {
+            if (el.dotDotDotToken) {
+              if (ts.isIdentifier(el.name)) aliases.add(el.name.text);
+              continue;
+            }
+            const key = bindingName(el);
+            record(key ?? "<escape>", el);
+          }
+          return;
+        }
+        return record("<escape>", value);
+      }
+      if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && unwrap(parent.right) === unwrap(value)) {
+        if (ts.isIdentifier(parent.left)) return;
+        return record("<escape>", value);
+      }
+      record("<escape>", value);
+    };
+
+    // rest 解构出的别名需要再跑一次别名传播
+    const collectRest = () => {
+      let again = true;
+      while (again) {
+        again = false;
+        const visit = (n: ts.Node) => {
+          if (ts.isVariableDeclaration(n) && n.initializer && isAliasRef(n.initializer) && ts.isIdentifier(n.name) && !aliases.has(n.name.text)) {
+            aliases.add(n.name.text);
+            again = true;
+          }
+          ts.forEachChild(n, visit);
+        };
+        visit(sf);
+      }
+    };
+
+    const scan = () => {
+      reads.length = 0;
+      const visit = (n: ts.Node) => {
+        if (isHookCall(n)) consume(n);
+        else if (ts.isIdentifier(n) && aliases.has(n.text)) {
+          const p = n.parent;
+          const declared = (ts.isVariableDeclaration(p) && p.name === n) || (ts.isBindingElement(p) && p.name === n) || (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken && p.left === n);
+          if (!declared) consume(n);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    };
+    scan();
+    const before = aliases.size;
+    collectRest();
+    if (aliases.size !== before) scan();
+    return reads;
+  }
+
+  it("src/modules/<A> 只能读取自己拥有的 AppSources 字段，跨模块协作必须经对方模块 public.ts 导出的数据源 hook", () => {
     const offenders: string[] = [];
     for (const f of runtime) {
       const m = /^modules\/([^/]+)\//.exec(f.rel);
       if (!m) continue;
       const mod = m[1];
-      for (const hit of f.text.matchAll(/useSources\(\)\.([a-zA-Z0-9_]+)/g)) {
-        const key = hit[1];
-        if (!key) continue;
-        const owner = OWNER_BY_SOURCE[key];
-        if (owner && owner !== mod) {
-          offenders.push(`${f.rel}: useSources().${key} (owned by ${owner})`);
+      for (const hit of sourceReads(f.rel, f.text)) {
+        if (hit.field === "<escape>") {
+          offenders.push(f.rel + ":" + hit.line + ": useSources() 结果整体逃逸，无法静态判定读取的字段");
+          continue;
         }
+        const owner = OWNER_BY_SOURCE[hit.field];
+        if (owner && owner !== mod) offenders.push(f.rel + ":" + hit.line + ": useSources() -> " + hit.field + " (owned by " + owner + ")");
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("守卫能识别解构、别名、别名的别名、字符串下标、导入别名与命名空间导入写法", () => {
+    const imp = 'import { useSources } from "../../app/sources-context";\n';
+    const fields = (code: string) => sourceReads("modules/services/X.tsx", imp + code).map((r) => r.field);
+    expect(fields("const a = useSources().audit;")).toEqual(["audit"]);
+    expect(fields("const { audit } = useSources();")).toEqual(["audit"]);
+    expect(fields("const { audit: a, nodes: n } = useSources();")).toEqual(["audit", "nodes"]);
+    expect(fields("const s = useSources();\nconst x = s.audit;")).toEqual(["audit"]);
+    expect(fields("const s = useSources();\nconst { audit } = s;")).toEqual(["audit"]);
+    expect(fields("const s = useSources();\nconst t = s;\nconst x = t.audit;")).toEqual(["audit"]);
+    expect(fields('const s = useSources();\nconst x = s["audit"];')).toEqual(["audit"]);
+    expect(fields("const a = useSources()?.audit;")).toEqual(["audit"]);
+    expect(fields("let s;\ns = useSources();\nconst x = s.audit;")).toEqual(["audit"]);
+    expect(fields("const { services, ...rest } = useSources();\nconst x = rest.audit;")).toEqual(["services", "audit"]);
+    expect(fields("const f = (s: unknown) => s;\nconst x = f(useSources());")).toEqual(["<escape>"]);
+    expect(sourceReads("modules/services/X.tsx", 'import { useSources as u } from "../../app/sources-context";\nconst { audit } = u();').map((r) => r.field)).toEqual(["audit"]);
+    expect(sourceReads("modules/services/X.tsx", 'import * as ctx from "../../app/sources-context";\nconst { audit } = ctx.useSources();').map((r) => r.field)).toEqual(["audit"]);
+    // 同名局部变量不是别名时不误报
+    expect(fields("const s = { audit: 1 };\nconst x = s.audit;")).toEqual([]);
   });
 });
 

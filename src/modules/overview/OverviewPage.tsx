@@ -3,7 +3,6 @@ import { Plus, RotateCcw, Server } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useAccessState } from "../../access";
 import { queryKeys, useDomainQuery, useTelemetryCluster } from "../../api";
-import { useSources } from "../../app/sources-context";
 import { useInbox } from "../notifications/public";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { AppLink, LOCAL_HOST_ID, useNavigation } from "../../routing";
@@ -12,9 +11,9 @@ import { useFavoriteHosts } from "../../primitive/host-favorites";
 import { BrandLoader, HostGridSkeleton, TableSkeleton } from "../../primitive/loading";
 import { useStaggerEntrance } from "../../motion";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { expiryTier } from "../certificates/public";
-import { LIST_POLL_MS, phaseCounts } from "../services/public";
-import { STATUS_POLL_MS } from "../sites/public";
+import { expiryTier, useCertsSource } from "../certificates/public";
+import { LIST_POLL_MS, phaseCounts, useServicesSource } from "../services/public";
+import { STATUS_POLL_MS, useGatewaySource } from "../sites/public";
 import { OverviewBentoHero } from "./OverviewBentoHero";
 import { HostWallToolbar } from "./HostWallToolbar";
 import { HostCard, type HubControlContext } from "./HostCard";
@@ -28,6 +27,8 @@ import {
 } from "./model";
 import { setOverviewHostView, useOverviewHostView } from "./prefs";
 import type { OverviewSearch } from "./search";
+import { useNodesSource } from "../nodes/public";
+import { useMonitorSource } from "../monitoring/public";
 
 /**
  * 旗舰全局主机态势墙（/overview）：
@@ -39,7 +40,11 @@ import type { OverviewSearch } from "./search";
 export function OverviewPage({ search }: { search?: OverviewSearch }) {
   const { t, format, locale } = useI18n();
   const { snapshot } = useAccessState();
-  const sources = useSources();
+  const nodesSource = useNodesSource();
+  const servicesSource = useServicesSource();
+  const certsSource = useCertsSource();
+  const gatewaySource = useGatewaySource();
+  const monitorSource = useMonitorSource();
   const { navigate } = useNavigation();
   const now = useNow();
   const favorites = useFavoriteHosts();
@@ -63,39 +68,39 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
 
   const nodesQuery = useDomainQuery(
     queryKeys.hub.nodes.list,
-    (signal) => sources.nodes.list(signal),
+    (signal) => nodesSource.list(signal),
     { enabled: canNodes },
   );
   const hubQuery = useDomainQuery(
     queryKeys.hub.nodes.hubStatus,
-    (signal) => sources.nodes.hubStatus(signal),
+    (signal) => nodesSource.hubStatus(signal),
     { enabled: canNodes },
   );
   const telemetry = useTelemetryCluster(canNodes);
 
   const servicesQuery = useDomainQuery(
     queryKeys.host.services.list(null),
-    (signal) => sources.services.list(signal),
+    (signal) => servicesSource.list(signal),
     { enabled: canServices, refetchInterval: LIST_POLL_MS },
   );
   const certsQuery = useDomainQuery(
     queryKeys.host.certs.list(null),
-    (signal) => sources.certs.list(signal),
+    (signal) => certsSource.list(signal),
     { enabled: canCerts },
   );
   const gatewayQuery = useDomainQuery(
     queryKeys.host.sites.status(null),
-    (signal) => sources.gateway.status(signal),
+    (signal) => gatewaySource.status(signal),
     { enabled: canGateway, refetchInterval: STATUS_POLL_MS },
   );
   const sitesQuery = useDomainQuery(
     queryKeys.host.sites.list(null),
-    (signal) => sources.gateway.sites(signal),
+    (signal) => gatewaySource.sites(signal),
     { enabled: canSites },
   );
   const findingsQuery = useDomainQuery(
     queryKeys.host.monitoring.findings(null, true),
-    (signal) => sources.monitor.findings(true, signal),
+    (signal) => monitorSource.findings(true, signal),
     { enabled: canMonitor },
   );
 

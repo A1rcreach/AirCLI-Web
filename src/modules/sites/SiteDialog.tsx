@@ -11,6 +11,7 @@ import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../..
 import { useSources } from "../../app/sources-context";
 import { draftIssue, draftOf, parseHosts, siteOf, type DraftIssue, type SiteDraft } from "./model";
 import type { GatewaySite } from "./source";
+import { useCertsSource } from "../certificates/public";
 
 const NO_CERT = "__none__";
 const ISSUE_KEY: Record<DraftIssue, MessageKey> = {
@@ -26,7 +27,8 @@ const ISSUE_KEY: Record<DraftIssue, MessageKey> = {
 /** 新建（site 为空）或整体替换一个站点。站点只写 ctl.db，要“应用到网关”才生效；父组件挂载它就是打开。 */
 export function SiteDialog({ site, onClose, onDone }: { site?: GatewaySite; onClose: () => void; onDone: (name: string) => void }) {
   const { t } = useI18n();
-  const { gateway: source, certs: certSource } = useSources();
+  const { gateway: source } = useSources();
+  const certSource = useCertsSource();
   const saveSite = useActionMutation({
     mutationFn: () => source.setSite(siteOf(draft)),
     success: () => t("sites.saved", { name: draft.name }),

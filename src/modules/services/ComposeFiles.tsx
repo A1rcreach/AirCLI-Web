@@ -21,6 +21,7 @@ import type { ComposeVersionInfo } from "../../contract/contract";
 import { lineDiff, type DiffLine } from "./model";
 import { useServiceDetail } from "./service-detail-context";
 import { useBytes } from "./use-labels";
+import { useRuntimesSource } from "../runtimes/public";
 
 /** 正在编辑的一份：哪个文件、基于哪个版本（0 = 还没有记录过）、改成什么 */
 interface Draft {
@@ -234,7 +235,7 @@ function Viewer({ path, version, previous, isLatest, empty, onEdit }: { path: st
 function useEditLock(): string | undefined {
   const { t } = useI18n();
   const { detail } = useServiceDetail();
-  const { runtimes } = useSources();
+  const runtimes = useRuntimesSource();
   const probe = useHostQuery((n) => queryKeys.host.runtimes.list(n), (signal) => runtimes.list(signal));
   if (detail.info.origin === "registered") return t("services.compose.registered");
   if (probe.data?.docker?.flavor === "podman") return t("services.compose.podman");

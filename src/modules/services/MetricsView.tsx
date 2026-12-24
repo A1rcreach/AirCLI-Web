@@ -11,13 +11,12 @@ import { Sparkline } from "../../components/composite/Sparkline";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";
 import { useServiceDetail } from "./service-detail-context";
-import { useMonitorCatalog } from "../monitoring/public";
+import { useMonitorCatalog, useMonitorSource } from "../monitoring/public";
 import { useMeasure, useMetricLabel } from "../monitoring/public";
 import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../monitoring/public";
 
@@ -139,7 +138,7 @@ function CollectedSection({ name, collect }: { name: string; collect: CollectCon
 /** 这个服务正在触发的告警（没有就不占位置） */
 function FiringAlerts({ name }: { name: string }) {
   const { t } = useI18n();
-  const { monitor: source } = useSources();
+  const source = useMonitorSource();
   const metricLabel = useMetricLabel();
   const now = useNow();
   const alerts = useHostQuery((n) => queryKeys.host.monitoring.alerts(n), (signal) => source.alerts(signal));
@@ -164,7 +163,7 @@ function FiringAlerts({ name }: { name: string }) {
 /** 一个时间范围内服务采集的每条序列一张卡：gauge 按步长取平均，counter 是每秒速率 */
 function SeriesGrid({ name, collect, catalog, range }: { name: string; collect: CollectConfig; catalog: MonitorCatalog; range: SeriesRange }) {
   const { t } = useI18n();
-  const { monitor: source } = useSources();
+  const source = useMonitorSource();
   const metricLabel = useMetricLabel();
   const measure = useMeasure();
   const metrics = effectiveCollect(collect, catalog).metrics;

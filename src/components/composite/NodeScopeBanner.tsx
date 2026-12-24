@@ -17,7 +17,7 @@ export function NodeScopeBanner() {
   if (!isRemote) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/35 bg-accent-soft/45 px-3.5 py-2 text-xs text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/35 bg-accent-soft/45 px-3.5 py-2 text-xs text-fg shadow-highlight">
       <div className="flex items-center gap-2">
         <Globe aria-hidden className="size-3.5 shrink-0 text-accent-fg" />
         <span>

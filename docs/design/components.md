@@ -23,7 +23,7 @@
 ### 1.2 复合组件（`src/components/composite/`）
 
 - **状态与操作封装**：`ActionButton`（串联业务 `blocked` 原因 → 权限快照 `evaluate` → 三级确认手势）、`InlineError`（就地渲染 `AIR-*` 错误码、本地化标题及请求 ID）、`ErrorCallout`、`ResourceView`、`EmptyState`
-- **信息检索与浏览**：`CommandPalette`、`FilterBar`、`SearchInput`、`SectionHeader`、`TabLinks`、`StatBand`（`BandSurface`）、`Metric`、`Fields`、`DetailSection`（`DangerZone`）、`DataTable`、`EntryLabel`、`Time`
+- **信息检索与浏览**：`CommandPalette`、`FilterBar`、`SearchInput`、`TabLinks`、`StatBand`（`BandSurface`）、`Fields`、`DetailSection`（`DangerZone`）、`DataTable`、`EntryLabel`、`Time`
 - **文本与标识**：`HashText`、`FingerprintText`、`CommitTextField`
 - **框架与终端**：`ImmersiveFrame`（`ImmersiveToggle`）、`TerminalView`、`NodeScopeBanner`
 

@@ -79,6 +79,8 @@
   --shadow-floating: var(--shadow-md);
   --shadow-overlay: var(--shadow-lg);
   --shadow-highlight: var(--shadow-inset-highlight);
+  --shadow-well: var(--shadow-inset-well);
+  --color-hold-progress: var(--hold-progress-fill);
 
   --ease-*: initial;
   --ease-out: var(--motion-ease-out);
