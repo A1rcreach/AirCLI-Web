@@ -246,13 +246,6 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
   let cursorMs = Math.floor(from.getTime() / 60_000) * 60_000 + 60_000;
   const limitMs = cursorMs + maxSearchDays * 86_400_000;
   const results: Date[] = [];
-  const seenWallKeys = new Set<string>();
-  // 参考时刻所在的本地墙钟分钟若已是（秋季回拨的首次）出现，则其后重复出现的同一墙钟分钟不再触发
-  {
-    const f = zonedParts(fmt, from.getTime());
-    seenWallKeys.add(`${f.year}-${f.month}-${f.day} ${f.hour}:${f.minute}`);
-  }
-
   while (results.length < count && cursorMs <= limitMs) {
     const p = zonedParts(fmt, cursorMs);
 
@@ -282,10 +275,10 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
       continue;
     }
 
-    // DST 秋季回拨同一本地墙钟时刻仅触发一次（对齐后端 schedule.go）
-    const wallKey = `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
-    if (!seenWallKeys.has(wallKey)) {
-      seenWallKeys.add(wallKey);
+    // DST 秋季回拨重复出现的本地墙钟时刻仅在首次（较早的 UTC 时刻）触发一次（对齐后端 schedule.go 的 time.Date 语义）。
+    // 判定只依赖候选自身：若 60 分钟或 30 分钟（兼容 Lord Howe 等半小时回拨）之前的本地墙钟键与当前相同，
+    // 则当前是第二次出现，无论参考时刻 from 落在何处都跳过。
+    if (!isRepeatedWallClockOccurrence(fmt, cursorMs, p)) {
       results.push(new Date(cursorMs));
     }
     cursorMs += 60_000;
@@ -296,6 +289,18 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
 
 const DOW_LABELS_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
 const DOW_LABELS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+const FALL_BACK_SHIFTS_MS = [3_600_000, 1_800_000] as const;
+
+function wallKey(p: ZonedParts): string {
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
+/** 候选时刻是否为秋季回拨后重复出现的同一本地墙钟分钟。 */
+function isRepeatedWallClockOccurrence(fmt: Intl.DateTimeFormat, cursorMs: number, p: ZonedParts): boolean {
+  const key = wallKey(p);
+  return FALL_BACK_SHIFTS_MS.some((shift) => wallKey(zonedParts(fmt, cursorMs - shift)) === key);
+}
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");

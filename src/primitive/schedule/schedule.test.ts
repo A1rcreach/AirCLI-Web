@@ -141,6 +141,10 @@ describe("primitive/schedule", () => {
       { name: "dst_ny_fall_back_first_occurrence", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T04:00:00Z", wantUTC: "2026-11-01T05:30:00Z" },
       // 2026-11-01 01:30 EDT；重叠时段不重复触发，下一次为 11/2 01:30 EST
       { name: "dst_ny_fall_back_no_double_fire", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T05:30:00Z", wantUTC: "2026-11-02T06:30:00Z" },
+      // 2026-11-01 01:31 EDT（首次 01:30 之后、仍在首次重叠窗口内）；第二次 01:30 EST 不触发
+      { name: "dst_ny_fall_back_after_first_in_window", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T05:31:00Z", wantUTC: "2026-11-02T06:30:00Z" },
+      // 2026-11-01 01:15 EST（第二次重叠窗口内）；第二次 01:30 EST 不触发
+      { name: "dst_ny_fall_back_second_window_minute", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T06:15:00Z", wantUTC: "2026-11-02T06:30:00Z" },
       { name: "invalid_empty", expr: "", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
       { name: "invalid_macro_yearly", expr: "@yearly", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
       { name: "invalid_six_fields", expr: "* * * * * *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
@@ -150,7 +154,7 @@ describe("primitive/schedule", () => {
 
     const rfc3339 = (d: Date) => d.toISOString().replace(/\.000Z$/, "Z");
 
-    it("锁定 16 组向量的名称、顺序与数量", () => {
+    it("锁定 18 组向量的名称、顺序与数量", () => {
       expect(vectors.map((v) => v.name)).toEqual([
         "macro_hourly",
         "macro_daily",
@@ -163,6 +167,8 @@ describe("primitive/schedule", () => {
         "dst_ny_spring_forward_skip_nonexistent",
         "dst_ny_fall_back_first_occurrence",
         "dst_ny_fall_back_no_double_fire",
+        "dst_ny_fall_back_after_first_in_window",
+        "dst_ny_fall_back_second_window_minute",
         "invalid_empty",
         "invalid_macro_yearly",
         "invalid_six_fields",

@@ -252,6 +252,20 @@ function requireStringArrayOrNull(v: unknown, field: string): readonly string[] 
   return requireStringArray(v, field);
 }
 
+/**
+ * 后端 Go 结构体字段无 omitempty 时零值也会输出；但配置/策略 JSON 按用户提交原文落库，
+ * 允许省略带零值语义的字段。仅 undefined 归一为零值，出现的值仍按原类型与边界严格校验。
+ */
+function optionalStringOrEmpty(v: unknown, field: string): string {
+  if (v === undefined) return "";
+  return requireString(v, field);
+}
+
+function optionalNonNegativeIntOrZero(v: unknown, field: string): number {
+  if (v === undefined) return 0;
+  return requireInt(v, field, { min: 0 });
+}
+
 function optionalString(v: unknown, field: string): string | undefined {
   if (v === undefined || v === null) return undefined;
   return requireString(v, field);
@@ -336,7 +350,7 @@ export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
           endpoint: requireString(cfg.endpoint, "s3.endpoint"),
           bucket: requireString(cfg.bucket, "s3.bucket"),
           region: requireString(cfg.region, "s3.region"),
-          prefix: requireString(cfg.prefix, "s3.prefix"),
+          prefix: optionalStringOrEmpty(cfg.prefix, "s3.prefix"),
           addressing,
         },
       };
@@ -355,7 +369,7 @@ export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
           port: requirePort(cfg.port, "sftp.port"),
           username: requireString(cfg.username, "sftp.username"),
           path: requireString(cfg.path, "sftp.path"),
-          prefix: requireString(cfg.prefix, "sftp.prefix"),
+          prefix: optionalStringOrEmpty(cfg.prefix, "sftp.prefix"),
           host_key_pins: requireStringArrayOrNull(cfg.host_key_pins, "sftp.host_key_pins"),
           auth,
         },
@@ -367,7 +381,7 @@ export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
         kind: "filesystem",
         config: {
           path: requireString(cfg.path, "filesystem.path"),
-          prefix: requireString(cfg.prefix, "filesystem.prefix"),
+          prefix: optionalStringOrEmpty(cfg.prefix, "filesystem.prefix"),
         },
       };
     default:
@@ -396,12 +410,12 @@ export function decodeBackupPolicy(raw: BackupPolicyInfo): BackupPolicy {
     misfire_policy: misfire,
     retention: {
       keep_last: requireInt(retObj.keep_last, "policy.retention.keep_last", { min: 1 }),
-      hourly: requireInt(retObj.hourly, "policy.retention.hourly", { min: 0 }),
-      daily: requireInt(retObj.daily, "policy.retention.daily", { min: 0 }),
-      weekly: requireInt(retObj.weekly, "policy.retention.weekly", { min: 0 }),
-      monthly: requireInt(retObj.monthly, "policy.retention.monthly", { min: 0 }),
-      yearly: requireInt(retObj.yearly, "policy.retention.yearly", { min: 0 }),
-      max_age_days: requireInt(retObj.max_age_days, "policy.retention.max_age_days", { min: 0 }),
+      hourly: optionalNonNegativeIntOrZero(retObj.hourly, "policy.retention.hourly"),
+      daily: optionalNonNegativeIntOrZero(retObj.daily, "policy.retention.daily"),
+      weekly: optionalNonNegativeIntOrZero(retObj.weekly, "policy.retention.weekly"),
+      monthly: optionalNonNegativeIntOrZero(retObj.monthly, "policy.retention.monthly"),
+      yearly: optionalNonNegativeIntOrZero(retObj.yearly, "policy.retention.yearly"),
+      max_age_days: optionalNonNegativeIntOrZero(retObj.max_age_days, "policy.retention.max_age_days"),
       min_keep: requireInt(retObj.min_keep, "policy.retention.min_keep", { min: 1 }),
     },
     verify_schedule_expr: raw.verify_schedule_expr ?? undefined,

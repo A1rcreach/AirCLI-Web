@@ -350,6 +350,84 @@ describe("backups model strict decoders", () => {
     ).toThrow("expected string[] for sftp.host_key_pins");
   });
 
+  it("normalizes backend-permitted omitted prefix and optional retention counters to Go zero values", () => {
+    const fs = decodeBackupTarget({
+      ...sampleTarget,
+      kind: "filesystem",
+      config: { path: "/var/backups" },
+    });
+    expect(fs.kind).toBe("filesystem");
+    if (fs.kind === "filesystem") expect(fs.config.prefix).toBe("");
+
+    const s3 = decodeBackupTarget({
+      ...sampleTarget,
+      config: { endpoint: "https://s3.example.com", bucket: "b", region: "us-east-1", addressing: "path" },
+    });
+    if (s3.kind === "s3") expect(s3.config.prefix).toBe("");
+    else throw new Error("expected s3 target");
+
+    const sftp = decodeBackupTarget({
+      ...sampleTarget,
+      kind: "sftp",
+      config: { host: "h", port: 22, username: "u", path: "/p", host_key_pins: null, auth: "password" },
+    });
+    if (sftp.kind === "sftp") {
+      expect(sftp.config.prefix).toBe("");
+      expect(sftp.config.host_key_pins).toEqual([]);
+    } else throw new Error("expected sftp target");
+
+    const pol = decodeBackupPolicy({
+      ...samplePolicy,
+      retention: { keep_last: 7, min_keep: 1 },
+    });
+    expect(pol.retention).toEqual({
+      keep_last: 7,
+      hourly: 0,
+      daily: 0,
+      weekly: 0,
+      monthly: 0,
+      yearly: 0,
+      max_age_days: 0,
+      min_keep: 1,
+    });
+  });
+
+  it("still fails closed on wrong types, null, or out-of-range values for optional prefix and retention counters", () => {
+    expect(() =>
+      decodeBackupTarget({ ...sampleTarget, kind: "filesystem", config: { path: "/var/backups", prefix: 123 } }),
+    ).toThrow(/expected string for filesystem\.prefix/);
+    expect(() =>
+      decodeBackupTarget({
+        ...sampleTarget,
+        config: { endpoint: "https://s3.example.com", bucket: "b", region: "us-east-1", prefix: null, addressing: "path" },
+      }),
+    ).toThrow(/expected string for s3\.prefix/);
+    expect(() =>
+      decodeBackupTarget({
+        ...sampleTarget,
+        kind: "sftp",
+        config: { host: "h", port: 22, username: "u", path: "/p", prefix: ["x"], host_key_pins: [], auth: "password" },
+      }),
+    ).toThrow(/expected string for sftp\.prefix/);
+
+    expect(() =>
+      decodeBackupPolicy({ ...samplePolicy, retention: { keep_last: 7, min_keep: 1, daily: -1 } }),
+    ).toThrow(/policy\.retention\.daily must be >= 0/);
+    expect(() =>
+      decodeBackupPolicy({ ...samplePolicy, retention: { keep_last: 7, min_keep: 1, daily: "3" } }),
+    ).toThrow(/expected integer for policy\.retention\.daily/);
+    expect(() =>
+      decodeBackupPolicy({ ...samplePolicy, retention: { keep_last: 7, min_keep: 1, hourly: 1.5 } }),
+    ).toThrow(/expected integer for policy\.retention\.hourly/);
+    expect(() =>
+      decodeBackupPolicy({ ...samplePolicy, retention: { keep_last: 7, min_keep: 1, weekly: null } }),
+    ).toThrow(/expected integer for policy\.retention\.weekly/);
+    // 必填项省略仍然拒绝
+    expect(() =>
+      decodeBackupPolicy({ ...samplePolicy, retention: { keep_last: 7 } }),
+    ).toThrow(/expected integer for policy\.retention\.min_keep/);
+  });
+
   it("enforces ValidatePolicyTargetOwnership compatibility for filesystem vs s3/sftp targets", () => {
     const s3Direct: BackupTarget = { ...sampleTarget, id: "tgt-s3-d", transfer_mode: "direct", node_id: undefined };
     const sftpDirect: BackupTarget = {

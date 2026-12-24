@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -60,5 +62,20 @@ describe("Button", () => {
     expect(unavailableBtn).toHaveAttribute("aria-disabled", "true");
     expect(unavailableBtn.className).toContain("aria-disabled:bg-transparent");
     expect(unavailableBtn.className).not.toContain("aria-disabled:bg-(--button-disabled-bg)");
+  });
+
+  it("button-styles.ts 中所有 disabled / aria-disabled 类名均为完整静态字面量（Tailwind v4 静态扫描可见）", () => {
+    const source = readFileSync(join(import.meta.dirname, "button-styles.ts"), "utf8");
+    // 禁止以任何形式在运行时给类名补 disabled: / aria-disabled: 前缀
+    expect(source).not.toMatch(/(?:aria-)?disabled:\$\{/);
+    expect(source).not.toMatch(/["'`](?:aria-)?disabled:["'`]\s*\+/);
+    expect(source).not.toMatch(/\+\s*["'`](?:aria-)?disabled:["'`]/);
+    // 正反成对：每个 disabled:X 都必须有对应的 aria-disabled:X 静态字面量
+    const literals = new Set(source.match(/(?<![\w-])(?:aria-)?disabled:[^\s"']+/g) ?? []);
+    const disabled = [...literals].filter((c) => c.startsWith("disabled:"));
+    expect(disabled.length).toBeGreaterThan(0);
+    for (const cls of disabled) {
+      expect(literals.has("aria-" + cls), "missing aria-" + cls).toBe(true);
+    }
   });
 });
