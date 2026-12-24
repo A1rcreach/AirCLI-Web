@@ -29,6 +29,8 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
 | 治理 | 单点登录 | `/governance/sso/users` | `sso.account.list` | SSO 受管账号、活跃会话、OIDC 与票据 |
 | 治理 | 临时提权 | `/governance/jit` | `jit.grant.request` | 临时提权申请、审批队列与有效授权 |
 | 治理 | 审计 | `/governance/audit` | `audit.authz.list` | 授权决策链与主机执行双层审计 |
+| 治理 | 告警外送 | `/governance/alert-delivery` | `notify.pipeline.status` | 通知渠道配置、告警路由规则、投递管线状态与死信重放 |
+| 治理 | 备份治理 | `/governance/backups` | `backup.status` | 声明式定时备份策略、存储目标探测、加密快照校验与恢复密钥治理 |
 | 治理 | 设置 | `/governance/settings/$category` | — | 账户偏好、系统设置、登录会话与性能诊断 |
 | 开发 *(仅 DEV)* | 设计样张 | `/showcase` | — | 开发期设计令牌与组件状态演示页（不进入生产包） |
 
@@ -78,6 +80,8 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
     /governance/sso/tickets            一次性签发凭据
     /governance/jit                    临时提权请求、审批与授权回收
     /governance/audit | /$layer/$seq   双层审计日志筛选、哈希链校验及意图/结果互链详情
+    /governance/alert-delivery         告警外送平台（概览、渠道、路由规则与投递记录）
+    /governance/backups                备份治理（概览、策略、目标、任务与加密快照）
     /governance/settings               重定向至 /governance/settings/appearance
       /governance/settings/$category   聚合设置面板（?scope=system 切换系统设置）
       /governance/settings/sessions    我的登录会话
@@ -106,3 +110,5 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
 - **单点登录**：按页面分为受管账号与活跃会话（`/governance/sso/users`）、OIDC 提供方（`/governance/sso/oidc`）与一次性签发凭据（`/governance/sso/tickets`）。
 - **临时提权**（`/governance/jit`）：支撑有时限、限定范围的临时权限申请、批准及撤销。
 - **双层审计（`/governance/audit`）**：服务端游标分页串联 `audit.authz.list` 与 `audit.exec.list`，支持按账号、操作前缀、结果、时间范围、精确对象（如 `site:<name>`、`cert:<name>`）、来源入口与请求 ID 检索；授权详情展示意图与执行关联、直观可读的命中规则名称（悬停展示原始规则 ID）、`reason_code` 本地化解释，并严格遵循从意图记录读取脱敏“已保存的请求”。
+- **告警外送（`/governance/alert-delivery`）**：统一治理站外通知与告警外送管线，提供渠道配置（Webhook 等外送目标与密钥管理）、事件路由规则、管线健康状态、投递历史及失败重试/死信排查。
+- **备份治理（`/governance/backups`）**：提供声明式定时备份与异地加密快照全生命周期治理，涵盖存储目标（S3 / SFTP / 本地目录）连通性与对象锁探测、GFS 保留与 Cron 调度策略、执行记录、快照完整性校验与离线恢复演练，以及遵循私钥不落浏览器原则的 X25519 恢复密钥初始化与轮换仪式。

@@ -360,7 +360,7 @@ function ChartCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ ...SPRING_STAGE, delay: index * 0.04 }}
-      className="ac-chart-card rounded-xl p-3.5"
+      className="rounded-xl p-3.5"
     >
       <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
         <div className="flex min-w-0 items-center gap-2">

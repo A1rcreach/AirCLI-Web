@@ -114,4 +114,106 @@ describe("primitive/schedule", () => {
     expect(describeSchedule("*/15 * * * *", "en")).toBe("Every 15 minutes");
     expect(describeSchedule("invalid", "zh-CN")).toBeNull();
   });
+
+  describe("跨仓共享边界向量（AirCLI-CTL TestSharedCrossRepoVectors，e257f339）", () => {
+    type SharedVector = {
+      readonly name: string;
+      readonly expr: string;
+      readonly tz: string;
+      readonly afterUTC: string;
+    } & (
+      | { readonly wantUTC: string; readonly expectErr?: undefined }
+      | { readonly wantUTC?: undefined; readonly expectErr: "ErrNoMatch" | "ErrInvalidExpr" }
+    );
+
+    const vectors: readonly SharedVector[] = [
+      { name: "macro_hourly", expr: "@hourly", tz: "UTC", afterUTC: "2026-05-01T10:00:01Z", wantUTC: "2026-05-01T11:00:00Z" },
+      { name: "macro_daily", expr: "@daily", tz: "UTC", afterUTC: "2026-05-01T00:00:00Z", wantUTC: "2026-05-02T00:00:00Z" },
+      { name: "macro_weekly", expr: "@weekly", tz: "UTC", afterUTC: "2026-05-03T00:00:00Z", wantUTC: "2026-05-10T00:00:00Z" },
+      { name: "macro_monthly", expr: "@monthly", tz: "UTC", afterUTC: "2026-01-31T23:59:00Z", wantUTC: "2026-02-01T00:00:00Z" },
+      { name: "dom_dow_union_sunday_first", expr: "0 12 15 * 7", tz: "UTC", afterUTC: "2026-01-10T00:00:00Z", wantUTC: "2026-01-11T12:00:00Z" },
+      { name: "dom_dow_union_dom_second", expr: "0 12 15 * 7", tz: "UTC", afterUTC: "2026-01-11T12:00:00Z", wantUTC: "2026-01-15T12:00:00Z" },
+      { name: "leap_day_feb_29", expr: "0 0 29 FEB *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", wantUTC: "2028-02-29T00:00:00Z" },
+      { name: "impossible_feb_31", expr: "0 0 31 2 *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrNoMatch" },
+      // 2026-03-08 01:00 EST；3/8 02:30 不存在，跳到 3/9 02:30 EDT
+      { name: "dst_ny_spring_forward_skip_nonexistent", expr: "30 2 * * *", tz: "America/New_York", afterUTC: "2026-03-08T06:00:00Z", wantUTC: "2026-03-09T06:30:00Z" },
+      // 2026-11-01 00:00 EDT；首次出现的 01:30 EDT
+      { name: "dst_ny_fall_back_first_occurrence", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T04:00:00Z", wantUTC: "2026-11-01T05:30:00Z" },
+      // 2026-11-01 01:30 EDT；重叠时段不重复触发，下一次为 11/2 01:30 EST
+      { name: "dst_ny_fall_back_no_double_fire", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T05:30:00Z", wantUTC: "2026-11-02T06:30:00Z" },
+      { name: "invalid_empty", expr: "", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
+      { name: "invalid_macro_yearly", expr: "@yearly", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
+      { name: "invalid_six_fields", expr: "* * * * * *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
+      { name: "invalid_step_zero", expr: "*/0 * * * *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
+      { name: "invalid_dow_8", expr: "* * * * 8", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
+    ];
+
+    const rfc3339 = (d: Date) => d.toISOString().replace(/\.000Z$/, "Z");
+
+    it("锁定 16 组向量的名称、顺序与数量", () => {
+      expect(vectors.map((v) => v.name)).toEqual([
+        "macro_hourly",
+        "macro_daily",
+        "macro_weekly",
+        "macro_monthly",
+        "dom_dow_union_sunday_first",
+        "dom_dow_union_dom_second",
+        "leap_day_feb_29",
+        "impossible_feb_31",
+        "dst_ny_spring_forward_skip_nonexistent",
+        "dst_ny_fall_back_first_occurrence",
+        "dst_ny_fall_back_no_double_fire",
+        "invalid_empty",
+        "invalid_macro_yearly",
+        "invalid_six_fields",
+        "invalid_step_zero",
+        "invalid_dow_8",
+      ]);
+    });
+
+    for (const tc of vectors) {
+      it(`${tc.name}: ${JSON.stringify(tc.expr)} @ ${tc.tz} after ${tc.afterUTC}`, () => {
+        const after = new Date(tc.afterUTC);
+        if (tc.expectErr === "ErrInvalidExpr") {
+          expect(validateSchedule(tc.expr).ok).toBe(false);
+          expect(() => nextRuns(tc.expr, { from: after, timeZone: tc.tz, count: 1 })).toThrow();
+          return;
+        }
+        expect(validateSchedule(tc.expr).ok).toBe(true);
+        const got = nextRuns(tc.expr, { from: after, timeZone: tc.tz, count: 1 });
+        if (tc.expectErr === "ErrNoMatch") {
+          // 前端以有界搜索后的空结果表达后端 ErrNoMatch
+          expect(got).toEqual([]);
+          return;
+        }
+        expect(got.map(rfc3339)).toEqual([tc.wantUTC]);
+      });
+    }
+
+    it("拒绝与后端 TestParseRejectsInvalid 相同的全部非法表达式矩阵", () => {
+      const invalid = [
+        "",
+        "   ",
+        "* * * *",
+        "* * * * * *",
+        "@reboot",
+        "@yearly",
+        "60 * * * *",
+        "* 24 * * *",
+        "* * 0 * *",
+        "* * 32 * *",
+        "* * * 0 *",
+        "* * * 13 *",
+        "* * * * 8",
+        "*/0 * * * *",
+        "5-2 * * * *",
+        "1,,2 * * * *",
+        "1/2/3 * * * *",
+        "abc * * * *",
+      ];
+      for (const expr of invalid) {
+        expect(validateSchedule(expr).ok, expr).toBe(false);
+      }
+    });
+  });
 });

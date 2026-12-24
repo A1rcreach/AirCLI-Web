@@ -17,6 +17,7 @@ import {
   validateChannelDraft,
 } from "./model";
 import { AlertDeliveryPage } from "./AlertDeliveryPage";
+import type { NotifyChannelInfo } from "../../contract/contract";
 
 describe("alert-delivery/model", () => {
   it("编辑渠道时不回显密钥且留空提交省略 secret 字段", () => {
@@ -93,15 +94,14 @@ describe("alert-delivery/model", () => {
 
     expect(() =>
       channelInfoToDraft({
-        id: "ch-legacy",
-        name: "legacy",
+        id: "ch-no-config",
+        name: "no-config",
         kind: "webhook",
         enabled: true,
-        url: "https://legacy.example.com",
         has_secret: false,
         created_at: 1,
         updated_at: 1,
-      }),
+      } as unknown as NotifyChannelInfo),
     ).toThrow(/Expected object/);
 
     expect(() =>

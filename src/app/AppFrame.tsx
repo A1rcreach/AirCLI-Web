@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { useQuery } from "@tanstack/react-query";
 import { parseBinding, useShortcut } from "../primitive/keyboard";
 import { recordRecent, type NavShortcutKind } from "../primitive/nav-memory";
+import { useNarrowViewport } from "../primitive/viewport";
 import { useSettingsState, useSettingValue } from "../settings";
 import {
   LOCAL_HOST_ID,
@@ -143,6 +144,7 @@ const LazyCommandPalette = lazy(() =>
 function CommandPaletteHost() {
   const { t } = useI18n();
   const { commandOpen, setCommandOpen } = useShell();
+  const narrow = useNarrowViewport();
   const commands = useRegisteredCommands();
   const [everOpened, setEverOpened] = useState(commandOpen);
   if (commandOpen && !everOpened) setEverOpened(true);
@@ -154,8 +156,7 @@ function CommandPaletteHost() {
         onOpenChange={setCommandOpen}
         commands={commands}
         title={t("command.title")}
-        placeholder={t("command.placeholder.rich")}
-        placeholderNarrow={t("command.placeholder.compact")}
+        placeholder={narrow ? t("command.placeholder.compact") : t("command.placeholder.rich")}
         emptyText={t("command.empty")}
       />
     </Suspense>

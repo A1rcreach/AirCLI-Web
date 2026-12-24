@@ -135,13 +135,30 @@ describe("设计 token", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("prefers-reduced-transparency 降级块在 :root 清零浮层与遮罩模糊半径", () => {
+    const start = tokens.indexOf("@media (prefers-reduced-transparency: reduce) {");
+    expect(start).toBeGreaterThan(-1);
+    const rootStart = tokens.indexOf(":root {", start);
+    expect(rootStart).toBeGreaterThan(start);
+    const rootBlock = tokens.slice(rootStart, tokens.indexOf("\n  }", rootStart));
+    for (const tok of ["--material-glass-blur", "--surface-blur", "--overlay-blur", "--scrim-blur"]) {
+      expect(rootBlock, tok).toMatch(new RegExp(tok + ":\\s*0px;"));
+    }
+  });
+
   it("JSX 引用的仓库自定义样式类（materials / theme / motion 中定义的工具类与 ac-* 类）都有对应 CSS 定义，不留悬空引用", () => {
-    const css = walk(root).filter((f) => f.endsWith(".css")).map((f) => readFileSync(f, "utf8")).join("\n");
+    const css = walk(root)
+      .filter((f) => f.endsWith(".css"))
+      .map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))
+      .join("\n");
     const defined = new Set<string>();
     for (const m of css.matchAll(/@utility\s+([a-zA-Z][\w-]*)/g)) if (m[1]) defined.add(m[1]);
-    for (const name of ["scroll-strip", "material-overlay", "material-contour", "brand-text"]) expect(defined.has(name), name).toBe(true);
-    // 只核对仓库自定义命名空间的类：material-* / surface-* / brand-* / scroll-* 等，以及历史命名 contour、text-brand-gradient
-    const custom = /^(?:material-|surface-|brand-|scroll-|hairline-|horizon-|trail-|type-|contour$|text-brand-gradient$|no-scrollbar$)/;
+    for (const m of css.matchAll(/\.(ac-[a-zA-Z0-9_-]+)/g)) if (m[1]) defined.add(m[1]);
+    for (const name of ["scroll-strip", "material-overlay", "material-contour", "brand-text", "ac-skeleton", "ac-status"]) {
+      expect(defined.has(name), name).toBe(true);
+    }
+    // 核对仓库自定义命名空间：ac-* / material-* / surface-* / brand-* / scroll-* 等
+    const custom = /^(?:ac-|material-|surface-|brand-|scroll-|hairline-|horizon-|trail-|type-|no-scrollbar$)/;
     const offenders: string[] = [];
     for (const f of walk(root).filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))) {
       const text = readFileSync(f, "utf8");

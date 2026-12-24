@@ -29,7 +29,7 @@ export function GlassButtonSkin({
       data-size={size}
       data-loading={loading ? "true" : undefined}
       data-blocked={blocked ? "true" : undefined}
-      className={clsx(defaultClassName, "ac-glass-capsule", className)}
+      className={clsx(defaultClassName, className)}
       {...rest}
     >
       {children}
@@ -57,7 +57,7 @@ export function GlassOverlaySkin({
       data-glass-skin="overlay"
       data-width={width}
       data-narrow={narrow ? "true" : undefined}
-      className={clsx(defaultClassName, "ac-glass-overlay", className)}
+      className={clsx(defaultClassName, className)}
       {...rest}
     >
       {children}
@@ -83,7 +83,7 @@ export function GlassSidebarChromeSkin({
       data-glass-skin="sidebar"
       data-collapsed={collapsed ? "true" : undefined}
       data-narrow={narrow ? "true" : undefined}
-      className={clsx(defaultClassName, "ac-glass-chrome-sidebar")}
+      className={defaultClassName}
     >
       {children}
     </nav>
@@ -104,7 +104,7 @@ export function GlassTopbarChromeSkin({
       data-part={part}
       data-glass-skin="topbar"
       data-narrow={narrow ? "true" : undefined}
-      className={clsx(defaultClassName, "ac-glass-chrome-topbar")}
+      className={defaultClassName}
     >
       {children}
     </header>
@@ -130,7 +130,7 @@ export function GlassCardSkin({
       data-part={part}
       data-glass-skin="card"
       data-interactive={interactive ? "true" : undefined}
-      className={clsx(defaultClassName, "ac-glass-panel-card", className)}
+      className={clsx(defaultClassName, className)}
       {...rest}
     >
       {children}

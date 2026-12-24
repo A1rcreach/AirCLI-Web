@@ -1,6 +1,12 @@
 /**
  * 纯函数 5 段 Cron 调度解析、校验、人类可读预览与 IANA 时区下下次触发计算。
  * 零业务依赖、零系统时钟读取（调用方显式传入参考时刻 from）。
+ *
+ * 语义与后端 `AirCLI-CTL/internal/primitive/schedule` 严格对齐（受 `schedule.test.ts` 共享边界向量矩阵守卫）：
+ * - 5 段表达式（分/时/日/月/周）+ 4 个宏（@hourly / @daily / @weekly / @monthly），周日支持 0 与 7；
+ * - DOM 与 DOW 同时非通配时采用并集（OR）语义；
+ * - 时区仅接受 IANA 名称，拒绝纯数字偏移（对齐 Go `time.LoadLocation`）；
+ * - DST 春季跳时跳过不存在本地时刻，秋季重叠仅在首次出现触发一次；不可达日历日期（如 2 月 31 日）有界终止。
  */
 
 export interface ScheduleSpec {
@@ -241,6 +247,11 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
   const limitMs = cursorMs + maxSearchDays * 86_400_000;
   const results: Date[] = [];
   const seenWallKeys = new Set<string>();
+  // 参考时刻所在的本地墙钟分钟若已是（秋季回拨的首次）出现，则其后重复出现的同一墙钟分钟不再触发
+  {
+    const f = zonedParts(fmt, from.getTime());
+    seenWallKeys.add(`${f.year}-${f.month}-${f.day} ${f.hour}:${f.minute}`);
+  }
 
   while (results.length < count && cursorMs <= limitMs) {
     const p = zonedParts(fmt, cursorMs);

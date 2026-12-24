@@ -172,7 +172,6 @@ export function WorldTopology2DCanvas({
                       strokeWidth={1.35 * strokeScale}
                       strokeLinecap="round"
                       strokeDasharray={`${5 * strokeScale} ${7 * strokeScale}`}
-                      className="ac-map-arc-flow"
                     />
                   ) : null}
                 </g>

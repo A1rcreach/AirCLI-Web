@@ -1162,6 +1162,8 @@
   :root {
     --material-glass-blur: 0px;
     --surface-blur: 0px;
+    --overlay-blur: 0px;
+    --scrim-blur: 0px;
   }
   :root:not([data-theme]),
   [data-theme="dark"] {

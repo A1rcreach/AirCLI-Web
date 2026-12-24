@@ -254,6 +254,102 @@ describe("backups model strict decoders", () => {
     expect(snap.tombstone_key).toBeUndefined();
   });
 
+  it("fails closed on missing or malformed config, retention, retention_lock, and source_spec fields", () => {
+    // S3 missing required endpoint
+    expect(() =>
+      decodeBackupTarget({
+        ...sampleTarget,
+        config: { bucket: "b", region: "us-east-1", prefix: "", addressing: "virtual" },
+      }),
+    ).toThrow(/expected string for s3.endpoint/);
+
+    // SFTP missing port (must NOT silently default to 22) and out-of-range port
+    expect(() =>
+      decodeBackupTarget({
+        ...sampleTarget,
+        kind: "sftp",
+        config: { host: "h", username: "u", path: "/p", prefix: "", host_key_pins: [], auth: "private_key" },
+      }),
+    ).toThrow(/expected integer for sftp.port/);
+
+    expect(() =>
+      decodeBackupTarget({
+        ...sampleTarget,
+        kind: "sftp",
+        config: { host: "h", port: 70000, username: "u", path: "/p", prefix: "", host_key_pins: [], auth: "private_key" },
+      }),
+    ).toThrow(/sftp.port must be <= 65535/);
+
+    // SFTP non-string item in host_key_pins must be rejected instead of silently filtered
+    expect(() =>
+      decodeBackupTarget({
+        ...sampleTarget,
+        kind: "sftp",
+        config: { host: "h", port: 22, username: "u", path: "/p", prefix: "", host_key_pins: ["SHA256:ok", 123], auth: "private_key" },
+      }),
+    ).toThrow("expected string for sftp.host_key_pins[1]");
+
+    // retention_lock s3_object_lock missing / invalid days
+    expect(() =>
+      decodeBackupTarget({
+        ...sampleTarget,
+        retention_lock: { mode: "s3_object_lock", lock_mode: "governance", days: 0 },
+      }),
+    ).toThrow(/retention_lock.days must be >= 1/);
+
+    // Policy retention missing keep_last (must NOT silently default to 1)
+    expect(() =>
+      decodeBackupPolicy({
+        ...samplePolicy,
+        retention: { hourly: 0, daily: 7, weekly: 0, monthly: 0, yearly: 0, max_age_days: 0, min_keep: 1 },
+      }),
+    ).toThrow(/expected integer for policy.retention.keep_last/);
+
+    // Policy source_spec malformed mounts element
+    expect(() =>
+      decodeBackupPolicy({
+        ...samplePolicy,
+        source_spec: { mounts: ["/data", 42] },
+      }),
+    ).toThrow("expected string for policy.source_spec.mounts[1]");
+  });
+
+  it("coalesces SFTP host_key_pins: null (Go nil slice) to [] while rejecting undefined", () => {
+    const decoded = decodeBackupTarget({
+      ...sampleTarget,
+      kind: "sftp",
+      config: {
+        host: "sftp.example.com",
+        port: 2222,
+        username: "backup",
+        path: "/srv/backups",
+        prefix: "prod/",
+        host_key_pins: null,
+        auth: "private_key",
+      },
+    });
+    expect(decoded.kind).toBe("sftp");
+    if (decoded.kind === "sftp") {
+      expect(decoded.config.host_key_pins).toEqual([]);
+      expect(decoded.config.port).toBe(2222);
+    }
+
+    expect(() =>
+      decodeBackupTarget({
+        ...sampleTarget,
+        kind: "sftp",
+        config: {
+          host: "sftp.example.com",
+          port: 2222,
+          username: "backup",
+          path: "/srv/backups",
+          prefix: "prod/",
+          auth: "private_key",
+        },
+      }),
+    ).toThrow("expected string[] for sftp.host_key_pins");
+  });
+
   it("enforces ValidatePolicyTargetOwnership compatibility for filesystem vs s3/sftp targets", () => {
     const s3Direct: BackupTarget = { ...sampleTarget, id: "tgt-s3-d", transfer_mode: "direct", node_id: undefined };
     const sftpDirect: BackupTarget = {

@@ -136,7 +136,7 @@ export function AppShell({
           gridTemplateAreas: '"sidebar topbar topbar" "sidebar main inspector" "status status status"',
         }}
       >
-        <div aria-hidden data-stage-backdrop="" className="ac-stage-backdrop" />
+        <div aria-hidden data-stage-backdrop="" />
         {stageRenderer && themeState ? (
           <div aria-hidden data-part="theme-stage" className="pointer-events-none absolute inset-0 -z-1 overflow-hidden">
             {createElement(stageRenderer, { manifest: themeState.manifest, materialTier: themeState.materialTier })}
