@@ -91,9 +91,8 @@ export function DialogContent({ title, description, children, footer, width = "m
             data-surface="overlay"
             data-part="dialog"
             // 展开用弹簧物理：手机底部抽屉带重量地升起（drawer），宽屏居中卡片轻微回弹落位（popover）。
-            // 位移写在独立的 translate 属性上，不覆盖外层用于居中的 transform。
-            initial={isNarrow ? { opacity: 0.4, translate: "0px 48px" } : { opacity: 0, scale: 0.94, translate: "0px 10px" }}
-            animate={{ opacity: 1, scale: 1, translate: "0px 0px" }}
+            initial={isNarrow ? { opacity: 0.4, y: 48 } : { opacity: 0, scale: 0.94, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={isNarrow ? SPRING_DRAWER : SPRING_POPOVER}
             className={defaultClassName}
           >

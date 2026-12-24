@@ -501,7 +501,7 @@ const LOG_TEXT = [
   "GET /api/v1/customers/7781 200 9ms", "worker pool: 8 busy / 16 idle", "ERROR upstream payments timed out after 5s (attempt 2/3)", "GET /static/app.4f2a.js 304 1ms", "session store: 1284 active",
   "POST /api/v1/login 200 64ms", "GET /api/v1/orders?page=2 200 15ms", "reloaded TLS certificate for aircreach.dev", "GET /metrics 200 3ms",
 ];
-const logLine = (i) => ({ at: (Math.floor(Date.now() / 1000) - (600 - i) * 2) * 1e6 + (i * 7919) % 1e6, text: LOG_TEXT[(i * 5) % LOG_TEXT.length] });
+const logLine = (i) => ({ at: Math.floor(Date.now() / 1000) - (600 - i) * 2, text: LOG_TEXT[(i * 5) % LOG_TEXT.length] });
 
 
 const makeNodeTelemetrySeries = (nodeId, sinceSec = 0) => {
@@ -752,7 +752,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       const base = 600;
       if (p.cursor) {
         const from = Number(p.cursor);
-        const lines = Math.random() < 0.6 ? [{ at: Date.now() * 1000, text: LOG_TEXT[Math.floor(Math.random() * LOG_TEXT.length)] }] : [];
+        const lines = Math.random() < 0.6 ? [{ at: Math.floor(Date.now() / 1000), text: LOG_TEXT[Math.floor(Math.random() * LOG_TEXT.length)] }] : [];
         return { lines, cursor: String(from + lines.length), cut: false };
       }
       const n = Math.min(p.tail || 500, base);

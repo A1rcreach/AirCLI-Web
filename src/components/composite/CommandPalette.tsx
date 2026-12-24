@@ -64,8 +64,8 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
         <D.Content asChild>
           <m.div
             data-surface="overlay"
-            initial={{ opacity: 0, scale: 0.96, translate: "0px -10px" }}
-            animate={{ opacity: 1, scale: 1, translate: "0px 0px" }}
+            initial={{ opacity: 0, scale: 0.96, y: -10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={SPRING_POPOVER}
             className="fixed inset-x-0 top-0 z-(--z-overlay) flex max-h-[min(92dvh,640px)] w-full flex-col overflow-hidden rounded-b-2xl border border-transparent border-t-0 material-glass material-rim shadow-overlay outline-none pt-[env(safe-area-inset-top)] narrow:inset-x-auto narrow:left-1/2 narrow:top-[12vh] narrow:max-h-[min(540px,74dvh)] narrow:w-[min(640px,calc(100vw-32px))] narrow:-translate-x-1/2 narrow:rounded-xl narrow:border narrow:pt-0"
           >

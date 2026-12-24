@@ -1086,3 +1086,117 @@ describe("架构：契约泛型传输层与零手写 Wire* 守卫", () => {
     expect(hasDoubleCast("const x = y as unknown as Foo;")).toBe(true);
   });
 });
+
+describe("架构：Motion 动画不得写入 CSS translate 属性（Tailwind v4 的 translate-* 定位工具类编译为 translate 属性，行内 translate 会覆盖居中定位）", () => {
+  const MOTION_PACKAGES = /^motion(\/|$)|^framer-motion(\/|$)/;
+  const ANIMATION_ATTRS = new Set(["initial", "animate", "exit", "variants", "style", "whileHover", "whileTap", "whileFocus", "whileDrag", "whileInView"]);
+
+  /**
+   * 用 TypeScript AST 找出 Motion 元素上传入的 CSS translate 属性写入，覆盖：
+   * - 导入形态：import * as m / Motion、import { motion, m }、别名 import { motion as M }
+   * - 元素形态：<m.div>、<motion.div>、<M.div>
+   * - 取值形态：initial/animate/exit/variants/style 等属性里的对象字面量（含三元、&& 、括号、as 包裹）、同文件常量引用、展开同文件常量
+   * - 键名形态：translate: …、"translate": …
+   * 位移入场动画应写 x / y（走 transform），与 Tailwind 定位用的 translate 属性正交。
+   */
+  function motionTranslateWrites(rel: string, text: string): { line: number; tag: string }[] {
+    if (!text.includes("translate")) return [];
+    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const namespaces = new Set<string>();
+    const components = new Set<string>();
+    for (const st of sf.statements) {
+      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !MOTION_PACKAGES.test(st.moduleSpecifier.text)) continue;
+      const nb = st.importClause?.namedBindings;
+      if (nb && ts.isNamespaceImport(nb)) namespaces.add(nb.name.text);
+      else if (nb && ts.isNamedImports(nb)) {
+        for (const el of nb.elements) {
+          const orig = (el.propertyName ?? el.name).text;
+          if (orig === "motion" || orig === "m") components.add(el.name.text);
+        }
+      }
+    }
+    if (namespaces.size === 0 && components.size === 0) return [];
+
+    const consts = new Map<string, ts.Expression>();
+    const collectConsts = (n: ts.Node) => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) consts.set(n.name.text, n.initializer);
+      ts.forEachChild(n, collectConsts);
+    };
+    collectConsts(sf);
+
+    const unwrap = (e: ts.Expression): ts.Expression => {
+      let cur = e;
+      while (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur) || ts.isNonNullExpression(cur)) cur = cur.expression;
+      return cur;
+    };
+    const writesTranslate = (expr: ts.Expression, seen: Set<string>): boolean => {
+      const e = unwrap(expr);
+      if (ts.isIdentifier(e)) {
+        if (seen.has(e.text)) return false;
+        const init = consts.get(e.text);
+        if (!init) return false;
+        seen.add(e.text);
+        return writesTranslate(init, seen);
+      }
+      if (ts.isConditionalExpression(e)) return writesTranslate(e.whenTrue, seen) || writesTranslate(e.whenFalse, seen);
+      if (ts.isBinaryExpression(e)) return writesTranslate(e.left, seen) || writesTranslate(e.right, seen);
+      if (ts.isArrayLiteralExpression(e)) return e.elements.some((el) => writesTranslate(el, seen));
+      if (ts.isObjectLiteralExpression(e)) {
+        return e.properties.some((p) => {
+          if (ts.isSpreadAssignment(p)) return writesTranslate(p.expression, seen);
+          if (!ts.isPropertyAssignment(p) && !ts.isShorthandPropertyAssignment(p)) return false;
+          const name = p.name;
+          const key = ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : undefined;
+          if (key === "translate") return true;
+          return ts.isPropertyAssignment(p) && writesTranslate(p.initializer, seen);
+        });
+      }
+      return false;
+    };
+
+    const out: { line: number; tag: string }[] = [];
+    const visit = (n: ts.Node) => {
+      if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
+        const tag = n.tagName;
+        const isMotion =
+          (ts.isIdentifier(tag) && components.has(tag.text)) ||
+          (ts.isPropertyAccessExpression(tag) && ts.isIdentifier(tag.expression) && (namespaces.has(tag.expression.text) || components.has(tag.expression.text)));
+        if (isMotion) {
+          for (const attr of n.attributes.properties) {
+            if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name) || !ANIMATION_ATTRS.has(attr.name.text)) continue;
+            const init = attr.initializer;
+            if (init && ts.isJsxExpression(init) && init.expression && writesTranslate(init.expression, new Set())) {
+              out.push({ line: sf.getLineAndCharacterOfPosition(attr.getStart(sf)).line + 1, tag: tag.getText(sf) });
+            }
+          }
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return out;
+  }
+
+  it("src/ 运行时代码里的 Motion 元素不在动画目标或 style 中写 translate", () => {
+    const offenders = runtime.flatMap((f) => motionTranslateWrites(f.rel, f.text).map((o) => f.rel + ":" + o.line + " <" + o.tag + ">"));
+    expect(offenders).toEqual([]);
+  });
+
+  it("反向验证：守卫能识别各种写法的 translate 覆盖，且不误报 x / y 与非 Motion 元素", () => {
+    const head = 'import * as m from "motion/react-m";\n';
+    // 修复前的命令面板写法
+    expect(motionTranslateWrites("a.tsx", head + 'const A = () => <m.div initial={{ opacity: 0, scale: 0.96, translate: "0px -10px" }} animate={{ opacity: 1, scale: 1, translate: "0px 0px" }} className="narrow:-translate-x-1/2" />;')).toHaveLength(2);
+    // 修复前的对话框写法：三元分支
+    expect(motionTranslateWrites("b.tsx", head + 'const B = ({ n }) => <m.div initial={n ? { opacity: 0.4, translate: "0px 48px" } : { opacity: 0, translate: "0px 10px" }} />;')).toHaveLength(1);
+    // 别名命名空间、字符串键、style、exit、同文件常量与展开
+    expect(motionTranslateWrites("c.tsx", 'import * as Motion from "motion/react";\nconst C = () => <Motion.div exit={{ "translate": "0 4px" }} />;')).toHaveLength(1);
+    expect(motionTranslateWrites("d.tsx", 'import { motion as M } from "framer-motion";\nconst D = () => <M.section style={{ translate: "0px 0px" }} />;')).toHaveLength(1);
+    expect(motionTranslateWrites("e.tsx", 'import { motion } from "motion/react";\nconst shown = { opacity: 1, translate: "0px 0px" };\nconst E = () => <motion.div animate={shown} />;')).toHaveLength(1);
+    expect(motionTranslateWrites("f.tsx", head + 'const base = { translate: "0 0" };\nconst F = () => <m.div animate={{ ...base, opacity: 1 }} />;')).toHaveLength(1);
+    expect(motionTranslateWrites("g.tsx", head + 'const G = () => <m.div variants={{ hidden: { translate: "0 -8px" } }} />;')).toHaveLength(1);
+    // 合法写法不误报
+    expect(motionTranslateWrites("h.tsx", head + 'const H = () => <m.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="narrow:-translate-x-1/2" />;')).toEqual([]);
+    expect(motionTranslateWrites("i.tsx", 'const I = () => <div animate={{ translate: "0 0" }} />;')).toEqual([]);
+    expect(motionTranslateWrites("j.tsx", 'import * as m from "./local-m";\nconst J = () => <m.div animate={{ translate: "0 0" }} />;')).toEqual([]);
+  });
+});
