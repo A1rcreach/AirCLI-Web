@@ -1,4 +1,6 @@
 import { clsx } from "clsx";
+import { useI18n } from "../../i18n/i18n-context";
+import { isMessageKey } from "../../i18n/locale";
 import {
   Container,
   Crown,
@@ -195,7 +197,12 @@ export interface CapabilityBadgeProps {
 
 /** 单个主机能力微胶囊 */
 export function CapabilityBadge({ capability, className }: CapabilityBadgeProps) {
+  const { t } = useI18n();
   const highlight = capability.kind === "hub";
+  const state = capability.state?.trim();
+  const stateKey = state && state !== "ready" ? `nodes.hostCapability.state.${state}` : "";
+  const stateLabel = stateKey && isMessageKey(stateKey) ? t(stateKey) : "";
+  const label = stateLabel ? `${capability.label} · ${stateLabel}` : capability.label;
   return (
     <span
       className={clsx(
@@ -207,7 +214,7 @@ export function CapabilityBadge({ capability, className }: CapabilityBadgeProps)
       )}
     >
       <CapabilityIcon kind={capability.kind} />
-      <span>{capability.label}</span>
+      <span>{label}</span>
     </span>
   );
 }

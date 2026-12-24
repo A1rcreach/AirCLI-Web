@@ -85,7 +85,7 @@ export function NodesPage() {
       cell: (n) => (
         <span className="flex flex-wrap items-center gap-2">
           <NodeStatusBadge status={n.status} />
-          {staleHint(n.status, n.inventoryStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
+          {staleHint(n.status, n.inventoryStale, n.hostCapabilitiesStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
         </span>
       ),
     },

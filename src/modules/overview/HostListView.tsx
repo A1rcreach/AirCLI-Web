@@ -226,7 +226,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
                       </span>
                     ) : null}
                   </>
-                ) : node.inventoryStale ? (
+                ) : node.inventoryStale || node.hostCapabilitiesStale ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-state-warning/12 px-1.5 py-0.5 font-medium text-state-warning">
                     <History aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
                     <span>{t("nodes.inventory.stale")}</span>

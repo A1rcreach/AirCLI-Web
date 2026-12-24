@@ -166,7 +166,7 @@ export function NodeDetail({ id }: { id: string }) {
                       title={
                         <span className="flex flex-wrap items-center gap-3">
                           <span className="font-mono text-sm font-medium text-fg-secondary">{n.id}</span>
-                          {staleHint(n.status, n.inventoryStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
+                          {staleHint(n.status, n.inventoryStale, n.hostCapabilitiesStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
                         </span>
                       }
                     />
@@ -221,7 +221,7 @@ export function NodeDetail({ id }: { id: string }) {
                   <Card as="section">
                     <CardHeader title={t("nodes.inventory.title")} />
                     <CardBody className="flex flex-col gap-2">
-                      {staleHint(n.status, n.inventoryStale) ? (
+                      {staleHint(n.status, n.inventoryStale, n.hostCapabilitiesStale) ? (
                         <p className="text-sm text-state-warning">{t("nodes.inventory.staleHint")}</p>
                       ) : null}
                       <p className="text-xs text-fg-tertiary">

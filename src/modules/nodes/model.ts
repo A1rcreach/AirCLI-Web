@@ -63,9 +63,9 @@ export function restoreReadyToConfirm(phase: string, targets: readonly { phase: 
   return targets.some((t) => t.phase === "staged");
 }
 
-/** 库存快照应提示可能过期：显式 stale，或节点已离线。 */
-export function staleHint(status: string, inventoryStale: boolean): boolean {
-  return inventoryStale || asNodeStatus(status) === "offline";
+/** 库存或宿主能力快照应提示可能过期：显式 stale，或节点已离线。 */
+export function staleHint(status: string, inventoryStale: boolean, hostCapabilitiesStale = false): boolean {
+  return inventoryStale || hostCapabilitiesStale || asNodeStatus(status) === "offline";
 }
 
 /** 任务进入终态（succeeded / failed / cancelled）后不再变化；prepared 等 restore 确认仍可能推进，继续轮询 */

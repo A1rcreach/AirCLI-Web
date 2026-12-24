@@ -186,7 +186,7 @@ export function NodeTelemetryBento({
                       <span className="inline-flex items-center gap-2">
                         <MetricIcon kind="hosts" size="sm" toneClass="text-fg-tertiary" />
                         <span>{t("nodes.spec.hwTitle")}</span>
-                        {staleHint(n.status, n.inventoryStale) ? (
+                        {staleHint(n.status, n.inventoryStale, n.hostCapabilitiesStale) ? (
                           <Badge tone="warning">{t("nodes.inventory.stale")}</Badge>
                         ) : null}
                       </span>

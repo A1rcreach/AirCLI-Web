@@ -554,11 +554,9 @@ const HOST_CAPABILITY_KIND: Record<string, { kind: CapabilityKind; label: string
   kube: { kind: "kube", label: "Kubernetes" },
 };
 
-function hostCapabilityLabel(kind: string, state: string, flavor?: string): string {
+function hostCapabilityLabel(kind: string, flavor?: string): string {
   const base = HOST_CAPABILITY_KIND[kind]?.label ?? kind;
-  const engine = kind === "docker" && flavor && flavor !== "docker" ? `${base} · ${flavor}` : base;
-  if (state === "ready" || !state) return engine;
-  return `${engine} · ${state}`;
+  return kind === "docker" && flavor && flavor !== "docker" ? `${base} · ${flavor}` : base;
 }
 
 /** 解析角色与服务端宿主能力观测为微徽章（不猜标签、不认历史字符串列表） */
@@ -592,7 +590,7 @@ export function resolveCapabilities(input: {
     push({
       key: kind,
       kind: mapped?.kind ?? "other",
-      label: hostCapabilityLabel(kind, raw.state, raw.flavor),
+      label: hostCapabilityLabel(kind, raw.flavor),
       state: raw.state,
     });
   }

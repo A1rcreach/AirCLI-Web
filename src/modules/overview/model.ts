@@ -164,7 +164,7 @@ export function buildHostWallItems(params: {
     else if (status === "revoked") attentionReason = "revoked";
     else if (status === "joining") attentionReason = "joining";
     else if (isLocal && params.hubFailedServices > 0) attentionReason = "failedService";
-    else if (node.inventoryStale) attentionReason = "stale";
+    else if (node.inventoryStale || node.hostCapabilitiesStale) attentionReason = "stale";
     else if (node.pendingGeneration > node.appliedGeneration) attentionReason = "pendingSync";
 
     const meta = resolveHostMeta({

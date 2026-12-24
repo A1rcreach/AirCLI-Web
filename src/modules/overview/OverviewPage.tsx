@@ -267,7 +267,7 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
           to: "/hosts/$hostId",
           params: { hostId: host.id },
         });
-      } else if (host.node.inventoryStale) {
+      } else if (host.node.inventoryStale || host.node.hostCapabilitiesStale) {
         actions.push({
           id: `host-stale:${host.id}`,
           kind: "host",

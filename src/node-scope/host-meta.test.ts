@@ -105,8 +105,9 @@ describe("host-meta: resolveCapabilities & resolveHostMeta", () => {
       ],
     });
     expect(caps.map((c) => c.kind)).toEqual(["hub", "systemd", "docker"]);
-    expect(caps.find((c) => c.kind === "docker")?.label).toContain("podman");
+    expect(caps.find((c) => c.kind === "docker")?.label).toBe("Docker · podman");
     expect(caps.find((c) => c.kind === "docker")?.state).toBe("stopped");
+    expect(caps.find((c) => c.kind === "docker")?.label).not.toContain("stopped");
   });
 
   it("resolveHostMeta 一次聚合地区、OS、角色与宿主能力", () => {

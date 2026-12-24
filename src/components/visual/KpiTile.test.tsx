@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { resolveHostMeta } from "../../node-scope/host-meta";
+import { I18nProvider } from "../../i18n/I18nProvider";
+import { SettingsProvider } from "../../settings";
+import { createTestSettingSource } from "../../settings/testing";
 import { CapabilityBadges, OsBadge, RegionBadge } from "./HostMetaBadges";
 import { KpiTile } from "./KpiTile";
 import { MetricIcon } from "./MetricIcon";
@@ -60,12 +63,17 @@ describe("HostMetaBadges", () => {
       isHub: true,
     });
 
+    const source = createTestSettingSource({ values: { "ui.locale": "zh-CN" } });
     render(
-      <div>
-        <OsBadge os={meta.os} showArch />
-        <RegionBadge region={meta.region} />
-        <CapabilityBadges capabilities={meta.capabilities} max={3} />
-      </div>,
+      <SettingsProvider source={source} hints={[]}>
+        <I18nProvider forced="zh-CN">
+          <div>
+            <OsBadge os={meta.os} showArch />
+            <RegionBadge region={meta.region} />
+            <CapabilityBadges capabilities={meta.capabilities} max={3} />
+          </div>
+        </I18nProvider>
+      </SettingsProvider>,
     );
 
     expect(screen.getByText("Ubuntu 24.04")).toBeInTheDocument();

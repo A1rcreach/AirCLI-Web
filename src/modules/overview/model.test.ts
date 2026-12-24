@@ -15,7 +15,7 @@ function makeNode(partial: Partial<NodeRecord> & { id: string }): NodeRecord {
     pendingGeneration: 1,
     inventoryAsOf: 0,
     inventoryStale: false,
-    hostCapabilities: [], hostCapabilitiesAsOf: 0, hostCapabilitiesStale: true,
+    hostCapabilities: [], hostCapabilitiesAsOf: 0, hostCapabilitiesStale: false,
     ...partial,
   };
 }

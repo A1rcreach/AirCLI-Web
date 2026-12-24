@@ -228,7 +228,7 @@ export function HostCard({ item }: HostCardProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {node.inventoryStale ? (
+            {node.inventoryStale || node.hostCapabilitiesStale ? (
               <span
                 title={t("nodes.inventory.stale")}
                 className="inline-flex items-center gap-1 rounded-full bg-state-warning/12 px-2 py-0.5 text-2xs font-medium text-state-warning"
