@@ -22,6 +22,11 @@ export {
   type KpiTileTone,
 } from "./KpiTile";
 export {
+  RegionFlag,
+  type RegionFlagProps,
+  type RegionFlagSize,
+} from "./RegionFlag";
+export {
   CapabilityBadge,
   CapabilityBadges,
   OsBadge,

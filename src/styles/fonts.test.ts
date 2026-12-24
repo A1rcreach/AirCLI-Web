@@ -58,4 +58,21 @@ describe("字体管线与内置字体守卫", () => {
       expect(face).toContain("line-gap-override:");
     }
   });
+
+  it("AC CJK unicode-range 不覆盖区域指示符 U+1F1E6–U+1F1FF，避免截胡国旗码点", () => {
+    const cjkFaces = (fonts.match(/@font-face\s*\{[^}]*font-family:\s*"AC CJK"[^}]*\}/g) ?? []);
+    const regionalLo = 0x1f1e6;
+    const regionalHi = 0x1f1ff;
+    for (const face of cjkFaces) {
+      const range = /unicode-range:\s*([^;]+);/.exec(face)?.[1] ?? "";
+      for (const rawToken of range.split(",")) {
+        const match = /^U\+([0-9a-fA-F]+)(?:-([0-9a-fA-F]+))?$/.exec(rawToken.trim());
+        if (!match) continue;
+        const lo = parseInt(match[1] ?? "0", 16);
+        const hi = parseInt(match[2] ?? match[1] ?? "0", 16);
+        const overlaps = lo <= regionalHi && hi >= regionalLo;
+        expect(overlaps, `AC CJK 意外覆盖了区域指示符区间: ${rawToken.trim()}`).toBe(false);
+      }
+    }
+  });
 });

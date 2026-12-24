@@ -71,6 +71,7 @@ describe("HostMetaBadges", () => {
     expect(screen.getByText("Ubuntu 24.04")).toBeInTheDocument();
     expect(screen.getByText("arm64")).toBeInTheDocument();
     expect(screen.getByText("东京")).toBeInTheDocument();
+    expect(document.querySelector('[data-region-flag="JP"] use')?.getAttribute("href")).toContain("#flag-JP");
     expect(screen.getByText("Hub")).toBeInTheDocument();
     expect(screen.getByText("+3")).toBeInTheDocument();
   });

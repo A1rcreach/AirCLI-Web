@@ -6,7 +6,6 @@ import {
   Layers,
   LayoutGrid,
   List,
-  MapPin,
   Plus,
   Search,
   Star,
@@ -19,6 +18,7 @@ import {
 import { useI18n } from "../../i18n/i18n-context";
 import { AppLink } from "../../routing";
 import { SPRING_SNAPPY } from "../../motion";
+import { RegionFlag } from "../../components/visual";
 import type { HostFilter } from "./model";
 import type { OverviewHostView } from "./prefs";
 
@@ -39,7 +39,7 @@ export interface HostWallToolbarProps {
   readonly view: OverviewHostView;
   readonly onViewChange: (next: OverviewHostView) => void;
   readonly counts: HostWallCounts;
-  readonly selectedRegionLabel?: string | null;
+  readonly selectedRegion?: { readonly code?: string; readonly label: string } | null;
   readonly onClearRegion?: () => void;
 }
 
@@ -60,7 +60,7 @@ export function HostWallToolbar({
   view,
   onViewChange,
   counts,
-  selectedRegionLabel,
+  selectedRegion,
   onClearRegion,
 }: HostWallToolbarProps) {
   const { t } = useI18n();
@@ -118,15 +118,15 @@ export function HostWallToolbar({
           );
         })}
 
-        {selectedRegionLabel && onClearRegion ? (
+        {selectedRegion && onClearRegion ? (
           <button
             type="button"
             onClick={onClearRegion}
             aria-label={t("overview.wall.clearRegion")}
             className="inline-flex h-8 items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-3 text-xs font-medium text-accent-fg transition-colors duration-fast hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <MapPin aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0" />
-            <span>{t("overview.wall.regionFilter", { name: selectedRegionLabel })}</span>
+            <RegionFlag code={selectedRegion.code} />
+            <span>{t("overview.wall.regionFilter", { name: selectedRegion.label })}</span>
             <X aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
           </button>
         ) : null}

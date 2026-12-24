@@ -5,7 +5,6 @@ import {
   Crown,
   Globe,
   Layers,
-  MapPin,
   Network,
   Radio,
   RefreshCw,
@@ -20,6 +19,7 @@ import type {
   OsMeta,
   RegionMeta,
 } from "../../primitive/host-meta";
+import { RegionFlag } from "./RegionFlag";
 
 /**
  * 统一线性 OS 发行版微图标：
@@ -137,7 +137,7 @@ export interface RegionBadgeProps {
   readonly className?: string;
 }
 
-/** 地区微徽章（国旗或统一 MapPin 微图标） */
+/** 地区微徽章（离线彩色国旗 SVG Sprite + 地名，未收录代码自动回退 MapPin） */
 export function RegionBadge({
   region,
   locale = "zh",
@@ -164,17 +164,11 @@ export function RegionBadge({
     <span
       title={`${region.code} · ${label}`}
       className={clsx(
-        "inline-flex items-center gap-1 rounded-full border border-line-subtle bg-inset/65 px-2 py-0.5 text-2xs font-medium text-fg-secondary",
+        "inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-inset/65 px-2 py-0.5 text-2xs font-medium text-fg-secondary",
         className,
       )}
     >
-      {region.flag ? (
-        <span aria-hidden className="text-xs leading-none">
-          {region.flag}
-        </span>
-      ) : (
-        <MapPin aria-hidden strokeWidth={1.75} className="size-3 shrink-0 text-fg-tertiary" />
-      )}
+      <RegionFlag code={region.code} />
       <span className="truncate">{label}</span>
     </span>
   );

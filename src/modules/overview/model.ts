@@ -33,7 +33,6 @@ export interface HostWallItem {
   readonly needsAttention: boolean;
   readonly attentionReason?: HostAttentionReason;
   readonly meta: ResolvedHostMeta;
-  readonly regionFlag: string | null;
   readonly regionCode?: string;
   readonly osLabel?: string;
   readonly address?: string;
@@ -201,7 +200,6 @@ export function buildHostWallItems(params: {
       needsAttention: attentionReason !== undefined,
       attentionReason,
       meta,
-      regionFlag: meta.region?.flag ?? null,
       regionCode,
       osLabel: meta.os.label || undefined,
       address: node.labels.ip || node.labels.address || node.labels.host,

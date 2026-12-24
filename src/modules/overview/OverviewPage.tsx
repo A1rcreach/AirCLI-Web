@@ -211,12 +211,14 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
     [onlineHosts, wallItems],
   );
 
-  const selectedRegionLabel = useMemo(() => {
+  const selectedRegionBadge = useMemo(() => {
     if (!selectedRegion) return null;
     const match = wallItems.find((i) => i.meta.region?.key === selectedRegion)?.meta.region;
-    if (!match) return selectedRegion;
-    const name = locale === "en" ? match.nameEn : match.nameZh;
-    return match.flag ? `${match.flag} ${name}` : name;
+    if (!match) return { label: selectedRegion };
+    return {
+      code: match.code,
+      label: locale === "en" ? match.nameEn : match.nameZh,
+    };
   }, [locale, selectedRegion, wallItems]);
 
   const visibleItems = useMemo(
@@ -387,7 +389,7 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
             view={view}
             onViewChange={setOverviewHostView}
             counts={counts}
-            selectedRegionLabel={selectedRegionLabel}
+            selectedRegion={selectedRegionBadge}
             onClearRegion={() => setSelectedRegion(null)}
           />
 
