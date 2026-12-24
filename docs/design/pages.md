@@ -29,7 +29,8 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
 | 治理 | 单点登录 | `/governance/sso/users` | `sso.account.list` | SSO 受管账号、活跃会话、OIDC 与票据 |
 | 治理 | 临时提权 | `/governance/jit` | `jit.grant.request` | 临时提权申请、审批队列与有效授权 |
 | 治理 | 审计 | `/governance/audit` | `audit.authz.list` | 授权决策链与主机执行双层审计 |
-| 治理 | 设置 | `/governance/settings/$category` | — | 账户偏好、系统设置、登录会话与性能诊断 |
+| 治理 | 系统设置 | `/governance/settings` | — | 平台全局系统策略设置（`scope === "system"`） |
+| 个人 | 个人设置 | `/account/settings` | — | 个人界面偏好、我的登录会话（`/account/sessions`）与性能诊断（`/account/performance`） |
 | 开发 *(仅 DEV)* | 设计样张 | `/showcase` | — | 开发期设计令牌与组件状态演示页（不进入生产包） |
 
 缺乏相应读权限时，导航项保持可见，并以 `aria-disabled="true"` 标示为不可进入。经地址直接进入无权页面时，保留该页所属作用域的应用外壳：全局态势保留顶栏与状态栏，单机工作区与平台治理同时保留侧栏。主内容区展示无权说明与 `access.explain` 详情。
@@ -78,10 +79,12 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
     /governance/sso/tickets            一次性签发凭据
     /governance/jit                    临时提权请求、审批与授权回收
     /governance/audit | /$layer/$seq   双层审计日志筛选、哈希链校验及意图/结果互链详情
-    /governance/settings               重定向至 /governance/settings/appearance
-      /governance/settings/$category   聚合设置面板（?scope=system 切换系统设置）
-      /governance/settings/sessions    我的登录会话
-      /governance/settings/performance 性能与诊断
+    /governance/settings                 平台系统设置（动态默认首个 system 分类）
+      /governance/settings/$category     系统设置分类（受 setting.system.set 门控）
+  /account                               重定向至 /account/settings
+    /account/settings | /$category       个人偏好（仅 scope === "account"，底部只读展示 public 系统约束）
+    /account/sessions                    我的登录会话
+    /account/performance                 性能与诊断
   /showcase                            仅 DEV：设计样张（不进入生产包）
 ```
 

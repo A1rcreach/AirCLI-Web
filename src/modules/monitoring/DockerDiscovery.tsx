@@ -101,7 +101,7 @@ function ModeCard({ pendingMode, ready, lastRun, last, onRan }: { pendingMode: s
             {t("monitor.docker.modeApply")}
           </ActionButton>
         ) : null}
-        <AppLink to="/governance/settings/$category" params={{ category: "operations" }} search={{ scope: "system" }} className="inline-flex items-center gap-1.5 text-xs text-fg-secondary hover:text-fg">
+        <AppLink to="/governance/settings/$category" params={{ category: "operations" }} className="inline-flex items-center gap-1.5 text-xs text-fg-secondary hover:text-fg">
           <Settings2 aria-hidden className="size-3.5" />
           {t("monitor.docker.settings")}
         </AppLink>

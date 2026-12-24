@@ -52,7 +52,7 @@ export const identity: Record<keyof typeof identityZh, string> = {
   "identity.auditLink": "See this account's audit entries",
   "identity.session.title": "Sign-in sessions",
   "identity.session.label": "Sign-in sessions of {name}",
-  "identity.session.selfNote": "This is your own account. Your own sign-in sessions are managed in Settings.",
+  "identity.session.selfNote": "This is your own account. Your own sign-in sessions are managed in Account preferences.",
   "identity.session.selfLink": "Go to My sign-in sessions",
   "identity.enable": "Enable",
   "identity.enableQuestion": "Enable account {name}?",

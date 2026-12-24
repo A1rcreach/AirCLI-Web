@@ -24,7 +24,7 @@ export const system: Record<keyof typeof systemZh, string> = {
   "system.channels.generation": "generation",
   "system.channels.none": "No internal channels.",
   "system.runtime.desc": "Settings that change without a restart (login lockout, key rotation grace, reconcile fallback, certificate notice days) are not on this page; change them in",
-  "system.runtime.settingsLink": "Settings › System",
+  "system.runtime.settingsLink": "Governance › System Settings",
   "system.status": "Services on this node",
   "system.status.count": "{n} services",
   "system.health": "Health of this node",

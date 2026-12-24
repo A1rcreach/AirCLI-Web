@@ -35,6 +35,7 @@ import { nodesModule } from "./nodes/manifest";
 import { sitesModule } from "./sites/manifest";
 import { runtimesModule } from "./runtimes/manifest";
 import { settingsModule } from "./settings/manifest";
+import { accountModule } from "./account/manifest";
 import { interfaceSettingHints } from "./settings/settings";
 import { monitoringSettingHints } from "./monitoring/settings";
 import { auditSettingHints } from "./audit/settings";
@@ -75,6 +76,7 @@ export const MODULES: readonly ModuleManifest[] = [
   backupsModule,
   notificationsModule,
   settingsModule,
+  accountModule,
   hostUsersModule,
   hostGroupsModule,
   systemModule,
@@ -229,6 +231,9 @@ export function findModuleByPath(pathname: string): ModuleManifest | undefined {
     if (sub === "/groups" || sub.startsWith("/groups/")) return hostGroupsModule;
     if (sub === "/system" || sub.startsWith("/system/")) return systemModule;
     return nodesModule;
+  }
+  if (scope.kind === "account") {
+    return accountModule;
   }
   if (scope.kind === "governance") {
     if (scope.section === "identityAccounts" || scope.section === "identityTokens" || scope.section === "identityCredentials") return identityModule;

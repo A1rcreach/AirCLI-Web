@@ -19,6 +19,8 @@ export {
   type HostSection,
   type GovernanceScope,
   type GovernanceSection,
+  type AccountScope,
+  type AccountSection,
 } from "./scope";
 export { buildHref } from "./deep-link";
 export { hardNavigate } from "./hard-navigate";

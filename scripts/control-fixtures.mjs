@@ -11,7 +11,7 @@ const deny = (reason_code, effect = "read") => ({ allow: false, reason_code, eff
 
 const text = (zh, en, values) => ({ "zh-CN": { title: zh, help: "", values: values?.zh }, en: { title: en, help: "", values: values?.en } });
 const CATALOG = {
-  digest: "shots-1",
+  digest: "shots-2",
   unchanged: false,
   categories: { appearance: { "zh-CN": "外观", en: "Appearance" }, interaction: { "zh-CN": "确认与交互", en: "Confirmation & interaction" }, plugins: { "zh-CN": "插件", en: "Plugins" } },
   items: [
@@ -40,6 +40,15 @@ const MINOR = [
   ["plugin.allow_external_origins", "system", "bool", true, "plugins", {}],
   ["plugin.allow_inspector", "system", "bool", true, "plugins", {}],
   ["plugin.rules", "system", "list", [], "plugins", { pattern: "(allow|block) (signer:[A-Za-z0-9:_-]{1,128}|[a-z0-9][a-z0-9._-]{0,63}(@[A-Za-z0-9._+-]{1,64})?)", max_items: 200 }],
+  ["discovery.docker.mode", "system", "enum", "auto", "operations", { values: ["auto", "suggest", "off"] }],
+  ["discovery.docker.stable_seconds", "system", "int", 60, "operations", { min: 0, max: 3600, step: 1 }],
+  ["discovery.docker.exclude_names", "system", "list", [], "operations", { pattern: "[A-Za-z0-9_.*?\\[\\]-]{1,128}", max_items: 100 }],
+  ["discovery.docker.include_stopped", "system", "bool", true, "operations", {}],
+  ["discovery.docker.gc_grace_minutes", "system", "int", 60, "operations", { min: 1, max: 10080, step: 1 }],
+  ["discovery.docker.cadence_seconds", "system", "int", 30, "operations", { min: 5, max: 3600, step: 1 }],
+  ["monitor.collect.default_interval_seconds", "system", "int", 60, "operations", { min: 5, max: 3600, step: 5 }],
+  ["monitor.collect.min_interval_seconds", "system", "int", 10, "operations", { min: 5, max: 300, step: 5 }],
+  ["monitor.collect.retention_days", "system", "int", 7, "operations", { min: 1, max: 90, step: 1 }],
 ];
 // 列配置：取值是列 id，文案按取值下发
 const COLUMNS = [
@@ -49,6 +58,7 @@ const COLUMNS = [
   ["audit.columns", "审计表的列", "Audit columns", { time: ["时间", "Time"], account: ["账号", "Account"], entry: ["入口", "Entry"], op: ["操作", "Operation"], target: ["对象", "Target"], result: ["结果", "Result"], request_id: ["请求 ID", "Request ID"] }],
 ];
 CATALOG.categories.lists = { "zh-CN": "列表", en: "Lists" };
+CATALOG.categories.operations = { "zh-CN": "调和、证书提醒与发现", en: "Reconcile, certificate notices and discovery" };
 CATALOG.items.push(
   ...COLUMNS.map(([key, zh, en, labels], i) => {
     const ids = Object.keys(labels);
