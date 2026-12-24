@@ -27,7 +27,7 @@ export function EmptyState({ title, description, icon, actions, size = "md", lab
         className,
       )}
     >
-      <div aria-hidden className="contour pointer-events-none absolute inset-0 -z-10 opacity-60 [mask-image:radial-gradient(60%_80%_at_50%_0%,black,transparent)]" />
+      <div aria-hidden className="material-contour pointer-events-none absolute inset-0 -z-10 opacity-60 [mask-image:radial-gradient(60%_80%_at_50%_0%,black,transparent)]" />
       {icon ? (
         <span aria-hidden className={clsx("grid place-items-center rounded-xl", sm ? "mb-3 size-10" : "mb-4 size-12", " border border-accent/25 bg-accent-soft text-accent-fg shadow-[0_0_28px_-8px_var(--color-accent-glow)]")}>
           {icon}

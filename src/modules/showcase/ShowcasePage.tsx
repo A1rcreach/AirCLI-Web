@@ -72,7 +72,7 @@ export function ShowcasePage() {
     <PageScaffold
       hero
       eyebrow="AirCreach Design System · Phase 1"
-      title={<span>航迹 <span className="text-brand-gradient">Contrail</span></span>}
+      title={<span>航迹 <span className="brand-text">Contrail</span></span>}
       description="设计 token、字体层级、材质与基础组件的样张。切换主题检查深色、浅色与玻璃三套变量。"
       regionLabel={t("module.showcase")}
       actions={
@@ -94,7 +94,7 @@ export function ShowcasePage() {
     >
       <Section id="brand" title="品牌" hint="航迹标 + 小写字标；品牌渐变一屏最多出现一次">
         <div className="grid gap-4 compact:grid-cols-[1.2fr_1fr]">
-          <Card className="contour overflow-hidden">
+          <Card className="material-contour overflow-hidden">
             <CardBody className="flex items-center gap-5 py-8">
               <BrandMark size={128} />
               <div>

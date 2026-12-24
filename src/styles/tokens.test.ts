@@ -126,4 +126,34 @@ describe("设计 token", () => {
     const dirs = walk(root).map((f) => f.slice(root.length));
     expect(dirs.some((d) => /\/(common|utils|helpers|misc|shared)\//.test(d))).toBe(false);
   });
+
+  it("样式源码不手写 -webkit-backdrop-filter 声明：压缩时它会顶掉标准 backdrop-filter，而现代 Chromium 不支持该前缀，导致全站磨砂模糊失效", () => {
+    const offenders = walk(root)
+      .filter((f) => f.endsWith(".css"))
+      .filter((f) => /(^|[;{\s])-webkit-backdrop-filter\s*:/.test(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")))
+      .map((f) => f.slice(root.length + 1));
+    expect(offenders).toEqual([]);
+  });
+
+  it("JSX 引用的仓库自定义样式类（materials / theme / motion 中定义的工具类与 ac-* 类）都有对应 CSS 定义，不留悬空引用", () => {
+    const css = walk(root).filter((f) => f.endsWith(".css")).map((f) => readFileSync(f, "utf8")).join("\n");
+    const defined = new Set<string>();
+    for (const m of css.matchAll(/@utility\s+([a-zA-Z][\w-]*)/g)) if (m[1]) defined.add(m[1]);
+    for (const name of ["scroll-strip", "material-overlay", "material-contour", "brand-text"]) expect(defined.has(name), name).toBe(true);
+    // 只核对仓库自定义命名空间的类：material-* / surface-* / brand-* / scroll-* 等，以及历史命名 contour、text-brand-gradient
+    const custom = /^(?:material-|surface-|brand-|scroll-|hairline-|horizon-|trail-|type-|contour$|text-brand-gradient$|no-scrollbar$)/;
+    const offenders: string[] = [];
+    for (const f of walk(root).filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))) {
+      const text = readFileSync(f, "utf8");
+      for (const m of text.matchAll(/className=(?:"([^"]*)"|\{clsx\(([\s\S]*?)\)\}|\{`([^`]*)`\})/g)) {
+        const body = (m[1] ?? m[2] ?? m[3] ?? "").replace(/\$\{[^}]*\}/g, " ");
+        for (const raw of body.split(/[\s"'`,()]+/)) {
+          const cls = raw.replace(/^(?:[a-z-]+:)+/, "").replace(/^!/, "");
+          if (!cls || !custom.test(cls) || cls.includes("[") || cls.includes("/")) continue;
+          if (!defined.has(cls)) offenders.push(f.slice(root.length + 1) + ": " + cls);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });
