@@ -155,6 +155,7 @@ function CommandPaletteHost() {
         commands={commands}
         title={t("command.title")}
         placeholder={t("command.placeholder.rich")}
+        placeholderNarrow={t("command.placeholder.compact")}
         emptyText={t("command.empty")}
       />
     </Suspense>

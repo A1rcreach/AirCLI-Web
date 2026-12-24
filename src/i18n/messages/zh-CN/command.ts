@@ -9,6 +9,7 @@ export const command = {
   "command.group.recent": "最近访问",
   "command.group.resources": "实时资源",
   "command.placeholder.rich": "搜索页面、服务、主机、证书、站点或快捷动作…",
+  "command.placeholder.compact": "搜索页面、服务或动作…",
   "command.action.toggleSidebar": "折叠或展开侧边栏",
   "command.action.toggleSoundscape": "切换交互声景",
   "command.action.soundOn": "已开启",

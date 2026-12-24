@@ -45,6 +45,7 @@ describe("CommandPalette（动作级命令面板）", () => {
         commands={commands}
         title="命令面板"
         placeholder="搜索页面、资源或动作…"
+        placeholderNarrow="搜索… "
         emptyText="没有匹配的结果"
       />,
     );

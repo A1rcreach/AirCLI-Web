@@ -17,7 +17,10 @@ const variants: Record<ButtonVariant, string> = {
   danger: "bg-state-danger-solid bg-(image:--button-primary-sheen) text-fg-on-danger hover:brightness-110 hover:shadow-[0_6px_20px_-8px_var(--color-danger)]",
 };
 
-const unavailable = "aria-disabled:bg-pressed aria-disabled:text-fg-disabled aria-disabled:shadow-none aria-disabled:border-line-subtle aria-disabled:hover:brightness-100";
+// 禁用 / 不可用：清掉主按钮渐变与彩色投影，换成按主题标定的禁用态底色、墨色与弱描边（不用整体 opacity，避免文字发糊）
+const unavailable =
+  "disabled:bg-(--button-disabled-bg) disabled:bg-none disabled:text-(--button-disabled-fg) disabled:shadow-[inset_0_0_0_1px_var(--button-disabled-border)] " +
+  "aria-disabled:bg-(--button-disabled-bg) aria-disabled:bg-none aria-disabled:text-(--button-disabled-fg) aria-disabled:shadow-[inset_0_0_0_1px_var(--button-disabled-border)] aria-disabled:hover:brightness-100";
 
 const sizes: Record<ButtonSize, string> = {
   sm: "h-8 px-2.5 text-xs narrow:h-7",

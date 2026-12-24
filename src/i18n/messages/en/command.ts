@@ -11,6 +11,7 @@ export const command: Record<keyof typeof commandZh, string> = {
   "command.group.recent": "Recent",
   "command.group.resources": "Live Resources",
   "command.placeholder.rich": "Search pages, services, hosts, certificates, sites, or actions…",
+  "command.placeholder.compact": "Search pages, services, or actions…",
   "command.action.toggleSidebar": "Collapse or expand sidebar",
   "command.action.toggleSoundscape": "Toggle soundscape feedback",
   "command.action.soundOn": "On",
