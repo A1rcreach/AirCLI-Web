@@ -499,7 +499,9 @@ describe("单机与集群 /hosts/local 主机详情", () => {
               pending_generation: 0,
               inventory_as_of: 0,
               inventory_stale: false,
-              hostCapabilities: [], hostCapabilitiesAsOf: 0, hostCapabilitiesStale: true,
+              host_capabilities: [],
+              host_capabilities_as_of: 0,
+              host_capabilities_stale: true,
             },
             inventory_json: "",
           };
@@ -508,6 +510,8 @@ describe("单机与集群 /hosts/local 主机详情", () => {
     const res = await src.show("local");
     expect(res.node.id).toBe("local");
     expect(res.node.name).toBe("box-1");
+    expect(res.node.hostCapabilitiesStale).toBe(true);
+    expect(res.node.hostCapabilitiesAsOf).toBe(0);
     expect(called).toEqual([{ op: "node.show", params: { id: "local" } }]);
     expect("getDesired" in src).toBe(false);
   });

@@ -3,6 +3,9 @@ import type { NodeRecord } from "../nodes/public";
 import type { NodeTelemetrySnapshot } from "../../contract/contract";
 import { buildHostWallItems, filterHostWall, resolveOverviewHostDirectory } from "./model";
 
+/** 构造「展示用健康」主机：stale 标志默认 false（与 inventoryStale 一致）。
+ * 真实 API 在 asOf=0（从未上报）时会把 inventory/hostCapabilities 都标 stale；
+ * 需关注语义见下方专门用例，不要靠把默认改成 true 来让排序用例误伤。 */
 function makeNode(partial: Partial<NodeRecord> & { id: string }): NodeRecord {
   return {
     name: partial.id,
@@ -15,7 +18,9 @@ function makeNode(partial: Partial<NodeRecord> & { id: string }): NodeRecord {
     pendingGeneration: 1,
     inventoryAsOf: 0,
     inventoryStale: false,
-    hostCapabilities: [], hostCapabilitiesAsOf: 0, hostCapabilitiesStale: false,
+    hostCapabilities: [],
+    hostCapabilitiesAsOf: 0,
+    hostCapabilitiesStale: false,
     ...partial,
   };
 }
@@ -56,6 +61,26 @@ describe("统一托管主机目录 → 主机墙", () => {
     const items = buildHostWallItems({ directory: cluster, telemetry: [], hubFailedServices: 0, favorites: [] });
     const attention = filterHostWall(items, "attention", "");
     expect(attention.map((i) => i.id)).toEqual(["edge-fukuoka", "joining-host"]);
+  });
+
+  it("宿主能力快照过期（含从未上报 asOf=0→stale）单独也会进入需关注，语义与库存过期对齐", () => {
+    const neverReported = makeNode({
+      id: "edge-caps-stale",
+      name: "edge-caps-stale",
+      status: "online",
+      hostCapabilitiesAsOf: 0,
+      hostCapabilitiesStale: true,
+    });
+    const dir = resolveOverviewHostDirectory({
+      ...local,
+      nodes: [neverReported, makeNode({ id: "edge-ok", name: "edge-ok", status: "online" })],
+      hubMode: "on",
+      hubNodeId: "edge-ok",
+    });
+    const items = buildHostWallItems({ directory: dir, telemetry: [], hubFailedServices: 0, favorites: [] });
+    const attention = filterHostWall(items, "attention", "");
+    expect(attention.map((i) => i.id)).toEqual(["edge-caps-stale"]);
+    expect(items.find((i) => i.id === "edge-caps-stale")?.attentionReason).toBe("stale");
   });
 
   it("单机模式（hub.mode=off）：直接消费 node.list 本机一等节点，真实主机名与非 Hub 角色准确无误", () => {
