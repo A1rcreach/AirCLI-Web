@@ -9,7 +9,7 @@ import { createTestServicesSource, service } from "../services/testing";
 import { createTestMonitorSource, finding } from "../monitoring/testing";
 import { createTestGatewaySource, gatewaySite, gatewayStatus } from "../sites/testing";
 import { createTestNotificationSource, notification } from "../notifications/testing";
-import { resetFavoriteHosts } from "../../primitive/host-favorites";
+import { resetFavoriteHosts } from "../../node-scope/host-favorites";
 import { resetOverviewHostView } from "./prefs";
 import { STORAGE_KEYS } from "../../primitive/storage";
 import type { AppClient } from "../../api";

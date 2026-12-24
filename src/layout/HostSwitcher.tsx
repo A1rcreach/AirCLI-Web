@@ -7,13 +7,13 @@ import { useAppClient, queryKeys } from "../api";
 import { useAccessState } from "../access";
 import { useI18n } from "../i18n/i18n-context";
 import { AppLink, LOCAL_HOST_ID, switchHostPath, useCurrentRoute, useNavigation } from "../routing";
-import { toggleFavoriteHost, useFavoriteHosts } from "../primitive/host-favorites";
+import { toggleFavoriteHost, useFavoriteHosts } from "../node-scope/host-favorites";
 import { SharedPiece } from "../primitive/shared-element";
 import { sharedId } from "../primitive/shared-id";
 import { setStageDirection } from "../primitive/stage-direction";
 import { Tooltip } from "../components/base/Tooltip";
 import type { NodeInfo } from "../contract/contract";
-import { resolveHostDirectory, type HostDirectoryRecord } from "../primitive/host-directory";
+import { resolveHostDirectory, type HostDirectoryRecord } from "../node-scope/host-directory";
 
 interface HostOption {
   id: string;

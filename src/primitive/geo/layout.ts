@@ -1,5 +1,16 @@
-import type { RegionMeta } from "../host-meta";
 import { GEO_MAP_VIEWBOX } from "./projection";
+
+/**
+ * 地理布局所需的地区只读投影（领域无关）。
+ * 业务层 ResolvedHostMeta.region / RegionMeta 结构上可赋值过来，primitive 不反向依赖 node-scope。
+ */
+export interface GeoRegionRef {
+  readonly key: string;
+  readonly nameZh: string;
+  readonly nameEn: string;
+  readonly lat: number;
+  readonly lon: number;
+}
 
 export type WorldHostHealth = "online" | "warning" | "offline";
 
@@ -16,7 +27,7 @@ export interface WorldMapHost {
 }
 
 export interface RegionCluster {
-  readonly region: RegionMeta;
+  readonly region: GeoRegionRef;
   /** 原始地理投影坐标（Natural Earth 1000×480） */
   readonly geoX: number;
   readonly geoY: number;

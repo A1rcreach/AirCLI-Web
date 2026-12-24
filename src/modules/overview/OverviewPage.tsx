@@ -7,7 +7,7 @@ import { useInbox } from "../notifications/public";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { AppLink, LOCAL_HOST_ID, useNavigation } from "../../routing";
 import { unixSeconds, useNow } from "../../primitive/time";
-import { useFavoriteHosts } from "../../primitive/host-favorites";
+import { useFavoriteHosts } from "../../node-scope/host-favorites";
 import { BrandLoader, HostGridSkeleton, TableSkeleton } from "../../primitive/loading";
 import { useStaggerEntrance } from "../../motion";
 import { EmptyState } from "../../components/composite/EmptyState";

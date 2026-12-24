@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { parseBinding, useShortcut } from "../primitive/keyboard";
-import { recordRecent, type NavShortcutKind } from "../primitive/nav-memory";
+import { recordRecent, type NavShortcutKind } from "./nav-memory";
 import { useNarrowViewport } from "../primitive/viewport";
 import { useSettingsState, useSettingValue } from "../settings";
 import {

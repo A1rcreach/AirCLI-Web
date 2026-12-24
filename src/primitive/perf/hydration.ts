@@ -121,10 +121,10 @@ function snapshotsEqual(a: HydrationSnapshot, b: HydrationSnapshot): boolean {
 }
 
 /**
- * 首屏分阶段注水调度器（由 Layer 1 RenderCapabilityProbe、用户手动封顶与 prefers-reduced-motion 联合驱动）：
- * - Stage 0 -> Stage 1：双 rAF 确认首帧已绘制后平滑放行交互极光；
- * - Stage 1 -> Stage 2：requestIdleCallback（带 Safari/非浏览器兼容定时器）放行重型视觉与图表；
- * - 支持 AbortSignal 与 dispose()，卸载或中止时零悬挂回调。
+ * 首屏分阶段注水调度器（宿主实例）。
+ * 生命周期模型：Host + Activation Lease——activate() 签发带世代号的租约，
+ * deactivate() 只撤销当次租约并清理定时器；实例可被 StrictMode 重挂反复激活，
+ * 旧世代迟到回调因 epoch 不匹配自动失效。
  */
 export class HydrationScheduler {
   private readonly idleTimeoutMs: number;
@@ -141,8 +141,12 @@ export class HydrationScheduler {
   private ceiling: MaterialTier | null;
   private snapshot: HydrationSnapshot;
 
-  private started = false;
-  private disposed = false;
+  /**
+   * 激活租约世代：每次 activate() 递增；deactivate() 将 activeEpoch 置 0。
+   * 迟到的旧世代 rAF / idle 回调因 epoch 不匹配被丢弃，宿主实例永不打永久墓碑。
+   */
+  private epoch = 0;
+  private activeEpoch = 0;
   private pendingRafId: number | null = null;
   private pendingIdleId: number | null = null;
   private abortSignal: AbortSignal | null = null;
@@ -172,50 +176,38 @@ export class HydrationScheduler {
     return this.snapshot;
   };
 
-  /** 启动 Stage 0 -> Stage 1 -> Stage 2 推进（幂等；已中止或销毁则忽略）。 */
-  start(signal?: AbortSignal): void {
-    if (this.disposed || this.started) return;
-    if (signal?.aborted) {
-      this.dispose();
-      return;
-    }
-    this.started = true;
+  /** 当前是否持有有效激活租约（StrictMode 重挂前 cleanup 后为 false）。 */
+  isActive(): boolean {
+    return this.activeEpoch !== 0;
+  }
+
+  /**
+   * 激活一份带世代号的注水租约：从当前 stage 幂等续跑至 Stage 2。
+   * 若已有租约，先撤销旧租约再签发新世代（旧 rAF/idle 自动失效）。
+   */
+  activate(signal?: AbortSignal): void {
+    this.deactivate();
+    if (signal?.aborted) return;
+
+    const epoch = ++this.epoch;
+    this.activeEpoch = epoch;
 
     if (signal) {
       this.abortSignal = signal;
-      this.abortHandler = () => this.dispose();
+      this.abortHandler = () => {
+        if (this.activeEpoch === epoch) this.deactivate();
+      };
       signal.addEventListener("abort", this.abortHandler, { once: true });
     }
 
-    // 双 rAF：确保浏览器完成 Stage 0 首帧绘制后再升级至 Stage 1
-    this.pendingRafId = this.scheduleFrame(() => {
-      if (this.disposed) return;
-      this.pendingRafId = this.scheduleFrame(() => {
-        this.pendingRafId = null;
-        if (this.disposed) return;
-        this.advanceTo(1);
-        this.pendingIdleId = this.scheduleIdle(() => {
-          this.pendingIdleId = null;
-          if (this.disposed) return;
-          this.advanceTo(2);
-        }, this.idleTimeoutMs);
-      });
-    });
+    this.scheduleProgression(epoch);
   }
 
-  /** 动态同步硬件能力、减弱动效偏好或用户手动材质封顶。 */
-  updateConstraints(next: HydrationConstraints): void {
-    if (this.disposed) return;
-    if (next.capability !== undefined) this.capability = next.capability;
-    if (next.reducedMotion !== undefined) this.reducedMotion = next.reducedMotion;
-    if (next.ceiling !== undefined) this.ceiling = next.ceiling;
-    this.recompute();
-  }
-
-  /** 取消所有未触发的帧/空闲调度并解除订阅。 */
-  dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
+  /**
+   * 撤销当前激活租约：取消未触发的帧/空闲回调并卸掉 AbortSignal，
+   * 不重置 stage、不打永久墓碑——宿主实例可再次 activate()。
+   */
+  deactivate(): void {
     if (this.pendingRafId !== null) {
       this.cancelFrame(this.pendingRafId);
       this.pendingRafId = null;
@@ -229,6 +221,46 @@ export class HydrationScheduler {
     }
     this.abortSignal = null;
     this.abortHandler = null;
+    this.activeEpoch = 0;
+  }
+
+  /** 动态同步硬件能力、减弱动效偏好或用户手动材质封顶（停用态亦可更新，重挂后立即生效）。 */
+  updateConstraints(next: HydrationConstraints): void {
+    if (next.capability !== undefined) this.capability = next.capability;
+    if (next.reducedMotion !== undefined) this.reducedMotion = next.reducedMotion;
+    if (next.ceiling !== undefined) this.ceiling = next.ceiling;
+    this.recompute();
+  }
+
+  private scheduleProgression(epoch: number): void {
+    if (this.activeEpoch !== epoch) return;
+    if (this.stage >= 2) return;
+
+    if (this.stage === 0) {
+      this.pendingRafId = this.scheduleFrame(() => {
+        if (this.activeEpoch !== epoch) return;
+        this.pendingRafId = this.scheduleFrame(() => {
+          this.pendingRafId = null;
+          if (this.activeEpoch !== epoch) return;
+          this.advanceTo(1);
+          this.armIdle(epoch);
+        });
+      });
+      return;
+    }
+
+    if (this.stage === 1) {
+      this.armIdle(epoch);
+    }
+  }
+
+  private armIdle(epoch: number): void {
+    if (this.activeEpoch !== epoch || this.stage >= 2) return;
+    this.pendingIdleId = this.scheduleIdle(() => {
+      this.pendingIdleId = null;
+      if (this.activeEpoch !== epoch) return;
+      this.advanceTo(2);
+    }, this.idleTimeoutMs);
   }
 
   private advanceTo(nextStage: HydrationStage): void {

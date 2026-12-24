@@ -10,7 +10,7 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { CapabilityBadges, MetricFlow, MetricIcon, OsBadge, RegionBadge, type MetricIconKind } from "../../components/visual";
-import type { ResolvedHostMeta } from "../../primitive/host-meta";
+import type { ResolvedHostMeta } from "../../node-scope/host-meta";
 import { SharedSurface } from "../../primitive/shared-element";
 import { sharedId } from "../../primitive/shared-id";
 import { staleHint, type NodeRecord } from "../nodes/public";

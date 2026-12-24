@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { resolveHostMeta } from "../../primitive/host-meta";
+import { resolveHostMeta } from "../../node-scope/host-meta";
 import { CapabilityBadges, OsBadge, RegionBadge } from "./HostMetaBadges";
 import { KpiTile } from "./KpiTile";
 import { MetricIcon } from "./MetricIcon";

@@ -97,8 +97,8 @@ class PerfEngine {
     }
   }
 
-  startHydration(): void {
-    this.hydration.start();
+  activate(): void {
+    this.hydration.activate();
   }
 
   setTelemetryActive(active: boolean, queryClient: QueryClient): void {
@@ -120,10 +120,10 @@ class PerfEngine {
     return this.quality;
   };
 
-  dispose(): void {
-    this.hydration.dispose();
-    this.trackARunner.dispose();
-    this.trackBRunner.dispose();
+  deactivate(): void {
+    this.hydration.deactivate();
+    this.trackARunner.setTelemetryActive(false);
+    this.trackBRunner.setEnabled(false);
     clearRenderQualityAttributes();
   }
 
@@ -275,9 +275,9 @@ export function PerfProvider({ children, themeInput }: { children: ReactNode; th
   }, [engine, prefs, activeTheme, activeSurfaceMode, activeMaterialTier, activeCapability, boundStrategyId, reducedMotion, setCeiling]);
 
   useEffect(() => {
-    engine.startHydration();
+    engine.activate();
     return () => {
-      engine.dispose();
+      engine.deactivate();
     };
   }, [engine]);
 

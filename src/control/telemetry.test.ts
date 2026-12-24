@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
-import { createTelemetryStream, type TelemetrySourceLike } from "./telemetry";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTelemetryStream } from "./telemetry";
+import type { SseSourceLike } from "./sse";
+import { ControlError } from "./transport";
 import type { NodeTelemetrySnapshot } from "../contract/contract";
 
 function snapshot(nodeId: string, ts: number, cpuPercent?: number): NodeTelemetrySnapshot {
@@ -23,37 +25,51 @@ function snapshot(nodeId: string, ts: number, cpuPercent?: number): NodeTelemetr
   };
 }
 
-class FakeSource implements TelemetrySourceLike {
+class FakeSource implements SseSourceLike {
+  readyState = 0;
   onopen: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: MessageEvent<string>) => void) | null = null;
   onerror: ((ev: Event) => void) | null = null;
   closed = false;
-  private listeners = new Map<string, ((ev: MessageEvent) => void)[]>();
+  private listeners = new Map<string, ((ev: MessageEvent<string>) => void)[]>();
 
-  addEventListener(type: string, listener: (ev: MessageEvent) => void) {
+  addEventListener(type: string, listener: (ev: MessageEvent<string>) => void) {
     const arr = this.listeners.get(type) ?? [];
     arr.push(listener);
     this.listeners.set(type, arr);
   }
 
   emit(type: string, data: unknown) {
-    const ev = { data: JSON.stringify(data) } as MessageEvent;
+    const ev = { data: JSON.stringify(data) } as MessageEvent<string>;
     this.listeners.get(type)?.forEach((fn) => fn(ev));
   }
 
   open() {
+    this.readyState = 1;
     this.onopen?.(new Event("open"));
   }
 
   fail() {
+    this.readyState = 2;
     this.onerror?.(new Event("error"));
   }
 
   close() {
     this.closed = true;
+    this.readyState = 2;
   }
 }
 
+function nth<T>(items: readonly T[], i: number): T {
+  const item = items[i];
+  if (item === undefined) throw new Error("没有第 " + i + " 项");
+  return item;
+}
+
 describe("createTelemetryStream", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
   it("seeds snapshots, preserves missing fields as undefined, and pushes live updates", () => {
     const sources: FakeSource[] = [];
     const stream = createTelemetryStream({
@@ -89,5 +105,35 @@ describe("createTelemetryStream", () => {
     unsub();
     expect(es.closed).toBe(true);
     stream.close();
+  });
+
+  it("probe 返回 401 / 403 / AIR-DENIED / AIR-CONTRACT 时立即停止重连", async () => {
+    const cases: Array<{ name: string; err: ControlError }> = [
+      { name: "401", err: new ControlError(401, "unauthorized", null, null, null) },
+      { name: "403", err: new ControlError(403, "forbidden", null, null, null) },
+      { name: "AIR-DENIED", err: new ControlError(403, "denied", "AIR-DENIED", null, null) },
+      { name: "AIR-CONTRACT", err: new ControlError(409, "mismatch", "AIR-CONTRACT", null, null) },
+    ];
+    for (const c of cases) {
+      const sources: FakeSource[] = [];
+      const probe = vi.fn(() => Promise.reject(c.err));
+      const stream = createTelemetryStream({
+        factory: () => {
+          const s = new FakeSource();
+          sources.push(s);
+          return s;
+        },
+        probe,
+        baseDelayMs: 1000,
+        maxDelayMs: 4000,
+      });
+      stream.subscribeAll(() => undefined);
+      nth(sources, 0).fail();
+      await Promise.resolve();
+      await Promise.resolve();
+      vi.advanceTimersByTime(60_000);
+      expect(sources, c.name).toHaveLength(1);
+      stream.close();
+    }
   });
 });

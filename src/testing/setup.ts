@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
 import { cleanup, configure } from "@testing-library/react";
-import { resetNavMemory } from "../primitive/nav-memory";
+import { resetNavMemory } from "../app/nav-memory";
 
 configure({ asyncUtilTimeout: 3000 });
 

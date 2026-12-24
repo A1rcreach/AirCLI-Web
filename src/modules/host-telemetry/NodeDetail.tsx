@@ -14,7 +14,7 @@ import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { OsBadge, RegionBadge } from "../../components/visual";
-import { resolveHostMeta } from "../../primitive/host-meta";
+import { resolveHostMeta } from "../../node-scope/host-meta";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { LOCAL_HOST_ID } from "../../routing";
 import { PageScaffold } from "../../layout/PageScaffold";

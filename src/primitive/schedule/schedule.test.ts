@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describeSchedule, isValidTimeZone, nextRuns, parseSchedule, validateSchedule } from "./index";
 
 describe("primitive/schedule", () => {
@@ -115,7 +118,7 @@ describe("primitive/schedule", () => {
     expect(describeSchedule("invalid", "zh-CN")).toBeNull();
   });
 
-  describe("跨仓共享边界向量（AirCLI-CTL TestSharedCrossRepoVectors，e257f339）", () => {
+  describe("跨仓共享边界向量（单一真相源：AirCLI-CTL testdata/cross-repo/schedule-next-vectors.json）", () => {
     type SharedVector = {
       readonly name: string;
       readonly expr: string;
@@ -126,35 +129,30 @@ describe("primitive/schedule", () => {
       | { readonly wantUTC?: undefined; readonly expectErr: "ErrNoMatch" | "ErrInvalidExpr" }
     );
 
-    const vectors: readonly SharedVector[] = [
-      { name: "macro_hourly", expr: "@hourly", tz: "UTC", afterUTC: "2026-05-01T10:00:01Z", wantUTC: "2026-05-01T11:00:00Z" },
-      { name: "macro_daily", expr: "@daily", tz: "UTC", afterUTC: "2026-05-01T00:00:00Z", wantUTC: "2026-05-02T00:00:00Z" },
-      { name: "macro_weekly", expr: "@weekly", tz: "UTC", afterUTC: "2026-05-03T00:00:00Z", wantUTC: "2026-05-10T00:00:00Z" },
-      { name: "macro_monthly", expr: "@monthly", tz: "UTC", afterUTC: "2026-01-31T23:59:00Z", wantUTC: "2026-02-01T00:00:00Z" },
-      { name: "dom_dow_union_sunday_first", expr: "0 12 15 * 7", tz: "UTC", afterUTC: "2026-01-10T00:00:00Z", wantUTC: "2026-01-11T12:00:00Z" },
-      { name: "dom_dow_union_dom_second", expr: "0 12 15 * 7", tz: "UTC", afterUTC: "2026-01-11T12:00:00Z", wantUTC: "2026-01-15T12:00:00Z" },
-      { name: "leap_day_feb_29", expr: "0 0 29 FEB *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", wantUTC: "2028-02-29T00:00:00Z" },
-      { name: "impossible_feb_31", expr: "0 0 31 2 *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrNoMatch" },
-      // 2026-03-08 01:00 EST；3/8 02:30 不存在，跳到 3/9 02:30 EDT
-      { name: "dst_ny_spring_forward_skip_nonexistent", expr: "30 2 * * *", tz: "America/New_York", afterUTC: "2026-03-08T06:00:00Z", wantUTC: "2026-03-09T06:30:00Z" },
-      // 2026-11-01 00:00 EDT；首次出现的 01:30 EDT
-      { name: "dst_ny_fall_back_first_occurrence", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T04:00:00Z", wantUTC: "2026-11-01T05:30:00Z" },
-      // 2026-11-01 01:30 EDT；重叠时段不重复触发，下一次为 11/2 01:30 EST
-      { name: "dst_ny_fall_back_no_double_fire", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T05:30:00Z", wantUTC: "2026-11-02T06:30:00Z" },
-      // 2026-11-01 01:31 EDT（首次 01:30 之后、仍在首次重叠窗口内）；第二次 01:30 EST 不触发
-      { name: "dst_ny_fall_back_after_first_in_window", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T05:31:00Z", wantUTC: "2026-11-02T06:30:00Z" },
-      // 2026-11-01 01:15 EST（第二次重叠窗口内）；第二次 01:30 EST 不触发
-      { name: "dst_ny_fall_back_second_window_minute", expr: "30 1 * * *", tz: "America/New_York", afterUTC: "2026-11-01T06:15:00Z", wantUTC: "2026-11-02T06:30:00Z" },
-      { name: "invalid_empty", expr: "", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
-      { name: "invalid_macro_yearly", expr: "@yearly", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
-      { name: "invalid_six_fields", expr: "* * * * * *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
-      { name: "invalid_step_zero", expr: "*/0 * * * *", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
-      { name: "invalid_dow_8", expr: "* * * * 8", tz: "UTC", afterUTC: "2026-01-01T00:00:00Z", expectErr: "ErrInvalidExpr" },
-    ];
+    type SharedFixture = {
+      readonly version: number;
+      readonly id: string;
+      readonly vectors: readonly SharedVector[];
+    };
+
+    const fixturePath = resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../testdata/cross-repo/schedule-next-vectors.json",
+    );
+    const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as SharedFixture;
+    const vectors = fixture.vectors;
+
+    const ctlSiblingPath = resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../../AirCLI-CTL/testdata/cross-repo/schedule-next-vectors.json",
+    );
 
     const rfc3339 = (d: Date) => d.toISOString().replace(/\.000Z$/, "Z");
 
-    it("锁定 18 组向量的名称、顺序与数量", () => {
+    it("夹具元数据与向量数量锁定", () => {
+      expect(fixture.version).toBe(1);
+      expect(fixture.id).toBe("schedule-next-vectors");
+      expect(vectors).toHaveLength(18);
       expect(vectors.map((v) => v.name)).toEqual([
         "macro_hourly",
         "macro_daily",
@@ -175,6 +173,17 @@ describe("primitive/schedule", () => {
         "invalid_step_zero",
         "invalid_dow_8",
       ]);
+    });
+
+    it("若旁路存在 AirCLI-CTL 源文件，则本地拷贝必须字节一致", () => {
+      try {
+        const ctl = readFileSync(ctlSiblingPath);
+        const local = readFileSync(fixturePath);
+        expect(local.equals(ctl), "运行 node scripts/sync-cross-repo-vectors.mjs 同步").toBe(true);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+        throw err;
+      }
     });
 
     for (const tc of vectors) {

@@ -14,7 +14,7 @@ import { useAppClient, useDomainQuery, queryKeys, useTelemetryCluster } from "..
 import { useSources } from "../../app/sources-context";
 import { SpotlightCard } from "../../motion";
 import { SPRING_SNAPPY } from "../../primitive/motion";
-import { resolveHostMeta } from "../../primitive/host-meta";
+import { resolveHostMeta } from "../../node-scope/host-meta";
 import { MetricFlow, CapabilityBadges, HairlineMeter, KpiTile, MetricIcon, OsBadge, RegionBadge } from "../../components/visual";
 import { TrafficBarChart } from "../../components/charts";
 import { NodesScaffold } from "./NodesScaffold";

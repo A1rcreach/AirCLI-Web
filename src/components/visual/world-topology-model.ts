@@ -1,4 +1,4 @@
-import { resolveRegionMeta, type RegionMeta } from "../../primitive/host-meta";
+import { resolveRegionMeta, type RegionMeta } from "../../node-scope/host-meta";
 import {
   GEO_MAP_VIEWBOX,
   buildTopologyArcs,

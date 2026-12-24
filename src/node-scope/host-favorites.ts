@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { STORAGE_KEYS, createStorageStore, jsonCodec } from "./storage";
+import { STORAGE_KEYS, createStorageStore, jsonCodec } from "../primitive/storage";
 
 /**
  * 主机收藏置顶列表：在主机切换器与全局态势墙中置顶常用主机。

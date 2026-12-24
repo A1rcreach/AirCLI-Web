@@ -19,7 +19,7 @@ import type {
   OsDistro,
   OsMeta,
   RegionMeta,
-} from "../../primitive/host-meta";
+} from "../../node-scope/host-meta";
 
 /**
  * 统一线性 OS 发行版微图标：

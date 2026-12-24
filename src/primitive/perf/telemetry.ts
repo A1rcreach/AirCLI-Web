@@ -148,10 +148,6 @@ export class PerfTelemetryCollector {
     this.onChange();
   }
 
-  /** 兼容测试与调用方的显式启动入口（等价于 setTelemetryActive(true, queryClient)）。 */
-  startObservers(queryClient?: QueryClient): void {
-    this.setTelemetryActive(true, queryClient);
-  }
 
   setFrameSamplingEnabled(enabled: boolean): void {
     if (!this.active) return;
@@ -413,10 +409,6 @@ export class PerfTelemetryCollector {
     };
   }
 
-  dispose(): void {
-    this.active = false;
-    this.detachAll();
-  }
 }
 
 export function exportPerfSnapshot(snapshot: PerfSnapshot): string {

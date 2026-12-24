@@ -21,6 +21,7 @@ export {
   spreadCloseBeacons,
   type CalloutLabel,
   type FocusViewBoxResult,
+  type GeoRegionRef,
   type RegionCluster,
   type TopologyArc,
   type ViewBoxRect,

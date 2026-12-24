@@ -371,11 +371,6 @@ export class QualityMonitorRunner {
     this.lastFrameTs = 0;
   }
 
-  dispose(): void {
-    this.active = false;
-    this.stopLoop();
-    this.detachVisibility();
-  }
 }
 
 /**

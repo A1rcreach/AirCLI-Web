@@ -310,6 +310,19 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
     );
     expect(offenders.map((f) => f.rel)).toEqual([]);
   });
+
+  it("src/primitive/ 不得承载主机目录/收藏或导航记忆等业务领域模型（应落在 node-scope / app）", () => {
+    // 语义规则：原语层顶层不得出现以 host- / nav- 命名的领域文件，也不允许路径字面量指向 /hosts/ /governance/ 业务路由。
+    const domainFiles = runtime.filter((f) => /^primitive\/(host-|nav-)/.test(f.rel));
+    expect(domainFiles.map((f) => f.rel), "primitive 顶层领域文件").toEqual([]);
+
+    const routeLiteral = /["'`]\/(hosts|governance)(?:\/|["'`])/;
+    const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+    const leaks = runtime
+      .filter((f) => f.rel.startsWith("primitive/") && !isTestOnly(f.rel) && routeLiteral.test(strip(f.text)))
+      .map((f) => f.rel);
+    expect(leaks, "primitive 内业务路由字面量").toEqual([]);
+  });
 });
 
 describe("架构：Query Key 单一真相源", () => {

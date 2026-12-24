@@ -5,7 +5,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { SpotlightCard } from "../../motion";
 import { StatusIndicator } from "../../primitive/status";
 import { CapabilityBadges, MetricFlow, OpticalRingGauge } from "../../components/visual";
-import type { ResolvedHostMeta } from "../../primitive/host-meta";
+import type { ResolvedHostMeta } from "../../node-scope/host-meta";
 import type { NodeRecord } from "../nodes/public";
 import { fmtBytes, fmtUptime, ringTone, splitRate } from "./node-telemetry-format";
 import { unixSeconds } from "../../primitive/time";

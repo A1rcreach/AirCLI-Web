@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { AppClient } from "../api";
 import { createTestFactSource, verdict } from "../access/testing";
 import { renderWithProviders } from "../testing/render-with-providers";
-import { resetFavoriteHosts } from "../primitive/host-favorites";
+import { resetFavoriteHosts } from "../node-scope/host-favorites";
 import { HostSwitcher } from "./HostSwitcher";
 
 function makeHostClient(

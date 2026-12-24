@@ -1,5 +1,5 @@
 import type { NodeTelemetrySnapshot } from "../../contract/contract";
-import { resolveHostMeta, type ResolvedHostMeta } from "../../primitive/host-meta";
+import { resolveHostMeta, type ResolvedHostMeta } from "../../node-scope/host-meta";
 import type { HairlineMeterTone } from "../../components/visual";
 import { asNodeStatus, type NodeRecord, type NodeStatus } from "../nodes/public";
 import {
@@ -7,7 +7,7 @@ import {
   telemetryForEntry,
   type HostDirectory,
   type HostDirectoryRecord,
-} from "../../primitive/host-directory";
+} from "../../node-scope/host-directory";
 
 export type HostFilter = "all" | "attention" | "online" | "offline" | "highLoad" | "favorite";
 

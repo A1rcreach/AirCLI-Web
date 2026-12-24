@@ -16,7 +16,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { toggleFavoriteHost } from "../../primitive/host-favorites";
+import { toggleFavoriteHost } from "../../node-scope/host-favorites";
 import { StatusIndicator } from "../../primitive/status";
 import { AppLink, useNavigation } from "../../routing";
 import {

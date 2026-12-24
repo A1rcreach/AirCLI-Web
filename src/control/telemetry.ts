@@ -1,21 +1,12 @@
 /**
  * Sentinel 实时遥测流（GET /api/nodes/telemetry/stream，SSE）：
  * 后端经 air-kit/go/authz 鉴权与 FieldSet 裁剪后推送 NodeTelemetrySnapshot（事件名 telemetry）。
- * 支持按需连接、指数退避重连、标签页不可见节流与 403 优雅降级。
+ * 重连 / 退避 / 致命 probe 判定统一由 ./sse 引擎承担；本文件只维护快照缓存与可见性节流。
  */
 import { fingerprint, type NodeTelemetrySnapshot, type TelemetrySeriesPoint } from "../contract/contract";
-import type { EventStreamStatus } from "./events";
-import { ControlError } from "./transport";
+import { createReconnectingSse, type SseSourceLike, type SseStatus } from "./sse";
 
-export interface TelemetrySourceLike {
-  onopen: ((ev: Event) => void) | null;
-  onmessage?: ((ev: MessageEvent) => void) | null;
-  onerror: ((ev: Event) => void) | null;
-  addEventListener?: (type: string, listener: (ev: MessageEvent) => void) => void;
-  close(): void;
-}
-
-export type TelemetrySourceFactory = (url: string) => TelemetrySourceLike;
+export type TelemetrySourceFactory = (url: string) => SseSourceLike;
 
 export interface TelemetryStreamOptions {
   url?: string;
@@ -34,7 +25,7 @@ export interface TelemetryStream {
   subscribeAll(listener: () => void): () => void;
   subscribeNode(nodeId: string, listener: () => void): () => void;
   subscribeStatus(listener: () => void): () => void;
-  status(): EventStreamStatus;
+  status(): SseStatus;
   /** 清空内存里的最新快照与序列并通知订阅者（登出 / 会话失效时调用，连接与订阅关系不变） */
   clear(): void;
   close(): void;
@@ -73,13 +64,11 @@ export function snapshotToSeriesPoint(s: NodeTelemetrySnapshot): TelemetrySeries
 
 export function createTelemetryStream(options: TelemetryStreamOptions = {}): TelemetryStream {
   const baseUrl = options.url ?? DEFAULT_URL;
-  const url = `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}contract=${encodeURIComponent(fingerprint)}`;
-  const probe = options.probe;
+  const streamUrl = `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}contract=${encodeURIComponent(fingerprint)}`;
   const maxPoints = options.maxPoints ?? DEFAULT_MAX_POINTS;
-  const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
-  const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
   const factory: TelemetrySourceFactory =
-    options.factory ?? ((u) => new EventSource(u, { withCredentials: true }));
+    options.factory ??
+    ((u) => new EventSource(u, { withCredentials: true }) as unknown as SseSourceLike);
 
   const latestByNode = new Map<string, NodeTelemetrySnapshot>();
   const seriesByNode = new Map<string, TelemetrySeriesPoint[]>();
@@ -87,17 +76,13 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
   const nodeListeners = new Map<string, Set<() => void>>();
   const statusListeners = new Set<() => void>();
   let latestSnapshot: NodeTelemetrySnapshot[] = [];
-  let status: EventStreamStatus = "connecting";
-  let source: TelemetrySourceLike | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let failures = 0;
+  let status: SseStatus = "connecting";
   let dirtyWhileHidden = false;
   const dirtyNodesWhileHidden = new Set<string>();
 
-  const isHidden = () =>
-    typeof document !== "undefined" && document.visibilityState === "hidden";
+  const isHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
-  const setStatus = (next: EventStreamStatus) => {
+  const setStatus = (next: SseStatus) => {
     if (status === next) return;
     status = next;
     statusListeners.forEach((l) => l());
@@ -119,9 +104,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
   };
 
   const onVisibilityChange = () => {
-    if (!isHidden()) {
-      flushHiddenNotifications();
-    }
+    if (!isHidden()) flushHiddenNotifications();
   };
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -184,79 +167,38 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
     }
   };
 
-  const connect = () => {
-    if (source) return;
+  const open =
+    typeof EventSource === "undefined" && !options.factory
+      ? () => {
+          throw new Error("EventSource unavailable");
+        }
+      : factory;
+
+  const session = createReconnectingSse({
+    url: () => streamUrl,
+    open: (u) => open(u),
+    probe: options.probe,
+    backoff: {
+      initialMs: options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS,
+      maxMs: options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS,
+    },
+    eventName: "telemetry",
+    takeover: "always",
+    onStatus: setStatus,
+    onMessage: handleMessage,
+  });
+
+  const ensureConnected = () => {
+    if (!hasSubscribers()) return;
     if (typeof EventSource === "undefined" && !options.factory) {
       setStatus("reconnecting");
       return;
     }
-    setStatus(failures > 0 ? "reconnecting" : "connecting");
-    const es = factory(url);
-    source = es;
-
-    es.onopen = () => {
-      failures = 0;
-      setStatus("live");
-    };
-
-    const onTelemetry = (ev: MessageEvent) => {
-      if (typeof ev.data === "string") handleMessage(ev.data);
-    };
-    if (es.addEventListener) {
-      es.addEventListener("telemetry", onTelemetry);
-    } else {
-      es.onmessage = onTelemetry;
-    }
-
-    es.onerror = () => {
-      es.close();
-      source = null;
-      if (!hasSubscribers()) {
-        setStatus("reconnecting");
-        return;
-      }
-      failures += 1;
-      setStatus("reconnecting");
-      const schedule = () => {
-        const delay = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, Math.min(failures - 1, 5)));
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          if (hasSubscribers()) connect();
-        }, delay);
-      };
-      if (probe) {
-        void probe()
-          .then(() => {
-            if (hasSubscribers()) schedule();
-          })
-          .catch((err: unknown) => {
-            if (err instanceof ControlError && (err.code === "AIR-DENIED" || err.status === 403)) {
-              return;
-            }
-            if (hasSubscribers()) schedule();
-          });
-        return;
-      }
-      schedule();
-    };
-  };
-
-  const disconnect = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    if (source) {
-      source.close();
-      source = null;
-    }
-    setStatus("reconnecting");
-  };
-
-  const ensureConnected = () => {
-    if (!source && hasSubscribers()) connect();
+    session.ensureOpen();
   };
 
   const maybeDisconnect = () => {
-    if (!hasSubscribers()) disconnect();
+    if (!hasSubscribers()) session.close();
   };
 
   return {
@@ -336,7 +278,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", onVisibilityChange);
       }
-      disconnect();
+      session.close();
     },
   };
 }

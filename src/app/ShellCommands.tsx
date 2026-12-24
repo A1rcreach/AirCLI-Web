@@ -5,7 +5,7 @@ import {
   usePinnedNav,
   useRecentNav,
   type NavShortcutKind,
-} from "../primitive/nav-memory";
+} from "./nav-memory";
 import { useSoundscape } from "../primitive/soundscape";
 import { updatePerfPrefs, usePerfPrefs } from "../primitive/perf";
 import {

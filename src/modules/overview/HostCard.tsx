@@ -16,7 +16,7 @@ import { SPRING_SNAPPY } from "../../motion";
 import { SharedSurface } from "../../primitive/shared-element";
 import { StatusIndicator, type StatusState } from "../../primitive/status";
 import { sharedId } from "../../primitive/shared-id";
-import { toggleFavoriteHost } from "../../primitive/host-favorites";
+import { toggleFavoriteHost } from "../../node-scope/host-favorites";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useAppClient } from "../../api";
 import { usePrefetchNodeDetail } from "../nodes/public";

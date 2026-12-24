@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { STORAGE_KEYS, createStorageStore, jsonCodec } from "./storage";
+import { STORAGE_KEYS, createStorageStore, jsonCodec } from "../primitive/storage";
 
 /**
  * 导航本地记忆：固定收藏（Pinned）与最近访问（Recent），供命令面板快捷直达。

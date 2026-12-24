@@ -259,7 +259,7 @@ describe("轨 B 监测循环（QualityMonitorRunner）", () => {
     runFor(6, 60);
     expect(reg.getState().shaderSuspended).toBe(false);
 
-    runner.dispose();
+    runner.setEnabled(false);
     rafSpy.mockRestore();
     cancelSpy.mockRestore();
   });
@@ -341,7 +341,7 @@ describe("轨 A：默认零开销门控观测采集器（PerfTelemetryCollector�
     await qc.fetchQuery({ queryKey: ["perf-after-stop"], queryFn: async () => "ignored" });
     expect(collector.getQuerySnapshot().totalRequests).toBe(2);
 
-    collector.dispose();
+    collector.setTelemetryActive(false);
     qc.clear();
   });
 });
@@ -399,3 +399,47 @@ describe("性能悬浮 HUD（纯观测者）与设置诊断面板", () => {
     expect(hud).toHaveAttribute("data-hud-mode", "badge");
   });
 });
+
+describe("PerfProvider StrictMode 激活租约", () => {
+  it("真实 <StrictMode> 双跑 effect 后 hydration 仍能到 Stage 2", async () => {
+    const { StrictMode } = await import("react");
+    const { render, screen, waitFor } = await import("@testing-library/react");
+    const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+    const { PerfProvider } = await import("./PerfProvider");
+    const { useHydrationSnapshot } = await import("./perf-context");
+
+    function Probe() {
+      const snap = useHydrationSnapshot();
+      return (
+        <div
+          data-testid="hydration"
+          data-stage={snap.stage}
+          data-aurora={String(snap.auroraInteractiveReady)}
+          data-idle={String(snap.idleModulesReady)}
+        />
+      );
+    }
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <StrictMode>
+        <QueryClientProvider client={qc}>
+          <PerfProvider>
+            <Probe />
+          </PerfProvider>
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+
+    await waitFor(
+      () => {
+        const el = screen.getByTestId("hydration");
+        expect(el.getAttribute("data-stage")).toBe("2");
+        expect(el.getAttribute("data-aurora")).toBe("true");
+        expect(el.getAttribute("data-idle")).toBe("true");
+      },
+      { timeout: 5000 },
+    );
+  });
+});
+

@@ -87,7 +87,6 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
       onChange: (snap) => seenStages.push(snap.stage),
     });
 
-    // Stage 0：首帧保证静态基底，不阻塞绘制
     expect(scheduler.getSnapshot()).toEqual({
       stage: 0,
       activeTier: 0,
@@ -97,13 +96,11 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
       idleModulesReady: false,
     });
 
-    scheduler.start();
-    // 第 1 帧 rAF 后仍停留在 Stage 0，等待双 rAF 确保首帧落地
+    scheduler.activate();
     expect(sched.flushNextFrame()).toBe(true);
     expect(scheduler.getSnapshot().stage).toBe(0);
     expect(scheduler.getSnapshot().auroraInteractiveReady).toBe(false);
 
-    // 第 2 帧 rAF 后推进到 Stage 1，放行交互极光至目标 Tier 2
     expect(sched.flushNextFrame()).toBe(true);
     expect(scheduler.getSnapshot()).toEqual({
       stage: 1,
@@ -114,7 +111,6 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
       idleModulesReady: false,
     });
 
-    // Idle 回调触发后推进到 Stage 2，放行重型视觉与图表模块
     expect(sched.flushNextIdle()).toBe(true);
     expect(scheduler.getSnapshot()).toEqual({
       stage: 2,
@@ -138,7 +134,7 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
       cancelIdle: sched.cancelIdle,
     });
 
-    scheduler.start();
+    scheduler.activate();
     sched.flushNextFrame();
     sched.flushNextFrame();
     expect(scheduler.getSnapshot().stage).toBe(1);
@@ -163,7 +159,7 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
       cancelIdle: sched.cancelIdle,
     });
 
-    tier0Scheduler.start();
+    tier0Scheduler.activate();
     sched.flushNextFrame();
     sched.flushNextFrame();
     expect(tier0Scheduler.getSnapshot().stage).toBe(1);
@@ -171,7 +167,6 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
     expect(tier0Scheduler.getSnapshot().activeTier).toBe(0);
     expect(tier0Scheduler.getSnapshot().auroraInteractiveReady).toBe(false);
 
-    // 硬件仅允许 Tier 1，且用户手动封顶到 0
     const midSched = createFakeSchedulers();
     const tier1Scheduler = new HydrationScheduler({
       capability: MID_CAP_TIER_1,
@@ -181,19 +176,18 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
       scheduleIdle: midSched.scheduleIdle,
       cancelIdle: midSched.cancelIdle,
     });
-    tier1Scheduler.start();
+    tier1Scheduler.activate();
     midSched.flushNextFrame();
     midSched.flushNextFrame();
     expect(tier1Scheduler.getSnapshot().activeTier).toBe(1);
     expect(tier1Scheduler.getSnapshot().auroraInteractiveReady).toBe(true);
 
-    // 用户手动封顶至 Tier 0
     tier1Scheduler.updateConstraints({ ceiling: 0 });
     expect(tier1Scheduler.getSnapshot().activeTier).toBe(0);
     expect(tier1Scheduler.getSnapshot().auroraInteractiveReady).toBe(false);
   });
 
-  it("dispose 与 AbortSignal 中止时立即清理未触发的帧与空闲回调", () => {
+  it("deactivate 与 AbortSignal 中止时立即清理未触发的帧与空闲回调，并可再次 activate", () => {
     const sched = createFakeSchedulers();
     const listener = vi.fn();
     const controller = new AbortController();
@@ -207,17 +201,17 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
     });
     scheduler.subscribe(listener);
 
-    scheduler.start(controller.signal);
+    scheduler.activate(controller.signal);
     expect(sched.frames.size).toBe(1);
+    expect(scheduler.isActive()).toBe(true);
 
-    // 在首帧 rAF 尚未触发前中止
     controller.abort();
     expect(sched.canceledFrames.length).toBe(1);
     expect(sched.frames.size).toBe(0);
     expect(scheduler.getSnapshot().stage).toBe(0);
+    expect(scheduler.isActive()).toBe(false);
     expect(listener).not.toHaveBeenCalled();
 
-    // Stage 1 等待 idle 时 dispose 也必须清理 pending idle
     const sched2 = createFakeSchedulers();
     const scheduler2 = new HydrationScheduler({
       capability: HIGH_CAP,
@@ -227,14 +221,110 @@ describe("HydrationScheduler 首屏分阶段注水调度", () => {
       scheduleIdle: sched2.scheduleIdle,
       cancelIdle: sched2.cancelIdle,
     });
-    scheduler2.start();
+    scheduler2.activate();
     sched2.flushNextFrame();
     sched2.flushNextFrame();
     expect(sched2.idles.size).toBe(1);
 
-    scheduler2.dispose();
+    scheduler2.deactivate();
     expect(sched2.canceledIdles.length).toBe(1);
     expect(sched2.idles.size).toBe(0);
     expect(scheduler2.getSnapshot().stage).toBe(1);
+    expect(scheduler2.isActive()).toBe(false);
+
+    // 重挂：从 Stage 1 续跑到 Stage 2
+    scheduler2.activate();
+    expect(sched2.idles.size).toBe(1);
+    sched2.flushNextIdle();
+    expect(scheduler2.getSnapshot().stage).toBe(2);
+    expect(scheduler2.getSnapshot().idleModulesReady).toBe(true);
+  });
+
+  it("StrictMode 式 activate → deactivate → activate 后可推进到 Stage 2", () => {
+    const sched = createFakeSchedulers();
+    const scheduler = new HydrationScheduler({
+      capability: HIGH_CAP,
+      reducedMotion: false,
+      scheduleFrame: sched.scheduleFrame,
+      cancelFrame: sched.cancelFrame,
+      scheduleIdle: sched.scheduleIdle,
+      cancelIdle: sched.cancelIdle,
+    });
+
+    scheduler.activate();
+    expect(sched.frames.size).toBe(1);
+    scheduler.deactivate();
+    expect(sched.frames.size).toBe(0);
+    expect(scheduler.getSnapshot().stage).toBe(0);
+
+    scheduler.activate();
+    sched.flushNextFrame();
+    sched.flushNextFrame();
+    sched.flushNextIdle();
+    expect(scheduler.getSnapshot()).toMatchObject({
+      stage: 2,
+      auroraInteractiveReady: true,
+      idleModulesReady: true,
+    });
+  });
+
+  it("旧世代迟到的 rAF/idle 回调不会推进新世代", () => {
+    const sched = createFakeSchedulers();
+    const scheduler = new HydrationScheduler({
+      capability: HIGH_CAP,
+      reducedMotion: false,
+      scheduleFrame: sched.scheduleFrame,
+      cancelFrame: sched.cancelFrame,
+      scheduleIdle: sched.scheduleIdle,
+      cancelIdle: sched.cancelIdle,
+    });
+
+    scheduler.activate();
+    // 取出第一世代的帧回调，但不通过 cancel 路径——模拟迟到回调
+    const staleEntries = [...sched.frames.entries()];
+    expect(staleEntries.length).toBe(1);
+    const staleFirst = staleEntries[0];
+    if (!staleFirst) throw new Error("expected stale frame");
+    const staleCb = staleFirst[1];
+
+    scheduler.deactivate();
+    // 手动复活迟到回调（不经 cancel 清理的极端路径）
+    staleCb(performance.now());
+    expect(scheduler.getSnapshot().stage).toBe(0);
+
+    scheduler.activate();
+    // 新世代双 rAF + idle
+    sched.flushNextFrame();
+    sched.flushNextFrame();
+    // 若旧世代第二帧也迟到触发，不得干扰
+    for (const [, cb] of staleEntries) cb(performance.now());
+    expect(scheduler.getSnapshot().stage).toBe(1);
+
+    sched.flushNextIdle();
+    expect(scheduler.getSnapshot().stage).toBe(2);
+    expect(scheduler.getSnapshot().auroraInteractiveReady).toBe(true);
+    expect(scheduler.getSnapshot().idleModulesReady).toBe(true);
+  });
+
+  it("停用态仍可 updateConstraints，重挂后立即按新约束生效", () => {
+    const sched = createFakeSchedulers();
+    const scheduler = new HydrationScheduler({
+      capability: HIGH_CAP,
+      reducedMotion: false,
+      scheduleFrame: sched.scheduleFrame,
+      cancelFrame: sched.cancelFrame,
+      scheduleIdle: sched.scheduleIdle,
+      cancelIdle: sched.cancelIdle,
+    });
+    scheduler.activate();
+    scheduler.deactivate();
+    scheduler.updateConstraints({ ceiling: 0 });
+    expect(scheduler.getSnapshot().targetTier).toBe(0);
+
+    scheduler.activate();
+    sched.flushNextFrame();
+    sched.flushNextFrame();
+    expect(scheduler.getSnapshot().activeTier).toBe(0);
+    expect(scheduler.getSnapshot().auroraInteractiveReady).toBe(false);
   });
 });
