@@ -1,0 +1,334 @@
+{
+  "passed": true,
+  "checks": {
+    "eight_seconds_at_30fps": true,
+    "no_unpacked_file_dependencies": true,
+    "geometry_nodes_active": true,
+    "constant_mesh_counts": true,
+    "reference_pose_121": true,
+    "periodic_geometry_and_velocity": true,
+    "all_parts_move_in_3d": true,
+    "crown_within_1_5_percent": true,
+    "star_bound_to_crossing": true,
+    "star_peaks_at_121": true,
+    "late_wake_peak": true,
+    "moving_cards": true,
+    "periodic_lighting_and_velocity": true,
+    "camera_and_lettering_fixed": true
+  },
+  "seam_error_tolerance": 2e-06,
+  "project": "AirCreach - Light Trail.blend",
+  "blender": "5.3.1",
+  "timeline": {
+    "start": 1,
+    "end": 240,
+    "fps": 30.0,
+    "frames_sampled": 240,
+    "additional_seam_frames": [
+      0,
+      241,
+      242
+    ],
+    "markers": {
+      "1": "Air",
+      "30": "Intake",
+      "79": "Rise",
+      "121": "Light · signature",
+      "172": "Right bank",
+      "211": "Release",
+      "241": "Seam"
+    }
+  },
+  "external_dependencies": [],
+  "rigs": {
+    "01  /  A   ·   Ascending crest": {
+      "group": "AC · Crest airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "02  /  Flight   ·   Half-turn": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "03  /  Reach   ·   Leading edge": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "04  /  Reach   ·   Return facet": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "Edge light   /   01 · A": {
+      "group": "AC · Crest airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "Edge light   /   01 · B": {
+      "group": "AC · Crest airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "Edge light   /   02 · A": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "Edge light   /   02 · B": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "Edge light   /   03 · A": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "Edge light   /   03 · B": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "Edge light   /   04 · A": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    },
+    "Edge light   /   04 · B": {
+      "group": "AC · Orbit airflow",
+      "strength": 1.0,
+      "enabled": true,
+      "uses_scene_time": true,
+      "deforms_vertices": true
+    }
+  },
+  "geometry": {
+    "01  /  A   ·   Ascending crest": {
+      "vertices": 21554,
+      "faces": 21600,
+      "same_counts": true,
+      "max_travel_world": 0.13392163813114166,
+      "max_travel_xy_px": 8.949364721775055,
+      "max_depth_change_world": 0.1214955747127533,
+      "max_step_world": 0.0029437504708766937,
+      "largest_travel_frame": 229,
+      "rest_error_world": 0.0,
+      "seam_world": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 2.4620757699267415e-07,
+        "forward_velocity_error": 2.4620757699267415e-07,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 1.2310378849633707e-07
+      }
+    },
+    "02  /  Flight   ·   Half-turn": {
+      "vertices": 32448,
+      "faces": 32448,
+      "same_counts": true,
+      "max_travel_world": 0.21000929176807404,
+      "max_travel_xy_px": 11.95279061794281,
+      "max_depth_change_world": 0.20799443125724792,
+      "max_step_world": 0.004116527736186981,
+      "largest_travel_frame": 208,
+      "rest_error_world": 0.0,
+      "seam_world": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 4.924151539853483e-07,
+        "forward_velocity_error": 4.924151539853483e-07,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 2.4620757699267415e-07
+      }
+    },
+    "03  /  Reach   ·   Leading edge": {
+      "vertices": 6626,
+      "faces": 6656,
+      "same_counts": true,
+      "max_travel_world": 0.04162950813770294,
+      "max_travel_xy_px": 4.092703387141228,
+      "max_depth_change_world": 0.028917551040649414,
+      "max_step_world": 0.0009324340499006212,
+      "largest_travel_frame": 43,
+      "rest_error_world": 0.0,
+      "seam_world": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 2.384185791015625e-07,
+        "forward_velocity_error": 2.384185791015625e-07,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 1.1920928955078125e-07
+      }
+    },
+    "04  /  Reach   ·   Return facet": {
+      "vertices": 3554,
+      "faces": 3584,
+      "same_counts": true,
+      "max_travel_world": 0.09177122265100479,
+      "max_travel_xy_px": 6.5283916890621185,
+      "max_depth_change_world": 0.07974052429199219,
+      "max_step_world": 0.0017835682956501842,
+      "largest_travel_frame": 204,
+      "rest_error_world": 0.0,
+      "seam_world": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 2.4575624024691933e-07,
+        "forward_velocity_error": 2.4575624024691933e-07,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 1.2287812012345967e-07
+      }
+    }
+  },
+  "crown": {
+    "rest_vertex": 10775,
+    "rest_xy_px": [
+      838.9412200674415,
+      74.21236228942871
+    ],
+    "crest_height_px": 369.5940971374512,
+    "limit_px": 5.543911457061768,
+    "tracked_vertex_max_xy_drift_px": 1.0351148843765259,
+    "silhouette_top_signed_change_px_up_positive": [
+      -0.9416818618774414,
+      0.7177114486694336
+    ],
+    "max_height_change_percent": 0.254788122746244
+  },
+  "star": {
+    "parent_verified": true,
+    "vertex": 3296,
+    "target_vertex": 3296,
+    "xy_px_121": [
+      837.9999999552965,
+      271.0000057220459
+    ],
+    "max_anchor_offset_error_world": 4.959106445281969e-08,
+    "max_core_or_ray_offset_error_world": 0.0,
+    "max_light_offset_error_world": 4.768371586472142e-09,
+    "max_drift_from_reference_px": 5.7222205187557865e-06
+  },
+  "energy": {
+    "star": {
+      "peak_frame": 121,
+      "min": 4.699999809265137,
+      "max": 99.69999694824219,
+      "seam": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 0.0,
+        "forward_velocity_error": 0.0,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 0.0
+      }
+    },
+    "diffraction": {
+      "peak_frame": 121,
+      "min": 0.8799999952316284,
+      "max": 14.880000114440918,
+      "seam": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 0.0,
+        "forward_velocity_error": 0.0,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 0.0
+      }
+    },
+    "wake": {
+      "peak_frame": 211,
+      "min": 0.5964933633804321,
+      "max": 1.1041852235794067,
+      "seam": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 0.0,
+        "forward_velocity_error": 0.0,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 0.0
+      }
+    },
+    "bounce": {
+      "peak_frame": 121,
+      "min": 0.01600000075995922,
+      "max": 0.4359999895095825,
+      "seam": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 0.0,
+        "forward_velocity_error": 0.0,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 0.0
+      }
+    }
+  },
+  "animated_cards": {
+    "North   /   silk": {
+      "max_travel_world": 0.5854535698890686,
+      "seam_world": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 6.51925802230835e-09,
+        "forward_velocity_error": 6.51925802230835e-09,
+        "backward_velocity_error": 2.384554136369843e-07,
+        "central_velocity_error": 1.1934018573356298e-07
+      }
+    },
+    "Port   /   arctic": {
+      "max_travel_world": 0.5926791429519653,
+      "seam_world": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 0.0,
+        "forward_velocity_error": 0.0,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 0.0
+      }
+    },
+    "Starboard   /   iris": {
+      "max_travel_world": 0.5132018327713013,
+      "seam_world": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 0.0,
+        "forward_velocity_error": 0.0,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 0.0
+      }
+    },
+    "Rose   /   rim": {
+      "max_travel_world": 0.5564171671867371,
+      "seam_world": {
+        "positions_1_241": 0.0,
+        "positions_2_242": 0.0,
+        "forward_velocity_error": 0.0,
+        "backward_velocity_error": 0.0,
+        "central_velocity_error": 0.0
+      }
+    },
+    "Transmission   /   spectrum": {
+      "max_travel_world": 0.09200000017881393,
+      "seam_world": {
+        "positions_1_241": 1.5185619913264897e-17,
+        "positions_2_242": 1.7462298274040222e-09,
+        "forward_velocity_error": 1.7462298274040222e-09,
+        "backward_velocity_error": 1.0477378964424133e-09,
+        "central_velocity_error": 1.3969838619232178e-09
+      }
+    }
+  },
+  "camera_and_lettering_max_transform_error": 0.0
+}

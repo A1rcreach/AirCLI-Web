@@ -1,0 +1,22 @@
+{
+  "reference_type": "Perspective design references",
+  "sources": [
+    {
+      "attachment": 1,
+      "role": "Primary emblem, optical material, and letterform reference",
+      "emblem_crop_px": [426, 64, 1266, 456]
+    },
+    {
+      "attachment": 2,
+      "role": "Negative space, dark stage, and restrained lighting reference"
+    }
+  ],
+  "acceptance_checks": [
+    "Recognizable hollow A with asymmetric tapered feet and a bright crest",
+    "One thickened half-twist flight ribbon with a visible foreground crossing",
+    "One fine outer trajectory and one small central star",
+    "Clear blue-violet transmission and reflective edges against near-black",
+    "Lettering, tagline and rules stay visually distinct"
+  ],
+  "comparison_scope": "Front projection and color distribution. The references do not calibrate model depth or establish an exact 3D match."
+}

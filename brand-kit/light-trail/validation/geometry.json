@@ -1,0 +1,237 @@
+{
+  "passed": true,
+  "frames_tested": 241,
+  "range": [
+    1,
+    241
+  ],
+  "minimum_world_volume": 0.0153224,
+  "problems": {},
+  "representative_frames": {
+    "1": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4086309
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.3029977
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0240487
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0158805
+        }
+      },
+      "intersecting_solid_pairs": {}
+    },
+    "31": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4102042
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.2994561
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0239922
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0155915
+        }
+      },
+      "intersecting_solid_pairs": {}
+    },
+    "61": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4146827
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.2964886
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0240665
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0153636
+        }
+      },
+      "intersecting_solid_pairs": {}
+    },
+    "91": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4175869
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.29539
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0242365
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0153473
+        }
+      },
+      "intersecting_solid_pairs": {}
+    },
+    "121": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4173851
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.2984221
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0243631
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0155744
+        }
+      },
+      "intersecting_solid_pairs": {}
+    },
+    "151": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4159497
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.3043269
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.024362
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.015896
+        }
+      },
+      "intersecting_solid_pairs": {}
+    },
+    "181": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4139712
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.3079908
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0242745
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0160934
+        }
+      },
+      "intersecting_solid_pairs": {}
+    },
+    "211": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4109386
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.3067512
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0241623
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.016078
+        }
+      },
+      "intersecting_solid_pairs": {}
+    },
+    "241": {
+      "solids": {
+        "01": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.4086309
+        },
+        "02": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.3029977
+        },
+        "03": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0240487
+        },
+        "04": {
+          "non_manifold": 0,
+          "self_contact_pairs": 0,
+          "signed_volume": 0.0158805
+        }
+      },
+      "intersecting_solid_pairs": {}
+    }
+  }
+}

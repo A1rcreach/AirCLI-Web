@@ -1,0 +1,60 @@
+{
+  "project": "AirCreach · 光之航迹",
+  "analysis_scope": "Projected front geometry of the primary emblem.",
+  "sources": [
+    {
+      "role": "front design reference supplied by user",
+      "image": "codex-clipboard-46ce76b4-a737-45d4-a6c3-8f1a9528242d.png",
+      "sha256": "eba74749b247dc87ab74f32968ddb2eb0f04d61d1e75a16199f80f5c261ebdb4",
+      "source_size_px": [
+        1672,
+        941
+      ],
+      "panel_crop_xyxy_px": [
+        0,
+        0,
+        1672,
+        654
+      ],
+      "analysis": "source_analysis/front.json",
+      "silhouette": "validation/reference-mask.png"
+    }
+  ],
+  "expected_visual_parts": {
+    "A": 1,
+    "inner_flight_loops": 2,
+    "distant_orbit": 1,
+    "central_star": 1,
+    "wordmark": "AIRCREACH",
+    "tagline": "BEYOND EVERY HORIZON"
+  },
+  "silhouette_includes": [
+    "A",
+    "inner double-loop flight ribbon"
+  ],
+  "silhouette_excludes": [
+    "outer orbit",
+    "central star and glare",
+    "typography and rules",
+    "background"
+  ],
+  "camera_contract": {
+    "projection": "orthographic",
+    "source_origin": "upper left",
+    "source_xy_to_world": "X=(x-836)/100, Y=(327-y)/100; Z is depth",
+    "camera_look_direction": [
+      0,
+      0,
+      -1
+    ],
+    "pixels_per_world_unit": 100
+  },
+  "expected_thresholds": {
+    "silhouette_iou_min": 0.9,
+    "landmark_error_max_fraction_of_width": 0.015,
+    "landmark_error_limit_px": 11.88,
+    "crest_motion_max_fraction_of_height": 0.015,
+    "matte_threshold_8bit": 128
+  },
+  "scope_limits": "The front image cannot independently constrain depth, hidden topology or animation. The hand-traced matte is an interpretation of transparent, glowing edges."
+}

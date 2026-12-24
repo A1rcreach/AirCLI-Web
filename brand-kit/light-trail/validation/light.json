@@ -1,0 +1,211 @@
+{
+  "interpretation": "Display luma computed in sRGB code values using .2126 R + .7152 G + .0722 B. Visible >= 36. Bright > 200 relative to visible. Includes optical effects, tested at 1672 x 654. Rectangles are not silhouette masks.",
+  "source": {
+    "main": {
+      "rect": [
+        448,
+        74,
+        1241,
+        443
+      ],
+      "visible_pct": 28.39,
+      "median": 113.03,
+      "p95": 242.07,
+      "bright_pct": 17.72,
+      "mean_srgb_visible": [
+        112.59,
+        122.16,
+        185.16
+      ]
+    },
+    "left_turn": {
+      "rect": [
+        448,
+        308,
+        657,
+        426
+      ],
+      "visible_pct": 66.3,
+      "median": 120.59,
+      "p95": 239.06,
+      "bright_pct": 16.97,
+      "mean_srgb_visible": [
+        109.72,
+        127.51,
+        206.18
+      ]
+    },
+    "top": {
+      "rect": [
+        760,
+        74,
+        916,
+        202
+      ],
+      "visible_pct": 58.14,
+      "median": 149.18,
+      "p95": 249.22,
+      "bright_pct": 27.54,
+      "mean_srgb_visible": [
+        138.03,
+        149.31,
+        199.53
+      ]
+    },
+    "star": {
+      "rect": [
+        727,
+        234,
+        944,
+        323
+      ],
+      "visible_pct": 48.13,
+      "median": 100.03,
+      "p95": 243.21,
+      "bright_pct": 15.18,
+      "mean_srgb_visible": [
+        122.56,
+        110.13,
+        157.26
+      ]
+    },
+    "right_turn": {
+      "rect": [
+        1040,
+        148,
+        1241,
+        342
+      ],
+      "visible_pct": 25.79,
+      "median": 86.02,
+      "p95": 237.49,
+      "bright_pct": 11.86,
+      "mean_srgb_visible": [
+        83.69,
+        104.93,
+        165.01
+      ]
+    },
+    "tail": {
+      "rect": [
+        950,
+        358,
+        1224,
+        448
+      ],
+      "visible_pct": 44.38,
+      "median": 158.07,
+      "p95": 243.58,
+      "bright_pct": 31.09,
+      "mean_srgb_visible": [
+        148.1,
+        147.16,
+        211.05
+      ]
+    }
+  },
+  "blender": {
+    "main": {
+      "rect": [
+        448,
+        74,
+        1241,
+        443
+      ],
+      "visible_pct": 31.84,
+      "median": 126.12,
+      "p95": 239.86,
+      "bright_pct": 21.93,
+      "mean_srgb_visible": [
+        120.9,
+        132.14,
+        186.07
+      ]
+    },
+    "left_turn": {
+      "rect": [
+        448,
+        308,
+        657,
+        426
+      ],
+      "visible_pct": 65.81,
+      "median": 161.35,
+      "p95": 223.35,
+      "bright_pct": 29.62,
+      "mean_srgb_visible": [
+        124.43,
+        155.22,
+        210.82
+      ]
+    },
+    "top": {
+      "rect": [
+        760,
+        74,
+        916,
+        202
+      ],
+      "visible_pct": 70.01,
+      "median": 123.27,
+      "p95": 254.79,
+      "bright_pct": 26.74,
+      "mean_srgb_visible": [
+        130.39,
+        138.77,
+        182.26
+      ]
+    },
+    "star": {
+      "rect": [
+        727,
+        234,
+        944,
+        323
+      ],
+      "visible_pct": 73.55,
+      "median": 103.22,
+      "p95": 239.49,
+      "bright_pct": 15.34,
+      "mean_srgb_visible": [
+        120.68,
+        112.86,
+        160.81
+      ]
+    },
+    "right_turn": {
+      "rect": [
+        1040,
+        148,
+        1241,
+        342
+      ],
+      "visible_pct": 21.05,
+      "median": 129.53,
+      "p95": 234.86,
+      "bright_pct": 22.29,
+      "mean_srgb_visible": [
+        122.03,
+        132.19,
+        177.51
+      ]
+    },
+    "tail": {
+      "rect": [
+        950,
+        358,
+        1224,
+        448
+      ],
+      "visible_pct": 45.26,
+      "median": 165.9,
+      "p95": 247.5,
+      "bright_pct": 36.74,
+      "mean_srgb_visible": [
+        149.37,
+        148.95,
+        199.99
+      ]
+    }
+  }
+}
