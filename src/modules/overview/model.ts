@@ -175,7 +175,7 @@ export function buildHostWallItems(params: {
       country: node.labels.country,
       os: node.labels.os,
       arch: node.labels.arch,
-      capabilities: node.capabilities,
+      hostCapabilities: node.hostCapabilities,
       role: node.labels.role,
       isHub,
     });
@@ -271,7 +271,7 @@ export function filterHostWall(
       item.meta.region?.nameEn ?? "",
       item.osLabel ?? "",
       ...Object.values(item.node.labels),
-      ...item.node.capabilities,
+      ...item.node.hostCapabilities.map((c) => `${c.kind} ${c.state}`),
     ]
       .join(" ")
       .toLowerCase();

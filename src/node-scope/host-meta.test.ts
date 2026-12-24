@@ -95,25 +95,41 @@ describe("host-meta: resolveOsMeta", () => {
 });
 
 describe("host-meta: resolveCapabilities & resolveHostMeta", () => {
-  it("去重并提取 Hub / Edge / Docker / Restore 等能力微徽章", () => {
+  it("角色与服务端宿主能力观测生成微徽章，忽略未安装与标签猜测", () => {
     const caps = resolveCapabilities({
       isHub: true,
-      capabilities: ["docker", "container-runtime", "restore", "gateway", "custom-gpu"],
+      hostCapabilities: [
+        { kind: "systemd", state: "ready" },
+        { kind: "docker", state: "stopped", flavor: "podman" },
+        { kind: "kube", state: "not_installed" },
+      ],
     });
-    expect(caps.map((c) => c.kind)).toEqual(["hub", "docker", "restore", "gateway", "other"]);
-    expect(caps[4]?.label).toBe("custom-gpu");
+    expect(caps.map((c) => c.kind)).toEqual(["hub", "systemd", "docker"]);
+    expect(caps.find((c) => c.kind === "docker")?.label).toContain("podman");
+    expect(caps.find((c) => c.kind === "docker")?.state).toBe("stopped");
   });
 
-  it("resolveHostMeta 一次聚合地区、OS、角色与能力", () => {
+  it("resolveHostMeta 一次聚合地区、OS、角色与宿主能力", () => {
     const meta = resolveHostMeta({
       name: "Aircreach-Tokyo-Hub",
       labels: { os: "Ubuntu 24.04", arch: "arm64" },
-      capabilities: ["docker", "restore"],
+      hostCapabilities: [
+        { kind: "docker", state: "ready" },
+        { kind: "systemd", state: "ready" },
+      ],
       isHub: true,
     });
     expect(meta.role).toBe("hub");
     expect(meta.region?.key).toBe("jp-tokyo");
     expect(meta.os.distro).toBe("ubuntu");
-    expect(meta.capabilities.map((c) => c.kind)).toEqual(["hub", "docker", "restore"]);
+    expect(meta.capabilities.map((c) => c.kind)).toEqual(["hub", "docker", "systemd"]);
+  });
+
+  it("不再靠 labels.docker 猜测 Docker 能力", () => {
+    const caps = resolveCapabilities({
+      hostCapabilities: [],
+      // labels 不在输入里；即便调用方误传也不会读标签
+    });
+    expect(caps.map((c) => c.kind)).toEqual([]);
   });
 });

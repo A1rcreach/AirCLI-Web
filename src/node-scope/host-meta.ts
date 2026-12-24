@@ -1,7 +1,8 @@
 /**
  * 主机元数据纯函数推导原语：
  * - 零运行时外部依赖，不反向依赖 api / modules / components；
- * - 从主机名、labels、region、os、arch、capabilities、role 中自动解析地区坐标、发行版与能力徽章。
+ * - 从主机名、labels、region、os、arch、role 与服务端 host_capabilities 观测结果解析地区坐标、发行版与能力徽章。
+ * - 宿主能力只认服务端观测，不靠标签或字符串猜测。
  */
 
 export type ContinentId = "na" | "sa" | "eu" | "af" | "as" | "oc";
@@ -45,18 +46,23 @@ export type CapabilityKind =
   | "hub"
   | "edge"
   | "docker"
-  | "restore"
-  | "gateway"
   | "systemd"
-  | "tls"
-  | "monitor"
-  | "sync"
+  | "kube"
   | "other";
+
+export interface ObservedHostCapability {
+  readonly kind: string;
+  readonly state: string;
+  readonly flavor?: string;
+  readonly version?: string;
+}
 
 export interface CapabilityMeta {
   readonly key: string;
   readonly kind: CapabilityKind;
   readonly label: string;
+  /** 观测状态：ready / stopped / unreachable；角色徽章无此字段 */
+  readonly state?: string;
 }
 
 export interface HostMetaInput {
@@ -67,7 +73,7 @@ export interface HostMetaInput {
   readonly country?: string;
   readonly os?: string;
   readonly arch?: string;
-  readonly capabilities?: readonly string[];
+  readonly hostCapabilities?: readonly ObservedHostCapability[];
   readonly role?: string;
   readonly isHub?: boolean;
 }
@@ -542,55 +548,53 @@ export function resolveOsMeta(input: {
   };
 }
 
-const CAPABILITY_RULES: readonly { readonly kind: CapabilityKind; readonly label: string; readonly re: RegExp }[] = [
-  { kind: "hub", label: "Hub", re: /\bhub\b/i },
-  { kind: "edge", label: "Edge", re: /\bedge\b/i },
-  { kind: "docker", label: "Docker", re: /docker|container/i },
-  { kind: "restore", label: "Restore", re: /restore|backup|snapshot/i },
-  { kind: "gateway", label: "Gateway", re: /gateway|ingress|proxy/i },
-  { kind: "tls", label: "TLS", re: /tls|cert|acme/i },
-  { kind: "systemd", label: "Systemd", re: /systemd|service/i },
-  { kind: "monitor", label: "Monitor", re: /monitor|telemetry|metric/i },
-  { kind: "sync", label: "Sync", re: /sync|replicat/i },
-];
+const HOST_CAPABILITY_KIND: Record<string, { kind: CapabilityKind; label: string }> = {
+  systemd: { kind: "systemd", label: "systemd" },
+  docker: { kind: "docker", label: "Docker" },
+  kube: { kind: "kube", label: "Kubernetes" },
+};
 
-/** 解析主机能力与角色微徽章列表（自动去重并按重要度排序） */
+function hostCapabilityLabel(kind: string, state: string, flavor?: string): string {
+  const base = HOST_CAPABILITY_KIND[kind]?.label ?? kind;
+  const engine = kind === "docker" && flavor && flavor !== "docker" ? `${base} · ${flavor}` : base;
+  if (state === "ready" || !state) return engine;
+  return `${engine} · ${state}`;
+}
+
+/** 解析角色与服务端宿主能力观测为微徽章（不猜标签、不认历史字符串列表） */
 export function resolveCapabilities(input: {
-  readonly capabilities?: readonly string[];
+  readonly hostCapabilities?: readonly ObservedHostCapability[];
   readonly role?: string;
   readonly isHub?: boolean;
-  readonly labels?: Readonly<Record<string, string>>;
 }): CapabilityMeta[] {
   const seen = new Set<string>();
   const out: CapabilityMeta[] = [];
 
-  const pushCap = (kind: CapabilityKind, label: string, key: string = kind) => {
-    const k = key.toLowerCase();
+  const push = (meta: CapabilityMeta) => {
+    const k = meta.key.toLowerCase();
     if (seen.has(k)) return;
     seen.add(k);
-    out.push({ key: k, kind, label });
+    out.push(meta);
   };
 
   if (input.isHub || input.role?.toLowerCase() === "hub") {
-    pushCap("hub", "Hub");
+    push({ key: "hub", kind: "hub", label: "Hub" });
   } else if (input.role?.toLowerCase() === "edge") {
-    pushCap("edge", "Edge");
+    push({ key: "edge", kind: "edge", label: "Edge" });
   }
 
-  const rawList: string[] = [...(input.capabilities ?? [])];
-  if (input.labels?.docker === "true" || input.labels?.runtime?.toLowerCase().includes("docker")) {
-    rawList.push("docker");
-  }
-
-  for (const raw of rawList) {
-    const trimmed = raw.trim();
-    if (!trimmed) continue;
-    const rule = CAPABILITY_RULES.find((r) => r.re.test(trimmed));
-    if (rule) {
-      pushCap(rule.kind, rule.label);
-    } else {
-      pushCap("other", trimmed, `other:${trimmed}`);
-    }
+  for (const raw of input.hostCapabilities ?? []) {
+    const kind = raw.kind.trim().toLowerCase();
+    if (!kind) continue;
+    // 未安装的引擎不占徽章位；其它状态保留，便于看见“已装未就绪”。
+    if (raw.state === "not_installed") continue;
+    const mapped = HOST_CAPABILITY_KIND[kind];
+    push({
+      key: kind,
+      kind: mapped?.kind ?? "other",
+      label: hostCapabilityLabel(kind, raw.state, raw.flavor),
+      state: raw.state,
+    });
   }
 
   return out;
@@ -606,10 +610,9 @@ export function resolveHostMeta(input: HostMetaInput): ResolvedHostMeta {
     region: resolveRegionMeta(input),
     os: resolveOsMeta(input),
     capabilities: resolveCapabilities({
-      capabilities: input.capabilities,
+      hostCapabilities: input.hostCapabilities,
       role,
       isHub: role === "hub",
-      labels: input.labels,
     }),
     role,
   };

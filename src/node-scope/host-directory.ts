@@ -9,6 +9,8 @@
  * 前端不再凭空合成假本机记录，所有主机列表、切换器、大盘与命令面板统一消费本目录。
  */
 
+import type { ObservedHostCapability } from "./host-meta";
+
 export type HostDirectoryKind = "standalone" | "cluster";
 
 export interface HostDirectoryRecord {
@@ -19,7 +21,7 @@ export interface HostDirectoryRecord {
   readonly inventoryStale: boolean;
   readonly appliedGeneration: number;
   readonly pendingGeneration: number;
-  readonly capabilities: readonly string[];
+  readonly hostCapabilities: readonly ObservedHostCapability[];
 }
 
 export interface HostDirectoryEntry<R extends HostDirectoryRecord = HostDirectoryRecord> {

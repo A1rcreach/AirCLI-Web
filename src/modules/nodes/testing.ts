@@ -32,7 +32,7 @@ export function sampleNode(partial: Partial<NodeRecord> & { id: string }): NodeR
     pendingGeneration: 1,
     inventoryAsOf: 1_766_000_000,
     inventoryStale: false,
-    capabilities: ["docker"],
+    hostCapabilities: [{ kind: "docker", state: "ready" }], hostCapabilitiesAsOf: 1, hostCapabilitiesStale: false,
     ...partial,
   };
 }
@@ -88,7 +88,7 @@ export function createTestNodesSource(init?: {
             pendingGeneration: 0,
             inventoryAsOf: 0,
             inventoryStale: false,
-            capabilities: [],
+            hostCapabilities: [], hostCapabilitiesAsOf: 0, hostCapabilitiesStale: true,
           }),
           inventoryJson: init?.inventory !== undefined ? init.inventory(LOCAL_HOST_ID) : "",
         };

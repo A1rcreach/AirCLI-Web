@@ -93,7 +93,7 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
         inventoryStale: n.inventory_stale,
         appliedGeneration: n.applied_generation,
         pendingGeneration: n.pending_generation,
-        capabilities: n.capabilities ?? [],
+        hostCapabilities: n.host_capabilities ?? [],
         info: n,
       })),
       localHostId: LOCAL_HOST_ID,

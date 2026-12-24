@@ -95,7 +95,7 @@ export function NodeDetail({ id }: { id: string }) {
           country: n.labels.country,
           os: n.labels.os,
           arch: n.labels.arch,
-          capabilities: n.capabilities,
+          hostCapabilities: n.hostCapabilities,
           role: n.labels.role,
         });
 
@@ -187,11 +187,12 @@ export function NodeDetail({ id }: { id: string }) {
                           ],
                           [
                             t("nodes.col.capabilities"),
-                            n.capabilities.length ? (
+                            n.hostCapabilities.length ? (
                               <span key="caps" className="flex flex-wrap gap-1.5">
-                                {n.capabilities.map((c) => (
-                                  <Badge key={c} tone="neutral">
-                                    {c}
+                                {n.hostCapabilities.map((c) => (
+                                  <Badge key={c.kind} tone={c.state === "ready" ? "success" : c.state === "stopped" ? "warning" : "neutral"}>
+                                    {c.kind}
+                                    {c.state && c.state !== "ready" ? ` · ${c.state}` : ""}
                                   </Badge>
                                 ))}
                               </span>

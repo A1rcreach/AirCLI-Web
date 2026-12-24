@@ -2,6 +2,7 @@ import type { ControlTransport } from "../../control";
 import type {
   NodeDesiredEnvelope,
   NodeHubStatusResult,
+  HostCapability,
   NodeInfo,
   NodeRestoreJob,
   NodeRestoreRemap,
@@ -32,7 +33,9 @@ export type NodeRecord = {
   pendingGeneration: number;
   inventoryAsOf: number;
   inventoryStale: boolean;
-  capabilities: readonly string[];
+  hostCapabilities: readonly HostCapability[];
+  hostCapabilitiesAsOf: number;
+  hostCapabilitiesStale: boolean;
 };
 
 export type NodeDetail = {
@@ -155,7 +158,9 @@ function mapNode(n: NodeInfo): NodeRecord {
     pendingGeneration: n.pending_generation,
     inventoryAsOf: n.inventory_as_of,
     inventoryStale: n.inventory_stale,
-    capabilities: n.capabilities ?? [],
+    hostCapabilities: n.host_capabilities ?? [],
+    hostCapabilitiesAsOf: n.host_capabilities_as_of ?? 0,
+    hostCapabilitiesStale: Boolean(n.host_capabilities_stale),
   };
 }
 

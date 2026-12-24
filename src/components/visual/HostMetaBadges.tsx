@@ -1,15 +1,11 @@
 import { clsx } from "clsx";
 import {
-  Activity,
   Container,
   Crown,
   Globe,
   Layers,
   Network,
   Radio,
-  RefreshCw,
-  RotateCcw,
-  ShieldCheck,
   Terminal,
 } from "lucide-react";
 import type {
@@ -183,18 +179,10 @@ function CapabilityIcon({ kind }: { readonly kind: CapabilityKind }) {
       return <Radio aria-hidden strokeWidth={1.75} className={cls} />;
     case "docker":
       return <Container aria-hidden strokeWidth={1.75} className={cls} />;
-    case "restore":
-      return <RotateCcw aria-hidden strokeWidth={1.75} className={cls} />;
-    case "gateway":
-      return <Network aria-hidden strokeWidth={1.75} className={cls} />;
-    case "tls":
-      return <ShieldCheck aria-hidden strokeWidth={1.75} className={cls} />;
     case "systemd":
       return <Layers aria-hidden strokeWidth={1.75} className={cls} />;
-    case "monitor":
-      return <Activity aria-hidden strokeWidth={1.75} className={cls} />;
-    case "sync":
-      return <RefreshCw aria-hidden strokeWidth={1.75} className={cls} />;
+    case "kube":
+      return <Network aria-hidden strokeWidth={1.75} className={cls} />;
     default:
       return <Terminal aria-hidden strokeWidth={1.75} className={cls} />;
   }

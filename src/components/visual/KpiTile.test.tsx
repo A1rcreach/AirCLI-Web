@@ -56,7 +56,7 @@ describe("HostMetaBadges", () => {
     const meta = resolveHostMeta({
       name: "Aircreach-Tokyo-Server",
       labels: { os: "Ubuntu 24.04", arch: "arm64" },
-      capabilities: ["docker", "restore", "gateway", "tls", "monitor"],
+      hostCapabilities: [{ kind: "docker", state: "ready" }, { kind: "systemd", state: "ready" }],
       isHub: true,
     });
 
@@ -73,7 +73,8 @@ describe("HostMetaBadges", () => {
     expect(screen.getByText("东京")).toBeInTheDocument();
     expect(document.querySelector('[data-region-flag="JP"] use')?.getAttribute("href")).toContain("#flag-JP");
     expect(screen.getByText("Hub")).toBeInTheDocument();
-    expect(screen.getByText("+3")).toBeInTheDocument();
+    expect(screen.getByText("Docker")).toBeInTheDocument();
+    expect(screen.getByText("systemd")).toBeInTheDocument();
   });
 
   it("RegionBadge 在缺省地区时优雅回退", () => {

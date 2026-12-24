@@ -364,7 +364,7 @@ describe("单机概览遥测页 Bento 与 KPI 视觉层", () => {
           name: "Tokyo-Hub",
           status: "online",
           labels: { country: "JP", os: "Ubuntu 24.04", arch: "arm64", cpu: "Neoverse-N1 (4 vCPU)" },
-          capabilities: ["docker", "systemd"],
+          hostCapabilities: [{ kind: "docker", state: "ready" }, { kind: "systemd", state: "ready" }], hostCapabilitiesAsOf: 1, hostCapabilitiesStale: false,
         }),
       ],
     });
@@ -499,7 +499,7 @@ describe("单机与集群 /hosts/local 主机详情", () => {
               pending_generation: 0,
               inventory_as_of: 0,
               inventory_stale: false,
-              capabilities: [],
+              hostCapabilities: [], hostCapabilitiesAsOf: 0, hostCapabilitiesStale: true,
             },
             inventory_json: "",
           };

@@ -81,14 +81,14 @@ describe("首页（全局主机态势墙）", () => {
           name: "Tokyo-Hub",
           status: "online",
           labels: { country: "JP", os: "Ubuntu 24.04", ip: "10.0.0.1" },
-          capabilities: ["docker", "systemd"],
+          hostCapabilities: [{ kind: "docker", state: "ready" }, { kind: "systemd", state: "ready" }], hostCapabilitiesAsOf: 1, hostCapabilitiesStale: false,
         }),
         sampleNode({
           id: "edge-sg",
           name: "Singapore-Edge",
           status: "online",
           labels: { country: "SG", os: "Debian 12", ip: "10.0.0.2" },
-          capabilities: ["docker"],
+          hostCapabilities: [{ kind: "docker", state: "ready" }], hostCapabilitiesAsOf: 1, hostCapabilitiesStale: false,
         }),
         sampleNode({
           id: "edge-de",

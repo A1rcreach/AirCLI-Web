@@ -64,7 +64,7 @@ export function NodesPage() {
       key: "name",
       header: t("nodes.col.name"),
       cell: (n) => {
-        const meta = resolveHostMeta({ id: n.id, name: n.name, capabilities: n.capabilities });
+        const meta = resolveHostMeta({ id: n.id, name: n.name, hostCapabilities: n.hostCapabilities });
         return (
           <span className="flex flex-col gap-1">
             <span className="flex flex-wrap items-center gap-1.5">
@@ -109,8 +109,8 @@ export function NodesPage() {
       key: "caps",
       header: t("nodes.col.capabilities"),
       cell: (n) => {
-        if (!n.capabilities.length) return <span className="text-fg-tertiary">—</span>;
-        const meta = resolveHostMeta({ id: n.id, name: n.name, capabilities: n.capabilities });
+        if (!n.hostCapabilities.length) return <span className="text-fg-tertiary">—</span>;
+        const meta = resolveHostMeta({ id: n.id, name: n.name, hostCapabilities: n.hostCapabilities });
         return <CapabilityBadges capabilities={meta.capabilities} max={4} />;
       },
     },
@@ -222,7 +222,7 @@ export function NodesPage() {
                             country: nodeInfo?.labels.country,
                             os: nodeInfo?.labels.os,
                             arch: nodeInfo?.labels.arch,
-                            capabilities: nodeInfo?.capabilities,
+                            hostCapabilities: nodeInfo?.hostCapabilities,
                             role: nodeInfo?.labels.role,
                           });
                           return (

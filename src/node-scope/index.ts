@@ -22,6 +22,7 @@ export {
   hasRegionFlag,
   resolveCapabilities,
   resolveHostMeta,
+  type ObservedHostCapability,
   resolveOsMeta,
   resolveRegionMeta,
   type CapabilityKind,
