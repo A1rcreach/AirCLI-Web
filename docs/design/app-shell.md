@@ -9,6 +9,7 @@
 | 全局 | `/overview`、`/dashboard`、`/notifications` | 无侧栏；顶栏 `GLOBAL_NAV` |
 | 单机 | `/hosts/$hostId` | 分组侧栏 `HOST_NAV_SECTIONS`；顶栏 `HostSwitcher` |
 | 治理 | `/governance` | 分组侧栏 `GOVERNANCE_NAV_SECTIONS` |
+| 个人 | `/account` | 个人侧栏 `buildAccountNavSections`；顶栏返回锚点 + 右侧账号菜单直达 |
 
 ## 1. 全局态
 
@@ -40,11 +41,18 @@
 1. **主机接入**（`/governance/enroll`）
 2. **身份**：账号、API 令牌、凭据（`/governance/identity/accounts`、`/governance/identity/tokens`、`/governance/identity/credentials`）
 3. **单点登录**：用户、OIDC、票据（`/governance/sso/users`、`/governance/sso/oidc`、`/governance/sso/tickets`）
-4. **平台**：临时提权、审计、设置（`/governance/jit`、`/governance/audit`、`/governance/settings`）
+4. **平台**：临时提权、审计、告警外送、备份、系统设置（`/governance/jit`、`/governance/audit`、`/governance/alert-delivery`、`/governance/backups`、`/governance/settings`）
 
-角色页在身份区内：`/governance/identity/roles`。设置含 `/governance/settings/sessions` 与 `/governance/settings/performance`。
+角色页在身份区内：`/governance/identity/roles`。`/governance/settings` 仅承载 `scope === "system"` 的系统级策略设置。
 
-## 4. 严格分层解耦
+## 4. 个人域
+
+经顶栏右上角 `AccountMenu` 进入，使用独立作用域 `/account`（单层侧栏由后端 `scope === "account"` 目录分类动态生成）：
+
+1. **个人偏好**：`/account/settings`、`/account/settings/$category`
+2. **账户与本机**：我的登录会话（`/account/sessions`）、性能与诊断（`/account/performance`）
+
+## 5. 严格分层解耦
 
 - `src/layout/` 不反向引用 `src/modules/`：`Sidebar` 与 `Topbar` 通过导航 props 由 `src/app/AppFrame.tsx` 装配注入。
 - 已移除 `SplitView`；沉浸式对象使用独立二级工作台，轻量只读预览使用右侧 `Inspector`。

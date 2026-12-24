@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { RouteParams, RoutePath } from "../routing";
 
-export type ShellScopeKind = "global" | "host" | "governance";
+export type ShellScopeKind = "global" | "host" | "governance" | "account";
 
 /** 单层侧栏项（用于单机工作区静态分组侧栏与平台治理目录，严禁折叠手风琴）。 */
 export interface NavItem {

@@ -6,10 +6,12 @@ import { useToast } from "../components/base/toast-context";
 import { updatePerfPrefs, usePerfPrefs } from "../primitive/perf/prefs";
 import { usePerfController, usePerfSnapshot } from "../primitive/perf/perf-context";
 import {
-  clampHudPosition,
+  anchorEdges,
+  isSameAnchorKind,
   resolveHudPlacement,
-  snapToNearestCorner,
+  snapHudPlacement,
   type HudInsets,
+  type HudPosition,
   type HudSize,
   type HudViewport,
   type PerfHudPlacement,
@@ -58,18 +60,39 @@ function readInsets(): HudInsets {
   };
 }
 
+function toTransform(pos: HudPosition): string {
+  return `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+}
+
+function trySetPointerCapture(target: HTMLElement, pointerId: number): void {
+  if (typeof target.setPointerCapture !== "function") return;
+  try {
+    target.setPointerCapture(pointerId);
+  } catch {
+    // 合成事件或已失效指针可能抛 NotFoundError；忽略以保证拖拽状态机不中断
+  }
+}
+
+function tryReleasePointerCapture(target: HTMLElement, pointerId: number): void {
+  if (typeof target.hasPointerCapture === "function" && target.hasPointerCapture(pointerId)) {
+    target.releasePointerCapture(pointerId);
+  }
+}
+
 interface DragState {
   pointerId: number;
   offsetX: number;
   offsetY: number;
-  latest: { x: number; y: number };
+  moved: boolean;
+  latest: PerfHudPlacement;
 }
 
 /**
  * 轨 A 性能观测浮窗主体（纯只读观测者，data-perf-observer="pure"）：
- * - Pointer 拖拽 + 视口钳制，松手吸附最近四角，自由坐标与吸附角持久化至 prefs；
- * - 可折叠为单行 FPS + 质量档位迷你徽章；
- * - 空闲数秒后轻微降透明，悬停 / 聚焦 / 拖拽时恢复；
+ * - 合成层 translate3d 零 Layout 自由拖拽，直接写 DOM transform，仅在锚点类型/边角跳变或松手时提交 React state / 持久化；
+ * - 距安全边距 ≤20px 触发实时边缘/角落弱磁吸，并渲染克制的令牌色磁吸边线提示；
+ * - 三态归一化比例锚点（corner / edge / free）+ ResizeObserver 自动重钳制，首帧定位前隐藏防飞入闪烁；
+ * - 可折叠为单行 FPS + 质量档位迷你徽章；空闲数秒后轻微降透明，悬停 / 聚焦 / 拖拽时恢复；
  * - 只读取只读快照，绝不启停或反向控制轨 B 质量调节器。
  */
 export function PerfHudPanel() {
@@ -82,7 +105,11 @@ export function PerfHudPanel() {
   const rootRef = useRef<HTMLElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const idleTimerRef = useRef<number | null>(null);
-  const [position, setPosition] = useState<PerfHudPlacement>(hudPlacement);
+  const coordsRef = useRef<HudPosition>({ x: 0, y: 0 });
+  const anchorRef = useRef<PerfHudPlacement>(hudPlacement);
+
+  const [placed, setPlaced] = useState(false);
+  const [anchor, setAnchor] = useState<PerfHudPlacement>(hudPlacement);
   const [dragging, setDragging] = useState(false);
   const [idle, setIdle] = useState(false);
 
@@ -91,14 +118,38 @@ export function PerfHudPanel() {
     return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
   }, []);
 
-  // 持久化落位、折叠态或视口变化时重新落位（吸附角为锚点，自由坐标重新钳制）
+  const applyTransform = useCallback((coords: HudPosition) => {
+    coordsRef.current = coords;
+    const el = rootRef.current;
+    if (el) el.style.transform = toTransform(coords);
+  }, []);
+
+  // 持久化锚点、折叠态、视口缩放或面板自身尺寸变化时重新解析坐标（首帧完成前隐藏，避免从 (0,0) 闪入）
   useLayoutEffect(() => {
-    if (dragRef.current) return;
-    const place = () => setPosition(resolveHudPlacement(hudPlacement, measure(), readViewport(), readInsets()));
+    const place = () => {
+      if (dragRef.current) return;
+      const coords = resolveHudPlacement(hudPlacement, measure(), readViewport(), readInsets());
+      applyTransform(coords);
+      if (!isSameAnchorKind(anchorRef.current, hudPlacement)) {
+        anchorRef.current = hudPlacement;
+        setAnchor(hudPlacement);
+      } else {
+        anchorRef.current = hudPlacement;
+      }
+      setPlaced(true);
+    };
+
     place();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [hudPlacement, hudMinimized, measure]);
+    const el = rootRef.current;
+    const observer = typeof ResizeObserver !== "undefined" && el ? new ResizeObserver(place) : null;
+    if (observer && el) observer.observe(el);
+
+    return () => {
+      window.removeEventListener("resize", place);
+      observer?.disconnect();
+    };
+  }, [applyTransform, hudPlacement, hudMinimized, measure]);
 
   const clearIdleTimer = () => {
     if (idleTimerRef.current !== null) {
@@ -131,15 +182,15 @@ export function PerfHudPanel() {
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return;
-    const rect = rootRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    const current = coordsRef.current;
     dragRef.current = {
       pointerId: e.pointerId,
-      offsetX: e.clientX - rect.left,
-      offsetY: e.clientY - rect.top,
-      latest: { x: rect.left, y: rect.top },
+      offsetX: e.clientX - current.x,
+      offsetY: e.clientY - current.y,
+      moved: false,
+      latest: anchorRef.current,
     };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    trySetPointerCapture(e.currentTarget, e.pointerId);
     wake();
     setDragging(true);
   };
@@ -147,23 +198,32 @@ export function PerfHudPanel() {
   const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    const next = clampHudPosition(
+    const snapped = snapHudPlacement(
       { x: e.clientX - drag.offsetX, y: e.clientY - drag.offsetY },
       measure(),
       readViewport(),
       readInsets(),
     );
-    drag.latest = next;
-    setPosition({ ...next, corner: null });
+    drag.moved = true;
+    drag.latest = snapped.placement;
+    applyTransform({ x: snapped.x, y: snapped.y });
+    if (!isSameAnchorKind(anchorRef.current, snapped.placement)) {
+      anchorRef.current = snapped.placement;
+      setAnchor(snapped.placement);
+    } else {
+      anchorRef.current = snapped.placement;
+    }
   };
 
   const endDrag = (e: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    tryReleasePointerCapture(e.currentTarget, e.pointerId);
     setDragging(false);
-    updatePerfPrefs({ hudPlacement: snapToNearestCorner(drag.latest, measure(), readViewport(), readInsets()) });
+    if (drag.moved) {
+      updatePerfPrefs({ hudPlacement: drag.latest });
+    }
   };
 
   const setMinimized = (minimized: boolean) => {
@@ -192,6 +252,7 @@ export function PerfHudPanel() {
 
   const iconButton =
     "inline-flex size-6 items-center justify-center rounded-md text-fg-tertiary transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus";
+  const snapEdges = dragging ? anchorEdges(anchor) : null;
 
   return (
     <aside
@@ -202,21 +263,28 @@ export function PerfHudPanel() {
       data-perf-observer="pure"
       data-surface="overlay"
       data-hud-mode={hudMinimized ? "badge" : "panel"}
-      data-hud-corner={position.corner ?? undefined}
+      data-hud-placed={placed ? "true" : undefined}
+      data-hud-anchor={anchor.kind}
+      data-hud-corner={anchor.kind === "corner" ? anchor.corner : undefined}
+      data-hud-edge={anchor.kind === "edge" ? anchor.edge : undefined}
       data-hud-dragging={dragging ? "true" : undefined}
       data-hud-idle={idle && !dragging ? "true" : undefined}
       onPointerEnter={wake}
       onPointerLeave={scheduleIdle}
       onFocusCapture={wake}
       onBlurCapture={scheduleIdle}
-      style={{ left: position.x, top: position.y }}
       className={clsx(
-        "fixed z-(--z-popover) select-none rounded-xl border border-transparent material-overlay text-xs text-fg transition-[opacity,left,top] duration-fast ease-out",
-        "data-[hud-dragging=true]:cursor-grabbing data-[hud-dragging=true]:transition-none",
+        "fixed top-0 left-0 z-(--z-popover) select-none rounded-xl border border-transparent material-overlay text-xs text-fg transition-opacity duration-fast ease-out will-change-transform",
+        !placed && "pointer-events-none opacity-0 transition-none",
+        "data-[hud-dragging=true]:cursor-grabbing",
         "data-[hud-idle=true]:opacity-[0.72] hover:opacity-100 focus-within:opacity-100",
         hudMinimized ? "rounded-full px-2.5 py-1" : "w-72 px-3 py-2.5",
       )}
     >
+      {snapEdges?.top ? <span aria-hidden data-hud-snap-indicator="top" className="pointer-events-none absolute top-0 inset-x-3 h-0.5 rounded-full bg-accent/80" /> : null}
+      {snapEdges?.bottom ? <span aria-hidden data-hud-snap-indicator="bottom" className="pointer-events-none absolute bottom-0 inset-x-3 h-0.5 rounded-full bg-accent/80" /> : null}
+      {snapEdges?.left ? <span aria-hidden data-hud-snap-indicator="left" className="pointer-events-none absolute left-0 inset-y-2.5 w-0.5 rounded-full bg-accent/80" /> : null}
+      {snapEdges?.right ? <span aria-hidden data-hud-snap-indicator="right" className="pointer-events-none absolute right-0 inset-y-2.5 w-0.5 rounded-full bg-accent/80" /> : null}
       <div
         data-hud-drag-handle=""
         onPointerDown={onPointerDown}

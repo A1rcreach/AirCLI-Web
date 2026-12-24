@@ -16,7 +16,6 @@ export interface RegionMeta {
   readonly continent: ContinentId;
   readonly lat: number;
   readonly lon: number;
-  readonly flag: string | null;
 }
 
 export type OsDistro =
@@ -378,13 +377,17 @@ const REGION_CATALOG: readonly RegionSpec[] = [
   },
 ];
 
-/** 将 2 位 ISO 地区码转为国旗 emoji */
-export function regionCodeToFlag(code?: string): string | null {
-  if (!code) return null;
-  const cc = code.trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(cc)) return null;
-  const base = 0x1f1e6;
-  return String.fromCodePoint(base + cc.charCodeAt(0) - 65, base + cc.charCodeAt(1) - 65);
+/** 内置地区目录对应的全部唯一 ISO 3166-1 alpha-2 国家/地区码（单一真相源，供 SVG Sprite 生成与校验）。 */
+export const REGION_CODES: readonly string[] = [
+  ...new Set(REGION_CATALOG.map((spec) => spec.code)),
+].sort();
+
+const REGION_CODE_SET: ReadonlySet<string> = new Set(REGION_CODES);
+
+/** 判断给定 2 位 ISO 地区码是否已收录于离线国旗 SVG Sprite。 */
+export function hasRegionFlag(code?: string): boolean {
+  if (!code) return false;
+  return REGION_CODE_SET.has(code.trim().toUpperCase());
 }
 
 function specToRegion(spec: RegionSpec): RegionMeta {
@@ -396,7 +399,6 @@ function specToRegion(spec: RegionSpec): RegionMeta {
     continent: spec.continent,
     lat: spec.lat,
     lon: spec.lon,
-    flag: regionCodeToFlag(spec.code),
   };
 }
 

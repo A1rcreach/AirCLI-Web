@@ -1,0 +1,178 @@
+{
+  "source_file": "codex-clipboard-46ce76b4-a737-45d4-a6c3-8f1a9528242d.png",
+  "mode": "RGB",
+  "size_px": [
+    1672,
+    941
+  ],
+  "crop_xyxy_px": [
+    0,
+    0,
+    1672,
+    654
+  ],
+  "coordinate_system": "Pixels measured from top-left. Bounding boxes exclude the right and bottom limits.",
+  "reference_mask": {
+    "method": "Hand-traced cubic Bézier outline and six interior openings at 4× resolution. Transparent interiors belong to the core. Front view only.",
+    "raster_file": "validation/reference-mask.png",
+    "definition": "validate.py: OUTER and HOLES",
+    "bounds_xyxy_px": [
+      448,
+      74,
+      1240,
+      443
+    ],
+    "extent_px": [
+      792,
+      369
+    ],
+    "aspect_ratio": 2.1463,
+    "area_px": 90964,
+    "centroid_xy_px": [
+      843.41,
+      287.47
+    ],
+    "unthresholded_trace_end_xy_px": [
+      1223,
+      442
+    ],
+    "uncertainty": "Judgment required where edges overlap highlights. The last few pixels of the tail are below 50% pixel coverage."
+  },
+  "reference_landmarks_xy_px": {
+    "crest": [
+      839,
+      75
+    ],
+    "inner_crest": [
+      839,
+      167
+    ],
+    "left_tangent": [
+      448,
+      370
+    ],
+    "left_foot": [
+      580,
+      423
+    ],
+    "right_tangent": [
+      1240,
+      185
+    ],
+    "right_tail": [
+      1223,
+      442
+    ]
+  },
+  "independent_light_landmark_xy_px": {
+    "central_star": [
+      838,
+      271
+    ]
+  },
+  "display_luma_note": "Pillow L conversion on reference RGB inside the hand-traced silhouette only. Includes superimposed light effects. These numbers are not area-threshold estimates from the earlier plans.",
+  "display_luma_in_mask": {
+    "whole": {
+      "sample_box_xyxy_px": [
+        448,
+        74,
+        1240,
+        443
+      ],
+      "luma_8bit": {
+        "p05": 19,
+        "p25": 50,
+        "p50": 101,
+        "p75": 167,
+        "p95": 240,
+        "p99": 254,
+        "gte_200_fraction": 0.1592
+      }
+    },
+    "left_roll": {
+      "sample_box_xyxy_px": [
+        448,
+        308,
+        657,
+        426
+      ],
+      "luma_8bit": {
+        "p05": 36,
+        "p25": 74,
+        "p50": 120,
+        "p75": 174,
+        "p95": 237,
+        "p99": 252,
+        "gte_200_fraction": 0.1634
+      }
+    },
+    "crest": {
+      "sample_box_xyxy_px": [
+        760,
+        74,
+        916,
+        202
+      ],
+      "luma_8bit": {
+        "p05": 22,
+        "p25": 63,
+        "p50": 136,
+        "p75": 197,
+        "p95": 248,
+        "p99": 255,
+        "gte_200_fraction": 0.2414
+      }
+    },
+    "center": {
+      "sample_box_xyxy_px": [
+        727,
+        234,
+        944,
+        323
+      ],
+      "luma_8bit": {
+        "p05": 14,
+        "p25": 29,
+        "p50": 54,
+        "p75": 135,
+        "p95": 234,
+        "p99": 255,
+        "gte_200_fraction": 0.1056
+      }
+    },
+    "right_turn": {
+      "sample_box_xyxy_px": [
+        1040,
+        148,
+        1241,
+        342
+      ],
+      "luma_8bit": {
+        "p05": 18,
+        "p25": 35,
+        "p50": 70,
+        "p75": 130,
+        "p95": 235,
+        "p99": 252,
+        "gte_200_fraction": 0.1058
+      }
+    },
+    "lower_trail": {
+      "sample_box_xyxy_px": [
+        950,
+        358,
+        1224,
+        448
+      ],
+      "luma_8bit": {
+        "p05": 67,
+        "p25": 104,
+        "p50": 170,
+        "p75": 215,
+        "p95": 246,
+        "p99": 255,
+        "gte_200_fraction": 0.3518
+      }
+    }
+  }
+}

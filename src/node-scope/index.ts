@@ -18,7 +18,8 @@ export {
   useFavoriteHosts,
 } from "./host-favorites";
 export {
-  regionCodeToFlag,
+  REGION_CODES,
+  hasRegionFlag,
   resolveCapabilities,
   resolveHostMeta,
   resolveOsMeta,

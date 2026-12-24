@@ -10,7 +10,7 @@ export interface PerfPrefs {
   autoDowngrade: boolean;
   /** 手动材质档位封顶（null 表示遵循自动探测与自适应守卫） */
   manualTierOverride: MaterialTier | null;
-  /** 轨 A 浮窗落位：自由坐标 + 吸附角（吸附角为锚点） */
+  /** 轨 A 浮窗落位：corner / edge / free 三态联合锚点 */
   hudPlacement: PerfHudPlacement;
   /** 轨 A 浮窗是否折叠为迷你徽章 */
   hudMinimized: boolean;

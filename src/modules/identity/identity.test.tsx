@@ -181,7 +181,7 @@ describe("身份页", () => {
     const sessionSource = createTestSessionSource(undefined, [signInSession({ id: "c", account: "zhu", current: true })]);
     await renderRoute("/governance/identity/accounts/zhu", { identitySource: identity(), sessionSource, accessSource: createTestFactSource({ account: "zhu", ops: ADMIN_OPS }) });
     const link = await screen.findByRole("link", { name: "前往“我的登录会话”" });
-    expect(link.getAttribute("href")).toBe("/governance/settings/sessions");
+    expect(link.getAttribute("href")).toBe("/account/sessions");
     expect(sessionSource.sessionCalls).toEqual([]);
     expect(screen.queryByRole("button", { name: "结束全部会话" })).toBeNull();
   });

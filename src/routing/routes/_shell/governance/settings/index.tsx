@@ -1,7 +1,8 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { SystemSettingsPage } from "../../../../../modules/settings/SystemSettingsPage";
 
 export const Route = createFileRoute("/_shell/governance/settings/")({
-  beforeLoad: () => {
-    throw redirect({ to: "/governance/settings/$category", params: { category: "appearance" }, replace: true });
+  component: function GovSettingsIndexRoute() {
+    return <SystemSettingsPage />;
   },
 });

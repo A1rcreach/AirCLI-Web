@@ -1,12 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SettingsPage } from "../../../../../modules/settings/SettingsPage";
-import { parseSettingsSearch } from "../../../../../modules/settings/search";
+import { SystemSettingsPage } from "../../../../../modules/settings/SystemSettingsPage";
 
 export const Route = createFileRoute("/_shell/governance/settings/$category")({
-  validateSearch: parseSettingsSearch,
-  component: function GovSettingsRoute() {
+  component: function GovSettingsCategoryRoute() {
     const { category } = Route.useParams();
-    const search = Route.useSearch();
-    return <SettingsPage category={category} search={search} />;
+    return <SystemSettingsPage category={category} />;
   },
 });

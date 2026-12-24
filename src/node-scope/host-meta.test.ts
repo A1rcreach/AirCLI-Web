@@ -1,20 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
-  regionCodeToFlag,
+  REGION_CODES,
+  hasRegionFlag,
   resolveCapabilities,
   resolveHostMeta,
   resolveOsMeta,
   resolveRegionMeta,
 } from "./host-meta";
 
-describe("host-meta: regionCodeToFlag", () => {
-  it("将合法 2 位国家码转为国旗 emoji，非法输入返回 null", () => {
-    expect(regionCodeToFlag("JP")).toBe("🇯🇵");
-    expect(regionCodeToFlag("sg")).toBe("🇸🇬");
-    expect(regionCodeToFlag("us")).toBe("🇺🇸");
-    expect(regionCodeToFlag("")).toBeNull();
-    expect(regionCodeToFlag("JPN")).toBeNull();
-    expect(regionCodeToFlag("12")).toBeNull();
+describe("host-meta: REGION_CODES & hasRegionFlag", () => {
+  it("以 REGION_CATALOG 为唯一真相源导出唯一有序 2 位 ISO 地区码", () => {
+    expect(REGION_CODES.length).toBeGreaterThanOrEqual(15);
+    expect(new Set(REGION_CODES).size).toBe(REGION_CODES.length);
+    for (const code of REGION_CODES) {
+      expect(code).toMatch(/^[A-Z]{2}$/);
+      expect(hasRegionFlag(code)).toBe(true);
+      expect(hasRegionFlag(code.toLowerCase())).toBe(true);
+    }
+    expect(hasRegionFlag("")).toBe(false);
+    expect(hasRegionFlag("JPN")).toBe(false);
+    expect(hasRegionFlag("XX")).toBe(false);
   });
 });
 
@@ -26,8 +31,8 @@ describe("host-meta: resolveRegionMeta", () => {
       nameZh: "东京",
       nameEn: "Tokyo",
       continent: "as",
-      flag: "🇯🇵",
     });
+    expect(resolveRegionMeta({ name: "Aircreach-Tokyo-Server" })).not.toHaveProperty("flag");
     expect(resolveRegionMeta({ region: "osaka" })).toMatchObject({ key: "jp-osaka", code: "JP", nameZh: "大阪" });
     expect(resolveRegionMeta({ region: "fukuoka" })).toMatchObject({ key: "jp-fukuoka", code: "JP", nameZh: "福冈" });
     expect(resolveRegionMeta({ name: "edge-sg-01" })).toMatchObject({ key: "sg", code: "SG", nameZh: "新加坡" });

@@ -6,7 +6,8 @@ import { testCatalog, createTestSettingSource } from "./testing";
 import { resolveSetting, validateSetting } from "./resolve";
 import { SettingsStore } from "./store";
 import { SETTINGS_CACHE_KEY } from "./cache";
-import { SettingsPanel } from "./SettingsPanel";
+import { SettingList } from "./SettingList";
+import { projectCatalogByScope, projectPublicSystemConstraints } from "./model";
 import { checkHintsAgainstCatalog, controlFor, indexHints } from "./hints";
 import { SETTING_KEYS } from "./catalog";
 import { themeFromSetting } from "../theme/theme";
@@ -96,15 +97,24 @@ describe("SettingsStore", () => {
   });
 });
 
-describe("SettingsPanel", () => {
-  it("按类别聚合渲染；锁定项带原因；个人项立即保存", async () => {
+describe("作用域目录投影与 SettingList", () => {
+  it("projectCatalogByScope 严格隔离 account 与 system，public 约束独立投影", () => {
+    const accountView = projectCatalogByScope(catalog, "account", "zh-CN");
+    const systemView = projectCatalogByScope(catalog, "system", "zh-CN");
+    expect(accountView.categories.every((g) => g.items.every((i) => i.scope === "account"))).toBe(true);
+    expect(systemView.categories.every((g) => g.items.every((i) => i.scope === "system"))).toBe(true);
+    expect(systemView.firstCategoryId).toBe("security");
+    expect(projectPublicSystemConstraints(catalog, "plugins").every((i) => i.scope === "system" && i.public)).toBe(true);
+    expect(projectPublicSystemConstraints(catalog, "appearance")).toEqual([]);
+  });
+
+  it("SettingList 渲染锁定项原因；个人项立即保存", async () => {
     const source = createTestSettingSource({ locks: { "ui.time_zone": { lock: "UTC", updatedBy: "admin", updatedAt: 1_765_621_200 } } });
-    await renderWithProviders(<SettingsPanel category="locale" scope="account" />, { route: "/governance/settings/locale", settingSource: source });
-    expect(await screen.findByRole("heading", { name: "语言与时间" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/管理员已锁定为 UTC/)).toBeInTheDocument();
+    const localeItems = projectCatalogByScope(catalog, "account", "zh-CN").categoryById("locale")?.items ?? [];
+    await renderWithProviders(<SettingList items={localeItems} offline={false} />, { route: "/account/settings/locale", settingSource: source });
+    expect(await screen.findByLabelText(/管理员已锁定为 UTC/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "iso" }));
     await waitFor(() => expect(screen.getByRole("radio", { name: "iso" })).toHaveAttribute("aria-checked", "true"));
     expect((await source.show()).values["ui.time_format"]).toBe("iso");
-    expect(screen.getByRole("link", { name: "登录与令牌" })).toHaveAttribute("href", "/governance/settings/security?scope=system");
   });
 });

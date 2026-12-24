@@ -50,7 +50,7 @@ export const identity = {
   "identity.auditLink": "查看这个账号的审计",
   "identity.session.title": "登录会话",
   "identity.session.label": "{name} 的登录会话",
-  "identity.session.selfNote": "这是你自己的账号。自己的登录会话在设置页管理。",
+  "identity.session.selfNote": "这是你自己的账号。自己的登录会话在个人设置中管理。",
   "identity.session.selfLink": "前往“我的登录会话”",
   "identity.enable": "启用",
   "identity.enableQuestion": "启用账号 {name}？",

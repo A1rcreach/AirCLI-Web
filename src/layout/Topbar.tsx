@@ -9,10 +9,16 @@ import { Kbd } from "../components/base/Kbd";
 import { Tooltip } from "../components/base/Tooltip";
 import { AppLink } from "../routing";
 import { BrandMark, BrandWordmark } from "../brand";
+import type { MessageKey } from "../i18n/locale";
 import { useShell } from "./shell-context";
 import { HostSwitcher } from "./HostSwitcher";
 import { AppearancePopover } from "./AppearancePopover";
 import type { GlobalNavItem, ShellScopeKind } from "./nav-types";
+
+const SCOPE_BREADCRUMB_TITLE: Partial<Record<ShellScopeKind, MessageKey>> = {
+  governance: "nav.global.governance",
+  account: "nav.account.scope",
+};
 
 export interface TopbarProps {
   /** 当前外框作用域：global（极简无侧栏）、host（单机工作区）、governance（平台治理） */
@@ -46,6 +52,7 @@ export function Topbar({
   const { t } = useI18n();
   const { setCommandOpen, inspectorOpen, setInspectorOpen, setNavOpen, narrow } = useShell();
   const topbarChromeSkin = useThemeSkin("topbarChrome");
+  const breadcrumbTitleKey = SCOPE_BREADCRUMB_TITLE[scope];
   const defaultClassName = "flex h-full items-center gap-2 border-b border-line-subtle px-3 narrow:border-b-0 narrow:px-4";
 
   const content = (
@@ -119,7 +126,7 @@ export function Topbar({
 
         {scope === "host" && hostId ? <HostSwitcher hostId={hostId} /> : null}
 
-        {scope === "governance" ? (
+        {breadcrumbTitleKey ? (
           <div className="flex min-w-0 items-center gap-1.5 text-sm">
             <AppLink
               to="/overview"
@@ -131,7 +138,7 @@ export function Topbar({
             </AppLink>
             <span aria-hidden className="text-fg-disabled">/</span>
             <span className="truncate font-display text-sm font-medium tracking-tight text-fg">
-              {t("nav.global.governance")}
+              {t(breadcrumbTitleKey)}
             </span>
           </div>
         ) : null}

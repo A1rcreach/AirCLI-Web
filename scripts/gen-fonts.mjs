@@ -8,6 +8,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -60,10 +61,51 @@ function formatMetrics(metrics) {
 }
 
 /**
+ * Unicode 区域指示符（U+1F1E6–U+1F1FF，用于国旗 Emoji 组合）必须从 AC CJK 中剔除，
+ * 避免 Noto Sans SC 截胡字形；全站国旗已统一由离线 SVG Sprite 渲染。
+ */
+const EXCLUDED_UNICODE_RANGES = [[0x1f1e6, 0x1f1ff]];
+
+/** @param {number} n */
+const hexCp = (n) => n.toString(16);
+
+/**
+ * 从 CSS unicode-range 值中精确剔除指定码点区间。
+ * @param {string} rangeValue
+ * @returns {string | null} 若整个 @font-face 码点被清空则返回 null
+ */
+function stripExcludedUnicodeRanges(rangeValue) {
+  const kept = [];
+  for (const rawToken of rangeValue.split(",")) {
+    const token = rawToken.trim();
+    const match = /^U\+([0-9a-fA-F]+)(?:-([0-9a-fA-F]+))?$/.exec(token);
+    if (!match) {
+      if (token) kept.push(token);
+      continue;
+    }
+    let segments = [[parseInt(match[1], 16), parseInt(match[2] ?? match[1], 16)]];
+    for (const [exLo, exHi] of EXCLUDED_UNICODE_RANGES) {
+      segments = segments.flatMap(([lo, hi]) => {
+        if (hi < exLo || lo > exHi) return [[lo, hi]];
+        const out = [];
+        if (lo < exLo) out.push([lo, exLo - 1]);
+        if (hi > exHi) out.push([exHi + 1, hi]);
+        return out;
+      });
+    }
+    for (const [lo, hi] of segments) {
+      kept.push(lo === hi ? `U+${hexCp(lo)}` : `U+${hexCp(lo)}-${hexCp(hi)}`);
+    }
+  }
+  return kept.length > 0 ? kept.join(",") : null;
+}
+
+/**
  * 解析并改写单个 @font-face 规则：统一字族名、font-display、相对资源路径与度量覆盖，且只保留 woff2。
  * @param {string} rawBlock
  * @param {FontSourceSpec} spec
  * @param {string} pkgDir
+ * @returns {string | null}
  */
 function transformFontFace(rawBlock, spec, pkgDir) {
   let face = rawBlock
@@ -71,6 +113,15 @@ function transformFontFace(rawBlock, spec, pkgDir) {
     .replace(/font-display:\s*[a-z]+/, `font-display: ${spec.display}`)
     .replace(/url\(\.\/files\//g, `url(../../node_modules/${pkgDir}/files/`)
     .replace(/,\s*url\([^)]*\.woff\) format\('woff'\)/g, "");
+
+  if (spec.family === "AC CJK") {
+    const rangeMatch = /unicode-range:\s*([^;]+);/.exec(face);
+    if (rangeMatch) {
+      const stripped = stripExcludedUnicodeRanges(rangeMatch[1]);
+      if (stripped === null) return null;
+      face = face.replace(rangeMatch[0], `unicode-range: ${stripped};`);
+    }
+  }
 
   const metricLine = formatMetrics(spec.metrics);
   if (metricLine) {
@@ -94,6 +145,7 @@ export function buildFontsCss() {
 
     for (const rawBlock of rawFaces) {
       const face = transformFontFace(rawBlock, spec, pkgDir);
+      if (face === null) continue;
       const urlMatch = /url\(([^)]+\.woff2)\)/.exec(face);
       if (!urlMatch) {
         throw new Error(`字体源 ${spec.pkgCss} 存在缺少 .woff2 的 @font-face 规则`);
@@ -116,7 +168,7 @@ export function buildFontsCss() {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const result = buildFontsCss();
   writeFileSync(OUTPUT_PATH, result.css, "utf8");
   console.log(

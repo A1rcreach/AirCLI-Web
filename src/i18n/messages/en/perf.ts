@@ -3,7 +3,7 @@ import { perf as perfZh } from "../zh-CN/perf";
 export const perf: Record<keyof typeof perfZh, string> = {
   "perf.hud.title": "Real-time Performance HUD",
   "perf.hud.minimize": "Minimize to badge",
-  "perf.hud.dragHint": "Drag to move; release to snap to the nearest corner; double-click to toggle the mini badge",
+  "perf.hud.dragHint": "Drag anywhere to position; gently snaps near edges or corners; double-click to toggle the mini badge",
   "perf.hud.quality": "Quality",
   "perf.hud.shader": "Aurora shader",
   "perf.hud.shaderActive": "Running",

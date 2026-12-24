@@ -3,7 +3,7 @@ import { useCurrentRoute } from "./navigation";
 /** 默认本机（Hub）在 URL 中的规范占位标识 */
 export const LOCAL_HOST_ID = "local" as const;
 
-export type AppScopeKind = "global" | "host" | "governance";
+export type AppScopeKind = "global" | "host" | "governance" | "account";
 
 export type HostSection =
   | "overview"
@@ -34,6 +34,8 @@ export type GovernanceSection =
   | "backups"
   | "settings";
 
+export type AccountSection = "settings" | "sessions" | "performance";
+
 export interface GlobalScope {
   readonly kind: "global";
 }
@@ -53,7 +55,14 @@ export interface GovernanceScope {
   readonly section: GovernanceSection;
 }
 
-export type AppScope = GlobalScope | HostScope | GovernanceScope;
+export interface AccountScope {
+  readonly kind: "account";
+  readonly section: AccountSection;
+  /** 仅 section === "settings" 且路径带类别段时存在 */
+  readonly category?: string;
+}
+
+export type AppScope = GlobalScope | HostScope | GovernanceScope | AccountScope;
 
 function safeDecode(segment: string): string {
   try {
@@ -105,6 +114,15 @@ function resolveGovernanceSection(second: string, third: string): GovernanceSect
   return DIRECT_GOV_SECTIONS.has(second) ? (second as GovernanceSection) : "enroll";
 }
 
+function resolveAccountScope(second: string, third: string): AccountScope {
+  if (second === "sessions") return { kind: "account", section: "sessions" };
+  if (second === "performance") return { kind: "account", section: "performance" };
+  const category = second === "settings" && third ? safeDecode(third) : undefined;
+  return category
+    ? { kind: "account", section: "settings", category }
+    : { kind: "account", section: "settings" };
+}
+
 /** 从当前 URL 路径纯函数派生应用作用域（URL 即作用域，不再依赖隐蔽的全局下拉状态）。 */
 export function parseAppScope(pathname: string): AppScope {
   const parts = pathname.split("/").filter(Boolean);
@@ -121,6 +139,9 @@ export function parseAppScope(pathname: string): AppScope {
     const third = parts[2] ?? "";
     return { kind: "governance", section: resolveGovernanceSection(second, third) };
   }
+  if (parts[0] === "account") {
+    return resolveAccountScope(parts[1] ?? "settings", parts[2] ?? "");
+  }
   return { kind: "global" };
 }
 
@@ -132,18 +153,7 @@ export function buildHostPath(hostId: string, subpath = ""): string {
 }
 
 /**
- * 在单机工作区内切换目标主机并保留当前同级功能页：
- * - /hosts/a -> /hosts/b
- * - /hosts/a/services 或 /hosts/a/services/nginx/logs -> /hosts/b/services
- * - /hosts/a/discovery -> /hosts/b/discovery
- * - /hosts/a/alerts -> /hosts/b/alerts
- * - /hosts/a/sites/... -> /hosts/b/sites
- * - /hosts/a/certificates/... -> /hosts/b/certificates
- * - /hosts/a/runtimes/systemd -> /hosts/b/runtimes/systemd
- * - /hosts/a/runtimes/docker -> /hosts/b/runtimes/docker
- * - /hosts/a/system -> /hosts/b/system
- * - /hosts/a/sync/... -> /hosts/b/sync
- * - /hosts/a/restore/... -> /hosts/b/restore
+ * 在单机工作区内切换目标主机并保留当前同级功能页
  */
 export function switchHostPath(currentPathname: string, nextHostId: string): string {
   const scope = parseAppScope(currentPathname);

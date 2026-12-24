@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildHostPath, parseAppScope, switchHostPath } from "./scope";
 
 describe("routing/scope 作用域派生与保留页切主机", () => {
-  it("从 URL 精确派生 global / host / governance 三种作用域", () => {
+  it("从 URL 精确派生 global / host / governance / account 四种作用域", () => {
     expect(parseAppScope("/overview")).toEqual({ kind: "global" });
     expect(parseAppScope("/dashboard")).toEqual({ kind: "global" });
     expect(parseAppScope("/notifications")).toEqual({ kind: "global" });
@@ -98,9 +98,26 @@ describe("routing/scope 作用域派生与保留页切主机", () => {
       kind: "governance",
       section: "ssoTickets",
     });
-    expect(parseAppScope("/governance/settings/appearance")).toEqual({
+    expect(parseAppScope("/governance/settings/security")).toEqual({
       kind: "governance",
       section: "settings",
+    });
+    expect(parseAppScope("/account/settings")).toEqual({
+      kind: "account",
+      section: "settings",
+    });
+    expect(parseAppScope("/account/settings/appearance")).toEqual({
+      kind: "account",
+      section: "settings",
+      category: "appearance",
+    });
+    expect(parseAppScope("/account/sessions")).toEqual({
+      kind: "account",
+      section: "sessions",
+    });
+    expect(parseAppScope("/account/performance")).toEqual({
+      kind: "account",
+      section: "performance",
     });
   });
 

@@ -721,7 +721,7 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
     components: ["access", "contract", "control", "i18n", "motion", "node-scope", "primitive", "routing", "settings", "theme"],
     layout: ["access", "api", "brand", "components", "contract", "events", "i18n", "motion", "node-scope", "primitive", "routing", "settings", "theme"],
     session: ["access", "api", "components", "control", "i18n", "primitive", "routing"],
-    settings: ["access", "components", "contract", "control", "i18n", "layout", "primitive", "routing", "theme"],
+    settings: ["access", "components", "contract", "control", "i18n", "primitive", "theme"],
     modules: ["access", "api", "app", "brand", "components", "contract", "control", "events", "i18n", "layout", "motion", "node-scope", "primitive", "routing", "session", "settings", "theme"],
     app: ["access", "api", "components", "contract", "control", "events", "i18n", "layout", "modules", "motion", "node-scope", "primitive", "routing", "session", "settings", "theme"],
     routing: ["app", "modules", "primitive", "session"],

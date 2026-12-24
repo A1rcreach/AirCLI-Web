@@ -15,11 +15,16 @@ import { Route as LoginRouteImport } from "./routes/login"
 import { Route as ShellDashboardRouteImport } from "./routes/_shell/dashboard"
 import { Route as ShellNotificationsRouteImport } from "./routes/_shell/notifications"
 import { Route as ShellOverviewRouteImport } from "./routes/_shell/overview"
+import { Route as ShellAccountIndexRouteImport } from "./routes/_shell/account/index"
+import { Route as ShellAccountPerformanceRouteImport } from "./routes/_shell/account/performance"
+import { Route as ShellAccountSessionsRouteImport } from "./routes/_shell/account/sessions"
 import { Route as ShellGovernanceIndexRouteImport } from "./routes/_shell/governance/index"
 import { Route as ShellGovernanceAlertDeliveryRouteImport } from "./routes/_shell/governance/alert-delivery"
 import { Route as ShellGovernanceAuditRouteImport } from "./routes/_shell/governance/audit"
 import { Route as ShellGovernanceBackupsRouteImport } from "./routes/_shell/governance/backups"
 import { Route as ShellGovernanceJitRouteImport } from "./routes/_shell/governance/jit"
+import { Route as ShellAccountSettingsIndexRouteImport } from "./routes/_shell/account/settings/index"
+import { Route as ShellAccountSettingsCategoryRouteImport } from "./routes/_shell/account/settings/$category"
 import { Route as ShellGovernanceEnrollIndexRouteImport } from "./routes/_shell/governance/enroll/index"
 import { Route as ShellGovernanceEnrollSetupRouteImport } from "./routes/_shell/governance/enroll/setup"
 import { Route as ShellGovernanceEnrollTokensRouteImport } from "./routes/_shell/governance/enroll/tokens"
@@ -94,6 +99,21 @@ const ShellOverviewRoute = ShellOverviewRouteImport.update({
   path: "/overview",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellAccountIndexRoute = ShellAccountIndexRouteImport.update({
+  id: "/account/",
+  path: "/account/",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellAccountPerformanceRoute = ShellAccountPerformanceRouteImport.update({
+  id: "/account/performance",
+  path: "/account/performance",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellAccountSessionsRoute = ShellAccountSessionsRouteImport.update({
+  id: "/account/sessions",
+  path: "/account/sessions",
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellGovernanceIndexRoute = ShellGovernanceIndexRouteImport.update({
   id: "/governance/",
   path: "/governance/",
@@ -120,6 +140,18 @@ const ShellGovernanceJitRoute = ShellGovernanceJitRouteImport.update({
   path: "/governance/jit",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellAccountSettingsIndexRoute =
+  ShellAccountSettingsIndexRouteImport.update({
+    id: "/account/settings/",
+    path: "/account/settings/",
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellAccountSettingsCategoryRoute =
+  ShellAccountSettingsCategoryRouteImport.update({
+    id: "/account/settings/$category",
+    path: "/account/settings/$category",
+    getParentRoute: () => ShellRoute,
+  } as any)
 const ShellGovernanceEnrollIndexRoute =
   ShellGovernanceEnrollIndexRouteImport.update({
     id: "/governance/enroll/",
@@ -385,11 +417,15 @@ export interface FileRoutesByFullPath {
   "/dashboard": typeof ShellDashboardRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
+  "/account/performance": typeof ShellAccountPerformanceRoute
+  "/account/sessions": typeof ShellAccountSessionsRoute
   "/governance/alert-delivery": typeof ShellGovernanceAlertDeliveryRoute
   "/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/governance/backups": typeof ShellGovernanceBackupsRoute
   "/governance/jit": typeof ShellGovernanceJitRoute
+  "/account/": typeof ShellAccountIndexRoute
   "/governance/": typeof ShellGovernanceIndexRoute
+  "/account/settings/$category": typeof ShellAccountSettingsCategoryRoute
   "/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
   "/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
   "/governance/identity/accounts": typeof ShellGovernanceIdentityAccountsRouteWithChildren
@@ -405,6 +441,7 @@ export interface FileRoutesByFullPath {
   "/hosts/$hostId/discovery": typeof ShellHostsHostIdDiscoveryRoute
   "/hosts/$hostId/services": typeof ShellHostsHostIdServicesRouteWithChildren
   "/hosts/$hostId/sites": typeof ShellHostsHostIdSitesRouteWithChildren
+  "/account/settings/": typeof ShellAccountSettingsIndexRoute
   "/governance/enroll/": typeof ShellGovernanceEnrollIndexRoute
   "/governance/identity/": typeof ShellGovernanceIdentityIndexRoute
   "/governance/settings/": typeof ShellGovernanceSettingsIndexRoute
@@ -441,11 +478,15 @@ export interface FileRoutesByTo {
   "/dashboard": typeof ShellDashboardRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
+  "/account/performance": typeof ShellAccountPerformanceRoute
+  "/account/sessions": typeof ShellAccountSessionsRoute
   "/governance/alert-delivery": typeof ShellGovernanceAlertDeliveryRoute
   "/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/governance/backups": typeof ShellGovernanceBackupsRoute
   "/governance/jit": typeof ShellGovernanceJitRoute
+  "/account": typeof ShellAccountIndexRoute
   "/governance": typeof ShellGovernanceIndexRoute
+  "/account/settings/$category": typeof ShellAccountSettingsCategoryRoute
   "/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
   "/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
   "/governance/identity/accounts": typeof ShellGovernanceIdentityAccountsRouteWithChildren
@@ -460,6 +501,7 @@ export interface FileRoutesByTo {
   "/hosts/$hostId/certificates": typeof ShellHostsHostIdCertificatesRouteWithChildren
   "/hosts/$hostId/discovery": typeof ShellHostsHostIdDiscoveryRoute
   "/hosts/$hostId/sites": typeof ShellHostsHostIdSitesRouteWithChildren
+  "/account/settings": typeof ShellAccountSettingsIndexRoute
   "/governance/enroll": typeof ShellGovernanceEnrollIndexRoute
   "/governance/identity": typeof ShellGovernanceIdentityIndexRoute
   "/governance/settings": typeof ShellGovernanceSettingsIndexRoute
@@ -497,11 +539,15 @@ export interface FileRoutesById {
   "/_shell/dashboard": typeof ShellDashboardRoute
   "/_shell/notifications": typeof ShellNotificationsRoute
   "/_shell/overview": typeof ShellOverviewRoute
+  "/_shell/account/performance": typeof ShellAccountPerformanceRoute
+  "/_shell/account/sessions": typeof ShellAccountSessionsRoute
   "/_shell/governance/alert-delivery": typeof ShellGovernanceAlertDeliveryRoute
   "/_shell/governance/audit": typeof ShellGovernanceAuditRouteWithChildren
   "/_shell/governance/backups": typeof ShellGovernanceBackupsRoute
   "/_shell/governance/jit": typeof ShellGovernanceJitRoute
+  "/_shell/account/": typeof ShellAccountIndexRoute
   "/_shell/governance/": typeof ShellGovernanceIndexRoute
+  "/_shell/account/settings/$category": typeof ShellAccountSettingsCategoryRoute
   "/_shell/governance/enroll/setup": typeof ShellGovernanceEnrollSetupRoute
   "/_shell/governance/enroll/tokens": typeof ShellGovernanceEnrollTokensRoute
   "/_shell/governance/identity/accounts": typeof ShellGovernanceIdentityAccountsRouteWithChildren
@@ -517,6 +563,7 @@ export interface FileRoutesById {
   "/_shell/hosts/$hostId/discovery": typeof ShellHostsHostIdDiscoveryRoute
   "/_shell/hosts/$hostId/services": typeof ShellHostsHostIdServicesRouteWithChildren
   "/_shell/hosts/$hostId/sites": typeof ShellHostsHostIdSitesRouteWithChildren
+  "/_shell/account/settings/": typeof ShellAccountSettingsIndexRoute
   "/_shell/governance/enroll/": typeof ShellGovernanceEnrollIndexRoute
   "/_shell/governance/identity/": typeof ShellGovernanceIdentityIndexRoute
   "/_shell/governance/settings/": typeof ShellGovernanceSettingsIndexRoute
@@ -555,11 +602,15 @@ export interface FileRouteTypes {
     | "/dashboard"
     | "/notifications"
     | "/overview"
+    | "/account/performance"
+    | "/account/sessions"
     | "/governance/alert-delivery"
     | "/governance/audit"
     | "/governance/backups"
     | "/governance/jit"
+    | "/account/"
     | "/governance/"
+    | "/account/settings/$category"
     | "/governance/enroll/setup"
     | "/governance/enroll/tokens"
     | "/governance/identity/accounts"
@@ -575,6 +626,7 @@ export interface FileRouteTypes {
     | "/hosts/$hostId/discovery"
     | "/hosts/$hostId/services"
     | "/hosts/$hostId/sites"
+    | "/account/settings/"
     | "/governance/enroll/"
     | "/governance/identity/"
     | "/governance/settings/"
@@ -611,11 +663,15 @@ export interface FileRouteTypes {
     | "/dashboard"
     | "/notifications"
     | "/overview"
+    | "/account/performance"
+    | "/account/sessions"
     | "/governance/alert-delivery"
     | "/governance/audit"
     | "/governance/backups"
     | "/governance/jit"
+    | "/account"
     | "/governance"
+    | "/account/settings/$category"
     | "/governance/enroll/setup"
     | "/governance/enroll/tokens"
     | "/governance/identity/accounts"
@@ -630,6 +686,7 @@ export interface FileRouteTypes {
     | "/hosts/$hostId/certificates"
     | "/hosts/$hostId/discovery"
     | "/hosts/$hostId/sites"
+    | "/account/settings"
     | "/governance/enroll"
     | "/governance/identity"
     | "/governance/settings"
@@ -666,11 +723,15 @@ export interface FileRouteTypes {
     | "/_shell/dashboard"
     | "/_shell/notifications"
     | "/_shell/overview"
+    | "/_shell/account/performance"
+    | "/_shell/account/sessions"
     | "/_shell/governance/alert-delivery"
     | "/_shell/governance/audit"
     | "/_shell/governance/backups"
     | "/_shell/governance/jit"
+    | "/_shell/account/"
     | "/_shell/governance/"
+    | "/_shell/account/settings/$category"
     | "/_shell/governance/enroll/setup"
     | "/_shell/governance/enroll/tokens"
     | "/_shell/governance/identity/accounts"
@@ -686,6 +747,7 @@ export interface FileRouteTypes {
     | "/_shell/hosts/$hostId/discovery"
     | "/_shell/hosts/$hostId/services"
     | "/_shell/hosts/$hostId/sites"
+    | "/_shell/account/settings/"
     | "/_shell/governance/enroll/"
     | "/_shell/governance/identity/"
     | "/_shell/governance/settings/"
@@ -767,6 +829,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellOverviewRouteImport
       parentRoute: typeof ShellRoute
     }
+    "/_shell/account/": {
+      id: "/_shell/account/"
+      path: "/account"
+      fullPath: "/account/"
+      preLoaderRoute: typeof ShellAccountIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/account/performance": {
+      id: "/_shell/account/performance"
+      path: "/account/performance"
+      fullPath: "/account/performance"
+      preLoaderRoute: typeof ShellAccountPerformanceRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/account/sessions": {
+      id: "/_shell/account/sessions"
+      path: "/account/sessions"
+      fullPath: "/account/sessions"
+      preLoaderRoute: typeof ShellAccountSessionsRouteImport
+      parentRoute: typeof ShellRoute
+    }
     "/_shell/governance/": {
       id: "/_shell/governance/"
       path: "/governance"
@@ -800,6 +883,20 @@ declare module "@tanstack/react-router" {
       path: "/governance/jit"
       fullPath: "/governance/jit"
       preLoaderRoute: typeof ShellGovernanceJitRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/account/settings/": {
+      id: "/_shell/account/settings/"
+      path: "/account/settings"
+      fullPath: "/account/settings/"
+      preLoaderRoute: typeof ShellAccountSettingsIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/account/settings/$category": {
+      id: "/_shell/account/settings/$category"
+      path: "/account/settings/$category"
+      fullPath: "/account/settings/$category"
+      preLoaderRoute: typeof ShellAccountSettingsCategoryRouteImport
       parentRoute: typeof ShellRoute
     }
     "/_shell/governance/enroll/": {
@@ -1249,11 +1346,15 @@ interface ShellRouteChildren {
   ShellDashboardRoute: typeof ShellDashboardRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
   ShellOverviewRoute: typeof ShellOverviewRoute
+  ShellAccountPerformanceRoute: typeof ShellAccountPerformanceRoute
+  ShellAccountSessionsRoute: typeof ShellAccountSessionsRoute
   ShellGovernanceAlertDeliveryRoute: typeof ShellGovernanceAlertDeliveryRoute
   ShellGovernanceAuditRoute: typeof ShellGovernanceAuditRouteWithChildren
   ShellGovernanceBackupsRoute: typeof ShellGovernanceBackupsRoute
   ShellGovernanceJitRoute: typeof ShellGovernanceJitRoute
+  ShellAccountIndexRoute: typeof ShellAccountIndexRoute
   ShellGovernanceIndexRoute: typeof ShellGovernanceIndexRoute
+  ShellAccountSettingsCategoryRoute: typeof ShellAccountSettingsCategoryRoute
   ShellGovernanceEnrollSetupRoute: typeof ShellGovernanceEnrollSetupRoute
   ShellGovernanceEnrollTokensRoute: typeof ShellGovernanceEnrollTokensRoute
   ShellGovernanceIdentityAccountsRoute: typeof ShellGovernanceIdentityAccountsRouteWithChildren
@@ -1269,6 +1370,7 @@ interface ShellRouteChildren {
   ShellHostsHostIdDiscoveryRoute: typeof ShellHostsHostIdDiscoveryRoute
   ShellHostsHostIdServicesRoute: typeof ShellHostsHostIdServicesRouteWithChildren
   ShellHostsHostIdSitesRoute: typeof ShellHostsHostIdSitesRouteWithChildren
+  ShellAccountSettingsIndexRoute: typeof ShellAccountSettingsIndexRoute
   ShellGovernanceEnrollIndexRoute: typeof ShellGovernanceEnrollIndexRoute
   ShellGovernanceIdentityIndexRoute: typeof ShellGovernanceIdentityIndexRoute
   ShellGovernanceSettingsIndexRoute: typeof ShellGovernanceSettingsIndexRoute
@@ -1289,11 +1391,15 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellDashboardRoute: ShellDashboardRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,
   ShellOverviewRoute: ShellOverviewRoute,
+  ShellAccountPerformanceRoute: ShellAccountPerformanceRoute,
+  ShellAccountSessionsRoute: ShellAccountSessionsRoute,
   ShellGovernanceAlertDeliveryRoute: ShellGovernanceAlertDeliveryRoute,
   ShellGovernanceAuditRoute: ShellGovernanceAuditRouteWithChildren,
   ShellGovernanceBackupsRoute: ShellGovernanceBackupsRoute,
   ShellGovernanceJitRoute: ShellGovernanceJitRoute,
+  ShellAccountIndexRoute: ShellAccountIndexRoute,
   ShellGovernanceIndexRoute: ShellGovernanceIndexRoute,
+  ShellAccountSettingsCategoryRoute: ShellAccountSettingsCategoryRoute,
   ShellGovernanceEnrollSetupRoute: ShellGovernanceEnrollSetupRoute,
   ShellGovernanceEnrollTokensRoute: ShellGovernanceEnrollTokensRoute,
   ShellGovernanceIdentityAccountsRoute:
@@ -1313,6 +1419,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellHostsHostIdDiscoveryRoute: ShellHostsHostIdDiscoveryRoute,
   ShellHostsHostIdServicesRoute: ShellHostsHostIdServicesRouteWithChildren,
   ShellHostsHostIdSitesRoute: ShellHostsHostIdSitesRouteWithChildren,
+  ShellAccountSettingsIndexRoute: ShellAccountSettingsIndexRoute,
   ShellGovernanceEnrollIndexRoute: ShellGovernanceEnrollIndexRoute,
   ShellGovernanceIdentityIndexRoute: ShellGovernanceIdentityIndexRoute,
   ShellGovernanceSettingsIndexRoute: ShellGovernanceSettingsIndexRoute,

@@ -12,7 +12,8 @@
     "check": "npm run typecheck && npm run lint && npm run test && vite build",
     "shots": "node scripts/screenshots.mjs",
     "contract:sync": "node scripts/sync-contract.mjs",
-    "fonts:gen": "node scripts/gen-fonts.mjs"
+    "fonts:gen": "node scripts/gen-fonts.mjs",
+    "flags:gen": "node scripts/gen-flags.mjs"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
@@ -52,6 +53,7 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "flag-icons": "^7.9.0",
     "globals": "^17.15.0",
     "jsdom": "^31.2.0",
     "playwright": "^1.66.0",

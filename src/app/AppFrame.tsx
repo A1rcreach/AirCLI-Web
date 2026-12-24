@@ -22,6 +22,7 @@ import {
   HOST_NAV_SECTIONS,
   MODULES,
 } from "../modules/registry";
+import { buildAccountNavSections } from "../modules/account/public";
 import type { ModuleManifest } from "../modules/module-manifest";
 import { AppShell } from "../layout/AppShell";
 import { Sidebar } from "../layout/Sidebar";
@@ -210,6 +211,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const scope = useMemo(() => parseAppScope(pathname), [pathname]);
   const access = useAccessStore();
   const accessState = useAccessState();
+  const settingsState = useSettingsState();
   const nodeScope = useNodeScope();
   const events = useEventStream();
   const client = useAppClient();
@@ -307,6 +309,22 @@ export function AppFrame({ children }: { children: ReactNode }) {
     }));
   }, [denialOf, scope, t]);
 
+  const accountNavSections = useMemo<NavSection[]>(() => {
+    if (scope.kind !== "account") return [];
+    return buildAccountNavSections({
+      catalog: settingsState.catalog,
+      locale: i18n.locale,
+      activeSection: scope.section,
+      activeCategory: scope.category,
+      groupLabels: {
+        preferences: t("nav.account.group.preferences"),
+        account: t("nav.account.group.security"),
+        settingsFallback: t("nav.account.settings"),
+      },
+      translate: t,
+    });
+  }, [i18n.locale, scope, settingsState.catalog, t]);
+
   const hostDisplayName = useMemo(() => {
     if (scope.kind !== "host") return undefined;
     const direct = directoryNodes.find((n) => n.id === scope.hostId);
@@ -325,6 +343,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <Sidebar sections={hostNavSections} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} />
     ) : scope.kind === "governance" ? (
       <Sidebar sections={governanceNavSections} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} />
+    ) : scope.kind === "account" ? (
+      <Sidebar sections={accountNavSections} eyebrow={t("nav.account.scope")} ariaLabel={t("nav.account.scope")} />
     ) : undefined;
 
   const drawerSidebarNode =
@@ -332,6 +352,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <Sidebar sections={hostNavSections} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} drawer />
     ) : scope.kind === "governance" ? (
       <Sidebar sections={governanceNavSections} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} drawer />
+    ) : scope.kind === "account" ? (
+      <Sidebar sections={accountNavSections} eyebrow={t("nav.account.scope")} ariaLabel={t("nav.account.scope")} drawer />
     ) : undefined;
 
   const activeHostId = scope.kind === "host" ? scope.hostId : LOCAL_HOST_ID;
@@ -362,7 +384,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
         </>
       }
       skipLabel={t("shell.skipToContent")}
-      viewKey={scope.kind === "host" ? `host:${scope.hostId}:${scope.section}` : module?.id}
+      viewKey={
+        scope.kind === "host"
+          ? `host:${scope.hostId}:${scope.section}`
+          : scope.kind === "account"
+            ? `account:${scope.section}:${scope.category ?? ""}`
+            : module?.id
+      }
     >
       {module ? (
         (() => {

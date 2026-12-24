@@ -9,7 +9,7 @@ describe("系统信息页", () => {
     expect(await screen.findByText("/run/airctl/api.sock")).toBeTruthy();
     expect(screen.getByText("12 小时")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByRole("link", { name: "设置 › 系统" }).getAttribute("href")).toBe("/governance/settings");
+    expect(screen.getByRole("link", { name: "平台治理 › 系统设置" }).getAttribute("href")).toBe("/governance/settings");
   });
 
   it("控制服务未配置 web 段时显示未启用提示而非控制字段", async () => {

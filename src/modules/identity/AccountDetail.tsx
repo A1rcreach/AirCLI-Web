@@ -155,7 +155,7 @@ export function AccountDetail({ name, search }: { name: string; search: AccountS
                 {self ? (
                   <p className="text-sm text-fg-tertiary">
                     {t("identity.session.selfNote")}{" "}
-                    <AppLink to="/governance/settings/$category" params={{ category: "sessions" }} className="text-accent-fg hover:underline">
+                    <AppLink to="/account/sessions" className="text-accent-fg hover:underline">
                       {t("identity.session.selfLink")}
                     </AppLink>
                   </p>

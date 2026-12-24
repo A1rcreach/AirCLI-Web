@@ -1,0 +1,209 @@
+{
+  "source_image": "codex-clipboard-46ce76b4-a737-45d4-a6c3-8f1a9528242d.png",
+  "source_crop_xyxy_px": [
+    0,
+    0,
+    1672,
+    654
+  ],
+  "reference_mask_method": "Manually traced B\u00e9zier boundary and negative spaces, line-art judgment on a luminous composite. Includes dim glass, excludes outer orbit, star, glow and typography.",
+  "model_mask_method": "Registered flat silhouette pass, threshold display luminance at 128 / 255.",
+  "metric_caveat": "Edges hidden by halo/transparency are interpretive. Nearest-edge distances measure registration, not material, 3D fidelity or exact landmark correspondence.",
+  "iou": 0.942267,
+  "iou_target": 0.9,
+  "iou_passed": true,
+  "intersection_area_px": 89880,
+  "union_area_px": 95387,
+  "reference_area_px": 90964,
+  "matte_area_px": 94303,
+  "reference_only_px": 1084,
+  "matte_only_px": 4423,
+  "reference_bbox_xyxy_px": [
+    448,
+    74,
+    1240,
+    443
+  ],
+  "matte_bbox_xyxy_px": [
+    448,
+    74,
+    1240,
+    444
+  ],
+  "centroid_reference_xy_px": [
+    843.41,
+    287.47
+  ],
+  "centroid_matte_xy_px": [
+    843.9,
+    285.71
+  ],
+  "centroid_shift_xy_px": [
+    0.49,
+    -1.76
+  ],
+  "anchor_limit_px": 11.88,
+  "anchors": {
+    "crest": {
+      "reference_xy_px": [
+        839,
+        75
+      ],
+      "nearest_matte_edge_xy_px": [
+        839,
+        74
+      ],
+      "distance_to_edge_px": 1.0,
+      "within_limit": true
+    },
+    "inner_crest": {
+      "reference_xy_px": [
+        839,
+        167
+      ],
+      "nearest_matte_edge_xy_px": [
+        839,
+        166
+      ],
+      "distance_to_edge_px": 1.0,
+      "within_limit": true
+    },
+    "left_tangent": {
+      "reference_xy_px": [
+        448,
+        370
+      ],
+      "nearest_matte_edge_xy_px": [
+        448,
+        370
+      ],
+      "distance_to_edge_px": 0.0,
+      "within_limit": true
+    },
+    "left_foot": {
+      "reference_xy_px": [
+        580,
+        423
+      ],
+      "nearest_matte_edge_xy_px": [
+        580,
+        422
+      ],
+      "distance_to_edge_px": 1.0,
+      "within_limit": true
+    },
+    "right_tangent": {
+      "reference_xy_px": [
+        1240,
+        185
+      ],
+      "nearest_matte_edge_xy_px": [
+        1239,
+        185
+      ],
+      "distance_to_edge_px": 1.0,
+      "within_limit": true
+    },
+    "right_tail": {
+      "reference_xy_px": [
+        1223,
+        442
+      ],
+      "nearest_matte_edge_xy_px": [
+        1220,
+        442
+      ],
+      "distance_to_edge_px": 3.0,
+      "within_limit": true
+    }
+  },
+  "zones": {
+    "Left loop and foot": {
+      "box_xyxy_px": [
+        420,
+        227,
+        705,
+        455
+      ],
+      "iou": 0.9173,
+      "reference_only_px": 446,
+      "matte_only_px": 1629
+    },
+    "Crest and upper opening": {
+      "box_xyxy_px": [
+        705,
+        65,
+        970,
+        227
+      ],
+      "iou": 0.9755,
+      "reference_only_px": 54,
+      "matte_only_px": 402
+    },
+    "Central crossings": {
+      "box_xyxy_px": [
+        705,
+        227,
+        972,
+        352
+      ],
+      "iou": 0.965,
+      "reference_only_px": 201,
+      "matte_only_px": 599
+    },
+    "Right turn": {
+      "box_xyxy_px": [
+        972,
+        143,
+        1255,
+        352
+      ],
+      "iou": 0.9055,
+      "reference_only_px": 276,
+      "matte_only_px": 1256
+    },
+    "Lower bridge and tail": {
+      "box_xyxy_px": [
+        705,
+        352,
+        1255,
+        455
+      ],
+      "iou": 0.9492,
+      "reference_only_px": 107,
+      "matte_only_px": 532
+    }
+  },
+  "negative_spaces": {
+    "left eye": {
+      "reference_interior_px": 11540,
+      "model_occlusion_px": 638,
+      "reference_space_kept_fraction": 0.9447
+    },
+    "A arch": {
+      "reference_interior_px": 8150,
+      "model_occlusion_px": 191,
+      "reference_space_kept_fraction": 0.9766
+    },
+    "small inner opening": {
+      "reference_interior_px": 278,
+      "model_occlusion_px": 205,
+      "reference_space_kept_fraction": 0.2626
+    },
+    "under central crossover": {
+      "reference_interior_px": 3279,
+      "model_occlusion_px": 85,
+      "reference_space_kept_fraction": 0.9741
+    },
+    "right eye upper": {
+      "reference_interior_px": 12161,
+      "model_occlusion_px": 365,
+      "reference_space_kept_fraction": 0.97
+    },
+    "right eye lower": {
+      "reference_interior_px": 9753,
+      "model_occlusion_px": 101,
+      "reference_space_kept_fraction": 0.9896
+    }
+  }
+}

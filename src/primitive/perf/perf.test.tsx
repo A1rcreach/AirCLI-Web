@@ -53,7 +53,7 @@ describe("性能模块本机偏好（prefs）", () => {
         hudEnabled: true,
         autoDowngrade: false,
         manualTierOverride: 1,
-        hudPlacement: { x: 40, y: 80, corner: "top-left" },
+        hudPlacement: { kind: "corner", corner: "top-left" },
         hudMinimized: true,
       },
       store,
@@ -62,9 +62,34 @@ describe("性能模块本机偏好（prefs）", () => {
       hudEnabled: true,
       autoDowngrade: false,
       manualTierOverride: 1,
-      hudPlacement: { x: 40, y: 80, corner: "top-left" },
+      hudPlacement: { kind: "corner", corner: "top-left" },
       hudMinimized: true,
     });
+
+    // edge / free 三态归一化比例锚点均正常读写
+    savePerfPrefs(
+      {
+        hudEnabled: true,
+        autoDowngrade: true,
+        manualTierOverride: null,
+        hudPlacement: { kind: "edge", edge: "right", ratio: 0.5 },
+        hudMinimized: false,
+      },
+      store,
+    );
+    expect(loadPerfPrefs(store).hudPlacement).toEqual({ kind: "edge", edge: "right", ratio: 0.5 });
+
+    savePerfPrefs(
+      {
+        hudEnabled: true,
+        autoDowngrade: true,
+        manualTierOverride: null,
+        hudPlacement: { kind: "free", rx: 0.25, ry: 0.75 },
+        hudMinimized: false,
+      },
+      store,
+    );
+    expect(loadPerfPrefs(store).hudPlacement).toEqual({ kind: "free", rx: 0.25, ry: 0.75 });
 
     // 非法 JSON 或非法档位值自动回落默认
     store.setItem(PERF_PREFS_STORAGE_KEY, '{"hudEnabled":true,"manualTierOverride":99}');
@@ -76,12 +101,18 @@ describe("性能模块本机偏好（prefs）", () => {
       hudMinimized: false,
     });
 
-    // 非法落位字段逐项回落默认
-    store.setItem(PERF_PREFS_STORAGE_KEY, '{"hudPlacement":{"x":"a","y":12,"corner":"middle"},"hudMinimized":"yes"}');
-    expect(loadPerfPrefs(store)).toEqual({
-      ...DEFAULT_PERF_PREFS,
-      hudPlacement: { ...DEFAULT_PERF_PREFS.hudPlacement, y: 12 },
-    });
+    // 不兼容旧格式（含 px 偏移与 flat corner）及越界比例，直接回落默认锚点
+    store.setItem(PERF_PREFS_STORAGE_KEY, '{"hudPlacement":{"x":40,"y":80,"corner":"top-left"},"hudMinimized":"yes"}');
+    expect(loadPerfPrefs(store)).toEqual(DEFAULT_PERF_PREFS);
+
+    store.setItem(PERF_PREFS_STORAGE_KEY, '{"hudPlacement":{"kind":"edge","edge":"right","offset":240}}');
+    expect(loadPerfPrefs(store)).toEqual(DEFAULT_PERF_PREFS);
+
+    store.setItem(PERF_PREFS_STORAGE_KEY, '{"hudPlacement":{"kind":"edge","edge":"middle","ratio":0.5}}');
+    expect(loadPerfPrefs(store)).toEqual(DEFAULT_PERF_PREFS);
+
+    store.setItem(PERF_PREFS_STORAGE_KEY, '{"hudPlacement":{"kind":"free","rx":1.2,"ry":0.5}}');
+    expect(loadPerfPrefs(store)).toEqual(DEFAULT_PERF_PREFS);
   });
 });
 

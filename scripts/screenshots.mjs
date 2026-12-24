@@ -58,7 +58,7 @@ for (const theme of ["dark", "light", "glass"]) {
     await context.close();
   }
   {
-    const { context, page } = await open(prodBase, "/governance/settings/interaction", theme);
+    const { context, page } = await open(prodBase, "/account/settings/interaction", theme);
     await checkShell(page, "settings-" + theme);
     await page.screenshot({ path: outDir + "/settings-" + theme + ".png" });
     await context.close();
@@ -246,7 +246,7 @@ for (const theme of ["dark", "light", "glass"]) {
     ["/governance/identity/credentials", "identity-credentials-dark", null],
     ["/governance/identity/credentials/remote/li-desktop?kind=remote", "identity-remote-detail-dark", "吊销证书"],
     ["/governance/sso/users", "sso-accounts-glass", null],
-    ["/governance/settings/sessions", "settings-sessions-light", "当前会话"],
+    ["/account/sessions", "settings-sessions-light", "当前会话"],
     ["/governance/identity/accounts/li", "identity-account-sessions-light", "结束会话"],
   ];
   for (const [path, name, waitText] of shots) {

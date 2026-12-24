@@ -22,7 +22,7 @@ export const system = {
   "system.channels.generation": "代次",
   "system.channels.none": "没有内部通道。",
   "system.runtime.desc": "不用重启就能改的运行时设置（登录锁定、密钥轮换宽限、调和兜底间隔、证书到期提醒天数）不在这一页，在",
-  "system.runtime.settingsLink": "设置 › 系统",
+  "system.runtime.settingsLink": "平台治理 › 系统设置",
   "system.status": "本节点服务",
   "system.status.count": "{n} 个服务",
   "system.health": "本节点健康",

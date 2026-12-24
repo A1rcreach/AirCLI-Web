@@ -3,11 +3,12 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../testing/render-with-providers";
 import {
-  clampHudPosition,
-  cornerPosition,
-  nearestCorner,
+  anchorEdges,
+  HUD_SNAP_THRESHOLD,
+  isSameAnchorKind,
+  parseHudPlacement,
   resolveHudPlacement,
-  snapToNearestCorner,
+  snapHudPlacement,
 } from "./hudPlacement";
 import { isPerfHudHotkey } from "./hudHotkey";
 import { altChordOf, ShortcutDispatcher } from "../keyboard";
@@ -25,45 +26,116 @@ const viewport = { width: 1000, height: 800 };
 const size = { width: 200, height: 100 };
 const insets = { top: 60, right: 12, bottom: 40, left: 12 };
 
-describe("四角吸附与视口钳制算法", () => {
+describe("自由停放、弱磁吸与视口钳制算法", () => {
   it("拖拽坐标被钳制在视口安全边距内", () => {
-    expect(clampHudPosition({ x: -500, y: -500 }, size, viewport, insets)).toEqual({ x: 12, y: 60 });
-    expect(clampHudPosition({ x: 5000, y: 5000 }, size, viewport, insets)).toEqual({ x: 788, y: 660 });
-    expect(clampHudPosition({ x: 300, y: 300 }, size, viewport, insets)).toEqual({ x: 300, y: 300 });
+    const farTopLeft = snapHudPlacement({ x: -500, y: -500 }, size, viewport, insets);
+    expect({ x: farTopLeft.x, y: farTopLeft.y }).toEqual({ x: 12, y: 60 });
+    const farBottomRight = snapHudPlacement({ x: 5000, y: 5000 }, size, viewport, insets);
+    expect({ x: farBottomRight.x, y: farBottomRight.y }).toEqual({ x: 788, y: 660 });
+    const inside = snapHudPlacement({ x: 300, y: 300 }, size, viewport, insets);
+    expect({ x: inside.x, y: inside.y }).toEqual({ x: 300, y: 300 });
   });
 
   it("面板大于可用空间时钳制到左上安全边距，不会反向越界", () => {
-    expect(clampHudPosition({ x: 50, y: 50 }, { width: 2000, height: 2000 }, viewport, insets)).toEqual({ x: 12, y: 60 });
+    const oversized = snapHudPlacement({ x: 50, y: 50 }, { width: 2000, height: 2000 }, viewport, insets);
+    expect({ x: oversized.x, y: oversized.y }).toEqual({ x: 12, y: 60 });
   });
 
   it("四个吸附角落在各自安全边距角点", () => {
-    expect(cornerPosition("top-left", size, viewport, insets)).toEqual({ x: 12, y: 60 });
-    expect(cornerPosition("top-right", size, viewport, insets)).toEqual({ x: 788, y: 60 });
-    expect(cornerPosition("bottom-left", size, viewport, insets)).toEqual({ x: 12, y: 660 });
-    expect(cornerPosition("bottom-right", size, viewport, insets)).toEqual({ x: 788, y: 660 });
+    const corner = (c: "top-left" | "top-right" | "bottom-left" | "bottom-right") =>
+      resolveHudPlacement({ kind: "corner", corner: c }, size, viewport, insets);
+    expect(corner("top-left")).toEqual({ x: 12, y: 60 });
+    expect(corner("top-right")).toEqual({ x: 788, y: 60 });
+    expect(corner("bottom-left")).toEqual({ x: 12, y: 660 });
+    expect(corner("bottom-right")).toEqual({ x: 788, y: 660 });
   });
 
-  it("按面板中心所在象限判定最近角，松手吸附并记录吸附角", () => {
-    expect(nearestCorner({ x: 100, y: 100 }, size, viewport, insets)).toBe("top-left");
-    expect(nearestCorner({ x: 700, y: 120 }, size, viewport, insets)).toBe("top-right");
-    expect(nearestCorner({ x: 80, y: 600 }, size, viewport, insets)).toBe("bottom-left");
-    expect(nearestCorner({ x: 600, y: 500 }, size, viewport, insets)).toBe("bottom-right");
-    expect(snapToNearestCorner({ x: 650, y: 90 }, size, viewport, insets)).toEqual({ x: 788, y: 60, corner: "top-right" });
+  it("弱磁吸判定：远离边缘自由停放（归一化比例），单轴进阈值吸附 edge，双轴进阈值吸附 corner", () => {
+    expect(HUD_SNAP_THRESHOLD).toBe(20);
+    // 可用区间：x ∈ [12, 788]（span=776），y ∈ [60, 660]（span=600）
+    const freeMid = snapHudPlacement({ x: 400, y: 360 }, size, viewport, insets);
+    expect(freeMid.x).toBe(400);
+    expect(freeMid.y).toBe(360);
+    expect(freeMid.placement).toEqual({ kind: "free", rx: 0.5, ry: 0.5 });
+
+    // 恰好超出阈值（left=12+21=33, top=60+21=81）保持 free
+    const justFree = snapHudPlacement({ x: 33, y: 81 }, size, viewport, insets);
+    expect(justFree.x).toBe(33);
+    expect(justFree.y).toBe(81);
+    expect(justFree.placement.kind).toBe("free");
+
+    // 四边弱磁吸（恰好落在阈值边界 20px 内，保留归一化 ratio）
+    const topMid = snapHudPlacement({ x: 400, y: 80 }, size, viewport, insets);
+    expect(topMid).toEqual({ x: 400, y: 60, placement: { kind: "edge", edge: "top", ratio: 0.5 } });
+
+    const bottomMid = snapHudPlacement({ x: 400, y: 640 }, size, viewport, insets);
+    expect(bottomMid).toEqual({ x: 400, y: 660, placement: { kind: "edge", edge: "bottom", ratio: 0.5 } });
+
+    const leftMid = snapHudPlacement({ x: 32, y: 360 }, size, viewport, insets);
+    expect(leftMid).toEqual({ x: 12, y: 360, placement: { kind: "edge", edge: "left", ratio: 0.5 } });
+
+    const rightMid = snapHudPlacement({ x: 768, y: 360 }, size, viewport, insets);
+    expect(rightMid).toEqual({ x: 788, y: 360, placement: { kind: "edge", edge: "right", ratio: 0.5 } });
+
+    // 四角弱磁吸
+    expect(snapHudPlacement({ x: 25, y: 70 }, size, viewport, insets)).toEqual({
+      x: 12,
+      y: 60,
+      placement: { kind: "corner", corner: "top-left" },
+    });
+    expect(snapHudPlacement({ x: 775, y: 75 }, size, viewport, insets)).toEqual({
+      x: 788,
+      y: 60,
+      placement: { kind: "corner", corner: "top-right" },
+    });
+    expect(snapHudPlacement({ x: 20, y: 650 }, size, viewport, insets)).toEqual({
+      x: 12,
+      y: 660,
+      placement: { kind: "corner", corner: "bottom-left" },
+    });
+    expect(snapHudPlacement({ x: 780, y: 650 }, size, viewport, insets)).toEqual({
+      x: 788,
+      y: 660,
+      placement: { kind: "corner", corner: "bottom-right" },
+    });
   });
 
-  it("持久化落位解析：吸附角为锚点（尺寸变化后仍贴角），自由坐标则重新钳制", () => {
+  it("三态归一化锚点解析：跨分辨率与折叠态保持居中/贴边/贴角，且严格拒绝旧格式", () => {
     const badge = { width: 120, height: 32 };
-    expect(resolveHudPlacement({ x: 788, y: 660, corner: "bottom-right" }, badge, viewport, insets)).toEqual({
+    // corner：缩小后仍贴右下角
+    expect(resolveHudPlacement({ kind: "corner", corner: "bottom-right" }, badge, viewport, insets)).toEqual({
       x: 868,
       y: 728,
-      corner: "bottom-right",
     });
-    const shrunk = { width: 500, height: 400 };
-    expect(resolveHudPlacement({ x: 788, y: 300, corner: null }, size, shrunk, insets)).toEqual({
-      x: 288,
-      y: 260,
-      corner: null,
+    // edge：顶部居中在 1000px 与 1440px 下均精确居中
+    expect(resolveHudPlacement({ kind: "edge", edge: "top", ratio: 0.5 }, badge, viewport, insets)).toEqual({
+      x: 440,
+      y: 60,
     });
+    expect(resolveHudPlacement({ kind: "edge", edge: "top", ratio: 0.5 }, size, { width: 1440, height: 900 }, insets)).toEqual({
+      x: 620,
+      y: 60,
+    });
+    // edge：右侧居中在折叠为徽章后仍紧贴右安全边且居中
+    expect(resolveHudPlacement({ kind: "edge", edge: "right", ratio: 0.5 }, badge, viewport, insets)).toEqual({
+      x: 868,
+      y: 394,
+    });
+    // free：缩放视口按比例平滑保位，不越界（minY=60, maxY=260, 中点=160）
+    expect(resolveHudPlacement({ kind: "free", rx: 0.5, ry: 0.5 }, size, { width: 500, height: 400 }, insets)).toEqual({
+      x: 150,
+      y: 160,
+    });
+    // 严格校验与辅助判定
+    expect(parseHudPlacement({ kind: "edge", edge: "top", ratio: 0.5 })).toEqual({ kind: "edge", edge: "top", ratio: 0.5 });
+    expect(parseHudPlacement({ kind: "edge", edge: "top", ratio: 1.5 })).toEqual({ kind: "corner", corner: "bottom-right" });
+    expect(parseHudPlacement({ kind: "free", rx: -0.1, ry: 0.5 })).toEqual({ kind: "corner", corner: "bottom-right" });
+    expect(parseHudPlacement({ x: 10, y: 20, corner: "top-left" })).toEqual({ kind: "corner", corner: "bottom-right" });
+    expect(anchorEdges({ kind: "corner", corner: "top-right" })).toEqual({ top: true, right: true, bottom: false, left: false });
+    expect(anchorEdges({ kind: "edge", edge: "left", ratio: 0.3 })).toEqual({ top: false, right: false, bottom: false, left: true });
+    expect(anchorEdges({ kind: "free", rx: 0.5, ry: 0.5 })).toEqual({ top: false, right: false, bottom: false, left: false });
+    expect(isSameAnchorKind({ kind: "free", rx: 0.1, ry: 0.2 }, { kind: "free", rx: 0.8, ry: 0.9 })).toBe(true);
+    expect(isSameAnchorKind({ kind: "edge", edge: "top", ratio: 0.1 }, { kind: "edge", edge: "bottom", ratio: 0.1 })).toBe(false);
   });
 });
 
@@ -166,40 +238,72 @@ describe("轨 A 观测浮窗主体：拖拽吸附、迷你徽章与空闲透明"
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
   });
 
+  function parseTranslate(el: HTMLElement): { x: number; y: number } {
+    const match = /translate3d\((-?\d+(?:\.\d+)?)px,\s*(-?\d+(?:\.\d+)?)px/.exec(el.style.transform);
+    return { x: match ? Number(match[1]) : 0, y: match ? Number(match[2]) : 0 };
+  }
+
   function mockRect(el: HTMLElement, width: number, height: number) {
     el.getBoundingClientRect = () => {
-      const left = Number.parseFloat(el.style.left) || 0;
-      const top = Number.parseFloat(el.style.top) || 0;
+      const { x: left, y: top } = parseTranslate(el);
       return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) };
     };
   }
 
-  it("默认落在右下角；标题栏拖拽实时钳制，松手吸附最近角并持久化自由坐标与吸附角", async () => {
+  it("合成层 translate3d 拖拽：默认右下角，自由区停放并持久化归一化比例，边缘/角落吸附显示指示线", async () => {
     updatePerfPrefs({ hudEnabled: true });
     await renderWithProviders(<div />, { theme: "dark" });
     const hud = await findHud();
     mockRect(hud, 288, 200);
     fireEvent(window, new Event("resize"));
-    await waitFor(() => expect(hud).toHaveAttribute("data-hud-corner", "bottom-right"));
+    await waitFor(() => {
+      expect(hud).toHaveAttribute("data-hud-placed", "true");
+      expect(hud).toHaveAttribute("data-hud-anchor", "corner");
+      expect(hud).toHaveAttribute("data-hud-corner", "bottom-right");
+    });
 
     const handle = hud.querySelector<HTMLElement>("[data-hud-drag-handle]") ?? hud;
-    const startLeft = Number.parseFloat(hud.style.left);
-    const startTop = Number.parseFloat(hud.style.top);
-    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: startLeft + 10, clientY: startTop + 10 });
-    // 拖向左上并越过边界：实时钳制
+    const start = parseTranslate(hud);
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: start.x + 10, clientY: start.y + 10 });
+
+    // 拖向左上越界：实时钳制至 (12, 12) 并吸附 top-left，显示 top + left 磁吸指示线
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: -400, clientY: -400 });
     expect(hud).toHaveAttribute("data-hud-dragging", "true");
-    expect(Number.parseFloat(hud.style.left)).toBe(12);
-    // 拖到右上象限
-    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 900, clientY: 80 });
-    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 900, clientY: 80 });
+    expect(parseTranslate(hud)).toEqual({ x: 12, y: 12 });
+    expect(hud).toHaveAttribute("data-hud-anchor", "corner");
+    expect(hud).toHaveAttribute("data-hud-corner", "top-left");
+    expect(hud.querySelector('[data-hud-snap-indicator="top"]')).not.toBeNull();
+    expect(hud.querySelector('[data-hud-snap-indicator="left"]')).not.toBeNull();
 
-    await waitFor(() => expect(hud).toHaveAttribute("data-hud-corner", "top-right"));
+    // 拖到视口中央自由区（可用 span: x=688, y=576，中心 356, 300）：隐藏指示线，松手持久化 free 归一化比例
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 366, clientY: 310 });
+    expect(hud.querySelector("[data-hud-snap-indicator]")).toBeNull();
+    expect(parseTranslate(hud)).toEqual({ x: 356, y: 300 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 366, clientY: 310 });
+
+    await waitFor(() => expect(hud).toHaveAttribute("data-hud-anchor", "free"));
     expect(hud).not.toHaveAttribute("data-hud-dragging");
-    const placement = getPerfPrefs().hudPlacement;
-    expect(placement.corner).toBe("top-right");
-    expect(placement.y).toBeGreaterThanOrEqual(12);
-    expect(JSON.parse((localStorage.getItem(PERF_PREFS_STORAGE_KEY) ?? "{}")).hudPlacement.corner).toBe("top-right");
+    expect(hud).not.toHaveAttribute("data-hud-corner");
+    expect(hud).not.toHaveAttribute("data-hud-edge");
+    expect(getPerfPrefs().hudPlacement).toEqual({ kind: "free", rx: 0.5, ry: 0.5 });
+    expect(JSON.parse((localStorage.getItem(PERF_PREFS_STORAGE_KEY) ?? "{}")).hudPlacement).toEqual({
+      kind: "free",
+      rx: 0.5,
+      ry: 0.5,
+    });
+
+    // 拖到顶部中央边缘（距 top 12px ≤ 20px）：显示 top 指示线并持久化 edge ratio=0.5
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 366, clientY: 310 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 366, clientY: 35 });
+    expect(hud.querySelector('[data-hud-snap-indicator="top"]')).not.toBeNull();
+    expect(hud.querySelector('[data-hud-snap-indicator="left"]')).toBeNull();
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 366, clientY: 35 });
+
+    await waitFor(() => {
+      expect(hud).toHaveAttribute("data-hud-anchor", "edge");
+      expect(hud).toHaveAttribute("data-hud-edge", "top");
+    });
+    expect(getPerfPrefs().hudPlacement).toEqual({ kind: "edge", edge: "top", ratio: 0.5 });
   });
 
   it("手柄内按钮按下不启动拖拽", async () => {

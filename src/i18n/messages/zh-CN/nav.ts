@@ -36,7 +36,13 @@ export const nav = {
   "nav.gov.audit": "审计",
   "nav.gov.alertDelivery": "告警外送",
   "nav.gov.backups": "备份",
-  "nav.gov.settings": "设置",
+  "nav.gov.settings": "系统设置",
+  "nav.account.scope": "个人设置",
+  "nav.account.group.preferences": "个人偏好",
+  "nav.account.group.security": "账户与本机",
+  "nav.account.settings": "个人设置",
+  "nav.account.sessions": "我的登录会话",
+  "nav.account.performance": "性能与诊断",
   "nav.jit": "临时提权",
   "nav.sso": "业务 SSO"
 } as const;

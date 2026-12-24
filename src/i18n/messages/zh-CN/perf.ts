@@ -1,7 +1,7 @@
 export const perf = {
   "perf.hud.title": "实时性能监控 HUD",
   "perf.hud.minimize": "折叠为迷你徽章",
-  "perf.hud.dragHint": "拖拽移动，松手吸附到最近的角；双击切换迷你徽章",
+  "perf.hud.dragHint": "自由拖拽定位，靠近边缘或角落时自动轻吸附；双击切换迷你徽章",
   "perf.hud.quality": "质量档位",
   "perf.hud.shader": "极光着色器",
   "perf.hud.shaderActive": "运行中",
