@@ -103,14 +103,19 @@ export interface IntentPrefetcherOptions {
 }
 
 /**
- * 悬停/聚焦意图预取控制器（去重 + 短延迟防扫过误触 + 尊重 saveData + 卸载清理）。
+ * 悬停/聚焦意图预取控制器（去重 + 短延迟防扫过误触 + 尊重 saveData + 可逆激活租约）。
  */
 export class IntentPrefetcher {
   private readonly registry: PrefetchRegistry;
   private readonly now: () => number;
   private options: IntentPrefetcherOptions;
   private timerId: ReturnType<typeof setTimeout> | null = null;
-  private disposed = false;
+  /**
+   * 激活租约：useIntentPrefetch 的 effect 挂载时 activate()、cleanup 时 deactivate()。
+   * deactivate() 可逆——只停用并取消挂起定时器，StrictMode 重挂后再次 activate() 即可继续预取。
+   * 初始为激活态，供脱离 React 直接构造的调用方使用。
+   */
+  private active = true;
 
   constructor(options: IntentPrefetcherOptions) {
     this.options = options;
@@ -125,9 +130,20 @@ export class IntentPrefetcher {
     }
   }
 
-  /** 指针进入或键盘聚焦：延时 delayMs 后执行预取；省流量或禁用状态下直接跳过。 */
+  /** 签发激活租约：重新允许悬停/聚焦触发预取。 */
+  activate(): void {
+    this.active = true;
+  }
+
+  /** 撤销当前激活租约：取消尚未触发的防误触定时器并暂停接受新的预取；可被 activate() 恢复。 */
+  deactivate(): void {
+    this.active = false;
+    this.cancel();
+  }
+
+  /** 指针进入或键盘聚焦：延时 delayMs 后执行预取；停用租约、省流量或禁用状态下直接跳过。 */
   schedule(): void {
-    if (this.disposed || this.options.enabled === false) return;
+    if (!this.active || this.options.enabled === false) return;
     if (isSaveDataEnabled(this.options.nav)) return;
 
     const dedupeWindowMs = this.options.dedupeWindowMs ?? 30_000;
@@ -153,13 +169,8 @@ export class IntentPrefetcher {
     }
   }
 
-  dispose(): void {
-    this.disposed = true;
-    this.cancel();
-  }
-
   private execute(): void {
-    if (this.disposed || this.options.enabled === false) return;
+    if (!this.active || this.options.enabled === false) return;
     if (isSaveDataEnabled(this.options.nav)) return;
     const dedupeWindowMs = this.options.dedupeWindowMs ?? 30_000;
     this.registry.run(this.options.key, this.options.prefetch, dedupeWindowMs, this.now());
@@ -179,8 +190,10 @@ export function useIntentPrefetch(options: IntentPrefetchOptions): IntentPrefetc
   }, [prefetcher, key, prefetch, delayMs, dedupeWindowMs, enabled, nav]);
 
   useEffect(() => {
+    prefetcher.activate();
     return () => {
-      prefetcher.dispose();
+      // 只撤销本次挂载的激活租约并取消挂起定时器；StrictMode 重挂会再次 activate()
+      prefetcher.deactivate();
     };
   }, [prefetcher]);
 

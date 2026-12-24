@@ -116,7 +116,7 @@ describe("IntentPrefetcher 悬停/聚焦路由数据预取", () => {
     expect(prefetch).not.toHaveBeenCalled();
   });
 
-  it("dispose 卸载清理挂起定时器，避免卸载后幽灵请求", () => {
+  it("deactivate 卸载时取消挂起定时器，避免卸载后幽灵请求", () => {
     const registry = new PrefetchRegistry();
     const prefetch = vi.fn();
     const prefetcher = new IntentPrefetcher({
@@ -129,8 +129,37 @@ describe("IntentPrefetcher 悬停/聚焦路由数据预取", () => {
 
     prefetcher.schedule();
     vi.advanceTimersByTime(30);
-    prefetcher.dispose();
+    prefetcher.deactivate();
     vi.advanceTimersByTime(100);
     expect(prefetch).not.toHaveBeenCalled();
+
+    // 真正卸载后：停用期间悬停/聚焦不得再发起预取
+    prefetcher.schedule();
+    vi.advanceTimersByTime(100);
+    expect(prefetch).not.toHaveBeenCalled();
+  });
+
+  it("StrictMode 式 deactivate 后再 activate，悬停/聚焦预取仍会执行", () => {
+    const registry = new PrefetchRegistry();
+    const prefetch = vi.fn();
+    const prefetcher = new IntentPrefetcher({
+      key: "host:strict",
+      prefetch,
+      delayMs: 65,
+      registry,
+      nav: { connection: { saveData: false } },
+    });
+
+    // 首次挂载后安排了一次预取，StrictMode 模拟卸载撤销租约并取消它
+    prefetcher.activate();
+    prefetcher.schedule();
+    vi.advanceTimersByTime(30);
+    prefetcher.deactivate();
+
+    // 重挂：重新激活后预取恢复
+    prefetcher.activate();
+    prefetcher.schedule();
+    vi.advanceTimersByTime(65);
+    expect(prefetch).toHaveBeenCalledTimes(1);
   });
 });
