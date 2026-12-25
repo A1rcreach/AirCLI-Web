@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { clsx } from "clsx";
-import { Download, FileDiff, FilePen, History, Lock, TriangleAlert } from "lucide-react";
+import { Download, FileDiff, FilePen, Lock, TriangleAlert } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { ScrollRegion } from "../../layout/ScrollRegion";
@@ -13,10 +13,13 @@ import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { InlineError } from "../../components/composite/InlineError";
 import { Time } from "../../components/composite/Time";
 import {
-  ConfigVersionDrawer,
-  type ConfigDrawerTab,
-  type ConfigVersionAdapter,
+  ConfigPreviewDrawer,
+  ConfigVersionTimeline,
+  type ConfigHistorySource,
+  type ConfigPreviewAdapter,
+  type ConfigPreviewRequest,
 } from "../../components/composite/config-version";
+import { Segmented } from "../../components/base/Segmented";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useTargetHostCapability } from "../../app/host-capability";
@@ -35,7 +38,7 @@ interface Draft {
 
 /**
  * compose 项目的“文件”页签：
- * - 顶部切换项目内各 compose 文件、导入机器现行文件、编辑或打开统一配置预演与历史审计抽屉；
+ * - 顶部切换项目内各 compose 文件、导入机器现行文件、以「文件 / 变更历史」切换查看内嵌变更历史时间线；
  * - 所有写入（编辑保存与回滚至历史版本）严格经 service.compose.preview 差量预演后，透传乐观锁参数提交 service.compose.set。
  */
 export function ComposeFiles() {
@@ -84,8 +87,9 @@ function ComposeFilesBody({ canReadFiles }: { canReadFiles: boolean }) {
 
   const [pickedPath, setPickedPath] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<ConfigDrawerTab>("history");
+  const [pane, setPane] = useState<"files" | "history">("files");
+  const [previewRequest, setPreviewRequest] = useState<ConfigPreviewRequest | null>(null);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
   const rollbackTextCacheRef = useRef<Map<string, string>>(new Map());
 
   const saveCompose = useActionMutation({
@@ -139,61 +143,59 @@ function ComposeFilesBody({ canReadFiles }: { canReadFiles: boolean }) {
     setDraft({ path, text: baseText });
   };
 
-  const openDrawer = (tab: ConfigDrawerTab) => {
-    setDrawerTab(tab);
-    setDrawerOpen(true);
+  const scopeKey = (hostId ?? "local") + ":compose:" + name + ":" + path;
+  const rollbackCacheKey = (revision: number) => (hostId ?? "local") + ":" + name + ":" + path + ":" + revision;
+
+  const historySource: ConfigHistorySource = {
+    domain: "compose",
+    targetLabel: name,
+    path,
+    scopeKey,
+    resource: name,
+    historyOp: "service.compose.history",
+    rollbackOp: "service.compose.set",
+    rollbackReadOnlyReason: readOnlyReason,
+    fetchHistory: (params, signal) =>
+      source.composeHistory(name, { ...params, path: path || undefined }, signal),
+    fetchVersion: (revision, signal) => source.composeShow(name, revision, signal),
+    onRequestRollback: (revision) => setPreviewRequest({ kind: "rollback", revision }),
   };
 
-  const adapter: ConfigVersionAdapter = {
-      domain: "compose",
-      targetLabel: name,
-      path,
-      scopeKey: (hostId ?? "local") + ":compose:" + name + ":" + path,
-      resource: name,
-      historyOp: "service.compose.history",
-      previewOp: "service.compose.preview",
-      writeOp: "service.compose.set",
-      rollbackOp: "service.compose.set",
-      readOnlyReason,
-      hasCurrentPreview: editing !== null,
-      fetchHistory: (params, signal) =>
-        source.composeHistory(name, { ...params, path: path || undefined }, signal),
-      fetchVersion: (revision, signal) => source.composeShow(name, revision, signal),
-      async fetchPreview(req, signal) {
-        if (req.kind === "rollback") {
-          const snap = await source.composeShow(name, req.revision, signal);
-          rollbackTextCacheRef.current.set((hostId ?? "local") + ":" + name + ":" + path + ":" + req.revision, snap.text);
-          return source.composePreview({ name, path, text: snap.text }, signal);
-        }
-        return source.composePreview({ name, path, text: editing?.text ?? "" }, signal);
-      },
-      async commitCurrent(plan, note) {
-        await saveCompose.runAsync({
-          name,
-          path,
-          text: editing?.text ?? "",
-          expect_revision: plan.expected_revision,
-          expect_sha256: plan.expected_sha256 || undefined,
-          note: note || undefined,
-        });
-        setDraft(null);
-      },
-      async commitRollback(targetRevision, plan, note) {
-        let text = rollbackTextCacheRef.current.get((hostId ?? "local") + ":" + name + ":" + path + ":" + targetRevision);
-        if (text === undefined) {
-          const snap = await source.composeShow(name, targetRevision);
-          text = snap.text;
-        }
-        await saveCompose.runAsync({
-          name,
-          path,
-          text,
-          expect_revision: plan.expected_revision,
-          expect_sha256: plan.expected_sha256 || undefined,
-          note: note || undefined,
-        });
-        setDraft(null);
-      },
+  const previewAdapter: ConfigPreviewAdapter = {
+    domain: "compose",
+    targetLabel: name,
+    path,
+    scopeKey,
+    resource: name,
+    previewOp: "service.compose.preview",
+    writeOp: "service.compose.set",
+    rollbackOp: "service.compose.set",
+    readOnlyReason,
+    async fetchPreview(req, signal) {
+      if (req.kind === "rollback") {
+        const snap = await source.composeShow(name, req.revision, signal);
+        rollbackTextCacheRef.current.set(rollbackCacheKey(req.revision), snap.text);
+        return source.composePreview({ name, path, text: snap.text }, signal);
+      }
+      return source.composePreview({ name, path, text: editing?.text ?? "" }, signal);
+    },
+    async commit(req, plan, note) {
+      let text = editing?.text ?? "";
+      if (req.kind === "rollback") {
+        const cached = rollbackTextCacheRef.current.get(rollbackCacheKey(req.revision));
+        if (cached !== undefined) text = cached;
+        else text = (await source.composeShow(name, req.revision)).text;
+      }
+      await saveCompose.runAsync({
+        name,
+        path,
+        text,
+        expect_revision: plan.expected_revision,
+        expect_sha256: plan.expected_sha256,
+        note: note || undefined,
+      });
+      setDraft(null);
+    },
   };
 
   const displayedText = latestSnapshot.data?.text ?? machineFile?.text ?? "";
@@ -236,14 +238,15 @@ function ComposeFilesBody({ canReadFiles }: { canReadFiles: boolean }) {
 
           <div className="flex flex-wrap items-center gap-2">
             {path ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<History aria-hidden className="size-3.5" />}
-                onClick={() => openDrawer(editing ? "preview" : "history")}
-              >
-                {t("configVersion.entry.openDrawer")}
-              </Button>
+              <Segmented
+                label={t("configVersion.view.switcher")}
+                value={pane}
+                onValueChange={setPane}
+                options={[
+                  { value: "files", label: t("configVersion.view.files") },
+                  { value: "history", label: t("configVersion.history.title") },
+                ]}
+              />
             ) : null}
             <ActionButton
               op="service.compose.import"
@@ -259,6 +262,8 @@ function ComposeFilesBody({ canReadFiles }: { canReadFiles: boolean }) {
           </div>
         </header>
 
+        {pane === "files" ? (
+          <>
         <HostCapabilityNotice message={hostCap.hint} tone="stale" />
         {path ? <p className="font-mono text-2xs text-fg-tertiary">{path}</p> : null}
 
@@ -296,7 +301,7 @@ function ComposeFilesBody({ canReadFiles }: { canReadFiles: boolean }) {
                   variant="primary"
                   size="sm"
                   icon={<FileDiff aria-hidden className="size-3.5" />}
-                  onClick={() => openDrawer("preview")}
+                  onClick={() => setPreviewRequest({ kind: "current" })}
                 >
                   {t("configVersion.entry.previewSave")}
                 </Button>
@@ -369,12 +374,17 @@ function ComposeFilesBody({ canReadFiles }: { canReadFiles: boolean }) {
           </section>
         )}
 
+          </>
+        ) : null}
+
+        {pane === "history" && path ? <ConfigVersionTimeline source={historySource} refreshToken={historyRefresh} /> : null}
+
         {path ? (
-          <ConfigVersionDrawer
-            open={drawerOpen}
-            onOpenChange={setDrawerOpen}
-            initialTab={drawerTab}
-            adapter={adapter}
+          <ConfigPreviewDrawer
+            open={previewRequest !== null}
+            onClose={() => setPreviewRequest(null)}
+            adapter={{ ...previewAdapter, onCommitted: () => { setHistoryRefresh((n) => n + 1); history.reload(); } }}
+            request={previewRequest}
           />
         ) : null}
       </div>

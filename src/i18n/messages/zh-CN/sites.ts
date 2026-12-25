@@ -31,6 +31,7 @@ export const sites = {
   "sites.applyHint": "站点的改动先存起来，点“应用到网关”才加载（并做健康检查）；网关进程没在运行时应用会被拒绝。",
   "sites.table": "站点列表",
   "sites.topology": "拓扑流",
+  "sites.history": "变更历史",
   "sites.empty": "还没有站点。",
   "sites.filter.placeholder": "站点名、域名、证书、上游",
   "sites.col.name": "站点",

@@ -33,6 +33,7 @@ export const sites: Record<keyof typeof sitesZh, string> = {
   "sites.applyHint": "Site changes are stored first; “Apply to gateway” loads them (and runs a health check). Applying is refused while the gateway process is not running.",
   "sites.table": "Sites",
   "sites.topology": "Topology",
+  "sites.history": "Change history",
   "sites.empty": "No sites yet.",
   "sites.filter.placeholder": "Site, host, certificate, upstream",
   "sites.col.name": "Site",

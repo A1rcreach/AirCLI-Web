@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { FileDiff, History } from "lucide-react";
+import { FileDiff } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Button } from "../../components/base/Button";
 import { ResourceView } from "../../components/composite/ResourceView";
 import {
-  ConfigVersionDrawer,
-  type ConfigDrawerTab,
-  type ConfigVersionAdapter,
+  ConfigPreviewDrawer,
+  ConfigVersionTimeline,
+  type ConfigHistorySource,
+  type ConfigPreviewAdapter,
+  type ConfigPreviewRequest,
 } from "../../components/composite/config-version";
+import { Segmented } from "../../components/base/Segmented";
 import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
@@ -18,7 +21,7 @@ import { useServiceDetail } from "./service-detail-context";
 /**
  * systemd 专属面板（/services/$name/x/systemd.unit）：
  * - 展示 airctl 写在 unit 上的 drop-in 原文（service.unit）；
- * - 接入统一配置预演与不可变历史抽屉（service.unit.{history,show,preview,apply}）。
+ * - 「预演并应用」拉起纯配置变更预演门禁，并以「当前内容 / 变更历史」切换展示只读变更历史时间线（不提供回滚）（service.unit.{history,show,preview,apply}）。
  */
 export function UnitPanel() {
   const i18n = useI18n();
@@ -48,40 +51,40 @@ function UnitText({ name }: { name: string }) {
     errorToast: false,
     invalidate: [queryMatchers.hostServiceDetail(name)],
   });
-  const historyAvail = useAvailability("service.unit.history", name);
   const previewAvail = useAvailability("service.unit.preview", name);
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<ConfigDrawerTab>("preview");
+  const [pane, setPane] = useState<"content" | "history">("content");
+  const [previewRequest, setPreviewRequest] = useState<ConfigPreviewRequest | null>(null);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+  const scopeKey = (hostId ?? "local") + ":unit:" + name;
 
-  const openDrawer = (tab: ConfigDrawerTab) => {
-    setDrawerTab(tab);
-    setDrawerOpen(true);
+  const historySource: ConfigHistorySource = {
+    domain: "systemd_unit",
+    targetLabel: name,
+    path: unit.data?.unit,
+    scopeKey,
+    resource: name,
+    historyOp: "service.unit.history",
+    fetchHistory: (params, signal) => source.unitHistory(name, params, signal),
+    fetchVersion: (revision, signal) => source.unitShow(name, revision, signal),
   };
 
-  const adapter: ConfigVersionAdapter = {
-      domain: "systemd_unit",
-      targetLabel: name,
-      path: unit.data?.unit,
-      scopeKey: (hostId ?? "local") + ":unit:" + name,
-      resource: name,
-      historyOp: "service.unit.history",
-      previewOp: "service.unit.preview",
-      writeOp: "service.unit.apply",
-      hasCurrentPreview: true,
-      fetchHistory: (params, signal) => source.unitHistory(name, params, signal),
-      fetchVersion: (revision, signal) => source.unitShow(name, revision, signal),
-      fetchPreview: (req, signal) =>
-        req.kind === "rollback"
-          ? source.unitPreview({ name, rollback_revision: req.revision }, signal)
-          : source.unitPreview({ name }, signal),
-      commitCurrent: (plan, note) =>
-        applyUnit.runAsync({
-          name,
-          expect_revision: plan.expected_revision,
-          expect_sha256: plan.expected_sha256 || undefined,
-          note: note || undefined,
-        }),
+  const previewAdapter: ConfigPreviewAdapter = {
+    domain: "systemd_unit",
+    targetLabel: name,
+    path: unit.data?.unit,
+    scopeKey,
+    resource: name,
+    previewOp: "service.unit.preview",
+    writeOp: "service.unit.apply",
+    fetchPreview: (_req, signal) => source.unitPreview({ name }, signal),
+    commit: (_req, plan, note) =>
+      applyUnit.runAsync({
+        name,
+        expect_revision: plan.expected_revision,
+        expect_sha256: plan.expected_sha256,
+        note: note || undefined,
+      }),
   };
 
   return (
@@ -94,29 +97,30 @@ function UnitText({ name }: { name: string }) {
               <span className="font-mono text-xs text-fg-tertiary">{u.unit}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {historyAvail.state === "available" ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<History aria-hidden className="size-3.5" />}
-                  onClick={() => openDrawer("history")}
-                >
-                  {t("configVersion.entry.history")}
-                </Button>
-              ) : null}
+              <Segmented
+                label={t("configVersion.view.switcher")}
+                value={pane}
+                onValueChange={setPane}
+                options={[
+                  { value: "content", label: t("configVersion.view.content") },
+                  { value: "history", label: t("configVersion.history.title") },
+                ]}
+              />
               {previewAvail.state === "available" ? (
                 <Button
                   variant="primary"
                   size="sm"
                   icon={<FileDiff aria-hidden className="size-3.5" />}
-                  onClick={() => openDrawer("preview")}
+                  onClick={() => setPreviewRequest({ kind: "current" })}
                 >
                   {t("configVersion.entry.previewApply")}
                 </Button>
               ) : null}
             </div>
           </header>
-          {u.text ? (
+          {pane === "history" ? (
+            <ConfigVersionTimeline source={historySource} refreshToken={historyRefresh} />
+          ) : u.text ? (
             <pre className="overflow-x-auto rounded-lg border border-line-subtle bg-inset px-3 py-3 font-mono text-xs leading-5 narrow:p-4">
               {u.text.split("\n").map((line, i) => (
                 <div key={i} className="flex gap-3 narrow:gap-4">
@@ -128,11 +132,11 @@ function UnitText({ name }: { name: string }) {
           ) : (
             <p className="text-sm text-fg-tertiary">{t("services.unit.empty")}</p>
           )}
-          <ConfigVersionDrawer
-            open={drawerOpen}
-            onOpenChange={setDrawerOpen}
-            initialTab={drawerTab}
-            adapter={adapter}
+          <ConfigPreviewDrawer
+            open={previewRequest !== null}
+            onClose={() => setPreviewRequest(null)}
+            adapter={{ ...previewAdapter, onCommitted: () => setHistoryRefresh((n) => n + 1) }}
+            request={previewRequest}
           />
         </section>
       )}

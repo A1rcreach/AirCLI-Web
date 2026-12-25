@@ -9,7 +9,13 @@ import { PageScaffold } from "../../layout/PageScaffold";
 import { KpiTile, MetricIcon } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { Button } from "../../components/base/Button";
-import { ConfigVersionDrawer, type ConfigDrawerTab, type ConfigVersionAdapter } from "../../components/composite/config-version";
+import {
+  ConfigPreviewDrawer,
+  ConfigVersionTimeline,
+  type ConfigHistorySource,
+  type ConfigPreviewAdapter,
+  type ConfigPreviewRequest,
+} from "../../components/composite/config-version";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { ResourceView } from "../../components/composite/ResourceView";
@@ -31,7 +37,7 @@ import { pickColumns } from "../../components/composite/columns";
 import { useSettingValue } from "../../settings";
 import { SITE_COLUMNS } from "./settings";
 
-type SitesViewMode = "topology" | "table";
+type SitesViewMode = "topology" | "table" | "history";
 
 /**
  * /sites：紧凑页头 + 吸顶工具栏（拓扑/表格视图切换 + 搜索）+ 网关状态条 + 单一视图呈现站点（不再重复堆叠）。
@@ -58,8 +64,8 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
   const [viewMode, setViewMode] = useState<SitesViewMode>("topology");
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<ConfigDrawerTab>("preview");
+  const [previewRequest, setPreviewRequest] = useState<ConfigPreviewRequest | null>(null);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
   const create = useAvailability("gateway.site.set");
   const createReason = create.state === "unavailable" ? describeCause(create.cause, i18n) : undefined;
   const historyAvail = useAvailability("gateway.history");
@@ -75,38 +81,41 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
     status.reload();
     sites.reload();
   };
-  const openDrawer = (tab: ConfigDrawerTab) => {
-    setDrawerTab(tab);
-    setDrawerOpen(true);
+  const scopeKey = (hostId ?? "local") + ":gateway";
+  const historySource: ConfigHistorySource = {
+    domain: "gateway",
+    targetLabel: "gateway",
+    scopeKey,
+    historyOp: "gateway.history",
+    rollbackOp: "gateway.rollback",
+    fetchHistory: (params, signal) => source.history(params, signal),
+    fetchVersion: (revision, signal) => source.show(revision, signal),
+    onRequestRollback: (revision) => setPreviewRequest({ kind: "rollback", revision }),
   };
-  const gatewayAdapter: ConfigVersionAdapter = {
-      domain: "gateway",
-      targetLabel: "gateway",
-      scopeKey: (hostId ?? "local") + ":gateway",
-      historyOp: "gateway.history",
-      previewOp: "gateway.preview",
-      writeOp: "gateway.apply",
-      rollbackOp: "gateway.rollback",
-      hasCurrentPreview: true,
-      fetchHistory: (params, signal) => source.history(params, signal),
-      fetchVersion: (revision, signal) => source.show(revision, signal),
-      fetchPreview: (req, signal) =>
-        req.kind === "rollback"
-          ? source.preview({ rollback_revision: req.revision }, signal)
-          : source.preview({}, signal),
-      commitCurrent: (plan, note) =>
-        applyGateway.runAsync({
-          expect_revision: plan.expected_revision,
-          expect_sha256: plan.expected_sha256 || undefined,
-          note: note || undefined,
-        }),
-      commitRollback: (targetRevision, plan, note) =>
-        rollbackGateway.runAsync({
-          target_revision: targetRevision,
-          expect_revision: plan.expected_revision,
-          expect_sha256: plan.expected_sha256 || undefined,
-          note: note || undefined,
-        }),
+  const previewAdapter: ConfigPreviewAdapter = {
+    domain: "gateway",
+    targetLabel: "gateway",
+    scopeKey,
+    previewOp: "gateway.preview",
+    writeOp: "gateway.apply",
+    rollbackOp: "gateway.rollback",
+    fetchPreview: (req, signal) =>
+      req.kind === "rollback"
+        ? source.preview({ rollback_revision: req.revision }, signal)
+        : source.preview({}, signal),
+    commit: (req, plan, note) =>
+      req.kind === "rollback"
+        ? rollbackGateway.runAsync({
+            target_revision: req.revision,
+            expect_revision: plan.expected_revision,
+            expect_sha256: plan.expected_sha256,
+            note: note || undefined,
+          })
+        : applyGateway.runAsync({
+            expect_revision: plan.expected_revision,
+            expect_sha256: plan.expected_sha256,
+            note: note || undefined,
+          }),
   };
   const setQuery = (q: string) => void navigate({ to: "/hosts/$hostId/sites", params: { hostId }, search: { ...search, q: q || undefined }, replace: true });
 
@@ -152,22 +161,12 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
             <Button size="sm" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={createReason} onClick={() => setDialog(true)}>
               {t("sites.new")}
             </Button>
-            {historyAvail.state === "available" ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<History aria-hidden className="size-3.5" />}
-                onClick={() => openDrawer("history")}
-              >
-                {t("configVersion.entry.history")}
-              </Button>
-            ) : null}
             <Button
               variant="primary"
               size="sm"
               icon={<Rocket aria-hidden className="size-3.5" />}
               unavailableReason={applyEntryReason}
-              onClick={() => openDrawer("preview")}
+              onClick={() => setPreviewRequest({ kind: "current" })}
             >
               {t("sites.apply")}
             </Button>
@@ -200,6 +199,24 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
                 >
                   <Table2 aria-hidden className="size-3.5" />
                   {t("sites.table")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={viewMode === "history"}
+                  aria-disabled={historyAvail.state === "unavailable" ? true : undefined}
+                  title={historyAvail.state === "unavailable" ? describeCause(historyAvail.cause, i18n) : undefined}
+                  onClick={() => {
+                    if (historyAvail.state === "unavailable") return;
+                    setViewMode("history");
+                  }}
+                  className={clsx(
+                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors",
+                    viewMode === "history" ? "bg-(--card-bg) font-medium text-fg shadow-(--card-shadow)" : "text-fg-tertiary hover:text-fg",
+                    historyAvail.state === "unavailable" && "cursor-not-allowed opacity-50",
+                  )}
+                >
+                  <History aria-hidden className="size-3.5" />
+                  {t("sites.history")}
                 </button>
               </div>
               <span className="hidden text-xs text-fg-tertiary compact:inline">{t("sites.applyHint")}</span>
@@ -261,6 +278,13 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
             {(s) => <GatewayStatusCard status={s} now={now} />}
           </ResourceView>
 
+          {viewMode === "history" ? (
+            historyAvail.state === "unavailable" ? (
+              <p className="text-sm text-fg-tertiary">{describeCause(historyAvail.cause, i18n)}</p>
+            ) : (
+              <ConfigVersionTimeline source={historySource} refreshToken={historyRefresh} />
+            )
+          ) : (
           <section aria-label={t("sites.sites")} className="flex flex-col gap-3">
             <ResourceView
               resource={sites}
@@ -301,6 +325,7 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
               }}
             </ResourceView>
           </section>
+          )}
 
           <ResourceView resource={status}>
             {(s) =>
@@ -328,7 +353,12 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
           }}
         />
       ) : null}
-      <ConfigVersionDrawer open={drawerOpen} onOpenChange={setDrawerOpen} initialTab={drawerTab} adapter={gatewayAdapter} />
+      <ConfigPreviewDrawer
+        open={previewRequest !== null}
+        onClose={() => setPreviewRequest(null)}
+        adapter={{ ...previewAdapter, onCommitted: () => setHistoryRefresh((n) => n + 1) }}
+        request={previewRequest}
+      />
       {detail}
     </ListDetailContext.Provider>
   );

@@ -7,48 +7,56 @@ import type {
 
 export type ConfigDomain = "compose" | "systemd_unit" | "gateway";
 
-export type ConfigDrawerTab = "preview" | "history";
-
+/** 一次待提交变更：当前草稿 / 期望声明，或回滚至某个历史版本 */
 export type ConfigPreviewRequest =
   | { kind: "current" }
   | { kind: "rollback"; revision: number };
 
-export interface ConfigVersionAdapter {
-  /** 配置域：compose / systemd_unit / gateway */
+/**
+ * 面向过去的只读审计源：只读版本列表与脱敏快照，零事务副作用。
+ * 提供 onRequestRollback 时时间线才出现「回滚至此版本」触发器（仅发出意图，由父级拉起预演门禁）；
+ * 不提供时为纯粹只读审计（例如 systemd unit）。
+ */
+export interface ConfigHistorySource {
   domain: ConfigDomain;
-  /** 标题中展示的对象名（服务名或网关） */
   targetLabel: string;
-  /** 可选文件路径（Compose 文件路径或 unit 名） */
   path?: string;
   /** 作用域键：宿主机、对象或路径变化时重置状态并丢弃过期异步响应 */
   scopeKey: string;
-  /** 权限资源名（传给 ActionButton / useAvailability） */
   resource?: string;
-  /** 历史列表读权限 op */
+  /** 历史列表与快照读权限 op */
   historyOp: OpName;
-  /** 预演读权限 op */
-  previewOp: OpName;
-  /** 应用当前变更写权限 op */
-  writeOp?: OpName;
-  /** 回滚写权限 op（仅支持回滚的域提供，例如 gateway.rollback 或 service.compose.set） */
-  rollbackOp?: OpName;
-  /** 业务层只读原因（如外部已登记 Compose 项目不可写） */
-  readOnlyReason?: string;
-  /** 是否允许在当前视图发起“应用当前变更”预演（Compose 无草稿时可仅查看历史） */
-  hasCurrentPreview?: boolean;
-  /** 拉取分页版本历史 */
   fetchHistory(
     params: { before_revision?: number; limit?: number },
     signal?: AbortSignal,
   ): Promise<ConfigHistoryResult>;
-  /** 拉取指定版本脱敏快照 */
   fetchVersion(revision: number, signal?: AbortSignal): Promise<ConfigVersionResult>;
-  /** 拉取当前待提交或指定历史版本的差量预演 */
+  /** 回滚写权限 op：用于校验「回滚至此版本」触发器是否可用 */
+  rollbackOp?: OpName;
+  /** 业务层只读原因（如外部已登记 Compose 项目、Podman、机器漂移） */
+  rollbackReadOnlyReason?: string;
+  onRequestRollback?(revision: number): void;
+}
+
+/**
+ * 面向未来的事务门禁源：对某一次待提交变更做差量预演，并透传乐观锁参数提交。
+ */
+export interface ConfigPreviewAdapter {
+  domain: ConfigDomain;
+  targetLabel: string;
+  path?: string;
+  scopeKey: string;
+  resource?: string;
+  /** 预演读权限 op */
+  previewOp: OpName;
+  /** 应用当前变更写权限 op */
+  writeOp: OpName;
+  /** 回滚写权限 op（仅支持回滚的域提供；回滚请求的确认按钮按此校验） */
+  rollbackOp?: OpName;
+  /** 业务层只读原因 */
+  readOnlyReason?: string;
   fetchPreview(req: ConfigPreviewRequest, signal?: AbortSignal): Promise<ConfigDiffPlan>;
-  /** 提交当前变更（必须透传预演返回的 expected_revision / expected_sha256） */
-  commitCurrent?(plan: ConfigDiffPlan, note: string): Promise<void>;
-  /** 提交回滚至指定版本（仅后端契约支持的域提供，严禁伪造不支持的回滚） */
-  commitRollback?(targetRevision: number, plan: ConfigDiffPlan, note: string): Promise<void>;
-  /** 成功提交后回调（用于父组件刷新查询或退出编辑态） */
+  /** 提交：必须透传预演返回的 expected_revision / expected_sha256（零基线 0 / "" 原样透传） */
+  commit(req: ConfigPreviewRequest, plan: ConfigDiffPlan, note: string): Promise<void>;
   onCommitted?(): void;
 }

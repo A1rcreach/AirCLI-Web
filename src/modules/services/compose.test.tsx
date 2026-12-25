@@ -103,7 +103,7 @@ describe("compose 文件", () => {
     // 确认提交 -> 触发 AIR-CONFLICT
     await userEvent.click(within(drawer).getByRole("button", { name: /确认并应用变更/ }));
     await userEvent.type(await screen.findByLabelText(/输入下面的名字以确认/), "shop{Enter}");
-    await waitFor(() => expect(within(drawer).getByText("检测到并发版本冲突")).toBeTruthy());
+    await waitFor(() => expect(within(drawer).getAllByText("检测到并发版本冲突").length).toBeGreaterThan(0));
 
     // 点击一键重新预演并刷新 -> 基准更新为 v2
     await userEvent.click(within(drawer).getByRole("button", { name: /重新预演并刷新/ }));
@@ -194,5 +194,26 @@ describe("compose 文件", () => {
     const viewer = await screen.findByRole("region", { name: "文件内容" });
     expect(await within(viewer).findByText(/nginx:1\.27/)).toBeTruthy();
     expect(within(viewer).queryByRole("button", { name: /编辑/ })).toBeNull();
+  });
+});
+
+describe("compose 变更历史", () => {
+  it("文件与变更历史分段切换：历史时间线可回滚至此版本并拉起纯预演抽屉", async () => {
+    await renderRoute("/hosts/local/services/shop/x/compose.files", {
+      servicesSource: createTestServicesSource({
+        services: [composeService()],
+        composeVersions: [version(1, V1), version(2, V1 + "# two\n")],
+        machineFiles: { [PATH]: V1 + "# two\n" },
+      }),
+      accessSource: createTestFactSource({ ops: { ...READS, ...WRITES } }),
+    });
+    await userEvent.click(await screen.findByRole("radio", { name: "变更历史" }).catch(async () => screen.findByRole("button", { name: "变更历史" })));
+    const history = await screen.findByRole("region", { name: "变更历史" });
+    expect(await within(history).findByRole("button", { name: /回滚至此版本/ })).toBeTruthy();
+    await userEvent.click(within(history).getByRole("button", { name: /回滚至此版本/ }));
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).queryByRole("tab", { name: "版本历史" })).toBeNull();
+    expect(within(drawer).getAllByRole("button", { name: "重新预演" })).toHaveLength(1);
+    expect(await within(drawer).findByText(/预演回滚至历史版本/)).toBeTruthy();
   });
 });

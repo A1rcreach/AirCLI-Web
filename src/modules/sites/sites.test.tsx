@@ -177,3 +177,41 @@ describe("站点表的列", () => {
     expect(within(table).getByText("/grafana → 127.0.0.1:3000")).toBeTruthy();
   });
 });
+describe("网关变更历史", () => {
+  it("变更历史一等视图：从时间线回滚至此版本拉起纯预演抽屉", async () => {
+    const gwVersion = (revision: number) => ({
+      domain: "gateway" as const,
+      target: "gateway",
+      revision,
+      sha256: String(revision).repeat(64).slice(0, 64),
+      size: 20,
+      source: "apply",
+      author: "zhu",
+      note: "",
+      created_at: 1_766_000_000 + revision * 600,
+      text: "example.com {\n  reverse_proxy console\n}\n",
+    });
+    await renderRoute("/hosts/local/sites", {
+      gatewaySource: createTestGatewaySource({ sites: sample(), versions: [gwVersion(1), gwVersion(2)] }),
+      accessSource: createTestFactSource({ ops: WRITES }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "变更历史" }));
+    const history = await screen.findByRole("region", { name: "变更历史" });
+    const rollback = await within(history).findByRole("button", { name: "回滚至此版本" });
+    await userEvent.click(rollback);
+    const drawer = await screen.findByRole("dialog");
+    expect(await within(drawer).findByText(/预演回滚至历史版本/)).toBeTruthy();
+    expect(within(drawer).queryByRole("radio", { name: "版本历史" })).toBeNull();
+    expect(within(drawer).getAllByRole("button", { name: "重新预演" })).toHaveLength(1);
+    // 门禁抽屉打开期间，J 不应驱动底层时间线切换版本
+  });
+
+  it("没有 gateway.history 权限时变更历史切换不可用", async () => {
+    await renderRoute("/hosts/local/sites", {
+      gatewaySource: createTestGatewaySource({ sites: sample() }),
+      accessSource: createTestFactSource({ ops: { ...WRITES, "gateway.history": verdict(false, "read", "none", "no-rule") } }),
+    });
+    const toggle = await screen.findByRole("button", { name: "变更历史" });
+    expect(toggle.getAttribute("aria-disabled")).toBe("true");
+  });
+});
