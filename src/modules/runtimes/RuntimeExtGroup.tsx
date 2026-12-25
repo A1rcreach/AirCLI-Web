@@ -48,7 +48,7 @@ export function RuntimeExtGroupCard({ group, actions, status }: { group: string;
 
   return (
     <>
-      <section aria-label={tOr("runtimes.group." + group, group)} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+      <section aria-label={tOr("runtimes.group." + group, group)} data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
             <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent-fg">{GROUP_ICON[group] ?? <Boxes aria-hidden className="size-4" />}</span>

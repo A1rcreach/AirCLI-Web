@@ -152,7 +152,7 @@ function CaCard({
   const [copied, setCopied] = useState(false);
   const title = t("cert.ca.title");
   return (
-    <section aria-label={title} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
           <KeyRound aria-hidden className="size-4 text-accent-fg" />

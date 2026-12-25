@@ -301,7 +301,7 @@ function DetailWorkbench({ service: s, search, children }: { service: Service; s
       <div className="relative z-1 -mt-3 shrink-0 px-4 pb-2 narrow:px-6">
         <div
           data-surface="workbench-tabs"
-          className="material-glass material-rim inline-flex max-w-full overflow-x-auto rounded-lg border-transparent px-2 py-1 shadow-raised no-scrollbar"
+          data-panel-tone="glass" className="material-rim inline-flex max-w-full overflow-x-auto rounded-lg border-transparent px-2 py-1 shadow-raised no-scrollbar"
         >
           <TabLinks label={t("services.tabs")} tabs={tabs} />
         </div>

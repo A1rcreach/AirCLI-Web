@@ -94,7 +94,7 @@ export function SsoOidcTab() {
 
   return (
     <div className="flex flex-col gap-5">
-      <StatBand label={t("sso.tab.oidc")} stats={oidcStats} className="material-glass hairline-top rounded-xl shadow-floating" />
+      <StatBand label={t("sso.tab.oidc")} stats={oidcStats} panelTone="glass" className="hairline-top rounded-xl shadow-floating" />
       <div className="grid grid-cols-1 gap-5 inspector:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-5">
           <InlineExpand

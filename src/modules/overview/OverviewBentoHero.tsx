@@ -151,7 +151,7 @@ export function OverviewBentoHero({
       <div
         data-cinematic-item=""
         data-part="overview-pulse-strip"
-        className="ac-elevated-strip grid grid-cols-1 divide-y divide-line-subtle/60 px-3 py-2.5 narrow:grid-cols-2 narrow:divide-y-0 compact:grid-cols-[minmax(0,1.2fr)_minmax(0,1.35fr)_minmax(0,0.9fr)_minmax(0,1.15fr)_auto] compact:items-center compact:divide-x compact:divide-line-subtle/50 compact:px-1.5 compact:py-2"
+        data-surface="elevated" className="ac-elevated-strip grid grid-cols-1 divide-y divide-line-subtle/60 px-3 py-2.5 narrow:grid-cols-2 narrow:divide-y-0 compact:grid-cols-[minmax(0,1.2fr)_minmax(0,1.35fr)_minmax(0,0.9fr)_minmax(0,1.15fr)_auto] compact:items-center compact:divide-x compact:divide-line-subtle/50 compact:px-1.5 compact:py-2"
       >
         {/* 1. 在线主机 + 点亮地区 */}
         <div className="flex flex-col gap-1.5 py-1.5 compact:px-3.5 compact:py-0.5">
@@ -362,7 +362,7 @@ export function OverviewBentoHero({
 
       {/* L1：轻盈聚焦世界星图（可折叠，高度克制，不压迫主机墙） */}
       {mapOpen ? (
-        <div data-cinematic-item="" className="ac-map-stage overflow-hidden">
+        <div data-cinematic-item="" data-surface="panel" className="ac-map-stage overflow-hidden">
           {mapHydrated ? (
             <WorldTopologyMap
               hosts={mapHosts}

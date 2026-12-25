@@ -18,6 +18,7 @@ import {
 } from "./theme";
 import { preloadThemeRuntime, useThemeRuntime } from "./runtime-loader";
 import { getRenderCapability, type RenderCapability } from "../primitive/render";
+import { defaultMaterialBackendRegistry } from "../primitive/material";
 import {
   defaultThemeTransitionOrchestrator,
   type ThemeTransitionOrchestrator,
@@ -110,11 +111,30 @@ export function ThemeProvider({
   });
 
   useLayoutEffect(() => {
-    applyTheme(theme, document.documentElement, {
+    const applied = applyTheme(theme, document.documentElement, {
       reducedTransparency,
       maxTier: effectiveMaxTier,
     });
-  }, [theme, reducedTransparency, effectiveMaxTier]);
+    const ctx = {
+      theme,
+      surfaceMode: applied.manifest.surfaceMode,
+      materialTier: applied.materialTier,
+      reducedTransparency,
+      reducedMotion,
+    };
+    const preferred =
+      ctx.surfaceMode === "refractive" && ctx.materialTier >= 2 && !ctx.reducedTransparency
+        ? "svg-refract"
+        : "css";
+    void defaultMaterialBackendRegistry
+      .activate(preferred, document.documentElement, ctx)
+      .then((ok) => {
+        if (!ok && preferred !== "css") {
+          return defaultMaterialBackendRegistry.activate("css", document.documentElement, ctx);
+        }
+        return ok;
+      });
+  }, [theme, reducedTransparency, reducedMotion, effectiveMaxTier]);
 
   useEffect(() => {
     return () => {

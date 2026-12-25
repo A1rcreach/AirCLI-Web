@@ -126,7 +126,7 @@ export function MonitorConfigPanel() {
   };
 
   return (
-    <section aria-label={t("services.overview.monitor")} className="material-glass flex min-w-0 flex-col rounded-lg p-4 wide:col-span-2">
+    <section aria-label={t("services.overview.monitor")} data-surface="panel" data-panel-tone="glass" className="flex min-w-0 flex-col rounded-lg p-4 wide:col-span-2">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-fg">{t("services.overview.monitor")}</h3>
         <span className="flex items-center gap-3">

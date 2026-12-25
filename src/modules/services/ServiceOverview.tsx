@@ -134,7 +134,7 @@ export function ServiceOverview() {
 
 function Panel({ title, className, children, action }: { title: string; className?: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <section aria-label={title} className={clsx("material-glass flex min-w-0 flex-col rounded-lg p-4", className)}>
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className={clsx("flex min-w-0 flex-col rounded-lg p-4", className)}>
       <header className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-fg-secondary">{title}</h3>
         {action}

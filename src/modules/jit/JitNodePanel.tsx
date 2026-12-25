@@ -87,7 +87,7 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <StatBand label={t("jit.list.title")} stats={stats} className="material-glass hairline-top rounded-xl shadow-floating" />
+      <StatBand label={t("jit.list.title")} stats={stats} panelTone="glass" className="hairline-top rounded-xl shadow-floating" />
       <Card className="surface-hero surface-chamfer-sm hairline-top">
         <CardHeader title={t("jit.request.title")} description={t("jit.request.desc")} />
         <CardBody className="flex flex-col gap-4">

@@ -280,8 +280,8 @@
   background:
     linear-gradient(var(--scroll-fade, var(--color-bg-stage)) 30%, transparent) top / 100% 24px local,
     linear-gradient(transparent, var(--scroll-fade, var(--color-bg-stage)) 70%) bottom / 100% 24px local,
-    linear-gradient(rgb(0 0 0 / 0.22), transparent) top / 100% 10px scroll,
-    linear-gradient(transparent, rgb(0 0 0 / 0.22)) bottom / 100% 10px scroll;
+    linear-gradient(var(--scroll-fade-shadow), transparent) top / 100% 10px scroll,
+    linear-gradient(transparent, var(--scroll-fade-shadow)) bottom / 100% 10px scroll;
   background-repeat: no-repeat;
 }
 
@@ -480,6 +480,14 @@
  * 位于 utilities 之后，无需 !important 即可覆盖壳层默认工具类，且零未分层硬覆盖。
  * ========================================================================== */
 @layer materials {
+  /* 语义玻璃面板角色：业务层只声明 data-surface="panel" data-panel-tone="glass"，不直接绑定 material-glass 实现类名 */
+  [data-surface="panel"][data-panel-tone="glass"] {
+    background: var(--material-glass-bg);
+    backdrop-filter: blur(calc(var(--material-glass-blur) * var(--perf-blur-scale, 1))) saturate(var(--blur-saturate));
+    border: 1px solid var(--material-glass-border);
+    box-shadow: inset 0 1px 0 0 var(--color-border-highlight), var(--shadow-md);
+  }
+
   /* Obsidian Aurora / Studio Porcelain 实面主题：画布极光氛围场与磨砂顶栏 */
   [data-stage="aurora"] [data-surface="canvas"] {
     background-color: var(--stage-bg);
@@ -525,19 +533,15 @@
     border: 1px solid var(--color-border-subtle);
   }
   .ac-theme-swatch[data-swatch="dark"] {
-    background:
-      radial-gradient(80% 70% at 18% 0%, rgb(59 40 255 / 0.44), transparent 72%),
-      radial-gradient(70% 60% at 86% 12%, rgb(106 76 255 / 0.36), transparent 70%),
-      radial-gradient(50% 45% at 72% 85%, rgb(159 216 255 / 0.22), transparent 68%),
-      #070918;
+    background: var(--swatch-dark-bg);
   }
   .ac-theme-swatch[data-swatch="dark"] .ac-swatch-card {
-    background: linear-gradient(180deg, rgb(159 216 255 / 0.09) 0%, rgb(13 17 38 / 0.95) 100%);
-    border: 1px solid rgb(159 216 255 / 0.18);
-    box-shadow: inset 0 1px 0 0 rgb(246 248 255 / 0.16);
+    background: var(--swatch-dark-card-bg);
+    border: 1px solid var(--swatch-dark-card-border);
+    box-shadow: var(--swatch-dark-card-shadow);
   }
   .ac-theme-swatch[data-swatch="dark"] .ac-swatch-accent {
-    background: linear-gradient(90deg, #3b28ff 0%, #6a4cff 52%, #9fd8ff 100%);
+    background: var(--swatch-dark-accent);
   }
 
   /* 异常/警告卡片克制顶部 1px 发光棱线（零脏色晕染、告别生硬全边框） */
@@ -564,58 +568,51 @@
     opacity: 0.75;
   }
   .ac-theme-swatch[data-swatch="dark"] .ac-swatch-line {
-    background: rgb(186 218 255 / 0.28);
+    background: var(--swatch-dark-line);
   }
 
   .ac-theme-swatch[data-swatch="light"] {
-    background:
-      radial-gradient(78% 72% at 14% 0%, rgb(230 227 255 / 0.90), transparent 68%),
-      radial-gradient(70% 66% at 84% 6%, rgb(194 237 255 / 0.85), transparent 66%),
-      radial-gradient(50% 45% at 62% 85%, rgb(255 228 237 / 0.55), transparent 70%),
-      #f8f9fd;
+    background: var(--swatch-light-bg);
   }
   .ac-theme-swatch[data-swatch="light"] .ac-swatch-card {
-    background: #ffffff;
-    border: 1px solid rgb(13 18 54 / 0.09);
-    box-shadow: inset 0 1px 0 0 #ffffff, 0 2px 8px -2px rgb(13 18 54 / 0.12);
+    background: var(--swatch-light-card-bg);
+    border: 1px solid var(--swatch-light-card-border);
+    box-shadow: var(--swatch-light-card-shadow);
   }
   .ac-theme-swatch[data-swatch="light"] .ac-swatch-accent {
-    background: linear-gradient(90deg, #3828ff 0%, #5076ff 60%, #c2edff 100%);
+    background: var(--swatch-light-accent);
   }
   .ac-theme-swatch[data-swatch="light"] .ac-swatch-line {
-    background: rgb(13 18 54 / 0.22);
+    background: var(--swatch-light-line);
   }
 
   .ac-theme-swatch[data-swatch="glass"] {
-    background:
-      radial-gradient(75% 75% at 15% 10%, rgb(56 189 248 / 0.65), transparent 70%),
-      radial-gradient(70% 70% at 90% 85%, rgb(45 212 191 / 0.60), transparent 70%),
-      linear-gradient(145deg, #d9f0ff 0%, #c8f3ee 100%);
+    background: var(--swatch-glass-bg);
   }
   .ac-theme-swatch[data-swatch="glass"] .ac-swatch-card {
-    background: rgb(255 255 255 / 0.56);
-    border: 1px solid rgb(255 255 255 / 0.88);
-    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.95);
+    background: var(--swatch-glass-card-bg);
+    border: 1px solid var(--swatch-glass-card-border);
+    box-shadow: var(--swatch-glass-card-shadow);
   }
   .ac-theme-swatch[data-swatch="glass"] .ac-swatch-accent {
-    background: linear-gradient(90deg, #0284c7 0%, #14b8a6 100%);
+    background: var(--swatch-glass-accent);
   }
   .ac-theme-swatch[data-swatch="glass"] .ac-swatch-line {
-    background: rgb(15 23 42 / 0.22);
+    background: var(--swatch-glass-line);
   }
 
   .ac-theme-swatch[data-swatch="system"] {
-    background: linear-gradient(112deg, #080b1d 0%, #0d1236 49.5%, #e6e3ff 50.5%, #f8f9fd 100%);
+    background: var(--swatch-system-bg);
   }
   .ac-theme-swatch[data-swatch="system"] .ac-swatch-card {
-    background: linear-gradient(112deg, rgb(22 26 44 / 0.92) 0%, rgb(22 26 44 / 0.92) 49.5%, rgb(255 255 255 / 0.94) 50.5%, rgb(255 255 255 / 0.94) 100%);
-    border: 1px solid rgb(148 163 184 / 0.28);
+    background: var(--swatch-system-card-bg);
+    border: 1px solid var(--swatch-system-card-border);
   }
   .ac-theme-swatch[data-swatch="system"] .ac-swatch-accent {
-    background: linear-gradient(90deg, #6a4cff 0%, #38bdf8 100%);
+    background: var(--swatch-system-accent);
   }
   .ac-theme-swatch[data-swatch="system"] .ac-swatch-line {
-    background: rgb(148 163 184 / 0.42);
+    background: var(--swatch-system-line);
   }
 
   /* 明亮日光光场舞台：铺在外框底色之上，供上层通透玻璃表面透出并模糊底层色斑 */
@@ -631,29 +628,21 @@
   }
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="sidebar"] {
-    background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.06) 28%, rgb(255 255 255 / 0) 60%),
-      rgb(255 255 255 / 0.36);
-    border-right: 1px solid rgb(255 255 255 / 0.70);
-    box-shadow:
-      inset -1px 0 0 0 rgb(255 255 255 / 0.45),
-      8px 0 28px -18px rgb(12 74 110 / 0.28);
+    background: var(--frosted-sidebar-bg);
+    border-right: 1px solid var(--frosted-sidebar-border);
+    box-shadow: var(--frosted-sidebar-shadow);
   }
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="topbar"] {
-    background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.42) 0%, rgb(255 255 255 / 0.08) 100%),
-      rgb(255 255 255 / 0.38);
-    border-bottom: 1px solid rgb(255 255 255 / 0.72);
-    box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.85),
-      0 8px 24px -18px rgb(12 74 110 / 0.30);
+    background: var(--frosted-topbar-bg);
+    border-bottom: 1px solid var(--frosted-topbar-border);
+    box-shadow: var(--frosted-topbar-shadow);
   }
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="statusbar"] {
-    background: rgb(255 255 255 / 0.34);
+    background: var(--frosted-statusbar-bg);
     backdrop-filter: blur(calc(28px * var(--perf-blur-scale, 1))) saturate(190%);
-    border-top: 1px solid rgb(255 255 255 / 0.66);
+    border-top: 1px solid var(--frosted-statusbar-border);
   }
 
   /* 主舞台画布：保持通透，不叠加 backdrop-filter，避免成为子元素的 backdrop root 阻断卡片采样画布色光 */
@@ -675,20 +664,15 @@
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="elevated"],
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) .surface-hero {
     backdrop-filter: blur(calc(32px * var(--perf-blur-scale, 1))) saturate(200%);
-    border-color: rgb(255 255 255 / 0.82);
-    box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.92),
-      inset 1px 0 0 0 rgb(255 255 255 / 0.55),
-      inset 0 -1px 0 0 rgb(255 255 255 / 0.35),
-      0 10px 28px -12px rgb(12 74 110 / 0.26),
-      0 28px 60px -30px rgb(2 132 199 / 0.30);
+    border-color: var(--frosted-elevated-border);
+    box-shadow: var(--frosted-elevated-shadow);
   }
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) .sticky.top-0 {
-    background-color: rgb(255 255 255 / 0.46);
+    background-color: var(--frosted-sticky-bg);
     backdrop-filter: blur(calc(30px * var(--perf-blur-scale, 1))) saturate(200%);
-    border-bottom-color: rgb(255 255 255 / 0.70);
-    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.80);
+    border-bottom-color: var(--frosted-sticky-border);
+    box-shadow: var(--frosted-sticky-shadow);
   }
 
   /* 厚光学玻璃浮层：弹层、下拉菜单、选择器、提示框与命令面板 */
@@ -761,7 +745,7 @@
     background: radial-gradient(
       ellipse at 50% 46%,
       transparent var(--ac-vignette-spread, 64%),
-      var(--ac-vignette-edge, rgb(2 4 14 / 0.36)) 100%
+      var(--ac-vignette-edge, var(--ac-vignette-edge-default)) 100%
     );
   }
 

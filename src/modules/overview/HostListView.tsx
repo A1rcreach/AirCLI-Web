@@ -72,7 +72,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
   return (
     <div
       data-host-list=""
-      className="ac-host-card overflow-hidden"
+      data-surface="panel" className="ac-host-card overflow-hidden"
     >
       {/* 桌面表头 */}
       <div className="hidden items-center gap-3 border-b border-line-subtle/70 bg-inset/45 px-4 py-2 text-2xs font-medium text-fg-tertiary wide:grid wide:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_96px_96px_96px_minmax(0,1.2fr)_minmax(0,1.2fr)_auto]">

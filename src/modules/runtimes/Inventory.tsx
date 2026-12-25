@@ -122,7 +122,7 @@ function ImageList({ images }: { images: readonly DockerImage[] }) {
   const shown = all ? sorted : sorted.slice(0, IMAGE_PREVIEW);
   const title = t("runtimes.inventory.images");
   return (
-    <section aria-label={title} className="material-glass flex min-h-0 flex-col gap-2 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex min-h-0 flex-col gap-2 rounded-lg p-4">
       <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
         <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent-fg">
           <Layers aria-hidden className="size-4" />
@@ -178,7 +178,7 @@ function InventoryList({ kind, icon, count, children }: { kind: "network" | "vol
   const { t } = useI18n();
   const title = t(kind === "network" ? "runtimes.inventory.networks" : "runtimes.inventory.volumes");
   return (
-    <section aria-label={title} className="material-glass flex min-h-0 flex-col gap-2 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex min-h-0 flex-col gap-2 rounded-lg p-4">
       <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
         <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent-fg">{icon}</span>
         {title}

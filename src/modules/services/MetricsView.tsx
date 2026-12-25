@@ -198,7 +198,7 @@ function SeriesGrid({ name, collect, catalog, range }: { name: string; collect: 
 
 function MetricCard({ icon, title, value, hint, aside, children }: { icon: ReactNode; title: string; value: ReactNode; hint?: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
@@ -218,7 +218,7 @@ function MetricCard({ icon, title, value, hint, aside, children }: { icon: React
 function IoCard({ icon, title, a, b, notKept }: { icon: ReactNode; title: string; a: Pair; b: Pair; notKept: boolean }) {
   const { t } = useI18n();
   return (
-    <section aria-label={title} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
       <p className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
         <span className="text-accent-fg">{icon}</span>
         {title}

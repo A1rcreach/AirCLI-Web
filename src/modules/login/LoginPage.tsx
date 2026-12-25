@@ -154,7 +154,7 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
           <div
             data-surface="login-card"
             data-login-step={step}
-            className="login-card material-glass material-rim material-rim-flagship relative overflow-hidden rounded-2xl border-transparent p-6 narrow:p-9"
+            data-panel-tone="glass" className="login-card material-rim material-rim-flagship relative overflow-hidden rounded-2xl border-transparent p-6 narrow:p-9"
           >
             <div aria-hidden className="horizon-glow" />
             <div className="mb-5 flex items-center justify-between gap-3 narrow:mb-6">

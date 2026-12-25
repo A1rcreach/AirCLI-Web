@@ -90,7 +90,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
             ];
             return (
               <div className="flex flex-col gap-4">
-                <StatBand label={t("identity.accounts")} stats={stats} className="material-glass hairline-top rounded-xl shadow-floating" />
+                <StatBand label={t("identity.accounts")} stats={stats} panelTone="glass" className="hairline-top rounded-xl shadow-floating" />
                 <FilterBar label={t("common.filter.label")} search={<SearchInput label={t("common.search")} clearLabel={t("common.search.clear")} value={search.q ?? ""} onChange={(q) => setSearch({ q: q || undefined })} placeholder={t("identity.filter.qPlaceholder")} />}>
                   <Select variant="filter" label={t("identity.col.roles")} value={search.role ?? ALL} onValueChange={(v) => setSearch({ role: v === ALL ? undefined : v })} options={[{ value: ALL, label: t("audit.filter.all") }, ...roles.map((r) => ({ value: r, label: r }))]} />
                 </FilterBar>

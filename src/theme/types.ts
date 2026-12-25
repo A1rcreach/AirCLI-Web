@@ -19,8 +19,8 @@ export type MotionPreset = "crisp" | "fluid" | "calm";
 
 export type SoundscapePreset = "studio" | "glass" | "muted";
 
-/** 全站语义表面角色：业务与壳层只声明角色，由主题材质管线映射具体渲染。 */
-export type SurfaceRole = "chrome" | "canvas" | "panel" | "elevated" | "overlay";
+import type { SurfaceRole } from "../primitive/material/types";
+export type { SurfaceRole };
 
 export interface ThemeManifest {
   readonly id: ThemeName;

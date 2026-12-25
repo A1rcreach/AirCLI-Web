@@ -120,7 +120,7 @@ function DiskStack({ disk }: { disk: DiskUsage }) {
   const total = rows.reduce((n, [, u]) => n + u.size, 0);
   const reclaim = rows.reduce((n, [, u]) => n + u.reclaimable, 0);
   return (
-    <div className="material-glass flex flex-col gap-3 rounded-lg p-4">
+    <div data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="type-overline">{t("runtimes.disk.total")}</p>

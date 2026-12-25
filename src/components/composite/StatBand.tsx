@@ -9,6 +9,7 @@ import { bandCellEdges } from "./band";
 export function BandSurface({ className, ...rest }: HTMLAttributes<HTMLElement>) {
   return (
     <section
+      data-surface="panel"
       className={clsx(
         "stagger grid grid-cols-2 overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) bg-(image:--card-sheen) shadow-(--card-shadow) backdrop-blur-(--surface-blur) compact:grid-cols-4",
         className,
@@ -26,9 +27,19 @@ export interface Stat {
   tone?: string;
 }
 
-export function StatBand({ label, stats, className }: { label: string; stats: readonly Stat[]; className?: string }) {
+export function StatBand({
+  label,
+  stats,
+  className,
+  panelTone,
+}: {
+  label: string;
+  stats: readonly Stat[];
+  className?: string;
+  panelTone?: "glass";
+}) {
   return (
-    <BandSurface aria-label={label} className={className}>
+    <BandSurface aria-label={label} data-panel-tone={panelTone} className={className}>
       {stats.map((s, i) => (
         <div key={s.key} className={clsx("flex flex-col gap-1.5 px-4 py-3.5 narrow:px-5 narrow:py-4", bandCellEdges(i))}>
           <p className="flex items-center gap-2 text-xs text-fg-tertiary">

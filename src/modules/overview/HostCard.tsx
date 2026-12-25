@@ -179,6 +179,7 @@ export function HostCard({ item }: HostCardProps) {
     <SharedSurface id={sharedId("host", item.id, "surface")}>
       <article
         {...prefetchProps}
+        data-surface="panel"
         data-host-card={item.id}
         data-host-online={online ? "true" : "false"}
         className={clsx(
