@@ -160,3 +160,25 @@ describe("渲染能力对象驱动主题材质上限（Tier 0/1/2）", () => {
     }
   });
 });
+
+import { appearancePrefsStore, isAppearanceThemeChoice, patchAppearancePrefs, resetAppearancePrefs } from "./appearance-prefs";
+import { resolveAuroraTheme, AURORA_PALETTES } from "../primitive/shader/auroraPalettes";
+
+describe("Batch A 单一真相源与全主题回归", () => {
+  it("appearancePrefs 完整支持全量 THEMES（含 violet/slate/lumen）与 system", () => {
+    for (const t of [...THEMES, "system"] as const) {
+      expect(isAppearanceThemeChoice(t)).toBe(true);
+      patchAppearancePrefs({ theme: t });
+      expect(appearancePrefsStore.get().theme).toBe(t);
+    }
+    expect(isAppearanceThemeChoice("unknown-theme")).toBe(false);
+    resetAppearancePrefs();
+  });
+
+  it("auroraPalettes 与 resolveAuroraTheme 覆盖全量 THEMES（含 lumen）", () => {
+    for (const t of THEMES) {
+      expect(AURORA_PALETTES[t]).toBeDefined();
+      expect(resolveAuroraTheme(t)).toBe(t);
+    }
+  });
+});

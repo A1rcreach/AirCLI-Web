@@ -125,5 +125,5 @@ export interface ThemeRuntimeBundle {
 export interface ThemePlugin {
   readonly manifest: ThemeManifest;
   /** 基于动态 import() 的按需运行时加载器；常规纯 Token 主题省略此项，保持 0 KB 额外包体。 */
-  readonly loadRuntime?: () => Promise<ThemeRuntimeBundle>;
+  readonly loadRuntime?: (signal: AbortSignal) => Promise<ThemeRuntimeBundle>;
 }

@@ -229,7 +229,7 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
 
   it("业务模块 src/modules 禁止对具体主题名做条件分支判断", () => {
     const moduleFiles = runtime.filter((f) => f.rel.startsWith("modules/"));
-    const themeBranchRe = /\btheme\s*[!=]==?\s*["'](?:light|dark|glass|violet|slate)["']/;
+    const themeBranchRe = new RegExp(`\\btheme\\s*[!=]==?\\s*["'](?:${THEMES.join("|")})["']`);
     const offenders = moduleFiles.filter((f) => themeBranchRe.test(f.text));
     expect(offenders.map((f) => f.rel)).toEqual([]);
   });

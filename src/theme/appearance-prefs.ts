@@ -1,8 +1,13 @@
 import { createStorageStore, jsonCodec, STORAGE_KEYS, useStorageValue } from "../primitive/storage";
 import { includesLiteral } from "../primitive/includes-literal";
+import { THEMES, type ThemeName } from "../primitive/theme/types";
 
-export const APPEARANCE_THEMES = ["dark", "light", "glass", "system"] as const;
-export type AppearanceThemeChoice = (typeof APPEARANCE_THEMES)[number];
+export const APPEARANCE_THEMES = [...THEMES, "system"] as const;
+export type AppearanceThemeChoice = ThemeName | "system";
+
+export function isAppearanceThemeChoice(value: unknown): value is AppearanceThemeChoice {
+  return includesLiteral(APPEARANCE_THEMES, value);
+}
 
 export const APPEARANCE_DENSITIES = ["comfortable", "compact"] as const;
 export type AppearanceDensityChoice = (typeof APPEARANCE_DENSITIES)[number];
@@ -30,8 +35,8 @@ function validatePrefs(raw: unknown): AppearancePrefs | undefined {
     motion?: AppearanceMotionChoice;
     locale?: AppearanceLocaleChoice;
   } = {};
-  if (includesLiteral(APPEARANCE_THEMES, obj.theme)) {
-    next.theme = obj.theme as AppearanceThemeChoice;
+  if (isAppearanceThemeChoice(obj.theme)) {
+    next.theme = obj.theme;
   }
   if (includesLiteral(APPEARANCE_DENSITIES, obj.density)) {
     next.density = obj.density as AppearanceDensityChoice;

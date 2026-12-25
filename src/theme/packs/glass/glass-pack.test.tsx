@@ -200,7 +200,7 @@ describe("旗舰玻璃主题：动态光场舞台、Tier C 皮肤与懒加载运
 
     const loader = glassPlugin.loadRuntime;
     if (!loader) throw new Error('glass loadRuntime missing');
-    const bundle = await loader();
+    const bundle = await loader(new AbortController().signal);
     expect(bundle.Stage).toBeDefined();
     expect(bundle.skins?.button).toBeDefined();
     expect(bundle.skins?.card).toBeDefined();

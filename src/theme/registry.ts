@@ -54,7 +54,12 @@ const THEME_PLUGINS: Readonly<Record<ThemeName, ThemePlugin>> = {
       motionPreset: "fluid",
       soundscapePreset: "glass",
     },
-    loadRuntime: () => import("./packs/glass"),
+    loadRuntime: async (signal) => {
+      if (signal.aborted) throw new DOMException("Theme runtime load aborted", "AbortError");
+      const bundle = await import("./packs/glass");
+      if (signal.aborted) throw new DOMException("Theme runtime load aborted", "AbortError");
+      return bundle;
+    },
   },
   violet: {
     manifest: {
@@ -87,7 +92,12 @@ const THEME_PLUGINS: Readonly<Record<ThemeName, ThemePlugin>> = {
       motionPreset: "crisp",
       soundscapePreset: "studio",
     },
-    loadRuntime: () => import("./packs/lumen"),
+    loadRuntime: async (signal) => {
+      if (signal.aborted) throw new DOMException("Theme runtime load aborted", "AbortError");
+      const bundle = await import("./packs/lumen");
+      if (signal.aborted) throw new DOMException("Theme runtime load aborted", "AbortError");
+      return bundle;
+    },
   },
   slate: {
     manifest: {

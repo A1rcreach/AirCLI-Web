@@ -7,7 +7,10 @@
  * - violet / slate：同步各自主题色阶与微暖色散高光。
  */
 
-export type AuroraThemeName = "dark" | "light" | "glass" | "violet" | "slate";
+import { includesLiteral } from "../includes-literal";
+import { THEMES, type ThemeName } from "../theme/names";
+
+export type AuroraThemeName = ThemeName;
 export type Vec3 = readonly [number, number, number];
 
 export interface AuroraPalette {
@@ -90,11 +93,19 @@ export const AURORA_PALETTES: Readonly<Record<AuroraThemeName, AuroraPalette>> =
     lightMode: 0,
     intensity: 0.50,
   },
+  lumen: {
+    bg: hexToVec3(7, 9, 16),         // Deep Optical Obsidian
+    c1: hexToVec3(52, 68, 138),      // Cobalt Prism Skeleton
+    c2: hexToVec3(138, 116, 255),    // Precision Violet Filament
+    c3: hexToVec3(160, 228, 255),    // Optical Cyan Caustic
+    c4: hexToVec3(208, 236, 255),    // Prism Frost
+    c5: hexToVec3(248, 252, 255),    // Specular Edge
+    c6: hexToVec3(255, 216, 232),    // Warm Caustic Accent
+    lightMode: 0,
+    intensity: 0.58,
+  },
 };
 
 export function resolveAuroraTheme(raw: string | undefined | null): AuroraThemeName {
-  if (raw === "light" || raw === "glass" || raw === "violet" || raw === "slate" || raw === "dark") {
-    return raw;
-  }
-  return "dark";
+  return includesLiteral(THEMES, raw) ? raw : "dark";
 }

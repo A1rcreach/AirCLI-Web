@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
-import { patchAppearancePrefs, useAppearancePrefs, type AppearanceThemeChoice } from "./appearance-prefs";
+import { isAppearanceThemeChoice, patchAppearancePrefs, useAppearancePrefs } from "./appearance-prefs";
 import {
   applyTheme,
   DEFAULT_THEME,
@@ -134,8 +134,8 @@ export function ThemeProvider({
       ) as MaterialTier;
 
       const persistAndApply = () => {
-        if (next === "system" || next === "dark" || next === "light" || next === "glass") {
-          patchAppearancePrefs({ theme: next as AppearanceThemeChoice });
+        if (isAppearanceThemeChoice(next)) {
+          patchAppearancePrefs({ theme: next });
         }
         applyTheme(targetTheme, document.documentElement, {
           reducedTransparency,
@@ -154,8 +154,8 @@ export function ThemeProvider({
     const setThemeSetting = (next: ThemeSetting, options?: ThemeSwitchOptions) => {
       const targetTheme = themeFromSetting(next, dark);
       if (targetTheme === theme) {
-        if (next === "system" || next === "dark" || next === "light" || next === "glass") {
-          patchAppearancePrefs({ theme: next as AppearanceThemeChoice });
+        if (isAppearanceThemeChoice(next)) {
+          patchAppearancePrefs({ theme: next });
         }
         void setSetting("ui.theme", next).catch(() => undefined);
         return;

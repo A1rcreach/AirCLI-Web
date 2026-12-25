@@ -367,4 +367,21 @@ describe("对抗自审回归：自保隔离与彻底清场", () => {
     expect(root.style.getPropertyValue("--color-bg-page")).toBe("");
     expect(root.style.getPropertyValue("--color-text-primary")).toBe("");
   });
+
+  it("exportTokensCssDiff 将 --lumen-* 路由到 lumen-pack.css @layer theme-override 而非 tokens.css", () => {
+    const diff = exportTokensCssDiff(
+      "lumen",
+      {
+        "--color-accent-solid": "#38bdf8",
+        "--lumen-fresnel-strength": "0.85",
+      },
+      {
+        "--color-accent-solid": "#c2edff",
+        "--lumen-fresnel-strength": "0.7",
+      },
+    );
+    expect(diff).toContain("src/styles/tokens.css (@layer tokens)");
+    expect(diff).toContain("src/theme/packs/lumen/lumen-pack.css (@layer theme-override)");
+    expect(diff).toContain("--lumen-fresnel-strength: 0.85;");
+  });
 });

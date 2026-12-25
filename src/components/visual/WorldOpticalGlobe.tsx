@@ -95,6 +95,20 @@ function getGlobePalette(theme: ThemeName | undefined): GlobeThemePalette {
         warningMarker: [0.98, 0.75, 0.14],
         offlineMarker: [0.58, 0.64, 0.72],
       };
+    case "lumen":
+      return {
+        dark: 1,
+        diffuse: 1.9,
+        mapBrightness: 7.4,
+        mapBaseBrightness: 0.04,
+        baseColor: [0.10, 0.13, 0.21],
+        markerColor: [0.64, 0.88, 1.0],
+        glowColor: [0.58, 0.78, 1.0],
+        arcColor: [0.76, 0.68, 1.0],
+        onlineMarker: [0.26, 0.88, 0.68],
+        warningMarker: [0.98, 0.76, 0.18],
+        offlineMarker: [0.54, 0.60, 0.70],
+      };
     case "dark":
     default:
       // 极夜中性炭黑球体 + Dawn Rose 玫瑰粉微光点 + Daylight Ice 冰川青边缘辉光

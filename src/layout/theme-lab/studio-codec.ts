@@ -150,43 +150,83 @@ export function importPresetJson(rawJson: string): ImportPresetResult {
   return { ok: true, theme: obj.theme, name, patch, warnings };
 }
 
-/** 导出可直接贴回 src/styles/tokens.css（或 lumen-pack.css）的分组 CSS diff 块。 */
+/**
+ * 按令牌实际定义层路由导出目标，避免将 @layer theme-override 中的主题包专属变量（如 --lumen-*）
+ * 错误建议贴回 src/styles/tokens.css 的 @layer tokens（否则会被 theme-override 层静默覆盖）。
+ */
+function resolveExportDestination(
+  theme: ThemeName,
+  tokenName: string,
+): { readonly file: string; readonly layer: "tokens" | "theme-override"; readonly selector: string } {
+  if (tokenName.startsWith("--lumen-")) {
+    return {
+      file: "src/theme/packs/lumen/lumen-pack.css",
+      layer: "theme-override",
+      selector: `[data-theme="lumen"]`,
+    };
+  }
+  return {
+    file: "src/styles/tokens.css",
+    layer: "tokens",
+    selector: `[data-theme="${theme}"]`,
+  };
+}
+
+/** 导出可直接贴回目标 CSS 文件与对应 @layer 的分组 CSS diff 块。 */
 export function exportTokensCssDiff(
   theme: ThemeName,
   overrides: TokenOverrides,
   baselines: Readonly<Record<string, string>>,
 ): string {
-  const grouped = new Map<TokenGroupId, { name: string; from: string; to: string }[]>();
+  type Entry = { name: string; from: string; to: string };
+  type Block = {
+    readonly file: string;
+    readonly layer: "tokens" | "theme-override";
+    readonly selector: string;
+    readonly grouped: Map<TokenGroupId, Entry[]>;
+  };
+
+  const blocks = new Map<string, Block>();
 
   for (const [name, value] of Object.entries(overrides)) {
     const spec = TOKEN_MAP.get(name);
     if (!spec) continue;
     const from = baselines[name] ?? "";
     if (value === from) continue;
-    const list = grouped.get(spec.group) ?? [];
+    const dest = resolveExportDestination(theme, name);
+    const key = `${dest.file}::${dest.layer}::${dest.selector}`;
+    let block = blocks.get(key);
+    if (!block) {
+      block = { ...dest, grouped: new Map() };
+      blocks.set(key, block);
+    }
+    const list = block.grouped.get(spec.group) ?? [];
     list.push({ name, from, to: value });
-    grouped.set(spec.group, list);
+    block.grouped.set(spec.group, list);
   }
 
-  if (grouped.size === 0) {
+  if (blocks.size === 0) {
     return `/* [data-theme="${theme}"] 当前没有相对 tokens.css 的令牌修改 */`;
   }
 
-  const lines: string[] = [
-    `/* AirCreach Theme Studio Diff · target: [data-theme="${theme}"] */`,
-    `[data-theme="${theme}"] {`,
-  ];
-
-  for (const group of TOKEN_GROUPS) {
-    const entries = grouped.get(group.id);
-    if (!entries || entries.length === 0) continue;
-    lines.push(`  /* ── ${group.label.zh} (${group.label.en}) ── */`);
-    for (const entry of entries) {
-      const comment = entry.from ? ` /* ${entry.from} -> ${entry.to} */` : "";
-      lines.push(`  ${entry.name}: ${entry.to};${comment}`);
+  const out: string[] = [];
+  for (const block of blocks.values()) {
+    const lines: string[] = [
+      `/* AirCreach Theme Studio Diff · target: ${block.file} (@layer ${block.layer}) */`,
+      `${block.selector} {`,
+    ];
+    for (const group of TOKEN_GROUPS) {
+      const entries = block.grouped.get(group.id);
+      if (!entries || entries.length === 0) continue;
+      lines.push(`  /* ── ${group.label.zh} (${group.label.en}) ── */`);
+      for (const entry of entries) {
+        const comment = entry.from ? ` /* ${entry.from} -> ${entry.to} */` : "";
+        lines.push(`  ${entry.name}: ${entry.to};${comment}`);
+      }
     }
+    lines.push("}");
+    out.push(lines.join("\n"));
   }
 
-  lines.push("}");
-  return lines.join("\n");
+  return out.join("\n\n");
 }

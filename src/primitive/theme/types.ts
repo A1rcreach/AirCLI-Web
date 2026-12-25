@@ -1,11 +1,4 @@
-export const THEMES = ["light", "dark", "glass", "violet", "slate", "lumen"] as const;
-export type ThemeName = (typeof THEMES)[number];
-
-/** 表面材质模式：solid 为实色基底，frosted 为多层模糊玻璃，refractive 为阶段 3 预留的光学折射管线。 */
-export type SurfaceMode = "solid" | "frosted" | "refractive";
-
-/** 材质渲染降级档位：0 = 实色/减弱透明降级，1 = 标准光学模糊玻璃，2 = 运行时能力探测折射玻璃。 */
-export type MaterialTier = 0 | 1 | 2;
+export { THEMES, type MaterialTier, type SurfaceMode, type ThemeName } from "./names";
 
 import type { RenderCapability, RenderMaterialTier } from "../render";
 

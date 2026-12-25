@@ -24,20 +24,21 @@ import { useTheme } from "../theme/theme-context";
 import { extractOriginFromEvent } from "../primitive/theme";
 import { useSoundscape } from "../primitive/soundscape";
 import {
-  APPEARANCE_THEMES,
   patchAppearancePrefs,
   useAppearancePrefs,
   type AppearanceDensityChoice,
   type AppearanceMotionChoice,
-  type AppearanceThemeChoice,
 } from "../theme/appearance-prefs";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
 import { SPRING_SNAPPY } from "../motion";
 import { Tooltip } from "../components/base/Tooltip";
 
+const QUICK_APPEARANCE_THEMES = ["dark", "light", "glass", "system"] as const;
+type QuickAppearanceThemeChoice = (typeof QUICK_APPEARANCE_THEMES)[number];
+
 const THEME_META: Readonly<
   Record<
-    AppearanceThemeChoice,
+    QuickAppearanceThemeChoice,
     {
       readonly labelKey:
         | "shell.appearance.theme.dark"
@@ -168,7 +169,7 @@ export function AppearancePopover() {
                     {t("shell.appearance.theme")}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    {APPEARANCE_THEMES.map((choice) => {
+                    {QUICK_APPEARANCE_THEMES.map((choice) => {
                       const meta = THEME_META[choice];
                       const Icon = meta.icon;
                       const selected = themeSetting === choice;
