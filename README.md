@@ -67,7 +67,7 @@ node scripts/check-dist.mjs
 
 ## 设计文档
 
-详细设计规范与架构约定见 [`docs/design/README.md`](./docs/design/README.md)。仍未做事项见 [`docs/todo/ui-review.md`](./docs/todo/ui-review.md)。历史材料见 [`docs/archive/`](./docs/archive/README.md)。
+详细设计规范与架构约定见 [`docs/design/README.md`](./docs/design/README.md)。仍未做事项见 [`docs/todo/remaining.md`](./docs/todo/remaining.md)。历史材料见 [`docs/archive/`](./docs/archive/README.md)。
 
 - [品牌规范与字体排印](./docs/design/brand.md)
 - [设计令牌与排版阶梯](./docs/design/tokens.md)
