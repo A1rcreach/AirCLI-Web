@@ -1,12 +1,8 @@
 import { nodes as nodesZh } from "../zh-CN/nodes";
 
 export const nodes: Record<keyof typeof nodesZh, string> = {
-  "nodes.sections": "Host sections",
-  "nodes.tab.fleet": "Host directory",
-  "nodes.tab.tokens": "Join tokens",
   "nodes.tab.sync": "Cross-host sync",
   "nodes.tab.restore": "Restore jobs",
-  "nodes.tab.enroll": "Enrollment",
   "nodes.sync.back": "Back to sync jobs",
   "nodes.restore.back": "Back to restore jobs",
   "nodes.hub.title": "Hub",
@@ -27,6 +23,7 @@ export const nodes: Record<keyof typeof nodesZh, string> = {
   "nodes.hub.enabled": "Hub enabled",
   "nodes.hub.disabled": "Hub disabled",
   "nodes.fleet.title": "Hosts",
+  "nodes.fleet.desc": "Hosts already joined to the cluster, their online state, and hub status.",
   "nodes.fleet.count": "{n} hosts",
   "nodes.fleet.empty": "No enrolled hosts yet.",
   "nodes.fleet.emptyHint": "Enable the hub and issue a join token, or enroll this machine under Join hub.",

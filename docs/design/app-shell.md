@@ -38,7 +38,7 @@
 
 `/governance` 重定向到 `/governance/enroll`。侧栏按 `GOVERNANCE_NAV_SECTIONS`：
 
-1. **主机接入**（`/governance/enroll`）
+1. **主机接入**：主机名录、接入向导、加入令牌（`/governance/enroll`、`/governance/enroll/setup`、`/governance/enroll/tokens`）
 2. **身份**：账号、API 令牌、凭据（`/governance/identity/accounts`、`/governance/identity/tokens`、`/governance/identity/credentials`）
 3. **单点登录**：用户、OIDC、票据（`/governance/sso/users`、`/governance/sso/oidc`、`/governance/sso/tickets`）
 4. **平台**：临时提权、审计、告警外送、备份、系统设置（`/governance/jit`、`/governance/audit`、`/governance/alert-delivery`、`/governance/backups`、`/governance/settings`）

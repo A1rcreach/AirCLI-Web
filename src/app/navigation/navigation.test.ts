@@ -81,6 +81,19 @@ describe("统一声明式导航树：路径匹配与权限门卫收敛", () => {
     expect(alerts.moduleId).toBe("service-alerts");
     expect(alerts.requires).toBe("service.monitor.alerts");
 
+    const directory = matchNavPath("/governance/enroll");
+    expect(directory.chain.map((c) => c.node.id)).toEqual(["gov:fleetDirectory"]);
+    expect(directory.requires).toBe("node.list");
+
+    const setup = matchNavPath("/governance/enroll/setup");
+    expect(setup.moduleId).toBe("fleet");
+    expect(setup.chain.map((c) => c.node.id)).toEqual(["gov:enrollSetup"]);
+    expect(setup.requires).toBe("node.hub.status");
+
+    const joinTokens = matchNavPath("/governance/enroll/tokens");
+    expect(joinTokens.chain.map((c) => c.node.id)).toEqual(["gov:enrollTokens"]);
+    expect(joinTokens.requires).toBe("node.token.list");
+
     const roles = matchNavPath("/governance/identity/roles/admin");
     expect(roles.moduleId).toBe("identity");
     expect(roles.requires).toBe("access.show");
@@ -115,6 +128,23 @@ describe("统一声明式导航树：多表面投影与多层面包屑", () => {
     ]);
     expect(identityGroup?.items[1]?.active).toBe(true);
 
+    const enrollGroup = govSections.find((s) => s.id === "enroll");
+    expect(enrollGroup?.title).toBe("nav.gov.group.enroll");
+    expect(enrollGroup?.items.map((i) => [i.id, i.path])).toEqual([
+      ["gov:fleetDirectory", "/governance/enroll"],
+      ["gov:enrollSetup", "/governance/enroll/setup"],
+      ["gov:enrollTokens", "/governance/enroll/tokens"],
+    ]);
+    const tokensSections = projectSidebarSections({
+      pathname: "/governance/enroll/tokens",
+      scope: parseAppScope("/governance/enroll/tokens"),
+      translate: identityTranslate,
+      navDenial: allowAll,
+      catalog: SAMPLE_CATALOG,
+      locale: "zh-CN",
+    });
+    expect(tokensSections.find((s) => s.id === "enroll")?.items.filter((i) => i.active).map((i) => i.id)).toEqual(["gov:enrollTokens"]);
+
     const settingsGroup = govSections.find((s) => s.id === "settings");
     expect(settingsGroup?.items.length).toBeGreaterThan(0);
 
@@ -124,6 +154,9 @@ describe("统一声明式导航树：多表面投影与多层面包屑", () => {
     const cmds = projectNavCommands({ activeHostId: "edge-1", translate: identityTranslate, navDenial: allowAll });
     expect(cmds.some((c) => c.path === "/governance/identity/roles")).toBe(true);
     expect(cmds.some((c) => c.path === "/hosts/$hostId/alerts")).toBe(true);
+    for (const path of ["/governance/enroll/setup", "/governance/enroll/tokens"]) {
+      expect(cmds.some((c) => c.path === path)).toBe(true);
+    }
   });
 
   it("多层面包屑：服务深层子页、动态实体骨架占位、无权父级降级为不可点击文本", () => {
@@ -162,6 +195,15 @@ describe("统一声明式导航树：多表面投影与多层面包屑", () => {
       navDenial: allowAll,
     });
     expect(govCrumbs.map((c) => c.label)).toEqual(["nav.global.governance", "nav.gov.identityRoles", "admin"]);
+
+    const setupCrumbs = projectBreadcrumbs("/governance/enroll/setup", {
+      translate: identityTranslate,
+      navDenial: allowAll,
+    });
+    expect(setupCrumbs.map((c) => ({ label: c.label, current: c.current }))).toEqual([
+      { label: "nav.global.governance", current: false },
+      { label: "nav.gov.enrollSetup", current: true },
+    ]);
 
     const accountCrumbs = projectBreadcrumbs("/account/settings/appearance", {
       translate: identityTranslate,

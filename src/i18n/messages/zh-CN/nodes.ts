@@ -1,10 +1,6 @@
 export const nodes = {
-  "nodes.sections": "主机分区",
-  "nodes.tab.fleet": "主机名录",
-  "nodes.tab.tokens": "加入令牌",
   "nodes.tab.sync": "跨机同步",
   "nodes.tab.restore": "恢复任务",
-  "nodes.tab.enroll": "接入向导",
   "nodes.sync.back": "返回跨机同步",
   "nodes.restore.back": "返回恢复任务",
   "nodes.hub.title": "Hub",
@@ -25,6 +21,7 @@ export const nodes = {
   "nodes.hub.enabled": "已启用 Hub",
   "nodes.hub.disabled": "已关闭 Hub",
   "nodes.fleet.title": "主机名录",
+  "nodes.fleet.desc": "已接入集群的主机名录、在线状态与 Hub 运行态势。",
   "nodes.fleet.count": "{n} 台",
   "nodes.fleet.empty": "还没有登记的主机。",
   "nodes.fleet.emptyHint": "启用 Hub 后签发加入令牌，或在他机用「加入 Hub」登记。",

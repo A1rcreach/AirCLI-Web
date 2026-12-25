@@ -13,7 +13,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useDomainQuery, queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { unixSeconds, useNow } from "../../primitive/time";
-import { NodesScaffold } from "./NodesScaffold";
+import { FleetScaffold } from "./FleetScaffold";
 import type { CreatedToken, JoinToken } from "./source";
 
 /** /nodes/tokens：加入令牌；明文只在创建结果对话框出现一次。 */
@@ -90,7 +90,7 @@ export function TokensPage() {
   });
 
   return (
-    <NodesScaffold
+    <FleetScaffold
       section="tokens"
       actions={
         <div className="flex gap-2">
@@ -108,17 +108,13 @@ export function TokensPage() {
           const active = list.filter((x) => !x.revokedAt);
           return (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="type-title text-fg">{t("nodes.tab.tokens")}</h2>
-                <p className="mt-1 text-sm text-fg-secondary">{t("nodes.token.listHint")}</p>
-              </div>
+            <div className="flex justify-end">
               <span className="text-xs text-fg-tertiary">{t("nodes.token.count", { n: active.length })}</span>
             </div>
             {active.length === 0 ? (
               <EmptyState icon={<KeyRound className="size-5" />} title={t("nodes.token.empty")} description={t("nodes.token.emptyHint")} />
             ) : (
-              <DataTable label={t("nodes.tab.tokens")} columns={columns} rows={active} rowKey={(x) => x.id} empty={t("nodes.token.empty")} />
+              <DataTable label={t("nav.gov.enrollTokens")} columns={columns} rows={active} rowKey={(x) => x.id} empty={t("nodes.token.empty")} />
             )}
           </div>
           );
@@ -190,6 +186,6 @@ export function TokensPage() {
           ) : null}
         </DialogContent>
       </Dialog>
-    </NodesScaffold>
+    </FleetScaffold>
   );
 }

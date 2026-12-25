@@ -65,3 +65,42 @@ describe("加入令牌", () => {
     await waitFor(() => expect(screen.queryByText("JOIN-SECRET-ONCE")).toBeNull());
   });
 });
+
+describe("主机接入导航拆分", () => {
+  const sidebar = () => document.querySelector('[data-part="sidebar"]') as HTMLElement;
+
+  it("治理侧栏把主机名录 / 接入向导 / 加入令牌拆为独立项，页面不再有胶囊 Tab", async () => {
+    await renderRoute("/governance/enroll/setup", { fleetSource: createTestFleetSource(), accessSource: access() });
+    const nav = await screen.findByRole("heading", { level: 1, name: "接入向导" });
+    expect(nav).toBeTruthy();
+    const links = within(sidebar()).getAllByRole("link").map((a) => [a.textContent?.trim(), a.getAttribute("href")]);
+    expect(links).toEqual(
+      expect.arrayContaining([
+        ["主机名录", "/governance/enroll"],
+        ["接入向导", "/governance/enroll/setup"],
+        ["加入令牌", "/governance/enroll/tokens"],
+      ]),
+    );
+    expect(within(sidebar()).queryByRole("link", { name: "主机接入" })).toBeNull();
+    expect(within(sidebar()).getByRole("link", { name: "接入向导" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("navigation", { name: "主机分区" })).toBeNull();
+    expect(document.querySelector('a[href="/governance/enroll/tokens"][role="tab"]')).toBeNull();
+  });
+
+  it("只有读名录权限时，加入令牌与接入向导侧栏项不可进入，直达令牌页显示无权", async () => {
+    const listOnly = createTestFactSource({ ops: { "node.list": verdict(true, "read", "standard") } });
+    await renderRoute("/governance/enroll", { fleetSource: createTestFleetSource(), accessSource: listOnly });
+    expect(await screen.findByRole("heading", { level: 1, name: "主机名录" })).toBeTruthy();
+    for (const name of ["加入令牌", "接入向导"]) {
+      const item = within(sidebar()).getByText(name).closest("a, [aria-disabled], li");
+      expect(item?.closest("a")).toBeNull();
+    }
+  });
+
+  it("只有读名录权限直达加入令牌页时被门禁拦截", async () => {
+    const listOnly = createTestFactSource({ ops: { "node.list": verdict(true, "read", "standard") } });
+    await renderRoute("/governance/enroll/tokens", { fleetSource: createTestFleetSource(), accessSource: listOnly });
+    expect(await screen.findByText("无权查看")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "签发令牌" })).toBeNull();
+  });
+});

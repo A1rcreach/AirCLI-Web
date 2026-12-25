@@ -21,6 +21,8 @@ export type HostSection =
 
 export type GovernanceSection =
   | "enroll"
+  | "enrollSetup"
+  | "enrollTokens"
   | "identityAccounts"
   | "identityRoles"
   | "identityTokens"
@@ -113,6 +115,11 @@ function resolveGovernanceSection(second: string, third: string): GovernanceSect
     if (third === "oidc") return "ssoOidc";
     if (third === "tickets") return "ssoTickets";
     return "ssoUsers";
+  }
+  if (second === "enroll") {
+    if (third === "setup") return "enrollSetup";
+    if (third === "tokens") return "enrollTokens";
+    return "enroll";
   }
   return DIRECT_GOV_SECTIONS.has(second) ? (second as GovernanceSection) : "enroll";
 }

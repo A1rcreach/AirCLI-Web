@@ -13,12 +13,13 @@ import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useNavigation } from "../../routing";
 import { useAppClient, useDomainQuery, queryKeys, useTelemetryCluster } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useAvailability } from "../../access";
 import { SpotlightCard } from "../../motion";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { resolveHostMeta } from "../../node-scope/host-meta";
 import { MetricFlow, CapabilityBadges, HairlineMeter, KpiTile, MetricIcon, OsBadge, RegionBadge } from "../../components/visual";
 import { TrafficBarChart } from "../../components/charts";
-import { NodesScaffold } from "./NodesScaffold";
+import { FleetScaffold } from "./FleetScaffold";
 import { HubPanel } from "./HubPanel";
 import { NodeStatusBadge } from "./labels";
 import { asNodeStatus, staleHint } from "./model";
@@ -31,6 +32,8 @@ export function NodesPage() {
   const client = useAppClient();
   const now = useNow();
   const { navigate } = useNavigation();
+  const canListTokens = useAvailability("node.token.list").state === "available";
+  const canReadHub = useAvailability("node.hub.status").state === "available";
   const hub = useDomainQuery(queryKeys.hub.fleet.hubStatus, (signal) => source.hubStatus(signal));
   const nodes = useDomainQuery(queryKeys.hub.fleet.list, (signal) => source.list(signal));
   const telemetry = useTelemetryCluster(true);
@@ -108,8 +111,8 @@ export function NodesPage() {
   ];
 
   return (
-    <NodesScaffold
-      section="fleet"
+    <FleetScaffold
+      section="directory"
       actions={
         <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
           {t("common.refresh")}
@@ -157,8 +160,7 @@ export function NodesPage() {
           {(fleet) => (
             <div className="flex flex-col gap-5">
               <section className="flex flex-col gap-2.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="type-title text-fg">{t("nodes.fleet.title")}</h2>
+                <div className="flex items-baseline justify-end gap-3">
                   <span className="font-mono text-xs text-fg-tertiary">{t("nodes.fleet.count", { n: fleet.length })}</span>
                 </div>
                 {fleet.length === 0 ? (
@@ -167,14 +169,20 @@ export function NodesPage() {
                     title={t("nodes.fleet.empty")}
                     description={t("nodes.fleet.emptyHint")}
                     actions={
-                      <>
-                        <AppLink to="/governance/enroll/tokens" className={buttonClassName("secondary", "md")}>
-                          {t("nodes.tab.tokens")}
-                        </AppLink>
-                        <AppLink to="/governance/enroll/setup" className={buttonClassName("primary", "md")}>
-                          {t("nodes.tab.enroll")}
-                        </AppLink>
-                      </>
+                      canListTokens || canReadHub ? (
+                        <>
+                          {canListTokens ? (
+                            <AppLink to="/governance/enroll/tokens" className={buttonClassName("secondary", "md")}>
+                              {t("nav.gov.enrollTokens")}
+                            </AppLink>
+                          ) : null}
+                          {canReadHub ? (
+                            <AppLink to="/governance/enroll/setup" className={buttonClassName("primary", "md")}>
+                              {t("nav.gov.enrollSetup")}
+                            </AppLink>
+                          ) : null}
+                        </>
+                      ) : undefined
                     }
                   />
                 ) : (
@@ -314,6 +322,6 @@ export function NodesPage() {
           )}
         </ResourceView>
       </div>
-    </NodesScaffold>
+    </FleetScaffold>
   );
 }

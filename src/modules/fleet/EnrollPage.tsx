@@ -9,7 +9,7 @@ import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
-import { NodesScaffold } from "./NodesScaffold";
+import { FleetScaffold } from "./FleetScaffold";
 import type { HubStatus } from "./source";
 
 /** 本机登记到别的 Hub（Hub 未启用，但有节点编号与 Hub 地址）。启用 Hub 后本机也会有 node_id，不能据此当成已登记。 */
@@ -55,7 +55,7 @@ export function EnrollPage() {
     invalidate: [queryKeys.hub.fleet.all],
   });
   return (
-    <NodesScaffold section="enroll">
+    <FleetScaffold section="setup">
       <ResourceView resource={hub}>
         {(s) => {
           const hubOn = isLocalHub(s);
@@ -121,6 +121,6 @@ export function EnrollPage() {
           );
         }}
       </ResourceView>
-    </NodesScaffold>
+    </FleetScaffold>
   );
 }

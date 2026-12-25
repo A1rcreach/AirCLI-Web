@@ -74,6 +74,18 @@ describe("routing/scope 作用域派生与保留页切主机", () => {
       subpath: "/restore/rst-1",
     });
 
+    expect(parseAppScope("/governance/enroll")).toEqual({
+      kind: "governance",
+      section: "enroll",
+    });
+    expect(parseAppScope("/governance/enroll/setup")).toEqual({
+      kind: "governance",
+      section: "enrollSetup",
+    });
+    expect(parseAppScope("/governance/enroll/tokens")).toEqual({
+      kind: "governance",
+      section: "enrollTokens",
+    });
     expect(parseAppScope("/governance/identity/accounts")).toEqual({
       kind: "governance",
       section: "identityAccounts",

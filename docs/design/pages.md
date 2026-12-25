@@ -24,7 +24,9 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
 | 单机 | 系统信息 | `/hosts/$hostId/system` | `system.config.show` | 主机代理与控制服务静态配置及内部通道证书代次（只读） |
 | 单机 | 配置同步 | `/hosts/$hostId/sync` | `node.sync.list` | 多机配置同步任务下发与结果追踪 |
 | 单机 | 异地恢复 | `/hosts/$hostId/restore` | `node.restore.list` | 跨节点恢复计划与路径重映射确认 |
-| 治理 | 主机接入 | `/governance/enroll` | `node.list` | Hub 状态、节点名录、加入令牌与本机接入引导 |
+| 治理 | 主机名录 | `/governance/enroll` | `node.list` | 已接入集群的主机名录与 Hub 状态 |
+| 治理 | 接入向导 | `/governance/enroll/setup` | `node.hub.status` | 本机接入 Hub 引导 |
+| 治理 | 加入令牌 | `/governance/enroll/tokens` | `node.token.list` | 节点加入令牌签发与吊销（创建时单次明文展示） |
 | 治理 | 身份和权限 | `/governance/identity/accounts` | `identity.account.list` | 管理员账号、角色、API 令牌与远程 CLI 证书 |
 | 治理 | 单点登录 | `/governance/sso/users` | `sso.account.list` | SSO 受管账号、活跃会话、OIDC 与票据 |
 | 治理 | 临时提权 | `/governance/jit` | `jit.grant.request` | 临时提权申请、审批队列与有效授权 |
@@ -68,9 +70,9 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
     /hosts/$hostId/sync | /$id         多机配置同步任务
     /hosts/$hostId/restore | /$id      跨节点恢复计划与路径重映射确认
   /governance                          重定向至 /governance/enroll
-    /governance/enroll                 节点名录与 Hub 总体状态
-      /governance/enroll/tokens        节点加入令牌（创建时单次明文展示）
-      /governance/enroll/setup         本机接入 Hub 引导
+    /governance/enroll                 主机名录与 Hub 总体状态
+    /governance/enroll/setup           接入向导：本机接入 Hub 引导
+    /governance/enroll/tokens          加入令牌（创建时单次明文展示）
     /governance/identity               重定向至 /governance/identity/accounts
       /governance/identity/accounts | /$account  账号清单、多角色分配、停启用与关联登录会话
       /governance/identity/roles | /$role        角色列表与详情（?version & ?diff）
