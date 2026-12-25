@@ -85,11 +85,25 @@ export interface SseBackoff {
  * 探活失败后应停止重连的致命错误集合（单一真相源）：
  * 401 未登录、403 / AIR-DENIED 权限拒绝、契约指纹不一致（AIR-CONTRACT）。
  */
-export function isFatalSseProbeError(err: unknown): boolean {
+export function isFatalSseProbeError(err: unknown): err is ControlError {
   return (
     err instanceof ControlError &&
     (err.status === 401 || err.status === 403 || err.code === "AIR-DENIED" || err.contractMismatch)
   );
+}
+
+/**
+ * 把探活抛出的 ControlError 映射为与 event: error 帧同构的载荷（ControlError → SseErrorPayload 的唯一映射）：
+ * code 取信封错误码；信封缺失时 401 / 403 按控制服务的语义归为 AIR-DENIED，其余归为 AIR-INTERNAL；
+ * detail 取契约文案键（没有信封时为空串）；request_id 仅在非空时带上。
+ */
+export function sseErrorPayloadFromControlError(err: ControlError): SseErrorPayload {
+  const code = err.code ?? (err.status === 401 || err.status === 403 ? "AIR-DENIED" : "AIR-INTERNAL");
+  return {
+    code,
+    detail: err.text?.key ?? "",
+    ...(err.requestId ? { request_id: err.requestId } : {}),
+  };
 }
 
 export type SseErrorTakeover = "closed-only" | "always";
@@ -166,12 +180,17 @@ export function createReconnectingSse(options: ReconnectingSseOptions): Reconnec
     timer = pending;
 
     if (!options.probe) return;
+    const gen = generation;
     void options.probe().catch((err: unknown) => {
-      if (isFatalSseProbeError(err) && timer === pending) {
-        clearTimer();
-        halted = true;
-        setStatus("error");
-      }
+      // 只处理仍属于当前会话、且对应的退避仍在等待中的探活结果：
+      // close()/reconnect() 递增 generation 并清掉 timer，退避到期触发重连也会清掉 timer。
+      if (gen !== generation || timer !== pending || halted || !isFatalSseProbeError(err)) return;
+      clearTimer();
+      const payload = sseErrorPayloadFromControlError(err);
+      lastError = payload;
+      halted = true;
+      setStatus("error");
+      options.onError?.(payload);
     });
   };
 
@@ -216,16 +235,14 @@ export function createReconnectingSse(options: ReconnectingSseOptions): Reconnec
 
     const handleBareDisconnect = () => {
       if (gen !== generation || terminalHandled) return;
+      // 致命 probe 已把会话停在 error 终态：旧连接迟到的 onerror 不得把状态改回 reconnecting。
+      if (halted) return;
       if (takeover === "closed-only") {
         setStatus("reconnecting");
         if (es.readyState !== CLOSED || source !== es) return;
       }
       es.close();
       if (source === es) source = null;
-      if (halted) {
-        setStatus("error");
-        return;
-      }
       failures += 1;
       setStatus("reconnecting");
       scheduleReconnect();
