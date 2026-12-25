@@ -22,6 +22,7 @@ import { extActions, type ExtAction } from "./ext";
 import { ParamExtDialog } from "./ExtActions";
 import type { Action, Service } from "./source";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 
 const ICONS: Record<Action, ReactNode> = {
   start: <Play aria-hidden className="size-3.5" />,
@@ -277,15 +278,17 @@ function LifecyclePrimaryButton({
   onRun: () => void;
 }) {
   const { t, text } = useI18n();
+  const hostCap = useTargetHostCapability(s.runtime);
   const sup = actionSupport(s, action);
+  const blocked = hostCap.reason ?? (sup.ok ? undefined : showBackendText(sup.reason, text, noCaps));
   return (
     <ActionButton
       op={`service.${action}` as const}
       resource={s.name}
       size="sm"
       icon={ICONS[action]}
-      variant={variant ?? (action === "start" && sup.ok ? "primary" : "secondary")}
-      blocked={sup.ok ? undefined : showBackendText(sup.reason, text, noCaps)}
+      variant={variant ?? (action === "start" && sup.ok && !hostCap.blocked ? "primary" : "secondary")}
+      blocked={blocked}
       question={tKey(t, "services.confirm.", action, { name: s.name })}
       onRun={onRun}
     >
@@ -296,10 +299,11 @@ function LifecyclePrimaryButton({
 
 function ExtPrimaryButton({ action, service: s, onRun }: { action: ExtAction; service: Service; onRun: () => void }) {
   const { t, tOr, text } = useI18n();
+  const hostCap = useTargetHostCapability(s.runtime);
   const label = tOr("services.ext." + action.key, action.name);
   const question = tOr("services.ext.confirm." + action.key, label + " " + s.name + "？", { name: s.name });
   const sup = s.capabilities?.ext[action.name];
-  const blocked = sup?.ok ? undefined : showBackendText(sup?.reason, text, t("services.noCaps"));
+  const blocked = hostCap.reason ?? (sup?.ok ? undefined : showBackendText(sup?.reason, text, t("services.noCaps")));
   return (
     <ActionButton op={action.op} resource={s.name} size="sm" variant="primary" icon={EXT_ICONS[action.key]} blocked={blocked} question={question} onRun={onRun}>
       {label}
@@ -324,8 +328,9 @@ function LifecycleMenuItem({
   const { t, text } = i18n;
   const op = `service.${action}` as const;
   const a = useAvailability(op, s.name);
+  const hostCap = useTargetHostCapability(s.runtime);
   const sup = actionSupport(s, action);
-  const blocked = sup.ok ? undefined : showBackendText(sup.reason, text, noCaps);
+  const blocked = hostCap.reason ?? (sup.ok ? undefined : showBackendText(sup.reason, text, noCaps));
   const reason = blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
   const tier = a.state === "available" ? a.confirm : "none";
   const label = tKey(t, "services.action.", action);
@@ -366,10 +371,11 @@ function ExtMenuItem({
   const i18n = useI18n();
   const { t, tOr, text } = i18n;
   const a = useAvailability(action.op, s.name);
+  const hostCap = useTargetHostCapability(s.runtime);
   const label = tOr("services.ext." + action.key, action.name);
   const question = tOr("services.ext.confirm." + action.key, label + " " + s.name + "？", { name: s.name });
   const sup = s.capabilities?.ext[action.name];
-  const blocked = sup?.ok ? undefined : showBackendText(sup?.reason, text, t("services.noCaps"));
+  const blocked = hostCap.reason ?? (sup?.ok ? undefined : showBackendText(sup?.reason, text, t("services.noCaps")));
   const reason = blocked ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : undefined);
   const tier = a.state === "available" ? a.confirm : "none";
   const isDanger = Boolean(danger || action.danger === "high");

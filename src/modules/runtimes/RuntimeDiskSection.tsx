@@ -6,10 +6,12 @@ import { HairlineMeter, KpiTile } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { Button } from "../../components/base/Button";
 import { Skeleton } from "../../primitive/loading";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { StorageDonutChart } from "../../components/charts";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import { useBytes } from "../../components/composite/runtime-ext";
 import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
 import { reclaimRatio } from "./model";
@@ -19,7 +21,8 @@ export function RuntimeDiskSection() {
   const { t } = useI18n();
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
   const { runtimes: source } = useSources();
-  const disk = useHostQuery((n) => queryKeys.host.runtimes.disk(n), (signal) => source.disk(signal));
+  const hostCap = useTargetHostCapability("docker");
+  const disk = useHostQuery((n) => queryKeys.host.runtimes.disk(n), (signal) => source.disk(signal), { enabled: !hostCap.blocked });
   return (
     <section aria-label={t("panel.docker.disk")} className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">
@@ -27,11 +30,11 @@ export function RuntimeDiskSection() {
           <HardDrive aria-hidden className="size-3.5" />
           {t("panel.docker.disk")}
         </h2>
-        <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={disk.reload}>
+        <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} unavailableReason={hostCap.reason} onClick={disk.reload}>
           {t("common.refresh")}
         </Button>
       </header>
-      <ResourceView resource={disk} skeleton={<Skeleton className="h-28 w-full" />}>
+      {hostCap.blocked ? <HostCapabilityNotice message={hostCap.reason} tone="blocked" /> : <ResourceView resource={disk} skeleton={<Skeleton className="h-28 w-full" />}>
         {(d) =>
           narrow ? (
             <DiskStack disk={d} />
@@ -52,7 +55,7 @@ export function RuntimeDiskSection() {
             </div>
           )
         }
-      </ResourceView>
+      </ResourceView>}
     </section>
   );
 }

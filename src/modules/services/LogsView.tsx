@@ -29,6 +29,7 @@ import { toUnixMillis, unixSeconds } from "../../primitive/time";
 import { useServiceDetail } from "./service-detail-context";
 import { memberHue, splitMember } from "./model";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import { useLogStream } from "./use-streams";
 
 const TAILS = ["100", "500", "1000", "2000"] as const;
@@ -59,8 +60,9 @@ export function LogsView({ since }: { since?: number }) {
   const canRead = readSupport(s, "logs");
   const canFollow = readSupport(s, "logs.follow");
   const clearExt = useMemo(() => extActions(s).find((a) => a.key === "docker.logs.clear"), [s]);
+  const clearHostCap = useTargetHostCapability(clearExt ? s.runtime : null);
   const clearSup = clearExt ? s.capabilities?.ext[clearExt.name] : undefined;
-  const clearBlocked = clearSup?.ok ? undefined : showBackendText(clearSup?.reason, renderText, noCaps);
+  const clearBlocked = clearHostCap.reason ?? (clearSup?.ok ? undefined : showBackendText(clearSup?.reason, renderText, noCaps));
   const clearLogs = useActionMutation({
     mutationFn: () => (clearExt ? source.ext(s.name, clearExt.op, {}) : Promise.resolve(undefined)),
     success: () => t("services.ext.done.docker.logs.clear", { name: s.name }),

@@ -7,10 +7,12 @@ import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../primitive
 import { Badge } from "../../components/base/Badge";
 import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import { AppLink, useCurrentHostId, useCurrentRoute } from "../../routing";
 import { AutoBadge, PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 import { SharedPiece, SharedSurface } from "../../primitive/shared-element";
@@ -101,6 +103,7 @@ function BackLink({ search, tight }: { search: ServiceSearch; tight?: boolean })
 
 function DetailHeader({ service: s, search }: { service: Service; search: ServiceSearch }) {
   const { t, format, text } = useI18n();
+  const hostCap = useTargetHostCapability(s.runtime);
   const origin = useOriginLabel();
   const color = phaseColor(s.phase);
   const boot = bootEnabled(s);
@@ -221,6 +224,7 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
             <ServiceActions service={s} />
           </div>
         </div>
+        <HostCapabilityNotice message={hostCap.hint} tone="stale" className="mt-3" />
         {!s.capabilities ? (
           <div role="status" className="mt-4 flex items-start gap-2 rounded-md border border-state-warning/40 bg-state-warning-soft px-3 py-2 text-sm text-state-warning">
             <Unplug aria-hidden className="mt-0.5 size-4 shrink-0" />

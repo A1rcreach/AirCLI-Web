@@ -9,9 +9,11 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
 import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import { RuntimeChip } from "../../components/composite/runtime-ext";
 import { EngineConfig } from "./EngineConfig";
 import { INSTALL_DOCS, RUNTIME_STATES, runtimeExtGroups, runtimeTone } from "./model";
@@ -66,11 +68,13 @@ export function RuntimesPage({ kind }: { kind: string }) {
 
 function RuntimeBody({ kind, status }: { kind: string; status: RuntimeStatus | undefined }) {
   const { t } = useI18n();
+  const hostCap = useTargetHostCapability(kind);
   const groups = runtimeExtGroups(kind);
   const ready = status?.state === "ready";
   return (
     <div className="flex flex-col gap-5 narrow:gap-6">
       <RuntimeHero kind={kind} status={status} />
+      <HostCapabilityNotice message={hostCap.hint} tone="stale" />
       {ready && status.flavor === "podman" ? <FlavorNotice status={status} /> : null}
       {ready && kind === "docker" ? <RuntimeDiskSection /> : null}
       {ready && kind === "docker" ? (

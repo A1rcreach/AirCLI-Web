@@ -5,9 +5,11 @@ import { ScrollRegion } from "../../layout/ScrollRegion";
 import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import { panelRead, servicePanels } from "./ext";
 import { panelOf, type PanelKind } from "./panels";
 import { PANEL_POLL_MS } from "./model";
@@ -29,6 +31,7 @@ export function ExtPanel({ panel }: { panel: string }) {
   const p = servicePanels(s).find((x) => x.id === panel);
   const title = p ? tOr(p.title, p.title) : panel;
   const read = panelRead(s, panel);
+  const hostCap = useTargetHostCapability(s.runtime);
   const a = useAvailability(panelOf(panel)?.readOp ?? "service.show", s.name);
   if (p?.kind === "terminal")
     return (
@@ -41,6 +44,8 @@ export function ExtPanel({ panel }: { panel: string }) {
       <div className="p-4 narrow:p-6">
         {!p ? (
           <p className="text-sm text-fg-tertiary">{t("services.panel.unknown", { panel })}</p>
+        ) : hostCap.blocked ? (
+          <HostCapabilityNotice message={hostCap.reason} tone="blocked" />
         ) : !read.ok ? (
           <p className="text-sm text-fg-tertiary">{showBackendText(read.reason, text, t("services.noCaps"))}</p>
         ) : a.state === "unavailable" ? (

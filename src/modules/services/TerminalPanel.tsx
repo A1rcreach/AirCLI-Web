@@ -15,6 +15,7 @@ import { panelRead } from "./ext";
 import type { ServicePanel } from "./panels";
 import type { Service, TerminalEnd, TerminalSession } from "./source";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import { useNodeScope } from "../../node-scope";
 
 /** 可选的命令：镜像里常见的几个 shell */
@@ -137,7 +138,8 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
 
   const live = state.kind === "live";
   const busy = state.kind === "connecting" || live;
-  const blocked = read.ok ? undefined : showBackendText(read.reason, renderText, t("services.noCaps"));
+  const hostCap = useTargetHostCapability("docker");
+  const blocked = hostCap.reason ?? (read.ok ? undefined : showBackendText(read.reason, renderText, t("services.noCaps")));
   const badge =
     state.kind === "live" ? (
       <Badge tone="success" dot live>

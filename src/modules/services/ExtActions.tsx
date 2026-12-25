@@ -11,18 +11,20 @@ import { ExtFields } from "./ExtForm";
 import { useExtForm } from "./ext-form";
 import type { Service } from "./source";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 
 /** 有参数的运行时扩展对话框：由服务页头“更多操作”菜单按需拉起，确认按钮仍走 ActionButton 与后端确认档位 */
 export function ParamExtDialog({ action, service: s, onClose }: { action: ExtAction; service: Service; onClose: () => void }) {
   const { t, tOr, text } = useI18n();
   const { services: source } = useSources();
+  const hostCap = useTargetHostCapability(s.runtime);
   const form = useExtForm(action.params, currentOf(s));
   const [error, setError] = useState<unknown>(null);
   const label = tOr("services.ext." + action.key, action.name);
   const question = tOr("services.ext.confirm." + action.key, label + " " + s.name + "？", { name: s.name });
   const done = tOr("services.ext.done." + action.key, label + " " + s.name, { name: s.name });
   const sup = s.capabilities?.ext[action.name];
-  const blocked = sup?.ok ? undefined : showBackendText(sup?.reason, text, t("services.noCaps"));
+  const blocked = hostCap.reason ?? (sup?.ok ? undefined : showBackendText(sup?.reason, text, t("services.noCaps")));
   const variant = action.danger === "high" ? ("danger" as const) : ("secondary" as const);
   const options = useParamOptions(s, action.params, true);
 

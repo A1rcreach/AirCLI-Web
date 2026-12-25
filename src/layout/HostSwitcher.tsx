@@ -94,6 +94,8 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
         appliedGeneration: n.applied_generation,
         pendingGeneration: n.pending_generation,
         hostCapabilities: n.host_capabilities ?? [],
+        hostCapabilitiesAsOf: n.host_capabilities_as_of ?? 0,
+        hostCapabilitiesStale: Boolean(n.host_capabilities_stale),
         info: n,
       })),
       localHostId: LOCAL_HOST_ID,

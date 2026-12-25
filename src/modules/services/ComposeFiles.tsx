@@ -10,11 +10,13 @@ import { Button } from "../../components/base/Button";
 import { Skeleton } from "../../primitive/loading";
 import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { ErrorCallout } from "../../components/composite/ErrorCallout";
 import { InlineError } from "../../components/composite/InlineError";
 import { Time } from "../../components/composite/Time";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../routing";
 import type { ComposeVersionInfo } from "../../contract/contract";
@@ -75,8 +77,10 @@ function FilesHeader({ files, path, onPick }: { files: readonly string[]; path: 
     }),
     invalidate: [queryMatchers.hostServiceDetail(s.name)],
   });
+  const hostCap = useTargetHostCapability("docker");
   const importNow = () => importCompose.run();
   return (
+    <div className="flex flex-col gap-2">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div role="tablist" aria-label={t("services.compose.files")} className="flex flex-wrap gap-1.5">
         {files.map((f) => (
@@ -92,10 +96,12 @@ function FilesHeader({ files, path, onPick }: { files: readonly string[]; path: 
           </button>
         ))}
       </div>
-      <ActionButton op="service.compose.import" resource={s.name} icon={<Download aria-hidden className="size-3.5" />} question={t("services.compose.importQuestion")} onRun={() => void importNow()}>
+      <ActionButton op="service.compose.import" resource={s.name} icon={<Download aria-hidden className="size-3.5" />} blocked={hostCap.reason} question={t("services.compose.importQuestion")} onRun={() => void importNow()}>
         {t("services.compose.import")}
       </ActionButton>
     </header>
+    <HostCapabilityNotice message={hostCap.hint} tone="stale" />
+    </div>
   );
 }
 
@@ -267,6 +273,7 @@ function Editor({ path, draft, latest, onChange, onDone }: { path: string; draft
   const { services: source } = useSources();
   const [error, setError] = useState<unknown>(null);
   const latestVersion = latest?.version ?? 0;
+  const setHostCap = useTargetHostCapability(s.runtime);
   const base = useHostQuery((n) => queryKeys.host.services.composeVersion(n, s.name, draft.base), (signal) => source.composeShow(s.name, draft.base, signal), {
     enabled: draft.base > 0,
   });
@@ -329,7 +336,7 @@ function Editor({ path, draft, latest, onChange, onDone }: { path: string; draft
         <Button variant="ghost" onClick={onDone}>
           {t("common.cancel")}
         </Button>
-        <ActionButton op="service.compose.set" resource={s.name} subject={path.split("/").pop()} variant="primary" blocked={moved ? t("services.compose.resolveFirst") : same ? t("services.compose.unchanged") : undefined} onRun={() => void save()}>
+        <ActionButton op="service.compose.set" resource={s.name} subject={path.split("/").pop()} variant="primary" blocked={setHostCap.reason ?? (moved ? t("services.compose.resolveFirst") : same ? t("services.compose.unchanged") : undefined)} onRun={() => void save()}>
           {t("services.compose.save")}
         </ActionButton>
       </footer>

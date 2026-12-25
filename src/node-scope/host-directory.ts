@@ -22,6 +22,8 @@ export interface HostDirectoryRecord {
   readonly appliedGeneration: number;
   readonly pendingGeneration: number;
   readonly hostCapabilities: readonly ObservedHostCapability[];
+  readonly hostCapabilitiesAsOf?: number;
+  readonly hostCapabilitiesStale?: boolean;
 }
 
 export interface HostDirectoryEntry<R extends HostDirectoryRecord = HostDirectoryRecord> {
@@ -89,4 +91,18 @@ export function telemetryForEntry<S extends { readonly node_id: string }>(
   samples: readonly S[],
 ): S | undefined {
   return samples.find((s) => s.node_id === entry.telemetryNodeId);
+}
+
+/**
+ * 解析当前作用域（nodeId === null 表示本机 / Hub 本机，非空表示远端 Spoke）对应的主机目录项。
+ * 与 resolveHostDirectory 的 local 判定保持单一真相源，统一覆盖单机 / Spoke / Hub 集群三种模式。
+ */
+export function resolveTargetHostEntry<R extends HostDirectoryRecord>(
+  directory: HostDirectory<R>,
+  nodeId: string | null,
+): HostDirectoryEntry<R> | undefined {
+  if (nodeId !== null) {
+    return directory.entries.find((entry) => entry.id === nodeId);
+  }
+  return directory.entries.find((entry) => entry.local);
 }

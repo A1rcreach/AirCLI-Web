@@ -12,12 +12,14 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Select } from "../../components/base/Select";
 import { Skeleton } from "../../primitive/loading";
 import { ActionButton } from "../../components/composite/ActionButton";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { HashText } from "../../components/composite/HashText";
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { Time } from "../../components/composite/Time";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import { unixSeconds, useNow } from "../../primitive/time";
 import type { BackupSnapshotInfo } from "../../contract/contract";
 import { useServiceDetail } from "./service-detail-context";
@@ -36,6 +38,7 @@ export function BackupPanel() {
   const s = detail.info;
   const { services: source } = useSources();
   const read = useAvailability("backup.snapshot.list");
+  const hostCap = useTargetHostCapability(s.docker ? "docker" : null);
   const snapshots = useHostQuery((n) => queryKeys.host.services.backups(n, s.name), (signal) => source.backups(s.name, signal), {
     enabled: read.state === "available",
   });
@@ -57,6 +60,7 @@ export function BackupPanel() {
             <BackupNow service={s} />
           </div>
         </header>
+        <HostCapabilityNotice message={hostCap.hint} tone="stale" />
         {read.state === "unavailable" ? (
           <p className="text-sm text-fg-tertiary">{describeCause(read.cause, i18n)}</p>
         ) : (
@@ -77,6 +81,7 @@ function BackupNow({ service: s }: { service: Service }) {
   const { t } = i18n;
   const { services: source } = useSources();
   const a = useAvailability("service.backup", s.name);
+  const hostCap = useTargetHostCapability(s.docker ? "docker" : null);
   const mounts = mountPoints(s);
   const [open, setOpen] = useState(false);
   const [policyId, setPolicyId] = useState("");
@@ -102,12 +107,12 @@ function BackupNow({ service: s }: { service: Service }) {
     setError(null);
     await backup.run();
   };
-  const reason = a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : !s.docker ? t("services.noCaps") : undefined;
-  const blocked = !effectivePolicyId
+  const reason = hostCap.reason ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : !s.docker ? t("services.noCaps") : undefined);
+  const blocked = hostCap.reason ?? (!effectivePolicyId
     ? t("services.backup.pickPolicy")
     : mounts.length && picked.size === 0
       ? t("services.backup.pickMount")
-      : undefined;
+      : undefined);
 
   return (
     <>
@@ -215,8 +220,9 @@ function RestoreButton({ service: s, snapshot }: { service: Service; snapshot: B
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<unknown>(null);
+  const hostCap = useTargetHostCapability(s.runtime);
   const registered = s.origin === "registered";
-  const blocked = registered ? t("services.backup.registered") : undefined;
+  const blocked = hostCap.reason ?? (registered ? t("services.backup.registered") : undefined);
   const running = s.phase === "running";
   const restore = useActionMutation({
     mutationFn: () => source.restore(s.name, snapshot.id, picked.size === mounts.length ? [] : [...picked], []),

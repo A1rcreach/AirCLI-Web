@@ -3,6 +3,7 @@ export { NodeScopeProvider } from "./NodeScopeProvider";
 export { useNodeScope } from "./use-node-scope";
 export {
   resolveHostDirectory,
+  resolveTargetHostEntry,
   telemetryForEntry,
   type HostDirectory,
   type HostDirectoryEntry,
@@ -34,3 +35,12 @@ export {
   type RegionMeta,
   type ResolvedHostMeta,
 } from "./host-meta";
+export {
+  evaluateHostCapability,
+  snapshotFromHostRecord,
+  type HostCapabilityBlockedState,
+  type HostCapabilityReasonKey,
+  type HostCapabilitySnapshot,
+  type HostCapabilityState,
+  type HostCapabilityVerdict,
+} from "./host-capability";

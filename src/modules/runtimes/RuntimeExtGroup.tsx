@@ -20,6 +20,7 @@ import { ActionConfirmDialog, type PendingMenuAction } from "../../components/co
 import { InlineError } from "../../components/composite/InlineError";
 import { queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../app/sources-context";
+import { useTargetHostCapability } from "../../app/host-capability";
 import type { ExtAction } from "../../components/composite/runtime-ext";
 import { ExtFields, useExtForm } from "../../components/composite/runtime-ext";
 import { unsupportedReason } from "./model";
@@ -129,7 +130,7 @@ function ExtGroupDangerMenu({
 
 function RuntimeExtMenuItem({
   action,
-  blocked,
+  blocked: propBlocked,
   onOpenParams,
   onConfirm,
   onExecPlain,
@@ -144,6 +145,8 @@ function RuntimeExtMenuItem({
   const { t, tOr } = i18n;
   const adminVisible = useAdminVisible(action.op);
   const a = useAvailability(action.op);
+  const hostCap = useTargetHostCapability(action.key.split(".")[0]);
+  const blocked = hostCap.reason ?? propBlocked;
   if (action.danger === "high" && !adminVisible) return null;
   const label = tOr("runtimes.ext." + action.key, action.name);
   const question = tOr("runtimes.ext.confirm." + action.key, label + "？", { name: "" });
@@ -179,8 +182,10 @@ function RuntimeExtMenuItem({
   );
 }
 
-function RuntimeExtParamDialog({ action, blocked, onClose }: { action: ExtAction; blocked?: string; onClose: () => void }) {
+function RuntimeExtParamDialog({ action, blocked: propBlocked, onClose }: { action: ExtAction; blocked?: string; onClose: () => void }) {
   const { t, tOr } = useI18n();
+  const hostCap = useTargetHostCapability(action.key.split(".")[0]);
+  const blocked = hostCap.reason ?? propBlocked;
   const { runtimes: source } = useSources();
   const toast = useToast();
   const form = useExtForm(action.params);
@@ -239,8 +244,10 @@ function RuntimeExtParamDialog({ action, blocked, onClose }: { action: ExtAction
  * 一个运行时扩展写：没有参数的按确认档位点一下就做（image.prune）；有参数的先在对话框里按契约填，确认按钮就是 ActionButton。
  * 输入确认（ui.confirm_method = type）时要输入的是对象名（第一个必填参数的值，例如镜像名）。
  */
-function RuntimeExtAction({ action, blocked }: { action: ExtAction; blocked?: string }) {
+function RuntimeExtAction({ action, blocked: propBlocked }: { action: ExtAction; blocked?: string }) {
   const i18n = useI18n();
+  const hostCap = useTargetHostCapability(action.key.split(".")[0]);
+  const blocked = hostCap.reason ?? propBlocked;
   const { t, tOr } = i18n;
   const { runtimes: source } = useSources();
 
