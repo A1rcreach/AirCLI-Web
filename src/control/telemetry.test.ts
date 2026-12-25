@@ -136,4 +136,64 @@ describe("createTelemetryStream", () => {
       stream.close();
     }
   });
+
+  it("收到永久性 event: error 帧时停止重连并透传结构化错误", () => {
+    const errors: unknown[] = [];
+    const sources: FakeSource[] = [];
+    const stream = createTelemetryStream({
+      factory: () => {
+        const s = new FakeSource();
+        sources.push(s);
+        return s;
+      },
+      baseDelayMs: 1000,
+      maxDelayMs: 4000,
+      onError: (e) => errors.push(e),
+    });
+    stream.subscribeAll(() => undefined);
+    const es = nth(sources, 0);
+    es.open();
+    es.emit("error", { code: "AIR-DENIED", detail: "err.detail.authz.denied", request_id: "req-7" });
+    es.fail();
+    expect(es.closed).toBe(true);
+    expect(stream.status()).toBe("error");
+    expect(stream.error()).toEqual({ code: "AIR-DENIED", detail: "err.detail.authz.denied", request_id: "req-7" });
+    expect(errors).toEqual([{ code: "AIR-DENIED", detail: "err.detail.authz.denied", request_id: "req-7" }]);
+    vi.advanceTimersByTime(60_000);
+    expect(sources).toHaveLength(1);
+    stream.close();
+  });
+
+  it("收到瞬态 event: error 帧与裸断开时按退避重连，收到 event: done 正常结束不重连", () => {
+    const sources: FakeSource[] = [];
+    const stream = createTelemetryStream({
+      factory: () => {
+        const s = new FakeSource();
+        sources.push(s);
+        return s;
+      },
+      baseDelayMs: 1000,
+      maxDelayMs: 4000,
+    });
+    stream.subscribeAll(() => undefined);
+    nth(sources, 0).open();
+    // Transient error -> reconnects after 1000ms
+    nth(sources, 0).emit("error", { code: "AIR-UNAVAILABLE", detail: "err.detail.http.host_unavailable" });
+    expect(stream.status()).toBe("reconnecting");
+    vi.advanceTimersByTime(1000);
+    expect(sources).toHaveLength(2);
+    // Bare disconnect -> reconnects after 2000ms (never treated as normal done)
+    nth(sources, 1).fail();
+    expect(stream.status()).toBe("reconnecting");
+    vi.advanceTimersByTime(2000);
+    expect(sources).toHaveLength(3);
+    // Explicit done -> normal completion, no reconnect
+    nth(sources, 2).open();
+    nth(sources, 2).emit("done", {});
+    nth(sources, 2).fail();
+    expect(stream.status()).toBe("done");
+    vi.advanceTimersByTime(60_000);
+    expect(sources).toHaveLength(3);
+    stream.close();
+  });
 });

@@ -1,9 +1,16 @@
 /**
  * 控制服务的运行时事件推送：GET /api/events（text/event-stream）。
- * 重连 / 退避 / 致命 probe 判定统一由 ./sse 引擎承担；本文件只解析 api.Event 与维护 seq 游标。
+ * 三态帧处理 / 重连 / 退避 / 永久错误与致命 probe 判定统一由 ./sse 引擎承担；
+ * 本文件只解析 api.Event 与维护 seq 游标。
  */
 import { fingerprint as contractFingerprint } from "../contract/contract";
-import { createReconnectingSse, type SseBackoff, type SseSourceLike, type SseStatus } from "./sse";
+import {
+  createReconnectingSse,
+  type SseBackoff,
+  type SseErrorPayload,
+  type SseSourceLike,
+  type SseStatus,
+} from "./sse";
 
 /** api.Event：运行时事件（subject 是对象名，例如服务名；data 是 kind 自己约定的 JSON 文本） */
 export interface ControlEvent {
@@ -22,6 +29,7 @@ export interface EventStream {
   /** 订阅事件（同一个 seq 只送一次，重连补发的重复事件会被去掉） */
   subscribe(listener: (event: ControlEvent) => void): () => void;
   status(): EventStreamStatus;
+  error(): SseErrorPayload | null;
   onStatus(listener: () => void): () => void;
   /** 主机切换后按当前 ?node= 重建连接 */
   reconnect(): void;
@@ -36,6 +44,7 @@ export interface ControlEventStreamOptions {
   node?: () => string | undefined;
   open?: (url: string) => SseSourceLike;
   backoff?: SseBackoff;
+  onError?: (error: SseErrorPayload) => void;
 }
 
 export function createControlEventStream({
@@ -45,6 +54,7 @@ export function createControlEventStream({
   node,
   open,
   backoff,
+  onError,
 }: ControlEventStreamOptions = {}): EventStream {
   const listeners = new Set<(e: ControlEvent) => void>();
   const statusListeners = new Set<() => void>();
@@ -75,6 +85,7 @@ export function createControlEventStream({
     backoff,
     takeover: "closed-only",
     onStatus: setStatus,
+    onError,
     onMessage: (raw) => {
       let e: ControlEvent;
       try {
@@ -103,6 +114,7 @@ export function createControlEventStream({
       };
     },
     status: () => status,
+    error: () => session.lastError(),
     onStatus(listener) {
       statusListeners.add(listener);
       return () => void statusListeners.delete(listener);

@@ -8,7 +8,17 @@ class FakeSource implements EventSourceLike {
   onmessage: ((e: MessageEvent<string>) => void) | null = null;
   onerror: ((e: Event) => void) | null = null;
   closed = false;
+  private listeners = new Map<string, ((e: MessageEvent<string>) => void)[]>();
   constructor(readonly url: string) {}
+  addEventListener(type: string, listener: (e: MessageEvent<string>) => void) {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+  emit(type: string, data: unknown) {
+    const ev = { data: JSON.stringify(data) } as MessageEvent<string>;
+    this.listeners.get(type)?.forEach((fn) => fn(ev));
+  }
   close() {
     this.closed = true;
     this.readyState = 2;
@@ -181,5 +191,78 @@ describe("事件流封装", () => {
     off();
     vi.advanceTimersByTime(60_000);
     expect(sources).toHaveLength(2);
+  });
+
+  it("收到永久性 event: error 帧时停止重连并透传结构化错误", () => {
+    for (const code of ["AIR-DENIED", "AIR-NOT-FOUND", "AIR-INVALID", "AIR-CONFLICT", "AIR-CONTRACT"]) {
+      const seenErrors: unknown[] = [];
+      const sources: FakeSource[] = [];
+      const stream = createControlEventStream({
+        base: "http://control",
+        fingerprint: "fp/1",
+        backoff: { initialMs: 1000, maxMs: 4000 },
+        onError: (e) => seenErrors.push(e),
+        open: (url) => {
+          const s = new FakeSource(url);
+          sources.push(s);
+          return s;
+        },
+      });
+      stream.subscribe(() => undefined);
+      const s = nth(sources, 0);
+      s.open();
+      s.emit("error", { code, detail: "err.detail.test", request_id: "req-1" });
+      // Subsequent browser onerror after close must not trigger reconnect.
+      s.fail(2);
+      expect(s.closed, code).toBe(true);
+      expect(stream.status(), code).toBe("error");
+      expect(stream.error(), code).toEqual({ code, detail: "err.detail.test", request_id: "req-1" });
+      expect(seenErrors, code).toEqual([{ code, detail: "err.detail.test", request_id: "req-1" }]);
+      vi.advanceTimersByTime(60_000);
+      expect(sources, code).toHaveLength(1);
+    }
+  });
+
+  it("收到瞬态 event: error 帧时透传错误并按退避重连", () => {
+    const seenErrors: unknown[] = [];
+    const sources: FakeSource[] = [];
+    const stream = createControlEventStream({
+      base: "http://control",
+      fingerprint: "fp/1",
+      backoff: { initialMs: 1000, maxMs: 4000 },
+      onError: (e) => seenErrors.push(e),
+      open: (url) => {
+        const s = new FakeSource(url);
+        sources.push(s);
+        return s;
+      },
+    });
+    stream.subscribe(() => undefined);
+    const s = nth(sources, 0);
+    s.open();
+    s.send({ seq: 3 });
+    s.emit("error", { code: "AIR-UNAVAILABLE", detail: "err.detail.http.host_unavailable", request_id: "req-9" });
+    expect(s.closed).toBe(true);
+    expect(stream.status()).toBe("reconnecting");
+    expect(stream.error()).toEqual({ code: "AIR-UNAVAILABLE", detail: "err.detail.http.host_unavailable", request_id: "req-9" });
+    expect(seenErrors).toHaveLength(1);
+    vi.advanceTimersByTime(999);
+    expect(sources).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(sources).toHaveLength(2);
+    expect(nth(sources, 1).url).toBe("http://control/api/events?contract=fp%2F1&since=3");
+  });
+
+  it("收到 event: done 帧视为正常结束，关闭流且不重连", () => {
+    const { stream, sources } = harness();
+    stream.subscribe(() => undefined);
+    const s = nth(sources, 0);
+    s.open();
+    s.emit("done", {});
+    s.fail(2);
+    expect(s.closed).toBe(true);
+    expect(stream.status()).toBe("done");
+    vi.advanceTimersByTime(60_000);
+    expect(sources).toHaveLength(1);
   });
 });

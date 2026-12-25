@@ -15,6 +15,7 @@ export function createTestEventStream(initial: EventStreamStatus = "live") {
       return () => void listeners.delete(listener);
     },
     status: () => status,
+    error: () => null,
     onStatus(listener: () => void) {
       statusListeners.add(listener);
       return () => void statusListeners.delete(listener);

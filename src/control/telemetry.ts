@@ -4,7 +4,7 @@
  * 重连 / 退避 / 致命 probe 判定统一由 ./sse 引擎承担；本文件只维护快照缓存与可见性节流。
  */
 import { fingerprint, type NodeTelemetrySnapshot, type TelemetrySeriesPoint } from "../contract/contract";
-import { createReconnectingSse, type SseSourceLike, type SseStatus } from "./sse";
+import { createReconnectingSse, type SseErrorPayload, type SseSourceLike, type SseStatus } from "./sse";
 
 export type TelemetrySourceFactory = (url: string) => SseSourceLike;
 
@@ -15,6 +15,7 @@ export interface TelemetryStreamOptions {
   probe?: () => Promise<unknown>;
   baseDelayMs?: number;
   maxDelayMs?: number;
+  onError?: (error: SseErrorPayload) => void;
 }
 
 export interface TelemetryStream {
@@ -26,6 +27,7 @@ export interface TelemetryStream {
   subscribeNode(nodeId: string, listener: () => void): () => void;
   subscribeStatus(listener: () => void): () => void;
   status(): SseStatus;
+  error(): SseErrorPayload | null;
   /** 清空内存里的最新快照与序列并通知订阅者（登出 / 会话失效时调用，连接与订阅关系不变） */
   clear(): void;
   close(): void;
@@ -185,6 +187,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
     eventName: "telemetry",
     takeover: "always",
     onStatus: setStatus,
+    onError: options.onError,
     onMessage: handleMessage,
   });
 
@@ -257,6 +260,10 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
 
     status() {
       return status;
+    },
+
+    error() {
+      return session.lastError();
     },
 
     clear() {
