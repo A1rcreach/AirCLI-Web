@@ -46,6 +46,7 @@ import { hostGroups } from "./zh-CN/host-groups";
 import { alertDelivery } from "./zh-CN/alert-delivery";
 import { backups } from "./zh-CN/backups";
 import { configVersion } from "./zh-CN/config-version";
+import { topology } from "./zh-CN/topology";
 
 export const zhCN = {
   ...app,
@@ -96,4 +97,5 @@ export const zhCN = {
   ...alertDelivery,
   ...backups,
   ...configVersion,
+  ...topology,
 } as const;

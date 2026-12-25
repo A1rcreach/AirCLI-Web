@@ -357,3 +357,22 @@ describe("按范围扫描、告警视图与默认根", () => {
     expect(svcSrc.saved[0]?.map((r) => [r.name, r.default, r.builtin])).toEqual([["services", false, true], ["legacy", false, false], ["apps", true, false]]);
   });
 });
+
+describe("发现模块空间拓扑视图与深链", () => {
+  it("parseMonitorSearch 解析 view=topology 与 focus 参数", () => {
+    expect(parseMonitorSearch({ view: "topology", focus: " node:hub-1 " })).toEqual({
+      view: "topology",
+      focus: "node:hub-1",
+    });
+  });
+
+  it("路由进入 /hosts/local/discovery?view=topology&focus=node:hub-1 时切换至拓扑画布", async () => {
+    await renderRoute("/hosts/local/discovery?view=topology&focus=node:hub-1", {
+      discoverySource: sample(),
+      accessSource: createTestFactSource({ ops: OPS }),
+      settingSource: createTestSettingSource(),
+    });
+    const tab = await screen.findByRole("link", { name: "空间拓扑" });
+    expect(tab).toHaveAttribute("aria-current", "page");
+  });
+});

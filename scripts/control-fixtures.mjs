@@ -174,6 +174,7 @@ const CHANNEL_CERTS = (() => {
 const GATEWAY_SITES = [
   { name: "aircreach", hosts: ["aircreach.dev", "www.aircreach.dev"], cert: "aircreach.dev", routes: [{ path: "/", upstream: "console" }, { path: "/grafana", upstream: "127.0.0.1:3000" }] },
   { name: "api", hosts: ["api.aircreach.dev"], cert: "api", routes: [{ path: "/", upstream: "unix:/run/api/api.sock" }] },
+  { name: "status", hosts: ["status.aircreach.dev"], cert: "status", routes: [{ path: "/", upstream: "127.0.0.1:3002" }] },
   { name: "shop-draft", hosts: ["shop.aircreach.dev"], cert: "", routes: [{ path: "/", upstream: "127.0.0.1:8080" }] },
 ];
 
@@ -316,12 +317,12 @@ const svc = (name, phase, o = {}) => {
     run_as: o.user ?? name, privileged: o.privileged ?? false, phase, ...(o.reason ? { reason: o.reason } : {}),
     native: { systemd: { load_state: "loaded", active_state: active, sub_state: sub, unit_file_state: o.boot ?? "enabled", fragment_path: o.fragment ?? "/etc/systemd/system/" + unit, drop_ins: o.dropIns ?? ["/etc/systemd/system/" + unit + ".d/50-airctl.conf"], exec_start: [o.exec ?? "/srv/" + name + "/bin/" + name], user: o.user ?? name, group: o.user ?? name, working_dir: "/srv/" + name, main_pid: phase === "running" || phase === "degraded" ? o.pid ?? 4000 + name.length * 37 : 0, n_restarts: o.restarts ?? 0, exec_main_status: phase === "failed" ? 1 : 0, can_reload: o.canReload ?? true } },
     capabilities: SVC_CAPS(phase, { reload: o.canReload ?? true }), desired: { state: o.desired ?? "running", enabled: true, policy: o.policy ?? "auto" },
-    ports: o.ports ?? [], depends_on: o.deps ?? [], ...(o.note ? { note: o.note } : {}),
+    ports: o.ports ?? [], listening_ports: o.ports ?? [], depends_on: o.deps ?? [], target: o.target ?? "", ...(o.note ? { note: o.note } : {}),
   };
 };
 const SERVICES = [
   svc("web", "running", { ports: [3000], deps: ["postgres", "redis"], exec: "/srv/web/bin/web --listen 127.0.0.1:3000", restarts: 1 }),
-  svc("api", "running", { ports: [8080, 8081], deps: ["postgres"], exec: "/srv/api/bin/api serve --config /etc/api/api.toml" }),
+  svc("api", "running", { ports: [8081], deps: ["postgres"], target: "n-edge-a", exec: "/srv/api/bin/api serve --config /etc/api/api.toml" }),
   svc("nginx", "running", { origin: "adopted", unit: "nginx.service", user: "www-data", ports: [80, 443], kind: "proxy", fragment: "/lib/systemd/system/nginx.service", exec: "/usr/sbin/nginx -g 'daemon on; master_process on;'", policy: "observe" }),
   svc("postgres", "running", { origin: "adopted", unit: "postgresql@16-main.service", user: "postgres", ports: [5432], kind: "database", fragment: "/lib/systemd/system/postgresql@.service", exec: "/usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main", policy: "observe" }),
   svc("worker", "failed", { reason: "exited with status 1 (3 restarts within 60s)", restarts: 3, deps: ["redis"], exec: "/srv/worker/bin/worker --queue default", canReload: false }),
@@ -375,11 +376,11 @@ const ctr = (name, status, o = {}) => ({
   phase: status === "running" ? (o.health === "unhealthy" ? "degraded" : "running") : status === "exited" && o.exit ? "failed" : "stopped", ...(o.reason ? { reason: o.reason } : {}),
   native: { docker: { id: o.id, name, status, ...(o.health ? { health: o.health } : {}), exit_code: o.exit ?? 0, oom_killed: o.oom ?? false, restart_count: o.restarts ?? 0, restart: o.restart ?? "unless-stopped", image: o.image, image_id: "sha256:" + o.id.repeat(6).slice(0, 64), started_at: status === "running" ? new Date(Date.now() - 3 * 86400e3).toISOString() : "2026-12-14T22:41:07Z", ports: o.ports ?? [], mounts: o.mounts ?? [], networks: o.networks ?? ["bridge"], labels: o.labels ?? {} } },
   capabilities: { ops: ctrOps(status, o.restart ?? "unless-stopped"), read: { logs: { ok: true }, "logs.follow": { ok: true }, stats: status === "running" ? { ok: true } : { ok: false, reason: "the container is not running" } }, ext: ctrExt(status), panels: ["docker.top", "docker.logs", "docker.terminal"] },
-  desired: { state: "running", policy: "observe" }, ports: (o.ports ?? []).map((p) => p.host_port).filter(Boolean), depends_on: [],
+  desired: { state: "running", policy: "observe" }, ports: (o.ports ?? []).map((p) => p.host_port).filter(Boolean), listening_ports: (o.ports ?? []).map((p) => p.host_port).filter(Boolean), target: o.target ?? "", depends_on: [],
 });
 SERVICES.push(
-  ctr("uptime-kuma", "running", { id: "8e1f4c2a9b03", image: "louislam/uptime-kuma:1.23.15", health: "healthy", ports: [{ container_port: 3001, proto: "tcp", host_ip: "127.0.0.1", host_port: 3002 }], mounts: [{ type: "volume", source: "uptime-kuma", destination: "/app/data", rw: true }], labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "uptime-kuma", "org.opencontainers.image.version": "1.23.15" }, networks: ["monitoring_default"] }),
-  ctr("minio", "exited", { id: "c47d0e9f1a26", image: "minio/minio:RELEASE.2024-11-07T00-52-20Z", exit: 137, oom: true, restarts: 4, restart: "on-failure:5", origin: "registered", reason: "exited with code 137 (OOM killed)", ports: [{ container_port: 9000, proto: "tcp", host_ip: "127.0.0.1", host_port: 9000 }, { container_port: 9001, proto: "tcp", host_ip: "127.0.0.1", host_port: 9001 }], mounts: [{ type: "bind", source: "/srv/minio/data", destination: "/data", rw: true }, { type: "bind", source: "/etc/minio/config.env", destination: "/etc/config.env", rw: false }], kind: "storage" }),
+  ctr("uptime-kuma", "running", { id: "8e1f4c2a9b03", target: "n-edge-a", image: "louislam/uptime-kuma:1.23.15", health: "healthy", ports: [{ container_port: 3001, proto: "tcp", host_ip: "127.0.0.1", host_port: 3002 }], mounts: [{ type: "volume", source: "uptime-kuma", destination: "/app/data", rw: true }], labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "uptime-kuma", "org.opencontainers.image.version": "1.23.15" }, networks: ["monitoring_default"] }),
+  ctr("minio", "exited", { id: "c47d0e9f1a26", target: "n-edge-b", image: "minio/minio:RELEASE.2024-11-07T00-52-20Z", exit: 137, oom: true, restarts: 4, restart: "on-failure:5", origin: "registered", reason: "exited with code 137 (OOM killed)", ports: [{ container_port: 9000, proto: "tcp", host_ip: "127.0.0.1", host_port: 9000 }, { container_port: 9001, proto: "tcp", host_ip: "127.0.0.1", host_port: 9001 }], mounts: [{ type: "bind", source: "/srv/minio/data", destination: "/data", rw: true }, { type: "bind", source: "/etc/minio/config.env", destination: "/etc/config.env", rw: false }], kind: "storage" }),
 );
 // compose 项目（接管的，文件可写）：成员照后端 ComposeNative；能力照后端——整组启停看成员状态，容器自身的扩展恒灰
 const COMPOSE_SHOP = {

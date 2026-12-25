@@ -12,3 +12,4 @@ export type {
   ScanInfo,
   ScanScope,
 } from "./source";
+export { useTopologyData, type UseTopologyDataResult } from "./use-topology-data";

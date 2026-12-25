@@ -7,6 +7,7 @@ export const monitor: Record<keyof typeof monitorZh, string> = {
   "monitor.view.findings": "Findings",
   "monitor.view.items": "Attribution",
   "monitor.view.docker": "Docker",
+  "monitor.view.topology": "Topology",
   "monitor.view.roots": "Service roots",
   "monitor.view.alerts": "Alerts",
   "monitor.roots.default": "Default",

@@ -686,3 +686,20 @@
     display: none;
   }
 }
+
+/* 空间拓扑健康有向边克制流光（仅 GPU 合成属性 stroke-dashoffset；减弱动效时自动静止） */
+@keyframes topology-flow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.topology-edge-flow {
+  animation: topology-flow 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .topology-edge-flow {
+    animation: none;
+  }
+}
+:root[data-motion="reduce"] .topology-edge-flow {
+  animation: none;
+}

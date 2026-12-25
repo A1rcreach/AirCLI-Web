@@ -27,6 +27,8 @@ export function parseMonitorSearch(raw: Record<string, unknown>): MonitorSearch 
   if (root) out.root = root;
   const q = str(raw.q);
   if (q) out.q = q;
+  const focus = str(raw.focus);
+  if (focus) out.focus = focus;
   return out;
 }
 

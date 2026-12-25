@@ -32,6 +32,9 @@ import { NodeTelemetryBento } from "./NodeTelemetryBento";
 import { NodeDetailPanels } from "./NodeDetailPanels";
 import { NodeCapabilitiesPanel } from "./NodeCapabilitiesPanel";
 import { NodeTopProcessesPanel } from "./NodeTopProcessesPanel";
+import { TopologyMiniPreview } from "../../components/composite/topology";
+import { useTopologyData } from "../discovery/public";
+import { useNavigation } from "../../routing";
 import { pct } from "./node-telemetry-format";
 
 export function NodeDetail({ id }: { id: string }) {
@@ -44,6 +47,8 @@ export function NodeDetail({ id }: { id: string }) {
   const [desiredOpen, setDesiredOpen] = useState(false);
   const [windowMinutes, setWindowMinutes] = useState(15);
   const telemetry = useNodeTelemetry(resolvedNodeId, windowMinutes);
+  const { navigate } = useNavigation();
+  const topology = useTopologyData({ hostNodeId: resolvedNodeId });
   const cockpitRef = useRef<HTMLDivElement>(null);
   useStaggerEntrance(cockpitRef, { selector: "[data-cockpit-stage]", y: 14, stagger: 0.08 }, [id, detail.status]);
 
@@ -150,6 +155,19 @@ export function NodeDetail({ id }: { id: string }) {
                 windowMinutes={windowMinutes}
                 onWindowMinutesChange={setWindowMinutes}
                 onEdit={() => setEditing(true)}
+              />
+
+              <TopologyMiniPreview
+                graph={topology.graph}
+                hostNodeId={n.id}
+                loading={topology.loading}
+                onOpenFull={(focus) =>
+                  void navigate({
+                    to: "/hosts/$hostId/discovery",
+                    params: { hostId: id },
+                    search: { view: "topology", focus },
+                  })
+                }
               />
 
               <NodeDetailPanels latest={latest} />

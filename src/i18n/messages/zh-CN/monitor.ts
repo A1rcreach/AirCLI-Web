@@ -5,6 +5,7 @@ export const monitor = {
   "monitor.view.findings": "发现",
   "monitor.view.items": "目录归属",
   "monitor.view.docker": "Docker 发现",
+  "monitor.view.topology": "空间拓扑",
   "monitor.view.roots": "服务根",
   "monitor.view.alerts": "告警",
   "monitor.roots.default": "默认",

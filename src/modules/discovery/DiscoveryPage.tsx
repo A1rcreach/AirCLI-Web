@@ -31,6 +31,8 @@ import { ItemsView } from "./ItemsView";
 import { DockerDiscovery } from "./DockerDiscovery";
 import { RootsView } from "./RootsView";
 import { ScanPanel } from "./ScanPanel";
+import { TopologyWorkspace } from "../../components/composite/topology";
+import { useTopologyData } from "./use-topology-data";
 import { useFindingKindLabel } from "./labels";
 
 const ALL = "all";
@@ -52,8 +54,10 @@ export function DiscoveryPage({ search }: { search: MonitorSearch }) {
   const hostId = useCurrentHostId();
   const now = useNow();
   const openOnly = search.state !== "all";
+  const view: DiscoveryView = search.view ?? "findings";
   const items = useHostQuery((n) => queryKeys.host.discovery.items(n), (signal) => source.items(signal));
   const findings = useHostQuery((n) => queryKeys.host.discovery.findings(n, openOnly), (signal) => source.findings(openOnly, signal));
+  const topology = useTopologyData({ enabled: view === "topology" });
   const scanManaged = useActionMutation({
     mutationFn: () => source.scan(managedScope()),
     success: () => t("monitor.scanDone"),
@@ -61,6 +65,10 @@ export function DiscoveryPage({ search }: { search: MonitorSearch }) {
   });
   const setSearch = (patch: Partial<MonitorSearch>) => void navigate({ to: DISCOVERY_PATH, params: { hostId }, search: { ...search, ...patch }, replace: true });
   const refresh = () => {
+    if (view === "topology") {
+      topology.reload();
+      return;
+    }
     items.reload();
     findings.reload();
   };
@@ -68,13 +76,19 @@ export function DiscoveryPage({ search }: { search: MonitorSearch }) {
     await scanManaged.run();
   };
   const title = t("module.discovery");
-  const view: DiscoveryView = search.view ?? "findings";
   const tab = (key: DiscoveryView) => ({
     key,
     label: tKey(t, "monitor.view.", key),
     to: DISCOVERY_PATH,
     params: { hostId },
-    search: key === "findings" ? { state: search.state, severity: search.severity, kind: search.kind, q: search.q } : key === "items" ? { view: key, category: search.category, root: search.root, q: search.q } : { view: key },
+    search:
+      key === "findings"
+        ? { state: search.state, severity: search.severity, kind: search.kind, q: search.q }
+        : key === "items"
+          ? { view: key, category: search.category, root: search.root, q: search.q }
+          : key === "topology"
+            ? { view: key, focus: search.focus }
+            : { view: key },
     current: view === key,
   });
 
@@ -110,7 +124,7 @@ export function DiscoveryPage({ search }: { search: MonitorSearch }) {
       }
       toolbar={
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("roots")]} />
+          <TabLinks label={title} tabs={[tab("findings"), tab("items"), tab("docker"), tab("topology"), tab("roots")]} />
           <div aria-label={t("module.discovery")} className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
             <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-inset/60 px-2 py-0.5 text-fg-secondary">
               <span aria-hidden className="size-1.5 rounded-full bg-state-warning" />
@@ -132,6 +146,7 @@ export function DiscoveryPage({ search }: { search: MonitorSearch }) {
       }
     >
       <NodeScopeBanner />
+      {view !== "topology" ? (
       <m.section
         aria-label={t("module.discovery")}
         initial={{ opacity: 0, y: 6 }}
@@ -174,6 +189,7 @@ export function DiscoveryPage({ search }: { search: MonitorSearch }) {
           onClick={() => void navigate({ to: DISCOVERY_PATH, params: { hostId }, search: { view: "roots" } })}
         />
       </m.section>
+      ) : null}
       {view === "findings" ? (
         <div className="flex flex-col gap-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -231,6 +247,14 @@ export function DiscoveryPage({ search }: { search: MonitorSearch }) {
         <ResourceView resource={items}>{(data) => <ItemsView data={data} search={search} setSearch={setSearch} />}</ResourceView>
       ) : view === "docker" ? (
         <DockerDiscovery />
+      ) : view === "topology" ? (
+        <TopologyWorkspace
+          graph={topology.graph}
+          loading={topology.loading}
+          hasAnySource={topology.hasAnySource}
+          focusedId={search.focus ?? null}
+          onFocusChange={(focus) => setSearch({ view: "topology", focus: focus ?? undefined })}
+        />
       ) : (
         <RootsView onSaved={items.reload} />
       )}
