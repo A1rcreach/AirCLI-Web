@@ -1,5 +1,5 @@
 import { useSettingValue } from "../../settings";
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Save, Trash2, Plus, ShieldAlert, Server, Search } from "lucide-react";
 import { BrandMark } from "../../brand/BrandMark";
 import { useI18n } from "../../i18n/i18n-context";
@@ -17,6 +17,8 @@ import { Card, CardBody, CardFooter, CardHeader } from "../../components/base/Ca
 import { Badge } from "../../components/base/Badge";
 import { Tooltip } from "../../components/base/Tooltip";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../../components/base/Dialog";
+import { Drawer, type DrawerMode, type DrawerSide } from "../../components/base/Drawer";
+import { InlineExpand } from "../../components/base/InlineExpand";
 import { useToast } from "../../components/base/toast-context";
 import { Skeleton } from "../../primitive/loading";
 import { Kbd } from "../../components/base/Kbd";
@@ -67,6 +69,14 @@ export function ShowcasePage() {
   const notify = useToast();
   const [autostart, setAutostart] = useState(true);
   const [restartOnUninstall, setRestartOnUninstall] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerSide, setDrawerSide] = useState<DrawerSide>("right");
+  const [drawerMode, setDrawerMode] = useState<DrawerMode>("modal");
+  const [drawerNote, setDrawerNote] = useState("");
+  const [inlineOpen, setInlineOpen] = useState(false);
+  const [inlineName, setInlineName] = useState("");
+  const inlineTriggerRef = useRef<HTMLButtonElement>(null);
+  const inlinePanelId = useId();
 
   return (
     <PageScaffold
@@ -288,6 +298,156 @@ export function ShowcasePage() {
             </CardBody>
           </Card>
         </div>
+      </Section>
+
+      <Section id="overlays" title="通用浮层抽屉与受控内联展开" hint="Drawer 永远浮层叠加不挤内容；InlineExpand 承接就地新增/配置卡片">
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardBody className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setDrawerSide("right");
+                  setDrawerMode("modal");
+                  setDrawerOpen(true);
+                }}
+              >
+                右侧浮层抽屉
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setDrawerSide("bottom");
+                  setDrawerMode("modal");
+                  setDrawerOpen(true);
+                }}
+              >
+                底部 Sheet 抽屉
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setDrawerSide("right");
+                  setDrawerMode("non-modal");
+                  setDrawerOpen(true);
+                }}
+              >
+                非模态比对抽屉
+              </Button>
+              <Button
+                ref={inlineTriggerRef}
+                size="sm"
+                variant="secondary"
+                aria-expanded={inlineOpen}
+                aria-controls={inlinePanelId}
+                onClick={() => setInlineOpen((prev) => !prev)}
+              >
+                {inlineOpen ? "收起内联卡片" : "展开内联新增卡片"}
+              </Button>
+            </CardBody>
+          </Card>
+
+          <InlineExpand
+            id={inlinePanelId}
+            open={inlineOpen}
+            onOpenChange={(next) => {
+              setInlineOpen(next);
+              if (!next) setInlineName("");
+            }}
+            dirty={inlineName.trim().length > 0}
+            returnFocusRef={inlineTriggerRef}
+            title="新建内联配置项"
+            description="平滑展开并推开下方内容，输入文字后点击关闭或按 Escape 可验证未保存拦截。"
+            footer={
+              <>
+                <Button size="sm" variant="ghost" onClick={() => { setInlineName(""); setInlineOpen(false); }}>
+                  重置并收起
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    notify({ title: "内联配置已保存", description: inlineName.trim() || "默认配置", tone: "success" });
+                    setInlineName("");
+                    setInlineOpen(false);
+                  }}
+                >
+                  保存
+                </Button>
+              </>
+            }
+          >
+            <div className="grid gap-3 narrow:grid-cols-2">
+              <TextField
+                label="配置名称"
+                placeholder="输入任意字符激活脏态保护"
+                value={inlineName}
+                onChange={(e) => setInlineName(e.target.value)}
+              />
+              <TextField label="说明" placeholder="可选备注" />
+            </div>
+          </InlineExpand>
+
+          <Card>
+            <CardBody className="text-xs text-fg-tertiary">
+              下方内容锚点：展开上方 InlineExpand 时本卡片平滑下移；打开 Drawer 时本区域保持原位不被挤压。
+            </CardBody>
+          </Card>
+        </div>
+
+        <Drawer
+          open={drawerOpen}
+          onOpenChange={(next) => {
+            setDrawerOpen(next);
+            if (!next) setDrawerNote("");
+          }}
+          side={drawerSide}
+          mode={drawerMode}
+          size="md"
+          dirty={drawerNote.trim().length > 0}
+          title={drawerMode === "non-modal" ? "非模态浮层抽屉" : drawerSide === "bottom" ? "底部 Sheet 抽屉" : "右侧浮层抽屉"}
+          description={
+            drawerMode === "non-modal"
+              ? "无遮罩浮层，可直接点选底层页面内容进行对照。"
+              : "纯 fixed Portal 浮层叠加在主舞台之上；输入内容后按 Escape 或点遮罩将触发未保存确认。"
+          }
+          headerAside={<Badge tone={drawerNote.trim() ? "warning" : "info"}>{drawerNote.trim() ? "未保存" : drawerMode}</Badge>}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => { setDrawerNote(""); setDrawerOpen(false); }}>
+                清空并关闭
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  notify({ title: "抽屉表单已提交", description: drawerNote.trim() || "无附加备注", tone: "success" });
+                  setDrawerNote("");
+                  setDrawerOpen(false);
+                }}
+              >
+                提交
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <TextField
+              label="变更备注"
+              placeholder="输入任意文字后尝试关闭抽屉，验证脏态拦截"
+              value={drawerNote}
+              onChange={(e) => setDrawerNote(e.target.value)}
+            />
+            <Select
+              label="部署策略"
+              defaultValue="rolling"
+              options={[
+                { value: "rolling", label: "滚动更新（默认）" },
+                { value: "bluegreen", label: "蓝绿切换" },
+              ]}
+            />
+          </div>
+        </Drawer>
       </Section>
     </PageScaffold>
   );

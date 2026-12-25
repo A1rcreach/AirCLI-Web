@@ -58,14 +58,14 @@ export interface CardSkinProps extends Omit<HTMLAttributes<HTMLElement>, "part">
   readonly [key: `data-${string}`]: string | undefined;
 }
 
-export type OverlayPart = "dropdown-menu" | "dialog";
+export type OverlayPart = "dropdown-menu" | "dialog" | "drawer";
 
 /** 下拉菜单与对话框浮层可替换皮肤契约：Radix 焦点陷阱、键盘与 ARIA 仍由 Headless 原语经 asChild 绑定。 */
 export interface OverlaySkinProps extends Omit<HTMLAttributes<HTMLDivElement>, "part"> {
   readonly ref?: Ref<HTMLDivElement>;
   readonly surface: "overlay";
   readonly part: OverlayPart;
-  readonly width?: "sm" | "md" | "lg";
+  readonly width?: "sm" | "md" | "lg" | "xl";
   readonly narrow?: boolean;
   readonly defaultClassName: string;
   readonly [key: `data-${string}`]: string | undefined;

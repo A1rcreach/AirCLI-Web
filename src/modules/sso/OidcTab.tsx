@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useFormDraft } from "../../primitive/form";
 import { Check, Copy, Key, Plus } from "lucide-react";
 import { useAppClient, queryKeys, useActionMutation, useDomainQuery } from "../../api";
@@ -8,6 +8,7 @@ import { StatBand } from "../../components/composite/StatBand";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
+import { InlineExpand } from "../../components/base/InlineExpand";
 import { Select } from "../../components/base/Select";
 import { Switch } from "../../components/base/Switch";
 import { TextField } from "../../components/base/TextField";
@@ -44,9 +45,9 @@ export function SsoOidcTab() {
     invalidate: [queryKeys.hub.sso.oidcClients],
     onSuccess: (res) => {
       setCreatedSecret(res);
+      // 保留签名算法与 Public 开关作为新基线，同时清零脏态以便直接收起
+      createForm.reset({ clientId: "", signAlg, redirectUris: "", isPublic, note: "" });
       setCreateOpen(false);
-      // 与原行为一致：成功后只清空 ID、回调地址与备注，保留签名算法与 Public 开关
-      createForm.patch({ clientId: "", redirectUris: "", note: "" });
     },
   });
   const deleteClient = useActionMutation({
@@ -65,6 +66,8 @@ export function SsoOidcTab() {
   const { data: keys = [] } = useDomainQuery(queryKeys.hub.sso.oidcKeys, (signal) => client.call("sso.oidc.key.list", {}, { signal }));
 
   const [createOpen, setCreateOpen] = useState(false);
+  const createTriggerRef = useRef<HTMLButtonElement>(null);
+  const createPanelId = useId();
   // 新建 OIDC 客户端表单草稿
   const createForm = useFormDraft(EMPTY_CREATE_CLIENT);
   const { clientId, signAlg, redirectUris, isPublic, note } = createForm.draft;
@@ -94,50 +97,55 @@ export function SsoOidcTab() {
       <StatBand label={t("sso.tab.oidc")} stats={oidcStats} className="material-glass hairline-top rounded-xl shadow-floating" />
       <div className="grid grid-cols-1 gap-5 inspector:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-5">
-          {createOpen ? (
-            <section className="surface-hero surface-chamfer-sm hairline-top flex flex-col gap-3 rounded-xl p-5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium text-fg">{t("sso.oidc.createClient")}</p>
-                  <p className="text-xs text-fg-tertiary">{t("sso.oidc.createClientHint")}</p>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => setCreateOpen(false)}>
-                  {t("action.cancel")}
-                </Button>
-              </div>
-              <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
-                <TextField label="Client ID" value={clientId} onChange={(e) => createForm.setField("clientId", e.target.value)} placeholder="grafana" />
-                <Select
-                  label={t("sso.oidc.signAlg")}
-                  value={signAlg}
-                  onValueChange={(v) => createForm.setField("signAlg", v)}
-                  options={[
-                    { value: "EdDSA", label: "EdDSA" },
-                    { value: "ES256", label: "ES256" },
-                    { value: "RS256", label: "RS256" },
-                  ]}
-                />
-                <TextField
-                  label={t("sso.oidc.redirectUris")}
-                  value={redirectUris}
-                  onChange={(e) => createForm.setField("redirectUris", e.target.value)}
-                  placeholder="https://app.example.com/callback"
-                />
-                <TextField label={t("common.note")} value={note} onChange={(e) => createForm.setField("note", e.target.value)} />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <InlineExpand
+            id={createPanelId}
+            open={createOpen}
+            onOpenChange={(next) => {
+              setCreateOpen(next);
+              if (!next) createForm.reset();
+            }}
+            dirty={createForm.dirty}
+            returnFocusRef={createTriggerRef}
+            icon={<Key aria-hidden className="size-4" />}
+            title={t("sso.oidc.createClient")}
+            description={t("sso.oidc.createClientHint")}
+            footer={
+              <div className="flex w-full flex-wrap items-center justify-between gap-3">
                 <Switch label={t("sso.oidc.publicClient")} checked={isPublic} onCheckedChange={(v) => createForm.setField("isPublic", v)} />
-                <ActionButton
-                  op="sso.oidc.client.create"
-                  variant="primary"
-                  blocked={!clientId.trim() ? t("sso.oidc.clientRequired") : undefined}
-                  onRun={() => void handleCreate()}
-                >
-                  {t("action.create")}
-                </ActionButton>
+                <div className="flex items-center gap-2">
+                  <ActionButton
+                    op="sso.oidc.client.create"
+                    variant="primary"
+                    blocked={!clientId.trim() ? t("sso.oidc.clientRequired") : undefined}
+                    onRun={() => void handleCreate()}
+                  >
+                    {t("action.create")}
+                  </ActionButton>
+                </div>
               </div>
-            </section>
-          ) : null}
+            }
+          >
+            <div className="grid grid-cols-1 gap-3 narrow:grid-cols-2">
+              <TextField label="Client ID" value={clientId} onChange={(e) => createForm.setField("clientId", e.target.value)} placeholder="grafana" />
+              <Select
+                label={t("sso.oidc.signAlg")}
+                value={signAlg}
+                onValueChange={(v) => createForm.setField("signAlg", v)}
+                options={[
+                  { value: "EdDSA", label: "EdDSA" },
+                  { value: "ES256", label: "ES256" },
+                  { value: "RS256", label: "RS256" },
+                ]}
+              />
+              <TextField
+                label={t("sso.oidc.redirectUris")}
+                value={redirectUris}
+                onChange={(e) => createForm.setField("redirectUris", e.target.value)}
+                placeholder="https://app.example.com/callback"
+              />
+              <TextField label={t("common.note")} value={note} onChange={(e) => createForm.setField("note", e.target.value)} />
+            </div>
+          </InlineExpand>
           <Card className="hairline-top">
             <CardHeader title={t("sso.oidc.discoveryTitle")} description={t("sso.oidc.discoveryDesc")} />
         <CardBody className="flex flex-wrap items-center justify-between gap-3">
@@ -173,7 +181,15 @@ export function SsoOidcTab() {
         <CardHeader
           title={t("sso.oidc.clientsTitle")}
           actions={
-            <Button variant="primary" size="sm" icon={<Plus aria-hidden className="size-3.5" />} onClick={() => setCreateOpen(true)}>
+            <Button
+              ref={createTriggerRef}
+              variant="primary"
+              size="sm"
+              aria-expanded={createOpen}
+              aria-controls={createPanelId}
+              icon={<Plus aria-hidden className="size-3.5" />}
+              onClick={() => setCreateOpen(true)}
+            >
               {t("sso.oidc.createClient")}
             </Button>
           }

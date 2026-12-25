@@ -11,6 +11,8 @@ import { Dialog as D } from "radix-ui";
 import { clsx } from "clsx";
 import { ShellContext, type InspectorMeta } from "./shell-context";
 import { BREAKPOINTS, useViewportWidth } from "../primitive/viewport";
+import { useMotionReduced } from "../primitive/reduced-motion";
+import { OverlayDragHandle } from "../components/base/overlay-frame";
 import { StageView } from "../motion";
 import { useNodeScope } from "../node-scope";
 import { useOptionalTheme, useThemeStage } from "../theme/theme-context";
@@ -45,6 +47,14 @@ interface AppShellProps {
  * - 全局态：无侧栏（sidebarWidth = 0），100% 宽度给主舞台
  * - 单机态 / 治理态：极简平铺侧栏 + 主舞台 + 可选停靠/浮层 Inspector
  */
+const isExternalOverlayTarget = (target: EventTarget | null) =>
+  target instanceof Element &&
+  Boolean(
+    target.closest(
+      '[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper], [data-radix-menu-content], [data-drawer-layer]',
+    ),
+  );
+
 export function AppShell({
   sidebar,
   drawerSidebar,
@@ -59,6 +69,7 @@ export function AppShell({
 }: AppShellProps) {
   const { t } = useI18n();
   const width = useViewportWidth();
+  const reducedMotion = useMotionReduced();
   const inspectorSplit = useSplitSize("inspector", {
     defaultPx: layoutPx("--layout-inspector-width", 368),
     min: 280,
@@ -113,7 +124,8 @@ export function AppShell({
         ? layoutPx("--layout-sidebar-width-collapsed", 58)
         : layoutPx("--layout-sidebar-width", 232);
   const inspectorDockedOpen = showInspector && inspectorDocked;
-  const inspectorOverlay = showInspector && !inspectorDocked && !narrow;
+  const inspectorOverlayOpen = showInspector && !inspectorDocked;
+  const closeInspector = () => (inspectorMeta ? inspectorMeta.onClose() : setInspectorOpen(false));
   const sidebarStateAttr = !hasSidebar ? "none" : narrow ? "drawer" : sidebarCollapsed ? "collapsed" : "expanded";
 
   return (
@@ -227,33 +239,14 @@ export function AppShell({
             {children}
           </StageView>
         </main>
-        <AnimatePresence>
-          {showInspector && narrow ? (
-            <m.div
-              key="inspector-scrim"
-              aria-hidden
-              className="fixed inset-0 z-(--z-drawer) bg-scrim"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              onClick={() => (inspectorMeta ? inspectorMeta.onClose() : setInspectorOpen(false))}
-            />
-          ) : null}
-        </AnimatePresence>
+        {/* 宽屏（≥1280px）停靠分栏检查器：仅用于只读 Master-Detail 详情浏览；新增/编辑表单一律走 Dialog / Drawer / InlineExpand / PageScaffold */}
         <m.aside
-          aria-hidden={!showInspector}
+          aria-hidden={!inspectorDockedOpen}
+          data-inspector-docked=""
           initial={false}
-          animate={{ width: inspectorDockedOpen ? inspectorSplit.size : inspectorDocked ? 0 : "auto" }}
-          transition={inspectorSplit.isDragging ? { duration: 0 } : SPRING_DRAWER}
-          className={clsx(
-            "relative min-h-0 overflow-hidden [grid-area:inspector]",
-            inspectorOverlay &&
-              "fixed right-0 top-(--layout-header-height) bottom-(--layout-statusbar-height) z-(--z-drawer) border-l border-line bg-overlay shadow-overlay backdrop-blur-(--surface-blur)",
-            showInspector && narrow &&
-              "fixed inset-x-0 bottom-0 z-(--z-drawer) max-h-[75dvh] rounded-t-xl border-t border-line bg-overlay shadow-overlay backdrop-blur-(--surface-blur)",
-          )}
-          style={inspectorOverlay ? { width: inspectorSplit.size } : undefined}
+          animate={{ width: inspectorDockedOpen ? inspectorSplit.size : 0 }}
+          transition={inspectorSplit.isDragging || reducedMotion ? { duration: 0 } : SPRING_DRAWER}
+          className="relative min-h-0 overflow-hidden [grid-area:inspector]"
         >
           {inspectorDockedOpen ? (
             <SplitResizeHandle
@@ -268,10 +261,99 @@ export function AppShell({
               className="absolute inset-y-0 left-0"
             />
           ) : null}
-          {showInspector ? inspector : null}
+          {inspectorDockedOpen ? inspector : null}
         </m.aside>
         <div className="min-w-0 [grid-area:status]">{statusBar}</div>
       </div>
+
+      {/* 中屏（640–1279px）右侧浮层与窄屏（<640px）底部浮层检查器：统一走 Radix Dialog 浮层契约，补齐遮罩、Escape、焦点陷阱与入退场动画 */}
+      {inspector ? (
+        <D.Root
+          open={inspectorOverlayOpen}
+          onOpenChange={(next) => {
+            if (!next) closeInspector();
+          }}
+        >
+          <D.Portal forceMount>
+            <AnimatePresence>
+              {inspectorOverlayOpen ? (
+                <div key="inspector-overlay-layer" data-inspector-overlay-layer="">
+                  <D.Overlay asChild forceMount>
+                    <m.div
+                      data-inspector-scrim=""
+                      className="fixed inset-0 z-(--z-drawer) bg-scrim data-[state=closed]:pointer-events-none"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={reducedMotion ? { duration: 0 } : { duration: 0.18 }}
+                    />
+                  </D.Overlay>
+                  <D.Content
+                    asChild
+                    forceMount
+                    aria-describedby={undefined}
+                    onEscapeKeyDown={(event) => {
+                      // 详情面板内经 Portal 打开了确认弹窗/抽屉时，Escape 先交给上层浮层处理
+                      if (document.querySelectorAll('[role="dialog"], [role="alertdialog"]').length > 1) {
+                        event.preventDefault();
+                      }
+                    }}
+                    onPointerDownOutside={(event) => {
+                      if (isExternalOverlayTarget(event.target)) {
+                        event.preventDefault();
+                      }
+                    }}
+                    onInteractOutside={(event) => {
+                      if (isExternalOverlayTarget(event.target)) {
+                        event.preventDefault();
+                      }
+                    }}
+                    onFocusOutside={(event) => {
+                      if (isExternalOverlayTarget(event.target)) {
+                        event.preventDefault();
+                      }
+                    }}
+                  >
+                    <m.div
+                      data-inspector-overlay={narrow ? "bottom" : "right"}
+                      initial={
+                        reducedMotion
+                          ? { opacity: 0 }
+                          : narrow
+                            ? { y: "100%", opacity: 0.7 }
+                            : { x: "100%", opacity: 0.7 }
+                      }
+                      animate={{ x: 0, y: 0, opacity: 1, transition: reducedMotion ? { duration: 0 } : SPRING_DRAWER }}
+                      exit={
+                        reducedMotion
+                          ? { opacity: 0, transition: { duration: 0 } }
+                          : narrow
+                            ? { y: "100%", opacity: 0.7, transition: { duration: 0.18, ease: [0.32, 0.72, 0, 1] } }
+                            : { x: "100%", opacity: 0.7, transition: { duration: 0.18, ease: [0.32, 0.72, 0, 1] } }
+                      }
+                      className={clsx(
+                        "fixed z-(--z-drawer) flex flex-col overflow-hidden bg-overlay shadow-overlay backdrop-blur-(--surface-blur) outline-none data-[state=closed]:pointer-events-none",
+                        narrow
+                          ? "inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl border-t border-line pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                          : "right-0 top-(--layout-header-height) bottom-(--layout-statusbar-height) border-l border-line",
+                      )}
+                      style={
+                        narrow
+                          ? undefined
+                          : { width: Math.min(inspectorSplit.size, Math.max(280, width - 32)) }
+                      }
+                    >
+                      <D.Title className="sr-only">{inspectorMeta?.title ?? t("shell.inspector.title")}</D.Title>
+                      {narrow ? <OverlayDragHandle /> : null}
+                      {inspector}
+                    </m.div>
+                  </D.Content>
+                </div>
+              ) : null}
+            </AnimatePresence>
+          </D.Portal>
+        </D.Root>
+      ) : null}
 
       {/* 窄屏抽屉式导航（仅在单机态与治理态启用） */}
       {hasSidebar ? (
