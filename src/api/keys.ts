@@ -1,4 +1,5 @@
 import type { QueryKey } from "@tanstack/react-query";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 
 /**
  * 全站唯一的 TanStack Query Key 工厂与匹配器（单一真相源）。
@@ -12,7 +13,7 @@ import type { QueryKey } from "@tanstack/react-query";
 
 export type NodeId = string | null;
 
-const scope = (nodeId: NodeId): string => nodeId ?? "local";
+const scope = (nodeId: NodeId): string => nodeId ?? LOCAL_HOST_ID;
 
 export const queryKeys = {
   host: {

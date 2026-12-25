@@ -14,7 +14,9 @@ describe("ErrorCallout 错误提示卡片", () => {
     await renderWithProviders(<ErrorCallout error={err} onRetry={onRetry} />);
 
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("这个页面在渲染或加载时出错");
+    // AIR-TIMEOUT 不在契约错误码表内：控制服务失败按「数据加载失败」说明，不再复用渲染崩溃文案
+    expect(alert).toHaveTextContent("数据加载失败");
+    expect(alert).not.toHaveTextContent("这个页面在渲染或加载时出错");
     expect(alert).toHaveTextContent("upstream timeout");
     expect(alert).toHaveTextContent("request req-42");
     expect(screen.queryByText(/HTTP 504/)).toBeNull();
@@ -40,5 +42,29 @@ describe("ErrorCallout 错误提示卡片", () => {
     await user.click(screen.getByRole("button", { name: "复制" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Failed to fetch"));
     expect(screen.getByText("已复制")).toBeInTheDocument();
+  });
+
+  it("按契约错误码区分无权限、对象不存在与能力未配置，原因仍取后端本地化文本", async () => {
+    const cases: [string, number, string][] = [
+      ["AIR-DENIED", 403, "没有权限"],
+      ["AIR-NOT-FOUND", 404, "对象不存在"],
+      ["AIR-UNSUPPORTED", 501, "不支持这个操作"],
+    ];
+    for (const [code, status, title] of cases) {
+      const view = await renderWithProviders(<ErrorCallout error={new ControlError(status, "backend says no", code, "req-7", null)} />);
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(title);
+      expect(alert).toHaveTextContent("backend says no");
+      expect(alert).not.toHaveTextContent("这个页面在渲染或加载时出错");
+      view.unmount();
+    }
+  });
+
+  it("非控制服务异常（渲染期崩溃）沿用通用页面出错说明，且不展示调用栈", async () => {
+    const crash = new TypeError("Cannot read properties of undefined");
+    await renderWithProviders(<ErrorCallout error={crash} />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("这个页面在渲染或加载时出错");
+    expect(alert).not.toHaveTextContent("ErrorCallout.test");
   });
 });

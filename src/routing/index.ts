@@ -6,7 +6,6 @@ export type { RoutePath, RouteParams, RouteSearch } from "./paths";
 export { AppLink } from "./AppLink";
 export { useNavigation, useRoutePreload, useCurrentRoute, useIsActive, isPathActive, type NavigateTarget } from "./navigation";
 export {
-  LOCAL_HOST_ID,
   parseAppScope,
   buildHostPath,
   switchHostPath,

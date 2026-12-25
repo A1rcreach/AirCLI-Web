@@ -5,7 +5,7 @@ import { useAccessState } from "../access";
 import { queryKeys, useAppClient } from "../api";
 import { useEventStatus } from "../events";
 import { useNodeScope } from "../node-scope";
-import { LOCAL_HOST_ID } from "../routing";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { fingerprint, type NodeInfo } from "../contract/contract";
 
 function PulseDot({ ok, warn }: { ok: boolean; warn?: boolean }) {

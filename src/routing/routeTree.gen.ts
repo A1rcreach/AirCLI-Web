@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from "./routes/__root"
 import { Route as IndexRouteImport } from "./routes/index"
 import { Route as ShellRouteImport } from "./routes/_shell"
 import { Route as LoginRouteImport } from "./routes/login"
+import { Route as ShellSplatRouteImport } from "./routes/_shell/$"
 import { Route as ShellDashboardRouteImport } from "./routes/_shell/dashboard"
 import { Route as ShellNotificationsRouteImport } from "./routes/_shell/notifications"
 import { Route as ShellOverviewRouteImport } from "./routes/_shell/overview"
@@ -83,6 +84,11 @@ const LoginRoute = LoginRouteImport.update({
   id: "/login",
   path: "/login",
   getParentRoute: () => rootRouteImport,
+} as any)
+const ShellSplatRoute = ShellSplatRouteImport.update({
+  id: "/$",
+  path: "/$",
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellDashboardRoute = ShellDashboardRouteImport.update({
   id: "/dashboard",
@@ -414,6 +420,7 @@ const ShellHostsHostIdServicesNameXPanelRoute =
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/login": typeof LoginRoute
+  "/$": typeof ShellSplatRoute
   "/dashboard": typeof ShellDashboardRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
@@ -475,6 +482,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/login": typeof LoginRoute
+  "/$": typeof ShellSplatRoute
   "/dashboard": typeof ShellDashboardRoute
   "/notifications": typeof ShellNotificationsRoute
   "/overview": typeof ShellOverviewRoute
@@ -536,6 +544,7 @@ export interface FileRoutesById {
   "/": typeof IndexRoute
   "/_shell": typeof ShellRouteWithChildren
   "/login": typeof LoginRoute
+  "/_shell/$": typeof ShellSplatRoute
   "/_shell/dashboard": typeof ShellDashboardRoute
   "/_shell/notifications": typeof ShellNotificationsRoute
   "/_shell/overview": typeof ShellOverviewRoute
@@ -599,6 +608,7 @@ export interface FileRouteTypes {
   fullPaths:
     | "/"
     | "/login"
+    | "/$"
     | "/dashboard"
     | "/notifications"
     | "/overview"
@@ -660,6 +670,7 @@ export interface FileRouteTypes {
   to:
     | "/"
     | "/login"
+    | "/$"
     | "/dashboard"
     | "/notifications"
     | "/overview"
@@ -720,6 +731,7 @@ export interface FileRouteTypes {
     | "/"
     | "/_shell"
     | "/login"
+    | "/_shell/$"
     | "/_shell/dashboard"
     | "/_shell/notifications"
     | "/_shell/overview"
@@ -807,6 +819,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/login"
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    "/_shell/$": {
+      id: "/_shell/$"
+      path: "/$"
+      fullPath: "/$"
+      preLoaderRoute: typeof ShellSplatRouteImport
+      parentRoute: typeof ShellRoute
     }
     "/_shell/dashboard": {
       id: "/_shell/dashboard"
@@ -1343,6 +1362,7 @@ const ShellHostsHostIdSitesRouteWithChildren =
   )
 
 interface ShellRouteChildren {
+  ShellSplatRoute: typeof ShellSplatRoute
   ShellDashboardRoute: typeof ShellDashboardRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
   ShellOverviewRoute: typeof ShellOverviewRoute
@@ -1388,6 +1408,7 @@ interface ShellRouteChildren {
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
+  ShellSplatRoute: ShellSplatRoute,
   ShellDashboardRoute: ShellDashboardRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,
   ShellOverviewRoute: ShellOverviewRoute,

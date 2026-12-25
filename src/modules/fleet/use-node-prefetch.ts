@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { useI18n } from "../../i18n/i18n-context";
-import { LOCAL_HOST_ID, useNavigation } from "../../routing";
+import { useNavigation } from "../../routing";
+import { LOCAL_HOST_ID } from "../../primitive/local-host";
 import type { NodeDetail, NodeRecord } from "./source";
 
 /** 悬停预取节点详情（供 overview 等跨模块卡片消费，避免穿透 useSources().fleet）。 */

@@ -9,12 +9,12 @@ import {
 import { useSoundscape } from "../primitive/soundscape";
 import { updatePerfPrefs, usePerfPrefs } from "../primitive/perf";
 import {
-  LOCAL_HOST_ID,
   switchHostPath,
   useCurrentRoute,
   useNavigation,
   type AppScope,
 } from "../routing";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { describeCause, useAccessState, useAccessStore, type OpName } from "../access";
 import { useI18n } from "../i18n/i18n-context";
 import { useTheme } from "../theme/theme-context";

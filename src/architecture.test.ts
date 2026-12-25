@@ -712,7 +712,7 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
     primitive: ["brand"],
     control: ["contract"],
     "node-scope": ["primitive"],
-    api: ["contract", "control", "node-scope"],
+    api: ["contract", "control", "node-scope", "primitive"],
     access: ["contract", "control", "i18n", "primitive"],
     events: ["api", "control", "i18n"],
     theme: ["primitive", "settings"],

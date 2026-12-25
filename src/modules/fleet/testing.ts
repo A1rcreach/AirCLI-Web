@@ -6,7 +6,7 @@ import type {
   NodeDetail,
   NodeRecord,
 } from "./source";
-import { LOCAL_HOST_ID } from "../../routing";
+import { LOCAL_HOST_ID } from "../../primitive/local-host";
 
 export const SAMPLE_HUB: HubStatus = {
   mode: "on",

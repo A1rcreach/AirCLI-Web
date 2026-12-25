@@ -1,25 +1,7 @@
 import { AlertCircle } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import type { MessageKey } from "../../i18n/locale";
-import type { ErrorCode } from "../../contract/contract";
 import { ControlError } from "../../control";
-
-/** 错误码的一句话说明；Record 按契约的 ErrorCode 穷举，契约新增错误码时这里会编译不过 */
-const TITLES: Record<ErrorCode, MessageKey> = {
-  "AIR-CONFLICT": "error.code.conflict",
-  "AIR-CONTRACT": "error.code.contract",
-  "AIR-DENIED": "error.code.denied",
-  "AIR-COMMAND-FAILED": "error.code.commandFailed",
-  "AIR-INTERNAL": "error.code.internal",
-  "AIR-INTERRUPTED": "error.code.interrupted",
-  "AIR-INVALID": "error.code.invalid",
-  "AIR-NOT-FOUND": "error.code.notFound",
-  "AIR-UNAVAILABLE": "error.code.unavailable",
-  "AIR-SERVICE-FAILED": "error.code.serviceFailed",
-  "AIR-SAFETY-CHECK": "error.code.safetyCheck",
-  "AIR-UNSUPPORTED": "error.code.unsupported",
-};
-const titleKey = (code: string | null): MessageKey | null => (code && Object.hasOwn(TITLES, code) ? TITLES[code as ErrorCode] : null);
+import { errorCodeTitleKey } from "./error-code-titles";
 
 /**
  * 行内错误：业务操作被后端拒绝（收养被拒、新建重名……）时贴在表单旁边的一小块，不占整页。
@@ -29,7 +11,7 @@ const titleKey = (code: string | null): MessageKey | null => (code && Object.has
 export function InlineError({ error }: { error: unknown }) {
   const { t, text } = useI18n();
   const controlError = error instanceof ControlError ? error : null;
-  const key = titleKey(controlError?.code ?? null);
+  const key = errorCodeTitleKey(controlError?.code);
   const message = controlError?.text ? text(controlError.text) : error instanceof Error ? error.message : String(error);
   return (
     <div role="alert" className="flex items-start gap-2 rounded-md border border-state-danger/40 bg-state-danger-soft px-3 py-2 text-sm">

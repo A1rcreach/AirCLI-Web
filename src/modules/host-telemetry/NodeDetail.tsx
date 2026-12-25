@@ -16,7 +16,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { OsBadge, RegionBadge } from "../../components/visual";
 import { resolveHostMeta } from "../../node-scope/host-meta";
 import { unixSeconds, useNow } from "../../primitive/time";
-import { LOCAL_HOST_ID } from "../../routing";
+import { LOCAL_HOST_ID } from "../../primitive/local-host";
 import { PageScaffold } from "../../layout/PageScaffold";
 import {
   asNodeStatus,

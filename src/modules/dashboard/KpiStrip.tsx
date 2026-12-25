@@ -3,7 +3,8 @@ import { ArrowUpRight } from "lucide-react";
 import { MetricFlow, MetricIcon } from "../../components/visual";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
-import { AppLink, LOCAL_HOST_ID, type RouteParams, type RoutePath, type RouteSearch } from "../../routing";
+import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../routing";
+import { LOCAL_HOST_ID } from "../../primitive/local-host";
 import { Card } from "../../components/base/Card";
 
 function KpiTile({

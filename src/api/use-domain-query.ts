@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, type QueryKey, type UseQueryOptions, type UseQueryResult } from "@tanstack/react-query";
 import { useNodeScope } from "../node-scope";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 
 export type DomainQueryResult<T> = UseQueryResult<T> & {
   reload: () => void;
@@ -49,7 +50,7 @@ function hostNodeSegment(key: QueryKey | undefined): string | null {
 export function keepPreviousDataWithinNode(
   targetNodeId: string | null,
 ): <TData>(previousData: TData | undefined, previousQuery?: { queryKey: QueryKey }) => TData | undefined {
-  const expected = targetNodeId ?? "local";
+  const expected = targetNodeId ?? LOCAL_HOST_ID;
   return (previousData, previousQuery) => {
     if (previousData === undefined) return undefined;
     return hostNodeSegment(previousQuery?.queryKey) === expected ? previousData : undefined;
@@ -110,7 +111,7 @@ export function useHostQuery<T>(
   options: DomainQueryOptions<T> = {},
 ): DomainQueryResult<T> {
   const { nodeId } = useNodeScope();
-  const expected = nodeId ?? "local";
+  const expected = nodeId ?? LOCAL_HOST_ID;
   const customPlaceholder = options.placeholderData;
   const placeholderData: DomainPlaceholderData<T> = customPlaceholder
     ? (previousData, previousQuery) => {

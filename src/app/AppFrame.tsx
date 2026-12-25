@@ -1,16 +1,16 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { parseBinding, useShortcut } from "../primitive/keyboard";
 import { recordRecent, type NavShortcutKind } from "./nav-memory";
 import { useNarrowViewport } from "../primitive/viewport";
 import { useSettingsState, useSettingValue } from "../settings";
 import {
-  LOCAL_HOST_ID,
   parseAppScope,
   useCurrentRoute,
   useNavigation,
   type AppScope,
 } from "../routing";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { ModuleGate } from "../layout/ModuleGate";
 import { describeCause, useAccessState, useAccessStore, type OpName } from "../access";
 import { useI18n } from "../i18n/i18n-context";
@@ -66,8 +66,13 @@ function describeCurrentEntry(
 
 /**
  * URL → NodeScope 单向同步：
- * - /hosts/<hostId>：若 hostId === "local" 或等于本机 Hub 的 node_id，重置为空（本机路由），否则定向到该远端节点；
+ * - /hosts/<hostId>：若 hostId === LOCAL_HOST_ID 或等于本机 Hub 的 node_id，重置为空（本机路由），否则定向到该远端节点；
  * - 全局态 / 治理态 / 个人态：始终重置为空（Hub 视角）。
+ *
+ * 用 layout effect 而非 passive effect：layout effect 按子 → 父顺序执行，AppFrame 的同步早于子树的 passive effect；
+ * 子组件在 passive effect 里发起的宿主机域请求（React Query、流订阅）在调用同步时刻锁定 nodeId，因此已对应当前 URL。
+ * 放在 passive effect 里会晚于子组件 effect，切页或刷新后首轮请求可能仍带着上一个（或 sessionStorage 里残留的）Spoke。
+ * layout effect 也在浏览器绘制前完成，订阅者随之重渲染，不会把旧节点画到屏幕上。
  */
 function useSyncNodeScopeFromRoute(scope: AppScope, nodes: readonly NodeInfo[], hubNodeId: string | undefined, hubKnown: boolean) {
   const { setNode, resetNode } = useNodeScope();
@@ -77,7 +82,7 @@ function useSyncNodeScopeFromRoute(scope: AppScope, nodes: readonly NodeInfo[], 
     return nodes.find((n) => n.id === hostId)?.name;
   }, [hostId, nodes]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!hostId || hostId === LOCAL_HOST_ID || (hubNodeId && hostId === hubNodeId)) {
       resetNode();
       return;

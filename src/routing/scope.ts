@@ -1,7 +1,6 @@
 import { useCurrentRoute } from "./navigation";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 
-/** 默认本机（Hub）在 URL 中的规范占位标识 */
-export const LOCAL_HOST_ID = "local" as const;
 
 export type AppScopeKind = "global" | "host" | "governance" | "account";
 

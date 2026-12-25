@@ -10,7 +10,7 @@ import {
   useNodeScope,
   type HostCapabilityVerdict,
 } from "../node-scope";
-import { LOCAL_HOST_ID } from "../routing";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { useSources } from "./sources-context";
 
 export interface ResolvedHostCapability extends HostCapabilityVerdict {

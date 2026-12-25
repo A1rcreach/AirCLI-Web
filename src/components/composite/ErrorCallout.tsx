@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronDown, Copy, Check, RotateCcw } from "lucide-react
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../base/Button";
 import { ControlError } from "../../control";
+import { errorCodeTitleKey } from "./error-code-titles";
 
 /**
  * 产品化错误提示卡片：
@@ -14,6 +15,15 @@ export function ErrorCallout({ error, onRetry, extra }: { error: unknown; onRetr
   const [copied, setCopied] = useState(false);
   const controlError = error instanceof ControlError ? error : null;
   const message = controlError?.text ? text(controlError.text) : error instanceof Error ? error.message : String(error);
+  // 标题按真实失败原因区分：离线、已知契约错误码、其它控制服务失败（加载失败）、非控制服务异常（渲染期崩溃沿用通用说明）
+  const codeTitle = controlError ? errorCodeTitleKey(controlError.code) : null;
+  const headline = controlError?.offline
+    ? t("page.error.offline")
+    : codeTitle
+      ? t(codeTitle)
+      : controlError
+        ? t("page.error.loadFailed")
+        : t("page.error.body");
 
   const details = [
     error instanceof Error ? error.name : typeof error,
@@ -37,7 +47,7 @@ export function ErrorCallout({ error, onRetry, extra }: { error: unknown; onRetr
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-fg">
-            {controlError?.offline ? t("page.error.offline") : t("page.error.body")}
+            {headline}
           </p>
           {message && message !== "Failed to fetch" ? (
             <p className="mt-1 text-xs leading-relaxed text-fg-secondary">{message}</p>
