@@ -1610,3 +1610,61 @@
   --login-orbit: rgb(190 228 255 / 0.26);
   --login-vignette: rgb(5 8 15 / 0.78);
 }
+
+/* ── 管理员主题实验工作台（Theme Studio）自身隔离令牌 ───────────────────────────────
+ * 仅作用于 [data-theme-lab] 与 [data-theme-lab-trigger]，不参与工作台可编辑令牌列表，
+ * 确保即使用户将全站主题调花或调至极低对比度，工作台本体与高对比还原键依然清晰可读。
+ */
+@layer tokens {
+  [data-theme-lab],
+  [data-theme-lab-trigger] {
+    --studio-bg: rgb(14 16 24 / 0.9);
+    --studio-bg-elevated: rgb(22 25 36 / 0.94);
+    --studio-bg-inset: rgb(8 10 16 / 0.85);
+    --studio-bg-hover: rgb(255 255 255 / 0.08);
+    --studio-bg-active: rgb(125 211 252 / 0.16);
+    --studio-border: rgb(255 255 255 / 0.13);
+    --studio-border-subtle: rgb(255 255 255 / 0.075);
+    --studio-fg: #f3f5fa;
+    --studio-fg-secondary: #a8b0c4;
+    --studio-fg-muted: #788299;
+    --studio-accent: #7dd3fc;
+    --studio-accent-strong: #38bdf8;
+    --studio-ok: #34d399;
+    --studio-ok-bg: rgb(52 211 153 / 0.15);
+    --studio-warn: #fbbf24;
+    --studio-warn-bg: rgb(251 191 36 / 0.16);
+    --studio-danger: #fb7185;
+    --studio-danger-bg: rgb(251 113 133 / 0.16);
+    --studio-reset-bg: #b91c1c;
+    --studio-reset-fg: #ffffff;
+    --studio-checker: rgb(128 128 128 / 0.28);
+    --studio-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0 0 rgb(255 255 255 / 0.14);
+  }
+
+  [data-color-scheme="light"] [data-theme-lab],
+  [data-color-scheme="light"] [data-theme-lab-trigger] {
+    --studio-bg: rgb(252 253 255 / 0.93);
+    --studio-bg-elevated: rgb(244 247 252 / 0.96);
+    --studio-bg-inset: rgb(236 241 249 / 0.9);
+    --studio-bg-hover: rgb(15 23 42 / 0.06);
+    --studio-bg-active: rgb(37 99 235 / 0.12);
+    --studio-border: rgb(15 23 42 / 0.13);
+    --studio-border-subtle: rgb(15 23 42 / 0.075);
+    --studio-fg: #0f172a;
+    --studio-fg-secondary: #475569;
+    --studio-fg-muted: #64748b;
+    --studio-accent: #2563eb;
+    --studio-accent-strong: #1d4ed8;
+    --studio-ok: #059669;
+    --studio-ok-bg: rgb(5 150 105 / 0.12);
+    --studio-warn: #b45309;
+    --studio-warn-bg: rgb(180 83 9 / 0.12);
+    --studio-danger: #dc2626;
+    --studio-danger-bg: rgb(220 38 38 / 0.11);
+    --studio-reset-bg: #b91c1c;
+    --studio-reset-fg: #ffffff;
+    --studio-checker: rgb(128 128 128 / 0.24);
+    --studio-shadow: 0 22px 54px -14px rgb(15 23 42 / 0.2), 0 0 0 1px rgb(15 23 42 / 0.1), inset 0 1px 0 0 rgb(255 255 255 / 0.95);
+  }
+}

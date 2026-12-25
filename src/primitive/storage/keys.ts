@@ -35,10 +35,14 @@ export const STORAGE_KEYS = {
   overviewMapMode: "aircli.overview.map-mode",
   /** 顶栏外观快速偏好（主题、界面密度、动效偏好、语言本地持久化） */
   appearancePrefs: "aircli.appearance.prefs.v1",
-  /** 主题实验面板的本地预览覆盖（按主题分桶，只在当前浏览器生效） */
+  /** 主题实验工作台的本地预览覆盖（按主题分桶，只在当前浏览器生效） */
   themeLabPreview: "aircli.theme_lab.preview.v1",
-  /** 主题实验面板的拖拽停放锚点 */
+  /** 主题实验工作台的拖拽停放锚点 */
   themeLabPlacement: "aircli.theme_lab.placement.v1",
+  /** 主题实验工作台的命名快照预设 */
+  themeLabSnapshots: "aircli.theme_lab.snapshots.v1",
+  /** 主题实验工作台的界面偏好（停靠模式与折叠态） */
+  themeLabUiPrefs: "aircli.theme_lab.ui.v1",
 } as const satisfies Record<string, StorageKey>;
 
 export const SPLIT_STORAGE_PREFIX = "aircli.split." as const satisfies StorageKey;
