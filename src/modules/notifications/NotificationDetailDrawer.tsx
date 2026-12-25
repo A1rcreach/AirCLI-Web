@@ -133,7 +133,7 @@ export function NotificationDetailDrawer({
             <QueueFieldList
               items={[
                 { label: t("inbox.title"), value: topicLabel(n.topic, t) },
-                { label: "Topic", value: n.topic, mono: true, copyValue: n.topic },
+                { label: t("inbox.detail.topic"), value: n.topic, mono: true, copyValue: n.topic },
                 { label: t("inbox.detail.subject"), value: n.subject, mono: true, copyValue: n.subject },
                 { label: t("inbox.node"), value: n.nodeId || null, mono: true },
               ]}

@@ -23,7 +23,7 @@ export const DropdownMenuContent = forwardRef<HTMLDivElement, DropdownMenuConten
 ) {
   const overlaySkin = useThemeSkin("overlay");
   const defaultClassName = clsx(
-    "z-(--z-popover) min-w-52 max-w-80 origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg border border-(--overlay-border) bg-(--overlay-bg) p-1 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur) outline-none animate-pop-in",
+    "material-overlay relative z-(--z-popover) min-w-52 max-w-80 origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg border-transparent p-1 outline-none animate-pop-in",
     className,
   );
 

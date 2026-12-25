@@ -43,7 +43,7 @@ export function Select<const V extends string = string>({ variant = "field", lab
           data-surface="overlay"
           position="popper"
           sideOffset={6}
-          className="z-(--z-popover) max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-hidden rounded-lg border border-(--overlay-border) bg-(--overlay-bg) p-1 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur) animate-pop-in"
+          className="material-overlay relative z-(--z-popover) max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-hidden rounded-lg border-transparent p-1 animate-pop-in"
         >
           <S.Viewport>
             {options.map((option) => (

@@ -54,7 +54,6 @@ export function GlassOverlaySkin({
       ref={ref}
       data-surface={surface}
       data-part={part}
-      data-glass-skin="overlay"
       data-width={width}
       data-narrow={narrow ? "true" : undefined}
       className={clsx(defaultClassName, className)}

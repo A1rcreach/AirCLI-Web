@@ -27,6 +27,7 @@ export const inbox = {
   "inbox.status.unread": "未读",
   "inbox.detail.body": "通知正文",
   "inbox.detail.meta": "事件上下文",
+  "inbox.detail.topic": "事件主题",
   "inbox.detail.subject": "对象",
   "inbox.detail.lastAt": "最近触发",
   "inbox.detail.count": "合并次数",

@@ -29,6 +29,7 @@ export const inbox: Record<keyof typeof inboxZh, string> = {
   "inbox.status.unread": "Unread",
   "inbox.detail.body": "Message",
   "inbox.detail.meta": "Context",
+  "inbox.detail.topic": "Topic",
   "inbox.detail.subject": "Subject",
   "inbox.detail.lastAt": "Last seen",
   "inbox.detail.count": "Occurrences",

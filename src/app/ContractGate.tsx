@@ -72,9 +72,10 @@ function Screen({ tone, overlay = false, t, state, onRetry }: { tone: "mismatch"
       aria-modal="true"
       aria-labelledby="contract-title"
       aria-describedby="contract-desc"
-      className={overlay ? "fixed inset-0 z-(--z-toast) grid place-items-center bg-scrim p-6 backdrop-blur-md" : "material-glow material-noise relative grid h-dvh place-items-center overflow-hidden bg-page text-fg p-6"}
+      data-surface={overlay ? "scrim" : undefined}
+      className={overlay ? "material-scrim fixed inset-0 z-(--z-toast) grid place-items-center p-6" : "material-glow material-noise relative grid h-dvh place-items-center overflow-hidden bg-page text-fg p-6"}
     >
-      <section className="material-glass relative w-full max-w-lg overflow-hidden rounded-xl p-7 shadow-xl">
+      <section data-surface="overlay" className="material-overlay relative w-full max-w-lg overflow-hidden rounded-xl border-transparent p-7">
         <div aria-hidden className={"pointer-events-none absolute inset-x-0 top-0 h-px " + (tone === "mismatch" ? "bg-state-warning" : "bg-state-danger")} />
         <span className={"mb-5 grid size-11 place-items-center rounded-lg " + (tone === "mismatch" ? "bg-state-warning-soft text-state-warning" : "bg-state-danger-soft text-state-danger")}>
           <Icon aria-hidden className="size-5" />

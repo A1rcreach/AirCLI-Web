@@ -324,7 +324,7 @@ function AuthzDetail({
             { label: t("audit.col.request"), value: record.requestId, mono: true, copyValue: record.requestId },
             {
               label: t("audit.detail.requestSha"),
-              value: record.requestSha ? <FingerprintText value={record.requestSha} /> : null,
+              value: record.requestSha ? <FingerprintText value={record.requestSha} compact /> : null,
             },
             { label: t("audit.detail.outcome"), value: result?.outcome, mono: true },
             { label: t("audit.detail.code"), value: result?.code, mono: true },
@@ -400,7 +400,7 @@ function ExecDetail({ record, records }: { record: ExecRecord; records: readonly
             
             {
               label: t("audit.detail.requestSha"),
-              value: record.requestSha ? <FingerprintText value={record.requestSha} /> : null,
+              value: record.requestSha ? <FingerprintText value={record.requestSha} compact /> : null,
             },
           ]}
         />
@@ -589,7 +589,7 @@ function ChainNode({
       >
         {label}
       </p>
-      <FingerprintText value={hash} />
+      <FingerprintText value={hash} compact />
     </li>
   );
 }

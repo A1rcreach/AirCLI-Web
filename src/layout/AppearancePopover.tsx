@@ -146,7 +146,7 @@ export function AppearancePopover() {
                 transition={SPRING_SNAPPY}
                 data-surface="overlay"
                 data-part="appearance-popover"
-                className="overflow-hidden rounded-xl border border-(--overlay-border) bg-(--overlay-bg) p-3.5 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur)"
+                className="material-overlay relative overflow-hidden rounded-xl border-transparent p-3.5"
               >
                 {/* 弹层页头 */}
                 <div className="mb-3 flex items-center gap-2.5 border-b border-line-subtle pb-2.5">

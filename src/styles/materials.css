@@ -675,15 +675,6 @@
     box-shadow: var(--frosted-sticky-shadow);
   }
 
-  /* 厚光学玻璃浮层：弹层、下拉菜单、选择器、提示框与命令面板 */
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="overlay"]:not(.material-overlay),
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="dialog"]:not(.material-overlay),
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="menu"]:not(.material-overlay),
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="listbox"]:not(.material-overlay),
-  :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [role="tooltip"]:not(.material-overlay) {
-    backdrop-filter: blur(calc(40px * var(--perf-blur-scale, 1))) saturate(210%);
-  }
-
   /* Tier 0 材质降级：减弱透明或低性能降级时关闭所有表面模糊，退化为高可读实面 */
   [data-material-tier="0"] .material-overlay,
   [data-material-tier="0"] .material-scrim,
