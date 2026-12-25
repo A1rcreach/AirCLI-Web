@@ -631,3 +631,12 @@ export function createTestServicesSource(init: { composeVersions?: ConfigVersion
   };
   return self satisfies ServicesSource;
 }
+
+export function sampleServiceFleet(): [Service, Service, Service, Service] {
+  return [
+    service({ name: "web" }),
+    service({ name: "worker", phase: "failed", reason: { key: "err.detail.docker.dead" }, systemd: systemdNative({ activeState: "failed", subState: "failed", mainPid: 0, restarts: 3 }) }),
+    service({ name: "backup", phase: "stopped", desired: { state: "stopped", enabled: false, policy: "auto" }, systemd: systemdNative({ unitFileState: "disabled", activeState: "inactive", subState: "dead" }) }),
+    service({ name: "grafana", phase: "absent", installed: false, systemd: null, capabilities: null, reason: { key: "" } }),
+  ];
+}

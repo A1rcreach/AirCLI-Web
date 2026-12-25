@@ -97,7 +97,7 @@ export async function renderRoute(route: string, sources: TestSources = {}) {
 
 function renderRouted(routed: ReactElement, sources: TestSources) {
   const telemetry = sources.telemetryStream ?? createTelemetryStream({ factory: () => ({ readyState: 1, onopen: null, onmessage: null, onerror: null, close: () => {} }) });
-  const nodeScope = sources.nodeScope ?? createNodeScopeStore(undefined);
+  const nodeScope = sources.nodeScope ?? createNodeScopeStore(memoryStorage());
   const noopTransport = createFakeTransport(() => ({}), { authzRevision: 0 });
   const noopChannel: SessionChannel = {
     open: () => ({ input: () => undefined, close: () => undefined }),

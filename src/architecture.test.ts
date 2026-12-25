@@ -10,6 +10,21 @@ const walk = (d: string): string[] =>
   readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 const isTestOnly = (rel: string) =>
   /\.test\.tsx?$/.test(rel) || rel.startsWith("testing/") || /(^|\/)testing\.tsx?$/.test(rel);
+
+const astCache = new Map<string, ts.SourceFile>();
+function parseSourceFile(rel: string, text: string, setParentNodes = false): ts.SourceFile {
+  const key = `${rel}:${setParentNodes ? 1 : 0}`;
+  const cached = astCache.get(key);
+  if (cached && cached.text === text) return cached;
+  if (!setParentNodes) {
+    const withParents = astCache.get(`${rel}:1`);
+    if (withParents && withParents.text === text) return withParents;
+  }
+  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, setParentNodes, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  astCache.set(key, sf);
+  return sf;
+}
+
 const runtime = walk(src)
   .filter((f) => /\.tsx?$/.test(f))
   .map((f) => ({ rel: relative(src, f).replace(/\\/g, "/"), text: readFileSync(f, "utf8") }))
@@ -524,7 +539,7 @@ describe("架构：全量 src/ 依赖图无循环（Tarjan SCC === 0）", () => 
       allStatic.set(f.rel, all);
       runtimeWithDynamic.set(f.rel, rtDyn);
 
-      const sf = ts.createSourceFile(f.rel, f.text, ts.ScriptTarget.Latest, false);
+      const sf = parseSourceFile(f.rel, f.text, false);
       const visit = (node: ts.Node) => {
         if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
           const target = resolveFile(f.rel, node.moduleSpecifier.text);
@@ -757,7 +772,7 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
         continue;
       }
       const allowedSet = new Set(allowed);
-      const sf = ts.createSourceFile(f.rel, f.text, ts.ScriptTarget.Latest, false);
+      const sf = parseSourceFile(f.rel, f.text, false);
       const checkSpec = (spec: string) => {
         const target = resolveFile(f.rel, spec);
         if (!target) return;
@@ -897,7 +912,7 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
    */
   function sourceReads(rel: string, text: string): { field: string; line: number }[] {
     if (!text.includes("useSources")) return [];
-    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const sf = parseSourceFile(rel, text, true);
     const hookNames = new Set<string>();
     const namespaces = new Set<string>();
     for (const st of sf.statements) {
@@ -1116,7 +1131,7 @@ describe("架构：Motion 动画不得写入 CSS translate 属性（Tailwind v4 
    */
   function motionTranslateWrites(rel: string, text: string): { line: number; tag: string }[] {
     if (!text.includes("translate")) return [];
-    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const sf = parseSourceFile(rel, text, true);
     const namespaces = new Set<string>();
     const components = new Set<string>();
     for (const st of sf.statements) {

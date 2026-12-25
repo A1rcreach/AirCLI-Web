@@ -61,12 +61,9 @@ describe("TopologyWorkspace & TopologyMiniPreview", () => {
 
     // 按 Escape 关闭 Drawer 并取消聚焦
     await user.keyboard("{Escape}");
-    await waitFor(
-      () => {
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      },
-      { timeout: 3000 },
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     expect(document.querySelector('[data-topology-node="service:uptime-kuma"]')?.getAttribute("data-focused")).toBe("false");
   });
 
