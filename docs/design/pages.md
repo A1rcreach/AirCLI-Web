@@ -1,6 +1,6 @@
 # 页面路由与信息架构规范
 
-实现位置：`src/routing/routes/`（文件式路由唯一真实源）、`src/routing/scope.ts`（作用域解析）、`src/modules/<模块>/manifest.ts`（导航与命令面板元数据）、`src/modules/registry.ts`（模块顺序与三态导航表）。
+实现位置：`src/routing/routes/`（文件式路由唯一真实源）、`src/routing/scope.ts`（四态作用域解析）、`src/modules/<模块>/manifest.ts`（导航与命令面板元数据）、`src/modules/registry.ts`（模块清单）与 `src/app/navigation/`（声明式导航投影）。
 
 URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.md](./app-shell.md)。
 
@@ -8,10 +8,10 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
 
 | 作用域 | 模块 | 路由 | 入口读权限 (`requires`) | 核心职责 |
 | :--- | :--- | :--- | :--- | :--- |
-| 全局 | 总览 | `/overview` | `system.health` | 主机态势墙、告警与待处理事项 |
+| 全局 | 首页 | `/overview` | `system.health` | 全局运行态势墙、主机状态、告警与待处理事项 |
 | 全局 | 看板 | `/dashboard` | `system.health` | 高频巡检与实时多维监控 |
 | 全局 | 通知 | `/notifications` | `notify.list` | 站内告警/系统事件收件箱 |
-| 单机 | 主机概览 | `/hosts/$hostId` | — | 单机详情、遥测曲线与月度流量 |
+| 单机 | 概览与遥测 | `/hosts/$hostId` | — | 单机详情、Sentinel 实时遥测曲线与月度流量 |
 | 单机 | 服务 | `/hosts/$hostId/services` | `service.list` | systemd、Docker/Compose、Kubernetes 统一管理、收养向导、日志、指标、监控与终端 |
 | 单机 | 主机发现 | `/hosts/$hostId/discovery` | `service.discovery.items` | 目录归属扫描、行为异常、Docker 待纳管与服务根 |
 | 单机 | 服务告警 | `/hosts/$hostId/alerts` | `service.monitor.alerts` | 服务行为监控触发的告警清单 |
@@ -34,6 +34,9 @@ URL 即作用域。本机主机 ID 为 `local`。外壳与导航见 [app-shell.m
 | 治理 | 告警外送 | `/governance/alert-delivery` | `notify.pipeline.status` | 通知渠道配置、告警路由规则、投递管线状态与死信重放 |
 | 治理 | 备份治理 | `/governance/backups` | `backup.status` | 声明式定时备份策略、存储目标探测、加密快照校验与恢复密钥治理 |
 | 治理 | 系统设置 | `/governance/settings` | — | 平台全局系统策略设置（`scope === "system"`） |
+| 个人 | 个人偏好 | `/account/settings` | — | 账户级外观、语言、快捷键与本机偏好设置（`scope === "account"`） |
+| 个人 | 我的登录会话 | `/account/sessions` | — | 当前账号活跃登录会话查看与吊销 |
+| 个人 | 性能与诊断 | `/account/performance` | — | 前端渲染性能、材质档位与本地诊断观测 |
 | 个人 | 个人设置 | `/account/settings` | — | 个人界面偏好、我的登录会话（`/account/sessions`）与性能诊断（`/account/performance`） |
 | 开发 *(仅 DEV)* | 设计样张 | `/showcase` | — | 开发期设计令牌与组件状态演示页（不进入生产包） |
 

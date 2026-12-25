@@ -6,7 +6,7 @@
 
 设计令牌分为三层，组件实现仅引用语义变量或组件变量，不得直接硬编码调色板十六进制值：
 
-1. **原始调色板与品牌令牌（`--raw-*` / `--palette-*` / `--brand-*`）**：覆盖 `light` / `dark` / `glass` / `violet` / `slate` 五套主题，每套主题完整定义 `--brand-ribbon-start/mid/end`、`--brand-highlight`、`--brand-orbit-line`、`--brand-star-glow`、`--brand-aurora-field`、`--brand-edge-glow`（由 `src/architecture.test.ts` 自动校验）。
+1. **原始调色板与品牌令牌（`--raw-*` / `--palette-*` / `--brand-*`）**：覆盖 `light` / `dark` / `glass` / `violet` / `lumen` / `slate` 六套主题，每套主题完整定义 `--brand-ribbon-start/mid/end`、`--brand-highlight`、`--brand-orbit-line`、`--brand-star-glow`、`--brand-aurora-field`、`--brand-edge-glow`（由 `src/architecture.test.ts` 自动校验）。
 2. **语义令牌（`--color-*` / `--shadow-*` / `--material-*`）**：表达明确界面语义（页面画布、主舞台、卡片、文字层级、状态反馈、聚焦环、材质）。切换主题时仅替换语义令牌取值。
 3. **组件令牌（`--button-*` / `--card-*` / `--stage-*` / `--overlay-*` / `--sidebar-*`）**：在语义令牌基础上微调组件视觉细节。
 
