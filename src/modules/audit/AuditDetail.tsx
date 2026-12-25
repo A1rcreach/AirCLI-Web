@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowRight, Cpu, Fingerprint, Gavel, Link2, Link2Off, Scale } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Cpu, Fingerprint, Gavel, Link2, Link2Off, Scale } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 
-import { InspectorContent } from "../../layout/InspectorContent";
 import { Button } from "../../components/base/Button";
-import { Fields } from "../../components/composite/Fields";
+import { Kbd } from "../../components/base/Kbd";
 import { FingerprintText } from "../../components/composite/FingerprintText";
-import { DetailSection } from "../../components/composite/DetailSection";
-import { Disclosure } from "../../components/base/Disclosure";
 import { ResourceView } from "../../components/composite/ResourceView";
+import {
+  QueueCodeBlock,
+  QueueDrawer,
+  QueueFacts,
+  QueueFieldList,
+  QueueSection,
+  type QueueStepperProps,
+} from "../../components/composite/QueueDetail";
 import { ExplainCard } from "../../access/ui";
 import { reasonText, ruleLabel, type OpName } from "../../access";
 import { useListDetail } from "../../components/composite/list-detail";
@@ -18,37 +23,197 @@ import { useAuditData } from "./audit-data";
 import { EntryLabel } from "../../components/composite/EntryLabel";
 import type { PagedDomainResult } from "../../api";
 import { AccountLabel, ResultBadge } from "./labels";
-import { auditKey, chainLinks, execResult, pairRequests, requestResult, savedRequestBody, formatProjection } from "./model";
+import {
+  auditKey,
+  chainLinks,
+  execResult,
+  formatProjection,
+  pairRequests,
+  requestResult,
+  savedRequestBody,
+} from "./model";
 import type { AuditSearch } from "./search";
 import type { DecisionRecord, ExecRecord } from "./source";
 import { ops } from "../../contract/contract";
 import { unixSeconds } from "../../primitive/time";
 
 /**
- * /audit/$layer/$seq：审计条目详情，放进详情面板。数据来自列表页读到的记录；这一条还没读到时接着往后翻页，
- * 直到读到它、翻到比它更旧的记录（说明当前过滤条件下没有它）或翻完。
+ * /governance/audit/$layer/$seq：审计条目详情纯浮层抽屉。
+ * 数据来自列表页读到的记录；这一条还没读到时接着往后翻页，直到读到它、翻到比它更旧的记录或翻完。
  */
 export function AuditDetail({ layer, seq, search }: { layer: "authz" | "exec"; seq: number; search: AuditSearch }) {
   const { t } = useI18n();
   const data = useAuditData();
   const { navigate } = useNavigation();
   useListDetail(auditKey(layer, seq));
-  const close = useCallback(() => void navigate({ to: "/governance/audit", search: { ...search } }), [navigate, search]);
-  const title = t("audit.detail.title", { layer: t(layer === "exec" ? "audit.layer.exec" : "audit.layer.authz"), seq });
+
+  const close = useCallback(
+    () => void navigate({ to: "/governance/audit", search: { ...search } }),
+    [navigate, search],
+  );
+
+  const openSeq = useCallback(
+    (nextSeq: number) =>
+      void navigate({
+        to: "/governance/audit/$layer/$seq",
+        params: { layer, seq: String(nextSeq) },
+        search: { ...search },
+      }),
+    [navigate, layer, search],
+  );
+
+  const authzRows = data.authz?.data;
+  const execRows = data.exec?.data;
+
+  const authzRequests = useMemo(() => (layer === "authz" && authzRows ? pairRequests(authzRows) : []), [layer, authzRows]);
+
+  const activeRecord = useMemo(() => {
+    if (layer === "exec") return execRows?.find((x) => x.seq === seq) ?? null;
+    return authzRows?.find((x) => x.seq === seq) ?? null;
+  }, [layer, seq, authzRows, execRows]);
+
+  const activeAuthzRequest = useMemo(() => {
+    if (layer !== "authz") return null;
+    return authzRequests.find((r) => r.intent?.seq === seq || r.result?.seq === seq) ?? null;
+  }, [layer, authzRequests, seq]);
+
+  const stepper: QueueStepperProps | undefined = useMemo(() => {
+    if (layer === "authz") {
+      if (authzRequests.length === 0) return undefined;
+      const index = authzRequests.findIndex((r) => r.intent?.seq === seq || r.result?.seq === seq);
+      return {
+        index,
+        total: authzRequests.length,
+        hasPrev: index > 0,
+        hasNext: index >= 0 && index < authzRequests.length - 1,
+        onPrev: () => {
+          const prev = index > 0 ? authzRequests[index - 1] : undefined;
+          if (prev) openSeq(prev.head.seq);
+        },
+        onNext: () => {
+          const next = index >= 0 ? authzRequests[index + 1] : undefined;
+          if (next) openSeq(next.head.seq);
+        },
+      };
+    }
+    if (!execRows || execRows.length === 0) return undefined;
+    const index = execRows.findIndex((r) => r.seq === seq);
+    return {
+      index,
+      total: execRows.length,
+      hasPrev: index > 0,
+      hasNext: index >= 0 && index < execRows.length - 1,
+      onPrev: () => {
+        const prev = index > 0 ? execRows[index - 1] : undefined;
+        if (prev) openSeq(prev.seq);
+      },
+      onNext: () => {
+        const next = index >= 0 ? execRows[index + 1] : undefined;
+        if (next) openSeq(next.seq);
+      },
+    };
+  }, [layer, authzRequests, execRows, seq, openSeq]);
+
+  const [explainForSeq, setExplainForSeq] = useState<number | null>(null);
+  const explainOpen = layer === "authz" && explainForSeq === seq;
+
+  const eyebrow = t("audit.detail.title", {
+    layer: t(layer === "exec" ? "audit.layer.exec" : "audit.layer.authz"),
+    seq,
+  });
+
+  const headerTitle = activeRecord ? (
+    <span className="font-mono text-base font-semibold text-fg">{activeRecord.op}</span>
+  ) : (
+    eyebrow
+  );
+
+  const headerBadge =
+    layer === "exec" && activeRecord ? (
+      <ResultBadge result={execResult(activeRecord as ExecRecord)} />
+    ) : layer === "authz" && activeAuthzRequest ? (
+      <ResultBadge result={requestResult(activeAuthzRequest)} />
+    ) : null;
+
+  const canExplain = layer === "authz" && Boolean(activeRecord);
+
   return (
-    <InspectorContent title={title} onClose={close}>
+    <QueueDrawer
+      open
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+      title={headerTitle}
+      eyebrow={activeRecord ? eyebrow : undefined}
+      badge={headerBadge}
+      stepper={stepper}
+      extraHint={
+        <span className="inline-flex items-center gap-1">
+          <Kbd>C</Kbd>
+          <span>{t("common.copy")}</span>
+        </span>
+      }
+      footerActions={
+        canExplain ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Scale aria-hidden className="size-3.5" />}
+            onClick={() => setExplainForSeq((prev) => (prev === seq ? null : seq))}
+          >
+            {t("audit.detail.explainNow")}
+          </Button>
+        ) : undefined
+      }
+    >
       {layer === "exec" && data.exec ? (
-        <ResourceView resource={data.exec}>{(rows) => <Entry layer="exec" seq={seq} rows={rows} paged={data.exec as PagedDomainResult<ExecRecord>} search={search} />}</ResourceView>
+        <ResourceView resource={data.exec}>
+          {(rows) => (
+            <Entry
+              layer="exec"
+              seq={seq}
+              rows={rows}
+              paged={data.exec as PagedDomainResult<ExecRecord>}
+              search={search}
+              explainOpen={false}
+            />
+          )}
+        </ResourceView>
       ) : layer === "authz" && data.authz ? (
-        <ResourceView resource={data.authz}>{(rows) => <Entry layer="authz" seq={seq} rows={rows} paged={data.authz as PagedDomainResult<DecisionRecord>} search={search} />}</ResourceView>
+        <ResourceView resource={data.authz}>
+          {(rows) => (
+            <Entry
+              layer="authz"
+              seq={seq}
+              rows={rows}
+              paged={data.authz as PagedDomainResult<DecisionRecord>}
+              search={search}
+              explainOpen={explainOpen}
+            />
+          )}
+        </ResourceView>
       ) : null}
-    </InspectorContent>
+    </QueueDrawer>
   );
 }
 
 type Paging = Pick<PagedDomainResult<unknown>, "hasMore" | "loadingMore" | "moreError" | "loadMore">;
 
-function Entry({ layer, seq, rows, paged, search }: { layer: "authz" | "exec"; seq: number; rows: readonly (DecisionRecord | ExecRecord)[]; paged: Paging; search: AuditSearch }) {
+function Entry({
+  layer,
+  seq,
+  rows,
+  paged,
+  search,
+  explainOpen,
+}: {
+  layer: "authz" | "exec";
+  seq: number;
+  rows: readonly (DecisionRecord | ExecRecord)[];
+  paged: Paging;
+  search: AuditSearch;
+  explainOpen: boolean;
+}) {
   const { t } = useI18n();
   const found = rows.find((x) => x.seq === seq);
   const oldest = rows.reduce<number>((m, x) => Math.min(m, x.seq), Infinity);
@@ -57,7 +222,17 @@ function Entry({ layer, seq, rows, paged, search }: { layer: "authz" | "exec"; s
   useEffect(() => {
     if (chase) loadMore();
   }, [chase, loadMore, rows.length]);
-  if (found) return layer === "exec" ? <ExecDetail record={found as ExecRecord} records={rows as readonly ExecRecord[]} /> : <AuthzDetail record={found as DecisionRecord} records={rows as readonly DecisionRecord[]} search={search} />;
+  if (found)
+    return layer === "exec" ? (
+      <ExecDetail record={found as ExecRecord} records={rows as readonly ExecRecord[]} />
+    ) : (
+      <AuthzDetail
+        record={found as DecisionRecord}
+        records={rows as readonly DecisionRecord[]}
+        search={search}
+        explainOpen={explainOpen}
+      />
+    );
   if (chase || paged.loadingMore) return <p className="text-sm text-fg-tertiary">{t("common.loading")}</p>;
   return <p className="text-sm text-fg-tertiary">{t("audit.detail.missing", { seq, n: rows.length })}</p>;
 }
@@ -68,123 +243,121 @@ function Rule({ rule }: { rule: string }) {
   return <span title={rule}>{ruleLabel(rule, t)}</span>;
 }
 
-/** 条目摘要：操作名是主标题，结果徽标紧随；时间、账号、入口、对象排成两列的小格，手机上一屏读完“谁、何时、对什么、结果如何” */
-function Summary({ op, result, ts, account, via, target }: { op: string; result: ReactNode; ts: number; account: string; via: ReactNode; target: string }) {
+function AuditFacts({
+  ts,
+  account,
+  via,
+  target,
+}: {
+  ts: number;
+  account: string;
+  via: ReactNode;
+  target: string;
+}) {
   const { t, format } = useI18n();
   return (
-    <header className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <p className="min-w-0 break-all font-mono text-base font-medium text-fg">{op}</p>
-        {result}
-      </div>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line-subtle bg-line-subtle text-sm">
-        <SummaryCell label={t("audit.col.time")}>
-          <span className="font-mono text-xs">{format.dateTime(unixSeconds(ts), { seconds: true })}</span>
-        </SummaryCell>
-        <SummaryCell label={t("audit.col.account")}><AccountLabel account={account} /></SummaryCell>
-        <SummaryCell label={t("audit.col.entry")}>{via}</SummaryCell>
-        <SummaryCell label={t("audit.col.target")}>
-          <span className="block truncate font-mono text-xs" title={target}>{target || "—"}</span>
-        </SummaryCell>
-      </dl>
-    </header>
+    <QueueFacts
+      items={[
+        { label: t("audit.col.time"), value: format.dateTime(unixSeconds(ts), { seconds: true }), mono: true },
+        { label: t("audit.col.account"), value: <AccountLabel account={account} /> },
+        { label: t("audit.col.entry"), value: via },
+        { label: t("audit.col.target"), value: target || "—", mono: Boolean(target), copyValue: target || undefined },
+      ]}
+    />
   );
 }
 
-function SummaryCell({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5 bg-(--card-bg) px-3 py-2">
-      <dt className="type-overline">{label}</dt>
-      <dd className="min-w-0 text-fg-secondary">{children}</dd>
-    </div>
-  );
-}
-
-function AuthzDetail({ record, records, search }: { record: DecisionRecord; records: readonly DecisionRecord[]; search: AuditSearch }) {
+function AuthzDetail({
+  record,
+  records,
+  search,
+  explainOpen,
+}: {
+  record: DecisionRecord;
+  records: readonly DecisionRecord[];
+  search: AuditSearch;
+  explainOpen: boolean;
+}) {
   const i18n = useI18n();
   const { t } = i18n;
-  const [explain, setExplain] = useState(false);
-  const request = useMemo(() => pairRequests(records).find((r) => r.intent?.seq === record.seq || r.result?.seq === record.seq), [records, record.seq]);
+  const request = useMemo(
+    () => pairRequests(records).find((r) => r.intent?.seq === record.seq || r.result?.seq === record.seq),
+    [records, record.seq],
+  );
   const intent = request?.intent;
   const result = request?.result;
+
   return (
     <>
-      <Summary op={record.op} result={request ? <ResultBadge result={requestResult(request)} /> : null} ts={record.ts} account={record.account} via={<EntryLabel via={record.via} />} target={record.target} />
+      <AuditFacts
+        ts={record.ts}
+        account={record.account}
+        via={<EntryLabel via={record.via} />}
+        target={record.target}
+      />
 
       <Phases intent={intent} result={result} current={record.seq} search={search} />
 
-      {ops[record.op as keyof typeof ops]?.sensitive ? <SavedProjection body={savedRequestBody(record, records)} /> : null}
-
-      <DetailSection title={t("audit.detail.group.decision")} icon={<Gavel aria-hidden />}>
-        <Fields
+      <QueueSection title={t("audit.detail.group.decision")} icon={<Gavel aria-hidden />} borderTop={false}>
+        <QueueFieldList
           items={[
-            [t("audit.detail.decision"), intent?.decision, { mono: true }],
-            [t("audit.detail.rule"), intent?.rule ? <Rule key="rule" rule={intent.rule} /> : null],
-            [t("audit.detail.reason"), intent?.reasonCode ? reasonText(intent.reasonCode, i18n) : null],
-            [t("audit.detail.detail"), intent?.detail, { mono: true }],
-            [t("audit.detail.roles"), intent?.roles.length ? intent.roles.join(" + ") : null, { mono: true }],
-            [t("audit.detail.revision"), intent?.authzRevision ? String(intent.authzRevision) : null, { mono: true }],
+            { label: t("audit.detail.decision"), value: intent?.decision, mono: true },
+            { label: t("audit.detail.rule"), value: intent?.rule ? <Rule rule={intent.rule} /> : null },
+            {
+              label: t("audit.detail.reason"),
+              value: intent?.reasonCode ? reasonText(intent.reasonCode, i18n) : null,
+            },
+            { label: t("audit.detail.detail"), value: intent?.detail, mono: true },
+            { label: t("audit.detail.roles"), value: intent?.roles.length ? intent.roles.join(" + ") : null, mono: true },
+            {
+              label: t("audit.detail.revision"),
+              value: intent?.authzRevision ? String(intent.authzRevision) : null,
+              mono: true,
+            },
           ]}
         />
-      </DetailSection>
+      </QueueSection>
 
-      <DetailSection title={t("audit.detail.group.request")} icon={<Fingerprint aria-hidden />}>
-        <Fields
+      <QueueSection title={t("audit.detail.group.request")} icon={<Fingerprint aria-hidden />}>
+        <QueueFieldList
           items={[
-            [t("audit.col.request"), record.requestId, { mono: true }],
-            [t("audit.detail.outcome"), result?.outcome, { mono: true }],
-            [t("audit.detail.code"), result?.code, { mono: true }],
-            [t("audit.detail.exec"), result?.execSeq ? <AppLink to="/governance/audit/$layer/$seq" params={{ layer: "exec", seq: String(result.execSeq) }} search={{ layer: "exec", range: "all" }} className="text-accent-fg hover:underline">{t("audit.detail.execLink", { seq: result.execSeq })}</AppLink> : null],
-            [t("audit.detail.requestSha"), <FingerprintText key="sha" value={record.requestSha} />],
+            { label: t("audit.col.request"), value: record.requestId, mono: true, copyValue: record.requestId },
+            {
+              label: t("audit.detail.requestSha"),
+              value: record.requestSha ? <FingerprintText value={record.requestSha} /> : null,
+            },
+            { label: t("audit.detail.outcome"), value: result?.outcome, mono: true },
+            { label: t("audit.detail.code"), value: result?.code, mono: true },
+            {
+              label: t("audit.detail.exec"),
+              value: result?.execSeq ? (
+                <AppLink
+                  to="/governance/audit/$layer/$seq"
+                  params={{ layer: "exec", seq: String(result.execSeq) }}
+                  search={{ ...search, layer: "exec" }}
+                  className="inline-flex items-center gap-1 font-mono text-xs text-accent-fg underline-offset-4 hover:underline"
+                >
+                  {t("audit.detail.execLink", { seq: result.execSeq })}
+                </AppLink>
+              ) : null,
+            },
           ]}
         />
-      </DetailSection>
+      </QueueSection>
 
-      <Chain record={record} records={records} />
+      {ops[record.op as keyof typeof ops]?.sensitive ? (
+        <SavedProjection body={savedRequestBody(record, records)} />
+      ) : null}
 
-      <section className="flex flex-col gap-2">
-        {explain ? (
-          <>
-            <ExplainCard need={{ op: record.op as OpName, ...(record.account ? { account: record.account } : {}) }} />
-            <p className="text-xs text-fg-tertiary">{t("audit.detail.explainNote")}</p>
-          </>
-        ) : (
-          <Button variant="secondary" icon={<Scale aria-hidden className="size-3.5" />} onClick={() => setExplain(true)} className="w-full narrow:w-auto narrow:self-start">
-            {t("audit.detail.explainNow")}
-          </Button>
-        )}
-      </section>
+      {explainOpen ? (
+        <QueueSection title={t("audit.detail.explainNow")} icon={<Scale aria-hidden />}>
+          <p className="text-xs leading-relaxed text-fg-tertiary">{t("audit.detail.explainNote")}</p>
+          <ExplainCard need={{ op: record.op as OpName, ...(record.account ? { account: record.account } : {}) }} />
+        </QueueSection>
+      ) : null}
+
+      <ChainSection record={record} records={records} />
     </>
-  );
-}
-
-/** 一次请求的两段：意图 → 结果，并排两格（手机上也不竖排占高），当前查看的一段高亮，另一段可点过去 */
-function Phases({ intent, result, current, search }: { intent?: DecisionRecord; result?: DecisionRecord; current: number; search: AuditSearch }) {
-  const { t } = useI18n();
-  const step = (r: DecisionRecord | undefined, label: string, detail: string) => {
-    const box = (
-      <div className={clsx("flex h-full min-w-0 flex-col gap-0.5 rounded-md border px-3 py-2 transition-colors duration-fast", r?.seq === current ? "border-accent bg-selected" : "border-line-subtle bg-surface", !r && "opacity-50")}>
-        <span className="text-sm text-fg">{label}</span>
-        <span className="truncate font-mono text-2xs text-fg-tertiary">{r ? "#" + r.seq + (detail ? " · " + detail : "") : "—"}</span>
-      </div>
-    );
-    return r && r.seq !== current ? (
-      <AppLink to="/governance/audit/$layer/$seq" params={{ layer: "authz", seq: String(r.seq) }} search={{ ...search }} className="block min-w-0 rounded-md hover:opacity-90">
-        {box}
-      </AppLink>
-    ) : (
-      box
-    );
-  };
-  return (
-    <section aria-label={t("audit.detail.phases")} className="flex flex-col gap-1.5">
-      <p className="type-overline">{t("audit.detail.phases")}</p>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
-        {step(intent, t("audit.detail.intent"), intent?.decision ?? "")}
-        <ArrowRight aria-hidden className="size-3.5 self-center text-fg-tertiary" />
-        {step(result, t("audit.detail.resultPhase"), result?.outcome || result?.code || "")}
-      </div>
-    </section>
   );
 }
 
@@ -193,90 +366,229 @@ function ExecDetail({ record, records }: { record: ExecRecord; records: readonly
   const { t } = i18n;
   return (
     <>
-      <Summary op={record.op} result={<ResultBadge result={execResult(record)} />} ts={record.ts} account={record.account} via={<EntryLabel via={record.via} />} target={record.target} />
-      {ops[record.op as keyof typeof ops]?.sensitive ? <SavedProjection body={savedRequestBody(record, records)} /> : null}
-      <DetailSection title={t("audit.detail.group.decision")} icon={<Gavel aria-hidden />}>
-        <Fields
+      <AuditFacts
+        ts={record.ts}
+        account={record.account}
+        via={<EntryLabel via={record.via} />}
+        target={record.target}
+      />
+
+      <QueueSection title={t("audit.detail.group.decision")} icon={<Gavel aria-hidden />} borderTop={false}>
+        <QueueFieldList
           items={[
-            [t("audit.detail.decision"), record.decision, { mono: true }],
-            [t("audit.detail.rule"), record.rule ? <Rule key="rule" rule={record.rule} /> : null],
-            [t("audit.detail.reason"), record.reasonCode ? reasonText(record.reasonCode, i18n) : null],
-            [t("audit.detail.detail"), record.detail, { mono: true }],
-            [t("audit.detail.outcome"), record.outcome, { mono: true }],
-            [t("audit.detail.code"), record.code, { mono: true }],
+            { label: t("audit.detail.decision"), value: record.decision, mono: true },
+            { label: t("audit.detail.rule"), value: record.rule ? <Rule rule={record.rule} /> : null },
+            {
+              label: t("audit.detail.reason"),
+              value: record.reasonCode ? reasonText(record.reasonCode, i18n) : null,
+            },
+            { label: t("audit.detail.detail"), value: record.detail, mono: true },
+            { label: t("audit.detail.outcome"), value: record.outcome, mono: true },
+            { label: t("audit.detail.code"), value: record.code, mono: true },
           ]}
         />
-      </DetailSection>
-      <DetailSection title={t("audit.detail.group.process")} icon={<Cpu aria-hidden />}>
-        <Fields
+      </QueueSection>
+
+      <QueueSection title={t("audit.detail.group.process")} icon={<Cpu aria-hidden />}>
+        <QueueFieldList
           items={[
-            [t("audit.detail.delegate"), record.delegate, { mono: true }],
-            [t("audit.detail.uid"), String(record.uid), { mono: true }],
-            [t("audit.detail.pid"), String(record.pid), { mono: true }],
-            [t("audit.col.opId"), record.opId, { mono: true }],
-            [t("audit.col.request"), record.requestId, { mono: true }],
-            [t("audit.detail.requestSha"), <FingerprintText key="sha" value={record.requestSha} />],
+            { label: t("audit.col.request"), value: record.requestId, mono: true, copyValue: record.requestId },
+            { label: t("audit.col.opId"), value: record.opId, mono: true, copyValue: record.opId },
+            { label: t("audit.detail.delegate"), value: record.delegate, mono: true },
+            { label: t("audit.detail.uid"), value: record.uid !== undefined ? String(record.uid) : null, mono: true },
+            { label: t("audit.detail.pid"), value: record.pid ? String(record.pid) : null, mono: true },
+            
+            {
+              label: t("audit.detail.requestSha"),
+              value: record.requestSha ? <FingerprintText value={record.requestSha} /> : null,
+            },
           ]}
         />
-      </DetailSection>
-      <Chain record={record} records={records} />
+      </QueueSection>
+
+      {ops[record.op as keyof typeof ops]?.sensitive ? (
+        <SavedProjection body={savedRequestBody(record, records)} />
+      ) : null}
+
+      <ChainSection record={record} records={records} />
     </>
   );
 }
 
+/** 敏感请求在审计里保存的投影：敏感字段不会入库，这里直接展示保存下来的部分（与协议同构，不提供明文查看）。 */
 function SavedProjection({ body }: { body: string }) {
   const { t } = useI18n();
+  const formatted = formatProjection(body);
   return (
-    <DetailSection title={t("audit.detail.projection")}>
-      <p className="text-sm text-fg-secondary">{t("audit.detail.sensitiveOmitted")}</p>
-      {body ? <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-line-subtle bg-inset px-3 py-2 font-mono text-xs leading-relaxed text-fg">{formatProjection(body)}</pre> : null}
-    </DetailSection>
+    <QueueSection title={t("audit.detail.projection")} icon={<Fingerprint aria-hidden />}>
+      {formatted ? (
+        <QueueCodeBlock code={formatted} note={t("audit.detail.sensitiveOmitted")} defaultOpen />
+      ) : (
+        <p className="text-xs leading-relaxed text-fg-tertiary">{t("audit.detail.sensitiveOmitted")}</p>
+      )}
+    </QueueSection>
   );
 }
 
-/**
- * 哈希链：上一条 → 本条 → 下一条，标出与上一条是否相连（窗口内的相邻检查；权威结论看页头的服务端校验）。
- * 64 位哈希默认收起在折叠块里（断链时默认展开），摘要行直接写出相连状态；展开后每条哈希一行、等宽不折行，可一键复制。
- */
-function Chain<T extends { seq: number; prevHash: string; hash: string }>({ record, records }: { record: T; records: readonly T[] }) {
+/** 同一个请求的意图和结果：清爽分段轨道，无厚重双层矩形框 */
+function Phases({
+  intent,
+  result,
+  current,
+  search,
+}: {
+  intent?: DecisionRecord;
+  result?: DecisionRecord;
+  current: number;
+  search: AuditSearch;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="type-overline">{t("audit.detail.phases")}</p>
+      <div className="flex items-center gap-2 rounded-lg bg-inset/65 p-1">
+        <PhaseNode
+          label={t("audit.detail.intent")}
+          record={intent}
+          sub={intent ? `#${intent.seq} · ${intent.decision}` : "—"}
+          active={intent?.seq === current}
+          search={search}
+        />
+        <ArrowRight aria-hidden className="size-3.5 shrink-0 text-fg-disabled" />
+        <PhaseNode
+          label={t("audit.detail.resultPhase")}
+          record={result}
+          sub={result ? `#${result.seq} · ${result.outcome}` : "—"}
+          active={result?.seq === current}
+          search={search}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PhaseNode({
+  label,
+  record,
+  sub,
+  active,
+  search,
+}: {
+  label: string;
+  record?: DecisionRecord;
+  sub: string;
+  active: boolean;
+  search: AuditSearch;
+}) {
+  const cls = clsx(
+    "flex min-w-0 flex-1 flex-col gap-0.5 rounded-md px-3 py-1.5 transition-colors duration-fast",
+    active ? "bg-selected text-fg shadow-[inset_0_0_0_1px_var(--color-accent)]" : "text-fg-secondary hover:bg-hover",
+  );
+  const body = (
+    <>
+      <span className="text-xs font-medium">{label}</span>
+      <span className="truncate font-mono text-2xs tabular-nums text-fg-tertiary">{sub}</span>
+    </>
+  );
+  if (!record || active) return <div className={cls}>{body}</div>;
+  return (
+    <AppLink
+      to="/governance/audit/$layer/$seq"
+      params={{ layer: "authz", seq: String(record.seq) }}
+      search={{ ...search }}
+      className={cls}
+    >
+      {body}
+    </AppLink>
+  );
+}
+
+/** 哈希链相邻校验：无厚重外框，断链默认展开，正常默认折叠以保持首屏清爽 */
+function ChainSection({
+  record,
+  records,
+}: {
+  record: { seq: number; prevHash: string; hash: string };
+  records: readonly { seq: number; prevHash: string; hash: string }[];
+}) {
   const { t } = useI18n();
   const links = useMemo(() => chainLinks(records), [records]);
   const state = links.get(record.seq) ?? "edge";
   const next = records.find((r) => r.seq === record.seq + 1);
   const nextState = next ? links.get(next.seq) : undefined;
+  const [open, setOpen] = useState(state === "broken");
   const Icon = state === "broken" ? Link2Off : Link2;
-  const status = (
-    <span className={clsx("inline-flex items-center gap-1.5", state === "broken" ? "text-state-danger" : "text-fg-tertiary")}>
-      <Icon aria-hidden className="size-3.5" />
-      {t(("audit.detail.chain." + state) as "audit.detail.chain.linked")}
-    </span>
-  );
+
   return (
-    <Disclosure
-      framed
-      summary={
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-          {t("audit.detail.chain")}
-          <span className="text-xs font-normal">{status}</span>
-        </span>
+    <QueueSection
+      title={t("audit.detail.chain")}
+      icon={<Icon aria-hidden className={state === "broken" ? "text-state-danger" : undefined} />}
+      aside={
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className={clsx(
+            "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-2xs transition-colors hover:bg-hover",
+            state === "broken" ? "text-state-danger" : "text-fg-tertiary hover:text-fg",
+          )}
+        >
+          <span>{t(("audit.detail.chain." + state) as "audit.detail.chain.linked")}</span>
+          {open ? <ChevronDown aria-hidden className="size-3.5" /> : <ChevronRight aria-hidden className="size-3.5" />}
+        </button>
       }
-      defaultOpen={state === "broken"}
-      label={t("audit.detail.chain")}
     >
-      <ol className="relative flex flex-col gap-3 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-[linear-gradient(var(--brand-ribbon-start),transparent)] before:opacity-50">
-        <ChainNode label={t("audit.detail.prevHash")} hash={record.prevHash} tone={state === "broken" ? "danger" : "muted"} />
-        <ChainNode label={"#" + record.seq + " · " + t("audit.detail.hash")} hash={record.hash} tone="current" />
-        {next ? <ChainNode label={"#" + next.seq} hash={next.hash} tone={nextState === "broken" ? "danger" : "muted"} /> : null}
-      </ol>
-    </Disclosure>
+      {open ? (
+        <ol className="relative flex flex-col gap-3 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-[linear-gradient(var(--brand-ribbon-start),transparent)] before:opacity-50">
+          <ChainNode
+            label={t("audit.detail.prevHash")}
+            hash={record.prevHash}
+            tone={state === "broken" ? "danger" : "muted"}
+          />
+          <ChainNode label={"#" + record.seq + " · " + t("audit.detail.hash")} hash={record.hash} tone="current" />
+          {next ? (
+            <ChainNode
+              label={"#" + next.seq}
+              hash={next.hash}
+              tone={nextState === "broken" ? "danger" : "muted"}
+            />
+          ) : null}
+        </ol>
+      ) : null}
+    </QueueSection>
   );
 }
 
-function ChainNode({ label, hash, tone }: { label: string; hash: string; tone: "current" | "muted" | "danger" }) {
+function ChainNode({
+  label,
+  hash,
+  tone,
+}: {
+  label: string;
+  hash: string;
+  tone: "current" | "muted" | "danger";
+}) {
   return (
     <li className="relative">
-      <span aria-hidden className={clsx("absolute -left-5 top-1.5 size-2.5 rounded-full border-2", tone === "current" ? "border-fg bg-accent shadow-[0_0_8px_var(--color-accent-glow)]" : tone === "danger" ? "border-state-danger bg-page" : "border-line-strong bg-page")} />
-      <p className={clsx("mb-1 text-xs", tone === "danger" ? "text-state-danger" : tone === "current" ? "text-fg-secondary" : "text-fg-tertiary")}>{label}</p>
+      <span
+        aria-hidden
+        className={clsx(
+          "absolute -left-5 top-1.5 size-2.5 rounded-full border-2",
+          tone === "current"
+            ? "border-fg bg-accent shadow-[0_0_8px_var(--color-accent-glow)]"
+            : tone === "danger"
+              ? "border-state-danger bg-page"
+              : "border-line-strong bg-page",
+        )}
+      />
+      <p
+        className={clsx(
+          "mb-1 text-xs",
+          tone === "danger" ? "text-state-danger" : tone === "current" ? "text-fg-secondary" : "text-fg-tertiary",
+        )}
+      >
+        {label}
+      </p>
       <FingerprintText value={hash} />
     </li>
   );

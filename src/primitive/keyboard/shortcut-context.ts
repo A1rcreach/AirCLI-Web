@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react";
-import type { ShortcutDispatcher } from "./dispatcher";
+import type { NavKeyHandler, ShortcutDispatcher } from "./dispatcher";
 
 export const ShortcutContext = createContext<ShortcutDispatcher | null>(null);
 
@@ -17,6 +17,16 @@ export function useShortcut(id: string, keys: string | null, run: () => void) {
     ref.current = run;
   });
   useEffect(() => (keys ? dispatcher.register({ id, keys, run: () => ref.current() }) : undefined), [dispatcher, id, keys]);
+}
+
+/** 登记非字符导航键处理器（如 ArrowDown/ArrowUp/Enter/Escape），受统一 ShortcutProvider 调度。 */
+export function useNavigationKey(handler: NavKeyHandler, enabled = true) {
+  const dispatcher = useDispatcher();
+  const ref = useRef(handler);
+  useEffect(() => {
+    ref.current = handler;
+  });
+  useEffect(() => (enabled ? dispatcher.registerNavHandler((e, ctx) => ref.current(e, ctx)) : undefined), [dispatcher, enabled]);
 }
 
 /** 当前登记的全部绑定（只读） */

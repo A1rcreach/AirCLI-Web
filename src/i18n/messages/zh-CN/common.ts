@@ -15,5 +15,12 @@ export const common = {
   "common.delete": "删除",
   "common.createdAt": "创建于",
   "common.current": "当前",
-  "common.note": "备注"
+  "common.note": "备注",
+  "common.queue.prev": "上一条",
+  "common.queue.next": "下一条",
+  "common.queue.hintSwitch": "切换",
+  "common.queue.hintOpen": "详情",
+  "common.queue.hintClose": "关闭",
+  "common.queue.collapse": "收起",
+  "common.queue.expand": "展开",
 } as const;

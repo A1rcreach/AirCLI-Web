@@ -70,4 +70,30 @@ describe("通知入口与收件箱共用一份状态", () => {
     expect(screen.getAllByText("edge-tokyo-01").length).toBeGreaterThan(0);
     expect(screen.getByText("通知外送")).toBeInTheDocument();
   });
+  it("支持点击打开详情抽屉及 J/K/Enter/M/Escape 键盘巡检", async () => {
+    const source = createTestNotificationSource([
+      notification(10, { read: false }),
+      notification(11, { read: false }),
+    ]);
+    await renderWithProviders(<NotificationsPage />, {
+      accessSource: createTestFactSource({ ops }),
+      notificationSource: source,
+    });
+    await waitFor(() => expect(document.querySelectorAll("[data-queue-row]").length).toBe(2));
+
+    await userEvent.keyboard("j");
+    await userEvent.keyboard("{Enter}");
+    const drawer = await screen.findByRole("dialog");
+    expect(drawer).toBeInTheDocument();
+    expect(drawer.textContent).toContain("1 / 2");
+
+    await userEvent.keyboard("m");
+    await waitFor(() => expect(source.items().find((n) => n.id === 10)?.read).toBe(true));
+
+    await userEvent.keyboard("j");
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain("2 / 2"));
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")?.getAttribute("data-state")).not.toBe("open"), { timeout: 3000 });
+  });
 });

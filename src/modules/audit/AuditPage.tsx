@@ -19,6 +19,8 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { Time } from "../../components/composite/Time";
 import { pickColumns } from "../../components/composite/columns";
+import { QueueKeyHintBar } from "../../components/composite/QueueDetail";
+import { useQueueNavigation } from "../../components/composite/use-queue-navigation";
 import { useDomainQuery, usePagedDomainQuery, type DomainQueryResult, type PagedDomainResult, queryKeys } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { unixSeconds, useNow } from "../../primitive/time";
@@ -198,6 +200,32 @@ function AuthzBody({ search, selected }: BodyProps) {
   const columnIds = useSettingValue<readonly string[]>("audit.columns", DEFAULT_COLUMNS);
   const records = useAuthzData();
   const requests = useMemo(() => (records.data ? pairRequests(records.data) : []), [records.data]);
+  const selectedKey =
+    selected && selected.layer === "authz"
+      ? (requests.find((r) => r.intent?.seq === selected.seq || r.result?.seq === selected.seq)?.key ?? null)
+      : null;
+  const openAuthz = useCallback(
+    (r: AuditRequest) =>
+      void navigate({
+        to: "/governance/audit/$layer/$seq",
+        params: { layer: "authz", seq: String(r.head.seq) },
+        search: { ...search },
+      }),
+    [navigate, search],
+  );
+  const closeDetail = useCallback(
+    () => void navigate({ to: "/governance/audit", search: { ...search } }),
+    [navigate, search],
+  );
+  const nav = useQueueNavigation({
+    id: "audit.authz",
+    items: requests,
+    getKey: (r) => r.key,
+    activeKey: selectedKey,
+    onActivate: openAuthz,
+    onDeactivate: closeDetail,
+    actionKey: { key: "c", run: (r) => void navigator.clipboard?.writeText(r.head.requestId) },
+  });
   const all: Column<AuditRequest>[] = [
     { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={unixSeconds(r.head.ts)} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
     { key: "account", header: t("audit.col.account"), priority: "primary", cell: (r) => <span className="font-medium text-fg"><AccountLabel account={r.head.account} /></span> },
@@ -235,17 +263,21 @@ function AuthzBody({ search, selected }: BodyProps) {
                 iconTinted
               />
             </m.section>
-            <p className="mb-2 flex items-center gap-1.5 font-mono text-xs text-fg-tertiary">
-              <MetricIcon kind="audit" size="xs" />
-              {t("audit.summary.authz", { n: rows.length, requests: requests.length })}
-            </p>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-fg-tertiary">
+                <MetricIcon kind="audit" size="xs" />
+                {t("audit.summary.authz", { n: rows.length, requests: requests.length })}
+              </p>
+              <QueueKeyHintBar />
+            </div>
             <DataTable
               label={t("audit.layer.authz")}
               columns={pickColumns(columnIds, all)}
               rows={requests}
               rowKey={(r) => r.key}
-              selectedKey={selected && selected.layer === "authz" ? requests.find((r) => r.intent?.seq === selected.seq || r.result?.seq === selected.seq)?.key : null}
-              onSelect={(r) => void navigate({ to: "/governance/audit/$layer/$seq", params: { layer: "authz", seq: String(r.head.seq) }, search: { ...search } })}
+              selectedKey={selectedKey}
+              focusedKey={nav.focusedKey}
+              onSelect={openAuthz}
               rowTone={(r) => (requestResult(r) === "denied" ? "danger" : undefined)}
               empty={hasFilter(search) ? t("audit.emptyFiltered") : t("audit.empty")}
             />
@@ -263,6 +295,30 @@ function ExecBody({ search, selected }: BodyProps) {
   const now = useNow();
   const columnIds = useSettingValue<readonly string[]>("audit.columns", DEFAULT_COLUMNS);
   const records = useExecData();
+  const execRows = useMemo(() => records.data ?? [], [records.data]);
+  const selectedKey = selected && selected.layer === "exec" ? String(selected.seq) : null;
+  const openExec = useCallback(
+    (r: ExecRecord) =>
+      void navigate({
+        to: "/governance/audit/$layer/$seq",
+        params: { layer: "exec", seq: String(r.seq) },
+        search: { ...search },
+      }),
+    [navigate, search],
+  );
+  const closeDetail = useCallback(
+    () => void navigate({ to: "/governance/audit", search: { ...search } }),
+    [navigate, search],
+  );
+  const nav = useQueueNavigation({
+    id: "audit.exec",
+    items: execRows,
+    getKey: (r) => String(r.seq),
+    activeKey: selectedKey,
+    onActivate: openExec,
+    onDeactivate: closeDetail,
+    actionKey: { key: "c", run: (r) => void navigator.clipboard?.writeText(r.requestId) },
+  });
   const seq: Column<ExecRecord> = { key: "seq", header: t("audit.col.seq"), cell: (r) => <span className="font-mono text-xs text-fg-tertiary">#{r.seq}</span>, className: "w-16" };
   const all: Column<ExecRecord>[] = [
     { key: "time", header: t("audit.col.time"), priority: "secondary", cell: (r) => <Time ts={unixSeconds(r.ts)} now={now} seconds className="whitespace-nowrap font-mono text-xs text-fg-secondary" />, className: "w-44" },
@@ -278,14 +334,18 @@ function ExecBody({ search, selected }: BodyProps) {
       <ResourceView resource={records} skeleton={<TableSkeleton rows={8} columns={5} label={t("common.loading")} />}>
         {(rows) => (
           <>
-            <p className="mb-2 font-mono text-xs text-fg-tertiary">{t("audit.summary.exec", { n: rows.length })}</p>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="font-mono text-xs tabular-nums text-fg-tertiary">{t("audit.summary.exec", { n: rows.length })}</p>
+              <QueueKeyHintBar />
+            </div>
             <DataTable
               label={t("audit.layer.exec")}
               columns={[seq, ...pickColumns(columnIds, all)]}
               rows={rows}
               rowKey={(r) => String(r.seq)}
-              selectedKey={selected && selected.layer === "exec" ? String(selected.seq) : null}
-              onSelect={(r) => void navigate({ to: "/governance/audit/$layer/$seq", params: { layer: "exec", seq: String(r.seq) }, search: { ...search } })}
+              selectedKey={selectedKey}
+              focusedKey={nav.focusedKey}
+              onSelect={openExec}
               rowTone={(r) => (r.decision === "deny" ? "danger" : undefined)}
               empty={hasFilter(search) ? t("audit.emptyFiltered") : t("audit.empty")}
             />

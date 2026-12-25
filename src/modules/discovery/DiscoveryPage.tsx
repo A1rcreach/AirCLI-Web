@@ -12,6 +12,9 @@ import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
 import { DataTable, type Column } from "../../components/composite/DataTable";
+import { QueueKeyHintBar } from "../../components/composite/QueueDetail";
+import { useQueueNavigation } from "../../components/composite/use-queue-navigation";
+import { FindingDetailDrawer } from "./DiscoveryDetailDrawer";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
@@ -247,6 +250,17 @@ function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: numbe
   const { t, format } = useI18n();
   const now = useNow();
   const kindLabel = useFindingKindLabel();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = rows.find((f) => String(f.id) === selectedId) ?? null;
+  const nav = useQueueNavigation({
+    id: "discovery.findings",
+    items: rows,
+    getKey: (f) => String(f.id),
+    activeKey: selected ? String(selected.id) : null,
+    onActivate: (f) => setSelectedId(String(f.id)),
+    onDeactivate: () => setSelectedId(null),
+    actionKey: { key: "c", run: (f) => void navigator.clipboard?.writeText(f.subject) },
+  });
   const columns: Column<Finding>[] = [
     { key: "severity", header: t("monitor.col.severity"), cell: (f) => <Badge tone={f.severity === "warning" ? "warning" : "info"} dot>{f.severity === "warning" ? t("monitor.severity.warning") : f.severity === "info" ? t("monitor.severity.info") : f.severity}</Badge>, className: "w-20" },
     { key: "kind", header: t("monitor.col.kind"), cell: (f) => <span className="whitespace-nowrap text-fg-secondary">{kindLabel(f.kind)}</span> },
@@ -264,7 +278,38 @@ function FindingsTable({ rows, total }: { rows: readonly Finding[]; total: numbe
     { key: "seen", header: t("monitor.col.seen"), cell: (f) => <span className="flex flex-col whitespace-nowrap text-xs"><span className="text-fg-secondary">{format.relative(unixSeconds(f.lastSeen), now)}</span><span className="text-fg-tertiary">{t("monitor.firstSeen", { at: format.dateTime(unixSeconds(f.firstSeen)) })}</span></span> },
     { key: "state", header: t("identity.col.state"), cell: (f) => (f.resolvedAt ? <Badge tone="success">{t("monitor.resolved", { when: format.relative(unixSeconds(f.resolvedAt), now) })}</Badge> : <Badge tone="neutral" dot live>{t("monitor.state.openOne")}</Badge>) },
   ];
-  return <DataTable label={t("monitor.view.findings")} columns={columns} rows={rows} rowKey={(f) => String(f.id)} rowTone={(f) => (f.resolvedAt ? "muted" : undefined)} empty={total ? t("audit.emptyFiltered") : t("monitor.findings.empty")} />;
+  return (
+    <>
+      {rows.length > 0 ? (
+        <div className="mb-1.5 flex justify-end">
+          <QueueKeyHintBar />
+        </div>
+      ) : null}
+      <DataTable
+        label={t("monitor.view.findings")}
+        columns={columns}
+        rows={rows}
+        rowKey={(f) => String(f.id)}
+        selectedKey={selected ? String(selected.id) : null}
+        focusedKey={nav.focusedKey}
+        onSelect={(f) => setSelectedId(String(f.id))}
+        rowTone={(f) => (f.resolvedAt ? "muted" : undefined)}
+        empty={total ? t("audit.emptyFiltered") : t("monitor.findings.empty")}
+      />
+      <FindingDetailDrawer
+        finding={selected}
+        onClose={() => setSelectedId(null)}
+        stepper={{
+          index: nav.activeIndex,
+          total: nav.total,
+          hasPrev: nav.hasPrev,
+          hasNext: nav.hasNext,
+          onPrev: nav.goPrev,
+          onNext: nav.goNext,
+        }}
+      />
+    </>
+  );
 }
 
 /** 对指定路径做一次观察：复用扫描引擎，不单独建模会话。 */

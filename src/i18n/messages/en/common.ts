@@ -17,5 +17,12 @@ export const common: Record<keyof typeof commonZh, string> = {
   "common.delete": "Delete",
   "common.createdAt": "Created",
   "common.current": "Current",
-  "common.note": "Note"
+  "common.note": "Note",
+  "common.queue.prev": "Previous",
+  "common.queue.next": "Next",
+  "common.queue.hintSwitch": "Navigate",
+  "common.queue.hintOpen": "Inspect",
+  "common.queue.hintClose": "Close",
+  "common.queue.collapse": "Collapse",
+  "common.queue.expand": "Expand",
 };

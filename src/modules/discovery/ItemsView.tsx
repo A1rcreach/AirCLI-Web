@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { Boxes, Container, Layers } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Select } from "../../components/base/Select";
 import { DataTable, type Column } from "../../components/composite/DataTable";
+import { QueueKeyHintBar } from "../../components/composite/QueueDetail";
+import { useQueueNavigation } from "../../components/composite/use-queue-navigation";
+import { ItemDetailDrawer } from "./DiscoveryDetailDrawer";
 import { FilterBar } from "../../components/composite/FilterBar";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { Time } from "../../components/composite/Time";
@@ -46,6 +50,17 @@ function ItemsTable({ rows }: { rows: readonly MonitorItem[] }) {
   const { t } = useI18n();
   const now = useNow();
   const rule = useRuleLabel();
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const selected = rows.find((i) => i.path === selectedPath) ?? null;
+  const nav = useQueueNavigation({
+    id: "discovery.items",
+    items: rows,
+    getKey: (i) => i.path,
+    activeKey: selected ? selected.path : null,
+    onActivate: (i) => setSelectedPath(i.path),
+    onDeactivate: () => setSelectedPath(null),
+    actionKey: { key: "c", run: (i) => void navigator.clipboard?.writeText(i.path) },
+  });
   const columns: Column<MonitorItem>[] = [
     {
       key: "path",
@@ -74,7 +89,37 @@ function ItemsTable({ rows }: { rows: readonly MonitorItem[] }) {
     { key: "mode", header: t("monitor.col.mode"), priority: "meta", cell: (i) => <span className="whitespace-nowrap font-mono text-xs text-fg-secondary">{modeText(i.mode, i.isDir)}</span> },
     { key: "seen", header: t("monitor.col.lastSeen"), priority: "omit", cell: (i) => <span className="whitespace-nowrap font-mono text-xs text-fg-tertiary">{i.lastSeen ? <Time ts={unixSeconds(i.lastSeen)} now={now} /> : "—"}</span> },
   ];
-  return <DataTable label={t("monitor.view.items")} columns={columns} rows={rows} rowKey={(i) => i.path} empty={t("monitor.items.empty")} />;
+  return (
+    <>
+      {rows.length > 0 ? (
+        <div className="mb-1.5 flex justify-end">
+          <QueueKeyHintBar />
+        </div>
+      ) : null}
+      <DataTable
+        label={t("monitor.view.items")}
+        columns={columns}
+        rows={rows}
+        rowKey={(i) => i.path}
+        selectedKey={selected ? selected.path : null}
+        focusedKey={nav.focusedKey}
+        onSelect={(i) => setSelectedPath(i.path)}
+        empty={t("monitor.items.empty")}
+      />
+      <ItemDetailDrawer
+        item={selected}
+        onClose={() => setSelectedPath(null)}
+        stepper={{
+          index: nav.activeIndex,
+          total: nav.total,
+          hasPrev: nav.hasPrev,
+          hasNext: nav.hasNext,
+          onPrev: nav.goPrev,
+          onNext: nav.goNext,
+        }}
+      />
+    </>
+  );
 }
 
 /** 归属：覆盖它的服务（可能不止一个），或解释它的运行时对象；都没有时写“无人登记” */

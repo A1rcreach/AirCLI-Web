@@ -7,6 +7,8 @@ export interface Shortcut {
   run: () => void;
 }
 
+export type NavKeyHandler = (event: KeyboardEvent, ctx: { inEditable: boolean }) => boolean;
+
 const SEQUENCE_TIMEOUT_MS = 1200;
 
 /**
@@ -15,6 +17,7 @@ const SEQUENCE_TIMEOUT_MS = 1200;
  */
 export class ShortcutDispatcher {
   private bindings = new Map<string, Shortcut>();
+  private navHandlers = new Set<NavKeyHandler>();
   private listeners = new Set<() => void>();
   private buffer: string[] = [];
   private last = 0;
@@ -31,6 +34,22 @@ export class ShortcutDispatcher {
         this.changed();
       }
     };
+  }
+
+  /** 登记非字符导航键处理器（ArrowDown / ArrowUp / Enter / Escape），后登记者优先 */
+  registerNavHandler(handler: NavKeyHandler): () => void {
+    this.navHandlers.add(handler);
+    return () => {
+      this.navHandlers.delete(handler);
+    };
+  }
+
+  handleNav(event: KeyboardEvent, ctx: { inEditable: boolean }): boolean {
+    const list = [...this.navHandlers].reverse();
+    for (const handler of list) {
+      if (handler(event, ctx)) return true;
+    }
+    return false;
   }
 
   subscribe = (l: () => void) => {
