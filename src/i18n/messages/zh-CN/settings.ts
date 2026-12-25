@@ -14,7 +14,6 @@ export const settings = {
   "settings.ordered.remove": "不显示 {name}",
   "settings.ordered.add": "显示 {name}",
   "settings.group.personal": "个人",
-  "settings.group.system": "系统",
   "settings.default": "默认：{value}",
   "settings.security": "安全相关",
   "settings.reset": "恢复默认",

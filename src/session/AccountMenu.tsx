@@ -1,4 +1,4 @@
-import { Gauge, LogOut, MonitorSmartphone, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { LogOut, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useAccessState } from "../access";
 import {
@@ -9,26 +9,24 @@ import {
   DropdownMenuTrigger,
 } from "../components/base/DropdownMenu";
 import { useI18n } from "../i18n/i18n-context";
-import type { MessageKey } from "../i18n/locale";
 import { hardNavigate, useNavigation, type RoutePath } from "../routing";
 import { useSession } from "./session-context";
 import { useClearSessionScopedState } from "./session-scope";
 
-interface AccountNavMenuItem {
+export interface AccountMenuNavItem {
   readonly id: string;
   readonly to: RoutePath;
-  readonly labelKey: MessageKey;
+  readonly label: string;
   readonly icon: LucideIcon;
 }
 
-const ACCOUNT_NAV_MENU_ITEMS: readonly AccountNavMenuItem[] = [
-  { id: "settings", to: "/account/settings", labelKey: "nav.account.settings", icon: SlidersHorizontal },
-  { id: "sessions", to: "/account/sessions", labelKey: "nav.account.sessions", icon: MonitorSmartphone },
-  { id: "performance", to: "/account/performance", labelKey: "nav.account.performance", icon: Gauge },
-];
+export interface AccountMenuProps {
+  /** 由统一声明式导航树投影注入的个人域快捷入口，不在 session 层硬编码 */
+  readonly items?: readonly AccountMenuNavItem[];
+}
 
 /** 顶栏右端的账号头像菜单：展示当前账号与角色，聚合个人设置、登录会话、性能诊断与退出登录。 */
-export function AccountMenu() {
+export function AccountMenu({ items = [] }: AccountMenuProps) {
   const { t } = useI18n();
   const session = useSession();
   const { snapshot } = useAccessState();
@@ -39,8 +37,6 @@ export function AccountMenu() {
 
   const signOut = () => {
     setBusy(true);
-    // 会话已失效时登出也会失败；两种情况都整页回登录页（整页重载重建内存状态）。
-    // 整页重载清不掉 sessionStorage 里的节点作用域，所以这里统一清掉按账号隔离的状态。
     void session.logout().finally(async () => {
       await navigate({ to: "/login", replace: true }).catch(() => undefined);
       clearScoped();
@@ -65,8 +61,8 @@ export function AccountMenu() {
             <div className="mt-0.5 truncate font-mono text-2xs text-fg-tertiary">{snapshot.roles.join(" · ")}</div>
           ) : null}
         </div>
-        <DropdownMenuSeparator />
-        {ACCOUNT_NAV_MENU_ITEMS.map((item) => {
+        {items.length > 0 ? <DropdownMenuSeparator /> : null}
+        {items.map((item) => {
           const Icon = item.icon;
           return (
             <DropdownMenuItem
@@ -74,7 +70,7 @@ export function AccountMenu() {
               icon={<Icon className="size-4" />}
               onSelect={() => void navigate({ to: item.to })}
             >
-              {t(item.labelKey)}
+              {item.label}
             </DropdownMenuItem>
           );
         })}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NodeRecord } from "../nodes/public";
+import type { NodeRecord } from "../fleet/public";
 import type { NodeTelemetrySnapshot } from "../../contract/contract";
 import { buildHostWallItems, filterHostWall, resolveOverviewHostDirectory } from "./model";
 

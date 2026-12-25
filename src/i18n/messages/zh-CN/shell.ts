@@ -20,6 +20,8 @@ export const shell = {
   "shell.appearance.sound.on": "开启",
   "shell.appearance.language": "界面语言",
   "shell.governance.back": "返回",
+  "shell.breadcrumb": "面包屑导航",
+  "shell.breadcrumb.more": "更多路径层级",
   "shell.openNav": "打开导航",
   "shell.toggleInspector": "详情面板",
   "shell.inspector.title": "详情",

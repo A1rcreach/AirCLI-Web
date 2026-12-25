@@ -17,7 +17,7 @@ export type TelemetryResolution = "raw" | "1m" | "10m";
 export function useTelemetryCluster(enabled = true): readonly NodeTelemetrySnapshot[] {
   const client = useAppClient();
   const { data: initial } = useQuery({
-    queryKey: queryKeys.hub.nodes.telemetryLatest,
+    queryKey: queryKeys.hub.fleet.telemetryLatest,
     queryFn: () => client.call("node.telemetry.latest"),
     enabled,
     staleTime: 10_000,
@@ -52,7 +52,7 @@ export function useNodeTelemetry(
   const client = useAppClient();
 
   const { data: latestSeed } = useQuery({
-    queryKey: queryKeys.hub.nodes.telemetryLatest,
+    queryKey: queryKeys.hub.fleet.telemetryLatest,
     queryFn: () => client.call("node.telemetry.latest"),
     enabled: Boolean(nodeId),
     staleTime: 10_000,
@@ -63,7 +63,7 @@ export function useNodeTelemetry(
   }, [latestSeed, client]);
 
   const { data: history, isPending: historyPending } = useQuery({
-    queryKey: queryKeys.hub.nodes.telemetrySeries(nodeId, windowMinutes),
+    queryKey: queryKeys.hub.fleet.telemetrySeries(nodeId, windowMinutes),
     queryFn: () => {
       const since =
         windowMinutes > 15 ? Math.floor(Date.now() / 1000) - windowMinutes * 60 : 0;

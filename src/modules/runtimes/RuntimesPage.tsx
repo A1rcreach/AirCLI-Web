@@ -39,7 +39,6 @@ export function RuntimesPage({ kind }: { kind: string }) {
     <PageScaffold
       title={title}
       description={t("module.runtimes.desc")}
-      eyebrow={t("nav.host.group.runtimes")}
       regionLabel={title}
       actions={
         <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={probe.reload}>

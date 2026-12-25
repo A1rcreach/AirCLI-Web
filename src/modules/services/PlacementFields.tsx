@@ -4,7 +4,7 @@ import { tKey } from "../../i18n/locale";
 import { Select } from "../../components/base/Select";
 import { Skeleton } from "../../primitive/loading";
 import { TextField } from "../../components/base/TextField";
-import { groupDepth, managedRoots, placementProblem, serviceDir, type ServiceRoot } from "../monitoring/public";
+import { groupDepth, managedRoots, placementProblem, serviceDir, type ServiceRoot } from "./roots";
 
 /**
  * 服务目录放在哪：受管服务根（来自后端的根列表，默认选中后端标记的默认根）与根布局要求的分组路径（{group}/{service} 一层，{group}/{group}/{service} 两层），

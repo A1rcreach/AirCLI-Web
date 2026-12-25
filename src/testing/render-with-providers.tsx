@@ -29,8 +29,10 @@ import type { SshdSource } from "../modules/host-users/sshd-source";
 import { createTestHostUsersSource, createTestSshdSource, createTestSshKeysSource } from "../modules/host-users/testing";
 import type { HostGroupsSource } from "../modules/host-groups/source";
 import { createTestHostGroupsSource } from "../modules/host-groups/testing";
-import type { MonitorSource } from "../modules/monitoring/source";
-import { createTestMonitorSource } from "../modules/monitoring/testing";
+import type { DiscoverySource } from "../modules/discovery/source";
+import { createTestDiscoverySource } from "../modules/discovery/testing";
+import type { ServiceAlertsSource } from "../modules/service-alerts/source";
+import { createTestServiceAlertsSource } from "../modules/service-alerts/testing";
 import type { SystemSource } from "../modules/system/source";
 import { createTestSystemSource } from "../modules/system/testing";
 import type { GatewaySource } from "../modules/sites/source";
@@ -38,8 +40,10 @@ import { createTestGatewaySource } from "../modules/sites/testing";
 import type { ServicesSource } from "../modules/services/source";
 import type { RuntimesSource } from "../modules/runtimes/source";
 import { createTestRuntimesSource } from "../modules/runtimes/testing";
-import type { NodesSource } from "../modules/nodes/source";
-import { createTestNodesSource } from "../modules/nodes/testing";
+import type { FleetSource } from "../modules/fleet/source";
+import { createTestFleetSource } from "../modules/fleet/testing";
+import type { SyncRestoreSource } from "../modules/sync-restore/source";
+import { createTestSyncRestoreSource } from "../modules/sync-restore/testing";
 import { createAppClient, type AppClient } from "../api";
 import { createTelemetryStream, type ContractGuard, type EventStream, type SessionChannel, type TelemetryStream } from "../control";
 import { createFakeTransport } from "./fake-transport";
@@ -64,12 +68,14 @@ export interface TestSources {
   sshKeysSource?: SshKeysSource;
   sshdSource?: SshdSource;
   hostGroupsSource?: HostGroupsSource;
-  monitorSource?: MonitorSource;
+  discoverySource?: DiscoverySource;
+  serviceAlertsSource?: ServiceAlertsSource;
   systemSource?: SystemSource;
   gatewaySource?: GatewaySource;
   servicesSource?: ServicesSource;
   runtimesSource?: RuntimesSource;
-  nodesSource?: NodesSource;
+  fleetSource?: FleetSource;
+  syncRestoreSource?: SyncRestoreSource;
   contractGuard?: ContractGuard;
   eventStream?: EventStream;
   telemetryStream?: TelemetryStream;
@@ -120,12 +126,14 @@ function renderRouted(routed: ReactElement, sources: TestSources) {
         audit: sources.auditSource ?? createTestAuditSource(),
         certs: sources.certSource ?? createTestCertSource(),
         identity: sources.identitySource ?? createTestIdentitySource(),
-        monitor: sources.monitorSource ?? createTestMonitorSource(),
+        discovery: sources.discoverySource ?? createTestDiscoverySource(),
+    serviceAlerts: sources.serviceAlertsSource ?? createTestServiceAlertsSource(),
         system: sources.systemSource ?? createTestSystemSource(),
         gateway: sources.gatewaySource ?? createTestGatewaySource(),
         services: sources.servicesSource ?? createTestServicesSource(),
         runtimes: sources.runtimesSource ?? createTestRuntimesSource(),
-        nodes: sources.nodesSource ?? createTestNodesSource(),
+        fleet: sources.fleetSource ?? createTestFleetSource(),
+    syncRestore: sources.syncRestoreSource ?? createTestSyncRestoreSource(),
         hostUsers: sources.hostUsersSource ?? createTestHostUsersSource(),
         sshKeys: sources.sshKeysSource ?? createTestSshKeysSource(),
         sshd: sources.sshdSource ?? createTestSshdSource(),

@@ -13,7 +13,7 @@ import { CapabilityBadges, MetricFlow, MetricIcon, OsBadge, RegionBadge, type Me
 import type { ResolvedHostMeta } from "../../node-scope/host-meta";
 import { SharedSurface } from "../../primitive/shared-element";
 import { sharedId } from "../../primitive/shared-id";
-import { staleHint, type NodeRecord } from "../nodes/public";
+import { staleHint, type NodeRecord } from "../fleet/public";
 import { fmtBytes, fmtRate } from "./node-telemetry-format";
 import { unixSeconds } from "../../primitive/time";
 

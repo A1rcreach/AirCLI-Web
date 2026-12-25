@@ -29,7 +29,7 @@ export function StatusBar() {
   const { nodeId, label, isRemote } = useNodeScope();
   const canListNodes = Boolean(snapshot?.ops.get("node.list")?.allow);
   const { data: directoryNodes = [] } = useQuery<NodeInfo[]>({
-    queryKey: queryKeys.hub.nodes.directory,
+    queryKey: queryKeys.hub.fleet.directory,
     queryFn: async () => (await client.call("node.list")).nodes ?? [],
     enabled: canListNodes,
     staleTime: 30_000,

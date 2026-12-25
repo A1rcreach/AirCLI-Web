@@ -17,8 +17,8 @@ import { parseCommandLine, parsePorts, serviceNameProblem } from "./model";
 import { systemdSpec, type CreateRequest } from "./source";
 import { TemplateCreate } from "./CreateFromTemplate";
 import { PlacementFields } from "./PlacementFields";
-import { useServiceRoots } from "../monitoring/public";
-import { defaultHome, placementProblem } from "../monitoring/public";
+import { useServiceRoots } from "./use-service-roots";
+import { defaultHome, placementProblem } from "./roots";
 
 /** “新建”按钮：打开 /services/new；没有 service.create 的权限时不可点并写原因 */
 export function NewServiceButton({ variant = "secondary" }: { variant?: "secondary" | "primary" }) {

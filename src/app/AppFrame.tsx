@@ -15,19 +15,11 @@ import { ModuleGate } from "../layout/ModuleGate";
 import { describeCause, useAccessState, useAccessStore, type OpName } from "../access";
 import { useI18n } from "../i18n/i18n-context";
 import { useNodeScope } from "../node-scope";
-import {
-  findModuleByPath,
-  GLOBAL_NAV,
-  GOVERNANCE_NAV_SECTIONS,
-  HOST_NAV_SECTIONS,
-  MODULES,
-} from "../modules/registry";
-import { buildAccountNavSections } from "../modules/account/public";
+import { getModuleById, MODULES } from "../modules/registry";
 import type { ModuleManifest } from "../modules/module-manifest";
 import { AppShell } from "../layout/AppShell";
 import { Sidebar } from "../layout/Sidebar";
 import { Topbar } from "../layout/Topbar";
-import type { GlobalNavItem, NavSection } from "../layout/nav-types";
 import { NotificationBell } from "../modules/notifications/NotificationBell";
 import { StatusBar } from "../layout/StatusBar";
 import { Inspector } from "../layout/Inspector";
@@ -39,71 +31,31 @@ import { useEventStream } from "../events";
 import { useRegisteredCommands } from "../primitive/command-bus";
 import type { NodeInfo } from "../contract/contract";
 import { ShellCommands } from "./ShellCommands";
-
-function resolveModuleGate(pathname: string, scope: ReturnType<typeof parseAppScope>, module: { id: string; path: string; requires: OpName | null; resolveGate?: (segments: readonly string[]) => { requires: OpName | null; resource?: string } | null }): { requires: OpName | null; resource?: string } {
-  if (scope.kind === "host") {
-    if (module.id === "nodes") {
-      if (scope.section === "sync") return { requires: "node.sync.list" };
-      if (scope.section === "restore") return { requires: "node.restore.list" };
-      return { requires: null };
-    }
-    if (module.id === "discovery" && scope.section === "alerts") {
-      return { requires: "service.monitor.alerts" };
-    }
-  }
-  if (scope.kind === "governance") {
-    if (module.id === "audit" && pathname.startsWith("/governance/audit/exec")) {
-      return { requires: "audit.exec.list" };
-    }
-    if (module.id === "identity") {
-      if (scope.section === "identityTokens") return { requires: "identity.token.list" };
-      if (scope.section === "identityCredentials") return { requires: "cert.remote_cli.list" };
-    }
-    if (module.id === "sso" && scope.section === "ssoOidc") {
-      return { requires: "sso.oidc.client.list" };
-    }
-  }
-  if (!module.resolveGate) return { requires: module.requires };
-  let segments: string[];
-  if (scope.kind === "host") {
-    segments = scope.subpath.split("/").filter(Boolean).slice(1).map(safeDecode);
-  } else {
-    const baseParts = module.path.split("/").filter(Boolean).slice(0, 2);
-    const pathParts = pathname.split("/").filter(Boolean);
-    const start = baseParts.every((seg, i) => pathParts[i] === seg) ? baseParts.length : 0;
-    segments = pathParts.slice(start).map(safeDecode);
-  }
-  return module.resolveGate(segments) ?? { requires: module.requires };
-}
-
-function safeDecode(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
+import {
+  matchNavPath,
+  projectAccountMenu,
+  projectBreadcrumbs,
+  projectGlobalNav,
+  projectSidebarSections,
+} from "./navigation";
 
 function describeCurrentEntry(
   pathname: string,
   module: ModuleManifest | undefined,
   moduleTitle: string | undefined,
 ): { path: string; label: string; moduleId?: string; kind: NavShortcutKind } | undefined {
-  if (!pathname || pathname === "/") return undefined;
-  const scope = parseAppScope(pathname);
-  if (scope.kind === "host") {
-    const subParts = scope.subpath.split("/").filter(Boolean);
-    if (subParts.length === 0) {
-      return { path: pathname, label: scope.hostId, moduleId: "nodes", kind: "host" };
+  if (!pathname || pathname === "/login") return undefined;
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length === 0) return undefined;
+  if (parts[0] === "hosts" && parts[1]) {
+    if (parts[2] === "services" && parts[3] && parts[3] !== "new" && parts[3] !== "adopt") {
+      return { path: pathname, label: decodeURIComponent(parts[3]), moduleId: "services", kind: "service" };
     }
-    if (subParts[0] === "services" && subParts[1] && !["new", "adopt"].includes(subParts[1])) {
-      return { path: pathname, label: safeDecode(subParts[1]), moduleId: "services", kind: "service" };
+    if (parts[2] === "certificates" && parts[3]) {
+      return { path: pathname, label: decodeURIComponent(parts[3]), moduleId: "certificates", kind: "cert" };
     }
-    if (subParts[0] === "certificates" && subParts[1]) {
-      return { path: pathname, label: safeDecode(subParts[1]), moduleId: "certificates", kind: "cert" };
-    }
-    if (subParts[0] === "sites" && subParts[1]) {
-      return { path: pathname, label: safeDecode(subParts[1]), moduleId: "sites", kind: "site" };
+    if (parts[2] === "sites" && parts[3]) {
+      return { path: pathname, label: decodeURIComponent(parts[3]), moduleId: "sites", kind: "site" };
     }
   }
   if (module && moduleTitle) {
@@ -113,8 +65,9 @@ function describeCurrentEntry(
 }
 
 /**
- * URL 即作用域：进入 /hosts/$hostId/... 自动同步 NodeScope；
- * $hostId === "local" 或匹配本机 Hub ID 时映射为本地主机；离开单机态恢复安全默认。
+ * URL → NodeScope 单向同步：
+ * - /hosts/<hostId>：若 hostId === "local" 或等于本机 Hub 的 node_id，重置为空（本机路由），否则定向到该远端节点；
+ * - 全局态 / 治理态 / 个人态：始终重置为空（Hub 视角）。
  */
 function useSyncNodeScopeFromRoute(scope: AppScope, nodes: readonly NodeInfo[], hubNodeId: string | undefined, hubKnown: boolean) {
   const { setNode, resetNode } = useNodeScope();
@@ -199,34 +152,36 @@ function LayoutDefaults() {
 }
 
 /**
- * 双态作用域外框装配（由 src/routing/routes/_shell.tsx 挂载）：
- * - 全局态（global）：彻底无常驻左侧边栏，顶栏呈现总览 / 大盘 / 平台治理；
- * - 单机态（host）：顶栏呈现快速切主机锚点，左侧呈现单层静态分组单机侧栏，并自动同步 NodeScope；
- * - 治理态（governance）：顶栏返回锚点 + 左侧 4 组 10 项治理目录。
+ * 统一声明式导航树驱动的四态外框装配（由 src/routing/routes/_shell.tsx 挂载）：
+ * - 全局态（global）：无左侧栏，顶栏呈现首页 / 大盘 / 平台治理；
+ * - 单机态（host）：顶栏呈现 HostSwitcher + 多层面包屑，左侧呈现单机静态分组侧栏；
+ * - 治理态（governance）：顶栏呈现多层面包屑，左侧呈现身份/SSO/安全/运维/平台设置分组侧栏；
+ * - 个人态（account）：顶栏呈现多层面包屑，左侧呈现个人偏好分类与账户工具侧栏。
  */
 export function AppFrame({ children }: { children: ReactNode }) {
   const i18n = useI18n();
   const { t } = i18n;
   const { pathname } = useCurrentRoute();
   const scope = useMemo(() => parseAppScope(pathname), [pathname]);
+  const navMatch = useMemo(() => matchNavPath(pathname), [pathname]);
+  const module = navMatch.moduleId ? getModuleById(navMatch.moduleId) : undefined;
   const access = useAccessStore();
   const accessState = useAccessState();
   const settingsState = useSettingsState();
   const nodeScope = useNodeScope();
   const events = useEventStream();
   const client = useAppClient();
-  const module = findModuleByPath(pathname);
   useSignedOutRedirect();
 
   const canListNodes = Boolean(accessState.snapshot?.ops.get("node.list")?.allow);
   const { data: directoryNodes = [] } = useQuery<NodeInfo[]>({
-    queryKey: queryKeys.hub.nodes.directory,
+    queryKey: queryKeys.hub.fleet.directory,
     queryFn: async () => (await client.call("node.list")).nodes ?? [],
     enabled: canListNodes,
     staleTime: 30_000,
   });
   const { data: hubStatus, isSuccess: hubSucceeded } = useQuery({
-    queryKey: queryKeys.hub.nodes.hubStatusRaw,
+    queryKey: queryKeys.hub.fleet.hubStatusRaw,
     queryFn: () => client.call("node.hub.status"),
     enabled: canListNodes,
     staleTime: 60_000,
@@ -257,106 +212,78 @@ export function AppFrame({ children }: { children: ReactNode }) {
       void accessState;
       if (op === null) return undefined;
       const a = access.availability({ op });
-      return a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
+      if (a.state !== "unavailable") return undefined;
+      return describeCause(a.cause, i18n);
     },
     [access, accessState, i18n],
   );
 
-  const globalNav = useMemo<GlobalNavItem[]>(() => {
-    return GLOBAL_NAV.map((item) => ({
-      id: item.id,
-      path: item.path,
-      title: t(item.titleKey),
-      active:
-        (item.id === "overview" && (pathname === "/" || pathname.startsWith("/overview"))) ||
-        (item.id === "dashboard" && pathname.startsWith("/dashboard")) ||
-        (item.id === "governance" && scope.kind === "governance"),
-      disabledReason: denialOf(item.requires),
-    }));
-  }, [denialOf, pathname, scope.kind, t]);
+  const globalNav = useMemo(
+    () => projectGlobalNav({ pathname, translate: t, navDenial: denialOf }),
+    [pathname, t, denialOf],
+  );
 
-  const hostNavSections = useMemo<NavSection[]>(() => {
-    if (scope.kind !== "host") return [];
-    return HOST_NAV_SECTIONS.map((section) => ({
-      id: section.id,
-      title: section.titleKey ? t(section.titleKey) : undefined,
-      items: section.items.map((item) => ({
-        id: item.id,
-        path: item.path,
-        params: { hostId: scope.hostId },
-        exact: item.id === "overview",
-        title: t(item.titleKey),
-        icon: item.icon,
-        active: scope.section === item.id,
-        disabledReason: denialOf(item.requires),
-      })),
-    }));
-  }, [denialOf, scope, t]);
+  const sidebarSections = useMemo(
+    () =>
+      projectSidebarSections({
+        pathname,
+        scope,
+        translate: t,
+        navDenial: denialOf,
+        catalog: settingsState.catalog,
+        locale: i18n.locale,
+      }),
+    [pathname, scope, t, denialOf, settingsState.catalog, i18n.locale],
+  );
 
-  const governanceNavSections = useMemo<NavSection[]>(() => {
-    if (scope.kind !== "governance") return [];
-    return GOVERNANCE_NAV_SECTIONS.map((section) => ({
-      id: section.id,
-      title: section.titleKey ? t(section.titleKey) : undefined,
-      items: section.items.map((item) => ({
-        id: item.id,
-        path: item.path,
-        title: t(item.titleKey),
-        icon: item.icon,
-        active: scope.section === item.id,
-        disabledReason: denialOf(item.requires),
-      })),
-    }));
-  }, [denialOf, scope, t]);
+  const accountMenuItems = useMemo(() => projectAccountMenu({ translate: t }), [t]);
 
-  const accountNavSections = useMemo<NavSection[]>(() => {
-    if (scope.kind !== "account") return [];
-    return buildAccountNavSections({
-      catalog: settingsState.catalog,
-      locale: i18n.locale,
-      activeSection: scope.section,
-      activeCategory: scope.category,
-      groupLabels: {
-        preferences: t("nav.account.group.preferences"),
-        account: t("nav.account.group.security"),
-        settingsFallback: t("nav.account.settings"),
-      },
-      translate: t,
-    });
-  }, [i18n.locale, scope, settingsState.catalog, t]);
+  const breadcrumbs = useMemo(
+    () =>
+      projectBreadcrumbs(pathname, {
+        translate: t,
+        navDenial: denialOf,
+        catalog: settingsState.catalog,
+        locale: i18n.locale,
+      }),
+    [pathname, t, denialOf, settingsState.catalog, i18n.locale],
+  );
 
   const hostDisplayName = useMemo(() => {
     if (scope.kind !== "host") return undefined;
-    const direct = directoryNodes.find((n) => n.id === scope.hostId);
-    if (direct) return direct.name || direct.id;
-    if (scope.hostId === LOCAL_HOST_ID) {
-      const localHub = directoryNodes.find(
-        (n) => n.labels?.role === "hub" || (hubStatus?.node_id && n.id === hubStatus.node_id),
-      );
-      return localHub?.name || t("shell.host.localHost");
-    }
-    return scope.hostId;
-  }, [directoryNodes, hubStatus, scope, t]);
+    if (scope.hostId === LOCAL_HOST_ID) return t("shell.host.localHost");
+    return directoryNodes.find((n) => n.id === scope.hostId)?.name || scope.hostId;
+  }, [scope, directoryNodes, t]);
 
-  const sidebarNode =
-    scope.kind === "host" ? (
-      <Sidebar sections={hostNavSections} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} />
-    ) : scope.kind === "governance" ? (
-      <Sidebar sections={governanceNavSections} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} />
-    ) : scope.kind === "account" ? (
-      <Sidebar sections={accountNavSections} eyebrow={t("nav.account.scope")} ariaLabel={t("nav.account.scope")} />
-    ) : undefined;
+  const scopeLabel =
+    scope.kind === "host"
+      ? hostDisplayName
+      : scope.kind === "governance"
+        ? t("nav.global.governance")
+        : scope.kind === "account"
+          ? t("nav.account.scope")
+          : undefined;
 
-  const drawerSidebarNode =
-    scope.kind === "host" ? (
-      <Sidebar sections={hostNavSections} eyebrow={hostDisplayName} ariaLabel={hostDisplayName ?? "AirCreach"} drawer />
-    ) : scope.kind === "governance" ? (
-      <Sidebar sections={governanceNavSections} eyebrow={t("nav.global.governance")} ariaLabel={t("nav.global.governance")} drawer />
-    ) : scope.kind === "account" ? (
-      <Sidebar sections={accountNavSections} eyebrow={t("nav.account.scope")} ariaLabel={t("nav.account.scope")} drawer />
-    ) : undefined;
+  const hasSidebar = scope.kind !== "global";
+
+  const sidebarNode = hasSidebar ? (
+    <Sidebar sections={sidebarSections} ariaLabel={scopeLabel ?? "AirCreach"} />
+  ) : undefined;
+
+  const drawerSidebarNode = hasSidebar ? (
+    <Sidebar sections={sidebarSections} drawerScopeLabel={scopeLabel} ariaLabel={scopeLabel ?? "AirCreach"} drawer />
+  ) : undefined;
 
   const activeHostId = scope.kind === "host" ? scope.hostId : LOCAL_HOST_ID;
+
+  const viewKey =
+    scope.kind === "host"
+      ? `host:${scope.hostId}:${scope.section}`
+      : scope.kind === "account"
+        ? `account:${scope.section}:${scope.category ?? ""}`
+        : scope.kind === "governance"
+          ? `governance:${scope.section}:${scope.category ?? ""}`
+          : module?.id;
 
   return (
     <AppShell
@@ -368,9 +295,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
           scope={scope.kind}
           globalNav={globalNav}
           hostId={scope.kind === "host" ? scope.hostId : undefined}
-          hasSidebar={Boolean(sidebarNode)}
+          breadcrumbs={breadcrumbs}
+          hasSidebar={hasSidebar}
           notifications={<NotificationBell />}
-          account={<AccountMenu />}
+          account={<AccountMenu items={accountMenuItems} />}
         />
       }
       statusBar={<StatusBar />}
@@ -384,23 +312,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
         </>
       }
       skipLabel={t("shell.skipToContent")}
-      viewKey={
-        scope.kind === "host"
-          ? `host:${scope.hostId}:${scope.section}`
-          : scope.kind === "account"
-            ? `account:${scope.section}:${scope.category ?? ""}`
-            : module?.id
-      }
+      viewKey={viewKey}
     >
       {module ? (
-        (() => {
-          const gate = resolveModuleGate(pathname, scope, module);
-          return (
-            <ModuleGate requires={gate.requires} resource={gate.resource} title={t(module.titleKey)}>
-              {children}
-            </ModuleGate>
-          );
-        })()
+        <ModuleGate requires={navMatch.requires} resource={navMatch.resource} title={t(module.titleKey)}>
+          {children}
+        </ModuleGate>
       ) : (
         children
       )}

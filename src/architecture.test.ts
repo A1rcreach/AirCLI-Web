@@ -877,8 +877,10 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
     sshd: "host-users",
     identity: "identity",
     template: "identity",
-    monitor: "monitoring",
-    nodes: "nodes",
+    discovery: "discovery",
+    serviceAlerts: "service-alerts",
+    fleet: "fleet",
+    syncRestore: "sync-restore",
     notifications: "notifications",
     runtimes: "runtimes",
     services: "services",
@@ -1211,5 +1213,45 @@ describe("架构：Motion 动画不得写入 CSS translate 属性（Tailwind v4 
     expect(motionTranslateWrites("h.tsx", head + 'const H = () => <m.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="narrow:-translate-x-1/2" />;')).toEqual([]);
     expect(motionTranslateWrites("i.tsx", 'const I = () => <div animate={{ translate: "0 0" }} />;')).toEqual([]);
     expect(motionTranslateWrites("j.tsx", 'import * as m from "./local-m";\nconst J = () => <m.div animate={{ translate: "0 0" }} />;')).toEqual([]);
+  });
+});
+
+describe("架构：统一声明式导航树、模块边界收口与冗余 eyebrow 守卫", () => {
+  it("零向后兼容：已拆分的混装旧目录（monitoring / nodes / settings）与旧契约符号已彻底清除", () => {
+    const legacyPaths = runtime.filter((f) => /^modules\/(monitoring|nodes|settings)\//.test(f.rel)).map((f) => f.rel);
+    expect(legacyPaths).toEqual([]);
+
+    const legacySymbols = /\b(MonitorSource|NodesSource|createControlMonitorSource|createControlNodesSource|GLOBAL_NAV|HOST_NAV_SECTIONS|GOVERNANCE_NAV_SECTIONS|ACCOUNT_NAV_MENU_ITEMS|SCOPE_BREADCRUMB_TITLE|buildAccountNavSections)\b|queryKeys\.host\.monitoring\b|queryKeys\.hub\.nodes\b/;
+    const symbolOffenders = runtime
+      .filter((f) => legacySymbols.test(f.text.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "")))
+      .map((f) => f.rel);
+    expect(symbolOffenders).toEqual([]);
+  });
+
+  it("services 模块不反向依赖 discovery 模块（单向 DAG：discovery -> services -> service-alerts）", () => {
+    const offenders = runtime
+      .filter((f) => f.rel.startsWith("modules/services/"))
+      .filter((f) => importedModules(f.text).some((imp) => /\.\.\/discovery(?:\/|$)/.test(imp)))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("页面不再通过 PageScaffold eyebrow 硬编码 nav.* / module.* 伪面包屑（保留合法语境眉标扩展空间）", () => {
+    const pseudoBreadcrumb = /eyebrow=\{\s*t\(\s*["'](?:nav|module)\./;
+    const offenders = runtime
+      .filter((f) => f.rel.startsWith("modules/") && pseudoBreadcrumb.test(f.text))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("桌面端 Sidebar 不再接收重复的 eyebrow 属性，AccountMenu 与 Topbar 零硬编码导航表", () => {
+    const sidebar = runtime.find((f) => f.rel === "layout/Sidebar.tsx")?.text ?? "";
+    expect(sidebar).not.toMatch(/\beyebrow\??:/);
+
+    const accountMenu = runtime.find((f) => f.rel === "session/AccountMenu.tsx")?.text ?? "";
+    expect(accountMenu).not.toMatch(/\/account\/(settings|sessions|performance)/);
+
+    const topbar = runtime.find((f) => f.rel === "layout/Topbar.tsx")?.text ?? "";
+    expect(topbar).not.toMatch(/SCOPE_BREADCRUMB_TITLE/);
   });
 });

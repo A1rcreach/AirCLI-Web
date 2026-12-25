@@ -96,7 +96,7 @@ describe("useHostQuery 切节点隔离与竞态防护 (W1-2)", () => {
     const { result, rerender } = renderHook(
       ({ openOnly }: { openOnly: boolean }) =>
         useHostQuery<string[]>(
-          (n) => queryKeys.host.monitoring.findings(n, openOnly),
+          (n) => queryKeys.host.discovery.findings(n, openOnly),
           () => {
             const cur = nodeScope.get().nodeId;
             if (cur === "node-a" && openOnly) return Promise.resolve(["finding-a-open"]);
@@ -188,7 +188,7 @@ describe("useDomainQuery 与 usePagedDomainQuery 引用稳定与非原地变异 
     const { result, rerender } = renderHook(
       ({ tick }: { tick: number }) => {
         void tick;
-        return useDomainQuery(queryKeys.hub.nodes.list, () => fetcher());
+        return useDomainQuery(queryKeys.hub.fleet.list, () => fetcher());
       },
       { wrapper, initialProps: { tick: 0 } },
     );
@@ -210,7 +210,7 @@ describe("useDomainQuery 与 usePagedDomainQuery 引用稳定与非原地变异 
     const { result, rerender } = renderHook(
       ({ tick }: { tick: number }) => {
         void tick;
-        return usePagedDomainQuery(queryKeys.hub.nodes.list, () => fetchPage());
+        return usePagedDomainQuery(queryKeys.hub.fleet.list, () => fetchPage());
       },
       { wrapper, initialProps: { tick: 0 } },
     );

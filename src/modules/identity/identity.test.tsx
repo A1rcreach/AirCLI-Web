@@ -188,11 +188,10 @@ describe("身份页", () => {
 
   it("身份页没有单独的会话分区", async () => {
     await renderRoute("/governance/identity/accounts", { identitySource: identity(), accessSource: createTestFactSource({ ops: ADMIN_OPS }) });
-    // 导航拆分后：页内只保留「账号与角色」同域 Tab；API 令牌、凭据与集成分别是侧栏独立入口，会话不在此域出现。
-    const tabs = await screen.findByRole("navigation", { name: "账号与角色" });
-    expect(within(tabs).getAllByRole("link").map((l) => l.textContent)).toEqual(["账号", "角色"]);
-    const main = within(screen.getByRole("main"));
+    // 导航树收口后：账号与角色均为侧栏独立入口，页内不再出现跨概念 Tab，会话也不在此域出现。
+    const main = within(await screen.findByRole("main"));
     expect(main.queryByRole("link", { name: /会话/ })).toBeNull();
+    expect(main.queryByRole("navigation", { name: "账号与角色" })).toBeNull();
     expect(main.queryByRole("navigation", { name: "身份和角色分区" })).toBeNull();
   });
 });

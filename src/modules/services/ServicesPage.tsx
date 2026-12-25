@@ -79,7 +79,6 @@ export function ServicesPage({ search }: { search: ServiceSearch }) {
     <PageScaffold
       title={t("module.services")}
       description={t("module.services.desc")}
-      eyebrow={t("nav.host.group.services")}
       regionLabel={t("module.services")}
       meta={<EventStatusHint />}
       actions={

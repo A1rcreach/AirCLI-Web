@@ -16,7 +16,6 @@ export const settings: Record<keyof typeof settingsZh, string> = {
   "settings.ordered.remove": "Hide {name}",
   "settings.ordered.add": "Show {name}",
   "settings.group.personal": "Personal",
-  "settings.group.system": "System",
   "settings.default": "Default: {value}",
   "settings.security": "Security",
   "settings.reset": "Reset",

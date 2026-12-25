@@ -22,6 +22,8 @@ export const shell: Record<keyof typeof shellZh, string> = {
   "shell.appearance.sound.on": "On",
   "shell.appearance.language": "Language",
   "shell.governance.back": "Back",
+  "shell.breadcrumb": "Breadcrumb",
+  "shell.breadcrumb.more": "More path levels",
   "shell.openNav": "Open navigation",
   "shell.toggleInspector": "Inspector",
   "shell.inspector.title": "Details",

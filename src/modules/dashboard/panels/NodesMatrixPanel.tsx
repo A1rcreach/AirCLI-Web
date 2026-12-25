@@ -4,8 +4,8 @@ import { clsx } from "clsx";
 import { useI18n } from "../../../i18n/i18n-context";
 import { AppLink } from "../../../routing";
 import { Skeleton } from "../../../primitive/loading";
-import { asNodeStatus } from "../../nodes/public";
-import { NodeStatusBadge } from "../../nodes/public";
+import { asNodeStatus } from "../../fleet/public";
+import { NodeStatusBadge } from "../../fleet/public";
 import type { NodeTelemetrySnapshot } from "../../../contract/contract";
 
 

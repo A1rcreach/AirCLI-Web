@@ -3,13 +3,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAvailability } from "../../access";
 import { useAppClient, useDomainQuery, useHostQuery, useTelemetryCluster, queryKeys, queryMatchers } from "../../api";
 import { useNow } from "../../primitive/time";
-import { asNodeStatus, useNodesSource, type NodeStatus } from "../nodes/public";
+import { asNodeStatus, useFleetSource, type NodeStatus } from "../fleet/public";
 import { phaseCounts, useServicesSource } from "../services/public";
 import { expiryTier, useCertsSource } from "../certificates/public";
 import { useInbox } from "../notifications/public";
 import type { TelemetrySeriesPoint } from "../../contract/contract";
 import { useDashboardPrefs } from "./layout-prefs";
-import { useMonitorSource } from "../monitoring/public";
+import { useDiscoverySource } from "../discovery/public";
 import { useAuditSource } from "../audit/public";
 
 /**
@@ -22,10 +22,10 @@ export function useDashboardData() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(() => Date.now());
 
-  const nodesSource = useNodesSource();
+  const nodesSource = useFleetSource();
   const servicesSource = useServicesSource();
   const certsSource = useCertsSource();
-  const monitorSource = useMonitorSource();
+  const monitorSource = useDiscoverySource();
   const auditSource = useAuditSource();
 
   const refetchMs: number | false = prefs.refreshSec > 0 ? prefs.refreshSec * 1000 : false;
@@ -90,7 +90,7 @@ export function useDashboardData() {
 
   const client = useAppClient();
   const seriesQuery = useDomainQuery(
-    queryKeys.hub.nodes.dashboardSeries(prefs.windowMinutes, targetNodeIds.join(",")),
+    queryKeys.hub.fleet.dashboardSeries(prefs.windowMinutes, targetNodeIds.join(",")),
     async (signal) => {
       const since =
         prefs.windowMinutes > 15 ? Math.floor(Date.now() / 1000) - prefs.windowMinutes * 60 : 0;

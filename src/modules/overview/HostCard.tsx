@@ -19,7 +19,7 @@ import { sharedId } from "../../primitive/shared-id";
 import { toggleFavoriteHost } from "../../node-scope/host-favorites";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useAppClient } from "../../api";
-import { usePrefetchNodeDetail } from "../nodes/public";
+import { usePrefetchNodeDetail } from "../fleet/public";
 import { useIntentPrefetch } from "../../primitive/perf";
 import { AppLink, useRoutePreload } from "../../routing";
 import {
@@ -167,7 +167,7 @@ export function HostCard({ item }: HostCardProps) {
       prefetchNodeDetail(item.id);
       if (online) {
         void queryClient.prefetchQuery({
-          queryKey: queryKeys.hub.nodes.telemetrySeries(item.id, 15),
+          queryKey: queryKeys.hub.fleet.telemetrySeries(item.id, 15),
           queryFn: () => client.call("node.telemetry.series", { node_id: item.id }),
           staleTime: 15_000,
         });

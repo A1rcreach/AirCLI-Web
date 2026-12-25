@@ -80,7 +80,6 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
       <PageScaffold
         title={title}
         description={t("module.audit.desc")}
-        eyebrow={t("nav.global.governance")}
         regionLabel={title}
         meta={<ChainStatus chain={chain} onVerify={chain.reload} />}
         actions={

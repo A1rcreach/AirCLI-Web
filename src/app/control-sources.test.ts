@@ -7,7 +7,8 @@ import { createControlSystemSource } from "../modules/system/source";
 import { createControlTemplateSource } from "../modules/identity/template";
 import { createControlRuntimesSource } from "../modules/runtimes/source";
 import { createControlServicesSource, systemdSpec, toWireMonitor } from "../modules/services/source";
-import { createControlMonitorSource, managedScope } from "../modules/monitoring/source";
+import { createControlDiscoverySource, managedScope } from "../modules/discovery/source";
+import { createControlServiceAlertsSource } from "../modules/service-alerts/source";
 
 type Handler = (op: string, body: Record<string, unknown>) => { status?: number; result?: unknown; error?: { code?: string; text?: { key: string; args?: Record<string, string> }; request_id?: string } };
 
@@ -358,7 +359,8 @@ describe("发现与行为监控的控制服务实现", () => {
       if (op === "service.monitor.alerts") return { result: { alerts: [{ service: "web", rule: { metric: "cpu", op: ">", threshold: 0.9, for_seconds: 60 }, measure: 1.2, since: 7000 }] } };
       return { result: {} };
     }, { "service.monitor.scan": "standard" });
-    const source = createControlMonitorSource(transport);
+    const source = createControlDiscoverySource(transport);
+    const alertsSource = createControlServiceAlertsSource(transport);
     const items = await source.items();
     expect(items.roots.map((r) => [r.name, r.mode, r.monitorDefault, r.builtin, r.ignore])).toEqual([["services", "managed", true, true, [".*", "*.md"]], ["legacy", "watch", false, false, []]]);
     expect(items.items[0]).toMatchObject({ path: "/aircreach/services/web", root: "services", group: "", category: "service", rule: "R2", services: ["web"], object: "", severity: "", firstSeen: 2, lastSeen: 4 });
@@ -371,9 +373,9 @@ describe("发现与行为监控的控制服务实现", () => {
     await source.scan({ all: true, roots: ["ignored"], runtimes: [], path: "" });
     expect(await source.check("web")).toEqual({ service: "web", status: "pass", checks: [{ name: "unit", status: "pass", detail: "ok" }] });
     expect(await source.observe("/srv")).toEqual({ path: "/srv", status: "pass", checks: [] });
-    expect(await source.query("web", { metrics: ["cpu", "memory"], lastSeconds: 3600, stepSeconds: 30, agg: "avg" })).toEqual({ since: 4, until: 10, series: [{ metric: "cpu", unit: "cores", points: [{ at: 8, value: 1.5 }] }, { metric: "memory", unit: "bytes", points: [] }] });
-    expect(await source.catalog()).toMatchObject({ metrics: [{ name: "cpu", unit: "cores", counter: false }], defaultMetrics: ["cpu"], limits: { defaultIntervalSeconds: 60, minIntervalSeconds: 10, maxAlerts: 16 } });
-    expect(await source.alerts()).toEqual([{ service: "web", rule: { metric: "cpu", op: ">", threshold: 0.9, forSeconds: 60 }, measure: 1.2, since: 7 }]);
+    expect(await alertsSource.query("web", { metrics: ["cpu", "memory"], lastSeconds: 3600, stepSeconds: 30, agg: "avg" })).toEqual({ since: 4, until: 10, series: [{ metric: "cpu", unit: "cores", points: [{ at: 8, value: 1.5 }] }, { metric: "memory", unit: "bytes", points: [] }] });
+    expect(await alertsSource.catalog()).toMatchObject({ metrics: [{ name: "cpu", unit: "cores", counter: false }], defaultMetrics: ["cpu"], limits: { defaultIntervalSeconds: 60, minIntervalSeconds: 10, maxAlerts: 16 } });
+    expect(await alertsSource.alerts()).toEqual([{ service: "web", rule: { metric: "cpu", op: ">", threshold: 0.9, forSeconds: 60 }, measure: 1.2, since: 7 }]);
     expect(calls.map((c) => c.op)).toEqual(["service.discovery.items", "service.monitor.findings", "service.monitor.scan", "service.monitor.scan", "service.monitor.scan", "service.monitor.check", "service.monitor.observe", "service.monitor.query", "service.monitor.catalog", "service.monitor.alerts"]);
     expect(calls.filter((c) => c.op === "service.monitor.scan").map((c) => c.body)).toEqual([{}, { roots: ["legacy"], runtimes: ["docker"], path: "/opt/legacy" }, { all: true }]);
     expect(calls.find((c) => c.op === "service.monitor.query")?.body).toEqual({ name: "web", metrics: ["cpu", "memory"], last_seconds: 3600, step_seconds: 30, agg: "avg" });
@@ -399,10 +401,11 @@ describe("发现与行为监控的控制服务实现", () => {
       if (op === "service.discovery.run") return { result: { mode: "auto", ready: true, registered: ["shop"], refreshed: null, removed: ["redis"], pending: 0, skipped: 1, errors: ["container x: inspect failed"] } };
       return { result: {} };
     }, { "service.discovery.config.set": "critical", "service.discovery.ignore": "standard", "service.discovery.run": "standard" });
-    const source = createControlMonitorSource(transport);
-    const roots = await source.roots();
+    const svcSource = createControlServicesSource(transport, { open: () => { throw new Error("unused"); } });
+    const source = createControlDiscoverySource(transport);
+    const roots = await svcSource.roots();
     expect(roots[1]).toEqual({ name: "legacy", path: "/opt/legacy", pattern: "{group}/{service}", mode: "watch", monitorDefault: false, ignore: [], default: false, builtin: false });
-    await source.setRoots(roots);
+    await svcSource.setRoots(roots);
     expect(calls[1]).toMatchObject({ op: "service.discovery.config.set", confirm: "critical:service.discovery.config.set" });
     expect(calls[1]?.body).toEqual({ roots: [{ name: "services", path: "/aircreach/services", pattern: "{service}", mode: "managed", monitor_default: true, ignore: [".*", "*.md"], default: true, builtin: true }, { name: "legacy", path: "/opt/legacy", pattern: "{group}/{service}", mode: "watch", monitor_default: false, ignore: [], default: false, builtin: false }] });
     const pending = await source.pending();

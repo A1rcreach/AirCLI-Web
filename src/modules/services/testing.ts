@@ -1,3 +1,4 @@
+import type { ServiceRoot } from "./roots";
 import type { Text } from "../../contract/contract";
 import type { Action, AdoptRequest, AdoptResult, ComposeNative, Candidate, CandidateRuntime, Capabilities, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, TerminalEnd, TerminalEvents, TerminalSession } from "./source";
 import { ControlError } from "../../control";
@@ -241,7 +242,12 @@ function withoutText<T extends { text: string }>({ text, ...rest }: T): Omit<T, 
   return rest;
 }
 
-export function createTestServicesSource(init: { composeVersions?: ComposeVersionResult[]; machineFiles?: Record<string, string>; snapshots?: BackupSnapshotInfo[]; backupPolicies?: BackupPolicyInfo[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; runtimes?: CandidateRuntime[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
+export const serviceRoot = (p: Partial<ServiceRoot> = {}): ServiceRoot => {
+  const name = p.name ?? "services";
+  return { name, path: "/aircreach/" + name, pattern: "{service}", mode: "managed", monitorDefault: true, ignore: [".*", "README*", "readme*", "*.md", "LICENSE*", "NOTICE*"], default: name === "services", builtin: name === "services", ...p };
+};
+
+export function createTestServicesSource(init: { composeVersions?: ComposeVersionResult[]; machineFiles?: Record<string, string>; snapshots?: BackupSnapshotInfo[]; backupPolicies?: BackupPolicyInfo[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; roots?: readonly ServiceRoot[]; candidates?: Candidate[]; runtimes?: CandidateRuntime[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
   let tick = 0;
   const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container || r.ref.project) + (r.env.length ? "-" + r.env.join("+") : "");
   const find = (name: string) => {
@@ -281,13 +287,24 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
     self.versions = [...self.versions, v];
     return v;
   };
+  let roots: readonly ServiceRoot[] = init.roots ?? [serviceRoot()];
   const self = {
     data: [...(init.services ?? [service()])],
     log: [...(init.log ?? [])],
     candidatesNow: [...(init.candidates ?? [])],
     calls: [] as string[],
+    saved: [] as (readonly ServiceRoot[])[],
     logQueries: [] as string[],
     lastUpdate: null as ServiceUpdateParams | null,
+    async roots() {
+      return roots;
+    },
+    async setRoots(next: readonly ServiceRoot[]) {
+      self.calls.push("setRoots");
+      self.saved.push(next);
+      roots = next;
+      return roots;
+    },
     async list() {
       return self.data;
     },

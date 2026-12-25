@@ -96,7 +96,6 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
       <PageScaffold
         title={title}
         description={t("module.sites.desc")}
-        eyebrow={t("nav.host.group.gateway")}
         regionLabel={title}
         meta={status.data ? <PhaseBadge phase={status.data.phase} /> : null}
         actions={

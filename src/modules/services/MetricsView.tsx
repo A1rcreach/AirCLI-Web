@@ -16,9 +16,9 @@ import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";
 import { useServiceDetail } from "./service-detail-context";
-import { useMonitorCatalog, useMonitorSource } from "../monitoring/public";
-import { useMeasure, useMetricLabel } from "../monitoring/public";
-import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../monitoring/public";
+import { useMetricCatalog, useServiceAlertsSource } from "../service-alerts/public";
+import { useMeasure, useMetricLabel } from "../service-alerts/public";
+import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../service-alerts/public";
 
 const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
 
@@ -109,7 +109,7 @@ export function MetricsView() {
 function CollectedSection({ name, collect }: { name: string; collect: CollectConfig }) {
   const { t } = useI18n();
   const query = useAvailability("service.monitor.query", name);
-  const { catalog, resource: catalogResource } = useMonitorCatalog();
+  const { catalog, resource: catalogResource } = useMetricCatalog();
   const [range, setRange] = useState<SeriesRange>("1h");
   const notice = (text: string) => (
     <section aria-label={t("services.metrics.history")} className="flex items-center gap-3 rounded-(--card-radius) border border-(--card-border) bg-(--table-head-bg) px-4 py-3 text-sm text-fg-secondary">
@@ -138,10 +138,10 @@ function CollectedSection({ name, collect }: { name: string; collect: CollectCon
 /** 这个服务正在触发的告警（没有就不占位置） */
 function FiringAlerts({ name }: { name: string }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const source = useServiceAlertsSource();
   const metricLabel = useMetricLabel();
   const now = useNow();
-  const alerts = useHostQuery((n) => queryKeys.host.monitoring.alerts(n), (signal) => source.alerts(signal));
+  const alerts = useHostQuery((n) => queryKeys.host.serviceAlerts.alerts(n), (signal) => source.alerts(signal));
   const mine = (alerts.data ?? []).filter((a) => a.service === name);
   if (!mine.length) return null;
   return (
@@ -163,13 +163,13 @@ function FiringAlerts({ name }: { name: string }) {
 /** 一个时间范围内服务采集的每条序列一张卡：gauge 按步长取平均，counter 是每秒速率 */
 function SeriesGrid({ name, collect, catalog, range }: { name: string; collect: CollectConfig; catalog: MonitorCatalog; range: SeriesRange }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const source = useServiceAlertsSource();
   const metricLabel = useMetricLabel();
   const measure = useMeasure();
   const metrics = effectiveCollect(collect, catalog).metrics;
   const span = SERIES_RANGES.find((r) => r.key === range) ?? SERIES_RANGES[0];
   const series = useHostQuery(
-    (n) => queryKeys.host.monitoring.series(n, name, range, metrics.join(",")),
+    (n) => queryKeys.host.serviceAlerts.series(n, name, range, metrics.join(",")),
     async (signal) => mergeSeries(await Promise.all(seriesQueries(metrics, catalog.metrics, range).map((q) => source.query(name, q, signal))), catalog.metrics),
   );
   return (

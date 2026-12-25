@@ -30,7 +30,6 @@ export function SystemPage() {
     <PageScaffold
       title={title}
       description={t("module.system.desc")}
-      eyebrow={t("nav.host.group.system")}
       regionLabel={title}
       actions={
         <Button

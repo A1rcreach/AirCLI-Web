@@ -101,6 +101,11 @@ describe("routing/scope 作用域派生与保留页切主机", () => {
     expect(parseAppScope("/governance/settings/security")).toEqual({
       kind: "governance",
       section: "settings",
+      category: "security",
+    });
+    expect(parseAppScope("/governance/identity/roles")).toEqual({
+      kind: "governance",
+      section: "identityRoles",
     });
     expect(parseAppScope("/account/settings")).toEqual({
       kind: "account",

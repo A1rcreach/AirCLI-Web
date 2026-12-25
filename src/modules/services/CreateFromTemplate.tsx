@@ -14,8 +14,8 @@ import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../..
 import { useSources } from "../../app/sources-context";
 import { useCurrentHostId, useNavigation } from "../../routing";
 import { PlacementFields } from "./PlacementFields";
-import { useServiceRoots } from "../monitoring/public";
-import { defaultHome, placementProblem } from "../monitoring/public";
+import { useServiceRoots } from "./use-service-roots";
+import { defaultHome, placementProblem } from "./roots";
 import { serviceNameProblem, templateSpec, validPort, type TemplateEdit } from "./model";
 import type { ServiceTemplate, ServiceCreateParams } from "../../contract/contract";
 

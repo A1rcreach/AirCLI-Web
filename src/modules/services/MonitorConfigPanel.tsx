@@ -17,9 +17,9 @@ import { ControlError } from "../../control";
 import { useSources } from "../../app/sources-context";
 import { useServiceDetail } from "./service-detail-context";
 import { toWireMonitor, type ServiceDetail } from "./source";
-import { ALERT_OPS, alertsProblem, collectProblem, ruleText, sameAlerts, sameCollect, type AlertRule, type MonitorCatalog } from "../monitoring/public";
-import { useMonitorCatalog } from "../monitoring/public";
-import { useMetricLabel, useUnitLabel } from "../monitoring/public";
+import { ALERT_OPS, alertsProblem, collectProblem, ruleText, sameAlerts, sameCollect, type AlertRule, type MonitorCatalog } from "../service-alerts/public";
+import { useMetricCatalog } from "../service-alerts/public";
+import { useMetricLabel, useUnitLabel } from "../service-alerts/public";
 
 type MonitorDraft = ServiceDetail["monitor"];
 
@@ -78,7 +78,7 @@ export function MonitorConfigPanel() {
   const { t } = useI18n();
   const { detail, reload } = useServiceDetail();
   const { services: source } = useSources();
-  const { catalog } = useMonitorCatalog();
+  const { catalog } = useMetricCatalog();
   const [draft, setDraft] = useState<MonitorDraft>(detail.monitor);
   const [text, setText] = useState<FormText>(() => textOf(detail.monitor));
   const [error, setError] = useState<unknown>(null);

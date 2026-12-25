@@ -8,7 +8,8 @@ import type { TemplateSource } from "../modules/identity/template";
 import type { AuditSource } from "../modules/audit/source";
 import type { CertSource } from "../modules/certificates/source";
 import type { IdentitySource } from "../modules/identity/source";
-import type { MonitorSource } from "../modules/monitoring/source";
+import type { DiscoverySource } from "../modules/discovery/source";
+import type { ServiceAlertsSource } from "../modules/service-alerts/source";
 import type { SystemSource } from "../modules/system/source";
 import type { GatewaySource } from "../modules/sites/source";
 import { createControlSessionSource, type SessionSource } from "../session";
@@ -17,7 +18,8 @@ import type { AlertDeliverySource } from "../modules/alert-delivery/source";
 import type { BackupsSource } from "../modules/backups/source";
 import type { ServicesSource } from "../modules/services/source";
 import type { RuntimesSource } from "../modules/runtimes/source";
-import type { NodesSource } from "../modules/nodes/source";
+import type { FleetSource } from "../modules/fleet/source";
+import type { SyncRestoreSource } from "../modules/sync-restore/source";
 import type { HostUsersSource } from "../modules/host-users/source";
 import type { SshKeysSource } from "../modules/host-users/ssh-keys-source";
 import type { SshdSource } from "../modules/host-users/sshd-source";
@@ -45,12 +47,14 @@ export interface AppSources {
   audit: AuditSource;
   certs: CertSource;
   identity: IdentitySource;
-  monitor: MonitorSource;
+  discovery: DiscoverySource;
+  serviceAlerts: ServiceAlertsSource;
   system: SystemSource;
   gateway: GatewaySource;
   services: ServicesSource;
   runtimes: RuntimesSource;
-  nodes: NodesSource;
+  fleet: FleetSource;
+  syncRestore: SyncRestoreSource;
   hostUsers: HostUsersSource;
   sshKeys: SshKeysSource;
   sshd: SshdSource;
@@ -103,9 +107,13 @@ export function createControlSources(): AppSources {
       return (nodeId) => createControlCertSource(hostTransportFor(nodeId), transport);
     }),
     identity: lazyAsyncSource(async () => (await import("../modules/identity/source")).createControlIdentitySource(transport)),
-    monitor: lazyHostSource(currentNodeId, async () => {
-      const { createControlMonitorSource } = await import("../modules/monitoring/source");
-      return (nodeId) => createControlMonitorSource(hostTransportFor(nodeId));
+    discovery: lazyHostSource(currentNodeId, async () => {
+      const { createControlDiscoverySource } = await import("../modules/discovery/source");
+      return (nodeId) => createControlDiscoverySource(hostTransportFor(nodeId));
+    }),
+    serviceAlerts: lazyHostSource(currentNodeId, async () => {
+      const { createControlServiceAlertsSource } = await import("../modules/service-alerts/source");
+      return (nodeId) => createControlServiceAlertsSource(hostTransportFor(nodeId));
     }),
     system: lazyHostSource(currentNodeId, async () => {
       const { createControlSystemSource } = await import("../modules/system/source");
@@ -123,7 +131,8 @@ export function createControlSources(): AppSources {
       const { createControlRuntimesSource } = await import("../modules/runtimes/source");
       return (nodeId) => createControlRuntimesSource(hostTransportFor(nodeId));
     }),
-    nodes: lazyAsyncSource(async () => (await import("../modules/nodes/source")).createControlNodesSource(transport)),
+    fleet: lazyAsyncSource(async () => (await import("../modules/fleet/source")).createControlFleetSource(transport)),
+    syncRestore: lazyAsyncSource(async () => (await import("../modules/sync-restore/source")).createControlSyncRestoreSource(transport)),
     hostUsers: lazyHostSource(currentNodeId, async () => {
       const { createControlHostUsersSource } = await import("../modules/host-users/source");
       return (nodeId) => createControlHostUsersSource(hostTransportFor(nodeId));

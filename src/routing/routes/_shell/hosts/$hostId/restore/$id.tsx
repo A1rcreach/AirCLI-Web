@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RestoreJobDetail } from "../../../../../../modules/nodes/RestoreJobDetail";
+import { RestoreJobDetail } from "../../../../../../modules/sync-restore/RestoreJobDetail";
 
 export const Route = createFileRoute("/_shell/hosts/$hostId/restore/$id")({
   component: function HostRestoreJobRoute() {

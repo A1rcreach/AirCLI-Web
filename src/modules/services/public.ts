@@ -10,3 +10,30 @@ export { useExtForm } from "./ext-form";
 
 /** 跨模块取用本模块数据源的唯一入口（模块内部仍可直接 useSources()）。 */
 export { useServicesSource } from "./use-services-source";
+
+export {
+  DEFAULT_IGNORE,
+  MAX_IGNORE,
+  MAX_ROOTS,
+  ROOT_MODES,
+  ROOT_PATTERNS,
+  defaultHome,
+  draftOf,
+  groupDepth,
+  installRoot,
+  managedRoots,
+  newRootDraft,
+  placementProblem,
+  rootOfDraft,
+  rootProblem,
+  serviceDir,
+  toRoot,
+  wireRoot,
+  withDefault,
+  type RootDraft,
+  type RootMode,
+  type RootPattern,
+  type RootProblem,
+  type ServiceRoot,
+} from "./roots";
+export { useServiceRoots } from "./use-service-roots";

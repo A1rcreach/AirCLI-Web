@@ -36,7 +36,6 @@ function SsoScaffold({
     <PageScaffold
       title={title}
       description={t("module.sso.desc")}
-      eyebrow={t("nav.gov.group.sso")}
       regionLabel={title}
       meta={
         <span className="inline-flex items-center gap-1.5 text-xs text-fg-tertiary">

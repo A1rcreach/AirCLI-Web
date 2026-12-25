@@ -15,7 +15,8 @@ import { parseAdoptSearch, parseLogSearch, parseServiceSearch } from "./search";
 import type { Service } from "./source";
 import { installedRuntimes } from "../runtimes/model";
 import { createTestRuntimesSource, runtimeStatus } from "../runtimes/testing";
-import { createTestMonitorSource, monitorCatalog, serviceRoot } from "../monitoring/testing";
+import { createTestServiceAlertsSource, monitorCatalog } from "../service-alerts/testing";
+import { serviceRoot } from "./testing";
 import { NO_RELOAD, composeRef, composeService, capabilitiesFor, candidate, containerRef, containerService, lifecycleRefusal, processCandidate, processInfo, dockerNative, unitRef, createTestServicesSource, sample, service, systemdNative } from "./testing";
 
 const READS = { "service.list": verdict(true), "service.show": verdict(true), "service.logs": verdict(true), "service.stats": verdict(true) };
@@ -401,7 +402,7 @@ describe("服务页", () => {
 
   it("资源：开启采集的服务按时间范围读统一查询层（gauge 平均、counter 速率），列出它正在触发的告警", async () => {
     const at = 1_766_000_000;
-    const monitorSource = createTestMonitorSource({
+    const serviceAlertsSource = createTestServiceAlertsSource({
       catalog: monitorCatalog(),
       series: [
         { metric: "cpu", unit: "cores", points: [{ at: at - 60, value: 0.25 }, { at, value: 0.5 }] },
@@ -411,34 +412,33 @@ describe("服务页", () => {
     });
     const servicesSource = createTestServicesSource({ services: fleet(), details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 30, metrics: ["cpu", "restarts"], retentionDays: 0 }, alerts: [] } } } });
     const ops = { ...READS, "service.monitor.query": verdict(true), "service.monitor.catalog": verdict(true), "service.monitor.alerts": verdict(true) };
-    await renderRoute("/hosts/local/services/web/metrics", { servicesSource, monitorSource, accessSource: createTestFactSource({ ops }) });
+    await renderRoute("/hosts/local/services/web/metrics", { servicesSource, serviceAlertsSource, accessSource: createTestFactSource({ ops }) });
     const section = await screen.findByRole("region", { name: "采集时序" });
     expect(await within(section).findByText("50%")).toBeTruthy();
     expect(within(section).getByText("3 次/分")).toBeTruthy();
     expect(within(section).getByText("每 30 秒采集一次，经统一查询层读出（告警评估读同一份序列）。")).toBeTruthy();
     const firing = within(section).getByRole("list", { name: "正在触发的告警" });
     expect(within(firing).getAllByRole("alert").map((li) => li.textContent)).toEqual([expect.stringContaining("cpu > 0.4 for 60s")]);
-    expect(monitorSource.queries.map((q) => [q.metrics, q.agg, q.lastSeconds, q.stepSeconds])).toEqual([[["cpu"], "avg", 3600, 30], [["restarts"], "rate", 3600, 30]]);
+    expect(serviceAlertsSource.queries.map((q) => [q.metrics, q.agg, q.lastSeconds, q.stepSeconds])).toEqual([[["cpu"], "avg", 3600, 30], [["restarts"], "rate", 3600, 30]]);
     await userEvent.click(within(section).getByRole("radio", { name: "24h" }));
-    await waitFor(() => expect(monitorSource.queries.slice(2).map((q) => [q.lastSeconds, q.stepSeconds])).toEqual([[86400, 600], [86400, 600]]));
+    await waitFor(() => expect(serviceAlertsSource.queries.slice(2).map((q) => [q.lastSeconds, q.stepSeconds])).toEqual([[86400, 600], [86400, 600]]));
   });
 
   it("资源：未开启采集时不请求时序；不是管理员时说明只有管理员能读", async () => {
-    const monitorSource = createTestMonitorSource();
-    const { unmount } = await renderRoute("/hosts/local/services/web/metrics", { servicesSource: createTestServicesSource({ services: fleet() }), monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(true) } }) });
+    const serviceAlertsSource = createTestServiceAlertsSource();
+    const { unmount } = await renderRoute("/hosts/local/services/web/metrics", { servicesSource: createTestServicesSource({ services: fleet() }), serviceAlertsSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(true) } }) });
     expect(await screen.findByText(/未开启指标采集/)).toBeTruthy();
-    expect(monitorSource.queries).toEqual([]);
+    expect(serviceAlertsSource.queries).toEqual([]);
     unmount();
     const collecting = createTestServicesSource({ services: fleet(), details: { web: { monitor: { enabled: true, paths: [], externalDeps: [], collect: { enabled: true, intervalSeconds: 0, metrics: [], retentionDays: 0 }, alerts: [] } } } });
-    await renderRoute("/hosts/local/services/web/metrics", { servicesSource: collecting, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(false, "read", "none", "no-rule") } }) });
+    await renderRoute("/hosts/local/services/web/metrics", { servicesSource: collecting, serviceAlertsSource, accessSource: createTestFactSource({ ops: { ...READS, "service.monitor.query": verdict(false, "read", "none", "no-rule") } }) });
     expect(await screen.findByText("只有管理员能读采集的时序。")).toBeTruthy();
-    expect(monitorSource.queries).toEqual([]);
+    expect(serviceAlertsSource.queries).toEqual([]);
   });
 
   it("新建：管理员看得到根列表时默认选中后端标记的默认根（不认固定根名），新建时带上它", async () => {
-    const servicesSource = createTestServicesSource({ services: fleet() });
-    const monitorSource = createTestMonitorSource({ roots: [serviceRoot({ default: false }), serviceRoot({ name: "apps", default: true, builtin: false })] });
-    await renderRoute("/hosts/local/services/new", { servicesSource, monitorSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.discovery.config.get": verdict(true) } }) });
+    const servicesSource = createTestServicesSource({ services: fleet(), roots: [serviceRoot({ default: false }), serviceRoot({ name: "apps", path: "/aircreach/apps", default: true, builtin: false })] });
+    await renderRoute("/hosts/local/services/new", { servicesSource, accessSource: createTestFactSource({ ops: { ...READS, ...ADMIN, "service.discovery.config.get": verdict(true) } }) });
     await userEvent.click(await screen.findByRole("tab", { name: "自定义 systemd 服务" }));
     const dialog = await screen.findByRole("dialog", { name: "新建服务" });
     await userEvent.type(within(dialog).getByRole("textbox", { name: "服务名" }), "api-worker");

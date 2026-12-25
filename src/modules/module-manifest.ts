@@ -16,5 +16,4 @@ export interface ModuleManifest {
   /** 进入页面需要的读 op；null 表示人人可进（个人页）。无权时导航项仍显示并标注原因，直达显示无权页 */
   requires: OpName | null;
   /** 解析模块内子路径（如详情页、同模块多路由）所需的细粒度门禁；返回 null 时回退到 requires */
-  resolveGate?: (segments: readonly string[]) => { requires: OpName | null; resource?: string } | null;
 }

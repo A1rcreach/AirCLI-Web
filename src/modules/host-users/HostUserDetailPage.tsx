@@ -93,7 +93,6 @@ export function HostUserDetailPage({ name }: { name: string }) {
   return (
     <PageScaffold
       title={name}
-      eyebrow={t("module.hostUsers")}
       regionLabel={name}
       meta={
         user ? (

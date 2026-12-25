@@ -93,7 +93,6 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
       <PageScaffold
         title={title}
         description={t("module.certificates.desc")}
-        eyebrow={t("nav.host.group.gateway")}
         regionLabel={title}
         actions={
           isSiteView ? (

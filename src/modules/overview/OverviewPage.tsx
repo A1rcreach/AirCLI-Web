@@ -27,8 +27,8 @@ import {
 } from "./model";
 import { setOverviewHostView, useOverviewHostView } from "./prefs";
 import type { OverviewSearch } from "./search";
-import { useNodesSource } from "../nodes/public";
-import { useMonitorSource } from "../monitoring/public";
+import { useFleetSource } from "../fleet/public";
+import { useDiscoverySource } from "../discovery/public";
 
 /**
  * 旗舰全局主机态势墙（/overview）：
@@ -40,11 +40,11 @@ import { useMonitorSource } from "../monitoring/public";
 export function OverviewPage({ search }: { search?: OverviewSearch }) {
   const { t, format, locale } = useI18n();
   const { snapshot } = useAccessState();
-  const nodesSource = useNodesSource();
+  const nodesSource = useFleetSource();
   const servicesSource = useServicesSource();
   const certsSource = useCertsSource();
   const gatewaySource = useGatewaySource();
-  const monitorSource = useMonitorSource();
+  const monitorSource = useDiscoverySource();
   const { navigate } = useNavigation();
   const now = useNow();
   const favorites = useFavoriteHosts();
@@ -67,12 +67,12 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
   const canMonitor = can("service.monitor.findings");
 
   const nodesQuery = useDomainQuery(
-    queryKeys.hub.nodes.list,
+    queryKeys.hub.fleet.list,
     (signal) => nodesSource.list(signal),
     { enabled: canNodes },
   );
   const hubQuery = useDomainQuery(
-    queryKeys.hub.nodes.hubStatus,
+    queryKeys.hub.fleet.hubStatus,
     (signal) => nodesSource.hubStatus(signal),
     { enabled: canNodes },
   );
@@ -99,7 +99,7 @@ export function OverviewPage({ search }: { search?: OverviewSearch }) {
     { enabled: canSites },
   );
   const findingsQuery = useDomainQuery(
-    queryKeys.host.monitoring.findings(null, true),
+    queryKeys.host.discovery.findings(null, true),
     (signal) => monitorSource.findings(true, signal),
     { enabled: canMonitor },
   );

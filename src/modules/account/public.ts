@@ -1,6 +1,4 @@
-export {
-  ACCOUNT_TOOL_NAV,
-  buildAccountNavSections,
-  type AccountToolNavEntry,
-  type BuildAccountNavParams,
-} from "./nav";
+/** 个人设置与账户域模块对外唯一出口。 */
+export { AccountSettingsPage } from "./AccountSettingsPage";
+export { AccountSessionsPage } from "./AccountSessionsPage";
+export { AccountPerformancePage } from "./AccountPerformancePage";

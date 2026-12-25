@@ -72,7 +72,7 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
 
   const canListHosts = Boolean(snapshot?.ops.get("node.list")?.allow);
   const { data: nodes = [] } = useQuery<NodeInfo[]>({
-    queryKey: queryKeys.hub.nodes.directory,
+    queryKey: queryKeys.hub.fleet.directory,
     queryFn: async () => (await client.call("node.list")).nodes ?? [],
     enabled: canListHosts,
     staleTime: 30_000,

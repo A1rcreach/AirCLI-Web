@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../testing/render-with-providers";
 import { createTestSessionSource } from "./testing";
 import { AccountMenu } from "./AccountMenu";
+import { projectAccountMenu } from "../app/navigation";
+import { useI18n } from "../i18n/i18n-context";
 
 const replace = vi.fn();
 
@@ -13,9 +15,13 @@ describe("账号菜单", () => {
     try {
       const session = createTestSessionSource();
       const logout = vi.spyOn(session, "logout");
-      await renderWithProviders(<AccountMenu />, { sessionSource: session });
+      function AccountMenuHarness() {
+        const { t } = useI18n();
+        return <AccountMenu items={projectAccountMenu({ translate: t })} />;
+      }
+      await renderWithProviders(<AccountMenuHarness />, { sessionSource: session });
       await userEvent.click(await screen.findByRole("button", { name: "账号" }));
-      expect(await screen.findByRole("menuitem", { name: "个人设置" })).toBeInTheDocument();
+      expect(await screen.findByRole("menuitem", { name: "个人偏好" })).toBeInTheDocument();
       expect(screen.getByRole("menuitem", { name: "我的登录会话" })).toBeInTheDocument();
       expect(screen.getByRole("menuitem", { name: "性能与诊断" })).toBeInTheDocument();
       await userEvent.click(screen.getByRole("menuitem", { name: "退出登录" }));

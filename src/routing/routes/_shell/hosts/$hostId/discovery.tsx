@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { MonitoringPage } from "../../../../../modules/monitoring/MonitoringPage";
-import { DISCOVERY_VIEWS, type DiscoveryView, type MonitorSearch } from "../../../../../modules/monitoring/search";
+import { DiscoveryPage } from "../../../../../modules/discovery/DiscoveryPage";
+import { DISCOVERY_VIEWS, type DiscoveryView, type MonitorSearch } from "../../../../../modules/discovery/search";
 import { includesLiteral } from "../../../../../primitive/includes-literal";
 
 const isView = (v: unknown): v is DiscoveryView => includesLiteral(DISCOVERY_VIEWS, v);
@@ -13,6 +13,6 @@ export const Route = createFileRoute("/_shell/hosts/$hostId/discovery")({
     q: typeof s.q === "string" ? s.q : undefined,
   }),
   component: function HostDiscoveryRoute() {
-    return <MonitoringPage search={Route.useSearch()} />;
+    return <DiscoveryPage search={Route.useSearch()} />;
   },
 });

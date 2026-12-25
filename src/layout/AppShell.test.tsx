@@ -85,7 +85,7 @@ describe("AppShell 双态作用域导航壳", () => {
     const { container } = await renderWithProviders(
       <AppShell
         scope="host"
-        sidebar={<Sidebar sections={HOST_NAV_SAMPLE} eyebrow="tokyo-1" ariaLabel="tokyo-1" />}
+        sidebar={<Sidebar sections={HOST_NAV_SAMPLE} drawerScopeLabel="tokyo-1" ariaLabel="tokyo-1" />}
         topbar={<Topbar scope="host" hostId="tokyo-1" hasSidebar />}
         statusBar={<StatusBar />}
         inspector={<Inspector />}

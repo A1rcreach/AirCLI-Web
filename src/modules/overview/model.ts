@@ -1,7 +1,7 @@
 import type { NodeTelemetrySnapshot } from "../../contract/contract";
 import { resolveHostMeta, type ResolvedHostMeta } from "../../node-scope/host-meta";
 import type { HairlineMeterTone } from "../../components/visual";
-import { asNodeStatus, type NodeRecord, type NodeStatus } from "../nodes/public";
+import { asNodeStatus, type NodeRecord, type NodeStatus } from "../fleet/public";
 import {
   resolveHostDirectory,
   telemetryForEntry,

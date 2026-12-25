@@ -129,7 +129,7 @@ describe("Sentinel Batch 3 驾驶舱组件", () => {
 
 import { HostCard } from "../overview/HostCard";
 import { buildHostWallItems, resolveOverviewHostDirectory } from "../overview/model";
-import type { NodeRecord } from "../nodes/public";
+import type { NodeRecord } from "../fleet/public";
 
 function makeTestNode(id: string, status: NodeRecord["status"] = "online"): NodeRecord {
   return {

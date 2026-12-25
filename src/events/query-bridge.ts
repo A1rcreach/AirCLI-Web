@@ -36,13 +36,23 @@ const PREFIX_RULES: RuleTable = {
       : [serviceLists, dashboardServices, overview],
   // systemd 单元状态变化：服务清单与详情（含 unit 子资源）
   unit: () => [rule("host:services", queryMatchers.hostServices), rule("host:dashboard:services", queryMatchers.hostDashboardServices)],
-  monitor: () => [rule("host:monitoring", queryMatchers.hostMonitoring), dashboardFindings, overview],
+  monitor: () => [
+    rule("host:discovery", queryMatchers.hostDiscovery),
+    rule("host:service-alerts", queryMatchers.hostServiceAlerts),
+    dashboardFindings,
+    overview,
+  ],
   discovery: () => [
-    rule("host:monitoring:pending", queryMatchers.hostDiscoveryPending),
+    rule("host:discovery:pending", queryMatchers.hostDiscoveryPending),
     rule("host:services:candidates", matchHostDomain("services", (k) => k[3] === "candidates")),
   ],
   runtime: () => [rule("host:runtimes", queryMatchers.hostRuntimes)],
-  node: () => [rule("hub:nodes", hub("nodes")), rule("hub:dashboard:nodes", matchKey(queryKeys.hub.dashboard.nodes)), overview],
+  node: () => [
+    rule("hub:fleet", hub("fleet")),
+    rule("hub:sync-restore", hub("sync-restore")),
+    rule("hub:dashboard:nodes", matchKey(queryKeys.hub.dashboard.nodes)),
+    overview,
+  ],
   gateway: () => [rule("host:sites", queryMatchers.hostSites), overview],
   cert: () => [rule("host:certs", queryMatchers.hostCerts), rule("hub:certs", hub("certs")), rule("hub:dashboard:certs", matchKey(queryKeys.hub.dashboard.certs)), overview],
   jit: () => [rule("hub:jit", hub("jit"))],

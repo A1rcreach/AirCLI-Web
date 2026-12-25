@@ -18,7 +18,7 @@ export function JitPage() {
   const client = useAppClient();
   const canListNodes = useAvailability("node.list").state === "available";
   const { data: nodes = [], isLoading, error, refetch } = useDomainQuery(
-    queryKeys.hub.nodes.directory,
+    queryKeys.hub.fleet.directory,
     async (signal) => (await client.call("node.list", undefined, { signal })).nodes ?? [],
     { enabled: canListNodes },
   );
@@ -30,7 +30,6 @@ export function JitPage() {
     <PageScaffold
       title={t("nav.jit")}
       description={t("module.jit.desc")}
-      eyebrow={t("nav.global.governance")}
       regionLabel={t("nav.jit")}
       meta={
         <span className="inline-flex items-center gap-1.5 text-xs text-fg-tertiary">

@@ -27,7 +27,7 @@ export interface TargetHostCapabilityOptions {
 
 /**
  * 读取当前目标机的服务端 host_capabilities 观测并给出操作预判（全站唯一响应式入口）。
- * - 复用 queryKeys.hub.nodes.list 缓存，不发额外重复请求；
+ * - 复用 queryKeys.hub.fleet.list 缓存，不发额外重复请求；
  * - 订阅 useNodeScope().nodeId，多节点切换后立即可对称切换到新目标机的观测，不残留上一节点状态；
  * - 无 node.list 权限或目录尚未返回时不阻塞也不弹噪音。
  */
@@ -36,7 +36,7 @@ export function useTargetHostCapability(
   options?: TargetHostCapabilityOptions,
 ): ResolvedHostCapability {
   const { t, tOr } = useI18n();
-  const { nodes: nodesSource } = useSources();
+  const { fleet: nodesSource } = useSources();
   const nodeListAccess = useAvailability("node.list");
   const { nodeId: scopeNodeId } = useNodeScope();
 
@@ -44,7 +44,7 @@ export function useTargetHostCapability(
   const canListNodes = nodeListAccess.state === "available";
   const enabled = Boolean(kind?.trim()) && canListNodes;
 
-  const nodesQuery = useDomainQuery(queryKeys.hub.nodes.list, (signal) => nodesSource.list(signal), {
+  const nodesQuery = useDomainQuery(queryKeys.hub.fleet.list, (signal) => nodesSource.list(signal), {
     enabled,
     staleTime: 30_000,
   });

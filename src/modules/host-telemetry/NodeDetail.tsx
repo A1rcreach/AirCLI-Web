@@ -26,7 +26,7 @@ import {
   NodeStatusBadge,
   staleHint,
   useNodeDetailGovernance,
-} from "../nodes/public";
+} from "../fleet/public";
 import { NodeCockpitHero } from "./NodeCockpitHero";
 import { NodeTelemetryBento } from "./NodeTelemetryBento";
 import { NodeDetailPanels } from "./NodeDetailPanels";
@@ -58,7 +58,6 @@ export function NodeDetail({ id }: { id: string }) {
         <PageScaffold
           title={t("nodes.detail.title")}
           description={t("nodes.detail.desc")}
-          eyebrow={t("nav.host.overview")}
           regionLabel={t("nodes.detail.title")}
         >
           <div className="flex flex-col gap-5">
@@ -106,7 +105,6 @@ export function NodeDetail({ id }: { id: string }) {
           <PageScaffold
             title={title}
             description={t("nodes.detail.desc")}
-            eyebrow={t("nav.host.overview")}
             regionLabel={title}
             meta={
               <div className="flex flex-wrap items-center gap-1.5">

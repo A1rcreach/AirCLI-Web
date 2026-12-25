@@ -1,3 +1,4 @@
+import { toRoot, wireRoot, type ServiceRoot } from "./roots";
 import type { ControlTransport, ExtOpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
 import type { BackupPolicyInfo, BackupSnapshotInfo, Candidate as ContractCandidate, ComposeImportResult, ComposeNative as ContractComposeNative, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, DesiredState, DockerNative as ContractDockerNative, ExecFrame, ExecParams, ExtComposeFilesResult, ExtImageCheckResult, NodeRestoreRemap, ProcessSnapshot, RuntimeRef as ContractRuntimeRef, Sample as ContractSample, ServiceAdoptResult, ServiceCreateParams, ServiceInfo, ServiceMonitorConfig, ServiceSpec, ServiceTemplate, ServiceUpdateParams, Support as ContractSupport, SystemdNative as ContractSystemdNative, Text } from "../../contract/contract";
@@ -373,6 +374,10 @@ export interface ServicesSource {
   terminal(params: ExecParams, events: TerminalEvents): TerminalSession;
   /** airctl 在 unit 上的 drop-in 文本（service.unit，admin-only） */
   unit(name: string, signal?: AbortSignal): Promise<{ unit: string; text: string }>;
+  /** 服务根（service.discovery.config.get，管理员） */
+  roots(signal?: AbortSignal): Promise<readonly ServiceRoot[]>;
+  /** 整体替换服务根（service.discovery.config.set） */
+  setRoots(roots: readonly ServiceRoot[]): Promise<readonly ServiceRoot[]>;
 }
 
 const isPhase = (p: string | undefined): p is Phase => includesLiteral(PHASES, p);
@@ -597,5 +602,7 @@ export function createControlServicesSource(
     previewAdopt: (req) => adopt(req, true, ""),
     adopt: (req, preview) => adopt(req, false, preview),
     unit: async (name, signal) => (await transport.call("service.unit", { name }, { signal })).result,
+    roots: async (signal) => ((await transport.call("service.discovery.config.get", {}, { signal })).result.roots ?? []).map(toRoot),
+    setRoots: async (roots) => ((await transport.call("service.discovery.config.set", { roots: roots.map(wireRoot) })).result.roots ?? []).map(toRoot),
   };
 }

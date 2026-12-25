@@ -3,7 +3,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../access/testing";
 import { createNodeScopeStore } from "../node-scope";
-import { createTestNodesSource, sampleNode } from "../modules/nodes/testing";
+import { createTestFleetSource, sampleNode } from "../modules/fleet/testing";
 import { composeService, containerService, createTestServicesSource } from "../modules/services/testing";
 import { createTestRuntimesSource, dockerInventory, runtimeStatus } from "../modules/runtimes/testing";
 import { ServiceDetail } from "../modules/services/ServiceDetail";
@@ -66,7 +66,7 @@ describe("主机能力操作预判集成", () => {
       ["not_installed", "未安装"],
       ["unreachable", "不可达"],
     ] as const) {
-      const nodesSource = createTestNodesSource({
+      const fleetSource = createTestFleetSource({
         nodes: [
           sampleNode({
             id: "local",
@@ -82,7 +82,7 @@ describe("主机能力操作预判集成", () => {
         <ServiceDetail name="api" search={{}}>
           <div />
         </ServiceDetail>,
-        { accessSource: adminAccess(), nodesSource, servicesSource },
+        { accessSource: adminAccess(), fleetSource, servicesSource },
       );
 
       await waitFor(() => {
@@ -96,7 +96,7 @@ describe("主机能力操作预判集成", () => {
 
   it("快照过期（stale=true）时不死锁操作按钮，并展示温和核对提示", async () => {
     const dockerSvc = containerService({ name: "api", status: "running" });
-    const nodesSource = createTestNodesSource({
+    const fleetSource = createTestFleetSource({
       nodes: [
         sampleNode({
           id: "local",
@@ -112,7 +112,7 @@ describe("主机能力操作预判集成", () => {
       <ServiceDetail name="api" search={{}}>
         <div />
       </ServiceDetail>,
-      { accessSource: adminAccess(), nodesSource, servicesSource },
+      { accessSource: adminAccess(), fleetSource, servicesSource },
     );
 
     const notice = await screen.findByRole("status");
@@ -123,7 +123,7 @@ describe("主机能力操作预判集成", () => {
   });
 
   it("免禁操作：runtime.start 在 docker stopped 时仍可点击；service.create 在 systemd not_installed 时不被主机能力拦截", async () => {
-    const nodesSource = createTestNodesSource({
+    const fleetSource = createTestFleetSource({
       nodes: [
         sampleNode({
           id: "local",
@@ -145,14 +145,14 @@ describe("主机能力操作预判集成", () => {
 
     const rtView = await renderWithProviders(<RuntimesPage kind="docker" />, {
       accessSource: adminAccess(),
-      nodesSource,
+      fleetSource,
       runtimesSource,
     });
     const startBtn = await screen.findByRole("button", { name: /启动/ });
     expect(startBtn).not.toHaveAttribute("aria-disabled", "true");
     rtView.unmount();
 
-    await renderWithProviders(<CreateServiceDialog />, { accessSource: adminAccess(), nodesSource });
+    await renderWithProviders(<CreateServiceDialog />, { accessSource: adminAccess(), fleetSource });
     const customTab = await screen.findByRole("tab", { name: /自定义/ });
     customTab.click();
     const createBtn = await screen.findByRole("button", { name: /新建服务/ });
@@ -161,7 +161,7 @@ describe("主机能力操作预判集成", () => {
   });
 
   it("RuntimesPage：docker 明确观测 stopped 时拦截 runtime.docker.inventory 与 runtime.ext.*", async () => {
-    const nodesSource = createTestNodesSource({
+    const fleetSource = createTestFleetSource({
       nodes: [
         sampleNode({
           id: "local",
@@ -181,7 +181,7 @@ describe("主机能力操作预判集成", () => {
 
     await renderWithProviders(<RuntimesPage kind="docker" />, {
       accessSource: adminAccess(),
-      nodesSource,
+      fleetSource,
       runtimesSource,
     });
     const alerts = await screen.findAllByRole("alert");
@@ -196,7 +196,7 @@ describe("主机能力操作预判集成", () => {
   it("Compose 导入与 Docker 备份在 docker 不可用时禁用；systemd 目录备份免禁", async () => {
     const dockerSvc = containerService({ name: "web", status: "running" });
     const cpSvc = composeService({ name: "shop", project: "shop" });
-    const nodesSource = createTestNodesSource({
+    const fleetSource = createTestFleetSource({
       nodes: [
         sampleNode({
           id: "local",
@@ -218,7 +218,7 @@ describe("主机能力操作预判集成", () => {
       <ServiceDetailContext.Provider value={{ detail: cpDetail, reload: () => {}, stats: { samples: [], error: null, support: { ok: false, reason: { key: "" } } } }}>
         <ComposeFiles />
       </ServiceDetailContext.Provider>,
-      { accessSource: adminAccess(), nodesSource, servicesSource },
+      { accessSource: adminAccess(), fleetSource, servicesSource },
     );
     const importBtn = await screen.findByRole("button", { name: /导入/ });
     await waitFor(() => expect(importBtn).toHaveAttribute("aria-disabled", "true"));
@@ -228,21 +228,21 @@ describe("主机能力操作预判集成", () => {
       <ServiceDetailContext.Provider value={{ detail: dkDetail, reload: () => {}, stats: { samples: [], error: null, support: { ok: false, reason: { key: "" } } } }}>
         <BackupPanel />
       </ServiceDetailContext.Provider>,
-      { accessSource: adminAccess(), nodesSource, servicesSource },
+      { accessSource: adminAccess(), fleetSource, servicesSource },
     );
     const backupBtn = await screen.findByRole("button", { name: /备份/ });
     await waitFor(() => expect(backupBtn).toHaveAttribute("aria-disabled", "true"));
     backupView.unmount();
 
     // systemd 目录备份传 kind=null → 不拦截
-    await renderWithProviders(<ProbeCap kind={null} />, { accessSource: adminAccess(), nodesSource });
+    await renderWithProviders(<ProbeCap kind={null} />, { accessSource: adminAccess(), fleetSource });
     expect(screen.getByTestId("probe")).toHaveAttribute("data-blocked", "false");
   });
 
   it("多节点切换对称更新：从 docker stopped 节点切到 docker ready 节点后立即解除禁用，无残留态", async () => {
     const nodeScope = createNodeScopeStore(undefined);
     nodeScope.set({ nodeId: "edge-a", label: "edge-a" });
-    const nodesSource = createTestNodesSource({
+    const fleetSource = createTestFleetSource({
       nodes: [
         sampleNode({
           id: "edge-a",
@@ -269,7 +269,7 @@ describe("主机能力操作预判集成", () => {
       <ServiceDetail name="api" search={{}}>
         <div />
       </ServiceDetail>,
-      { accessSource: adminAccess(), nodesSource, servicesSource, nodeScope },
+      { accessSource: adminAccess(), fleetSource, servicesSource, nodeScope },
     );
 
     const restartBtn = await screen.findByRole("button", { name: /^重启/ });

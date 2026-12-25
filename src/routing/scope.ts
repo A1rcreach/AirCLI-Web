@@ -23,6 +23,7 @@ export type HostSection =
 export type GovernanceSection =
   | "enroll"
   | "identityAccounts"
+  | "identityRoles"
   | "identityTokens"
   | "identityCredentials"
   | "ssoUsers"
@@ -53,6 +54,8 @@ export interface HostScope {
 export interface GovernanceScope {
   readonly kind: "governance";
   readonly section: GovernanceSection;
+  /** 仅 section === "settings" 且路径带类别段时存在 */
+  readonly category?: string;
 }
 
 export interface AccountScope {
@@ -102,6 +105,7 @@ function resolveHostSection(third: string, fourth: string): HostSection {
 
 function resolveGovernanceSection(second: string, third: string): GovernanceSection {
   if (second === "identity") {
+    if (third === "roles") return "identityRoles";
     if (third === "tokens") return "identityTokens";
     if (third === "credentials") return "identityCredentials";
     return "identityAccounts";
@@ -137,7 +141,9 @@ export function parseAppScope(pathname: string): AppScope {
   if (parts[0] === "governance") {
     const second = parts[1] ?? "enroll";
     const third = parts[2] ?? "";
-    return { kind: "governance", section: resolveGovernanceSection(second, third) };
+    const section = resolveGovernanceSection(second, third);
+    const category = section === "settings" && third ? safeDecode(third) : undefined;
+    return category ? { kind: "governance", section, category } : { kind: "governance", section };
   }
   if (parts[0] === "account") {
     return resolveAccountScope(parts[1] ?? "settings", parts[2] ?? "");
