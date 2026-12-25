@@ -58,7 +58,7 @@ export function TopologyMiniPreview({
   const layout = useMemo(
     () =>
       layoutTopology(previewGraph, {
-        nodeWidth: 138,
+        nodeWidth: 168,
         nodeHeight: 34,
         columnGap: 72,
         rowGap: 12,
@@ -184,7 +184,7 @@ export function TopologyMiniPreview({
                     fontSize="10.5"
                     fontWeight={isFocus ? "600" : "500"}
                   >
-                    {pn.node.label.length > 12 ? pn.node.label.slice(0, 11) + "…" : pn.node.label}
+                    {pn.node.label.length > 18 ? pn.node.label.slice(0, 17) + "…" : pn.node.label}
                   </text>
                 </g>
               );

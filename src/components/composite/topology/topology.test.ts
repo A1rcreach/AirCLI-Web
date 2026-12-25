@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildTopologyGraph,
   layoutTopology,
+  routeTopologyEdge,
   makeNodeId,
   matchServicesForUpstream,
   traceLineage,
@@ -217,6 +218,51 @@ describe("topology model & layout", () => {
     for (const edge of layout.edges) {
       expect(edge.path.startsWith("M ")).toBe(true);
       expect(edge.path).toContain(" C ");
+    }
+  });
+
+  it("跨层无 TLS 直连绕开中间列证书卡片，且采样点落在画布边界内", () => {
+    const graph = buildTopologyGraph(sampleInput());
+    const layout = layoutTopology(graph);
+    const direct = layout.edges.find((e) => e.edge.directNoTls && e.edge.from === "gateway:shop-draft");
+    expect(direct).toBeDefined();
+    if (!direct) return;
+    expect(direct.detoured).toBe(true);
+
+    const from = layout.nodes.find((n) => n.node.id === direct.edge.from);
+    const to = layout.nodes.find((n) => n.node.id === direct.edge.to);
+    expect(from && to).toBeTruthy();
+    if (!from || !to) return;
+    const lo = Math.min(
+      ["gateway", "certificate", "service", "node"].indexOf(from.node.layer),
+      ["gateway", "certificate", "service", "node"].indexOf(to.node.layer),
+    );
+    const hi = Math.max(
+      ["gateway", "certificate", "service", "node"].indexOf(from.node.layer),
+      ["gateway", "certificate", "service", "node"].indexOf(to.node.layer),
+    );
+    const obstacles = layout.nodes.filter((n) => {
+      const i = ["gateway", "certificate", "service", "node"].indexOf(n.node.layer);
+      return i > lo && i < hi;
+    });
+    expect(obstacles.some((n) => n.node.id === "certificate:aircreach.dev")).toBe(true);
+
+    const route = routeTopologyEdge(direct.edge, layout);
+    expect(route.detoured).toBe(true);
+    expect(route.samples.length).toBeGreaterThan(8);
+    for (const p of direct.samples) {
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThanOrEqual(layout.bounds.width);
+      expect(p.y).toBeLessThanOrEqual(layout.bounds.height);
+      for (const box of obstacles) {
+        const inside =
+          p.x > box.x &&
+          p.x < box.x + box.width &&
+          p.y > box.y &&
+          p.y < box.y + box.height;
+        expect(inside).toBe(false);
+      }
     }
   });
 });

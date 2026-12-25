@@ -232,7 +232,7 @@ export function TopologyCanvas({
       {/* 顶部极轻量悬浮控制与图例条（无缝融入光场，无重边框大盒子） */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-3 text-2xs text-fg-secondary">
-          <span className="font-mono text-fg-tertiary">
+          <span className="material-rim-subtle inline-flex items-center rounded-full bg-surface/80 px-2.5 py-1 font-mono text-fg-secondary backdrop-blur-md">
             {t("topology.stat.nodes", { n: graph.nodes.length })} · {t("topology.stat.edges", { n: graph.edges.length })}
             {graph.gaps.length > 0 ? ` · ${t("topology.stat.gaps", { n: graph.gaps.length })}` : ""}
           </span>

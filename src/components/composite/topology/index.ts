@@ -23,12 +23,14 @@ export {
 } from "./model";
 export {
   layoutTopology,
+  routeTopologyEdge,
   type LayerColumn,
   type LayoutOptions,
   type PositionedEdge,
   type PositionedNode,
   type TopologyBounds,
   type TopologyLayout,
+  type TopologyEdgeRoute,
 } from "./layout";
 export { TopologyCanvas, type TopologyCanvasProps } from "./TopologyCanvas";
 export { TopologyDetailDrawer, type TopologyDetailDrawerProps } from "./TopologyDetailDrawer";
