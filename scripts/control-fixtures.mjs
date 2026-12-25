@@ -402,7 +402,7 @@ SERVICES.push({
   },
   desired: { state: "running", policy: "observe" }, ports: [8080], depends_on: [],
 });
-const COMPOSE_V1 = "services:\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_DB: shop\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n  web:\n    image: nginx:1.27\n    ports:\n      - \"127.0.0.1:8080:80\"\n    depends_on: [db]\nvolumes:\n  pgdata: {}\n";
+const COMPOSE_V1 = "services:\n  db:\n    image: postgres:16\n  web:\n    image: nginx:1.27\n    ports:\n      - \"127.0.0.1:8080:80\"\n    depends_on: [db]\nvolumes:\n  pgdata: {}\n";
 const COMPOSE_V2 = COMPOSE_V1.replace("    depends_on: [db]\n", "    depends_on: [db]\n  worker:\n    image: ghcr.io/acme/shop-worker:3.4.0\n    environment:\n      QUEUE: default\n    depends_on: [db]\n");
 const COMPOSE_V3 = COMPOSE_V2.replace("shop-worker:3.4.0", "shop-worker:3.4.1").replace("      QUEUE: default\n", "      QUEUE: default\n      CONCURRENCY: \"8\"\n");
 const sha = (text) => FP("c" + text.length + text.slice(-24));
@@ -428,22 +428,40 @@ function buildFixtureDiffPlan(domain, target, path, expectedRev, expectedSha, be
   let added = 0;
   let removed = 0;
   if (changed) {
-    const maxLen = Math.max(beforeLines.length, afterLines.length);
-    for (let i = 0; i < maxLen; i++) {
-      const b = beforeLines[i];
-      const a = afterLines[i];
-      if (b === a && b !== undefined) {
-        lines.push({ kind: "context", text: b });
-      } else {
-        if (b !== undefined) {
-          lines.push({ kind: "del", text: b });
-          removed += 1;
-        }
-        if (a !== undefined) {
-          lines.push({ kind: "add", text: a });
-          added += 1;
-        }
+    const n = beforeLines.length;
+    const m = afterLines.length;
+    const dp = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = beforeLines[i] === afterLines[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
       }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+      if (beforeLines[i] === afterLines[j]) {
+        lines.push({ kind: "context", text: beforeLines[i] });
+        i += 1;
+        j += 1;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        lines.push({ kind: "del", text: beforeLines[i] });
+        removed += 1;
+        i += 1;
+      } else {
+        lines.push({ kind: "add", text: afterLines[j] });
+        added += 1;
+        j += 1;
+      }
+    }
+    while (i < n) {
+      lines.push({ kind: "del", text: beforeLines[i] });
+      removed += 1;
+      i += 1;
+    }
+    while (j < m) {
+      lines.push({ kind: "add", text: afterLines[j] });
+      added += 1;
+      j += 1;
     }
   }
   const hunks = changed

@@ -99,6 +99,8 @@
   --layout-inspector-width: 368px;
   --layout-content-max-width: 1280px;
 
+  /* 页面常驻浮标（主题工作台入口与面板）：低于抽屉与模态遮罩，打开 Drawer / Dialog 时不得压住浮层页脚 */
+  --z-float: 80;
   --z-drawer: 90;
   --z-overlay: 100;
   --z-popover: 150;

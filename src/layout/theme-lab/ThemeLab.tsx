@@ -384,7 +384,7 @@ function ThemeStudioPanel({ onClose }: { readonly onClose: () => void }) {
       data-studio-dock={uiPrefs.dockMode}
       data-lab-placed={isFloating ? undefined : "true"}
       className={clsx(
-        "theme-studio-shell fixed z-(--z-popover) flex flex-col text-xs will-change-transform",
+        "theme-studio-shell fixed z-(--z-float) flex flex-col text-xs will-change-transform",
         isFloating
           ? "top-0 left-0 w-[392px] max-w-[calc(100vw-24px)] rounded-2xl"
           : "top-14 right-3 bottom-9 w-[400px] max-w-[calc(100vw-24px)] rounded-2xl",
@@ -894,7 +894,7 @@ export function ThemeLab() {
           data-theme-lab-trigger=""
           aria-label={isZh ? "打开主题工作台" : "Open Theme Studio"}
           onClick={() => setOpen(true)}
-          className="theme-studio-trigger fixed right-3 bottom-9 z-(--z-popover) inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:scale-[1.02]"
+          className="theme-studio-trigger fixed right-3 bottom-9 z-(--z-float) inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:scale-[1.02]"
         >
           <Sparkles aria-hidden className="size-3.5" style={{ color: "var(--studio-accent)" }} />
           <span>{isZh ? "主题工作台" : "Theme Studio"}</span>

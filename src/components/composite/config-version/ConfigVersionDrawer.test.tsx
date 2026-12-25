@@ -271,4 +271,25 @@ describe("ConfigVersionDrawer", () => {
     expect(await within(drawer).findByText(/systemd unit 应用操作会下发服务当前的期望声明/)).toBeTruthy();
     expect(within(drawer).queryByRole("button", { name: /确认并回滚/ })).toBeNull();
   });
+  it("重新预演入口唯一：预演视图只保留顶部信息条右侧的一处「重新预演」", async () => {
+    const adapter: ConfigVersionAdapter = {
+      domain: "gateway",
+      targetLabel: "gateway",
+      scopeKey: "local:gateway:single-refresh",
+      historyOp: "gateway.history",
+      previewOp: "gateway.preview",
+      writeOp: "gateway.apply",
+      fetchHistory: async () => ({ domain: "gateway", target: "gateway", versions: [], total: 0, has_more: false }),
+      fetchVersion: async (r) => makeVersion(r, ""),
+      fetchPreview: async () => makePlan(),
+      commitCurrent: vi.fn(),
+    };
+    renderWithProviders(
+      <ConfigVersionDrawer open onOpenChange={() => {}} initialTab="preview" adapter={adapter} />,
+      { accessSource: createTestFactSource({ ops: ALLOW_ALL }) },
+    );
+    const drawer = await screen.findByRole("dialog");
+    await within(drawer).findByText("基准版本 v2");
+    expect(within(drawer).getAllByRole("button", { name: "重新预演" })).toHaveLength(1);
+  });
 });
