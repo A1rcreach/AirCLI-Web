@@ -812,3 +812,43 @@ describe("/governance/backups 页面", () => {
     expect(within(dialog).queryByLabelText(/私钥/)).toBeNull();
   });
 });
+
+describe("备份目标 enabled 显式传参契约", () => {
+  it("创建与编辑备份目标时始终显式传递布尔 enabled（不省略）", async () => {
+    const capturedCreate: Array<unknown> = [];
+    const capturedUpdate: Array<unknown> = [];
+    const base = createTestBackupsSource({ targets: [sampleTarget], policies: [samplePolicy], snapshots: [sampleSnapshot] });
+    const origCreate = base.createTarget.bind(base);
+    const origUpdate = base.updateTarget.bind(base);
+    base.createTarget = async (params) => {
+      capturedCreate.push(params.enabled);
+      return origCreate(params);
+    };
+    base.updateTarget = async (params) => {
+      capturedUpdate.push(params.enabled);
+      return origUpdate(params);
+    };
+    await renderRoute("/governance/backups?tab=targets", {
+      backupsSource: base,
+      accessSource: createTestFactSource({ ops: BACKUP_ADMIN_OPS }),
+    });
+    expect(await screen.findByText("offsite-s3")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: /新建存储目标/ }));
+    const dialog = await screen.findByRole("dialog", { name: /新建存储目标/ });
+    await userEvent.type(within(dialog).getByLabelText("目标名称"), "s3-explicit");
+    await userEvent.type(within(dialog).getByLabelText(/Endpoint/), "https://s3.example.com");
+    await userEvent.type(within(dialog).getByLabelText(/Bucket/), "bk-bucket");
+    await userEvent.type(within(dialog).getByLabelText(/Access Key ID/), "AKIA123");
+    await userEvent.type(within(dialog).getByLabelText(/Secret Access Key/), "SECRET456");
+    await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(capturedCreate).toEqual([false]));
+
+    const row = (await screen.findByText("offsite-s3")).closest("tr");
+    if (!row) throw new Error("expected offsite-s3 row");
+    await userEvent.click(within(row).getByRole("button", { name: /编辑/ }));
+    const editDialog = await screen.findByRole("dialog", { name: /编辑存储目标/ });
+    await userEvent.click(within(editDialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(capturedUpdate).toEqual([true]));
+  });
+});

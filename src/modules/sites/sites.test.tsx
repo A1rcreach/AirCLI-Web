@@ -16,7 +16,11 @@ const WRITES = {
   "gateway.site.list": verdict(true),
   "gateway.site.set": verdict(true, "write", "none"),
   "gateway.site.delete": verdict(true, "write", "none"),
+  "gateway.history": verdict(true),
+  "gateway.show": verdict(true),
+  "gateway.preview": verdict(true),
   "gateway.apply": verdict(true, "write", "none"),
+  "gateway.rollback": verdict(true, "write", "none"),
 };
 
 function sample() {
@@ -147,11 +151,14 @@ describe("网关与站点页", () => {
     expect(await within(panel).findByText("127.0.0.1:8080")).toBeTruthy();
   });
 
-  it("应用到网关", async () => {
+  it("应用到网关：先经配置预演抽屉核对差量，再带 expect_revision 提交", async () => {
     const gatewaySource = createTestGatewaySource({ sites: sample() });
     await renderRoute("/hosts/local/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }) });
     await userEvent.click(await screen.findByRole("button", { name: "应用到网关" }));
-    await waitFor(() => expect(gatewaySource.calls).toEqual(["apply"]));
+    const drawer = await screen.findByRole("dialog");
+    await within(drawer).findByText(/首次基线/);
+    await userEvent.click(within(drawer).getByRole("button", { name: /确认并应用变更/ }));
+    await waitFor(() => expect(gatewaySource.calls).toEqual(["apply expect 0"]));
   });
 
   it("没有写权限：按钮仍在，写明原因", async () => {

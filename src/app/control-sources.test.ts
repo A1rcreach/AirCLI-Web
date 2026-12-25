@@ -190,7 +190,8 @@ describe("服务的控制服务实现", () => {
     await source.composeShow("shop", 2);
     await source.composeFiles("shop");
     await source.composeImport("shop", "");
-    await source.composeSet({ name: "shop", path: "/srv/shop/compose.yaml", text: "services: {}\n", expect_version: 2 });
+    await source.composePreview({ name: "shop", path: "/srv/shop/compose.yaml", text: "services: {}\n" });
+    await source.composeSet({ name: "shop", path: "/srv/shop/compose.yaml", text: "services: {}\n", expect_revision: 2 });
     await source.backups("g");
     expect(await source.backup("g", "pol-1", [])).toBe("snap-1");
     await source.restore("g", "snap-1", ["/data"]);
@@ -198,10 +199,11 @@ describe("服务的控制服务实现", () => {
     expect(calls.map((c) => [c.op, c.body, c.confirm ?? ""])).toEqual([
       ["service.template.list", {}, ""],
       ["service.compose.history", { name: "shop" }, ""],
-      ["service.compose.show", { name: "shop", version: 2 }, ""],
+      ["service.compose.show", { name: "shop", revision: 2 }, ""],
       ["service.ext.docker.compose.files", { name: "shop" }, ""],
       ["service.compose.import", { name: "shop" }, "standard:service.compose.import"],
-      ["service.compose.set", { name: "shop", path: "/srv/shop/compose.yaml", text: "services: {}\n", expect_version: 2 }, "critical:service.compose.set"],
+      ["service.compose.preview", { name: "shop", path: "/srv/shop/compose.yaml", text: "services: {}\n" }, ""],
+      ["service.compose.set", { name: "shop", path: "/srv/shop/compose.yaml", text: "services: {}\n", expect_revision: 2 }, "critical:service.compose.set"],
       ["backup.policy.list", {}, ""],
       ["backup.snapshot.list", {}, ""],
       ["service.backup", { name: "g", policy_id: "pol-1", mounts: [] }, "standard:service.backup"],

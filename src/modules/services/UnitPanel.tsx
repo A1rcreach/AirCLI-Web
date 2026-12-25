@@ -1,14 +1,24 @@
+import { useState } from "react";
+import { FileDiff, History } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
+import { Button } from "../../components/base/Button";
 import { ResourceView } from "../../components/composite/ResourceView";
-import { useHostQuery, queryKeys } from "../../api";
+import {
+  ConfigVersionDrawer,
+  type ConfigDrawerTab,
+  type ConfigVersionAdapter,
+} from "../../components/composite/config-version";
+import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../app/sources-context";
 import { describeCause, useAvailability } from "../../access";
+import { useCurrentHostId } from "../../routing";
 import { useServiceDetail } from "./service-detail-context";
 
 /**
- * systemd 专属面板（/services/$name/x/systemd.unit）：airctl 写在 unit 上的 drop-in 原文（service.unit，只有管理员能读）。
- * 厂商原件不在这里：它的路径和 drop-in 清单在概览里（native.systemd）。
+ * systemd 专属面板（/services/$name/x/systemd.unit）：
+ * - 展示 airctl 写在 unit 上的 drop-in 原文（service.unit）；
+ * - 接入统一配置预演与不可变历史抽屉（service.unit.{history,show,preview,apply}）。
  */
 export function UnitPanel() {
   const i18n = useI18n();
@@ -29,17 +39,82 @@ export function UnitPanel() {
 }
 
 function UnitText({ name }: { name: string }) {
-  const i18n = useI18n();
-  const { t } = i18n;
+  const { t } = useI18n();
+  const hostId = useCurrentHostId();
   const { services: source } = useSources();
   const unit = useHostQuery((n) => queryKeys.host.services.unit(n, name), (signal) => source.unit(name, signal));
+  const applyUnit = useActionMutation({
+    mutationFn: (params: Parameters<typeof source.unitApply>[0]) => source.unitApply(params),
+    errorToast: false,
+    invalidate: [queryMatchers.hostServiceDetail(name)],
+  });
+  const historyAvail = useAvailability("service.unit.history", name);
+  const previewAvail = useAvailability("service.unit.preview", name);
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<ConfigDrawerTab>("preview");
+
+  const openDrawer = (tab: ConfigDrawerTab) => {
+    setDrawerTab(tab);
+    setDrawerOpen(true);
+  };
+
+  const adapter: ConfigVersionAdapter = {
+      domain: "systemd_unit",
+      targetLabel: name,
+      path: unit.data?.unit,
+      scopeKey: (hostId ?? "local") + ":unit:" + name,
+      resource: name,
+      historyOp: "service.unit.history",
+      previewOp: "service.unit.preview",
+      writeOp: "service.unit.apply",
+      hasCurrentPreview: true,
+      fetchHistory: (params, signal) => source.unitHistory(name, params, signal),
+      fetchVersion: (revision, signal) => source.unitShow(name, revision, signal),
+      fetchPreview: (req, signal) =>
+        req.kind === "rollback"
+          ? source.unitPreview({ name, rollback_revision: req.revision }, signal)
+          : source.unitPreview({ name }, signal),
+      commitCurrent: (plan, note) =>
+        applyUnit.runAsync({
+          name,
+          expect_revision: plan.expected_revision,
+          expect_sha256: plan.expected_sha256 || undefined,
+          note: note || undefined,
+        }),
+  };
+
   return (
     <ResourceView resource={unit}>
       {(u) => (
         <section aria-label={t("services.unit.dropIn")} className="flex flex-col gap-3">
-          <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h3 className="text-sm font-medium text-fg-secondary">{t("services.unit.dropIn")}</h3>
-            <span className="font-mono text-xs text-fg-tertiary">{u.unit}</span>
+          <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h3 className="text-sm font-medium text-fg-secondary">{t("services.unit.dropIn")}</h3>
+              <span className="font-mono text-xs text-fg-tertiary">{u.unit}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {historyAvail.state === "available" ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<History aria-hidden className="size-3.5" />}
+                  onClick={() => openDrawer("history")}
+                >
+                  {t("configVersion.entry.history")}
+                </Button>
+              ) : null}
+              {previewAvail.state === "available" ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={<FileDiff aria-hidden className="size-3.5" />}
+                  onClick={() => openDrawer("preview")}
+                >
+                  {t("configVersion.entry.previewApply")}
+                </Button>
+              ) : null}
+            </div>
           </header>
           {u.text ? (
             <pre className="overflow-x-auto rounded-lg border border-line-subtle bg-inset px-3 py-3 font-mono text-xs leading-5 narrow:p-4">
@@ -53,6 +128,12 @@ function UnitText({ name }: { name: string }) {
           ) : (
             <p className="text-sm text-fg-tertiary">{t("services.unit.empty")}</p>
           )}
+          <ConfigVersionDrawer
+            open={drawerOpen}
+            onOpenChange={setDrawerOpen}
+            initialTab={drawerTab}
+            adapter={adapter}
+          />
         </section>
       )}
     </ResourceView>

@@ -28,8 +28,6 @@ export const sites = {
   "sites.sites": "站点",
   "sites.new": "新建站点",
   "sites.apply": "应用到网关",
-  "sites.applyQuestion": "把已存的站点加载到网关？",
-  "sites.applied": "已应用到网关",
   "sites.applyHint": "站点的改动先存起来，点“应用到网关”才加载（并做健康检查）；网关进程没在运行时应用会被拒绝。",
   "sites.table": "站点列表",
   "sites.topology": "拓扑流",

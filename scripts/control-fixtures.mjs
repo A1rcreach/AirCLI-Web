@@ -406,7 +406,71 @@ const COMPOSE_V1 = "services:\n  db:\n    image: postgres:16\n    environment:\n
 const COMPOSE_V2 = COMPOSE_V1.replace("    depends_on: [db]\n", "    depends_on: [db]\n  worker:\n    image: ghcr.io/acme/shop-worker:3.4.0\n    environment:\n      QUEUE: default\n    depends_on: [db]\n");
 const COMPOSE_V3 = COMPOSE_V2.replace("shop-worker:3.4.0", "shop-worker:3.4.1").replace("      QUEUE: default\n", "      QUEUE: default\n      CONCURRENCY: \"8\"\n");
 const sha = (text) => FP("c" + text.length + text.slice(-24));
-const composeVersion = (version, text, source, author, note, ago) => ({ version, path: "/srv/shop/compose.yaml", sha256: sha(text), size: text.length, source, author, note, created_at: Math.floor(Date.now() / 1000) - ago, text });
+const composeVersion = (revision, text, source, author, note, ago) => ({
+  domain: "compose",
+  target: "shop",
+  revision,
+  path: "/srv/shop/compose.yaml",
+  sha256: sha(text),
+  size: Buffer.byteLength(text, "utf8"),
+  source,
+  author,
+  note,
+  created_at: Math.floor(Date.now() / 1000) - ago,
+  text,
+});
+
+function buildFixtureDiffPlan(domain, target, path, expectedRev, expectedSha, beforeText, afterText, extra = {}) {
+  const beforeLines = beforeText ? beforeText.split("\n") : [];
+  const afterLines = afterText ? afterText.split("\n") : [];
+  const changed = beforeText !== afterText;
+  const lines = [];
+  let added = 0;
+  let removed = 0;
+  if (changed) {
+    const maxLen = Math.max(beforeLines.length, afterLines.length);
+    for (let i = 0; i < maxLen; i++) {
+      const b = beforeLines[i];
+      const a = afterLines[i];
+      if (b === a && b !== undefined) {
+        lines.push({ kind: "context", text: b });
+      } else {
+        if (b !== undefined) {
+          lines.push({ kind: "del", text: b });
+          removed += 1;
+        }
+        if (a !== undefined) {
+          lines.push({ kind: "add", text: a });
+          added += 1;
+        }
+      }
+    }
+  }
+  const hunks = changed
+    ? [{ old_start: 1, old_count: beforeLines.length, new_start: 1, new_count: afterLines.length, lines }]
+    : [];
+  const unified_diff = changed
+    ? "--- v" + expectedRev + "\n+++ proposed\n" + lines.map((l) => (l.kind === "add" ? "+" : l.kind === "del" ? "-" : " ") + l.text).join("\n")
+    : "";
+  return {
+    domain,
+    target,
+    ...(path ? { path } : {}),
+    expected_revision: expectedRev,
+    expected_sha256: expectedSha,
+    proposed_sha256: FP(domain + target + afterText),
+    changed,
+    added,
+    removed,
+    unified_diff,
+    hunks,
+    risk_level: extra.risk_level ?? (changed ? "medium" : "low"),
+    issues: extra.issues ?? [],
+    ...(extra.redacted_lines ? { redacted_lines: extra.redacted_lines } : {}),
+    ...(extra.truncated ? { truncated: true } : {}),
+    stateless: true,
+  };
+}
 const BACKUPS = [
   { archive: "uptime-kuma-20261215-030000.tar.gz", size: 48_213_504, created_at: Math.floor(Date.now() / 1000) - 20 * 3600, container: "uptime-kuma", image: "louislam/uptime-kuma:1.23.15", mounts: ["/app/data"] },
   { archive: "uptime-kuma-20261214-030000.tar.gz", size: 47_901_184, created_at: Math.floor(Date.now() / 1000) - 44 * 3600, container: "uptime-kuma", image: "louislam/uptime-kuma:1.23.15", mounts: ["/app/data"] },
@@ -718,6 +782,67 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
   let backups = BACKUPS.map((b) => ({ ...b }));
   let channelCerts = CHANNEL_CERTS.map((c) => ({ ...c }));
   const gatewaySites = GATEWAY_SITES.map((s) => ({ ...s }));
+  const nowSec = Math.floor(Date.now() / 1000);
+  let unitVersions = [
+    {
+      domain: "systemd_unit",
+      target: "api",
+      revision: 1,
+      path: "airctl-api.service",
+      sha256: FP("unit-v1"),
+      size: 214,
+      source: "apply",
+      author: "airctl",
+      note: "初始化托管服务 drop-in",
+      created_at: nowSec - 7 * 86400,
+      text: "# 由 AirCreach 生成，请勿手改\n[Service]\nUser=api\nGroup=api\nNoNewPrivileges=yes\nProtectSystem=strict\nRestart=on-failure\nRestartSec=3\n",
+    },
+    {
+      domain: "systemd_unit",
+      target: "api",
+      revision: 2,
+      path: "airctl-api.service",
+      sha256: FP("unit-v2"),
+      size: 256,
+      source: "apply",
+      author: "zhu",
+      note: "延长重启退避至 5s 并补充可写数据目录",
+      created_at: nowSec - 2 * 3600,
+      text: "# 由 AirCreach 生成，请勿手改\n[Service]\nUser=api\nGroup=api\nNoNewPrivileges=yes\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nReadWritePaths=/srv/api/data\nRestart=on-failure\nRestartSec=5\n",
+    },
+  ];
+  const GW_V1 = "aircreach.dev, www.aircreach.dev {\n  tls /var/lib/airctl/place/aircreach.dev/g2\n  handle / { reverse_proxy console }\n}\n";
+  const GW_V2 = "aircreach.dev, www.aircreach.dev {\n  tls /var/lib/airctl/place/aircreach.dev/g3\n  handle / { reverse_proxy console }\n  handle /grafana { reverse_proxy 127.0.0.1:3000 }\n}\n\napi.aircreach.dev {\n  tls /var/lib/airctl/place/api/g1\n  handle / { reverse_proxy unix:/run/api/api.sock }\n}\n";
+  let gatewayVersions = [
+    {
+      domain: "gateway",
+      target: "gateway",
+      revision: 1,
+      sha256: FP("gw-v1"),
+      size: Buffer.byteLength(GW_V1, "utf8"),
+      source: "apply",
+      author: "airctl",
+      note: "初始网关上线",
+      created_at: nowSec - 10 * 86400,
+      text: GW_V1,
+    },
+    {
+      domain: "gateway",
+      target: "gateway",
+      revision: 2,
+      sha256: FP("gw-v2"),
+      size: Buffer.byteLength(GW_V2, "utf8"),
+      source: "apply",
+      author: "zhu",
+      note: "接入 Grafana 路由与 api.aircreach.dev 站点",
+      created_at: nowSec - 4 * 3600,
+      text: GW_V2,
+    },
+  ];
+  const renderGatewaySites = (sites) =>
+    sites
+      .map((s) => s.hosts.join(", ") + " {\n  tls " + (s.cert ? "/var/lib/airctl/place/" + s.cert + "/g3" : "acme-http-01") + "\n" + s.routes.map((r) => "  handle " + r.path + " { reverse_proxy " + r.upstream + " }").join("\n") + "\n}")
+      .join("\n\n") + "\n";
   const values = { "ui.theme": theme };
   let revision = 1;
   let unreadIds = new Set([1, 2, 3]);
@@ -742,7 +867,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
         "service.ext.docker.backup.list": allow(), "service.ext.docker.image.check": allow(), "service.template.list": allow(), "service.compose.history": allow(), "service.compose.show": allow(), "service.compose.import": allow("write", "standard"), "service.backup": allow("write", "standard"),
         "runtime.ext.docker.df": allow(), ...Object.fromEntries(["image.pull", "image.tag", "image.prune", "network.create", "volume.create"].map((n) => ["runtime.ext.docker." + n, allow("write", "standard")])),
         ...(admin
-          ? { "service.ext.docker.exec": allow("write", "critical"), "service.compose.set": allow("write", "critical"), "service.restore": allow("write", "critical"), "runtime.ext.docker.engine.show": allow(), "runtime.ext.docker.engine.preview": allow(), "runtime.ext.docker.engine.set": allow("write", "critical"), "runtime.ext.docker.volume.remove": allow("write", "critical"), "runtime.ext.docker.image.remove": allow("write", "critical"), "runtime.ext.docker.network.remove": allow("write", "standard"), "runtime.docker.inventory": allow() }
+          ? { "service.ext.docker.exec": allow("write", "critical"), "service.compose.preview": allow(), "service.compose.set": allow("write", "critical"), "service.unit.history": allow(), "service.unit.show": allow(), "service.unit.preview": allow(), "service.unit.apply": allow("write", "critical"), "service.restore": allow("write", "critical"), "runtime.ext.docker.engine.show": allow(), "runtime.ext.docker.engine.preview": allow(), "runtime.ext.docker.engine.set": allow("write", "critical"), "runtime.ext.docker.volume.remove": allow("write", "critical"), "runtime.ext.docker.image.remove": allow("write", "critical"), "runtime.ext.docker.network.remove": allow("write", "standard"), "runtime.docker.inventory": allow() }
           : Object.fromEntries(["service.ext.docker.exec", "service.compose.set", "service.restore", "runtime.ext.docker.engine.set", "runtime.ext.docker.volume.remove", "runtime.ext.docker.network.remove", "runtime.ext.docker.image.remove"].map((op) => [op, deny("no-rule", "write")]).concat([["runtime.docker.inventory", deny("no-rule")], ["runtime.ext.docker.engine.show", deny("no-rule")], ["runtime.ext.docker.engine.preview", deny("no-rule")]]))),
         "service.start": allow("write", "standard"), "service.stop": allow("write", "standard"), "service.restart": allow("write", "standard"), "service.reload": allow("write", "standard"), "service.enable": allow("write", "standard"), "service.disable": allow("write", "standard"), "runtime.list": allow(), "gateway.status": allow(), "gateway.site.list": allow(), "cert.list": allow(), "cert.show": allow(), "cert.acme": allow("write", "standard"), "cert.delete": allow("write", "critical"),
         ...(admin
@@ -754,7 +879,7 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
               "access.show": allow(), "access.role.show": allow(), "access.role.history": allow(),
               "access.role.rollback": allow("write", "critical"), "access.role.reset": allow("write", "critical"), "sso.oidc.client.list": allow(), "sso.oidc.client.delete": allow("write", "critical"),
               "sso.oidc.key.list": allow(), "sso.oidc.key.rotate": allow("write", "critical"), "cert.remote_cli.list": allow(), "cert.remote_cli.revoke": allow("write", "critical"),
-              "cert.channel.list": allow(), "cert.channel.revoke": allow("write", "critical"), "gateway.site.set": allow("write", "standard"), "gateway.site.delete": allow("write", "critical"), "gateway.apply": allow("write", "critical"),
+              "cert.channel.list": allow(), "cert.channel.revoke": allow("write", "critical"), "gateway.site.set": allow("write", "standard"), "gateway.site.delete": allow("write", "critical"), "gateway.history": allow(), "gateway.show": allow(), "gateway.preview": allow(), "gateway.apply": allow("write", "critical"), "gateway.rollback": allow("write", "critical"),
               "service.candidates": allow(), "service.create": allow("write", "standard"), "service.adopt": allow("write", "critical"), "identity.session.revoke_all": allow("write", "critical"), "service.unit": allow(), "runtime.start": allow("write", "standard"),
             }
           : { "identity.account.list": deny("no-rule"), "service.candidates": deny("no-rule"), "service.create": deny("no-rule", "write"), "service.adopt": deny("no-rule", "write"), "identity.session.revoke_all": deny("no-rule", "write"), "service.unit": deny("no-rule"), "runtime.start": deny("no-rule", "write") }), "audit.authz.list": allow(), "audit.exec.list": allow(), "audit.authz.verify": allow(), "audit.exec.verify": allow(),
@@ -869,16 +994,38 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "service.ext.docker.compose.show": () => ({ project: "shop", working_dir: COMPOSE_SHOP.working_dir, config_files: COMPOSE_SHOP.config_files, members: COMPOSE_SHOP.members.map(({ name, exit_code, ...m }) => (void exit_code, { ...m, container: name })) }),
     "service.ext.docker.compose.files": () => ({ project: "shop", working_dir: "/srv/shop", files: [{ path: "/srv/shop/compose.yaml", text: composeVersions.at(-1).text, sha256: composeVersions.at(-1).sha256 }], missing: [] }),
     "service.ext.docker.compose.rebuild": (p) => ({ op_id: "op-rebuild-" + p.name, text: wireText("result.service.ext_phase", { runtime: "docker", name: p.name, phase: "running" }) }),
-    "service.compose.history": () => ({ versions: composeVersions.map(({ text, ...v }) => (void text, v)).reverse() }),
-    "service.compose.show": (p) => composeVersions.find((v) => v.version === (p.version || composeVersions.length)),
+    "service.compose.history": (p) => {
+      const sorted = [...composeVersions].sort((a, b) => b.revision - a.revision);
+      const filtered = p?.before_revision !== undefined ? sorted.filter((v) => v.revision < p.before_revision) : sorted;
+      const limit = p?.limit || 20;
+      const page = filtered.slice(0, limit).map(({ text, ...v }) => (void text, v));
+      return { domain: "compose", target: p?.name ?? "shop", versions: page, total: sorted.length, has_more: filtered.length > limit, ...(filtered.length > limit ? { next_before: page.at(-1)?.revision } : {}) };
+    },
+    "service.compose.show": (p) => {
+      const sorted = [...composeVersions].sort((a, b) => b.revision - a.revision);
+      return p?.revision !== undefined ? sorted.find((v) => v.revision === p.revision) : sorted[0];
+    },
+    "service.compose.preview": (p) => {
+      const latest = composeVersions.at(-1);
+      return buildFixtureDiffPlan(
+        "compose",
+        p.name,
+        p.path,
+        latest?.revision ?? 0,
+        latest?.sha256 ?? "",
+        latest?.text ?? "",
+        p.text,
+        { risk_level: "medium", redacted_lines: 2 },
+      );
+    },
     "service.compose.import": () => ({ recorded: [], unchanged: ["/srv/shop/compose.yaml"], missing: [] }),
     "service.compose.set": (p) => {
       if (composeRace && !raced) {
         raced = true;
         composeVersions = [...composeVersions, composeVersion(composeVersions.length + 1, composeVersions.at(-1).text.replace("CONCURRENCY: \"8\"", "CONCURRENCY: \"12\""), "set", "li", "并发调到 12", 60)];
       }
-      const latest = composeVersions.at(-1).version;
-      if (p.expect_version !== latest) throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-c0f1");
+      const latest = composeVersions.at(-1).revision;
+      if (p.expect_revision !== latest) throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-c0f1");
       composeVersions = [...composeVersions, composeVersion(latest + 1, p.text, "set", "zhu", p.note ?? "", 0)];
       return { op_id: "op-compose-set", text: wireText("result.service.compose_written", { path: p.path, name: p.name }) };
     },
@@ -923,6 +1070,40 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
       return { ...(p.dry_run ? {} : { op_id: "op-adopt" }), text: p.dry_run ? wireText("result.adopt.preview", { what: "unit " + p.ref.systemd.unit, name: p.name }) : wireText("result.adopt.unit", { unit: p.ref.systemd.unit, name: p.name }), preview, spec: { name: p.name, kind: p.kind, description: "监控看板", runtime: { kind: "systemd", systemd: { unit: { name: p.ref.systemd.unit } } }, monitor: { paths: [], ports: [3001], external_deps: [] }, desired: { state: "running", enabled: true, policy: "observe" }, depends_on: [] }, steps: ["service.register"] };
     },
     "service.unit": (p) => ({ unit: SERVICES.find((s) => s.name === p.name).ref.systemd.unit, text: "# 由 AirCreach 生成，请勿手改\n[Service]\nUser=" + p.name + "\nGroup=" + p.name + "\nNoNewPrivileges=yes\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nReadWritePaths=/srv/" + p.name + "/data\nRestart=on-failure\nRestartSec=5\n\n[Unit]\nStartLimitIntervalSec=60\nStartLimitBurst=3" }),
+    "service.unit.history": (p) => {
+      const sorted = [...unitVersions].sort((a, b) => b.revision - a.revision);
+      const filtered = p?.before_revision !== undefined ? sorted.filter((v) => v.revision < p.before_revision) : sorted;
+      const limit = p?.limit || 20;
+      const page = filtered.slice(0, limit).map(({ text, ...v }) => (void text, v));
+      return { domain: "systemd_unit", target: p.name, versions: page, total: sorted.length, has_more: filtered.length > limit, ...(filtered.length > limit ? { next_before: page.at(-1)?.revision } : {}) };
+    },
+    "service.unit.show": (p) => {
+      const sorted = [...unitVersions].sort((a, b) => b.revision - a.revision);
+      return p?.revision !== undefined ? sorted.find((v) => v.revision === p.revision) : sorted[0];
+    },
+    "service.unit.preview": (p) => {
+      const latest = unitVersions.at(-1);
+      const targetText = p?.rollback_revision !== undefined
+        ? (unitVersions.find((v) => v.revision === p.rollback_revision)?.text ?? latest.text)
+        : latest.text + "MemoryMax=512M\nCPUQuota=150%\n";
+      return buildFixtureDiffPlan(
+        "systemd_unit",
+        p.name,
+        latest.path,
+        latest.revision,
+        latest.sha256,
+        latest.text,
+        targetText,
+        { risk_level: "medium" },
+      );
+    },
+    "service.unit.apply": (p) => {
+      const latest = unitVersions.at(-1);
+      if (p.expect_revision !== latest.revision) throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-u0f1");
+      const nextText = latest.text + "MemoryMax=512M\nCPUQuota=150%\n";
+      unitVersions = [...unitVersions, { ...latest, revision: latest.revision + 1, sha256: FP("unit-v" + (latest.revision + 1)), size: Buffer.byteLength(nextText, "utf8"), source: "apply", author: "zhu", note: p.note ?? "", created_at: Math.floor(Date.now() / 1000), text: nextText }];
+      return { op_id: "op-unit-apply", text: wireText("result.service.unit_applied", { name: p.name }) };
+    },
     "system.health": () => ({ operations: 1284, failed: 3, unfinished: 0, audit_records: 1284, audit_chain: "ok" }),
     "system.config.show": () => ({
       agent: { root: "/srv/airctl", socket: "/run/airctl/api.sock", unit_dir: "/etc/systemd/system", control_unit: "airctl-ctl.service", control_user: "airctl-ctl" },
@@ -972,7 +1153,70 @@ export function createControlFixtures({ theme = "dark", admin = false, gateway =
     "gateway.site.list": () => ({ sites: gatewaySites }),
     "gateway.site.set": (p) => (gatewaySites.splice(0, gatewaySites.length, p.site, ...gatewaySites.filter((s) => s.name !== p.site.name)), { op_id: "op-1", text: wireText("result.gateway.site_stored", { name: p.site.name }) }),
     "gateway.site.delete": (p) => (gatewaySites.splice(0, gatewaySites.length, ...gatewaySites.filter((s) => s.name !== p.name)), { op_id: "op-2", text: wireText("result.gateway.site_deleted", { name: p.name }) }),
-    "gateway.apply": () => ({ op_id: "op-3", text: wireText("result.gateway.applied", { n: String(gatewaySites.length) }) }),
+    "gateway.history": (p) => {
+      const sorted = [...gatewayVersions].sort((a, b) => b.revision - a.revision);
+      const filtered = p?.before_revision !== undefined ? sorted.filter((v) => v.revision < p.before_revision) : sorted;
+      const limit = p?.limit || 20;
+      const page = filtered.slice(0, limit).map(({ text, ...v }) => (void text, v));
+      return { domain: "gateway", target: "gateway", versions: page, total: sorted.length, has_more: filtered.length > limit, ...(filtered.length > limit ? { next_before: page.at(-1)?.revision } : {}) };
+    },
+    "gateway.show": (p) => {
+      const sorted = [...gatewayVersions].sort((a, b) => b.revision - a.revision);
+      return p?.revision !== undefined ? sorted.find((v) => v.revision === p.revision) : sorted[0];
+    },
+    "gateway.preview": (p) => {
+      const latest = gatewayVersions.at(-1);
+      if (p?.rollback_revision !== undefined) {
+        const target = gatewayVersions.find((v) => v.revision === p.rollback_revision) ?? gatewayVersions[0];
+        return buildFixtureDiffPlan(
+          "gateway",
+          "gateway",
+          undefined,
+          latest.revision,
+          latest.sha256,
+          latest.text,
+          target.text,
+          {
+            risk_level: "high",
+            redacted_lines: 1,
+            issues: [{ severity: "warning", code: "SITE_REMOVED", message: "回滚至 v" + target.revision + " 将移除 api.aircreach.dev 路由" }],
+          },
+        );
+      }
+      const proposed = renderGatewaySites(p?.sites ?? gatewaySites);
+      return buildFixtureDiffPlan(
+        "gateway",
+        "gateway",
+        undefined,
+        latest.revision,
+        latest.sha256,
+        latest.text,
+        proposed,
+        {
+          risk_level: "high",
+          redacted_lines: 1,
+          issues: [{ severity: "warning", code: "ACME_PENDING", message: "shop.aircreach.dev 尚未绑定证书，将仅响应 80 端口 ACME 验证" }],
+        },
+      );
+    },
+    "gateway.apply": (p) => {
+      const latest = gatewayVersions.at(-1);
+      if (p?.expect_revision !== undefined && p.expect_revision !== latest.revision) {
+        throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-g0f1");
+      }
+      const nextText = renderGatewaySites(gatewaySites);
+      gatewayVersions = [...gatewayVersions, { domain: "gateway", target: "gateway", revision: latest.revision + 1, sha256: FP("gw-v" + (latest.revision + 1)), size: Buffer.byteLength(nextText, "utf8"), source: "apply", author: "zhu", note: p?.note ?? "", created_at: Math.floor(Date.now() / 1000), text: nextText }];
+      return { op_id: "op-3", text: wireText("result.gateway.applied", { n: String(gatewaySites.length) }) };
+    },
+    "gateway.rollback": (p) => {
+      const latest = gatewayVersions.at(-1);
+      if (p.expect_revision !== latest.revision) {
+        throw new Refusal(409, "AIR-CONFLICT", wireText("err.detail.conflict"), "r-g0f2");
+      }
+      const target = gatewayVersions.find((v) => v.revision === p.target_revision) ?? gatewayVersions[0];
+      gatewayVersions = [...gatewayVersions, { domain: "gateway", target: "gateway", revision: latest.revision + 1, sha256: target.sha256, size: target.size, source: "rollback", author: "zhu", note: p.note ?? "", created_at: Math.floor(Date.now() / 1000), text: target.text }];
+      return { op_id: "op-4", text: wireText("result.gateway.applied", { n: String(gatewaySites.length) }) };
+    },
     "cert.channel.list": () => ({ certs: channelCerts }),
     "cert.channel.revoke": (p) => {
       const now = Math.floor(Date.now() / 1000);

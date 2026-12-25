@@ -1,7 +1,7 @@
 import { toRoot, wireRoot, type ServiceRoot } from "./roots";
 import type { ControlTransport, ExtOpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
-import type { BackupPolicyInfo, BackupSnapshotInfo, Candidate as ContractCandidate, ComposeImportResult, ComposeNative as ContractComposeNative, ComposeSetParams, ComposeVersionInfo, ComposeVersionResult, DesiredState, DockerNative as ContractDockerNative, ExecFrame, ExecParams, ExtComposeFilesResult, ExtImageCheckResult, NodeRestoreRemap, ProcessSnapshot, RuntimeRef as ContractRuntimeRef, Sample as ContractSample, ServiceAdoptResult, ServiceCreateParams, ServiceInfo, ServiceMonitorConfig, ServiceSpec, ServiceTemplate, ServiceUpdateParams, Support as ContractSupport, SystemdNative as ContractSystemdNative, Text } from "../../contract/contract";
+import type { BackupPolicyInfo, BackupSnapshotInfo, Candidate as ContractCandidate, ComposeImportResult, ComposeNative as ContractComposeNative, ComposePreviewParams, ComposeSetParams, ConfigDiffPlan, ConfigHistoryResult, ConfigVersionResult, DesiredState, DockerNative as ContractDockerNative, ExecFrame, ExecParams, ExtComposeFilesResult, ExtImageCheckResult, NodeRestoreRemap, ProcessSnapshot, RuntimeRef as ContractRuntimeRef, Sample as ContractSample, ServiceAdoptResult, ServiceCreateParams, ServiceInfo, ServiceMonitorConfig, ServiceSpec, ServiceTemplate, ServiceUpdateParams, Support as ContractSupport, SystemdNative as ContractSystemdNative, Text, UnitApplyParams, UnitPreviewParams } from "../../contract/contract";
 import { pickOptions, type ExtArgs, type ParamFrom } from "../../components/composite/runtime-ext";
 import { isPanelReadOp, PANEL_READERS, panelOf, type PanelData } from "./panels";
 import { toRule, wireRule, type AlertRule, type CollectConfig } from "../../contract/monitor";
@@ -350,15 +350,17 @@ export interface ServicesSource {
   update(params: ServiceUpdateParams): Promise<void>;
   /** 内置模板（service.template.list）：受管容器的完整契约，填名字后交给 create */
   templates(signal?: AbortSignal): Promise<readonly ServiceTemplate[]>;
-  /** compose 项目文件的版本历史（service.compose.history，新到旧） */
-  composeHistory(name: string, signal?: AbortSignal): Promise<readonly ComposeVersionInfo[]>;
-  /** 一个记录下来的版本的原文（service.compose.show；version 省略 = 最新） */
-  composeShow(name: string, version: number, signal?: AbortSignal): Promise<ComposeVersionResult>;
+  /** compose 项目文件的不可变版本历史（service.compose.history，新到旧，支持分页与按 path 过滤） */
+  composeHistory(name: string, params?: { path?: string; before_revision?: number; limit?: number }, signal?: AbortSignal): Promise<ConfigHistoryResult>;
+  /** 一个记录下来的版本的脱敏原文（service.compose.show；revision 省略 = 最新） */
+  composeShow(name: string, revision?: number, signal?: AbortSignal): Promise<ConfigVersionResult>;
+  /** 差量预演一个 compose 文件的新文本（service.compose.preview，无副作用） */
+  composePreview(params: ComposePreviewParams, signal?: AbortSignal): Promise<ConfigDiffPlan>;
   /** 机器上现在的 compose 文件原文（service.ext.docker.compose.files） */
   composeFiles(name: string, signal?: AbortSignal): Promise<ExtComposeFilesResult>;
   /** 把机器上的文件记成新版本（service.compose.import；没变的文件不记） */
   composeImport(name: string, note: string): Promise<ComposeImportResult>;
-  /** 改写一个 compose 文件（service.compose.set，管理员、critical；expect_version 是改的那个文件现在的最新版本，0 = 尚无） */
+  /** 改写一个 compose 文件（service.compose.set，管理员、critical；expect_revision 为预演基准版本，0 = 尚无） */
   composeSet(params: ComposeSetParams): Promise<void>;
   /** 绑定该容器服务的 ACBK 备份策略（backup.policy.list） */
   backupPolicies(name: string, signal?: AbortSignal): Promise<readonly BackupPolicyInfo[]>;
@@ -374,6 +376,14 @@ export interface ServicesSource {
   terminal(params: ExecParams, events: TerminalEvents): TerminalSession;
   /** airctl 在 unit 上的 drop-in 文本（service.unit，admin-only） */
   unit(name: string, signal?: AbortSignal): Promise<{ unit: string; text: string }>;
+  /** systemd unit 不可变配置历史（service.unit.history） */
+  unitHistory(name: string, params?: { before_revision?: number; limit?: number }, signal?: AbortSignal): Promise<ConfigHistoryResult>;
+  /** systemd unit 历史脱敏快照（service.unit.show） */
+  unitShow(name: string, revision?: number, signal?: AbortSignal): Promise<ConfigVersionResult>;
+  /** systemd unit 变更预演或与历史版本差量对比（service.unit.preview） */
+  unitPreview(params: UnitPreviewParams, signal?: AbortSignal): Promise<ConfigDiffPlan>;
+  /** 下发当前期望 systemd unit 配置（service.unit.apply，管理员、critical） */
+  unitApply(params: UnitApplyParams): Promise<void>;
   /** 服务根（service.discovery.config.get，管理员） */
   roots(signal?: AbortSignal): Promise<readonly ServiceRoot[]>;
   /** 整体替换服务根（service.discovery.config.set） */
@@ -520,8 +530,13 @@ export function createControlServicesSource(
     create: async (spec) => void (await transport.call("service.create", spec)),
     update: async (params) => void (await transport.call("service.update", params)),
     templates: async (signal) => ((await transport.call("service.template.list", {}, { signal })).result).templates ?? [],
-    composeHistory: async (name, signal) => ((await transport.call("service.compose.history", { name }, { signal })).result).versions ?? [],
-    composeShow: async (name, version, signal) => (await transport.call("service.compose.show", { name, version }, { signal })).result,
+    async composeHistory(name, params, signal) {
+      const r = (await transport.call("service.compose.history", { name, ...(params ?? {}) }, { signal })).result;
+      return { ...r, versions: r.versions ?? [] };
+    },
+    composeShow: async (name, revision, signal) =>
+      (await transport.call("service.compose.show", revision !== undefined ? { name, revision } : { name }, { signal })).result,
+    composePreview: async (params, signal) => (await transport.call("service.compose.preview", params, { signal })).result,
     async composeFiles(name, signal) {
       const r = (await transport.call("service.ext.docker.compose.files", { name }, { signal })).result;
       return { ...r, files: r.files ?? [], missing: r.missing ?? [] };
@@ -602,6 +617,14 @@ export function createControlServicesSource(
     previewAdopt: (req) => adopt(req, true, ""),
     adopt: (req, preview) => adopt(req, false, preview),
     unit: async (name, signal) => (await transport.call("service.unit", { name }, { signal })).result,
+    async unitHistory(name, params, signal) {
+      const r = (await transport.call("service.unit.history", { name, ...(params ?? {}) }, { signal })).result;
+      return { ...r, versions: r.versions ?? [] };
+    },
+    unitShow: async (name, revision, signal) =>
+      (await transport.call("service.unit.show", revision !== undefined ? { name, revision } : { name }, { signal })).result,
+    unitPreview: async (params, signal) => (await transport.call("service.unit.preview", params, { signal })).result,
+    unitApply: async (params) => void (await transport.call("service.unit.apply", params)),
     roots: async (signal) => ((await transport.call("service.discovery.config.get", {}, { signal })).result.roots ?? []).map(toRoot),
     setRoots: async (roots) => ((await transport.call("service.discovery.config.set", { roots: roots.map(wireRoot) })).result.roots ?? []).map(toRoot),
   };

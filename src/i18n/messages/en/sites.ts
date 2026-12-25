@@ -30,8 +30,6 @@ export const sites: Record<keyof typeof sitesZh, string> = {
   "sites.sites": "Sites",
   "sites.new": "New site",
   "sites.apply": "Apply to gateway",
-  "sites.applyQuestion": "Load the stored sites into the gateway?",
-  "sites.applied": "Applied to the gateway",
   "sites.applyHint": "Site changes are stored first; “Apply to gateway” loads them (and runs a health check). Applying is refused while the gateway process is not running.",
   "sites.table": "Sites",
   "sites.topology": "Topology",
