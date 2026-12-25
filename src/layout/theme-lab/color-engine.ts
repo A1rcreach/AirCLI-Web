@@ -1,3 +1,4 @@
+import type { MaterialVarName, SurfaceRole } from "../../primitive/material";
 import type { ColorScheme } from "../../theme/types";
 import type { CssVarName, LocalizedText } from "./token-schema";
 
@@ -487,6 +488,7 @@ export function suggestLightnessAdjustment(
 
 export interface ContrastPairSpec {
   readonly id: string;
+  readonly role?: SurfaceRole;
   readonly label: LocalizedText;
   readonly fgToken: CssVarName;
   readonly bgToken: CssVarName;
@@ -494,7 +496,68 @@ export interface ContrastPairSpec {
   readonly minRatio: number;
 }
 
+/** 按 SurfaceRole 编译期收窄背景变量的对比度规则：bgToken 严格限定为 MaterialVarName<R, "bg">。 */
+export interface RoleContrastRule<R extends SurfaceRole = SurfaceRole> extends ContrastPairSpec {
+  readonly role: R;
+  readonly bgToken: MaterialVarName<R, "bg">;
+}
+
+export function defineRoleContrastRule<R extends SurfaceRole>(
+  rule: RoleContrastRule<R>,
+): RoleContrastRule<R> {
+  return rule;
+}
+
+/** 由全站 SurfaceRole 自动推导的核心前背景对比度配对。 */
+export const ROLE_CONTRAST_RULES: readonly RoleContrastRule[] = [
+  defineRoleContrastRule<"canvas">({
+    id: "role-canvas-primary",
+    role: "canvas",
+    label: { zh: "主正文 / 画布舞台 (canvas)", en: "Primary Text / Canvas" },
+    fgToken: "--color-text-primary",
+    bgToken: "--stage-bg",
+    minRatio: 4.5,
+  }),
+  defineRoleContrastRule<"chrome">({
+    id: "role-chrome-primary",
+    role: "chrome",
+    label: { zh: "主正文 / 外壳顶栏侧栏 (chrome)", en: "Primary Text / Chrome" },
+    fgToken: "--color-text-primary",
+    bgToken: "--chrome-bg",
+    backdropToken: "--color-bg-page",
+    minRatio: 4.5,
+  }),
+  defineRoleContrastRule<"panel">({
+    id: "role-panel-primary",
+    role: "panel",
+    label: { zh: "主正文 / 常规面板 (panel)", en: "Primary Text / Panel" },
+    fgToken: "--color-text-primary",
+    bgToken: "--panel-bg",
+    backdropToken: "--color-bg-page",
+    minRatio: 4.5,
+  }),
+  defineRoleContrastRule<"elevated">({
+    id: "role-elevated-primary",
+    role: "elevated",
+    label: { zh: "主正文 / 抬升表面 (elevated)", en: "Primary Text / Elevated" },
+    fgToken: "--color-text-primary",
+    bgToken: "--elevated-bg",
+    backdropToken: "--color-bg-page",
+    minRatio: 4.5,
+  }),
+  defineRoleContrastRule<"overlay">({
+    id: "body-on-overlay",
+    role: "overlay",
+    label: { zh: "主正文 / 玻璃浮层 (overlay)", en: "Primary Text / Overlay" },
+    fgToken: "--color-text-primary",
+    bgToken: "--overlay-bg",
+    backdropToken: "--color-bg-page",
+    minRatio: 4.5,
+  }),
+];
+
 export const CONTRAST_PAIRS: readonly ContrastPairSpec[] = [
+  ...ROLE_CONTRAST_RULES,
   {
     id: "body-on-page",
     label: { zh: "主正文 / 页面底色", en: "Primary Text / Page" },
@@ -515,14 +578,6 @@ export const CONTRAST_PAIRS: readonly ContrastPairSpec[] = [
     label: { zh: "次正文 / 卡片表面", en: "Secondary Text / Card" },
     fgToken: "--color-text-secondary",
     bgToken: "--card-bg",
-    backdropToken: "--color-bg-page",
-    minRatio: 4.5,
-  },
-  {
-    id: "body-on-overlay",
-    label: { zh: "主正文 / 玻璃浮层", en: "Primary Text / Overlay" },
-    fgToken: "--color-text-primary",
-    bgToken: "--overlay-bg",
     backdropToken: "--color-bg-page",
     minRatio: 4.5,
   },
