@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { healthDotClass } from "./world-topology-model";
 import { clsx } from "clsx";
 import { ArrowUpRight, Map, MapPin, RotateCw } from "lucide-react";
 import type { Arc, COBEOptions, Globe, Marker } from "cobe";
@@ -127,12 +128,6 @@ function shortestAngleDelta(from: number, to: number): number {
   let diff = ((to - from) % twoPi + twoPi) % twoPi;
   if (diff > Math.PI) diff -= twoPi;
   return diff;
-}
-
-function healthDotClass(health: WorldHostHealth): string {
-  if (health === "warning") return "bg-state-warning";
-  if (health === "offline") return "bg-fg-tertiary";
-  return "bg-state-success";
 }
 
 /**

@@ -37,12 +37,18 @@ describe("界面偏好落到页面上", () => {
   });
 
   it("ui.sidebar_collapsed 与 ui.inspector_open 是外框的初始状态，只应用一次", async () => {
-    await renderRoute("/governance/settings", { settingSource: createTestSettingSource({ values: { "ui.sidebar_collapsed": true, "ui.inspector_open": true } }) });
-    const shell = () => document.querySelector("[data-app-shell]");
-    await waitFor(() => expect(shell()?.getAttribute("data-sidebar")).toBe("collapsed"));
-    expect(shell()?.getAttribute("data-inspector")).not.toBe("closed");
-    await userEvent.click(screen.getByRole("button", { name: "展开或收起侧栏" }));
-    await waitFor(() => expect(shell()?.getAttribute("data-sidebar")).toBe("expanded"));
+    const prevWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true });
+    try {
+      await renderRoute("/governance/settings", { settingSource: createTestSettingSource({ values: { "ui.sidebar_collapsed": true, "ui.inspector_open": true } }) });
+      const shell = () => document.querySelector("[data-app-shell]");
+      await waitFor(() => expect(shell()?.getAttribute("data-sidebar")).toBe("collapsed"));
+      expect(shell()?.getAttribute("data-inspector")).toBe("docked");
+      await userEvent.click(screen.getByRole("button", { name: "展开或收起侧栏" }));
+      await waitFor(() => expect(shell()?.getAttribute("data-sidebar")).toBe("expanded"));
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: prevWidth, configurable: true });
+    }
   });
 });
 

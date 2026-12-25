@@ -72,7 +72,16 @@ import {
   type TokenGroupMeta,
   type TokenSpec,
 } from "./token-schema";
-import { useHudDrag } from "./use-hud-drag";
+import { parseHudPlacement, type PerfHudPlacement } from "../../primitive/perf/hudPlacement";
+import { useFloatingHud } from "../use-floating-hud";
+
+const themeLabPlacementStore = createStorageStore<PerfHudPlacement>({
+  key: STORAGE_KEYS.themeLabPlacement,
+  fallback: { kind: "corner", corner: "bottom-right" },
+  codec: jsonCodec<PerfHudPlacement>({
+    validate: (v) => (v && typeof v === "object" ? parseHudPlacement(v) : undefined),
+  }),
+});
 import "./theme-studio.css";
 
 interface StudioUiPrefs {
@@ -250,7 +259,17 @@ function ThemeStudioPanel({ onClose }: { readonly onClose: () => void }) {
   const studioState = useThemeStudioState();
   const [uiPrefs, setUiPrefs] = useState<StudioUiPrefs>(() => uiPrefsStore.get());
   const isFloating = uiPrefs.dockMode === "floating";
-  const drag = useHudDrag(rootRef, isFloating);
+  const [placement, setPlacement] = useState<PerfHudPlacement>(() => themeLabPlacementStore.get());
+  const drag = useFloatingHud({
+    ref: rootRef,
+    placement,
+    onCommitPlacement: (next) => {
+      setPlacement(next);
+      themeLabPlacementStore.set(next);
+    },
+    enabled: isFloating,
+    placedDatasetKey: "labPlaced",
+  });
 
   const [activeTab, setActiveTab] = useState<StudioTabId>("color");
   const [search, setSearch] = useState("");
@@ -527,7 +546,7 @@ function ThemeStudioPanel({ onClose }: { readonly onClose: () => void }) {
           <div
             role="tablist"
             aria-label={isZh ? "工作台分区" : "Studio sections"}
-            className="grid grid-cols-5 gap-1 border-t px-2.5 py-1.5"
+            className="flex items-center gap-0.5 border-t px-2 py-1.5"
             style={{ borderColor: "var(--studio-border-subtle)" }}
           >
             {tabs.map((tab) => {
@@ -540,17 +559,17 @@ function ThemeStudioPanel({ onClose }: { readonly onClose: () => void }) {
                   type="button"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className="relative inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[10.5px] font-medium transition-colors"
+                  className="relative inline-flex flex-auto items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[10.5px] font-medium transition-colors"
                   style={{
                     background: active ? "var(--studio-bg-active)" : "transparent",
                     color: active ? "var(--studio-accent)" : "var(--studio-fg-secondary)",
                   }}
                 >
                   <Icon className="size-3 shrink-0" />
-                  <span className="truncate">{tab.label}</span>
+                  <span>{tab.label}</span>
                   {tab.badge ? (
                     <span
-                      className="rounded-full px-1 font-mono text-[9px] font-bold"
+                      className="shrink-0 rounded-full px-1 font-mono text-[9px] font-bold leading-tight"
                       style={{ background: "var(--studio-danger)", color: "var(--studio-reset-fg)" }}
                     >
                       {tab.badge}
@@ -628,7 +647,7 @@ function ThemeStudioPanel({ onClose }: { readonly onClose: () => void }) {
           ) : null}
 
           {/* ── 主滚动区 ── */}
-          <div className="min-h-0 flex-1 overflow-y-auto border-t px-3 py-2.5" style={{ borderColor: "var(--studio-border-subtle)" }}>
+          <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto border-t px-3 py-2.5" style={{ borderColor: "var(--studio-border-subtle)" }}>
             {activeTab === "contrast" ? (
               <ContrastPanel
                 evaluations={contrastEvaluations}

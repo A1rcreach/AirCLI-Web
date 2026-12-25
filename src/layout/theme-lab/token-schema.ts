@@ -142,9 +142,6 @@ export const TOKEN_GROUPS: readonly TokenGroupMeta[] = [
   },
 ];
 
-export const TOKEN_GROUP_MAP: Readonly<Record<TokenGroupId, TokenGroupMeta>> = Object.fromEntries(
-  TOKEN_GROUPS.map((g) => [g.id, g]),
-) as Record<TokenGroupId, TokenGroupMeta>;
 
 const BLEND_MODES = [
   { value: "normal", label: { zh: "正常 (normal)", en: "normal" } },

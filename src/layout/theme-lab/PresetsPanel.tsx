@@ -88,7 +88,7 @@ export function PresetsPanel({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       {/* 1. 命名快照 */}
       <section className="space-y-2 rounded-lg border p-2.5" style={{ borderColor: "var(--studio-border-subtle)", background: "var(--studio-bg-elevated)" }}>
         <div className="flex items-center justify-between">
@@ -211,7 +211,7 @@ export function PresetsPanel({
       </section>
 
       {/* 2. tokens.css Diff 导出 */}
-      <section className="space-y-1.5 rounded-lg border p-2.5" style={{ borderColor: "var(--studio-border-subtle)", background: "var(--studio-bg-elevated)" }}>
+      <section className="min-w-0 space-y-1.5 overflow-hidden rounded-lg border p-2.5" style={{ borderColor: "var(--studio-border-subtle)", background: "var(--studio-bg-elevated)" }}>
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-[11px] font-semibold" style={{ color: "var(--studio-fg)" }}>
             tokens.css Diff
@@ -238,7 +238,7 @@ export function PresetsPanel({
           </div>
         </div>
         <pre
-          className="max-h-36 overflow-auto rounded border p-2 font-mono text-[10px] leading-relaxed"
+          className="max-h-36 max-w-full overflow-x-auto overflow-y-auto rounded border p-2 font-mono text-[10px] leading-relaxed"
           style={{
             background: "var(--studio-bg-inset)",
             color: "var(--studio-fg-secondary)",

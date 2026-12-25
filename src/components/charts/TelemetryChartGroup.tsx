@@ -1,3 +1,4 @@
+import { formatOptionalByteRate, formatOptionalGiB } from "../../primitive/bytes";
 import { useId, useMemo, type ReactNode } from "react";
 import * as m from "motion/react-m";
 import type { EChartsCoreOption } from "echarts/core";
@@ -17,22 +18,6 @@ function fmtTime(tsSec: number, longSpan: boolean, showSec: boolean): string {
   if (!showSec) return hh + ":" + mm;
   const ss = String(d.getSeconds()).padStart(2, "0");
   return hh + ":" + mm + ":" + ss;
-}
-
-function fmtBytesRate(bps: number | null | undefined): string {
-  if (bps === null || bps === undefined || !Number.isFinite(bps)) return "—";
-  if (bps <= 0) return "0 B/s";
-  if (bps < 1024) return bps.toFixed(0) + " B/s";
-  if (bps < 1024 * 1024) return (bps / 1024).toFixed(1) + " KB/s";
-  if (bps < 1024 * 1024 * 1024) return (bps / (1024 * 1024)).toFixed(2) + " MB/s";
-  return (bps / (1024 * 1024 * 1024)).toFixed(2) + " GB/s";
-}
-
-function fmtGiB(bytes: number | null | undefined): string {
-  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
-  if (bytes <= 0) return "0 GiB";
-  const gib = bytes / (1024 * 1024 * 1024);
-  return (gib >= 100 ? gib.toFixed(0) : gib.toFixed(1)) + " GiB";
 }
 
 function pctOrNull(used?: number, total?: number): number | null {
@@ -233,7 +218,7 @@ export function TelemetryChartGroup({ points, resolution = "raw", labels }: Tele
       },
       tooltip: {
         ...baseAxis.tooltip,
-        valueFormatter: (val: unknown) => (typeof val === "number" ? fmtGiB(val) : "—"),
+        valueFormatter: (val: unknown) => (typeof val === "number" ? formatOptionalGiB(val) : "—"),
       },
       series: [
         {
@@ -260,12 +245,12 @@ export function TelemetryChartGroup({ points, resolution = "raw", labels }: Tele
         axisLabel: {
           color: theme.textMuted,
           fontSize: 10,
-          formatter: (v: number) => fmtBytesRate(v),
+          formatter: (v: number) => formatOptionalByteRate(v),
         },
       },
       tooltip: {
         ...baseAxis.tooltip,
-        valueFormatter: (val: unknown) => (typeof val === "number" ? fmtBytesRate(val) : "—"),
+        valueFormatter: (val: unknown) => (typeof val === "number" ? formatOptionalByteRate(val) : "—"),
       },
       series: [
         {
@@ -318,10 +303,10 @@ export function TelemetryChartGroup({ points, resolution = "raw", labels }: Tele
   const cpuNow = latest?.cpu_avg !== undefined ? latest.cpu_avg.toFixed(1) + "%" : "—";
   const memPct = latest ? pctOrNull(latest.mem_used_avg, latest.mem_total) : null;
   const memNow = memPct !== null ? memPct.toFixed(1) + "%" : "—";
-  const diskNow = latest?.disk_used_max !== undefined ? fmtGiB(latest.disk_used_max) : "—";
+  const diskNow = latest?.disk_used_max !== undefined ? formatOptionalGiB(latest.disk_used_max) : "—";
   const netNow =
     latest && (latest.net_rx_bps_avg !== undefined || latest.net_tx_bps_avg !== undefined)
-      ? "↓ " + fmtBytesRate(latest.net_rx_bps_avg) + " · ↑ " + fmtBytesRate(latest.net_tx_bps_avg)
+      ? "↓ " + formatOptionalByteRate(latest.net_rx_bps_avg) + " · ↑ " + formatOptionalByteRate(latest.net_tx_bps_avg)
       : "—";
 
   return (

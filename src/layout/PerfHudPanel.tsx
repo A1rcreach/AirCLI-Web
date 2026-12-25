@@ -1,28 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { Activity, Download, GripHorizontal, Maximize2, Minimize2, X } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
 import { useToast } from "../components/base/toast-context";
 import { updatePerfPrefs, usePerfPrefs } from "../primitive/perf/prefs";
 import { usePerfController, usePerfSnapshot } from "../primitive/perf/perf-context";
-import {
-  anchorEdges,
-  isSameAnchorKind,
-  resolveHudPlacement,
-  snapHudPlacement,
-  type HudInsets,
-  type HudPosition,
-  type HudSize,
-  type HudViewport,
-  type PerfHudPlacement,
-} from "../primitive/perf/hudPlacement";
+import { anchorEdges } from "../primitive/perf/hudPlacement";
+import { HUD_DRAG_INTERACTIVE_SELECTOR, useFloatingHud } from "./use-floating-hud";
 
-/** 视口四边与壳层之间的额外留白 */
-const EDGE_GAP = 12;
 /** 空闲多久后温和降低不透明度 */
 const IDLE_DELAY_MS = 3000;
-/** 拖拽手柄内的交互子元素不触发拖拽 */
-const INTERACTIVE_SELECTOR = "button, a, input, select, textarea, [role='button']";
 
 function fpsTone(fps: number | null): "good" | "warn" | "bad" | "idle" {
   if (fps === null) return "idle";
@@ -41,52 +28,6 @@ function downloadJson(filename: string, json: string): void {
   URL.revokeObjectURL(url);
 }
 
-function readCssPx(name: string): number {
-  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
-  return Number.isFinite(value) ? value : 0;
-}
-
-function readViewport(): HudViewport {
-  return { width: window.innerWidth, height: window.innerHeight };
-}
-
-/** 安全边距：上避让页头、下避让状态栏，四边统一留白 */
-function readInsets(): HudInsets {
-  return {
-    top: readCssPx("--layout-header-height") + EDGE_GAP,
-    bottom: readCssPx("--layout-statusbar-height") + EDGE_GAP,
-    left: EDGE_GAP,
-    right: EDGE_GAP,
-  };
-}
-
-function toTransform(pos: HudPosition): string {
-  return `translate3d(${pos.x}px, ${pos.y}px, 0)`;
-}
-
-function trySetPointerCapture(target: HTMLElement, pointerId: number): void {
-  if (typeof target.setPointerCapture !== "function") return;
-  try {
-    target.setPointerCapture(pointerId);
-  } catch {
-    // 合成事件或已失效指针可能抛 NotFoundError；忽略以保证拖拽状态机不中断
-  }
-}
-
-function tryReleasePointerCapture(target: HTMLElement, pointerId: number): void {
-  if (typeof target.hasPointerCapture === "function" && target.hasPointerCapture(pointerId)) {
-    target.releasePointerCapture(pointerId);
-  }
-}
-
-interface DragState {
-  pointerId: number;
-  offsetX: number;
-  offsetY: number;
-  moved: boolean;
-  latest: PerfHudPlacement;
-}
-
 /**
  * 轨 A 性能观测浮窗主体（纯只读观测者，data-perf-observer="pure"）：
  * - 合成层 translate3d 零 Layout 自由拖拽，直接写 DOM transform，仅在锚点类型/边角跳变或松手时提交 React state / 持久化；
@@ -103,53 +44,8 @@ export function PerfHudPanel() {
   const { hudPlacement, hudMinimized } = usePerfPrefs();
 
   const rootRef = useRef<HTMLElement>(null);
-  const dragRef = useRef<DragState | null>(null);
   const idleTimerRef = useRef<number | null>(null);
-  const coordsRef = useRef<HudPosition>({ x: 0, y: 0 });
-  const anchorRef = useRef<PerfHudPlacement>(hudPlacement);
-
-  const [placed, setPlaced] = useState(false);
-  const [anchor, setAnchor] = useState<PerfHudPlacement>(hudPlacement);
-  const [dragging, setDragging] = useState(false);
   const [idle, setIdle] = useState(false);
-
-  const measure = useCallback((): HudSize => {
-    const rect = rootRef.current?.getBoundingClientRect();
-    return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
-  }, []);
-
-  const applyTransform = useCallback((coords: HudPosition) => {
-    coordsRef.current = coords;
-    const el = rootRef.current;
-    if (el) el.style.transform = toTransform(coords);
-  }, []);
-
-  // 持久化锚点、折叠态、视口缩放或面板自身尺寸变化时重新解析坐标（首帧完成前隐藏，避免从 (0,0) 闪入）
-  useLayoutEffect(() => {
-    const place = () => {
-      if (dragRef.current) return;
-      const coords = resolveHudPlacement(hudPlacement, measure(), readViewport(), readInsets());
-      applyTransform(coords);
-      if (!isSameAnchorKind(anchorRef.current, hudPlacement)) {
-        anchorRef.current = hudPlacement;
-        setAnchor(hudPlacement);
-      } else {
-        anchorRef.current = hudPlacement;
-      }
-      setPlaced(true);
-    };
-
-    place();
-    window.addEventListener("resize", place);
-    const el = rootRef.current;
-    const observer = typeof ResizeObserver !== "undefined" && el ? new ResizeObserver(place) : null;
-    if (observer && el) observer.observe(el);
-
-    return () => {
-      window.removeEventListener("resize", place);
-      observer?.disconnect();
-    };
-  }, [applyTransform, hudPlacement, hudMinimized, measure]);
 
   const clearIdleTimer = () => {
     if (idleTimerRef.current !== null) {
@@ -163,68 +59,32 @@ export function PerfHudPanel() {
     setIdle(false);
   }, []);
 
+  const hud = useFloatingHud({
+    ref: rootRef,
+    placement: hudPlacement,
+    onCommitPlacement: (next) => updatePerfPrefs({ hudPlacement: next }),
+    layoutKey: hudMinimized,
+    onDragStart: wake,
+    placedDatasetKey: "hudPlaced",
+  });
+  const { anchor, dragging, isDragging } = hud;
+
   // 仅键盘可见焦点阻止空闲降透明；鼠标点击后残留的焦点不算
   const scheduleIdle = useCallback(() => {
     clearIdleTimer();
     idleTimerRef.current = window.setTimeout(() => {
       idleTimerRef.current = null;
       const root = rootRef.current;
-      if (dragRef.current || root?.matches(":hover") || root?.querySelector(":focus-visible")) return;
+      if (isDragging() || root?.matches(":hover") || root?.querySelector(":focus-visible")) return;
       setIdle(true);
     }, IDLE_DELAY_MS);
-  }, []);
+  }, [isDragging]);
 
   useEffect(() => {
     scheduleIdle();
     return clearIdleTimer;
   }, [scheduleIdle]);
 
-  const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
-    if ((e.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return;
-    const current = coordsRef.current;
-    dragRef.current = {
-      pointerId: e.pointerId,
-      offsetX: e.clientX - current.x,
-      offsetY: e.clientY - current.y,
-      moved: false,
-      latest: anchorRef.current,
-    };
-    trySetPointerCapture(e.currentTarget, e.pointerId);
-    wake();
-    setDragging(true);
-  };
-
-  const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    const snapped = snapHudPlacement(
-      { x: e.clientX - drag.offsetX, y: e.clientY - drag.offsetY },
-      measure(),
-      readViewport(),
-      readInsets(),
-    );
-    drag.moved = true;
-    drag.latest = snapped.placement;
-    applyTransform({ x: snapped.x, y: snapped.y });
-    if (!isSameAnchorKind(anchorRef.current, snapped.placement)) {
-      anchorRef.current = snapped.placement;
-      setAnchor(snapped.placement);
-    } else {
-      anchorRef.current = snapped.placement;
-    }
-  };
-
-  const endDrag = (e: ReactPointerEvent<HTMLElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    dragRef.current = null;
-    tryReleasePointerCapture(e.currentTarget, e.pointerId);
-    setDragging(false);
-    if (drag.moved) {
-      updatePerfPrefs({ hudPlacement: drag.latest });
-    }
-  };
 
   const setMinimized = (minimized: boolean) => {
     updatePerfPrefs({ hudMinimized: minimized });
@@ -263,7 +123,6 @@ export function PerfHudPanel() {
       data-perf-observer="pure"
       data-surface="overlay"
       data-hud-mode={hudMinimized ? "badge" : "panel"}
-      data-hud-placed={placed ? "true" : undefined}
       data-hud-anchor={anchor.kind}
       data-hud-corner={anchor.kind === "corner" ? anchor.corner : undefined}
       data-hud-edge={anchor.kind === "edge" ? anchor.edge : undefined}
@@ -275,7 +134,7 @@ export function PerfHudPanel() {
       onBlurCapture={scheduleIdle}
       className={clsx(
         "fixed top-0 left-0 z-(--z-popover) select-none rounded-xl border border-transparent material-overlay text-xs text-fg transition-opacity duration-fast ease-out will-change-transform",
-        !placed && "pointer-events-none opacity-0 transition-none",
+        "not-data-[hud-placed=true]:pointer-events-none not-data-[hud-placed=true]:opacity-0 not-data-[hud-placed=true]:transition-none",
         "data-[hud-dragging=true]:cursor-grabbing",
         "data-[hud-idle=true]:opacity-[0.72] hover:opacity-100 focus-within:opacity-100",
         hudMinimized ? "rounded-full px-2.5 py-1" : "w-72 px-3 py-2.5",
@@ -287,12 +146,9 @@ export function PerfHudPanel() {
       {snapEdges?.right ? <span aria-hidden data-hud-snap-indicator="right" className="pointer-events-none absolute right-0 inset-y-2.5 w-0.5 rounded-full bg-accent/80" /> : null}
       <div
         data-hud-drag-handle=""
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        {...hud.handleProps}
         onDoubleClick={(e) => {
-          if ((e.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return;
+          if ((e.target as HTMLElement).closest(HUD_DRAG_INTERACTIVE_SELECTOR)) return;
           setMinimized(!hudMinimized);
         }}
         title={t("perf.hud.dragHint")}

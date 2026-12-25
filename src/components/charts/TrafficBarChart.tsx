@@ -1,12 +1,9 @@
+import { formatGiB } from "../../primitive/bytes";
 import { useMemo } from "react";
 import type { EChartsCoreOption } from "echarts/core";
 import type { NodeTrafficMonthly } from "../../contract/contract";
 import { EChartBox } from "./EChartBox";
 import { useChartTheme } from "./useChartTheme";
-
-function fmtGiB(bytes: number): string {
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GiB`;
-}
 
 export function TrafficBarChart({
   items,
@@ -34,7 +31,7 @@ export function TrafficBarChart({
         backgroundColor: theme.tooltipBg,
         borderColor: theme.tooltipBorder,
         textStyle: { color: theme.text, fontSize: 12 },
-        valueFormatter: (v: unknown) => (typeof v === "number" ? fmtGiB(v) : String(v)),
+        valueFormatter: (v: unknown) => (typeof v === "number" ? formatGiB(v, 2) : String(v)),
       },
       xAxis: {
         type: "category",

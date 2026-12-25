@@ -44,7 +44,6 @@ export function AccountSettingsPage({ category }: AccountSettingsPageProps) {
   return (
     <ScrollRegion label={title} id="main-scroll" restorationId={`account.settings.${activeId}`}>
       <div className="mx-auto w-full max-w-3xl px-5 pb-16 pt-6 animate-view-in narrow:px-8 narrow:pt-8">
-        <p className="type-overline mb-2">{t("settings.group.personal")}</p>
         <h1 className="type-headline mb-6 text-fg">{title}</h1>
 
         {items.length === 0 && publicConstraints.length === 0 ? (

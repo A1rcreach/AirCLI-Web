@@ -1,4 +1,5 @@
 import type { TelemetrySeriesPoint } from "../../contract/contract";
+import { formatByteRate } from "../../primitive/bytes";
 import type { DashboardWindowMinutes } from "./layout-prefs";
 
 export interface AggregatedTelemetryPoint {
@@ -23,13 +24,7 @@ export function fmtTelemetryTime(tsSec: number, windowMinutes: DashboardWindowMi
   return `${hh}:${mm}:${ss}`;
 }
 
-export function fmtBytesRate(bps: number): string {
-  if (!Number.isFinite(bps) || bps <= 0) return "0 B/s";
-  if (bps < 1024) return `${bps.toFixed(0)} B/s`;
-  if (bps < 1024 * 1024) return `${(bps / 1024).toFixed(1)} KB/s`;
-  if (bps < 1024 * 1024 * 1024) return `${(bps / (1024 * 1024)).toFixed(2)} MB/s`;
-  return `${(bps / (1024 * 1024 * 1024)).toFixed(2)} GB/s`;
-}
+export const fmtBytesRate = formatByteRate;
 
 /** 将多节点或单节点遥测样本按时间桶聚合为统一时序点（CPU/内存/磁盘取均值，网络 RX/TX 求和）。 */
 export function aggregateTelemetrySeries(

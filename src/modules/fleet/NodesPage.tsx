@@ -3,6 +3,7 @@ import { buttonClassName } from "../../components/base/button-styles";
 import { RefreshCw, Network } from "lucide-react";
 import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
+import { formatByteRate, formatGiB } from "../../primitive/bytes";
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
@@ -22,16 +23,6 @@ import { HubPanel } from "./HubPanel";
 import { NodeStatusBadge } from "./labels";
 import { asNodeStatus, staleHint } from "./model";
 import type { NodeRecord } from "./source";
-
-function fmtRate(bps: number): string {
-  if (bps < 1024) return `${bps.toFixed(0)} B/s`;
-  if (bps < 1024 * 1024) return `${(bps / 1024).toFixed(1)} KB/s`;
-  return `${(bps / (1024 * 1024)).toFixed(2)} MB/s`;
-}
-
-function fmtGiB(bytes: number): string {
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GiB`;
-}
 
 /** /nodes：节点名录置顶首屏 + 紧凑 Hub 态势条 + 下方遥测与月度流量。 */
 export function NodesPage() {
@@ -276,7 +267,7 @@ export function NodesPage() {
                                       {t("nodes.telemetry.disk")}
                                     </span>
                                     <span className="font-mono text-2xs tabular-nums text-fg-secondary">
-                                      {sample.disk_used_bytes !== undefined ? fmtGiB(sample.disk_used_bytes) : "—"} ({diskPct.toFixed(0)}%)
+                                      {sample.disk_used_bytes !== undefined ? formatGiB(sample.disk_used_bytes, 1) : "—"} ({diskPct.toFixed(0)}%)
                                     </span>
                                   </div>
                                   <HairlineMeter value={diskPct} tone={diskPct >= 90 ? "danger" : diskPct >= 75 ? "warning" : "disk"} size="xs" label={t("nodes.telemetry.disk")} />
@@ -289,11 +280,11 @@ export function NodesPage() {
                                   <p className="flex flex-wrap items-center gap-x-2 font-mono text-2xs tabular-nums text-fg-secondary">
                                     <span className="inline-flex items-center gap-0.5">
                                       <MetricIcon kind="download" size="xs" />
-                                      {sample.net_rx_bps !== undefined ? fmtRate(sample.net_rx_bps) : "—"}
+                                      {sample.net_rx_bps !== undefined ? formatByteRate(sample.net_rx_bps) : "—"}
                                     </span>
                                     <span className="inline-flex items-center gap-0.5">
                                       <MetricIcon kind="upload" size="xs" />
-                                      {sample.net_tx_bps !== undefined ? fmtRate(sample.net_tx_bps) : "—"}
+                                      {sample.net_tx_bps !== undefined ? formatByteRate(sample.net_tx_bps) : "—"}
                                     </span>
                                   </p>
                                 </div>
