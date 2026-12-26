@@ -7,6 +7,7 @@ import { RefreshButton } from "./RefreshButton";
 import { NavigationCue } from "./NavigationCue";
 import { HostPresenceIndicator, type HostPresenceState } from "./HostPresenceIndicator";
 import { LifecycleGlyph, type LifecycleState } from "./LifecycleGlyph";
+import { ThemePreviewSwatch } from "./ThemePreviewSwatch";
 
 describe("Batch B L2 基础原语", () => {
   it("SearchInput 渲染图标与输入框并支持一键清空", async () => {
@@ -111,5 +112,26 @@ describe("Batch B L2 基础原语", () => {
       expect(container.querySelector(`[data-lifecycle-glyph="${state}"]`)).not.toBeNull();
     }
     expect(screen.getByRole("img", { name: "running" })).toBeInTheDocument();
+  });
+
+  it("ThemePreviewSwatch 通过挂载真实 data-theme 消费语义令牌，system 拼合 dark/light 双半片", () => {
+    const { container } = render(
+      <div>
+        <ThemePreviewSwatch theme="dark" />
+        <ThemePreviewSwatch theme="light" />
+        <ThemePreviewSwatch theme="glass" />
+        <ThemePreviewSwatch theme="system" />
+        <ThemePreviewSwatch theme="dark" variant="dot" />
+        <ThemePreviewSwatch theme="system" variant="dot" />
+      </div>,
+    );
+    expect(container.querySelector('.ac-theme-swatch[data-theme="dark"]')).not.toBeNull();
+    expect(container.querySelector('.ac-theme-swatch[data-theme="light"]')).not.toBeNull();
+    expect(container.querySelector('.ac-theme-swatch[data-theme="glass"]')).not.toBeNull();
+    const split = container.querySelector('.ac-theme-swatch[data-theme-preview="system"]');
+    expect(split).not.toBeNull();
+    expect(split?.querySelector('[data-theme="dark"]')).not.toBeNull();
+    expect(split?.querySelector('[data-theme="light"]')).not.toBeNull();
+    expect(container.querySelector('.ac-theme-swatch-dot[data-theme="dark"]')).not.toBeNull();
   });
 });

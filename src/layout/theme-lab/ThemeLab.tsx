@@ -74,6 +74,18 @@ function ThemeStudioPanel({ onClose }: { readonly onClose: () => void }) {
     }
   };
 
+  useEffect(() => {
+    const el = rootRef.current;
+    return () => {
+      const state = resizeRef.current;
+      if (state?.rafId !== null && state?.rafId !== undefined) {
+        cancelAnimationFrame(state.rafId);
+      }
+      resizeRef.current = null;
+      if (el) delete el.dataset.resizing;
+    };
+  }, []);
+
   const onResizePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -184,7 +196,8 @@ function ThemeStudioPanel({ onClose }: { readonly onClose: () => void }) {
         onPointerMove={onResizePointerMove}
         onPointerUp={endResize}
         onPointerCancel={endResize}
-        className="studio-resize-handle absolute top-3 bottom-3 -left-1 z-10 w-2 cursor-ew-resize touch-none"
+        onLostPointerCapture={endResize}
+        className="studio-resize-handle absolute top-3 bottom-3 -left-1 z-10 w-2 cursor-ew-resize touch-none select-none"
       />
 
       <ThemeLabHeader ctrl={ctrl} onClose={onClose} />

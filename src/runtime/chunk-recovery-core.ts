@@ -7,8 +7,8 @@ const CHUNK_ERROR_PATTERNS: readonly RegExp[] = [
   /Failed to fetch dynamically imported module/i,
   /Importing a module script failed/i,
   /error loading dynamically imported module/i,
-  /Loading chunk [w-]+ failed/i,
-  /Loading CSS chunk [w-]+ failed/i,
+  /Loading chunk [\w-]+ failed/i,
+  /Loading CSS chunk [\w-]+ failed/i,
   /ChunkLoadError/i,
   /Unable to preload CSS/i,
 ];

@@ -1,6 +1,6 @@
 /*
  * 暗色主题 5 通道光学增强规则（dark-optical.css）：
- * 原曜光（lumen）光学管线正式合并升级为内置暗色主题（dark），同步可用，零懒加载。
+ * 内置暗色主题（dark）5 通道光学管线，同步可用，零懒加载。
  * 绝不对 [data-surface="panel"] / [data-surface="elevated"] 叠写 box-shadow，
  * 5 通道语义令牌统一声明于 src/styles/tokens.css 的 [data-theme="dark"] 块中。
  */

@@ -328,29 +328,6 @@
   --ac-vignette-edge-default: rgb(9 9 13 / 0.36);
 
   /* 外观偏好弹层迷你主题色板（独立于当前主题，固定展示各主题预览） */
-  --swatch-dark-bg: radial-gradient(80% 70% at 18% 0%, rgb(59 40 255 / 0.44), transparent 72%), radial-gradient(70% 60% at 86% 12%, rgb(106 76 255 / 0.36), transparent 70%), radial-gradient(50% 45% at 72% 85%, rgb(159 216 255 / 0.22), transparent 68%), #070918;
-  --swatch-dark-card-bg: linear-gradient(180deg, rgb(159 216 255 / 0.09) 0%, rgb(13 17 38 / 0.95) 100%);
-  --swatch-dark-card-border: rgb(159 216 255 / 0.18);
-  --swatch-dark-card-shadow: inset 0 1px 0 0 rgb(246 248 255 / 0.16);
-  --swatch-dark-accent: linear-gradient(90deg, #3b28ff 0%, #6a4cff 52%, #9fd8ff 100%);
-  --swatch-dark-line: rgb(186 218 255 / 0.28);
-  --swatch-light-bg: radial-gradient(78% 72% at 14% 0%, rgb(230 227 255 / 0.90), transparent 68%), radial-gradient(70% 66% at 84% 6%, rgb(194 237 255 / 0.85), transparent 66%), radial-gradient(50% 45% at 62% 85%, rgb(255 228 237 / 0.55), transparent 70%), #f8f9fd;
-  --swatch-light-card-bg: #ffffff;
-  --swatch-light-card-border: rgb(13 18 54 / 0.09);
-  --swatch-light-card-shadow: inset 0 1px 0 0 #ffffff, 0 2px 8px -2px rgb(13 18 54 / 0.12);
-  --swatch-light-accent: linear-gradient(90deg, #3828ff 0%, #5076ff 60%, #c2edff 100%);
-  --swatch-light-line: rgb(13 18 54 / 0.22);
-  --swatch-glass-bg: radial-gradient(75% 75% at 15% 10%, rgb(56 189 248 / 0.65), transparent 70%), radial-gradient(70% 70% at 90% 85%, rgb(45 212 191 / 0.60), transparent 70%), linear-gradient(145deg, #d9f0ff 0%, #c8f3ee 100%);
-  --swatch-glass-card-bg: rgb(255 255 255 / 0.56);
-  --swatch-glass-card-border: rgb(255 255 255 / 0.88);
-  --swatch-glass-card-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.95);
-  --swatch-glass-accent: linear-gradient(90deg, #0284c7 0%, #14b8a6 100%);
-  --swatch-glass-line: rgb(15 23 42 / 0.22);
-  --swatch-system-bg: linear-gradient(112deg, #080b1d 0%, #0d1236 49.5%, #e6e3ff 50.5%, #f8f9fd 100%);
-  --swatch-system-card-bg: linear-gradient(112deg, rgb(22 26 44 / 0.92) 0%, rgb(22 26 44 / 0.92) 49.5%, rgb(255 255 255 / 0.94) 50.5%, rgb(255 255 255 / 0.94) 100%);
-  --swatch-system-card-border: rgb(148 163 184 / 0.28);
-  --swatch-system-accent: linear-gradient(90deg, #6a4cff 0%, #38bdf8 100%);
-  --swatch-system-line: rgb(148 163 184 / 0.42);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.55);
   --shadow-md: 0 10px 28px -6px rgb(0 0 0 / 0.65), 0 0 0 1px var(--color-border-subtle);
@@ -1143,15 +1120,6 @@
     --studio-danger: #fb7185;
     --studio-danger-bg: rgb(251 113 133 / 0.16);
     --studio-reset-bg: #b91c1c;
-    --studio-swatch-dark-start: #16181f;
-    --studio-swatch-dark-end: #282c38;
-    --studio-swatch-dark-border: rgba(255, 255, 255, 0.24);
-    --studio-swatch-light-start: #f8fafc;
-    --studio-swatch-light-end: #dbe4f0;
-    --studio-swatch-light-border: rgba(15, 23, 42, 0.22);
-    --studio-swatch-glass-start: #a5d4ff;
-    --studio-swatch-glass-end: #c7d2fe;
-    --studio-swatch-glass-border: rgba(255, 255, 255, 0.62);
     --studio-reset-fg: #ffffff;
     --studio-checker: rgb(128 128 128 / 0.28);
     --studio-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0 0 rgb(255 255 255 / 0.14);

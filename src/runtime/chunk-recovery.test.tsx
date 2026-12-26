@@ -37,6 +37,8 @@ describe("runtime/chunk-recovery", () => {
   it("准确识别常见动态导入失效错误", () => {
     expect(isChunkLoadError(new TypeError("Failed to fetch dynamically imported module: https://x/assets/WorldOpticalGlobe-abc.js"))).toBe(true);
     expect(isChunkLoadError(new Error("Importing a module script failed."))).toBe(true);
+    expect(isChunkLoadError(new Error("Loading chunk 42 failed."))).toBe(true);
+    expect(isChunkLoadError(new Error("Loading CSS chunk app-123 failed."))).toBe(true);
     expect(isChunkLoadError(Object.assign(new Error("boom"), { name: "ChunkLoadError" }))).toBe(true);
     expect(isChunkLoadError(new Error("ordinary runtime error"))).toBe(false);
   });

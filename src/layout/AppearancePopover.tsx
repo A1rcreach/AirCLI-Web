@@ -32,6 +32,7 @@ import { useAppearancePrefs } from "../runtime/appearance-prefs";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
 import { SPRING_SNAPPY } from "../runtime/motion";
 import { Tooltip } from "../components/base/Tooltip";
+import { ThemePreviewSwatch } from "../components/base/ThemePreviewSwatch";
 
 const QUICK_APPEARANCE_THEMES = ["dark", "light", "glass", "system"] as const;
 type QuickAppearanceThemeChoice = (typeof QUICK_APPEARANCE_THEMES)[number];
@@ -188,19 +189,8 @@ export function AppearancePopover() {
                               : "border-line-subtle bg-inset/50 hover:border-line hover:bg-hover",
                           )}
                         >
-                          {/* 迷你色板预览 */}
-                          <div className="ac-theme-swatch w-full p-1.5" data-swatch={choice} aria-hidden>
-                            <div className="ac-swatch-card flex h-full flex-col justify-between rounded-[4px] p-1.5">
-                              <div className="flex items-center gap-1">
-                                <span className="ac-swatch-accent h-1 w-6 rounded-full" />
-                                <span className="ac-swatch-line h-1 w-3 rounded-full opacity-60" />
-                              </div>
-                              <div className="space-y-1">
-                                <span className="ac-swatch-line block h-1 w-9 rounded-full" />
-                                <span className="ac-swatch-line block h-1 w-6 rounded-full opacity-60" />
-                              </div>
-                            </div>
-                          </div>
+                          {/* 迷你色板预览（单一真相源：直接消费真实 data-theme 语义令牌） */}
+                          <ThemePreviewSwatch theme={choice} />
 
                           <div className="flex items-center justify-between gap-1 px-0.5">
                             <span className="inline-flex min-w-0 items-center gap-1 text-xs font-medium text-fg">

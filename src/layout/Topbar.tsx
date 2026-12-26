@@ -52,7 +52,8 @@ export function Topbar({
     breadcrumbs[breadcrumbs.length - 1]?.label ??
     globalNav.find((item) => item.active)?.title;
   const { previousEntry, goBack } = useRouteHistory(currentTitle);
-  const isBackToBusinessPage = previousEntry !== null && previousEntry.pathname !== "/overview";
+  const isBackToBusinessPage =
+    previousEntry !== null && previousEntry.pathname !== "/overview" && previousEntry.pathname !== "/";
   const defaultClassName = "flex h-full items-center gap-2 border-b border-line-subtle px-3 narrow:border-b-0 narrow:px-4";
 
   const returnAnchor = isBackToBusinessPage ? (

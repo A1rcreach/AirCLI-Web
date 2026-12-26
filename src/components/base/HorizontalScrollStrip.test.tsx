@@ -80,4 +80,30 @@ describe("HorizontalScrollStrip", () => {
     fireEvent.click(btn);
     expect(onItemClick).toHaveBeenCalledTimes(1);
   });
+
+  it("拖拽松手若未紧随 click，下一轮 tick 自动复位抑制；滑到边界后不再拦截页面垂直滚轮", async () => {
+    const onItemClick = vi.fn();
+    const { container } = render(
+      <HorizontalScrollStrip>
+        <button type="button" onClick={onItemClick}>东京</button>
+      </HorizontalScrollStrip>,
+    );
+    const track = container.querySelector('[data-part="horizontal-scroll-track"]') as HTMLElement;
+    mockScrollMetrics(track, { scrollWidth: 400, clientWidth: 160, scrollLeft: 240 });
+    fireEvent.scroll(track);
+
+    // 已经滚到最右边界，继续向下滚轮不拦截页面滚动
+    const wheelAtEnd = new WheelEvent("wheel", { deltaY: 60, deltaX: 0, cancelable: true });
+    track.dispatchEvent(wheelAtEnd);
+    expect(wheelAtEnd.defaultPrevented).toBe(false);
+
+    // 拖拽后指针在外部松手（没有派发紧随的 click），下一轮 macrotask 自动复位
+    fireEvent.pointerDown(track, { button: 0, pointerId: 9, clientX: 100 });
+    fireEvent.pointerMove(track, { pointerId: 9, clientX: 60 });
+    fireEvent.pointerUp(track, { pointerId: 9, clientX: 60 });
+
+    await new Promise((r) => setTimeout(r, 10));
+    fireEvent.click(screen.getByRole("button", { name: "东京" }));
+    expect(onItemClick).toHaveBeenCalledTimes(1);
+  });
 });

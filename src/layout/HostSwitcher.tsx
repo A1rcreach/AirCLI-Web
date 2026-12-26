@@ -60,7 +60,7 @@ export interface HostSwitcherProps {
 
 /**
  * 单机工作区顶栏主机上下文锚点：
- *   ← 全部主机  /  ‹ [地区/OS 标识] 主机名 [在线脉冲] ▾ ›
+ *   ‹ [地区/OS 标识] 主机名 [在线脉冲] ▾ ›
  * 支持一步上下切机（保留当前单机子页）与带即时搜索、分组、收藏置顶的弹出选择器。
  */
 export function HostSwitcher({ hostId }: HostSwitcherProps) {

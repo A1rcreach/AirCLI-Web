@@ -249,6 +249,12 @@ export function useTopologyPopoverState({
     };
   }, [openClusterKey, dismiss]);
 
+  useEffect(() => {
+    clearTimers();
+    pinnedRef.current = null;
+    openKeyRef.current = null;
+  }, [modeKey, clearTimers]);
+
   useEffect(() => clearTimers, [clearTimers]);
 
   return {

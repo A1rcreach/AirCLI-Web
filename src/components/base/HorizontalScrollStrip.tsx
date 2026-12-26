@@ -33,8 +33,8 @@ interface DragState {
 /**
  * L2 通用单行光学渐隐横向滚动原语（零业务依赖）：
  * - 单行隐藏原生滚动条，由 ResizeObserver + scroll 实时计算左右边界渐隐遮罩；
- * - 悬停垂直滚轮（|deltaY| > |deltaX|）平滑映射为横向滚动；
- * - 支持指针轻触/拖拽横向滑动（6px 拖拽阈值，不误拦截子胶囊点击）；
+ * - 悬停垂直滚轮（|deltaY| > |deltaX|）在存在可滚余量时平滑映射为横向滚动，到尽头自然交还外层页面滚动；
+ * - 支持指针轻触/拖拽横向滑动（6px 拖拽阈值，不误拦截子胶囊点击，拖出容器外松手自动定时复位点击抑制）；
  * - 可滚动侧悬停时轻柔浮现极细 < / > 微调箭头。
  */
 export function HorizontalScrollStrip({
@@ -49,10 +49,18 @@ export function HorizontalScrollStrip({
   const trackRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const suppressNextClickRef = useRef(false);
+  const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+
+  const clearSuppressTimer = useCallback(() => {
+    if (suppressTimerRef.current !== null) {
+      clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = null;
+    }
+  }, []);
 
   const syncEdges = useCallback(() => {
     const el = trackRef.current;
@@ -74,8 +82,12 @@ export function HorizontalScrollStrip({
 
     const handleScroll = () => syncEdges();
     const handleWheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth + EDGE_EPSILON_PX) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= EDGE_EPSILON_PX) return;
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+        const canConsumeRight = e.deltaY > 0 && el.scrollLeft < maxScroll - EDGE_EPSILON_PX;
+        const canConsumeLeft = e.deltaY < 0 && el.scrollLeft > EDGE_EPSILON_PX;
+        if (!canConsumeRight && !canConsumeLeft) return;
         e.preventDefault();
         el.scrollLeft += e.deltaY;
         syncEdges();
@@ -89,9 +101,6 @@ export function HorizontalScrollStrip({
     if (typeof ResizeObserver !== "undefined") {
       ro = new ResizeObserver(syncEdges);
       ro.observe(el);
-      if (el.firstElementChild) {
-        ro.observe(el.firstElementChild);
-      }
     }
 
     return () => {
@@ -99,7 +108,13 @@ export function HorizontalScrollStrip({
       el.removeEventListener("wheel", handleWheel);
       ro?.disconnect();
     };
-  }, [syncEdges, children]);
+  }, [syncEdges]);
+
+  useEffect(() => {
+    syncEdges();
+  }, [children, syncEdges]);
+
+  useEffect(() => clearSuppressTimer, [clearSuppressTimer]);
 
   const scrollByStep = (delta: number) => {
     const el = trackRef.current;
@@ -116,6 +131,7 @@ export function HorizontalScrollStrip({
     if (e.button !== 0) return;
     const el = trackRef.current;
     if (!el || el.scrollWidth <= el.clientWidth + EDGE_EPSILON_PX) return;
+    clearSuppressTimer();
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -152,6 +168,11 @@ export function HorizontalScrollStrip({
     dragRef.current = null;
     if (drag.dragged) {
       suppressNextClickRef.current = true;
+      clearSuppressTimer();
+      suppressTimerRef.current = setTimeout(() => {
+        suppressTimerRef.current = null;
+        suppressNextClickRef.current = false;
+      }, 0);
       setIsDragging(false);
       if (el && typeof el.hasPointerCapture === "function" && el.hasPointerCapture(e.pointerId)) {
         el.releasePointerCapture(e.pointerId);
@@ -161,6 +182,7 @@ export function HorizontalScrollStrip({
 
   const onClickCapture = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (!suppressNextClickRef.current) return;
+    clearSuppressTimer();
     suppressNextClickRef.current = false;
     e.preventDefault();
     e.stopPropagation();
@@ -184,6 +206,7 @@ export function HorizontalScrollStrip({
         onPointerMove={onPointerMove}
         onPointerUp={endPointerDrag}
         onPointerCancel={endPointerDrag}
+        onLostPointerCapture={endPointerDrag}
         onClickCapture={onClickCapture}
         className={clsx(
           "ac-scroll-strip-track flex min-w-0 flex-1 flex-nowrap items-center overflow-x-auto select-none",

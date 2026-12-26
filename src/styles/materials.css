@@ -524,26 +524,6 @@
     }
   }
 
-  /* 顶栏「外观」偏好弹层：4 套主题迷你可视化色板预览（纯 CSS 令牌驱动，零组件字面量色值） */
-  .ac-theme-swatch {
-    position: relative;
-    overflow: hidden;
-    border-radius: var(--radius-sm);
-    height: 44px;
-    border: 1px solid var(--color-border-subtle);
-  }
-  .ac-theme-swatch[data-swatch="dark"] {
-    background: var(--swatch-dark-bg);
-  }
-  .ac-theme-swatch[data-swatch="dark"] .ac-swatch-card {
-    background: var(--swatch-dark-card-bg);
-    border: 1px solid var(--swatch-dark-card-border);
-    box-shadow: var(--swatch-dark-card-shadow);
-  }
-  .ac-theme-swatch[data-swatch="dark"] .ac-swatch-accent {
-    background: var(--swatch-dark-accent);
-  }
-
   /* 异常/警告卡片克制顶部 1px 发光棱线（零脏色晕染、告别生硬全边框） */
   .ac-card-alert-hairline {
     position: absolute;
@@ -567,52 +547,74 @@
     background: linear-gradient(90deg, transparent 0%, var(--color-border-highlight) 50%, transparent 100%);
     opacity: 0.75;
   }
-  .ac-theme-swatch[data-swatch="dark"] .ac-swatch-line {
-    background: var(--swatch-dark-line);
+
+  /* 主题预览色板单一真相源（AppearancePopover / ThemeSwatchPicker / ThemeLabHeader 共用）：
+     预览容器直接挂载真实 data-theme，自动继承该主题全部语义令牌，零重复硬编码。 */
+  .ac-theme-swatch {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    height: 44px;
+    border: 1px solid var(--color-border-subtle);
+    background-color: var(--color-bg-page);
+    background-image: var(--brand-aurora-field), var(--stage-backdrop);
+  }
+  .ac-theme-swatch .ac-swatch-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    box-shadow: var(--card-shadow);
+  }
+  .ac-theme-swatch .ac-swatch-accent {
+    background: var(--brand-gradient);
+  }
+  .ac-theme-swatch .ac-swatch-line {
+    background: color-mix(in oklab, var(--color-text-secondary) 46%, transparent);
+  }
+  .ac-theme-swatch .ac-swatch-star {
+    background: var(--brand-highlight);
+    box-shadow: 0 0 6px var(--brand-star-glow);
   }
 
-  .ac-theme-swatch[data-swatch="light"] {
-    background: var(--swatch-light-bg);
+  /* system 跟随系统：由 dark / light 真实半片斜切拼合 */
+  .ac-theme-swatch-split {
+    background: none;
   }
-  .ac-theme-swatch[data-swatch="light"] .ac-swatch-card {
-    background: var(--swatch-light-card-bg);
-    border: 1px solid var(--swatch-light-card-border);
-    box-shadow: var(--swatch-light-card-shadow);
+  .ac-theme-swatch-half {
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
   }
-  .ac-theme-swatch[data-swatch="light"] .ac-swatch-accent {
-    background: var(--swatch-light-accent);
+  .ac-theme-swatch-half-left {
+    clip-path: polygon(0 0, 56% 0, 44% 100%, 0 100%);
   }
-  .ac-theme-swatch[data-swatch="light"] .ac-swatch-line {
-    background: var(--swatch-light-line);
+  .ac-theme-swatch-half-right {
+    clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%);
   }
-
-  .ac-theme-swatch[data-swatch="glass"] {
-    background: var(--swatch-glass-bg);
-  }
-  .ac-theme-swatch[data-swatch="glass"] .ac-swatch-card {
-    background: var(--swatch-glass-card-bg);
-    border: 1px solid var(--swatch-glass-card-border);
-    box-shadow: var(--swatch-glass-card-shadow);
-  }
-  .ac-theme-swatch[data-swatch="glass"] .ac-swatch-accent {
-    background: var(--swatch-glass-accent);
-  }
-  .ac-theme-swatch[data-swatch="glass"] .ac-swatch-line {
-    background: var(--swatch-glass-line);
+  .ac-theme-swatch-split-seam {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      112deg,
+      transparent 49%,
+      color-mix(in oklab, var(--color-border-strong) 72%, transparent) 50%,
+      transparent 51%
+    );
   }
 
-  .ac-theme-swatch[data-swatch="system"] {
-    background: var(--swatch-system-bg);
+  /* ThemeLab 三态分段胶囊迷你色点（同样消费真实 data-theme 令牌） */
+  .ac-theme-swatch-dot {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-bg-page);
+    background-image:
+      radial-gradient(circle at 28% 26%, var(--brand-highlight) 0%, transparent 62%),
+      var(--brand-aurora-field), var(--stage-backdrop);
   }
-  .ac-theme-swatch[data-swatch="system"] .ac-swatch-card {
-    background: var(--swatch-system-card-bg);
-    border: 1px solid var(--swatch-system-card-border);
-  }
-  .ac-theme-swatch[data-swatch="system"] .ac-swatch-accent {
-    background: var(--swatch-system-accent);
-  }
-  .ac-theme-swatch[data-swatch="system"] .ac-swatch-line {
-    background: var(--swatch-system-line);
+  .ac-theme-swatch-dot-half {
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-bg-page);
+    background-image: var(--brand-aurora-field), var(--stage-backdrop);
   }
 
   /* 明亮日光光场舞台：铺在外框底色之上，供上层通透玻璃表面透出并模糊底层色斑 */

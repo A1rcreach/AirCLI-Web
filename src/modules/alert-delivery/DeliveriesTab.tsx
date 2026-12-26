@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Activity, AlertTriangle, Clock, Layers, RefreshCw, RotateCcw, ServerCrash, Trash2 } from "lucide-react";
+import { Activity, AlertTriangle, Clock, Layers, RotateCcw, ServerCrash, Trash2 } from "lucide-react";
 import type { NotifyChannelInfo, NotifyDeliveryInfo } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
 import { unixSeconds } from "../../primitive/time";
@@ -8,6 +8,7 @@ import { DELIVERY_STATES, deliveryStateTone, isDeliveryState, type DeliveryState
 import { Skeleton } from "../../components/base/Skeleton";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { CursorPager } from "../../domain-ui/composite/CursorPager";
@@ -254,18 +255,14 @@ export function DeliveriesTab() {
             ))}
           </select>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
+          <RefreshButton
+            tooltip={t("alertDelivery.deliveries.refresh")}
+            loading={statusQ.isFetching || deliveriesQ.isFetching}
             onClick={() => {
               void statusQ.refetch();
               void deliveriesQ.refetch();
             }}
-          >
-            <RefreshCw aria-hidden className="size-3.5" />
-            {t("alertDelivery.deliveries.refresh")}
-          </Button>
+          />
         </div>
 
         {selectedIds.size > 0 ? (

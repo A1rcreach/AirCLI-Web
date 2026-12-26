@@ -56,7 +56,9 @@ export function ScrollRegion({ label, axis = "y", restorationId, className, chil
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureGeometry) : null;
     if (observer) {
       observer.observe(el);
-      if (el.firstElementChild) observer.observe(el.firstElementChild);
+      for (const child of Array.from(el.children)) {
+        observer.observe(child);
+      }
     }
     return () => {
       observer?.disconnect();

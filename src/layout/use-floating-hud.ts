@@ -277,6 +277,7 @@ export function useFloatingHud({
       onPointerMove,
       onPointerUp: endDrag,
       onPointerCancel: endDrag,
+      onLostPointerCapture: endDrag,
     },
   };
 }

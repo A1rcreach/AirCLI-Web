@@ -83,4 +83,17 @@ describe("useFloatingHud（零回流 60/120fps 拖拽）", () => {
     rectSpy.mockRestore();
     styleSpy.mockRestore();
   });
+
+  it("拖拽途中触发 lostPointerCapture 时对称清理 data-dragging 状态", () => {
+    const onCommit = vi.fn();
+    render(<TestHud onCommit={onCommit} />);
+    const root = screen.getByTestId("hud-root");
+    const handle = screen.getByTestId("hud-handle");
+
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 7, clientX: 200, clientY: 200 });
+    expect(root.dataset.dragging).toBe("true");
+
+    fireEvent.lostPointerCapture(handle, { pointerId: 7 });
+    expect(root.dataset.dragging).toBeUndefined();
+  });
 });

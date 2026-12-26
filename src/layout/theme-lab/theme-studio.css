@@ -53,20 +53,6 @@
   box-shadow: 0 1px 2px color-mix(in srgb, var(--studio-fg) 10%, transparent);
 }
 
-.studio-swatch-dark {
-  background: linear-gradient(135deg, var(--studio-swatch-dark-start) 0%, var(--studio-swatch-dark-end) 100%);
-  border-color: var(--studio-swatch-dark-border);
-}
-
-.studio-swatch-light {
-  background: linear-gradient(135deg, var(--studio-swatch-light-start) 0%, var(--studio-swatch-light-end) 100%);
-  border-color: var(--studio-swatch-light-border);
-}
-
-.studio-swatch-glass {
-  background: linear-gradient(135deg, var(--studio-swatch-glass-start) 0%, var(--studio-swatch-glass-end) 100%);
-  border-color: var(--studio-swatch-glass-border);
-}
 
 .theme-studio-trigger {
   background: var(--studio-bg);

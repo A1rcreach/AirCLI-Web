@@ -19,16 +19,14 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import { ThemePreviewSwatch } from "../../components/base/ThemePreviewSwatch";
 import { THEMES } from "../../theme/theme";
 import type { ThemeName } from "../../theme/types";
 
-const THEME_SEGMENT_META: Record<
-  ThemeName,
-  { readonly zh: string; readonly en: string; readonly swatchClass: string }
-> = {
-  dark: { zh: "暗色", en: "Dark", swatchClass: "studio-swatch-dark" },
-  light: { zh: "亮色", en: "Light", swatchClass: "studio-swatch-light" },
-  glass: { zh: "玻璃", en: "Glass", swatchClass: "studio-swatch-glass" },
+const THEME_SEGMENT_META: Record<ThemeName, { readonly zh: string; readonly en: string }> = {
+  dark: { zh: "暗色", en: "Dark" },
+  light: { zh: "亮色", en: "Light" },
+  glass: { zh: "玻璃", en: "Glass" },
 };
 import type { StudioTabId } from "./token-schema";
 import type { ThemeLabController } from "./useThemeLabController";
@@ -101,10 +99,7 @@ export function ThemeLabHeader({
                     active ? "studio-theme-segment-active" : "studio-text-secondary hover:text-(--studio-fg)",
                   )}
                 >
-                  <span
-                    aria-hidden
-                    className={clsx("size-2.5 shrink-0 rounded-full border", meta.swatchClass)}
-                  />
+                  <ThemePreviewSwatch theme={id} variant="dot" />
                   <span>{isZh ? meta.zh : meta.en}</span>
                 </button>
               );
