@@ -8,9 +8,10 @@ import { Badge } from "../../components/base/Badge";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { Sparkline } from "../../components/composite/Sparkline";
-import { Time } from "../../components/composite/Time";
-import { unixSeconds, useNow } from "../../primitive/time";
-import { AppLink, useCurrentHostId } from "../../routing";
+import { Time } from "../../domain-ui/composite/Time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
+import { AppLink, useCurrentHostId } from "../../navigation";
 import { PhaseText } from "./labels";
 import { useBytes, useOriginLabel } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, bootEnabled, cpuPercent, dockerPort, dockerStarted, placementText } from "./model";
@@ -134,7 +135,7 @@ export function ServiceOverview() {
 
 function Panel({ title, className, children, action }: { title: string; className?: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <section aria-label={title} className={clsx("material-glass flex min-w-0 flex-col rounded-lg p-4", className)}>
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className={clsx("flex min-w-0 flex-col rounded-lg p-4", className)}>
       <header className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-fg-secondary">{title}</h3>
         {action}

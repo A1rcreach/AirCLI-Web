@@ -1,5 +1,14 @@
 import { isUnsupportedError, type ControlTransport } from "../../control";
-import type { GatewaySite as ContractGatewaySite } from "../../contract/contract";
+import type {
+  ConfigDiffPlan,
+  ConfigHistoryResult,
+  ConfigVersionResult,
+  GatewayApplyParams,
+  GatewayHistoryParams,
+  GatewayPreviewParams,
+  GatewayRollbackParams,
+  GatewaySite as ContractGatewaySite,
+} from "../../contract/contract";
 
 /** 网关进程（控制服务的子进程）的状态（gateway.status，所有登录账号可读） */
 export interface GatewayStatus {
@@ -52,8 +61,16 @@ export interface GatewaySource {
   /** 新建或整体替换；只写 ctl.db，apply 之后才进网关 */
   setSite(site: GatewaySite): Promise<void>;
   deleteSite(name: string): Promise<void>;
-  /** 渲染已存的站点、落位证书、加载并做健康检查 */
-  apply(): Promise<void>;
+  /** 渲染已存的站点、落位证书、加载并做健康检查；支持乐观锁与审计备注 */
+  apply(params?: GatewayApplyParams): Promise<void>;
+  /** 网关不可变配置版本历史（gateway.history） */
+  history(params?: GatewayHistoryParams, signal?: AbortSignal): Promise<ConfigHistoryResult>;
+  /** 网关历史脱敏快照（gateway.show） */
+  show(revision?: number, signal?: AbortSignal): Promise<ConfigVersionResult>;
+  /** 网关配置变更预演或回滚预演（gateway.preview） */
+  preview(params?: GatewayPreviewParams, signal?: AbortSignal): Promise<ConfigDiffPlan>;
+  /** 网关配置回滚至指定历史版本（gateway.rollback，管理员、critical） */
+  rollback(params: GatewayRollbackParams): Promise<void>;
 }
 
 const toSite = (s: ContractGatewaySite): GatewaySite => ({ name: s.name, hosts: s.hosts ?? [], cert: s.cert, routes: s.routes ?? [] });
@@ -90,8 +107,27 @@ export function createControlGatewaySource(transport: ControlTransport): Gateway
     async deleteSite(name) {
       await transport.call("gateway.site.delete", { name });
     },
-    async apply() {
-      await transport.call("gateway.apply", {});
+    async apply(params) {
+      await transport.call("gateway.apply", params ?? {});
+    },
+    async history(params, signal) {
+      const r = (await transport.call("gateway.history", params ?? {}, { signal })).result;
+      return { ...r, versions: r.versions ?? [] };
+    },
+    async show(revision, signal) {
+      return (await transport.call("gateway.show", revision !== undefined ? { revision } : {}, { signal })).result;
+    },
+    async preview(params, signal) {
+      return (await transport.call("gateway.preview", params ?? {}, { signal })).result;
+    },
+    async rollback(params) {
+      await transport.call("gateway.rollback", params);
     },
   };
+}
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    gateway: GatewaySource;
+  }
 }

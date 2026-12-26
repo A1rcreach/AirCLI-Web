@@ -77,7 +77,7 @@ export function createTestAlertDeliverySource(data: TestAlertDeliveryData = {}):
         kind: p.kind,
         enabled: !p.disabled,
         config: p.config,
-        has_secret: Boolean(p.secret || p.signing_secret),
+        has_secret: Boolean(p.secret),
         created_at: 1700000000,
         updated_at: 1700000000,
       };
@@ -87,21 +87,14 @@ export function createTestAlertDeliverySource(data: TestAlertDeliveryData = {}):
     async updateChannel(p) {
       const idx = channels.findIndex((c) => c.id === p.id);
       const foundCh = channels[idx];
-      const cur = foundCh ?? {
-        id: p.id,
-        name: p.name ?? "ch",
-        kind: "webhook",
-        enabled: true,
-        has_secret: false,
-        created_at: 1700000000,
-        updated_at: 1700000000,
-      };
+      if (!foundCh) throw new Error(`channel not found: ${p.id}`);
+      const cur = foundCh;
       const next: NotifyChannelInfo = {
         ...cur,
         name: p.name ?? cur.name,
         enabled: p.state ? p.state === "enabled" : cur.enabled,
         config: p.config ?? cur.config,
-        has_secret: cur.has_secret || Boolean(p.secret || p.signing_secret),
+        has_secret: cur.has_secret || Boolean(p.secret),
         updated_at: 1700000001,
       };
       if (idx >= 0) channels[idx] = next;

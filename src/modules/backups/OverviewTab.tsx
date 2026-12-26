@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { HardDrive, KeyRound, Play, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import { HardDrive, KeyRound, Play, ShieldCheck, XCircle } from "lucide-react";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { HashText } from "../../components/composite/HashText";
-import { InlineError } from "../../components/composite/InlineError";
+import { InlineError } from "../../domain-ui/composite/InlineError";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { formatBytes } from "../../i18n/format";
 import { useI18n } from "../../i18n/i18n-context";
@@ -294,19 +295,15 @@ export function OverviewTab({ onSwitchTab }: OverviewTabProps) {
               <h3 className="text-sm font-medium text-fg">{t("backups.hub.title")}</h3>
               <p className="mt-0.5 text-xs text-fg-tertiary">{t("backups.hub.desc")}</p>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              icon={<RefreshCw aria-hidden className="size-3.5" />}
+            <RefreshButton
+              tooltip={t("backups.refresh")}
+              loading={statusQ.isFetching || policiesQ.isFetching || runsQ.isFetching}
               onClick={() => {
                 void statusQ.refetch();
                 void policiesQ.refetch();
                 void runsQ.refetch();
               }}
-            >
-              {t("backups.refresh")}
-            </Button>
+            />
           </div>
 
           {hubPolicies.length === 0 ? (

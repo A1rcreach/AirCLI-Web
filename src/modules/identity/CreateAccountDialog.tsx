@@ -4,10 +4,10 @@ import { TextField } from "../../components/base/TextField";
 import { Switch } from "../../components/base/Switch";
 import { Button } from "../../components/base/Button";
 import { Disclosure } from "../../components/base/Disclosure";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { useI18n } from "../../i18n/i18n-context";
 
 /** 新建账号：主表单只收名字与角色；备注是可选项，默认收起。密码由本人或管理员之后用 CLI 设置（不经过网页）。绑定只服务 Hub 本机 CLI 认人，创建时不填主机用户。 */

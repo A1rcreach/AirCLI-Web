@@ -1,24 +1,25 @@
-import { StatusIndicator } from "../../primitive/status";
+import { StatusIndicator } from "../../components/base/StatusIndicator";
 import { useState, type ReactNode } from "react";
 import { Activity, BellRing, Cpu, HardDrive, History, Layers, MemoryStick, Network } from "lucide-react";
 import { useAvailability } from "../../access";
 import { Segmented } from "../../components/base/Segmented";
-import { Time } from "../../components/composite/Time";
+import { Time } from "../../domain-ui/composite/Time";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Sparkline } from "../../components/composite/Sparkline";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";
 import { useServiceDetail } from "./service-detail-context";
-import { useMonitorCatalog, useMonitorSource } from "../monitoring/public";
-import { useMeasure, useMetricLabel } from "../monitoring/public";
-import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../monitoring/public";
+import { useMetricCatalog, useServiceAlertsSource } from "../service-alerts/public";
+import { useMeasure, useMetricLabel } from "../service-alerts/public";
+import { SERIES_RANGES, effectiveCollect, mergeSeries, ruleText, seriesQueries, type CollectConfig, type MonitorCatalog, type SeriesRange } from "../service-alerts/public";
 
 const CAPACITY = STATS_WINDOW_MS / STATS_POLL_MS;
 
@@ -109,7 +110,7 @@ export function MetricsView() {
 function CollectedSection({ name, collect }: { name: string; collect: CollectConfig }) {
   const { t } = useI18n();
   const query = useAvailability("service.monitor.query", name);
-  const { catalog, resource: catalogResource } = useMonitorCatalog();
+  const { catalog, resource: catalogResource } = useMetricCatalog();
   const [range, setRange] = useState<SeriesRange>("1h");
   const notice = (text: string) => (
     <section aria-label={t("services.metrics.history")} className="flex items-center gap-3 rounded-(--card-radius) border border-(--card-border) bg-(--table-head-bg) px-4 py-3 text-sm text-fg-secondary">
@@ -138,10 +139,10 @@ function CollectedSection({ name, collect }: { name: string; collect: CollectCon
 /** 这个服务正在触发的告警（没有就不占位置） */
 function FiringAlerts({ name }: { name: string }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const source = useServiceAlertsSource();
   const metricLabel = useMetricLabel();
   const now = useNow();
-  const alerts = useHostQuery((n) => queryKeys.host.monitoring.alerts(n), (signal) => source.alerts(signal));
+  const alerts = useHostQuery((n) => queryKeys.host.serviceAlerts.alerts(n), (signal) => source.alerts(signal));
   const mine = (alerts.data ?? []).filter((a) => a.service === name);
   if (!mine.length) return null;
   return (
@@ -163,13 +164,13 @@ function FiringAlerts({ name }: { name: string }) {
 /** 一个时间范围内服务采集的每条序列一张卡：gauge 按步长取平均，counter 是每秒速率 */
 function SeriesGrid({ name, collect, catalog, range }: { name: string; collect: CollectConfig; catalog: MonitorCatalog; range: SeriesRange }) {
   const { t } = useI18n();
-  const source = useMonitorSource();
+  const source = useServiceAlertsSource();
   const metricLabel = useMetricLabel();
   const measure = useMeasure();
   const metrics = effectiveCollect(collect, catalog).metrics;
   const span = SERIES_RANGES.find((r) => r.key === range) ?? SERIES_RANGES[0];
   const series = useHostQuery(
-    (n) => queryKeys.host.monitoring.series(n, name, range, metrics.join(",")),
+    (n) => queryKeys.host.serviceAlerts.series(n, name, range, metrics.join(",")),
     async (signal) => mergeSeries(await Promise.all(seriesQueries(metrics, catalog.metrics, range).map((q) => source.query(name, q, signal))), catalog.metrics),
   );
   return (
@@ -198,7 +199,7 @@ function SeriesGrid({ name, collect, catalog, range }: { name: string; collect: 
 
 function MetricCard({ icon, title, value, hint, aside, children }: { icon: ReactNode; title: string; value: ReactNode; hint?: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
@@ -218,7 +219,7 @@ function MetricCard({ icon, title, value, hint, aside, children }: { icon: React
 function IoCard({ icon, title, a, b, notKept }: { icon: ReactNode; title: string; a: Pair; b: Pair; notKept: boolean }) {
   const { t } = useI18n();
   return (
-    <section aria-label={title} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
       <p className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
         <span className="text-accent-fg">{icon}</span>
         {title}

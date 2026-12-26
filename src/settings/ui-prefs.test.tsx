@@ -3,9 +3,10 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute, renderWithProviders } from "../testing/render-with-providers";
 import { createTestSettingSource } from "./testing";
-import { Time } from "../components/composite/Time";
+import { Time } from "../domain-ui/composite/Time";
 import { useToast } from "../components/base/toast-context";
 import { unixSeconds } from "../primitive/time";
+import { findToast, queryToast } from "../testing/toast";
 
 // 2026-12-15 13:20:05 UTC
 const TS = Date.UTC(2026, 11, 15, 13, 20, 5) / 1000;
@@ -37,12 +38,18 @@ describe("界面偏好落到页面上", () => {
   });
 
   it("ui.sidebar_collapsed 与 ui.inspector_open 是外框的初始状态，只应用一次", async () => {
-    await renderRoute("/governance/settings", { settingSource: createTestSettingSource({ values: { "ui.sidebar_collapsed": true, "ui.inspector_open": true } }) });
-    const shell = () => document.querySelector("[data-app-shell]");
-    await waitFor(() => expect(shell()?.getAttribute("data-sidebar")).toBe("collapsed"));
-    expect(shell()?.getAttribute("data-inspector")).not.toBe("closed");
-    await userEvent.click(screen.getByRole("button", { name: "展开或收起侧栏" }));
-    await waitFor(() => expect(shell()?.getAttribute("data-sidebar")).toBe("expanded"));
+    const prevWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true });
+    try {
+      await renderRoute("/governance/settings", { settingSource: createTestSettingSource({ values: { "ui.sidebar_collapsed": true, "ui.inspector_open": true } }) });
+      const shell = () => document.querySelector("[data-app-shell]");
+      await waitFor(() => expect(shell()?.getAttribute("data-sidebar")).toBe("collapsed"));
+      expect(shell()?.getAttribute("data-inspector")).toBe("docked");
+      await userEvent.click(screen.getByRole("button", { name: "展开或收起侧栏" }));
+      await waitFor(() => expect(shell()?.getAttribute("data-sidebar")).toBe("expanded"));
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: prevWidth, configurable: true });
+    }
   });
 });
 
@@ -57,11 +64,11 @@ describe("ui.toast_duration_ms", () => {
     try {
       await renderWithProviders(<Notify />, { settingSource: createTestSettingSource({ values: { "ui.toast_duration_ms": 3000 } }) });
       await userEvent.click(await screen.findByRole("button", { name: "弹" }));
-      expect(await screen.findByText("已保存")).toBeTruthy();
+      expect(await findToast("已保存")).toBeTruthy();
       await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
-      expect(screen.queryByText("已保存")).toBeTruthy();
+      expect(queryToast("已保存")).toBeTruthy();
       await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-      await waitFor(() => expect(screen.queryByText("已保存")).toBeNull());
+      await waitFor(() => expect(queryToast("已保存")).toBeNull());
     } finally {
       vi.useRealTimers();
     }

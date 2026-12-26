@@ -2,7 +2,7 @@ import { useId, useMemo } from "react";
 import { Activity } from "lucide-react";
 import { useI18n } from "../../../i18n/i18n-context";
 import { describeCause } from "../../../access";
-import { TelemetryChartSkeleton } from "../../../primitive/loading";
+import { TelemetryChartSkeleton } from "../../../components/base/Skeleton";
 import { fmtWindowLabel } from "../format";
 import type { TelemetrySeriesPoint } from "../../../contract/contract";
 import { type DashboardWindowMinutes } from "../layout-prefs";

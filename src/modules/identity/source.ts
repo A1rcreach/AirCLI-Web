@@ -171,3 +171,9 @@ export function createControlIdentitySource(transport: ControlTransport): Identi
     revokeRemote: (name, reason) => write("cert.remote_cli.revoke", { name, reason }),
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    identity: IdentitySource;
+  }
+}

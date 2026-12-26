@@ -3,17 +3,18 @@ import * as m from "motion/react-m";
 import { Pencil } from "lucide-react";
 import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
-import { TelemetryChartGroup } from "../../components/charts";
-import { TelemetryChartGroupSkeleton } from "../../primitive/loading";
-import { SPRING_SNAPPY, SPRING_STAGE } from "../../motion";
+import { TelemetryChartGroup } from "../../domain-ui/charts";
+import { TelemetryChartGroupSkeleton } from "../../components/base/Skeleton";
+import { SPRING_SNAPPY, SPRING_STAGE } from "../../runtime/motion";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
-import { CapabilityBadges, MetricFlow, MetricIcon, OsBadge, RegionBadge, type MetricIconKind } from "../../components/visual";
-import type { ResolvedHostMeta } from "../../primitive/host-meta";
-import { SharedSurface } from "../../primitive/shared-element";
+import { MetricFlow, MetricIcon, type MetricIconKind } from "../../components/visual";
+import { CapabilityBadges, OsBadge, RegionBadge } from "../../domain-ui/visual";
+import type { ResolvedHostMeta } from "../../node-scope/host-meta";
+import { SharedSurface } from "../../runtime/shared-element";
 import { sharedId } from "../../primitive/shared-id";
-import { staleHint, type NodeRecord } from "../nodes/public";
+import { staleHint, type NodeRecord } from "../fleet/public";
 import { fmtBytes, fmtRate } from "./node-telemetry-format";
 import { unixSeconds } from "../../primitive/time";
 
@@ -186,7 +187,7 @@ export function NodeTelemetryBento({
                       <span className="inline-flex items-center gap-2">
                         <MetricIcon kind="hosts" size="sm" toneClass="text-fg-tertiary" />
                         <span>{t("nodes.spec.hwTitle")}</span>
-                        {staleHint(n.status, n.inventoryStale) ? (
+                        {staleHint(n.status, n.inventoryStale, n.hostCapabilitiesStale) ? (
                           <Badge tone="warning">{t("nodes.inventory.stale")}</Badge>
                         ) : null}
                       </span>

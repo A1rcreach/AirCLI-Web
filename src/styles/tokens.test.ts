@@ -135,13 +135,30 @@ describe("设计 token", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("prefers-reduced-transparency 降级块在 :root 清零浮层与遮罩模糊半径", () => {
+    const start = tokens.indexOf("@media (prefers-reduced-transparency: reduce) {");
+    expect(start).toBeGreaterThan(-1);
+    const rootStart = tokens.indexOf(":root {", start);
+    expect(rootStart).toBeGreaterThan(start);
+    const rootBlock = tokens.slice(rootStart, tokens.indexOf("\n  }", rootStart));
+    for (const tok of ["--material-glass-blur", "--surface-blur", "--overlay-blur", "--scrim-blur"]) {
+      expect(rootBlock, tok).toMatch(new RegExp(tok + ":\\s*0px;"));
+    }
+  });
+
   it("JSX 引用的仓库自定义样式类（materials / theme / motion 中定义的工具类与 ac-* 类）都有对应 CSS 定义，不留悬空引用", () => {
-    const css = walk(root).filter((f) => f.endsWith(".css")).map((f) => readFileSync(f, "utf8")).join("\n");
+    const css = walk(root)
+      .filter((f) => f.endsWith(".css"))
+      .map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))
+      .join("\n");
     const defined = new Set<string>();
     for (const m of css.matchAll(/@utility\s+([a-zA-Z][\w-]*)/g)) if (m[1]) defined.add(m[1]);
-    for (const name of ["scroll-strip", "material-overlay", "material-contour", "brand-text"]) expect(defined.has(name), name).toBe(true);
-    // 只核对仓库自定义命名空间的类：material-* / surface-* / brand-* / scroll-* 等，以及历史命名 contour、text-brand-gradient
-    const custom = /^(?:material-|surface-|brand-|scroll-|hairline-|horizon-|trail-|type-|contour$|text-brand-gradient$|no-scrollbar$)/;
+    for (const m of css.matchAll(/\.(ac-[a-zA-Z0-9_-]+)/g)) if (m[1]) defined.add(m[1]);
+    for (const name of ["scroll-strip", "material-overlay", "material-contour", "brand-text", "ac-skeleton", "ac-status"]) {
+      expect(defined.has(name), name).toBe(true);
+    }
+    // 核对仓库自定义命名空间：ac-* / material-* / surface-* / brand-* / scroll-* 等
+    const custom = /^(?:ac-|material-|surface-|brand-|scroll-|hairline-|horizon-|trail-|type-|no-scrollbar$)/;
     const offenders: string[] = [];
     for (const f of walk(root).filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))) {
       const text = readFileSync(f, "utf8");
@@ -153,6 +170,37 @@ describe("设计 token", () => {
           if (!defined.has(cls)) offenders.push(f.slice(root.length + 1) + ": " + cls);
         }
       }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("源码使用的 Tailwind 具名圆角档位都在 tokens.css 中定义（档位从 tokens.css 动态读取），避免 --radius-*: initial 清零后未定义档位静默渲染成 0px 尖角", () => {
+    // 动态解析 tokens.css 中定义的 --radius-<key>；reset 行 --radius-*: initial 的 key 为 *，不会被 [a-z0-9]+ 匹配
+    const definedRadii = new Set<string>();
+    for (const m of tokens.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/--radius-([a-z0-9]+)\s*:/g)) if (m[1]) definedRadii.add(m[1]);
+    expect(definedRadii.size).toBeGreaterThan(0);
+
+    // rounded / rounded-<side> 使用默认圆角；rounded-none、rounded-full 为 Tailwind 内建；rounded-[…] 任意值与 rounded-(…) 变量写法不在具名档位之列
+    const builtin = new Set(["none", "full"]);
+    const sides = new Set(["t", "r", "b", "l", "tl", "tr", "br", "bl", "s", "e", "ss", "se", "ee", "es"]);
+    const radiusClass = /(?<![\w-])rounded-(?:(?:tl|tr|br|bl|ss|se|ee|es|t|r|b|l|s|e)-)?([a-z0-9]+)(?![\w-])/g;
+    const undefinedRadii = (text: string): string[] => {
+      const found: string[] = [];
+      for (const m of text.matchAll(radiusClass)) {
+        const key = m[1] ?? "";
+        if (builtin.has(key) || sides.has(key) || definedRadii.has(key)) continue;
+        found.push(m[0]);
+      }
+      return found;
+    };
+
+    // 守卫自身有效性：能识别带变体 / 方向前缀的未定义档位，且不误伤合法写法与动态模板拼接
+    const probe = ["rounded-" + "3xl", "narrow:rounded-t-" + "3xl", "!rounded-ss-" + "4xl", "rounded-2xl", "rounded-t-2xl", "rounded-none", "rounded-full", "rounded-tl", "rounded-[3px]", "rounded-(--card-radius)", "rounded-${size}"].join(" ");
+    expect(undefinedRadii(probe)).toEqual(["rounded-" + "3xl", "rounded-t-" + "3xl", "rounded-ss-" + "4xl"]);
+
+    const offenders: string[] = [];
+    for (const f of walk(root).filter((f) => /\.tsx?$/.test(f))) {
+      for (const cls of undefinedRadii(readFileSync(f, "utf8"))) offenders.push(f.slice(root.length + 1) + ": " + cls);
     }
     expect(offenders).toEqual([]);
   });

@@ -1,21 +1,23 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { Ban, Copy, KeyRound, Lock, RefreshCw } from "lucide-react";
+import { Ban, Copy, KeyRound, Lock } from "lucide-react";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useI18n } from "../../i18n/i18n-context";
 
 import type { MessageKey } from "../../i18n/locale";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
-import { TableSkeleton } from "../../primitive/loading";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useDomainQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { useSources } from "../../ports";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { describeCause, useAvailability } from "../../access";
-import { AppLink } from "../../routing";
+import { AppLink } from "../../navigation";
 import { currentChannelCert, channelCertState, pemBlocks, pemFingerprint, type ChannelCertState } from "./model";
 import { RevokeChannelCertDialog } from "./RevokeChannelCertDialog";
 import type { ChannelCert } from "./source";
@@ -104,9 +106,7 @@ function ChannelCertsBody() {
                   <h2 className="text-sm font-medium text-fg-secondary">{t("cert.channel.title")}</h2>
                   <p className="max-w-3xl text-xs text-fg-tertiary">{t("cert.channel.desc")}</p>
                 </div>
-                <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
-                  {t("common.refresh")}
-                </Button>
+                <RefreshButton onClick={certs.reload} />
               </div>
               <DataTable label={t("cert.channel.table")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={current?.serial ?? null} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} empty={t("cert.channel.empty")} />
               <p className="text-xs text-fg-tertiary">
@@ -152,7 +152,7 @@ function CaCard({
   const [copied, setCopied] = useState(false);
   const title = t("cert.ca.title");
   return (
-    <section aria-label={title} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
           <KeyRound aria-hidden className="size-4 text-accent-fg" />

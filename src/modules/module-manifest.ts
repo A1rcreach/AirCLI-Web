@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { MessageKey } from "../i18n/locale";
 import type { OpName } from "../access";
-import type { AppScopeKind, RoutePath } from "../routing";
+import type { AppScopeKind, RoutePath } from "../navigation";
 
 /** 每个后端模块对应一个前端模块；注册表是导航、命令面板与权限门卫的元数据来源。 */
 export interface ModuleManifest {
@@ -16,5 +16,4 @@ export interface ModuleManifest {
   /** 进入页面需要的读 op；null 表示人人可进（个人页）。无权时导航项仍显示并标注原因，直达显示无权页 */
   requires: OpName | null;
   /** 解析模块内子路径（如详情页、同模块多路由）所需的细粒度门禁；返回 null 时回退到 requires */
-  resolveGate?: (segments: readonly string[]) => { requires: OpName | null; resource?: string } | null;
 }

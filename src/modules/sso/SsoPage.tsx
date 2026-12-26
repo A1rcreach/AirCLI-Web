@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import * as m from "motion/react-m";
 import { MetricIcon } from "../../components/visual";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
-import { TabLinks } from "../../components/composite/TabLinks";
+import { TabLinks } from "../../domain-ui/composite/TabLinks";
 import { SsoAccountsTab } from "./AccountsTab";
 import { SsoSessionsTab } from "./SessionsTab";
 import { SsoOidcTab } from "./OidcTab";
@@ -36,7 +36,6 @@ function SsoScaffold({
     <PageScaffold
       title={title}
       description={t("module.sso.desc")}
-      eyebrow={t("nav.gov.group.sso")}
       regionLabel={title}
       meta={
         <span className="inline-flex items-center gap-1.5 text-xs text-fg-tertiary">

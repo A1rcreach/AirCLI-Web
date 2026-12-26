@@ -1,18 +1,20 @@
 import { useMemo, useState } from "react";
-import { Activity, AlertTriangle, Clock, Layers, RefreshCw, RotateCcw, ServerCrash, Trash2 } from "lucide-react";
+import { Activity, AlertTriangle, Clock, Layers, RotateCcw, ServerCrash, Trash2 } from "lucide-react";
 import type { NotifyChannelInfo, NotifyDeliveryInfo } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { DELIVERY_STATES, deliveryStateTone, isDeliveryState, type DeliveryState } from "../../primitive/status";
-import { Skeleton } from "../../primitive/loading";
+import { Skeleton } from "../../components/base/Skeleton";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { CursorPager } from "../../components/composite/CursorPager";
-import { AttemptTimeline } from "../../components/composite/AttemptTimeline";
+import { CursorPager } from "../../domain-ui/composite/CursorPager";
+import { AttemptTimeline } from "../../domain-ui/composite/AttemptTimeline";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { Time } from "../../components/composite/Time";
+import { Time } from "../../domain-ui/composite/Time";
 import { FormDialogFooter } from "./FormPrimitives";
 import { DELIVERY_BATCH_LIMIT } from "./model";
 import {
@@ -253,18 +255,14 @@ export function DeliveriesTab() {
             ))}
           </select>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
+          <RefreshButton
+            tooltip={t("alertDelivery.deliveries.refresh")}
+            loading={statusQ.isFetching || deliveriesQ.isFetching}
             onClick={() => {
               void statusQ.refetch();
               void deliveriesQ.refetch();
             }}
-          >
-            <RefreshCw aria-hidden className="size-3.5" />
-            {t("alertDelivery.deliveries.refresh")}
-          </Button>
+          />
         </div>
 
         {selectedIds.size > 0 ? (

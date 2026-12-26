@@ -1,8 +1,6 @@
-import { useSyncExternalStore } from "react";
-
 /**
  * 主舞台横向切换方向提示（仅用于单机顶栏 ‹ / › 切主机时的空间连续微移）。
- * 外部 store 驱动，StageView 在切换完成后的 effect 中归零，无任何 render 期 ref 读写。
+ * 外部纯 TS store 驱动，StageView 在切换完成后的 effect 中归零，无任何 render 期 ref 读写。
  */
 
 export type StageDirection = -1 | 0 | 1;
@@ -12,6 +10,10 @@ const listeners = new Set<() => void>();
 
 function notify(): void {
   for (const l of listeners) l();
+}
+
+export function getStageDirection(): StageDirection {
+  return currentDirection;
 }
 
 /** 在触发单机左右切换导航前写入方向（-1 = 上一台，1 = 下一台） */
@@ -28,15 +30,9 @@ export function clearStageDirection(): void {
   notify();
 }
 
-export function useStageDirection(): StageDirection {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => {
-        listeners.delete(cb);
-      };
-    },
-    () => currentDirection,
-    () => 0,
-  );
+export function subscribeStageDirection(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
 }

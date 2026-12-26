@@ -8,5 +8,7 @@ export const status: Record<keyof typeof statusZh, string> = {
   "status.live": "Live",
   "status.connecting": "Connecting",
   "status.reconnecting": "Reconnecting",
+  "status.ended": "Ended",
+  "status.error": "Error",
   "status.target": "Target"
 };

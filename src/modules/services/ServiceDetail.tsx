@@ -3,18 +3,21 @@ import { clsx } from "clsx";
 import { ArrowLeft, ShieldAlert, Unplug } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
-import { BREAKPOINTS, useShortViewport, useViewportWidth } from "../../primitive/viewport";
+import { BREAKPOINTS } from "../../primitive/viewport";
+import { useShortViewport, useViewportWidth } from "../../runtime/viewport";
 import { Badge } from "../../components/base/Badge";
-import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { KpiGridSkeleton, ListSkeleton } from "../../components/base/Skeleton";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { TabLinks } from "../../components/composite/TabLinks";
+import { TabLinks } from "../../domain-ui/composite/TabLinks";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { AppLink, useCurrentHostId, useCurrentRoute } from "../../routing";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
+import { AppLink, useCurrentHostId, useCurrentRoute } from "../../navigation";
 import { AutoBadge, PhaseOrb, PhaseText, RuntimeChip } from "./labels";
-import { SharedPiece, SharedSurface } from "../../primitive/shared-element";
-import { SpatialPushPullStage } from "../../motion";
+import { SharedPiece, SharedSurface } from "../../runtime/shared-element";
+import { SpatialPushPullStage } from "../../runtime/motion";
 import { sharedId } from "../../primitive/shared-id";
 import { useOriginLabel } from "./use-labels";
 import { LIST_POLL_MS, isAutoObserved, placementText, takeOverSearch, bootEnabled, frontPanels, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";
@@ -101,6 +104,7 @@ function BackLink({ search, tight }: { search: ServiceSearch; tight?: boolean })
 
 function DetailHeader({ service: s, search }: { service: Service; search: ServiceSearch }) {
   const { t, format, text } = useI18n();
+  const hostCap = useTargetHostCapability(s.runtime);
   const origin = useOriginLabel();
   const color = phaseColor(s.phase);
   const boot = bootEnabled(s);
@@ -221,6 +225,7 @@ function DetailHeader({ service: s, search }: { service: Service; search: Servic
             <ServiceActions service={s} />
           </div>
         </div>
+        <HostCapabilityNotice message={hostCap.hint} tone="stale" className="mt-3" />
         {!s.capabilities ? (
           <div role="status" className="mt-4 flex items-start gap-2 rounded-md border border-state-warning/40 bg-state-warning-soft px-3 py-2 text-sm text-state-warning">
             <Unplug aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -297,7 +302,7 @@ function DetailWorkbench({ service: s, search, children }: { service: Service; s
       <div className="relative z-1 -mt-3 shrink-0 px-4 pb-2 narrow:px-6">
         <div
           data-surface="workbench-tabs"
-          className="material-glass material-rim inline-flex max-w-full overflow-x-auto rounded-lg border-transparent px-2 py-1 shadow-raised no-scrollbar"
+          data-panel-tone="glass" className="material-rim inline-flex max-w-full overflow-x-auto rounded-lg border-transparent px-2 py-1 shadow-raised no-scrollbar"
         >
           <TabLinks label={t("services.tabs")} tabs={tabs} />
         </div>

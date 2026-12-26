@@ -1,23 +1,28 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState, type ReactNode } from "react";
-import { ChevronDown, Database, Layers, Network, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Database, Layers, Network, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
-import { Skeleton } from "../../primitive/loading";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { Skeleton } from "../../components/base/Skeleton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { Fields, type Field } from "../../components/composite/Fields";
-import { InlineError } from "../../components/composite/InlineError";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { Time } from "../../components/composite/Time";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
+import { InlineError } from "../../domain-ui/composite/InlineError";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { Time } from "../../domain-ui/composite/Time";
 import type { DockerImage, DockerNetwork, DockerVolume } from "../../contract/contract";
-import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
-import { useBytes } from "../../components/composite/runtime-ext";
+import { BREAKPOINTS } from "../../primitive/viewport";
+import { useViewportWidth } from "../../runtime/viewport";
+import { useBytes } from "../../domain-ui/runtime-ext";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { unsupportedReason } from "./model";
 import type { RuntimeStatus } from "./source";
 
@@ -30,7 +35,10 @@ type InventoryKind = "image" | "network" | "volume";
 export function Inventory({ status }: { status: RuntimeStatus }) {
   const { t } = useI18n();
   const { runtimes: source } = useSources();
-  const inventory = useHostQuery((n) => queryKeys.host.runtimes.inventory(n), (signal) => source.inventory(signal));
+  const hostCap = useTargetHostCapability("docker");
+  const inventory = useHostQuery((n) => queryKeys.host.runtimes.inventory(n), (signal) => source.inventory(signal), {
+    enabled: !hostCap.blocked,
+  });
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
   const [tab, setTab] = useState<InventoryKind>("image");
   return (
@@ -40,10 +48,11 @@ export function Inventory({ status }: { status: RuntimeStatus }) {
           <Network aria-hidden className="size-3.5" />
           {t("runtimes.inventory")}
         </h2>
-        <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={inventory.reload}>
-          {t("common.refresh")}
-        </Button>
+        <RefreshButton unavailableReason={hostCap.reason} onClick={inventory.reload} />
       </header>
+      {hostCap.blocked ? (
+        <HostCapabilityNotice message={hostCap.reason} tone="blocked" />
+      ) : (
       <ResourceView resource={inventory} skeleton={<Skeleton className="h-40 w-full" />}>
         {(inv) => {
           const lists: Record<InventoryKind, ReactNode> = {
@@ -97,6 +106,7 @@ export function Inventory({ status }: { status: RuntimeStatus }) {
           );
         }}
       </ResourceView>
+      )}
     </section>
   );
 }
@@ -113,7 +123,7 @@ function ImageList({ images }: { images: readonly DockerImage[] }) {
   const shown = all ? sorted : sorted.slice(0, IMAGE_PREVIEW);
   const title = t("runtimes.inventory.images");
   return (
-    <section aria-label={title} className="material-glass flex min-h-0 flex-col gap-2 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex min-h-0 flex-col gap-2 rounded-lg p-4">
       <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
         <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent-fg">
           <Layers aria-hidden className="size-4" />
@@ -169,7 +179,7 @@ function InventoryList({ kind, icon, count, children }: { kind: "network" | "vol
   const { t } = useI18n();
   const title = t(kind === "network" ? "runtimes.inventory.networks" : "runtimes.inventory.volumes");
   return (
-    <section aria-label={title} className="material-glass flex min-h-0 flex-col gap-2 rounded-lg p-4">
+    <section aria-label={title} data-surface="panel" data-panel-tone="glass" className="flex min-h-0 flex-col gap-2 rounded-lg p-4">
       <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
         <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent-fg">{icon}</span>
         {title}
@@ -285,6 +295,8 @@ function VolumeRow({ volume: v, status }: { volume: DockerVolume; status: Runtim
 function RemoveRow({ kind, name, users, blocked, details, row, }: { kind: "network" | "volume"; name: string; users: readonly string[]; blocked?: string; details: readonly Field[]; row: { badges: ReactNode; meta: ReactNode } }) {
   const { t } = useI18n();
   const { runtimes: source } = useSources();
+  const hostCap = useTargetHostCapability("docker");
+  const effectiveBlocked = hostCap.reason ?? blocked;
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const op = kind === "network" ? ("runtime.ext.docker.network.remove" as const) : ("runtime.ext.docker.volume.remove" as const);
@@ -310,7 +322,7 @@ function RemoveRow({ kind, name, users, blocked, details, row, }: { kind: "netwo
       users={users}
       action={
         <>
-          <Button size="sm" variant="ghost" icon={<Trash2 aria-hidden className="size-3.5" />} aria-label={label + " " + name} unavailableReason={blocked} onClick={() => (setError(null), setOpen(true))}>
+          <Button size="sm" variant="ghost" icon={<Trash2 aria-hidden className="size-3.5" />} aria-label={label + " " + name} unavailableReason={effectiveBlocked} onClick={() => (setError(null), setOpen(true))}>
             <span className="hidden narrow:inline">{t("common.delete")}</span>
           </Button>
           <Dialog open={open} onOpenChange={setOpen}>
@@ -325,7 +337,7 @@ function RemoveRow({ kind, name, users, blocked, details, row, }: { kind: "netwo
                     op={op}
                     subject={name}
                     variant="danger"
-                    blocked={inUse}
+                    blocked={hostCap.reason ?? inUse}
                     question={t(kind === "network" ? "runtimes.ext.confirm.docker.network.remove" : "runtimes.ext.confirm.docker.volume.remove", { name })}
                     onRun={() => void remove()}
                   >

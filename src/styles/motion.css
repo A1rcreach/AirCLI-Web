@@ -610,6 +610,70 @@
     will-change: auto;
   }
 
+
+  /* ── HostPresenceIndicator & LifecycleGlyph 分层状态动效（纯 GPU 合成） ── */
+  .ac-presence-pulse-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: status-heartbeat-ring 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    will-change: transform, opacity;
+  }
+  .ac-presence-core {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: status-heartbeat-core 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .ac-presence-scan {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: status-joining-sweep 1.25s linear infinite;
+    will-change: transform;
+  }
+  .ac-presence-critical-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: status-critical-ring 1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    will-change: transform, opacity;
+  }
+  .ac-presence-critical-core {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: status-critical-core 1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .ac-lifecycle-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: status-joining-sweep 1.15s linear infinite;
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ac-presence-pulse-ring,
+    .ac-presence-core,
+    .ac-presence-scan,
+    .ac-presence-critical-ring,
+    .ac-presence-critical-core,
+    .ac-lifecycle-spin {
+      animation: none !important;
+      will-change: auto;
+    }
+  }
+  :root[data-motion="reduce"] .ac-presence-pulse-ring,
+  :root[data-motion="reduce"] .ac-presence-core,
+  :root[data-motion="reduce"] .ac-presence-scan,
+  :root[data-motion="reduce"] .ac-presence-critical-ring,
+  :root[data-motion="reduce"] .ac-presence-critical-core,
+  :root[data-motion="reduce"] .ac-lifecycle-spin,
+  :root[data-aurora-suspended="true"] .ac-presence-pulse-ring,
+  :root[data-aurora-suspended="true"] .ac-presence-core,
+  :root[data-aurora-suspended="true"] .ac-presence-scan,
+  :root[data-aurora-suspended="true"] .ac-presence-critical-ring,
+  :root[data-aurora-suspended="true"] .ac-presence-critical-core,
+  :root[data-aurora-suspended="true"] .ac-lifecycle-spin {
+    animation: none !important;
+    will-change: auto;
+  }
+
   /* ── 主题切换极光丝绸揭幕（src/primitive/theme/ThemeTransitionOrchestrator） ──
    * 纯 GPU 合成（clip-path / transform / opacity），零布局跳动、零硬编码色值，
    * 与 BrandLoader 共享同一套 --brand-* 极光丝绸令牌与 --motion-ease-out 缓动语言。 */
@@ -685,4 +749,21 @@
   :root[data-aurora-suspended="true"] .ac-theme-silk-layer {
     display: none;
   }
+}
+
+/* 空间拓扑健康有向边克制流光（仅 GPU 合成属性 stroke-dashoffset；减弱动效时自动静止） */
+@keyframes topology-flow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.topology-edge-flow {
+  animation: topology-flow 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .topology-edge-flow {
+    animation: none;
+  }
+}
+:root[data-motion="reduce"] .topology-edge-flow {
+  animation: none;
 }

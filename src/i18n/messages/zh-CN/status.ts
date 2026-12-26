@@ -6,5 +6,7 @@ export const status = {
   "status.live": "实时",
   "status.connecting": "连接中",
   "status.reconnecting": "重连中",
+  "status.ended": "已结束",
+  "status.error": "连接异常",
   "status.target": "目标"
 } as const;

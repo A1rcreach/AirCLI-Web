@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, type Dispatch, type SetStateAction } from "react";
 
 /** 页面放进详情面板的内容的标题与关闭行为（内容本身经 portal 渲染进面板） */
 export interface InspectorMeta {
@@ -19,7 +19,7 @@ export interface ShellState {
   narrow: boolean;
   /** 详情面板的内容挂载点（面板打开时才有） */
   inspectorHost: HTMLElement | null;
-  setInspectorHost: (el: HTMLElement | null) => void;
+  setInspectorHost: Dispatch<SetStateAction<HTMLElement | null>>;
   inspectorMeta: InspectorMeta | null;
   setInspectorMeta: (meta: InspectorMeta | null) => void;
 }

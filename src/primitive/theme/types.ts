@@ -1,11 +1,4 @@
-export const THEMES = ["light", "dark", "glass", "violet", "slate"] as const;
-export type ThemeName = (typeof THEMES)[number];
-
-/** 表面材质模式：solid 为实色基底，frosted 为多层模糊玻璃，refractive 为阶段 3 预留的光学折射管线。 */
-export type SurfaceMode = "solid" | "frosted" | "refractive";
-
-/** 材质渲染降级档位：0 = 实色/减弱透明降级，1 = 标准光学模糊玻璃，2 = 运行时能力探测折射玻璃。 */
-export type MaterialTier = 0 | 1 | 2;
+export { THEMES, type MaterialTier, type SurfaceMode, type ThemeName } from "./names";
 
 import type { RenderCapability, RenderMaterialTier } from "../render";
 
@@ -47,7 +40,7 @@ export interface ThemeTransitionRequest {
   /** 目标主题就绪门控（例如 glass 懒加载运行时包与样式就绪），在快照与切换前完成，杜绝 FOUC。 */
   readonly prepare?: (signal: AbortSignal) => Promise<void> | void;
   /** 单一原子提交回调：在过渡快照后同步更新 data-theme 与状态树。 */
-  readonly commit: () => void;
+  readonly commit: () => void | Promise<void>;
   /** 过渡时长（ms，默认 520ms）。 */
   readonly durationMs?: number;
   /** 即使 fromTheme === toTheme 也强制执行提交（用于特殊强制同步场景）。 */
@@ -76,7 +69,7 @@ export interface ThemeTransitionExecutionContext {
   readonly signal: AbortSignal;
   readonly document: DocumentWithViewTransition;
   readonly prepare?: (signal: AbortSignal) => Promise<void> | void;
-  readonly commit: () => void;
+  readonly commit: () => void | Promise<void>;
 }
 
 /** 主题切换执行结果。 */

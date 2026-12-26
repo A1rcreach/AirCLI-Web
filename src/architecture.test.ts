@@ -10,6 +10,21 @@ const walk = (d: string): string[] =>
   readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 const isTestOnly = (rel: string) =>
   /\.test\.tsx?$/.test(rel) || rel.startsWith("testing/") || /(^|\/)testing\.tsx?$/.test(rel);
+
+const astCache = new Map<string, ts.SourceFile>();
+function parseSourceFile(rel: string, text: string, setParentNodes = false): ts.SourceFile {
+  const key = `${rel}:${setParentNodes ? 1 : 0}`;
+  const cached = astCache.get(key);
+  if (cached && cached.text === text) return cached;
+  if (!setParentNodes) {
+    const withParents = astCache.get(`${rel}:1`);
+    if (withParents && withParents.text === text) return withParents;
+  }
+  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, setParentNodes, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  astCache.set(key, sf);
+  return sf;
+}
+
 const runtime = walk(src)
   .filter((f) => /\.tsx?$/.test(f))
   .map((f) => ({ rel: relative(src, f).replace(/\\/g, "/"), text: readFileSync(f, "utf8") }))
@@ -44,12 +59,12 @@ describe("架构：运行时没有假实现", () => {
 });
 
 describe("架构：唯一的快捷键分发", () => {
-  it("只有 primitive/keyboard/ShortcutProvider 监听 keydown（全局）", () => {
+  it("只有 runtime/keyboard/ShortcutProvider 监听 keydown（全局）", () => {
     expect(
       runtime
         .filter((f) => /(window|document)\.addEventListener\(\s*["']keydown/.test(f.text))
         .map((f) => f.rel),
-    ).toEqual(["primitive/keyboard/ShortcutProvider.tsx"]);
+    ).toEqual(["runtime/keyboard/ShortcutProvider.tsx"]);
   });
 });
 
@@ -229,7 +244,7 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
 
   it("业务模块 src/modules 禁止对具体主题名做条件分支判断", () => {
     const moduleFiles = runtime.filter((f) => f.rel.startsWith("modules/"));
-    const themeBranchRe = /\btheme\s*[!=]==?\s*["'](?:light|dark|glass|violet|slate)["']/;
+    const themeBranchRe = new RegExp(`\\btheme\\s*[!=]==?\\s*["'](?:${THEMES.join("|")})["']`);
     const offenders = moduleFiles.filter((f) => themeBranchRe.test(f.text));
     expect(offenders.map((f) => f.rel)).toEqual([]);
   });
@@ -247,7 +262,7 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
         importedModules(f.text).some(
           (imp) => /theme\/(?:skins|packs)\//.test(imp) || /theme\/runtime-loader/.test(imp),
         ) ||
-        /\buseThemeSkin\b|\buseThemeStage\b/.test(f.text),
+        /\buseThemeStage\b/.test(f.text),
     );
     expect(moduleSkinOffenders.map((f) => f.rel)).toEqual([]);
 
@@ -302,13 +317,26 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
     expect(hardcodedColors.map((f) => f.rel)).toEqual([]);
   });
 
-  it("性能监控与降级内核内聚在 src/primitive/perf/，禁止反向依赖 src/modules/", () => {
-    const perfFiles = runtime.filter((f) => f.rel.startsWith("primitive/perf/"));
+  it("性能监控与降级内核内聚在 src/runtime/perf/，禁止反向依赖 src/modules/", () => {
+    const perfFiles = runtime.filter((f) => f.rel.startsWith("runtime/perf/"));
     expect(perfFiles.length).toBeGreaterThanOrEqual(5);
     const offenders = perfFiles.filter((f) =>
       importedModules(f.text).some((imp) => /(?:^|\/)modules\//.test(imp)),
     );
     expect(offenders.map((f) => f.rel)).toEqual([]);
+  });
+
+  it("src/primitive/ 不得承载主机目录/收藏或导航记忆等业务领域模型（应落在 node-scope / app）", () => {
+    // 语义规则：原语层顶层不得出现以 host- / nav- 命名的领域文件，也不允许路径字面量指向 /hosts/ /governance/ 业务路由。
+    const domainFiles = runtime.filter((f) => /^primitive\/(host-|nav-)/.test(f.rel));
+    expect(domainFiles.map((f) => f.rel), "primitive 顶层领域文件").toEqual([]);
+
+    const routeLiteral = /["'`]\/(hosts|governance)(?:\/|["'`])/;
+    const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+    const leaks = runtime
+      .filter((f) => f.rel.startsWith("primitive/") && !isTestOnly(f.rel) && routeLiteral.test(strip(f.text)))
+      .map((f) => f.rel);
+    expect(leaks, "primitive 内业务路由字面量").toEqual([]);
   });
 });
 
@@ -358,9 +386,9 @@ describe("架构：统一本机存储原语", () => {
     expect(declared.filter((p) => p !== "aircli")).toEqual([]);
   });
 
-  it("src/primitive/storage 与 src/primitive/form 不反向依赖业务层", () => {
+  it("src/primitive/storage 与 src/runtime/form 不反向依赖业务层", () => {
     const offenders = runtime
-      .filter((f) => f.rel.startsWith("primitive/storage/") || f.rel.startsWith("primitive/form/"))
+      .filter((f) => f.rel.startsWith("primitive/storage/") || f.rel.startsWith("runtime/form/"))
       .filter((f) => importedModules(f.text).some((imp) => /(?:^|\/)(modules|settings|app|layout|api)\//.test(imp)));
     expect(offenders.map((f) => f.rel)).toEqual([]);
   });
@@ -511,7 +539,7 @@ describe("架构：全量 src/ 依赖图无循环（Tarjan SCC === 0）", () => 
       allStatic.set(f.rel, all);
       runtimeWithDynamic.set(f.rel, rtDyn);
 
-      const sf = ts.createSourceFile(f.rel, f.text, ts.ScriptTarget.Latest, false);
+      const sf = parseSourceFile(f.rel, f.text, false);
       const visit = (node: ts.Node) => {
         if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
           const target = resolveFile(f.rel, node.moduleSpecifier.text);
@@ -671,9 +699,9 @@ describe("架构：命令面板按需加载与命令总线", () => {
     expect(frame?.text).toContain("useRegisteredCommands()");
   });
 
-  it("src/primitive/command-bus 不反向依赖业务层与组件层", () => {
+  it("src/runtime/command-bus 不反向依赖业务层与组件层", () => {
     const offenders = runtime
-      .filter((f) => f.rel.startsWith("primitive/command-bus/"))
+      .filter((f) => f.rel.startsWith("runtime/command-bus/"))
       .filter((f) => importedModules(f.text).some((imp) => /(?:^|\/)(modules|settings|app|layout|api|components)\//.test(imp)));
     expect(offenders.map((f) => f.rel)).toEqual([]);
   });
@@ -694,24 +722,28 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
    * - 业务与装配：modules / app / routing / (root)
    */
   const LAYER_ALLOWED_DEPS: Readonly<Record<string, readonly string[]>> = {
-    brand: [],
     contract: [],
-    primitive: ["brand"],
-    control: ["contract"],
+    primitive: [],
+    control: ["contract", "primitive"],
+    brand: ["primitive"],
     "node-scope": ["primitive"],
-    api: ["contract", "control", "node-scope"],
-    access: ["contract", "control", "i18n", "primitive"],
-    events: ["api", "control", "i18n"],
-    theme: ["primitive", "settings"],
+    runtime: ["primitive"],
+    settings: ["contract", "control", "primitive"],
+    api: ["contract", "control", "node-scope", "primitive"],
+    theme: ["primitive", "runtime", "settings"],
+    i18n: ["contract", "primitive", "runtime", "settings"],
     motion: ["primitive", "settings", "theme"],
-    i18n: ["contract", "primitive", "settings", "theme"],
-    components: ["access", "contract", "control", "i18n", "motion", "node-scope", "primitive", "routing", "settings", "theme"],
-    layout: ["access", "api", "brand", "components", "contract", "events", "i18n", "motion", "node-scope", "primitive", "routing", "settings", "theme"],
-    session: ["access", "api", "components", "control", "i18n", "primitive", "routing"],
-    settings: ["access", "components", "contract", "control", "i18n", "primitive", "theme"],
-    modules: ["access", "api", "app", "brand", "components", "contract", "control", "events", "i18n", "layout", "motion", "node-scope", "primitive", "routing", "session", "settings", "theme"],
-    app: ["access", "api", "components", "contract", "control", "events", "i18n", "layout", "modules", "motion", "node-scope", "primitive", "routing", "session", "settings", "theme"],
-    routing: ["app", "modules", "primitive", "session"],
+    access: ["contract", "control", "i18n", "primitive"],
+    events: ["api", "control"],
+    navigation: ["primitive"],
+    components: ["primitive", "runtime"],
+    session: ["control", "navigation"],
+    "domain-ui": ["access", "api", "components", "contract", "control", "events", "i18n", "navigation", "node-scope", "primitive", "runtime", "session", "settings", "theme"],
+    ports: ["access", "api", "control", "i18n", "node-scope", "primitive", "session", "settings"],
+    layout: ["access", "api", "brand", "components", "contract", "domain-ui", "events", "i18n", "motion", "navigation", "node-scope", "primitive", "runtime", "settings", "theme"],
+    modules: ["access", "api", "brand", "components", "contract", "control", "domain-ui", "events", "i18n", "layout", "motion", "navigation", "node-scope", "ports", "primitive", "runtime", "session", "settings", "theme"],
+    app: ["access", "api", "brand", "components", "contract", "control", "domain-ui", "events", "i18n", "layout", "modules", "motion", "navigation", "node-scope", "ports", "primitive", "runtime", "session", "settings", "theme"],
+    routing: ["app", "brand", "modules", "navigation", "primitive", "runtime", "session"],
     "(root)": ["app", "routing"],
   };
 
@@ -744,7 +776,7 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
         continue;
       }
       const allowedSet = new Set(allowed);
-      const sf = ts.createSourceFile(f.rel, f.text, ts.ScriptTarget.Latest, false);
+      const sf = parseSourceFile(f.rel, f.text, false);
       const checkSpec = (spec: string) => {
         const target = resolveFile(f.rel, spec);
         if (!target) return;
@@ -831,8 +863,8 @@ describe("架构：契约级 internal 操作守卫", () => {
 describe("架构：加载态原语边界守卫（BrandLoader / Skeleton）", () => {
   it("BrandLoader 严禁用于卡片、列表、表格或常规业务详情页，只允许出现在启动门控与未知目标路由切换", () => {
     const allowed = new Set([
-      "primitive/loading/BrandLoader.tsx",
-      "primitive/loading/index.ts",
+      "brand/BrandLoader.tsx",
+      "brand/index.ts",
       "app/ContractGate.tsx",
       "routing/RouterHost.tsx",
       "modules/overview/OverviewPage.tsx",
@@ -843,9 +875,9 @@ describe("架构：加载态原语边界守卫（BrandLoader / Skeleton）", () 
     expect(offenders).toEqual([]);
   });
 
-  it("零向后兼容：全仓不存在已废弃的 OrbitalLoader / BrandBootStage / SparkSpinner 或旧 components/base/Skeleton", () => {
+  it("零向后兼容：全仓不存在已废弃的 OrbitalLoader / BrandBootStage / SparkSpinner 或旧 primitive/loading/Skeleton", () => {
     const offenders = runtime
-      .filter((f) => /\b(?:OrbitalLoader|BrandBootStage|SparkSpinner)\b|components\/base\/Skeleton/.test(f.text))
+      .filter((f) => /\b(?:OrbitalLoader|BrandBootStage|SparkSpinner)\b|primitive\/loading\/Skeleton/.test(f.text))
       .map((f) => f.rel);
     expect(offenders).toEqual([]);
   });
@@ -864,8 +896,10 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
     sshd: "host-users",
     identity: "identity",
     template: "identity",
-    monitor: "monitoring",
-    nodes: "nodes",
+    discovery: "discovery",
+    serviceAlerts: "service-alerts",
+    fleet: "fleet",
+    syncRestore: "sync-restore",
     notifications: "notifications",
     runtimes: "runtimes",
     services: "services",
@@ -882,11 +916,11 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
    */
   function sourceReads(rel: string, text: string): { field: string; line: number }[] {
     if (!text.includes("useSources")) return [];
-    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const sf = parseSourceFile(rel, text, true);
     const hookNames = new Set<string>();
     const namespaces = new Set<string>();
     for (const st of sf.statements) {
-      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !/sources-context$/.test(st.moduleSpecifier.text)) continue;
+      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !/\/(?:ports|sources-context)$/.test(st.moduleSpecifier.text)) continue;
       const nb = st.importClause?.namedBindings;
       if (nb && ts.isNamedImports(nb)) {
         for (const el of nb.elements) if ((el.propertyName ?? el.name).text === "useSources") hookNames.add(el.name.text);
@@ -1032,7 +1066,7 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
   });
 
   it("守卫能识别解构、别名、别名的别名、字符串下标、导入别名与命名空间导入写法", () => {
-    const imp = 'import { useSources } from "../../app/sources-context";\n';
+    const imp = 'import { useSources } from "../../ports";\n';
     const fields = (code: string) => sourceReads("modules/services/X.tsx", imp + code).map((r) => r.field);
     expect(fields("const a = useSources().audit;")).toEqual(["audit"]);
     expect(fields("const { audit } = useSources();")).toEqual(["audit"]);
@@ -1045,8 +1079,8 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
     expect(fields("let s;\ns = useSources();\nconst x = s.audit;")).toEqual(["audit"]);
     expect(fields("const { services, ...rest } = useSources();\nconst x = rest.audit;")).toEqual(["services", "audit"]);
     expect(fields("const f = (s: unknown) => s;\nconst x = f(useSources());")).toEqual(["<escape>"]);
-    expect(sourceReads("modules/services/X.tsx", 'import { useSources as u } from "../../app/sources-context";\nconst { audit } = u();').map((r) => r.field)).toEqual(["audit"]);
-    expect(sourceReads("modules/services/X.tsx", 'import * as ctx from "../../app/sources-context";\nconst { audit } = ctx.useSources();').map((r) => r.field)).toEqual(["audit"]);
+    expect(sourceReads("modules/services/X.tsx", 'import { useSources as u } from "../../ports";\nconst { audit } = u();').map((r) => r.field)).toEqual(["audit"]);
+    expect(sourceReads("modules/services/X.tsx", 'import * as ctx from "../../ports";\nconst { audit } = ctx.useSources();').map((r) => r.field)).toEqual(["audit"]);
     // 同名局部变量不是别名时不误报
     expect(fields("const s = { audit: 1 };\nconst x = s.audit;")).toEqual([]);
   });
@@ -1101,7 +1135,7 @@ describe("架构：Motion 动画不得写入 CSS translate 属性（Tailwind v4 
    */
   function motionTranslateWrites(rel: string, text: string): { line: number; tag: string }[] {
     if (!text.includes("translate")) return [];
-    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const sf = parseSourceFile(rel, text, true);
     const namespaces = new Set<string>();
     const components = new Set<string>();
     for (const st of sf.statements) {
@@ -1198,5 +1232,45 @@ describe("架构：Motion 动画不得写入 CSS translate 属性（Tailwind v4 
     expect(motionTranslateWrites("h.tsx", head + 'const H = () => <m.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="narrow:-translate-x-1/2" />;')).toEqual([]);
     expect(motionTranslateWrites("i.tsx", 'const I = () => <div animate={{ translate: "0 0" }} />;')).toEqual([]);
     expect(motionTranslateWrites("j.tsx", 'import * as m from "./local-m";\nconst J = () => <m.div animate={{ translate: "0 0" }} />;')).toEqual([]);
+  });
+});
+
+describe("架构：统一声明式导航树、模块边界收口与冗余 eyebrow 守卫", () => {
+  it("零向后兼容：已拆分的混装旧目录（monitoring / nodes / settings）与旧契约符号已彻底清除", () => {
+    const legacyPaths = runtime.filter((f) => /^modules\/(monitoring|nodes|settings)\//.test(f.rel)).map((f) => f.rel);
+    expect(legacyPaths).toEqual([]);
+
+    const legacySymbols = /\b(MonitorSource|NodesSource|createControlMonitorSource|createControlNodesSource|GLOBAL_NAV|HOST_NAV_SECTIONS|GOVERNANCE_NAV_SECTIONS|ACCOUNT_NAV_MENU_ITEMS|SCOPE_BREADCRUMB_TITLE|buildAccountNavSections)\b|queryKeys\.host\.monitoring\b|queryKeys\.hub\.nodes\b/;
+    const symbolOffenders = runtime
+      .filter((f) => legacySymbols.test(f.text.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "")))
+      .map((f) => f.rel);
+    expect(symbolOffenders).toEqual([]);
+  });
+
+  it("services 模块不反向依赖 discovery 模块（单向 DAG：discovery -> services -> service-alerts）", () => {
+    const offenders = runtime
+      .filter((f) => f.rel.startsWith("modules/services/"))
+      .filter((f) => importedModules(f.text).some((imp) => /\.\.\/discovery(?:\/|$)/.test(imp)))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("页面不再通过 PageScaffold eyebrow 硬编码 nav.* / module.* 伪面包屑（保留合法语境眉标扩展空间）", () => {
+    const pseudoBreadcrumb = /eyebrow=\{\s*t\(\s*["'](?:nav|module)\./;
+    const offenders = runtime
+      .filter((f) => f.rel.startsWith("modules/") && pseudoBreadcrumb.test(f.text))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("桌面端 Sidebar 不再接收重复的 eyebrow 属性，AccountMenu 与 Topbar 零硬编码导航表", () => {
+    const sidebar = runtime.find((f) => f.rel === "layout/Sidebar.tsx")?.text ?? "";
+    expect(sidebar).not.toMatch(/\beyebrow\??:/);
+
+    const accountMenu = runtime.find((f) => f.rel === "session/AccountMenu.tsx")?.text ?? "";
+    expect(accountMenu).not.toMatch(/\/account\/(settings|sessions|performance)/);
+
+    const topbar = runtime.find((f) => f.rel === "layout/Topbar.tsx")?.text ?? "";
+    expect(topbar).not.toMatch(/SCOPE_BREADCRUMB_TITLE/);
   });
 });

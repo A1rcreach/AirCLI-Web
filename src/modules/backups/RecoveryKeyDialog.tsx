@@ -7,7 +7,7 @@ import { Segmented } from "../../components/base/Segmented";
 import { TextField } from "../../components/base/TextField";
 import { CopyCmdButton } from "./CopyCmdButton";
 import { HashText } from "../../components/composite/HashText";
-import { InlineError } from "../../components/composite/InlineError";
+import { InlineError } from "../../domain-ui/composite/InlineError";
 import { useI18n } from "../../i18n/i18n-context";
 import {
   buildRecoveryKeyConvertCommand,
@@ -15,7 +15,7 @@ import {
   type BackupRecoveryKeyInit,
   type RecoveryKeyFormat,
 } from "./model";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { useRecoveryKeyMutations } from "./query";
 
 export interface RecoveryKeyDialogProps {

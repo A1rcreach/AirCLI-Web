@@ -85,3 +85,9 @@ export function createControlCertSource(transport: ControlTransport, hub: Contro
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    certs: CertSource;
+  }
+}

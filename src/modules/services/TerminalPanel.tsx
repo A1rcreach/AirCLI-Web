@@ -7,14 +7,15 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { InlineError } from "../../components/composite/InlineError";
-import { TerminalView } from "../../components/composite/TerminalView";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { InlineError } from "../../domain-ui/composite/InlineError";
+import { TerminalView } from "../../domain-ui/composite/TerminalView";
 import { createScreen, resizeScreen, writeScreen, type TermScreen } from "../../primitive/terminal";
 import { panelRead } from "./ext";
 import type { ServicePanel } from "./panels";
 import type { Service, TerminalEnd, TerminalSession } from "./source";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { useNodeScope } from "../../node-scope";
 
 /** 可选的命令：镜像里常见的几个 shell */
@@ -137,7 +138,8 @@ export function TerminalPanel({ service: s, panel }: { service: Service; panel: 
 
   const live = state.kind === "live";
   const busy = state.kind === "connecting" || live;
-  const blocked = read.ok ? undefined : showBackendText(read.reason, renderText, t("services.noCaps"));
+  const hostCap = useTargetHostCapability("docker");
+  const blocked = hostCap.reason ?? (read.ok ? undefined : showBackendText(read.reason, renderText, t("services.noCaps")));
   const badge =
     state.kind === "live" ? (
       <Badge tone="success" dot live>

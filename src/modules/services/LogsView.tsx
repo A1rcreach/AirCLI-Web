@@ -1,7 +1,8 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useActionMutation } from "../../api";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type UIEvent } from "react";
 import { clsx } from "clsx";
-import { ArrowDown, Check, ChevronDown, Eraser, Pause, Play, RotateCw, Scissors, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, Check, ChevronDown, Eraser, Pause, Play, Scissors, SlidersHorizontal } from "lucide-react";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
@@ -16,11 +17,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/base/DropdownMenu";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { SearchInput } from "../../components/base/SearchInput";
 import { ImmersiveFrame, ImmersiveToggle } from "../../components/composite/ImmersiveFrame";
-import { useShortcut } from "../../primitive/keyboard";
+import { useShortcut } from "../../runtime/keyboard";
 import { useSetSetting, useSettingValue } from "../../settings";
 import { extActions } from "./ext";
 import { LOG_MAX_LINES, LOG_RANGES, logMatcher, readSupport, type LogRange } from "./model";
@@ -28,7 +29,8 @@ import type { LogLine } from "./source";
 import { toUnixMillis, unixSeconds } from "../../primitive/time";
 import { useServiceDetail } from "./service-detail-context";
 import { memberHue, splitMember } from "./model";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { useLogStream } from "./use-streams";
 
 const TAILS = ["100", "500", "1000", "2000"] as const;
@@ -59,8 +61,9 @@ export function LogsView({ since }: { since?: number }) {
   const canRead = readSupport(s, "logs");
   const canFollow = readSupport(s, "logs.follow");
   const clearExt = useMemo(() => extActions(s).find((a) => a.key === "docker.logs.clear"), [s]);
+  const clearHostCap = useTargetHostCapability(clearExt ? s.runtime : null);
   const clearSup = clearExt ? s.capabilities?.ext[clearExt.name] : undefined;
-  const clearBlocked = clearSup?.ok ? undefined : showBackendText(clearSup?.reason, renderText, noCaps);
+  const clearBlocked = clearHostCap.reason ?? (clearSup?.ok ? undefined : showBackendText(clearSup?.reason, renderText, noCaps));
   const clearLogs = useActionMutation({
     mutationFn: () => (clearExt ? source.ext(s.name, clearExt.op, {}) : Promise.resolve(undefined)),
     success: () => t("services.ext.done.docker.logs.clear", { name: s.name }),
@@ -292,7 +295,7 @@ export function LogsView({ since }: { since?: number }) {
           ) : null}
 
           <span className="ml-auto flex items-center narrow:ml-0">
-            <Button size="sm" variant="ghost" aria-label={t("common.refresh")} icon={<RotateCw aria-hidden className="size-3.5" />} onClick={logs.reload} />
+            <RefreshButton onClick={logs.reload} />
             <ImmersiveToggle on={immersive} onChange={setImmersive} enterLabel={t("services.logs.immersive")} exitLabel={t("services.logs.immersiveExit")} />
           </span>
         </div>

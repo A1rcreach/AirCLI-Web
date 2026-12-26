@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../testing/render-with-providers";
-import { MatcherEditor } from "../../components/composite/MatcherEditor";
-import { validateMatcher } from "../../components/composite/matcher-validation";
+import { MatcherEditor } from "../../domain-ui/composite/MatcherEditor";
+import { validateMatcher } from "../../domain-ui/composite/matcher-validation";
 import { createControlNotificationSource } from "../notifications/source";
 import { createFakeTransport } from "../../testing/fake-transport";
 import { createTestAlertDeliverySource } from "./testing";
@@ -17,6 +17,8 @@ import {
   validateChannelDraft,
 } from "./model";
 import { AlertDeliveryPage } from "./AlertDeliveryPage";
+import type { NotifyChannelInfo } from "../../contract/contract";
+import { findToast, getToast } from "../../testing/toast";
 
 describe("alert-delivery/model", () => {
   it("编辑渠道时不回显密钥且留空提交省略 secret 字段", () => {
@@ -93,15 +95,14 @@ describe("alert-delivery/model", () => {
 
     expect(() =>
       channelInfoToDraft({
-        id: "ch-legacy",
-        name: "legacy",
+        id: "ch-no-config",
+        name: "no-config",
         kind: "webhook",
         enabled: true,
-        url: "https://legacy.example.com",
         has_secret: false,
         created_at: 1,
         updated_at: 1,
-      }),
+      } as unknown as NotifyChannelInfo),
     ).toThrow(/Expected object/);
 
     expect(() =>
@@ -411,8 +412,8 @@ describe("AlertDeliveryPage", () => {
     await user.click(screen.getByRole("button", { name: "批量重放" }));
     await user.click(screen.getByRole("button", { name: "确认" }));
 
-    expect(await screen.findByText("已重放 1 条，跳过 1 条")).toBeInTheDocument();
-    expect(screen.getByText(/delivery is not in dead state/)).toBeInTheDocument();
+    expect(await findToast("已重放 1 条，跳过 1 条")).toBeInTheDocument();
+    expect(getToast(/delivery is not in dead state/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/第 1 页/)).toBeInTheDocument());
   });
 

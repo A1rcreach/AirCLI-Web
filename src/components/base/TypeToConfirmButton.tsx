@@ -1,6 +1,6 @@
 import { Popover } from "radix-ui";
 import { useId, useState, type ReactNode } from "react";
-import { useI18n } from "../../i18n/i18n-context";
+import { useUILocale } from "./ui-locale-context";
 import { Button } from "./Button";
 import type { ButtonSize } from "./button-styles";
 
@@ -17,7 +17,7 @@ interface TypeToConfirmButtonProps {
 
 /** 高危操作的另一种确认方式（ui.confirm_method = type）：输入操作对象的名字后才能确认。与按住确认等价，不依赖长按。 */
 export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", icon, unavailableReason, className }: TypeToConfirmButtonProps) {
-  const { t } = useI18n();
+  const labels = useUILocale();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const inputId = useId();
@@ -54,7 +54,7 @@ export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", 
             }}
           >
             <label htmlFor={inputId} className="type-label block text-fg">
-              {t("confirm.typePrompt")} <code className="rounded-xs bg-inset px-1 font-mono text-xs text-state-danger">{phrase}</code>
+              {labels.confirmTypePrompt} <code className="rounded-xs bg-inset px-1 font-mono text-xs text-state-danger">{phrase}</code>
             </label>
             <input
               id={inputId}
@@ -68,11 +68,11 @@ export function TypeToConfirmButton({ children, phrase, onConfirm, size = "md", 
             <div className="mt-3 flex justify-end gap-2">
               <Popover.Close asChild>
                 <Button size="sm" variant="ghost">
-                  {t("confirm.cancel")}
+                  {labels.confirmCancel}
                 </Button>
               </Popover.Close>
-              <Button size="sm" variant="danger" type="submit" unavailableReason={match ? undefined : t("confirm.typeMismatch")}>
-                {t("confirm.ok")}
+              <Button size="sm" variant="danger" type="submit" unavailableReason={match ? undefined : labels.confirmTypeMismatch}>
+                {labels.confirmOk}
               </Button>
             </div>
           </form>

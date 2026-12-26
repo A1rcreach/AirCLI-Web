@@ -3,7 +3,6 @@ import {
   Activity,
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
   Boxes,
   CircleCheck,
   Clock,
@@ -13,18 +12,14 @@ import {
   RefreshCw,
   Server,
   Star,
-  WifiOff,
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { toggleFavoriteHost } from "../../primitive/host-favorites";
-import { StatusIndicator } from "../../primitive/status";
-import { AppLink, useNavigation } from "../../routing";
-import {
-  HairlineMeter,
-  MetricIcon,
-  OsBadge,
-  RegionBadge,
-} from "../../components/visual";
+import { toggleFavoriteHost } from "../../node-scope/host-favorites";
+import { HostPresenceIndicator } from "../../components/base/HostPresenceIndicator";
+import { NavigationCue } from "../../components/base/NavigationCue";
+import { AppLink, useNavigation } from "../../navigation";
+import { HairlineMeter, MetricIcon } from "../../components/visual";
+import { OsBadge, RegionBadge } from "../../domain-ui/visual";
 import type { HubControlContext } from "./HostCard";
 import {
   formatRate,
@@ -72,7 +67,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
   return (
     <div
       data-host-list=""
-      className="ac-host-card overflow-hidden"
+      data-surface="panel" className="ac-host-card overflow-hidden"
     >
       {/* 桌面表头 */}
       <div className="hidden items-center gap-3 border-b border-line-subtle/70 bg-inset/45 px-4 py-2 text-2xs font-medium text-fg-tertiary wide:grid wide:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_96px_96px_96px_minmax(0,1.2fr)_minmax(0,1.2fr)_auto]">
@@ -168,11 +163,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
 
               {/* 状态与运行时长 */}
               <div className="flex items-center gap-1.5 text-xs">
-                {online || isJoining ? (
-                  <StatusIndicator state={online ? "online" : "joining"} size="card" className="-mx-1" />
-                ) : (
-                  <WifiOff aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0 text-fg-tertiary" />
-                )}
+                <HostPresenceIndicator state={online ? "online" : isJoining ? "joining" : "offline"} size="md" />
                 <span className={clsx("font-medium", online ? "text-state-success" : "text-fg-tertiary")}>
                   {online
                     ? t("shell.host.online")
@@ -226,7 +217,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
                       </span>
                     ) : null}
                   </>
-                ) : node.inventoryStale ? (
+                ) : node.inventoryStale || node.hostCapabilitiesStale ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-state-warning/12 px-1.5 py-0.5 font-medium text-state-warning">
                     <History aria-hidden strokeWidth={1.75} className="size-3 shrink-0" />
                     <span>{t("nodes.inventory.stale")}</span>
@@ -262,11 +253,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
                   <Globe aria-hidden strokeWidth={1.75} className="size-3 shrink-0 text-fg-tertiary" />
                   <span>{t("nav.host.sites")}</span>
                 </AppLink>
-                <ArrowUpRight
-                  aria-hidden
-                  strokeWidth={1.75}
-                  className="size-3.5 text-fg-tertiary transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent-fg"
-                />
+                <NavigationCue kind="drill" className="text-fg-tertiary group-hover:text-accent-fg" />
               </div>
             </li>
           );

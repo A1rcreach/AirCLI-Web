@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describeSchedule, isValidTimeZone, nextRuns, parseSchedule, validateSchedule } from "./index";
 
 describe("primitive/schedule", () => {
@@ -113,5 +116,119 @@ describe("primitive/schedule", () => {
     expect(describeSchedule("30 2 * * 0", "en")).toBe("Weekly on Sun at 02:30");
     expect(describeSchedule("*/15 * * * *", "en")).toBe("Every 15 minutes");
     expect(describeSchedule("invalid", "zh-CN")).toBeNull();
+  });
+
+  describe("跨仓共享边界向量（单一真相源：AirCLI-CTL testdata/cross-repo/schedule-next-vectors.json）", () => {
+    type SharedVector = {
+      readonly name: string;
+      readonly expr: string;
+      readonly tz: string;
+      readonly afterUTC: string;
+    } & (
+      | { readonly wantUTC: string; readonly expectErr?: undefined }
+      | { readonly wantUTC?: undefined; readonly expectErr: "ErrNoMatch" | "ErrInvalidExpr" }
+    );
+
+    type SharedFixture = {
+      readonly version: number;
+      readonly id: string;
+      readonly vectors: readonly SharedVector[];
+    };
+
+    const fixturePath = resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../testdata/cross-repo/schedule-next-vectors.json",
+    );
+    const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as SharedFixture;
+    const vectors = fixture.vectors;
+
+    const ctlSiblingPath = resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../../AirCLI-CTL/testdata/cross-repo/schedule-next-vectors.json",
+    );
+
+    const rfc3339 = (d: Date) => d.toISOString().replace(/\.000Z$/, "Z");
+
+    it("夹具元数据与向量数量锁定", () => {
+      expect(fixture.version).toBe(1);
+      expect(fixture.id).toBe("schedule-next-vectors");
+      expect(vectors).toHaveLength(18);
+      expect(vectors.map((v) => v.name)).toEqual([
+        "macro_hourly",
+        "macro_daily",
+        "macro_weekly",
+        "macro_monthly",
+        "dom_dow_union_sunday_first",
+        "dom_dow_union_dom_second",
+        "leap_day_feb_29",
+        "impossible_feb_31",
+        "dst_ny_spring_forward_skip_nonexistent",
+        "dst_ny_fall_back_first_occurrence",
+        "dst_ny_fall_back_no_double_fire",
+        "dst_ny_fall_back_after_first_in_window",
+        "dst_ny_fall_back_second_window_minute",
+        "invalid_empty",
+        "invalid_macro_yearly",
+        "invalid_six_fields",
+        "invalid_step_zero",
+        "invalid_dow_8",
+      ]);
+    });
+
+    it("若旁路存在 AirCLI-CTL 源文件，则本地拷贝必须字节一致", () => {
+      try {
+        const ctl = readFileSync(ctlSiblingPath);
+        const local = readFileSync(fixturePath);
+        expect(local.equals(ctl), "运行 node scripts/sync-cross-repo-vectors.mjs 同步").toBe(true);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+        throw err;
+      }
+    });
+
+    for (const tc of vectors) {
+      it(`${tc.name}: ${JSON.stringify(tc.expr)} @ ${tc.tz} after ${tc.afterUTC}`, () => {
+        const after = new Date(tc.afterUTC);
+        if (tc.expectErr === "ErrInvalidExpr") {
+          expect(validateSchedule(tc.expr).ok).toBe(false);
+          expect(() => nextRuns(tc.expr, { from: after, timeZone: tc.tz, count: 1 })).toThrow();
+          return;
+        }
+        expect(validateSchedule(tc.expr).ok).toBe(true);
+        const got = nextRuns(tc.expr, { from: after, timeZone: tc.tz, count: 1 });
+        if (tc.expectErr === "ErrNoMatch") {
+          // 前端以有界搜索后的空结果表达后端 ErrNoMatch
+          expect(got).toEqual([]);
+          return;
+        }
+        expect(got.map(rfc3339)).toEqual([tc.wantUTC]);
+      });
+    }
+
+    it("拒绝与后端 TestParseRejectsInvalid 相同的全部非法表达式矩阵", () => {
+      const invalid = [
+        "",
+        "   ",
+        "* * * *",
+        "* * * * * *",
+        "@reboot",
+        "@yearly",
+        "60 * * * *",
+        "* 24 * * *",
+        "* * 0 * *",
+        "* * 32 * *",
+        "* * * 0 *",
+        "* * * 13 *",
+        "* * * * 8",
+        "*/0 * * * *",
+        "5-2 * * * *",
+        "1,,2 * * * *",
+        "1/2/3 * * * *",
+        "abc * * * *",
+      ];
+      for (const expr of invalid) {
+        expect(validateSchedule(expr).ok, expr).toBe(false);
+      }
+    });
   });
 });

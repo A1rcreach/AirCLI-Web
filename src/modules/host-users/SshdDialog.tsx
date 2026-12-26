@@ -1,16 +1,17 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { RefreshCw, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { TableSkeleton } from "../../primitive/loading";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useNodeScope } from "../../node-scope";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { sortedSshdEntries } from "./model";
 
 export function SshdDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -41,9 +42,7 @@ export function SshdDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         width="lg"
         footer={
           <div className="flex w-full items-center justify-between gap-2">
-            <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void sshd.reload()}>
-              {t("common.refresh")}
-            </Button>
+            <RefreshButton onClick={() => void sshd.reload()} />
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
               {t("common.close")}
             </Button>

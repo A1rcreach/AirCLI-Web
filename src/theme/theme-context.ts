@@ -7,8 +7,6 @@ import type {
   ThemeManifest,
   ThemeName,
   ThemeRuntimeBundle,
-  ThemeSkinMap,
-  ThemeSkinSlot,
 } from "./types";
 
 export type ThemeSetting = ThemeName | "system";
@@ -46,15 +44,6 @@ export function useTheme(): ThemeState {
 /** 可选读取主题上下文：供可在无 Provider 环境下独立单测的壳层与原语使用。 */
 export function useOptionalTheme(): ThemeState | null {
   return useContext(ThemeContext);
-}
-
-/**
- * 读取当前主题注册的原语视觉皮肤；未注册或位于 ThemeProvider 外时返回 undefined，
- * 原语自动走零额外包装的默认渲染路径。
- */
-export function useThemeSkin<K extends ThemeSkinSlot>(slot: K): ThemeSkinMap[K] | undefined {
-  const value = useContext(ThemeContext);
-  return value?.runtime?.skins?.[slot];
 }
 
 /** 读取当前主题注册的独立背景舞台渲染器；未注册或位于 ThemeProvider 外时返回 undefined。 */

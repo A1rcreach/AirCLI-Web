@@ -2,7 +2,7 @@ import { ShieldOff } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
 import { PageScaffold } from "./PageScaffold";
 import { EmptyState } from "../components/composite/EmptyState";
-import { ExplainCard } from "../access/ui";
+import { ExplainCard } from "../domain-ui/access";
 import { describeCause, type Cause, type OpName } from "../access";
 
 /** 直接打开无权页面时显示：标题、本地原因，以及服务端 access.explain 给出的完整说明。 */

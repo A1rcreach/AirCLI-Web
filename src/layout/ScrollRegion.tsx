@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from "react";
 import { clsx } from "clsx";
-import { scrollRestorationProps } from "../routing";
+import { scrollRestorationProps } from "../navigation";
+
+import { ScrollRegionContext, type ScrollRegionContextValue } from "./scroll-region-context";
 
 interface ScrollRegionProps extends HTMLAttributes<HTMLDivElement> {
   /** 给了 label，区域就是可聚焦的 landmark（role=region），键盘可直接滚动 */
@@ -54,7 +56,9 @@ export function ScrollRegion({ label, axis = "y", restorationId, className, chil
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureGeometry) : null;
     if (observer) {
       observer.observe(el);
-      if (el.firstElementChild) observer.observe(el.firstElementChild);
+      for (const child of Array.from(el.children)) {
+        observer.observe(child);
+      }
     }
     return () => {
       observer?.disconnect();
@@ -65,31 +69,38 @@ export function ScrollRegion({ label, axis = "y", restorationId, className, chil
     };
   }, [measureGeometry]);
 
+  const scrollContext = useMemo<ScrollRegionContextValue>(
+    () => ({ scrolled: !edges.top }),
+    [edges.top],
+  );
+
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      <div
-        ref={ref}
-        role={label ? "region" : undefined}
-        aria-label={label}
-        tabIndex={label ? 0 : undefined}
-        data-scroll-region=""
-        {...scrollRestorationProps(restorationId)}
-        data-at-top={edges.top}
-        data-at-bottom={edges.bottom}
-        onScroll={handleScroll}
-        className={clsx(
-          "min-h-0 min-w-0 flex-1 overscroll-contain [scrollbar-gutter:stable] focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)]",
-          axis === "y" && "overflow-y-auto overflow-x-hidden",
-          axis === "x" && "overflow-x-auto overflow-y-hidden",
-          axis === "both" && "overflow-auto",
-          className,
-        )}
-        {...rest}
-      >
-        {children}
+    <ScrollRegionContext.Provider value={scrollContext}>
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
+          ref={ref}
+          role={label ? "region" : undefined}
+          aria-label={label}
+          tabIndex={label ? 0 : undefined}
+          data-scroll-region=""
+          {...scrollRestorationProps(restorationId)}
+          data-at-top={edges.top}
+          data-at-bottom={edges.bottom}
+          onScroll={handleScroll}
+          className={clsx(
+            "min-h-0 min-w-0 flex-1 overscroll-contain [scrollbar-gutter:stable] focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)]",
+            axis === "y" && "overflow-y-auto overflow-x-hidden",
+            axis === "x" && "overflow-x-auto overflow-y-hidden",
+            axis === "both" && "overflow-auto",
+            className,
+          )}
+          {...rest}
+        >
+          {children}
+        </div>
+        <div aria-hidden className={clsx("pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-(--scroll-fade,var(--color-bg-page)) to-transparent transition-opacity duration-normal", edges.top ? "opacity-0" : "opacity-100")} />
+        <div aria-hidden className={clsx("pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-(--scroll-fade,var(--color-bg-page)) to-transparent transition-opacity duration-normal", edges.bottom ? "opacity-0" : "opacity-100")} />
       </div>
-      <div aria-hidden className={clsx("pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-(--scroll-fade,var(--color-bg-page)) to-transparent transition-opacity duration-normal", edges.top ? "opacity-0" : "opacity-100")} />
-      <div aria-hidden className={clsx("pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-(--scroll-fade,var(--color-bg-page)) to-transparent transition-opacity duration-normal", edges.bottom ? "opacity-0" : "opacity-100")} />
-    </div>
+    </ScrollRegionContext.Provider>
   );
 }

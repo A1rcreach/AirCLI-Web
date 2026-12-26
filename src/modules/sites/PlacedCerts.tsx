@@ -1,7 +1,7 @@
 import { useI18n } from "../../i18n/i18n-context";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { HashText } from "../../components/composite/HashText";
-import { AppLink, useCurrentHostId } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../navigation";
 import type { PlacedCert } from "./source";
 
 /** 上次通过的配置里每张证书落在哪、叶子指纹是什么，以及再前一次的落位（回滚用）。 */

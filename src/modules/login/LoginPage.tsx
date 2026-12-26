@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import * as m from "motion/react-m";
 import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck, UserRound } from "lucide-react";
-import { SPRING_STAGE } from "../../motion";
+import { SPRING_STAGE } from "../../runtime/motion";
 import { OtpField } from "../../components/base/OtpField";
-import { BrandMark, BrandOrbitMark, BrandWordmark } from "../../brand";
+import { BrandLockup, BrandOrbitMark, BrandWordmark } from "../../brand";
 import { Button } from "../../components/base/Button";
 import { TextField } from "../../components/base/TextField";
 import { ControlError } from "../../control";
 import { errorDetail } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
-import { useMotionReduced } from "../../primitive/reduced-motion";
-import { StatusIndicator } from "../../primitive/status";
+import { useMotionReduced } from "../../runtime/reduced-motion";
+import { StatusIndicator } from "../../components/base/StatusIndicator";
 import { safeRedirect, useSession } from "../../session";
 import { LoginBackdrop } from "./LoginBackdrop";
 import { Trail } from "./Trail";
@@ -154,14 +154,11 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
           <div
             data-surface="login-card"
             data-login-step={step}
-            className="login-card material-glass material-rim material-rim-flagship relative overflow-hidden rounded-2xl border-transparent p-6 narrow:p-9"
+            data-panel-tone="glass" className="login-card material-rim material-rim-flagship relative overflow-hidden rounded-2xl border-transparent p-6 narrow:p-9"
           >
             <div aria-hidden className="horizon-glow" />
             <div className="mb-5 flex items-center justify-between gap-3 narrow:mb-6">
-              <span className="inline-flex items-center gap-2.5">
-                <BrandMark size={24} />
-                <BrandWordmark size={13} label="AirCreach" />
-              </span>
+              <BrandLockup markSize={24} wordmarkSize={13} label="AirCreach" />
               <span className="material-rim-subtle rounded-full bg-inset/70 px-2.5 py-0.5 font-mono text-2xs tracking-caps text-fg-tertiary uppercase">
                 {t("app.console")}
               </span>

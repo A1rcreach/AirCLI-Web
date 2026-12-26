@@ -3,17 +3,18 @@ import { ShieldOff } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { InspectorContent } from "../../layout/InspectorContent";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { unixSeconds, useNow } from "../../primitive/time";
-import { useNavigation } from "../../routing";
+import { useSources } from "../../ports";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
+import { useNavigation } from "../../navigation";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { Fields } from "../../components/composite/Fields";
-import { FingerprintText } from "../../components/composite/FingerprintText";
+import { FingerprintText } from "../../domain-ui/composite/FingerprintText";
 import { DetailSection, DangerZone } from "../../components/composite/DetailSection";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { TextField } from "../../components/base/TextField";
-import { Time } from "../../components/composite/Time";
+import { Time } from "../../domain-ui/composite/Time";
 
 /** 远程 CLI 证书详情。 */
 export function CredentialDetail({ id }: { kind: string; id: string }) {

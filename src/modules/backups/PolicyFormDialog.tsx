@@ -6,7 +6,7 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Segmented } from "../../components/base/Segmented";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
-import { InlineError } from "../../components/composite/InlineError";
+import { InlineError } from "../../domain-ui/composite/InlineError";
 import { useI18n } from "../../i18n/i18n-context";
 import type { RetentionPolicy } from "../../primitive/retention";
 import { describeSchedule, nextRuns, validateSchedule } from "../../primitive/schedule";

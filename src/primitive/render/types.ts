@@ -1,8 +1,25 @@
 /** 渲染策略唯一标识（零向后兼容，按能力矩阵三选一绑定）。 */
 export type RenderStrategyId = "worker-webgl" | "main-webgl" | "css-silk";
 
-/** 渲染会话运行时状态。 */
-export type RenderRuntimeState = "running" | "paused" | "static" | "fallback";
+/**
+ * 渲染会话运行时状态。
+ * - pending：会话已挂载但尚未向屏幕提交任何一帧（仅 WebGL 策略启动期）；
+ * - running / paused / static：已提交真实帧（static = 减弱动效下的静态英雄帧）；
+ * - fallback：会话致命失败，已交由下一级策略。
+ */
+export type RenderRuntimeState = "pending" | "running" | "paused" | "static" | "fallback";
+
+/**
+ * 舞台背景归属契约：webgl = WebGL 舞台已提交真实帧，CSS 丝绸兜底层必须退场；
+ * css = 其余一切情形（首屏、pending、css-silk、fallback），CSS 丝绸兜底层负责呈现。
+ */
+export type AuroraStageOwner = "webgl" | "css";
+
+/** 由策略与运行时状态唯一推导舞台归属，CSS 只消费推导结果 data-aurora-owner。 */
+export function resolveAuroraStageOwner(strategy: RenderStrategyId, state: RenderRuntimeState): AuroraStageOwner {
+  if (strategy === "css-silk") return "css";
+  return state === "running" || state === "paused" || state === "static" ? "webgl" : "css";
+}
 
 /** 设备渲染能力允许的材质档位上限（与主题引擎 MaterialTier 同构）。 */
 export type RenderMaterialTier = 0 | 1 | 2;
@@ -70,7 +87,7 @@ export interface AuroraRenderMountOptions {
 export interface AuroraRendererSession {
   readonly strategyId: RenderStrategyId;
   resize(width: number, height: number, dpr: number): void;
-  setTheme(theme: string): void;
+  setTheme(theme: string): void | Promise<void>;
   setVisibility(hidden: boolean): void;
   setReducedMotion(reduced: boolean): void;
   /** 平滑应用质量参数（重设渲染缓冲分辨率、细节与帧率上限），不重建会话。 */

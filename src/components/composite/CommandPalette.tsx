@@ -3,10 +3,10 @@ import { Search, CornerDownLeft } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { clsx } from "clsx";
 import * as m from "motion/react-m";
-import { SPRING_POPOVER, SPRING_SNAPPY } from "../../motion";
+import { SPRING_POPOVER, SPRING_SNAPPY } from "../../runtime/motion";
 import { Kbd } from "../base/Kbd";
 import { filterCommands } from "./command-filter";
-import type { Command } from "../../primitive/command-bus";
+import type { Command } from "../../runtime/command-bus";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -14,13 +14,11 @@ interface CommandPaletteProps {
   commands: readonly Command[];
   title: string;
   placeholder: string;
-  /** 窄屏（< narrow 断点）使用的精简占位文案，避免完整文案被截断 */
-  placeholderNarrow: string;
   emptyText: string;
 }
 
 /** 动作级命令面板：Ctrl/⌘+K 打开；上下键选择，回车执行，Esc 关闭。listbox 语义，读屏可用。 */
-export function CommandPalette({ open, onOpenChange, commands, title, placeholder, placeholderNarrow, emptyText }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, commands, title, placeholder, emptyText }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
@@ -75,7 +73,6 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
             <D.Description className="sr-only">{placeholder}</D.Description>
             <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line-subtle px-4">
               <Search aria-hidden className="size-4 text-fg-tertiary" />
-              <div className="relative h-full min-w-0 flex-1">
               <input
                 autoFocus
                 role="combobox"
@@ -88,17 +85,9 @@ export function CommandPalette({ open, onOpenChange, commands, title, placeholde
                   setActive(0);
                 }}
                 onKeyDown={onKeyDown}
-                placeholder={placeholderNarrow}
-                aria-placeholder={placeholder}
-                className="peer h-full w-full min-w-0 bg-transparent text-md text-fg outline-none placeholder:text-fg-tertiary narrow:placeholder:text-transparent focus-visible:shadow-none"
+                placeholder={placeholder}
+                className="h-full min-w-0 flex-1 bg-transparent text-md text-fg outline-none placeholder:text-fg-tertiary focus-visible:shadow-none"
               />
-              {/* 宽屏完整占位文案：原生 placeholder 只能有一份，宽屏改由这层装饰文字呈现；窄屏隐藏并用原生精简占位 */}
-              {query === "" ? (
-              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 hidden max-w-full items-center truncate text-md text-fg-tertiary narrow:flex">
-                {placeholder}
-              </span>
-              ) : null}
-              </div>
               <Kbd>Esc</Kbd>
             </div>
             <ul ref={listRef} id={listId} role="listbox" aria-label={title} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">

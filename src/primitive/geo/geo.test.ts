@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   GEO_MAP_VIEWBOX,
+  GLOBAL_VIEWBOX,
   computeFocusViewBox,
+  type RegionCluster,
   latLonToGlobeAngles,
   loadWorldAtlas50m,
   projectNaturalEarth,
@@ -55,5 +57,61 @@ describe("primitive/geo", () => {
 
     const emptyFocus = computeFocusViewBox([]);
     expect(emptyFocus.isZoomed).toBe(false);
+  });
+
+  it("computeFocusViewBox 在跨洋多洲场景下自动聚焦 Hub 或最高密度主集群，且支持 selectedRegion 优先聚焦", () => {
+    const makeCluster = (
+      key: string,
+      lat: number,
+      lon: number,
+      hostCount: number,
+      hasHub = false,
+    ): RegionCluster => {
+      const pt = projectNaturalEarth(lat, lon);
+      return {
+        region: { key, nameZh: key, nameEn: key, lat, lon },
+        geoX: pt.x,
+        geoY: pt.y,
+        x: pt.x,
+        y: pt.y,
+        hosts: Array.from({ length: hostCount }, (_, i) => ({
+          id: `${key}-${i}`,
+          name: `${key}-${i}`,
+          online: true,
+          isHub: hasHub && i === 0,
+        })),
+        onlineCount: hostCount,
+        warningCount: 0,
+        hasHub,
+        health: "online",
+      };
+    };
+
+    const transoceanic: RegionCluster[] = [
+      makeCluster("jp-tokyo", 35.68, 139.69, 3, true),
+      makeCluster("jp-osaka", 34.69, 135.5, 2, false),
+      makeCluster("de-frankfurt", 50.11, 8.68, 1, false),
+      makeCluster("us-newyork", 40.71, -74.0, 1, false),
+      makeCluster("au-sydney", -33.87, 151.21, 1, false),
+    ];
+
+    // 跨洋分散：不再返回 isZoomed: false，而是聚焦 Hub 所在的东亚主集群
+    const primaryFocus = computeFocusViewBox(transoceanic);
+    expect(primaryFocus.isZoomed).toBe(true);
+    expect(primaryFocus.viewBox.w).toBeLessThan(GLOBAL_VIEWBOX.w * 0.84);
+    const tokyo = transoceanic[0];
+    if (!tokyo) throw new Error('missing tokyo');
+    expect(tokyo.x).toBeGreaterThanOrEqual(primaryFocus.viewBox.x);
+    expect(tokyo.x).toBeLessThanOrEqual(primaryFocus.viewBox.x + primaryFocus.viewBox.w);
+
+    // 传入 selectedRegion 时，优先聚焦选中地区（如悉尼）
+    const sydneyFocus = computeFocusViewBox(transoceanic, "au-sydney");
+    expect(sydneyFocus.isZoomed).toBe(true);
+    const sydney = transoceanic[4];
+    if (!sydney) throw new Error('missing sydney');
+    expect(sydney.x).toBeGreaterThanOrEqual(sydneyFocus.viewBox.x);
+    expect(sydney.x).toBeLessThanOrEqual(sydneyFocus.viewBox.x + sydneyFocus.viewBox.w);
+    expect(sydney.y).toBeGreaterThanOrEqual(sydneyFocus.viewBox.y);
+    expect(sydney.y).toBeLessThanOrEqual(sydneyFocus.viewBox.y + sydneyFocus.viewBox.h);
   });
 });

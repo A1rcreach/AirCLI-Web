@@ -1,13 +1,16 @@
-import { RefreshCcw } from "lucide-react";
+import { RefreshButton } from "../../components/base/RefreshButton";
+
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { describeCause, useAvailability } from "../../access";
-import { Button } from "../../components/base/Button";
+
 import { Fields } from "../../components/composite/Fields";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { panelRead, servicePanels } from "./ext";
 import { panelOf, type PanelKind } from "./panels";
 import { PANEL_POLL_MS } from "./model";
@@ -29,6 +32,7 @@ export function ExtPanel({ panel }: { panel: string }) {
   const p = servicePanels(s).find((x) => x.id === panel);
   const title = p ? tOr(p.title, p.title) : panel;
   const read = panelRead(s, panel);
+  const hostCap = useTargetHostCapability(s.runtime);
   const a = useAvailability(panelOf(panel)?.readOp ?? "service.show", s.name);
   if (p?.kind === "terminal")
     return (
@@ -41,6 +45,8 @@ export function ExtPanel({ panel }: { panel: string }) {
       <div className="p-4 narrow:p-6">
         {!p ? (
           <p className="text-sm text-fg-tertiary">{t("services.panel.unknown", { panel })}</p>
+        ) : hostCap.blocked ? (
+          <HostCapabilityNotice message={hostCap.reason} tone="blocked" />
         ) : !read.ok ? (
           <p className="text-sm text-fg-tertiary">{showBackendText(read.reason, text, t("services.noCaps"))}</p>
         ) : a.state === "unavailable" ? (
@@ -54,8 +60,6 @@ export function ExtPanel({ panel }: { panel: string }) {
 }
 
 function PanelBody({ name, panel, kind, title }: { name: string; panel: string; kind: PanelKind; title: string }) {
-  const i18n = useI18n();
-  const { t } = i18n;
   const { services: source } = useSources();
   const data = useHostQuery((n) => queryKeys.host.services.panel(n, name, panel), (signal) => source.panel(name, panel, signal), {
     refetchInterval: kind === "logs" ? false : PANEL_POLL_MS,
@@ -65,9 +69,7 @@ function PanelBody({ name, panel, kind, title }: { name: string; panel: string; 
       <header className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium text-fg-secondary">{title}</h3>
         {kind === "logs" ? (
-          <Button icon={<RefreshCcw aria-hidden className="size-3.5" />} onClick={data.reload}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={data.reload} />
         ) : null}
       </header>
       <ResourceView resource={data}>{(d) => <PanelContent panel={panel} data={d} />}</ResourceView>

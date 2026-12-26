@@ -3,7 +3,6 @@ import * as m from "motion/react-m";
 import {
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
   Clock,
   Crown,
   History,
@@ -12,22 +11,19 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { SPRING_SNAPPY } from "../../motion";
-import { SharedSurface } from "../../primitive/shared-element";
-import { StatusIndicator, type StatusState } from "../../primitive/status";
+import { SPRING_SNAPPY } from "../../runtime/motion";
+import { SharedSurface } from "../../runtime/shared-element";
+import { HostPresenceIndicator, type HostPresenceState } from "../../components/base/HostPresenceIndicator";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import { sharedId } from "../../primitive/shared-id";
-import { toggleFavoriteHost } from "../../primitive/host-favorites";
+import { toggleFavoriteHost } from "../../node-scope/host-favorites";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useAppClient } from "../../api";
-import { usePrefetchNodeDetail } from "../nodes/public";
-import { useIntentPrefetch } from "../../primitive/perf";
-import { AppLink, useRoutePreload } from "../../routing";
-import {
-  HairlineMeter,
-  MetricIcon,
-  OsBadge,
-  RegionBadge,
-} from "../../components/visual";
+import { usePrefetchNodeDetail } from "../fleet/public";
+import { useIntentPrefetch } from "../../runtime/perf";
+import { AppLink, useRoutePreload } from "../../navigation";
+import { HairlineMeter, MetricIcon } from "../../components/visual";
+import { OsBadge, RegionBadge } from "../../domain-ui/visual";
 import {
   formatBytes,
   formatRate,
@@ -116,7 +112,7 @@ export function HostCard({ item }: HostCardProps) {
   const { node, telemetry, meta, online } = item;
 
   const isJoining = !online && item.status === "joining";
-  const statusState: StatusState = online
+  const statusState: HostPresenceState = online
     ? item.needsAttention
       ? "warning"
       : "online"
@@ -167,7 +163,7 @@ export function HostCard({ item }: HostCardProps) {
       prefetchNodeDetail(item.id);
       if (online) {
         void queryClient.prefetchQuery({
-          queryKey: queryKeys.hub.nodes.telemetrySeries(item.id, 15),
+          queryKey: queryKeys.hub.fleet.telemetrySeries(item.id, 15),
           queryFn: () => client.call("node.telemetry.series", { node_id: item.id }),
           staleTime: 15_000,
         });
@@ -179,6 +175,7 @@ export function HostCard({ item }: HostCardProps) {
     <SharedSurface id={sharedId("host", item.id, "surface")}>
       <article
         {...prefetchProps}
+        data-surface="panel"
         data-host-card={item.id}
         data-host-online={online ? "true" : "false"}
         className={clsx(
@@ -195,7 +192,7 @@ export function HostCard({ item }: HostCardProps) {
             params={{ hostId: item.id }}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <StatusIndicator state={statusState} size="card" />
+            <HostPresenceIndicator state={statusState} size="md" />
             <span className="truncate text-sm font-semibold tracking-tight text-fg transition-colors group-hover:text-accent-fg">
               {item.name}
             </span>
@@ -228,7 +225,7 @@ export function HostCard({ item }: HostCardProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {node.inventoryStale ? (
+            {node.inventoryStale || node.hostCapabilitiesStale ? (
               <span
                 title={t("nodes.inventory.stale")}
                 className="inline-flex items-center gap-1 rounded-full bg-state-warning/12 px-2 py-0.5 text-2xs font-medium text-state-warning"
@@ -329,11 +326,7 @@ export function HostCard({ item }: HostCardProps) {
             >
               {totalTrafficBytes !== undefined ? `Σ ${formatBytes(totalTrafficBytes)}` : "—"}
             </span>
-            <ArrowUpRight
-              aria-hidden
-              strokeWidth={1.75}
-              className="size-3.5 shrink-0 text-fg-tertiary transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent-fg"
-            />
+            <NavigationCue kind="drill" className="text-fg-tertiary group-hover:text-accent-fg" />
           </div>
         </AppLink>
       </article>

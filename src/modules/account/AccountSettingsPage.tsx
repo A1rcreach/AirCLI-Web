@@ -1,13 +1,12 @@
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
-import { ListSkeleton } from "../../primitive/loading";
+import { ListSkeleton } from "../../components/base/Skeleton";
 import {
   projectCatalogByScope,
   projectPublicSystemConstraints,
   useSettingsState,
 } from "../../settings";
-import { SettingList } from "../../settings/SettingList";
-import { SoundscapePreference } from "../../settings/SoundscapePreference";
+import { SettingList, SoundscapePreference } from "../settings-ui/public";
 
 export interface AccountSettingsPageProps {
   /** 缺失时自动选取后端目录中第一个个人偏好分类。 */
@@ -44,7 +43,6 @@ export function AccountSettingsPage({ category }: AccountSettingsPageProps) {
   return (
     <ScrollRegion label={title} id="main-scroll" restorationId={`account.settings.${activeId}`}>
       <div className="mx-auto w-full max-w-3xl px-5 pb-16 pt-6 animate-view-in narrow:px-8 narrow:pt-8">
-        <p className="type-overline mb-2">{t("settings.group.personal")}</p>
         <h1 className="type-headline mb-6 text-fg">{title}</h1>
 
         {items.length === 0 && publicConstraints.length === 0 ? (

@@ -133,7 +133,7 @@ export class InstantTokenSwapStrategy implements ThemeTransitionStrategy {
     const root = context.document.documentElement;
     removeTransitionLayers(context.document);
     clearTransitionRootState(root);
-    context.commit();
+    await context.commit();
 
     return {
       status: "completed",
@@ -195,7 +195,7 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
     const doc = context.document;
     const root = doc.documentElement;
     if (typeof doc.startViewTransition !== "function") {
-      context.commit();
+      await context.commit();
       return {
         status: "completed",
         channel: this.channel,
@@ -214,18 +214,7 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
     root.dataset.themeTransition = this.channel;
     this.activeRoot = root;
 
-    // 与 BrandLoader 同源的极光丝绸前缘光带层（纯 transform / opacity GPU 合成，零布局抖动）
-    const silkLayer = doc.createElement("div");
-    silkLayer.className = "ac-theme-silk-layer";
-    silkLayer.setAttribute(TRANSITION_LAYER_ATTR, this.channel);
-    silkLayer.setAttribute("aria-hidden", "true");
-
-    const ribbon = doc.createElement("div");
-    ribbon.className = "ac-theme-silk-ribbon";
-    silkLayer.appendChild(ribbon);
-    doc.body?.appendChild(silkLayer);
-    this.activeLayer = silkLayer;
-
+    let silkLayer: HTMLElement | null = null;
     let vt: ViewTransitionLike | null = null;
     const onAbort = () => {
       this.abort();
@@ -233,8 +222,8 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
     context.signal.addEventListener("abort", onAbort, { once: true });
 
     try {
-      vt = doc.startViewTransition(() => {
-        context.commit();
+      vt = doc.startViewTransition(async () => {
+        await context.commit();
       });
       this.activeTransition = vt;
 
@@ -246,6 +235,18 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
       }
 
       if (readyOk && !context.signal.aborted) {
+        // 延后至 vt.ready 之后再挂载极光丝绸前缘光带层，避免被 ::view-transition-old/new(root) 快照重复捕获
+        silkLayer = doc.createElement("div");
+        silkLayer.className = "ac-theme-silk-layer";
+        silkLayer.setAttribute(TRANSITION_LAYER_ATTR, this.channel);
+        silkLayer.setAttribute("aria-hidden", "true");
+
+        const ribbon = doc.createElement("div");
+        ribbon.className = "ac-theme-silk-ribbon";
+        silkLayer.appendChild(ribbon);
+        doc.body?.appendChild(silkLayer);
+        this.activeLayer = silkLayer;
+
         // 新主题快照的圆形揭幕完全由 motion.css 的 ac-theme-vt-reveal 关键帧驱动，
         // 不再由 JS 在 vt.ready 之后补挂 WAAPI，杜绝首帧整屏裸露新主题的时序空窗。
         const ribbonAnim = runGpuAnimation(
@@ -279,9 +280,9 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
     } finally {
       context.signal.removeEventListener("abort", onAbort);
       if (this.activeTransition === vt) this.activeTransition = null;
-      if (this.activeLayer === silkLayer) this.activeLayer = null;
+      if (silkLayer && this.activeLayer === silkLayer) this.activeLayer = null;
       if (this.activeRoot === root) this.activeRoot = null;
-      silkLayer.remove();
+      silkLayer?.remove();
       clearTransitionRootState(root);
     }
   }
@@ -356,7 +357,7 @@ export class SilkFallbackStrategy implements ThemeTransitionStrategy {
 
     try {
       // 遮幕已在帧 0 覆盖视口，此时原子提交新主题确保零闪烁
-      context.commit();
+      await context.commit();
 
       const { originX, originY, maxRadiusPx } = context.geometry;
       const veilAnim = runGpuAnimation(

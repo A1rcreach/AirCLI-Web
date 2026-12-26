@@ -1,4 +1,5 @@
-import { STORAGE_KEYS, createStorageStore, jsonCodec, useStorageValue } from "../../primitive/storage";
+import { STORAGE_KEYS, createStorageStore, jsonCodec } from "../../primitive/storage";
+import { useStorageValue } from "../../runtime/storage";
 
 /**
  * 独立看板前端本机偏好（时间窗口、节点筛选、刷新节拍、面板显示与排序）。

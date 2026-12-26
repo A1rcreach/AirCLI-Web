@@ -12,7 +12,7 @@ import { Card } from "../../../components/base/Card";
 import { AppShell } from "../../../layout/AppShell";
 import { Sidebar } from "../../../layout/Sidebar";
 import { Topbar } from "../../../layout/Topbar";
-import { getSpring, readMotionPreset } from "../../../primitive/motion";
+import { getSpring, readMotionPreset } from "../../../runtime/motion";
 import { deriveRenderCapability } from "../../../primitive/render";
 import {
   detectRefractionCapability,
@@ -21,7 +21,6 @@ import {
   resolveGlassMaterialTier,
 } from "./refraction";
 import { GlassStage } from "./GlassStage";
-import { skins as glassSkins } from "./index";
 
 const CHROME_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -130,7 +129,6 @@ describe("旗舰玻璃主题（Liquid Glass 2.0）：三级硬件自适应光学
       manifest: glassBase.manifest,
       loadRuntime: async () => ({
         Stage: GlassStage,
-        skins: glassSkins,
         probeMaterialTier: ({ reducedTransparency, reducedMotion }) =>
           detectRefractionCapability({ ...blinkEnv, reducedTransparency, reducedMotion }),
       }),
@@ -200,17 +198,12 @@ describe("旗舰玻璃主题：动态光场舞台、Tier C 皮肤与懒加载运
 
     const loader = glassPlugin.loadRuntime;
     if (!loader) throw new Error('glass loadRuntime missing');
-    const bundle = await loader();
+    const bundle = await loader(new AbortController().signal);
     expect(bundle.Stage).toBeDefined();
-    expect(bundle.skins?.button).toBeDefined();
-    expect(bundle.skins?.card).toBeDefined();
-    expect(bundle.skins?.overlay).toBeDefined();
-    expect(bundle.skins?.sidebarChrome).toBeDefined();
-    expect(bundle.skins?.topbarChrome).toBeDefined();
     expect(typeof bundle.probeMaterialTier).toBe("function");
   });
 
-  it("GlassSkins 完整保留 Button 点击、不可用拦截与 ARIA 语义，并正确接管壳层与卡片视觉壳", async () => {
+  it("glass 主题通过声明式 data-surface / data-part 渲染壳层与卡片，并完整保留 Button 点击、不可用拦截与 ARIA 语义", async () => {
     const onActive = vi.fn();
     const onBlocked = vi.fn();
 
@@ -231,18 +224,20 @@ describe("旗舰玻璃主题：动态光场舞台、Tier C 皮肤与懒加载运
 
     await waitFor(() => {
       expect(document.querySelector('[data-part="glass-stage"]')).not.toBeNull();
-      expect(document.querySelector('[data-glass-skin="sidebar"]')).not.toBeNull();
-      expect(document.querySelector('[data-glass-skin="topbar"]')).not.toBeNull();
-      expect(document.querySelector('[data-glass-skin="card"]')).not.toBeNull();
+      expect(document.querySelector('[data-surface="chrome"][data-part="sidebar"]')).not.toBeNull();
+      expect(document.querySelector('[data-surface="chrome"][data-part="topbar"]')).not.toBeNull();
+      expect(document.querySelector('[data-surface="panel"][data-part="card"]')).not.toBeNull();
     });
 
     const activeBtn = screen.getByRole("button", { name: "立即执行" });
-    expect(activeBtn.getAttribute("data-glass-skin")).toBe("capsule");
+    expect(activeBtn.getAttribute("data-part")).toBe("button");
+    expect(activeBtn.getAttribute("data-variant")).toBe("primary");
     fireEvent.click(activeBtn);
     expect(onActive).toHaveBeenCalledTimes(1);
 
     const blockedBtn = screen.getByRole("button", { name: /受限操作/ });
-    expect(blockedBtn.getAttribute("data-glass-skin")).toBe("capsule");
+    expect(blockedBtn.getAttribute("data-part")).toBe("button");
+    expect(blockedBtn.getAttribute("data-blocked")).toBe("true");
     expect(blockedBtn.getAttribute("aria-disabled")).toBe("true");
     expect(blockedBtn.getAttribute("aria-describedby")).toBeTruthy();
     fireEvent.click(blockedBtn);
@@ -255,10 +250,11 @@ describe("旗舰玻璃主题：动态光场舞台、Tier C 皮肤与懒加载运
     expect(css).not.toMatch(/\[data-theme=/);
     expect(css).not.toContain("!important");
     expect(css).toContain("url(#aircreach-liquid-refract)");
-    const panelSectionIdx = css.indexOf('[data-surface="panel"][data-glass-skin="card"]');
-    expect(panelSectionIdx).toBeGreaterThan(-1);
-    const panelBlock = css.slice(panelSectionIdx, css.indexOf("}", panelSectionIdx));
-    expect(panelBlock).not.toContain("url(#aircreach-liquid-refract)");
+    const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(cssNoComments).not.toMatch(/\[data-surface=/);
+    const panelTokenLine = css.match(/--panel-backdrop-filter:[^;]+;/)?.[0] ?? "";
+    expect(panelTokenLine).toContain("blur(");
+    expect(panelTokenLine).not.toContain("url(#aircreach-liquid-refract)");
   });
 
   it("fluid 动效性格预设返回更柔和的流体弹簧参数", () => {

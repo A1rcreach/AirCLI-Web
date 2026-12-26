@@ -104,3 +104,33 @@ export function formatSettingValue(
   }
   return desc.text[locale].values?.[String(value)] ?? String(value);
 }
+
+/**
+ * 配置值结构等价判断：正确比对基本类型（含 NaN / -0）、null / undefined、数组及嵌套普通对象。
+ * 用于判断账号覆写是否已手动改回默认值，以及系统草稿是否相对当前生效值存在真实变更。
+ */
+export function settingValuesEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (a === null || b === null || a === undefined || b === undefined) return false;
+  if (typeof a !== typeof b) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!settingValuesEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (typeof a === "object" && typeof b === "object") {
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    const recA = a as Record<string, unknown>;
+    const recB = b as Record<string, unknown>;
+    for (const key of keysA) {
+      if (!Object.prototype.hasOwnProperty.call(recB, key)) return false;
+      if (!settingValuesEqual(recA[key], recB[key])) return false;
+    }
+    return true;
+  }
+  return false;
+}

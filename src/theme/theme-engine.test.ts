@@ -45,8 +45,6 @@ describe("主题引擎内核（ThemeManifest / ThemePlugin）", () => {
     }
 
     expect(isDarkTheme("dark")).toBe(true);
-    expect(isDarkTheme("violet")).toBe(true);
-    expect(isDarkTheme("slate")).toBe(true);
     expect(isDarkTheme("light")).toBe(false);
     expect(isDarkTheme("glass")).toBe(false);
   });
@@ -157,6 +155,28 @@ describe("渲染能力对象驱动主题材质上限（Tier 0/1/2）", () => {
       expect(document.documentElement.dataset.materialTier).toBe("0");
     } finally {
       resetRenderCapabilityCache(null);
+    }
+  });
+});
+
+import { appearancePrefsStore, isAppearanceThemeChoice, patchAppearancePrefs, resetAppearancePrefs } from "../primitive/appearance-prefs";
+import { resolveAuroraTheme, AURORA_PALETTES } from "../primitive/shader/auroraPalettes";
+
+describe("Batch A 单一真相源与全主题回归", () => {
+  it("appearancePrefs 完整支持全量 THEMES（light / dark / glass）与 system", () => {
+    for (const t of [...THEMES, "system"] as const) {
+      expect(isAppearanceThemeChoice(t)).toBe(true);
+      patchAppearancePrefs({ theme: t });
+      expect(appearancePrefsStore.get().theme).toBe(t);
+    }
+    expect(isAppearanceThemeChoice("unknown-theme")).toBe(false);
+    resetAppearancePrefs();
+  });
+
+  it("auroraPalettes 与 resolveAuroraTheme 覆盖全量 THEMES（light / dark / glass）", () => {
+    for (const t of THEMES) {
+      expect(AURORA_PALETTES[t]).toBeDefined();
+      expect(resolveAuroraTheme(t)).toBe(t);
     }
   });
 });

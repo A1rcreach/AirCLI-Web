@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   defaultRenderRegistry,
+  registerStageThemeCommitter,
+  resolveAuroraStageOwner,
   type AuroraRendererSession,
   type AuroraRenderStrategy,
   type RenderRegistry,
@@ -8,7 +10,7 @@ import {
   type RenderStrategyId,
 } from "../../primitive/render";
 import { isMotionReduced } from "../../primitive/reduced-motion";
-import { FULL_RENDER_QUALITY, useHydrationSnapshot, useOptionalPerfController, useRenderQualitySnapshot } from "../../primitive/perf";
+import { FULL_RENDER_QUALITY, useHydrationSnapshot, useOptionalPerfController, useRenderQualitySnapshot } from "../../runtime/perf";
 
 export interface AuroraShaderStageProps {
   /** 可选 DI 渲染策略注册表（默认使用启动期全局单例）。 */
@@ -44,7 +46,8 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
   const [strategyId, setStrategyId] = useState<RenderStrategyId>(() =>
     !interactiveAllowed || readMaterialTierZero() ? "css-silk" : registry.getBoundStrategy().id,
   );
-  const [state, setState] = useState<RenderRuntimeState>("static");
+  // 初始为 pending：WebGL 会话提交首帧前，舞台归属仍是 CSS 丝绸兜底层
+  const [state, setState] = useState<RenderRuntimeState>("pending");
 
   useEffect(() => {
     const host = hostRef.current;
@@ -54,6 +57,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
     let disposed = false;
     let activeSession: AuroraRendererSession | null = null;
     let currentCanvas: HTMLCanvasElement = initialCanvas;
+    let lastCommittedTheme = readDocumentTheme();
 
     const getDims = () => {
       const rect = host.getBoundingClientRect();
@@ -78,12 +82,16 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
 
       const dims = getDims();
       setStrategyId(strategy.id);
+      // 新会话提交首帧前回到 pending，避免沿用上一会话的已绘帧状态
+      setState("pending");
       sessionRef.current = null;
 
+      const currentTheme = readDocumentTheme();
+      lastCommittedTheme = currentTheme;
       sessionRef.current = activeSession = strategy.mount({
         host,
         canvas: currentCanvas,
-        theme: readDocumentTheme(),
+        theme: currentTheme,
         reduced: isMotionReduced(),
         hidden: document.hidden,
         width: dims.width,
@@ -110,6 +118,13 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
 
     mountStrategy(desiredStrategy());
 
+    // Theme Commit Barrier：由 ThemeTransitionOrchestrator 在 commit 阶段直接同步驱动画布切换，消除 MutationObserver 异步滞后闪烁
+    const unregisterThemeCommitter = registerStageThemeCommitter((nextTheme) => {
+      if (disposed || !activeSession) return;
+      lastCommittedTheme = nextTheme;
+      return activeSession.setTheme(nextTheme);
+    });
+
     const onVisibility = () => {
       activeSession?.setVisibility(document.hidden);
     };
@@ -121,7 +136,11 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
         mountStrategy(nextDesired, activeSession.strategyId === "worker-webgl");
         return;
       }
-      activeSession?.setTheme(readDocumentTheme());
+      const docTheme = readDocumentTheme();
+      if (docTheme !== lastCommittedTheme) {
+        lastCommittedTheme = docTheme;
+        void activeSession?.setTheme(docTheme);
+      }
       activeSession?.setReducedMotion(isMotionReduced());
     });
     observer.observe(document.documentElement, {
@@ -140,6 +159,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
 
     return () => {
       disposed = true;
+      unregisterThemeCommitter();
       document.removeEventListener("visibilitychange", onVisibility);
       observer.disconnect();
       resizeObserver?.disconnect();
@@ -161,6 +181,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
       data-part="aurora-shader"
       data-render-strategy={strategyId}
       data-render-state={state}
+      data-aurora-owner={resolveAuroraStageOwner(strategyId, state)}
       className="ac-shader-stage"
     >
       <canvas ref={canvasRef} className="ac-shader-canvas" />

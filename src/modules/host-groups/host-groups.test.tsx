@@ -5,6 +5,7 @@ import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { createTestHostUsersSource, hostUser } from "../host-users/testing";
 import { createTestHostGroupsSource, hostGroup } from "./testing";
+import { findToast } from "../../testing/toast";
 
 const ALL_GROUP_OPS = Object.fromEntries(
   [
@@ -49,7 +50,7 @@ describe("主机用户组页", () => {
     await user.type(within(createDialog).getByLabelText("组"), "deploy");
     await user.click(within(createDialog).getByRole("button", { name: "新建组" }));
     await waitFor(() => expect(hostGroupsSource.calls).toContain("create deploy"));
-    expect(await screen.findByText("已创建组 deploy")).toBeInTheDocument();
+    expect(await findToast("已创建组 deploy")).toBeInTheDocument();
 
     // 打开成员管理弹窗：当前成员区移出 alice
     const manageBtns = screen.getAllByRole("button", { name: "管理成员" });
@@ -59,7 +60,7 @@ describe("主机用户组页", () => {
     expect(within(memberDialog).getByText("当前成员")).toBeInTheDocument();
     await user.click(within(memberDialog).getByRole("button", { name: "移出 alice" }));
     await waitFor(() => expect(hostGroupsSource.calls).toContain("member- devs alice"));
-    expect(await screen.findByText("已将 alice 移出组 devs")).toBeInTheDocument();
+    expect(await findToast("已将 alice 移出组 devs")).toBeInTheDocument();
 
     // 关闭成员弹窗并删除 devs 组
     const closeBtns = within(memberDialog).getAllByRole("button", { name: "关闭" });
@@ -69,7 +70,7 @@ describe("主机用户组页", () => {
     if (!deleteBtns[0]) throw new Error("missing delete button");
     await user.click(deleteBtns[0]);
     await waitFor(() => expect(hostGroupsSource.calls).toContain("delete devs"));
-    expect(await screen.findByText("已删除组 devs")).toBeInTheDocument();
+    expect(await findToast("已删除组 devs")).toBeInTheDocument();
   });
 
   it("缺少 host_user.list 权限时不发起用户列表请求，仍可移出现有成员", async () => {
@@ -111,6 +112,6 @@ describe("主机用户组页", () => {
 
     await screen.findByText("devs");
     await user.click(screen.getByRole("button", { name: "删除" }));
-    expect(await screen.findByText(/group busy/)).toBeInTheDocument();
+    expect(await findToast(/group busy/)).toBeInTheDocument();
   });
 });

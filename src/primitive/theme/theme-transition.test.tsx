@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  clearStageThemeCommitters,
+  commitStageTheme,
   computeTransitionGeometry,
+  registerStageThemeCommitter,
   extractOriginFromEvent,
   resolveThemeTransitionChannel,
   ThemeTransitionOrchestrator,
@@ -255,7 +258,8 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     expect(document.documentElement.dataset.themeTransition).toBe("view-transition");
     expect(document.documentElement.style.getPropertyValue("--ac-theme-tx")).toBe("1320px");
     expect(document.documentElement.style.getPropertyValue("--ac-theme-ty")).toBe("36px");
-    expect(document.querySelector('[data-theme-transition-layer="view-transition"]')).not.toBeNull();
+    // silkLayer 延后至 vt.ready 之后挂载，快照截取期间为 null
+    expect(document.querySelector('[data-theme-transition-layer="view-transition"]')).toBeNull();
 
     // CSS 驱动契约：几何令牌、时长、旧主题底色与通道标记在 startViewTransition 之前已写入 :root
     expect(rootStyleAtStart).toMatchObject({
@@ -269,6 +273,8 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
 
     mockVt.ready.resolve(undefined);
     await Promise.resolve();
+    await Promise.resolve();
+    expect(document.querySelector('[data-theme-transition-layer="view-transition"]')).not.toBeNull();
     // 新主题快照揭幕不再由 JS 在 vt.ready 之后补挂 WAAPI（杜绝首帧竞态）
     expect(
       animateSpy.mock.calls.some(
@@ -404,7 +410,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     const slowPrepare = createDeferred<undefined>();
     const staleCommit = vi.fn();
     const latestCommit = vi.fn(() => {
-      document.documentElement.dataset.theme = "violet";
+      document.documentElement.dataset.theme = "glass";
     });
 
     // 1. 第一次切换仍在 prepare 门控阶段就被第二次切换打断
@@ -440,7 +446,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     const thirdRun = orchestrator.transition(
       {
         fromTheme: "light",
-        toTheme: "violet",
+        toTheme: "glass",
         durationMs: 15,
         commit: latestCommit,
       },
@@ -455,7 +461,7 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     expect(secondResult.status).toBe("aborted");
     expect(thirdResult.status).toBe("completed");
     expect(latestCommit).toHaveBeenCalledOnce();
-    expect(document.documentElement.dataset.theme).toBe("violet");
+    expect(document.documentElement.dataset.theme).toBe("glass");
     expect(document.querySelector("[data-theme-transition-layer]")).toBeNull();
   });
 });
@@ -523,7 +529,7 @@ describe("ThemeProvider 集成：glass 懒加载包就绪门控零 FOUC", () => 
       </SettingsProvider>,
     );
 
-    expect(screen.getByTestId("state").textContent).toBe("dark|1|none");
+    expect(screen.getByTestId("state").textContent).toBe("dark|2|ready");
     expect(document.documentElement.dataset.theme).toBe("dark");
 
     await user.click(screen.getByRole("button", { name: "切换到玻璃" }));
@@ -552,5 +558,76 @@ describe("ThemeProvider 集成：glass 懒加载包就绪门控零 FOUC", () => 
     await waitFor(() => {
       expect(document.querySelector("[data-theme-transition-layer]")).toBeNull();
     });
+  });
+});
+
+describe("Theme Commit Barrier 与零闪烁切换时序", () => {
+  it("silkLayer 延后至 vt.ready 之后挂载，startViewTransition 快照截取期间零过渡层残留", async () => {
+    const mockVt = createMockViewTransition();
+    let layerCountDuringSnapshot = -1;
+    let commitAwaited = false;
+
+    (document as DocumentWithViewTransition).startViewTransition = vi.fn(
+      (cb: () => void | Promise<void>) => {
+        layerCountDuringSnapshot = document.querySelectorAll("[data-theme-transition-layer]").length;
+        void Promise.resolve(cb()).then(() => {
+          commitAwaited = true;
+          mockVt.updateCallbackDone.resolve(undefined);
+        });
+        return mockVt.vt;
+      },
+    );
+
+    const orchestrator = new ThemeTransitionOrchestrator();
+    const run = orchestrator.transition(
+      {
+        fromTheme: "dark",
+        toTheme: "light",
+        durationMs: 15,
+        commit: async () => {
+          document.documentElement.dataset.theme = "light";
+          await Promise.resolve();
+        },
+      },
+      { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
+    );
+
+    await mockVt.updateCallbackDone.promise;
+    expect(commitAwaited).toBe(true);
+    expect(layerCountDuringSnapshot).toBe(0);
+    // vt.ready 尚未 resolve 前，silkLayer 仍未挂载
+    expect(document.querySelectorAll("[data-theme-transition-layer]")).toHaveLength(0);
+
+    mockVt.ready.resolve(undefined);
+    await Promise.resolve();
+    await Promise.resolve();
+    mockVt.finished.resolve(undefined);
+
+    const res = await run;
+    expect(res.status).toBe("completed");
+    expect(document.querySelectorAll("[data-theme-transition-layer]")).toHaveLength(0);
+  });
+
+  it("commitStageTheme 同步通知活跃舞台，异步 Worker ack 支持 32ms 硬超时兜底绝不冻结", async () => {
+    clearStageThemeCommitters();
+    const order: string[] = [];
+    const unregisterSync = registerStageThemeCommitter((next) => {
+      order.push(`sync:${next}`);
+    });
+    const unregisterSlow = registerStageThemeCommitter(
+      () => new Promise<void>(() => undefined),
+    );
+
+    try {
+      const start = performance.now();
+      await commitStageTheme("glass", 20);
+      const elapsed = performance.now() - start;
+      expect(order).toEqual(["sync:glass"]);
+      expect(elapsed).toBeLessThan(200);
+    } finally {
+      unregisterSync();
+      unregisterSlow();
+      clearStageThemeCommitters();
+    }
   });
 });

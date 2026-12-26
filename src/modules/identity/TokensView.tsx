@@ -8,11 +8,12 @@ import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { Time } from "../../components/composite/Time";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { Time } from "../../domain-ui/composite/Time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { IdentityScaffold } from "./IdentityScaffold";
 import type { APITokenCreated } from "../../contract/contract";
 

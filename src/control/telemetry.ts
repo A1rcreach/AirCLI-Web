@@ -1,21 +1,24 @@
 /**
  * Sentinel 实时遥测流（GET /api/nodes/telemetry/stream，SSE）：
  * 后端经 air-kit/go/authz 鉴权与 FieldSet 裁剪后推送 NodeTelemetrySnapshot（事件名 telemetry）。
- * 支持按需连接、指数退避重连、标签页不可见节流与 403 优雅降级。
+ * 连接、退避、Generation Token 与探活竞态收口全部由通用 RealtimeStreamActor 驱动；本文件只维护类型化帧解码、快照缓存与可见性通知节流。
  */
 import { fingerprint, type NodeTelemetrySnapshot, type TelemetrySeriesPoint } from "../contract/contract";
-import type { EventStreamStatus } from "./events";
-import { ControlError } from "./transport";
+import {
+  createRealtimeStreamActor,
+  type EventSourcePort,
+} from "./realtime-stream-actor";
+import {
+  isFatalSseProbeError,
+  isPermanentSseErrorCode,
+  parseSseErrorPayload,
+  sseErrorPayloadFromControlError,
+  streamStatusToSseStatus,
+  type SseErrorPayload,
+  type SseStatus,
+} from "./sse";
 
-export interface TelemetrySourceLike {
-  onopen: ((ev: Event) => void) | null;
-  onmessage?: ((ev: MessageEvent) => void) | null;
-  onerror: ((ev: Event) => void) | null;
-  addEventListener?: (type: string, listener: (ev: MessageEvent) => void) => void;
-  close(): void;
-}
-
-export type TelemetrySourceFactory = (url: string) => TelemetrySourceLike;
+export type TelemetrySourceFactory = (url: string) => EventSourcePort;
 
 export interface TelemetryStreamOptions {
   url?: string;
@@ -24,6 +27,7 @@ export interface TelemetryStreamOptions {
   probe?: () => Promise<unknown>;
   baseDelayMs?: number;
   maxDelayMs?: number;
+  onError?: (error: SseErrorPayload) => void;
 }
 
 export interface TelemetryStream {
@@ -34,7 +38,8 @@ export interface TelemetryStream {
   subscribeAll(listener: () => void): () => void;
   subscribeNode(nodeId: string, listener: () => void): () => void;
   subscribeStatus(listener: () => void): () => void;
-  status(): EventStreamStatus;
+  status(): SseStatus;
+  error(): SseErrorPayload | null;
   /** 清空内存里的最新快照与序列并通知订阅者（登出 / 会话失效时调用，连接与订阅关系不变） */
   clear(): void;
   close(): void;
@@ -45,6 +50,24 @@ const DEFAULT_MAX_POINTS = 450; // 15 分钟 @ 2s
 const DEFAULT_BASE_DELAY_MS = 1_500;
 const DEFAULT_MAX_DELAY_MS = 30_000;
 const EMPTY_SERIES: readonly TelemetrySeriesPoint[] = [];
+
+function isTelemetrySnapshot(value: unknown): value is NodeTelemetrySnapshot {
+  return value !== null && typeof value === "object" && "node_id" in value;
+}
+
+function decodeTelemetrySnapshots(raw: string): readonly NodeTelemetrySnapshot[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (Array.isArray(parsed)) {
+    const items = parsed.filter(isTelemetrySnapshot);
+    return items.length > 0 ? items : null;
+  }
+  return isTelemetrySnapshot(parsed) ? [parsed] : null;
+}
 
 export function snapshotToSeriesPoint(s: NodeTelemetrySnapshot): TelemetrySeriesPoint {
   return {
@@ -73,11 +96,8 @@ export function snapshotToSeriesPoint(s: NodeTelemetrySnapshot): TelemetrySeries
 
 export function createTelemetryStream(options: TelemetryStreamOptions = {}): TelemetryStream {
   const baseUrl = options.url ?? DEFAULT_URL;
-  const url = `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}contract=${encodeURIComponent(fingerprint)}`;
-  const probe = options.probe;
+  const streamUrl = `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}contract=${encodeURIComponent(fingerprint)}`;
   const maxPoints = options.maxPoints ?? DEFAULT_MAX_POINTS;
-  const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
-  const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
   const factory: TelemetrySourceFactory =
     options.factory ?? ((u) => new EventSource(u, { withCredentials: true }));
 
@@ -87,17 +107,13 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
   const nodeListeners = new Map<string, Set<() => void>>();
   const statusListeners = new Set<() => void>();
   let latestSnapshot: NodeTelemetrySnapshot[] = [];
-  let status: EventStreamStatus = "connecting";
-  let source: TelemetrySourceLike | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let failures = 0;
+  let status: SseStatus = "connecting";
   let dirtyWhileHidden = false;
   const dirtyNodesWhileHidden = new Set<string>();
 
-  const isHidden = () =>
-    typeof document !== "undefined" && document.visibilityState === "hidden";
+  const isHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
-  const setStatus = (next: EventStreamStatus) => {
+  const setStatus = (next: SseStatus) => {
     if (status === next) return;
     status = next;
     statusListeners.forEach((l) => l());
@@ -119,9 +135,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
   };
 
   const onVisibilityChange = () => {
-    if (!isHidden()) {
-      flushHiddenNotifications();
-    }
+    if (!isHidden()) flushHiddenNotifications();
   };
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -166,97 +180,43 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
     return false;
   };
 
-  const handleMessage = (raw: string) => {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    if (Array.isArray(parsed)) {
-      for (const item of parsed) {
-        if (item && typeof item === "object" && "node_id" in item) {
-          pushSnapshot(item as NodeTelemetrySnapshot);
+  const open: TelemetrySourceFactory =
+    typeof EventSource === "undefined" && !options.factory
+      ? () => {
+          throw new Error("EventSource unavailable");
         }
-      }
-    } else if (parsed && typeof parsed === "object" && "node_id" in parsed) {
-      pushSnapshot(parsed as NodeTelemetrySnapshot);
-    }
-  };
+      : factory;
 
-  const connect = () => {
-    if (source) return;
-    if (typeof EventSource === "undefined" && !options.factory) {
-      setStatus("reconnecting");
-      return;
-    }
-    setStatus(failures > 0 ? "reconnecting" : "connecting");
-    const es = factory(url);
-    source = es;
-
-    es.onopen = () => {
-      failures = 0;
-      setStatus("live");
-    };
-
-    const onTelemetry = (ev: MessageEvent) => {
-      if (typeof ev.data === "string") handleMessage(ev.data);
-    };
-    if (es.addEventListener) {
-      es.addEventListener("telemetry", onTelemetry);
-    } else {
-      es.onmessage = onTelemetry;
-    }
-
-    es.onerror = () => {
-      es.close();
-      source = null;
-      if (!hasSubscribers()) {
-        setStatus("reconnecting");
-        return;
-      }
-      failures += 1;
-      setStatus("reconnecting");
-      const schedule = () => {
-        const delay = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, Math.min(failures - 1, 5)));
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          if (hasSubscribers()) connect();
-        }, delay);
-      };
-      if (probe) {
-        void probe()
-          .then(() => {
-            if (hasSubscribers()) schedule();
-          })
-          .catch((err: unknown) => {
-            if (err instanceof ControlError && (err.code === "AIR-DENIED" || err.status === 403)) {
-              return;
-            }
-            if (hasSubscribers()) schedule();
-          });
-        return;
-      }
-      schedule();
-    };
-  };
-
-  const disconnect = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    if (source) {
-      source.close();
-      source = null;
-    }
-    setStatus("reconnecting");
-  };
+  const actor = createRealtimeStreamActor<readonly NodeTelemetrySnapshot[], SseErrorPayload>({
+    url: () => streamUrl,
+    open,
+    probe: options.probe ? (() => { const runProbe = options.probe; return () => runProbe(); })() : undefined,
+    backoff: {
+      initialMs: options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS,
+      maxMs: options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS,
+    },
+    eventName: "telemetry",
+    takeover: "always",
+    decodeFrame: decodeTelemetrySnapshots,
+    decodeError: parseSseErrorPayload,
+    isPermanentError: (err) => isPermanentSseErrorCode(err.code),
+    classifyProbeError: (err) => (isFatalSseProbeError(err) ? sseErrorPayloadFromControlError(err) : null),
+    onFrame: (snapshots) => {
+      for (const item of snapshots) pushSnapshot(item);
+    },
+    onStatus: (st) => setStatus(streamStatusToSseStatus(st)),
+    onError: options.onError,
+  });
 
   const ensureConnected = () => {
-    if (!source && hasSubscribers()) connect();
+    if (typeof EventSource === "undefined" && !options.factory) return;
+    if (!hasSubscribers()) return;
+    actor.start();
   };
 
   const maybeDisconnect = () => {
-    if (!hasSubscribers()) disconnect();
+    if (hasSubscribers()) return;
+    actor.stop();
   };
 
   return {
@@ -317,6 +277,10 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
       return status;
     },
 
+    error() {
+      return actor.lastError();
+    },
+
     clear() {
       const nodes = new Set([...latestByNode.keys(), ...seriesByNode.keys()]);
       latestByNode.clear();
@@ -336,7 +300,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", onVisibilityChange);
       }
-      disconnect();
+      actor.dispose();
     },
   };
 }

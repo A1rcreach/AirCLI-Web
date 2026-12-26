@@ -3,16 +3,17 @@ import { useState } from "react";
 import { Clock, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useAppClient, queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { Badge } from "../../components/base/Badge";
 import { TextField } from "../../components/base/TextField";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ListSkeleton } from "../../primitive/loading";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ListSkeleton } from "../../components/base/Skeleton";
 import { StatBand } from "../../components/composite/StatBand";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { Time } from "../../components/composite/Time";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { Time } from "../../domain-ui/composite/Time";
 import type { JITGrantInfo } from "../../contract/contract";
 
 const TTL_PRESETS = [
@@ -87,7 +88,7 @@ export function JitNodePanel({ nodeId }: { nodeId: string }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <StatBand label={t("jit.list.title")} stats={stats} className="material-glass hairline-top rounded-xl shadow-floating" />
+      <StatBand label={t("jit.list.title")} stats={stats} panelTone="glass" className="hairline-top rounded-xl shadow-floating" />
       <Card className="surface-hero surface-chamfer-sm hairline-top">
         <CardHeader title={t("jit.request.title")} description={t("jit.request.desc")} />
         <CardBody className="flex flex-col gap-4">

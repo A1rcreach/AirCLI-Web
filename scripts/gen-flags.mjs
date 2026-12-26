@@ -1,6 +1,6 @@
 /**
  * 彩色国旗 SVG Sprite 构建管线：
- * - 以 src/primitive/host-meta.ts 的 REGION_CATALOG 为唯一真相源，提取全部唯一 ISO 3166-1 alpha-2 国家/地区码；
+ * - 以 src/node-scope/host-meta.ts 的 REGION_CATALOG 为唯一真相源，提取全部唯一 ISO 3166-1 alpha-2 国家/地区码；
  * - 从本地 devDependency flag-icons（4x3，统一 viewBox="0 0 640 480"）读取 SVG，零外网请求、零运行时依赖；
  * - 为每个内部 id 统一加 `flag-<CC>-` 前缀并改写 url(#...) 与 href/xlink:href="#..."，彻底消除跨国 ID 碰撞；
  * - 将全部 <defs> 子节点提升至 sprite 根 <defs>，保证跨浏览器 <use> 引用 clipPath/渐变 100% 稳定；
@@ -14,15 +14,15 @@ import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const ROOT = join(import.meta.dirname, "..");
-const HOST_META_PATH = join(ROOT, "src/primitive/host-meta.ts");
+const HOST_META_PATH = join(ROOT, "src/node-scope/host-meta.ts");
 const FLAG_SRC_DIR = join(ROOT, "node_modules/flag-icons/flags/4x3");
 const OUTPUT_PATH = join(ROOT, "src/assets/flags.svg");
 const EXPECTED_VIEWBOX = "0 0 640 480";
 
-/** 从 src/primitive/host-meta.ts 的 REGION_CATALOG 中解析唯一 ISO 国家/地区码（单一真相源）。 */
+/** 从 src/node-scope/host-meta.ts 的 REGION_CATALOG 中解析唯一 ISO 国家/地区码（单一真相源）。 */
 export function readRegionCodesFromHostMeta(source = readFileSync(HOST_META_PATH, "utf8")) {
   const start = source.indexOf("const REGION_CATALOG");
-  if (start < 0) throw new Error("未在 src/primitive/host-meta.ts 中找到 REGION_CATALOG");
+  if (start < 0) throw new Error("未在 src/node-scope/host-meta.ts 中找到 REGION_CATALOG");
   const end = source.indexOf("];", start);
   if (end < 0) throw new Error("REGION_CATALOG 块未正常闭合");
   const block = source.slice(start, end);

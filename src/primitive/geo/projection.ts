@@ -82,6 +82,13 @@ type WorldCountriesTopology = Topology<{
   countries: GeometryCollection<CountryProps>;
 }>;
 
+function isWorldCountriesTopology(value: unknown): value is WorldCountriesTopology {
+  if (typeof value !== "object" || value === null) return false;
+  if (!("type" in value) || value.type !== "Topology") return false;
+  if (!("objects" in value) || typeof value.objects !== "object" || value.objects === null) return false;
+  return "countries" in value.objects;
+}
+
 let cachedAtlas50m: WorldAtlas50mData | null = null;
 let inflightAtlas50m: Promise<WorldAtlas50mData> | null = null;
 
@@ -99,7 +106,11 @@ export function loadWorldAtlas50m(): Promise<WorldAtlas50mData> {
   if (inflightAtlas50m) return inflightAtlas50m;
 
   inflightAtlas50m = import("world-atlas/countries-50m.json").then((mod) => {
-    const topology = (mod.default ?? mod) as unknown as WorldCountriesTopology;
+    const rawTopology: unknown = "default" in mod ? mod.default : mod;
+    if (!isWorldCountriesTopology(rawTopology)) {
+      throw new Error("world-atlas/countries-50m.json 拓扑结构无效");
+    }
+    const topology = rawTopology;
     const collection = feature(topology, topology.objects.countries);
 
     const countries: GeoCountryFeature[] = [];
@@ -110,7 +121,8 @@ export function loadWorldAtlas50m(): Promise<WorldAtlas50mData> {
       // 过滤南极洲，使有人类栖息的大陆在画幅中更舒展均衡
       if (rawId === "010") continue;
 
-      const d = naturalEarthPath(f as unknown as GeoPermissibleObjects);
+      const geoFeature: GeoPermissibleObjects = f;
+      const d = naturalEarthPath(geoFeature);
       if (!d) continue;
 
       const code = resolveIsoAlpha2(rawId);

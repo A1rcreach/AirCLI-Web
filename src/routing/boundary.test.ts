@@ -17,10 +17,10 @@ function walk(dir: string): string[] {
 const ROUTER_IMPORT = /from\s+["'](@tanstack\/react-router|@tanstack\/router-[^"']*|react-router[^"']*)["']/;
 
 describe("路由层边界", () => {
-  it("src/routing/ 以外没有任何文件引用路由库", () => {
+  it("src/navigation/ 与 src/routing/ 以外没有任何文件引用路由库", () => {
     const rel = (f: string) => relative(src, f).replace(/\\/g, "/");
     const offenders = walk(src)
-      .filter((f) => /\.(tsx?|jsx?)$/.test(f) && !rel(f).startsWith("routing/"))
+      .filter((f) => /\.(tsx?|jsx?)$/.test(f) && !rel(f).startsWith("routing/") && !rel(f).startsWith("navigation/"))
       .filter((f) => ROUTER_IMPORT.test(readFileSync(f, "utf8")))
       .map(rel);
     expect(offenders).toEqual([]);
@@ -43,7 +43,7 @@ describe("路由层边界", () => {
     const eslint = new ESLint({ cwd: repo });
     const cases: [string, string][] = [
       ["src/layout/Bad.tsx", 'import { Link } from "@tanstack/react-router";\nexport const x = Link;\n'],
-      ["src/layout/Bad2.tsx", 'import { router } from "../routing/RouterHost";\nimport { buildHref } from "../routing/deep-link";\nexport const x = [router, buildHref];\n'],
+      ["src/layout/Bad2.tsx", 'import { buildHref } from "../navigation/deep-link";\nexport const x = [buildHref];\n'],
       ["src/modules/Bad3.ts", 'import { createBrowserRouter } from "react-router";\nexport const x = createBrowserRouter;\n'],
       ["vite.config.ts", 'import { tanstackRouter } from "@tanstack/router-plugin/vite";\nexport default tanstackRouter;\n'],
     ];

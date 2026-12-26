@@ -1,5 +1,16 @@
-import type { RegionMeta } from "../host-meta";
 import { GEO_MAP_VIEWBOX } from "./projection";
+
+/**
+ * 地理布局所需的地区只读投影（领域无关）。
+ * 业务层 ResolvedHostMeta.region / RegionMeta 结构上可赋值过来，primitive 不反向依赖 node-scope。
+ */
+export interface GeoRegionRef {
+  readonly key: string;
+  readonly nameZh: string;
+  readonly nameEn: string;
+  readonly lat: number;
+  readonly lon: number;
+}
 
 export type WorldHostHealth = "online" | "warning" | "offline";
 
@@ -16,7 +27,7 @@ export interface WorldMapHost {
 }
 
 export interface RegionCluster {
-  readonly region: RegionMeta;
+  readonly region: GeoRegionRef;
   /** 原始地理投影坐标（Natural Earth 1000×480） */
   readonly geoX: number;
   readonly geoY: number;
@@ -162,33 +173,26 @@ export function buildTopologyArcs(clusters: readonly RegionCluster[]): TopologyA
   return arcs;
 }
 
-/**
- * 智能计算聚焦集群视口：
- * - 当活跃集群集中在同一地理区域（例如东亚/欧洲/北美）时，生成保持 1000:480 比例的舒展聚焦窗口；
- * - 50m 高精度矢量在聚焦模式下依然纤毫毕现、零锯齿。
- */
-export function computeFocusViewBox(clusters: readonly RegionCluster[]): FocusViewBoxResult {
-  if (clusters.length === 0) {
-    return { viewBox: GLOBAL_VIEWBOX, isZoomed: false };
-  }
-
+function computeSubsetBounds(subset: readonly RegionCluster[]) {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const c of clusters) {
+  for (const c of subset) {
     if (c.x < minX) minX = c.x;
     if (c.x > maxX) maxX = c.x;
     if (c.y < minY) minY = c.y;
     if (c.y > maxY) maxY = c.y;
   }
+  return { minX, maxX, minY, maxY, spanX: maxX - minX, spanY: maxY - minY };
+}
 
-  const spanX = maxX - minX;
-  const spanY = maxY - minY;
-  // 跨洋全球部署：不强行裁切
-  if (spanX > 500 || spanY > 240) {
-    return { viewBox: GLOBAL_VIEWBOX, isZoomed: false };
-  }
+function buildZoomedViewBox(
+  subset: readonly RegionCluster[],
+  maxWidthRatio: number,
+): FocusViewBoxResult | null {
+  if (subset.length === 0) return null;
+  const { minX, maxX, minY, maxY, spanX, spanY } = computeSubsetBounds(subset);
 
   const padX = Math.max(96, spanX * 1.15);
   const padY = Math.max(58, spanY * 1.15);
@@ -201,8 +205,8 @@ export function computeFocusViewBox(clusters: readonly RegionCluster[]): FocusVi
     w = h * ASPECT;
   }
 
-  if (w >= GLOBAL_VIEWBOX.w * 0.84) {
-    return { viewBox: GLOBAL_VIEWBOX, isZoomed: false };
+  if (w >= GLOBAL_VIEWBOX.w * maxWidthRatio) {
+    return null;
   }
 
   const cx = (minX + maxX) / 2;
@@ -222,6 +226,106 @@ export function computeFocusViewBox(clusters: readonly RegionCluster[]): FocusVi
     },
     isZoomed: true,
   };
+}
+
+function gatherRegionalNeighborhood(
+  anchor: RegionCluster,
+  clusters: readonly RegionCluster[],
+  maxDx: number,
+  maxDy: number,
+): RegionCluster[] {
+  const candidates = clusters
+    .filter((c) => c.region.key !== anchor.region.key)
+    .map((c) => ({ cluster: c, dx: Math.abs(c.x - anchor.x), dy: Math.abs(c.y - anchor.y) }))
+    .filter((item) => item.dx <= maxDx && item.dy <= maxDy)
+    .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+
+  const group: RegionCluster[] = [anchor];
+  for (const { cluster } of candidates) {
+    const nextGroup = [...group, cluster];
+    const bounds = computeSubsetBounds(nextGroup);
+    if (bounds.spanX <= 420 && bounds.spanY <= 200) {
+      group.push(cluster);
+    }
+  }
+  return group;
+}
+
+function selectPrimaryClusterAnchor(clusters: readonly RegionCluster[]): RegionCluster | undefined {
+  const densityRadius = 220;
+  const scoreFor = (target: RegionCluster) => {
+    let neighborhoodHosts = 0;
+    let neighborhoodCount = 0;
+    for (const c of clusters) {
+      if (Math.hypot(c.x - target.x, c.y - target.y) <= densityRadius) {
+        neighborhoodHosts += c.hosts.length;
+        neighborhoodCount += 1;
+      }
+    }
+    return {
+      hasHub: target.hasHub ? 1 : 0,
+      neighborhoodHosts,
+      neighborhoodCount,
+      ownHosts: target.hosts.length,
+      onlineCount: target.onlineCount,
+      key: target.region.key,
+    };
+  };
+
+  return [...clusters].sort((a, b) => {
+    const sa = scoreFor(a);
+    const sb = scoreFor(b);
+    return (
+      sb.hasHub - sa.hasHub ||
+      sb.neighborhoodHosts - sa.neighborhoodHosts ||
+      sb.neighborhoodCount - sa.neighborhoodCount ||
+      sb.ownHosts - sa.ownHosts ||
+      sb.onlineCount - sa.onlineCount ||
+      sa.key.localeCompare(sb.key)
+    );
+  })[0];
+}
+
+/**
+ * 智能计算主集群聚焦视口（纯算法，零 React/DOM）：
+ * 1. 若传入 selectedRegion 且存在对应集群，优先聚焦该地区及其邻近关联节点；
+ * 2. 若全部集群包络跨度在合理阈值内，聚焦全部集群；
+ * 3. 若节点跨洋多洲分散（如东亚 + 欧美 + 悉尼），自动选取 Hub 所在大区或密度最高的主集群计算聚焦视口，
+ *    保证只要存在节点就始终提供有意义的聚焦框（isZoomed: true）。
+ */
+export function computeFocusViewBox(
+  clusters: readonly RegionCluster[],
+  selectedRegion?: string | null,
+): FocusViewBoxResult {
+  if (clusters.length === 0) {
+    return { viewBox: GLOBAL_VIEWBOX, isZoomed: false };
+  }
+
+  // 优先级 1：选中地区及其邻近关联节点
+  if (selectedRegion) {
+    const selected = clusters.find((c) => c.region.key === selectedRegion);
+    if (selected) {
+      const neighborhood = gatherRegionalNeighborhood(selected, clusters, 180, 95);
+      const focused =
+        buildZoomedViewBox(neighborhood, 0.84) ?? buildZoomedViewBox([selected], 0.95);
+      if (focused) return focused;
+    }
+  }
+
+  // 优先级 2：全部聚类跨度内聚时聚焦全节点
+  const allBounds = computeSubsetBounds(clusters);
+  if (allBounds.spanX <= 500 && allBounds.spanY <= 240) {
+    const focusedAll = buildZoomedViewBox(clusters, 0.84);
+    if (focusedAll) return focusedAll;
+  }
+
+  // 优先级 3：跨洋多洲分散时，聚焦 Hub 所在大区或节点密度最高的主集群
+  const anchor = selectPrimaryClusterAnchor(clusters);
+  if (!anchor) return { viewBox: GLOBAL_VIEWBOX, isZoomed: false };
+  const primaryGroup = gatherRegionalNeighborhood(anchor, clusters, 210, 110);
+  const focusedPrimary =
+    buildZoomedViewBox(primaryGroup, 0.84) ?? buildZoomedViewBox([anchor], 0.95);
+  return focusedPrimary ?? { viewBox: GLOBAL_VIEWBOX, isZoomed: false };
 }
 
 interface Box2D {

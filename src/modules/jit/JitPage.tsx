@@ -3,14 +3,14 @@ import { KeyRound } from "lucide-react";
 import { useAvailability } from "../../access";
 import { useAppClient, queryKeys, useDomainQuery } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
-import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
+import { KpiGridSkeleton, ListSkeleton } from "../../components/base/Skeleton";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { KpiTile, MetricIcon } from "../../components/visual";
 import * as m from "motion/react-m";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 import { Select } from "../../components/base/Select";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { JitNodePanel } from "./JitNodePanel";
 
 export function JitPage() {
@@ -18,7 +18,7 @@ export function JitPage() {
   const client = useAppClient();
   const canListNodes = useAvailability("node.list").state === "available";
   const { data: nodes = [], isLoading, error, refetch } = useDomainQuery(
-    queryKeys.hub.nodes.directory,
+    queryKeys.hub.fleet.directory,
     async (signal) => (await client.call("node.list", undefined, { signal })).nodes ?? [],
     { enabled: canListNodes },
   );
@@ -30,7 +30,6 @@ export function JitPage() {
     <PageScaffold
       title={t("nav.jit")}
       description={t("module.jit.desc")}
-      eyebrow={t("nav.global.governance")}
       regionLabel={t("nav.jit")}
       meta={
         <span className="inline-flex items-center gap-1.5 text-xs text-fg-tertiary">

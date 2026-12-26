@@ -116,7 +116,7 @@ export class ThemeTransitionOrchestrator {
           transitionId,
         };
       }
-      request.commit();
+      await request.commit();
       return {
         status: "completed",
         channel,

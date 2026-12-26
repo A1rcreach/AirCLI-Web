@@ -1,17 +1,21 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import * as m from "motion/react-m";
-import { HardDrive, RefreshCw } from "lucide-react";
+import { HardDrive } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
 import { HairlineMeter, KpiTile } from "../../components/visual";
-import { SPRING_SNAPPY } from "../../primitive/motion";
-import { Button } from "../../components/base/Button";
-import { Skeleton } from "../../primitive/loading";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { SPRING_SNAPPY } from "../../runtime/motion";
+
+import { Skeleton } from "../../components/base/Skeleton";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { StorageDonutChart } from "../../components/charts";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { useBytes } from "../../components/composite/runtime-ext";
-import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
+import { useBytes } from "../../domain-ui/runtime-ext";
+import { BREAKPOINTS } from "../../primitive/viewport";
+import { useViewportWidth } from "../../runtime/viewport";
 import { reclaimRatio } from "./model";
 import type { DiskUsage } from "./source";
 
@@ -19,7 +23,8 @@ export function RuntimeDiskSection() {
   const { t } = useI18n();
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
   const { runtimes: source } = useSources();
-  const disk = useHostQuery((n) => queryKeys.host.runtimes.disk(n), (signal) => source.disk(signal));
+  const hostCap = useTargetHostCapability("docker");
+  const disk = useHostQuery((n) => queryKeys.host.runtimes.disk(n), (signal) => source.disk(signal), { enabled: !hostCap.blocked });
   return (
     <section aria-label={t("panel.docker.disk")} className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">
@@ -27,11 +32,9 @@ export function RuntimeDiskSection() {
           <HardDrive aria-hidden className="size-3.5" />
           {t("panel.docker.disk")}
         </h2>
-        <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={disk.reload}>
-          {t("common.refresh")}
-        </Button>
+        <RefreshButton unavailableReason={hostCap.reason} onClick={disk.reload} />
       </header>
-      <ResourceView resource={disk} skeleton={<Skeleton className="h-28 w-full" />}>
+      {hostCap.blocked ? <HostCapabilityNotice message={hostCap.reason} tone="blocked" /> : <ResourceView resource={disk} skeleton={<Skeleton className="h-28 w-full" />}>
         {(d) =>
           narrow ? (
             <DiskStack disk={d} />
@@ -52,7 +55,7 @@ export function RuntimeDiskSection() {
             </div>
           )
         }
-      </ResourceView>
+      </ResourceView>}
     </section>
   );
 }
@@ -117,7 +120,7 @@ function DiskStack({ disk }: { disk: DiskUsage }) {
   const total = rows.reduce((n, [, u]) => n + u.size, 0);
   const reclaim = rows.reduce((n, [, u]) => n + u.reclaimable, 0);
   return (
-    <div className="material-glass flex flex-col gap-3 rounded-lg p-4">
+    <div data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="type-overline">{t("runtimes.disk.total")}</p>

@@ -1,6 +1,6 @@
 import { PackageCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { AppLink } from "../../routing";
+import { AppLink } from "../../navigation";
 import { Disclosure } from "../../components/base/Disclosure";
 
 /** 说明怎么升级网关：替换程序文件就行，没有按钮（交接过程见后端 COD-37 G-3）。低频说明，默认收起成一行。 */

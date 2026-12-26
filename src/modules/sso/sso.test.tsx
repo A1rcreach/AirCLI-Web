@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import type { AppClient } from "../../api";
+import { findToast } from "../../testing/toast";
 
 function ssoClient(
   initialAccounts = [
@@ -169,7 +170,7 @@ describe("单点登录（SSO）模块", () => {
         params: { name: "alice" },
       }),
     );
-    expect(await screen.findByText("已删除业务用户")).toBeInTheDocument();
+    expect(await findToast("已删除业务用户")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("alice")).toBeNull());
   });
   it("OIDC 应用与票据密钥各自拥有独立直达路由", async () => {

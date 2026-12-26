@@ -1,10 +1,10 @@
 import { useId } from "react";
 import { Globe, Layers, ShieldAlert, ShieldCheck } from "lucide-react";
 import { clsx } from "clsx";
-import { SpotlightCard } from "../../motion";
+import { SpotlightCard } from "../../runtime/motion";
 import { MetricIcon } from "../../components/visual";
 import { useI18n } from "../../i18n/i18n-context";
-import { StatusIndicator } from "../../primitive/status";
+import { StatusIndicator } from "../../components/base/StatusIndicator";
 import type { GatewaySite, PlacedCert } from "./source";
 
 export interface SiteTopologyCardProps {

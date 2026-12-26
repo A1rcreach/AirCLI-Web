@@ -3,11 +3,11 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { queryKeys, useActionMutation } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { REASON_ISSUE_KEY, revokeReasonIssue } from "./model";
 import type { ChannelCert } from "./source";
 import { unixSeconds } from "../../primitive/time";

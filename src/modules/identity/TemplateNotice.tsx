@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { Sparkles } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useAccessState, useAvailability } from "../../access";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { AppLink } from "../../routing";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { AppLink } from "../../navigation";
 import { TemplateNoticeStore, type TemplateSource } from "./template";
 
 const Ctx = createContext<TemplateNoticeStore | null>(null);
@@ -35,7 +35,7 @@ export function TemplateNotice({ placement }: { placement: "roles" | "inbox" }) 
   const { store, pending } = useTemplateNotice();
   if (!pending) return null;
   return (
-    <section aria-label={t("template.title")} className="material-glass mb-5 flex items-start gap-3 rounded-lg p-4">
+    <section aria-label={t("template.title")} data-surface="panel" data-panel-tone="glass" className="mb-5 flex items-start gap-3 rounded-lg p-4">
       <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-fg" />
       <div className="min-w-0 flex-1">
         <p className="type-label text-fg">{t("template.title")}</p>

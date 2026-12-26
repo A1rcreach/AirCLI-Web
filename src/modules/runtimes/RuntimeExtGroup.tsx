@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Boxes, Database, Layers, MoreHorizontal, Network, Trash2 } from "lucide-react";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
-import { AdminOnly } from "../../access/ui";
+import { AdminOnly } from "../../domain-ui/access";
 import { describeCause, useAdminVisible, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
@@ -15,13 +15,14 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "../../components/base/DropdownMenu";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ActionConfirmDialog, type PendingMenuAction } from "../../components/composite/ActionConfirmDialog";
-import { InlineError } from "../../components/composite/InlineError";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ActionConfirmDialog, type PendingMenuAction } from "../../domain-ui/composite/ActionConfirmDialog";
+import { InlineError } from "../../domain-ui/composite/InlineError";
 import { queryMatchers, useActionMutation } from "../../api";
-import { useSources } from "../../app/sources-context";
-import type { ExtAction } from "../../components/composite/runtime-ext";
-import { ExtFields, useExtForm } from "../../components/composite/runtime-ext";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
+import type { ExtAction } from "../../domain-ui/runtime-ext";
+import { ExtFields, useExtForm } from "../../domain-ui/runtime-ext";
 import { unsupportedReason } from "./model";
 import type { RuntimeStatus } from "./source";
 
@@ -47,7 +48,7 @@ export function RuntimeExtGroupCard({ group, actions, status }: { group: string;
 
   return (
     <>
-      <section aria-label={tOr("runtimes.group." + group, group)} className="material-glass flex flex-col gap-3 rounded-lg p-4">
+      <section aria-label={tOr("runtimes.group." + group, group)} data-surface="panel" data-panel-tone="glass" className="flex flex-col gap-3 rounded-lg p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
             <span className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent-fg">{GROUP_ICON[group] ?? <Boxes aria-hidden className="size-4" />}</span>
@@ -129,7 +130,7 @@ function ExtGroupDangerMenu({
 
 function RuntimeExtMenuItem({
   action,
-  blocked,
+  blocked: propBlocked,
   onOpenParams,
   onConfirm,
   onExecPlain,
@@ -144,6 +145,8 @@ function RuntimeExtMenuItem({
   const { t, tOr } = i18n;
   const adminVisible = useAdminVisible(action.op);
   const a = useAvailability(action.op);
+  const hostCap = useTargetHostCapability(action.key.split(".")[0]);
+  const blocked = hostCap.reason ?? propBlocked;
   if (action.danger === "high" && !adminVisible) return null;
   const label = tOr("runtimes.ext." + action.key, action.name);
   const question = tOr("runtimes.ext.confirm." + action.key, label + "？", { name: "" });
@@ -179,8 +182,10 @@ function RuntimeExtMenuItem({
   );
 }
 
-function RuntimeExtParamDialog({ action, blocked, onClose }: { action: ExtAction; blocked?: string; onClose: () => void }) {
+function RuntimeExtParamDialog({ action, blocked: propBlocked, onClose }: { action: ExtAction; blocked?: string; onClose: () => void }) {
   const { t, tOr } = useI18n();
+  const hostCap = useTargetHostCapability(action.key.split(".")[0]);
+  const blocked = hostCap.reason ?? propBlocked;
   const { runtimes: source } = useSources();
   const toast = useToast();
   const form = useExtForm(action.params);
@@ -239,8 +244,10 @@ function RuntimeExtParamDialog({ action, blocked, onClose }: { action: ExtAction
  * 一个运行时扩展写：没有参数的按确认档位点一下就做（image.prune）；有参数的先在对话框里按契约填，确认按钮就是 ActionButton。
  * 输入确认（ui.confirm_method = type）时要输入的是对象名（第一个必填参数的值，例如镜像名）。
  */
-function RuntimeExtAction({ action, blocked }: { action: ExtAction; blocked?: string }) {
+function RuntimeExtAction({ action, blocked: propBlocked }: { action: ExtAction; blocked?: string }) {
   const i18n = useI18n();
+  const hostCap = useTargetHostCapability(action.key.split(".")[0]);
+  const blocked = hostCap.reason ?? propBlocked;
   const { t, tOr } = i18n;
   const { runtimes: source } = useSources();
 

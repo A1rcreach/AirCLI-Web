@@ -1,16 +1,17 @@
-# 五套主题与光学材质规范
+# 六套主题与光学材质规范
 
-本文档定义 `AirCLI-Web` 五套界面主题（`light`、`dark`、`glass`、`violet`、`slate`）的色彩层次、光学材质与对比度基线，并与 [`src/styles/tokens.css`](../../src/styles/tokens.css) 及 [`src/styles/materials.css`](../../src/styles/materials.css) 保持唯一真相源同步。
+本文档定义 `AirCLI-Web` 六套界面主题（`light`、`dark`、`glass`、`violet`、`lumen`、`slate`）的色彩层次、光学材质、Tier C 动态皮肤包与对比度基线，并与 [`src/styles/tokens.css`](../../src/styles/tokens.css)、[`src/styles/materials.css`](../../src/styles/materials.css) 及 [`src/theme/registry.ts`](../../src/theme/registry.ts) 保持唯一真相源同步。
 
 ## 1. 主题矩阵
 
-| 顺序 | 主题 ID | 名称 | 定位与氛围 | 深浅色归属 |
-| :--- | :--- | :--- | :--- | :--- |
-| 1 | `light` | 浅色（Light） | 柔和云白与浅靛灰底面 + 高对比度主色，面向高亮度办公环境 | 浅色 |
-| 2 | `dark`（默认） | 深色（Dark） | 深空黑曜石底面 + 蓝紫极光光带 + 冰蓝高光，精密运维主战场 | 深色 |
-| 3 | `glass` | 玻璃（Glass） | 亮色 Apple Liquid Glass / visionOS 风格通透光学玻璃：日光天蓝 / 薄荷青 / 冰川白 / 暖日光光斑画布（零紫色）+ 高通透亮白玻璃 + 深墨文字 | 浅色 |
-| 4 | `violet` | 紫暗（Violet） | 微紫黑曜石底面与薰衣草高光（保留供对比预览） | 深色 |
-| 5 | `slate` | 冷灰暗（Slate） | 偏蓝灰暗底与冰川冷光发丝边（保留供对比预览） | 深色 |
+| 顺序 | 主题 ID | 名称 | 定位与氛围 | 深浅色 | 表面模式 / 材质上限 | 动态运行时包 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `light` | 浅色（Light） | 柔和云白与浅靛灰底面 + 高对比度主色，面向高亮度办公环境 | 浅色 | `solid` / Tier 1 | 无（0 KB 额外包体） |
+| 2 | `dark`（默认） | 深色（Dark） | 深空黑曜石底面 + 蓝紫极光光带 + 冰蓝高光，精密运维主战场 | 深色 | `solid` / Tier 1 | 无 |
+| 3 | `glass` | 玻璃（Glass） | 亮色液态玻璃 / visionOS 风格通透光学玻璃：日光天蓝/薄荷青/冰川白/暖日光光斑画布（零紫色）+ 高通透亮白玻璃 + 深墨文字 | 浅色 | `refractive` / Tier 2 | `packs/glass`（按需懒加载） |
+| 4 | `violet` | 紫暗（Violet） | 微紫黑曜石底面与薰衣草高光 | 深色 | `solid` / Tier 1 | 无 |
+| 5 | `lumen` | 曜光（Lumen） | 深色高阶光学舞台底面，配备独立 `LumenStage` 光影运行时与 Tier 2 材质预算 | 深色 | `solid` / Tier 2 | `packs/lumen`（按需懒加载） |
+| 6 | `slate` | 冷灰暗（Slate） | 偏蓝灰暗底与冰川冷光发丝边，搭配 `calm` 动效预设 | 深色 | `solid` / Tier 1 | 无 |
 
 `ui.theme = "system"` 跟随系统 `prefers-color-scheme`：深色映射至 `dark`，浅色映射至 `light`。
 
@@ -18,17 +19,18 @@
 
 - **90% 中性阶 + 10% 品牌焦边**：正文与长表格保持高对比度中性暗灰/浅灰；`--brand-ribbon-start` / `--brand-ribbon-mid` / `--brand-highlight` 精准用于主操作、焦点光边、选中态与品牌加载器。
 - **状态语义色**：成功（`--color-success`）、告警（`--color-warning`）、危险（`--color-danger`）、信息（`--color-info`）与品牌蓝紫保持清晰色相隔离，确保排障信号一秒可辨。
-- **WCAG 对比度**：主文本 `--color-text-primary` ≥ 11:1，次文本 `--color-text-secondary` ≥ 6:1，按钮实心主色与 `--color-text-on-accent` ≥ 4.5:1。
+- **WCAG AA 自动化守卫**：`src/architecture.test.ts` 自动校验六套主题核心前景/背景色对（含半透明画布合成）均满足 WCAG AA 对比度下限；主文本 `--color-text-primary` ≥ 11:1，次文本 `--color-text-secondary` ≥ 6:1，按钮实心主色与 `--color-text-on-accent` ≥ 4.5:1。
 
-## 3. 光学材质与玻璃层级
+## 3. 光学材质、玻璃层级与 Tier C 皮肤架构
 
-材质管线由根节点属性驱动，业务组件只消费语义表面，不按主题名分支：
+材质管线由根节点属性驱动，业务组件只消费语义表面，**严禁按具体主题名做条件分支**（由 `src/architecture.test.ts` 守卫）：
 
 - `data-surface-mode`：`solid`（实色）、`frosted`（多层模糊玻璃）、`refractive`（光学折射）。
-- `data-material-tier`：`0` 实色/减弱透明降级，`1` 标准光学模糊玻璃，`2` 运行时能力探测后的折射玻璃。
+- `data-material-tier`：`0` 实色/减弱透明降级，`1` 标准光学模糊玻璃，`2` 运行时能力探测后的高阶折射/光影材质（由 `resolveMaterialTier` 统一结合 `reducedTransparency` 与主题 `materialTierCap` 计算）。
 - `data-surface`：`chrome | canvas | panel | elevated | overlay` 等语义表面。
+- **Tier C 按需皮肤包（`src/theme/types.ts`）**：`ThemePlugin.loadRuntime` 经动态 `import()` 按需加载 `ThemeRuntimeBundle`（可提供独立 `Stage` 背景舞台、受控皮肤槽位 `ThemeSkinMap`：`button` / `card` / `overlay` / `sidebarChrome` / `topbarChrome` 及硬件探测 `probeMaterialTier`）。皮肤层仅渲染视觉壳，权限、ARIA、键盘与确认安全全权归 Headless 原语负责；注册与懒加载边界严格收口在 `src/theme/`。
 
-`glass` 归入亮色语义（`color-scheme: light`）。`GlassStage`（`src/theme/packs/glass/GlassStage.tsx`）挂载日光光场与微距颗粒；仅在 Tier 2 挂载全局 SVG 滤镜，Chromium 运行时探测通过后对悬浮壳层启用 `feDisplacementMap` 液体折射。Tier 0 在减弱透明或能力不足时退回高不透明度实色。内容区表格与核心指标保持高可读内层。
+`glass` 归入亮色语义（`color-scheme: light`）：`GlassStage` 挂载日光光场与微距颗粒，仅在 Tier 2 挂载全局 SVG 滤镜并对悬浮壳层启用 `feDisplacementMap` 液体折射；Tier 0 在减弱透明或能力不足时退回高不透明度实色。`lumen` 懒加载 `LumenStage` 与专属样式包。
 
 其余表面工具类：
 

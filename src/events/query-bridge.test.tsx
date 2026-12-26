@@ -20,18 +20,18 @@ const SEEDED: readonly QueryKey[] = [
   queryKeys.host.runtimes.list(null),
   queryKeys.host.runtimes.engine(null),
   queryKeys.host.runtimes.inventory(null),
-  queryKeys.host.monitoring.items(null),
-  queryKeys.host.monitoring.findings(null, true),
-  queryKeys.host.monitoring.alerts(null),
-  queryKeys.host.monitoring.pending(null),
+  queryKeys.host.discovery.items(null),
+  queryKeys.host.discovery.findings(null, true),
+  queryKeys.host.serviceAlerts.alerts(null),
+  queryKeys.host.discovery.pending(null),
   queryKeys.host.dashboard.services(null),
   queryKeys.hub.overview.health,
   queryKeys.hub.dashboard.nodes,
   queryKeys.hub.dashboard.certs,
   queryKeys.hub.dashboard.findings,
   queryKeys.hub.dashboard.audit,
-  queryKeys.hub.nodes.list,
-  queryKeys.hub.nodes.directory,
+  queryKeys.hub.fleet.list,
+  queryKeys.hub.fleet.directory,
   queryKeys.hub.certs.list,
   queryKeys.hub.sites.list,
   queryKeys.hub.identity.accounts,
@@ -95,10 +95,10 @@ describe("EventQueryBridge 精准失效", () => {
     vi.advanceTimersByTime(250);
     expect(invalidated()).toEqual(
       keys(
-        queryKeys.host.monitoring.items(null),
-        queryKeys.host.monitoring.findings(null, true),
-        queryKeys.host.monitoring.alerts(null),
-        queryKeys.host.monitoring.pending(null),
+        queryKeys.host.discovery.items(null),
+        queryKeys.host.discovery.findings(null, true),
+        queryKeys.host.serviceAlerts.alerts(null),
+        queryKeys.host.discovery.pending(null),
         queryKeys.hub.overview.health,
         queryKeys.hub.dashboard.findings,
       ),
@@ -119,7 +119,7 @@ describe("EventQueryBridge 精准失效", () => {
     const { stream, invalidated } = setup();
     stream.emit({ kind: "discovery.changed", subject: "" });
     vi.advanceTimersByTime(250);
-    expect(invalidated()).toEqual(keys(queryKeys.host.services.candidates(null), queryKeys.host.monitoring.pending(null)));
+    expect(invalidated()).toEqual(keys(queryKeys.host.services.candidates(null), queryKeys.host.discovery.pending(null)));
   });
 
   it("cert.* / gateway.* / node.* 只失效对应控制面域及其大盘卡片", () => {

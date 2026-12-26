@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import type { StorageKey } from "./keys";
 
 /**
@@ -229,11 +228,6 @@ export function createStorageStore<T>(options: StorageStoreOptions<T>): StorageS
   };
   registry.add(store as StorageStore<unknown>);
   return store;
-}
-
-/** 订阅存储并返回当前值；服务端/首帧快照为默认值 */
-export function useStorageValue<T>(store: StorageStore<T>): T {
-  return useSyncExternalStore(store.subscribe, store.get, store.getFallback);
 }
 
 /** 动态键存储族（如按分栏 id 区分的宽度），按键惰性创建并复用 */

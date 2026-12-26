@@ -1,18 +1,19 @@
-import { RefreshCw } from "lucide-react";
+import { RefreshButton } from "../../components/base/RefreshButton";
+
 import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { formatDuration } from "../../i18n/format";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
-import { Button } from "../../components/base/Button";
+
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Fields } from "../../components/composite/Fields";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { AppLink } from "../../routing";
+import { useSources } from "../../ports";
+import { AppLink } from "../../navigation";
 import { KpiTile, MetricIcon } from "../../components/visual";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 
 /**
  * /system：系统信息（只读，system.config.show）。主机代理与控制服务的配置文件设置、内部通道证书代次。
@@ -30,20 +31,15 @@ export function SystemPage() {
     <PageScaffold
       title={title}
       description={t("module.system.desc")}
-      eyebrow={t("nav.host.group.system")}
       regionLabel={title}
       actions={
-        <Button
-          size="sm"
-          icon={<RefreshCw aria-hidden className="size-3.5" />}
+        <RefreshButton
           onClick={() => {
             void info.reload();
             void status.reload();
             void health.reload();
           }}
-        >
-          {t("common.refresh")}
-        </Button>
+        />
       }
     >
       <ResourceView resource={info}>

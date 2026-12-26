@@ -1,8 +1,9 @@
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { daysUntil } from "../../i18n/format";
-import { AppLink, useCurrentHostId } from "../../routing";
-import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
+import { AppLink, useCurrentHostId } from "../../navigation";
+import { BREAKPOINTS } from "../../primitive/viewport";
+import { useViewportWidth } from "../../runtime/viewport";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { expiryTier } from "./model";
 import { ExpiryBadge } from "./labels";

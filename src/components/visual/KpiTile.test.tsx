@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { resolveHostMeta } from "../../primitive/host-meta";
-import { CapabilityBadges, OsBadge, RegionBadge } from "./HostMetaBadges";
+import { resolveHostMeta } from "../../node-scope/host-meta";
+import { I18nProvider } from "../../i18n/I18nProvider";
+import { SettingsProvider } from "../../settings";
+import { createTestSettingSource } from "../../settings/testing";
+import { CapabilityBadges, OsBadge, RegionBadge } from "../../domain-ui/visual/HostMetaBadges";
 import { KpiTile } from "./KpiTile";
 import { MetricIcon } from "./MetricIcon";
 
@@ -56,16 +59,21 @@ describe("HostMetaBadges", () => {
     const meta = resolveHostMeta({
       name: "Aircreach-Tokyo-Server",
       labels: { os: "Ubuntu 24.04", arch: "arm64" },
-      capabilities: ["docker", "restore", "gateway", "tls", "monitor"],
+      hostCapabilities: [{ kind: "docker", state: "ready" }, { kind: "systemd", state: "ready" }],
       isHub: true,
     });
 
+    const source = createTestSettingSource({ values: { "ui.locale": "zh-CN" } });
     render(
-      <div>
-        <OsBadge os={meta.os} showArch />
-        <RegionBadge region={meta.region} />
-        <CapabilityBadges capabilities={meta.capabilities} max={3} />
-      </div>,
+      <SettingsProvider source={source} hints={[]}>
+        <I18nProvider forced="zh-CN">
+          <div>
+            <OsBadge os={meta.os} showArch />
+            <RegionBadge region={meta.region} />
+            <CapabilityBadges capabilities={meta.capabilities} max={3} />
+          </div>
+        </I18nProvider>
+      </SettingsProvider>,
     );
 
     expect(screen.getByText("Ubuntu 24.04")).toBeInTheDocument();
@@ -73,7 +81,8 @@ describe("HostMetaBadges", () => {
     expect(screen.getByText("东京")).toBeInTheDocument();
     expect(document.querySelector('[data-region-flag="JP"] use')?.getAttribute("href")).toContain("#flag-JP");
     expect(screen.getByText("Hub")).toBeInTheDocument();
-    expect(screen.getByText("+3")).toBeInTheDocument();
+    expect(screen.getByText("Docker")).toBeInTheDocument();
+    expect(screen.getByText("systemd")).toBeInTheDocument();
   });
 
   it("RegionBadge 在缺省地区时优雅回退", () => {

@@ -3,12 +3,12 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SettingsProvider } from "../settings";
 import { createTestSettingSource } from "../settings/testing";
-import { MotionProvider } from "../motion/MotionProvider";
+import { MotionProvider } from "../runtime/motion";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { AppearanceEffects } from "../theme/AppearanceEffects";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { TooltipProvider } from "../components/base/Tooltip";
-import { resetAppearancePrefs } from "../theme/appearance-prefs";
+import { resetAppearancePrefs } from "../primitive/appearance-prefs";
 import { AppearancePopover } from "./AppearancePopover";
 
 afterEach(() => {

@@ -1,8 +1,9 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { Archive, ArchiveRestore, HardDriveDownload, Info, RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, HardDriveDownload, Info } from "lucide-react";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useI18n } from "../../i18n/i18n-context";
-import { AdminOnly } from "../../access/ui";
+import { AdminOnly } from "../../domain-ui/access";
 import { describeCause, useAvailability } from "../../access";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Badge } from "../../components/base/Badge";
@@ -10,15 +11,18 @@ import { Button } from "../../components/base/Button";
 import { Checkbox } from "../../components/base/Checkbox";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Select } from "../../components/base/Select";
-import { Skeleton } from "../../primitive/loading";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { Skeleton } from "../../components/base/Skeleton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { HashText } from "../../components/composite/HashText";
-import { InlineError } from "../../components/composite/InlineError";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { Time } from "../../components/composite/Time";
+import { InlineError } from "../../domain-ui/composite/InlineError";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { Time } from "../../domain-ui/composite/Time";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import type { BackupSnapshotInfo } from "../../contract/contract";
 import { useServiceDetail } from "./service-detail-context";
 import type { Service } from "./source";
@@ -36,6 +40,7 @@ export function BackupPanel() {
   const s = detail.info;
   const { services: source } = useSources();
   const read = useAvailability("backup.snapshot.list");
+  const hostCap = useTargetHostCapability(s.docker ? "docker" : null);
   const snapshots = useHostQuery((n) => queryKeys.host.services.backups(n, s.name), (signal) => source.backups(s.name, signal), {
     enabled: read.state === "available",
   });
@@ -51,12 +56,11 @@ export function BackupPanel() {
             <p className="mt-1 text-sm text-fg-secondary">{t("services.backup.desc")}</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={snapshots.reload}>
-              {t("common.refresh")}
-            </Button>
+            <RefreshButton onClick={snapshots.reload} />
             <BackupNow service={s} />
           </div>
         </header>
+        <HostCapabilityNotice message={hostCap.hint} tone="stale" />
         {read.state === "unavailable" ? (
           <p className="text-sm text-fg-tertiary">{describeCause(read.cause, i18n)}</p>
         ) : (
@@ -77,6 +81,7 @@ function BackupNow({ service: s }: { service: Service }) {
   const { t } = i18n;
   const { services: source } = useSources();
   const a = useAvailability("service.backup", s.name);
+  const hostCap = useTargetHostCapability(s.docker ? "docker" : null);
   const mounts = mountPoints(s);
   const [open, setOpen] = useState(false);
   const [policyId, setPolicyId] = useState("");
@@ -102,12 +107,12 @@ function BackupNow({ service: s }: { service: Service }) {
     setError(null);
     await backup.run();
   };
-  const reason = a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : !s.docker ? t("services.noCaps") : undefined;
-  const blocked = !effectivePolicyId
+  const reason = hostCap.reason ?? (a.state === "unavailable" ? describeCause(a.cause, i18n) : a.state === "pending" ? t("access.pending") : !s.docker ? t("services.noCaps") : undefined);
+  const blocked = hostCap.reason ?? (!effectivePolicyId
     ? t("services.backup.pickPolicy")
     : mounts.length && picked.size === 0
       ? t("services.backup.pickMount")
-      : undefined;
+      : undefined);
 
   return (
     <>
@@ -215,8 +220,9 @@ function RestoreButton({ service: s, snapshot }: { service: Service; snapshot: B
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<unknown>(null);
+  const hostCap = useTargetHostCapability(s.runtime);
   const registered = s.origin === "registered";
-  const blocked = registered ? t("services.backup.registered") : undefined;
+  const blocked = hostCap.reason ?? (registered ? t("services.backup.registered") : undefined);
   const running = s.phase === "running";
   const restore = useActionMutation({
     mutationFn: () => source.restore(s.name, snapshot.id, picked.size === mounts.length ? [] : [...picked], []),

@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { ChevronRight, Plus, RefreshCw, Shield } from "lucide-react";
+import { ChevronRight, Plus, Shield } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
@@ -7,15 +8,15 @@ import { Badge } from "../../components/base/Badge";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { TableSkeleton } from "../../primitive/loading";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useNodeScope } from "../../node-scope";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { describeCause, useAvailability } from "../../access";
-import { buildHostPath, useCurrentHostId, useNavigation } from "../../routing";
+import { buildHostPath, useCurrentHostId, useNavigation } from "../../navigation";
 import { HOST_USER_KINDS, hostUserKindKey, type HostUserKind } from "./model";
 import { SshdDialog } from "./SshdDialog";
 import type { HostUser } from "./source";
@@ -132,9 +133,7 @@ export function HostUsersPage() {
           >
             {t("hostUsers.sshd.entry")}
           </Button>
-          <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void users.reload()}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={() => void users.reload()} />
           <Button
             variant="primary"
             size="sm"

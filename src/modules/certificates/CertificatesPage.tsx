@@ -1,25 +1,27 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { FilterBar } from "../../components/composite/FilterBar";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { SearchInput } from "../../components/base/SearchInput";
 import { useState, type ReactNode } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
 import { Select } from "../../components/base/Select";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { TableSkeleton } from "../../primitive/loading";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { TabLinks } from "../../components/composite/TabLinks";
+import { TabLinks } from "../../domain-ui/composite/TabLinks";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { useSources } from "../../ports";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { daysUntil } from "../../i18n/format";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 import { HairlineMeter, KpiTile, type HairlineMeterTone } from "../../components/visual";
 import { describeCause, useAvailability } from "../../access";
-import { useCurrentHostId, useNavigation } from "../../routing";
+import { useCurrentHostId, useNavigation } from "../../navigation";
 import { AcmeDialog } from "./AcmeDialog";
 import { ExpiryTimeline } from "./ExpiryTimeline";
 import { ExpiryBadge } from "./labels";
@@ -93,14 +95,11 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
       <PageScaffold
         title={title}
         description={t("module.certificates.desc")}
-        eyebrow={t("nav.host.group.gateway")}
         regionLabel={title}
         actions={
           isSiteView ? (
             <>
-              <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
-                {t("common.refresh")}
-              </Button>
+              <RefreshButton onClick={certs.reload} />
               <Button size="sm" variant="primary" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={acmeReason} onClick={() => setAcmeOpen(true)}>
                 {t("cert.acme.open")}
               </Button>

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Info, Pencil, Plus, Trash2 } from "lucide-react";
 import type { NotifyChannelInfo, NotifyRouteInfo } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
-import { Skeleton } from "../../primitive/loading";
+import { Skeleton } from "../../components/base/Skeleton";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { ConfirmButton } from "../../components/base/ConfirmButton";

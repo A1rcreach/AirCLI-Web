@@ -1,21 +1,7 @@
 import { ControlError, type ControlTransport, type OpCallArgs, type OpName } from "../control";
 import type { SettingItem } from "../contract/contract";
 import { isSettingKey, type Catalog, type SettingDesc, type SettingKey, type SettingLocale, type SettingLock, type SettingsSnapshot, type SettingValue } from "./catalog";
-import { renderBackendText } from "../i18n/backend-text";
-import { detectLocale, isLocale, type Locale } from "../i18n/locale";
-import { appearancePrefsStore } from "../theme/appearance-prefs";
-import { readSettingsCache } from "./cache";
 import { SettingRejected, type SettingSource } from "./source";
-
-/** 与界面 ui.locale 同一条规则：已选语言优先，auto 再按浏览器；设置尚未生效时跟外观偏好。 */
-export function currentUiLocale(): Locale {
-  const cached = readSettingsCache()?.snapshot.values["ui.locale"];
-  if (isLocale(cached)) return cached;
-  if (cached === "auto") return detectLocale(globalThis.navigator?.languages ?? []);
-  const appearance = appearancePrefsStore.get().locale;
-  if (isLocale(appearance)) return appearance;
-  return detectLocale(globalThis.navigator?.languages ?? []);
-}
 
 const SETTING_KINDS = new Set<string>(["int", "bool", "enum", "list"]);
 
@@ -86,12 +72,14 @@ function toCategories(raw: Record<string, Record<string, string>> | undefined): 
 }
 
 /** ControlError → SettingRejected：未连接统一为 AIR-UNAVAILABLE，其余按后端 AIR-* 码。 */
-async function rejecting<T>(locale: () => Locale, run: () => Promise<T>): Promise<T> {
+export type SettingErrorFormatter = (error: ControlError) => string;
+
+async function rejecting<T>(formatError: SettingErrorFormatter | undefined, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
     if (e instanceof ControlError) {
-      const detail = e.text ? renderBackendText(locale(), e.text) : e.message;
+      const detail = formatError ? formatError(e) : e.message;
       throw new SettingRejected(e.offline ? "AIR-UNAVAILABLE" : (e.code ?? "AIR-INTERNAL"), detail);
     }
     throw e;
@@ -99,9 +87,9 @@ async function rejecting<T>(locale: () => Locale, run: () => Promise<T>): Promis
 }
 
 /** SettingSource 的唯一实现：setting.catalog / show / set / reset / system.show / system.set / limit.set / limit.clear。 */
-export function createControlSettingSource(transport: ControlTransport, locale: () => Locale = currentUiLocale): SettingSource {
+export function createControlSettingSource(transport: ControlTransport, formatError?: SettingErrorFormatter): SettingSource {
   const show = () =>
-    rejecting(locale, async () => {
+    rejecting(formatError, async () => {
       const [{ result: s }, system] = await Promise.all([
         transport.call("setting.show"),
         // 只有管理员能读全部 system 项；被拒绝时只用 setting.show 里 Public 的那几项
@@ -117,10 +105,10 @@ export function createControlSettingSource(transport: ControlTransport, locale: 
       const systemValues = system ? knownValues(Object.fromEntries(system.items.map((i) => [i.key, i.current]))) : knownValues(s.system_effective);
       return { account: s.account, catalogDigest: s.catalog_digest, revision: s.revision, values: knownValues(s.values), locks, systemValues } satisfies SettingsSnapshot;
     });
-  const then = <K extends OpName>(op: K, ...args: OpCallArgs<K>) => rejecting(locale, () => transport.call(op, ...args)).then(show);
+  const then = <K extends OpName>(op: K, ...args: OpCallArgs<K>) => rejecting(formatError, () => transport.call(op, ...args)).then(show);
   return {
     catalog: (cachedDigest) =>
-      rejecting(locale, async () => {
+      rejecting(formatError, async () => {
         const { result } = await transport.call("setting.catalog", cachedDigest ? { digest: cachedDigest } : {});
         if (result.unchanged) return { unchanged: true as const, digest: result.digest };
         const items = (result.items ?? []).filter((d): d is SettingItem & { key: SettingKey } => isSettingKey(d.key)).map(toDesc);

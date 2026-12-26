@@ -5,18 +5,21 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
-import { Skeleton } from "../../primitive/loading";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { InlineError } from "../../components/composite/InlineError";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { Skeleton } from "../../components/base/Skeleton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
+import { InlineError } from "../../domain-ui/composite/InlineError";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { extensionOf, type ExtArgs, type ExtParam } from "../../components/composite/runtime-ext";
-import { ExtFields } from "../../components/composite/runtime-ext";
-import { useExtForm } from "../../components/composite/runtime-ext";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
+import { extensionOf, type ExtArgs, type ExtParam } from "../../domain-ui/runtime-ext";
+import { ExtFields } from "../../domain-ui/runtime-ext";
+import { useExtForm } from "../../domain-ui/runtime-ext";
 import { unsupportedReason } from "./model";
 import type { EnginePreview, EngineShow, RuntimeStatus } from "./source";
-import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
+import { BREAKPOINTS } from "../../primitive/viewport";
+import { useViewportWidth } from "../../runtime/viewport";
 import { Disclosure } from "../../components/base/Disclosure";
 
 const SET = extensionOf("docker", "engine.set");
@@ -65,7 +68,15 @@ export function EngineConfig({ status }: { status: RuntimeStatus }) {
 /** 读现在的配置（engine.show）再画表单；引擎不提供时（Podman）上面直接写原因，不读 */
 function EngineLoader({ status }: { status: RuntimeStatus }) {
   const { runtimes: source } = useSources();
-  const engine = useHostQuery((n) => queryKeys.host.runtimes.engine(n), (signal) => source.engine(signal));
+  const hostCap = useTargetHostCapability("docker");
+  const engine = useHostQuery((n) => queryKeys.host.runtimes.engine(n), (signal) => source.engine(signal), { enabled: !hostCap.blocked });
+  if (hostCap.blocked) {
+    return (
+      <div className="p-5">
+        <HostCapabilityNotice message={hostCap.reason} tone="blocked" />
+      </div>
+    );
+  }
   return (
     <ResourceView resource={engine} skeleton={<Skeleton className="m-5 h-48" />}>
       {(e) => <EngineForm key={JSON.stringify(e.config)} engine={e} status={status} />}
@@ -77,6 +88,7 @@ function EngineForm({ engine, status }: { engine: EngineShow; status: RuntimeSta
   const i18n = useI18n();
   const { t, tOr, text } = i18n;
   const { runtimes: source } = useSources();
+  const hostCap = useTargetHostCapability("docker");
   const form = useExtForm(PARAMS, { ...engine.config });
   const [preview, setPreview] = useState<{ args: string; result: EnginePreview } | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -85,7 +97,7 @@ function EngineForm({ engine, status }: { engine: EngineShow; status: RuntimeSta
   const key = JSON.stringify(form.args);
   const current = preview && preview.args === key ? preview.result : null;
   const blockedSet = showBackendText(unsupportedReason(status, "engine.set"), text) || undefined;
-  const blockedPreview = showBackendText(unsupportedReason(status, "engine.preview"), text) || (form.problem ? t("services.ext.param.fix") : undefined);
+  const blockedPreview = hostCap.reason ?? (showBackendText(unsupportedReason(status, "engine.preview"), text) || (form.problem ? t("services.ext.param.fix") : undefined));
   const previewReason = blockedPreview ?? (previewAccess.state === "unavailable" ? describeCause(previewAccess.cause, i18n) : undefined);
   const runPreview = async (args: ExtArgs) => {
     setBusy(true);
@@ -111,7 +123,7 @@ function EngineForm({ engine, status }: { engine: EngineShow; status: RuntimeSta
     applyEngine.reset();
     await applyEngine.run();
   };
-  const applyBlocked = blockedSet ?? (!current ? t("runtimes.engine.previewFirst") : current.changes.length === 0 ? t("runtimes.engine.noChange") : undefined);
+  const applyBlocked = hostCap.reason ?? blockedSet ?? (!current ? t("runtimes.engine.previewFirst") : current.changes.length === 0 ? t("runtimes.engine.noChange") : undefined);
   return (
     <div className="grid grid-cols-1 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
       <div className="flex flex-col gap-5 p-4 narrow:p-5">

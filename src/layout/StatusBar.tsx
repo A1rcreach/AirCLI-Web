@@ -1,12 +1,21 @@
 import { clsx } from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "../i18n/i18n-context";
+import type { MessageKey } from "../i18n/locale";
 import { useAccessState } from "../access";
 import { queryKeys, useAppClient } from "../api";
-import { useEventStatus } from "../events";
+import { useEventStatus, type EventStreamStatus } from "../events";
 import { useNodeScope } from "../node-scope";
-import { LOCAL_HOST_ID } from "../routing";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { fingerprint, type NodeInfo } from "../contract/contract";
+
+const EVENT_STATUS_DISPLAY = {
+  live: { ok: true, warn: false, labelKey: "status.live" },
+  connecting: { ok: false, warn: true, labelKey: "status.connecting" },
+  reconnecting: { ok: false, warn: false, labelKey: "status.reconnecting" },
+  done: { ok: false, warn: true, labelKey: "status.ended" },
+  error: { ok: false, warn: false, labelKey: "status.error" },
+} as const satisfies Record<EventStreamStatus, { ok: boolean; warn: boolean; labelKey: MessageKey }>;
 
 function PulseDot({ ok, warn }: { ok: boolean; warn?: boolean }) {
   return (
@@ -26,10 +35,11 @@ export function StatusBar() {
   const { snapshot, online } = useAccessState();
   const client = useAppClient();
   const eventStatus = useEventStatus();
+  const eventDisplay = EVENT_STATUS_DISPLAY[eventStatus];
   const { nodeId, label, isRemote } = useNodeScope();
   const canListNodes = Boolean(snapshot?.ops.get("node.list")?.allow);
   const { data: directoryNodes = [] } = useQuery<NodeInfo[]>({
-    queryKey: queryKeys.hub.nodes.directory,
+    queryKey: queryKeys.hub.fleet.directory,
     queryFn: async () => (await client.call("node.list")).nodes ?? [],
     enabled: canListNodes,
     staleTime: 30_000,
@@ -50,8 +60,8 @@ export function StatusBar() {
         {t("status.control")} · {online ? t("status.connected") : t("shell.host.offline")}
       </span>
       <span className="hidden items-center gap-1.5 narrow:flex">
-        <PulseDot ok={eventStatus === "live"} warn={eventStatus === "connecting"} />
-        {t("status.events")} · {eventStatus === "live" ? t("status.live") : eventStatus === "connecting" ? t("status.connecting") : t("status.reconnecting")}
+        <PulseDot ok={eventDisplay.ok} warn={eventDisplay.warn} />
+        {t("status.events")} · {t(eventDisplay.labelKey)}
       </span>
       <span className={clsx("hidden items-center gap-1.5 narrow:flex", isRemote && "text-accent-fg")}>
         {t("status.target")}: {isRemote ? (label || nodeId) : localHostName}

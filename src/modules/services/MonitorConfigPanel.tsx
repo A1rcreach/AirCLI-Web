@@ -7,19 +7,19 @@ import { Checkbox } from "../../components/base/Checkbox";
 import { Select } from "../../components/base/Select";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
-import { AccessFieldset } from "../../access/ui";
-import { useFieldsetReason } from "../../access/ui";
+import { AccessFieldset } from "../../domain-ui/access";
+import { useFieldsetReason } from "../../domain-ui/access";
 import { Switch } from "../../components/base/Switch";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { InlineError } from "../../components/composite/InlineError";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { InlineError } from "../../domain-ui/composite/InlineError";
 import { ControlError } from "../../control";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { useServiceDetail } from "./service-detail-context";
 import { toWireMonitor, type ServiceDetail } from "./source";
-import { ALERT_OPS, alertsProblem, collectProblem, ruleText, sameAlerts, sameCollect, type AlertRule, type MonitorCatalog } from "../monitoring/public";
-import { useMonitorCatalog } from "../monitoring/public";
-import { useMetricLabel, useUnitLabel } from "../monitoring/public";
+import { ALERT_OPS, alertsProblem, collectProblem, ruleText, sameAlerts, sameCollect, type AlertRule, type MonitorCatalog } from "../service-alerts/public";
+import { useMetricCatalog } from "../service-alerts/public";
+import { useMetricLabel, useUnitLabel } from "../service-alerts/public";
 
 type MonitorDraft = ServiceDetail["monitor"];
 
@@ -78,7 +78,7 @@ export function MonitorConfigPanel() {
   const { t } = useI18n();
   const { detail, reload } = useServiceDetail();
   const { services: source } = useSources();
-  const { catalog } = useMonitorCatalog();
+  const { catalog } = useMetricCatalog();
   const [draft, setDraft] = useState<MonitorDraft>(detail.monitor);
   const [text, setText] = useState<FormText>(() => textOf(detail.monitor));
   const [error, setError] = useState<unknown>(null);
@@ -126,7 +126,7 @@ export function MonitorConfigPanel() {
   };
 
   return (
-    <section aria-label={t("services.overview.monitor")} className="material-glass flex min-w-0 flex-col rounded-lg p-4 wide:col-span-2">
+    <section aria-label={t("services.overview.monitor")} data-surface="panel" data-panel-tone="glass" className="flex min-w-0 flex-col rounded-lg p-4 wide:col-span-2">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-fg">{t("services.overview.monitor")}</h3>
         <span className="flex items-center gap-3">

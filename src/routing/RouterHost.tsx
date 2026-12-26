@@ -1,7 +1,7 @@
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { withDevRoutes } from "./dev-routes";
-import { BrandLoader } from "../primitive/loading";
+import { BrandLoader } from "../brand";
 import { RouteErrorBoundary } from "./error-boundary";
 
 /** 浏览器 history，base 固定为 "/"；按滚动区恢复位置（带 data-scroll-restoration-id 的 ScrollRegion）。 */

@@ -1,18 +1,22 @@
 import { clsx } from "clsx";
-import { Boxes, ExternalLink, Play, RefreshCw, Sparkles } from "lucide-react";
+import { Boxes, Play, Sparkles } from "lucide-react";
+import { NavigationCue } from "../../components/base/NavigationCue";
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
-import { AdminOnly } from "../../access/ui";
-import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
+import { AdminOnly } from "../../domain-ui/access";
+import { KpiGridSkeleton, ListSkeleton } from "../../components/base/Skeleton";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
-import { Button } from "../../components/base/Button";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
+
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
+import { NodeScopeBanner } from "../../domain-ui/composite/NodeScopeBanner";
 import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { RuntimeChip } from "../../components/composite/runtime-ext";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
+import { RuntimeChip } from "../../domain-ui/runtime-ext";
 import { EngineConfig } from "./EngineConfig";
 import { INSTALL_DOCS, RUNTIME_STATES, runtimeExtGroups, runtimeTone } from "./model";
 import { Inventory } from "./Inventory";
@@ -37,12 +41,9 @@ export function RuntimesPage({ kind }: { kind: string }) {
     <PageScaffold
       title={title}
       description={t("module.runtimes.desc")}
-      eyebrow={t("nav.host.group.runtimes")}
       regionLabel={title}
       actions={
-        <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={probe.reload}>
-          {t("runtimes.probe")}
-        </Button>
+        <RefreshButton tooltip={t("runtimes.probe")} onClick={probe.reload} />
       }
     >
       <div className="flex flex-col gap-4">
@@ -66,11 +67,13 @@ export function RuntimesPage({ kind }: { kind: string }) {
 
 function RuntimeBody({ kind, status }: { kind: string; status: RuntimeStatus | undefined }) {
   const { t } = useI18n();
+  const hostCap = useTargetHostCapability(kind);
   const groups = runtimeExtGroups(kind);
   const ready = status?.state === "ready";
   return (
     <div className="flex flex-col gap-5 narrow:gap-6">
       <RuntimeHero kind={kind} status={status} />
+      <HostCapabilityNotice message={hostCap.hint} tone="stale" />
       {ready && status.flavor === "podman" ? <FlavorNotice status={status} /> : null}
       {ready && kind === "docker" ? <RuntimeDiskSection /> : null}
       {ready && kind === "docker" ? (
@@ -152,9 +155,9 @@ function RuntimeHero({ kind, status }: { kind: string; status: RuntimeStatus | u
             </ActionButton>
           ) : null}
           {state === "not_installed" && INSTALL_DOCS[kind] ? (
-            <a href={INSTALL_DOCS[kind]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-accent-fg hover:underline">
+            <a href={INSTALL_DOCS[kind]} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1.5 text-sm text-accent-fg hover:underline">
               {t("runtimes.install")}
-              <ExternalLink aria-hidden className="size-3.5" />
+              <NavigationCue kind="external" />
             </a>
           ) : null}
         </div>

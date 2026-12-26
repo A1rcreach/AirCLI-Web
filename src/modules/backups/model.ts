@@ -213,16 +213,67 @@ function asRecord(value: unknown, field: string): Record<string, unknown> {
   throw new Error(`expected object for ${field}`);
 }
 
-function asString(v: unknown, fallback = ""): string {
-  return typeof v === "string" ? v : fallback;
+function requireString(v: unknown, field: string): string {
+  if (typeof v === "string") return v;
+  throw new Error(`expected string for ${field}`);
 }
 
-function asNumber(v: unknown, fallback = 0): number {
-  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+function requireInt(
+  v: unknown,
+  field: string,
+  bounds?: { readonly min?: number; readonly max?: number },
+): number {
+  if (typeof v !== "number" || !Number.isInteger(v)) {
+    throw new Error(`expected integer for ${field}`);
+  }
+  if (bounds?.min !== undefined && v < bounds.min) {
+    throw new Error(`${field} must be >= ${bounds.min}, got ${v}`);
+  }
+  if (bounds?.max !== undefined && v > bounds.max) {
+    throw new Error(`${field} must be <= ${bounds.max}, got ${v}`);
+  }
+  return v;
 }
 
-function asStringArray(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+function requirePort(v: unknown, field: string): number {
+  return requireInt(v, field, { min: 1, max: 65535 });
+}
+
+function requireStringArray(v: unknown, field: string): readonly string[] {
+  if (!Array.isArray(v)) {
+    throw new Error(`expected string[] for ${field}`);
+  }
+  return v.map((item, idx) => requireString(item, `${field}[${idx}]`));
+}
+
+/** Go nil `[]string`（无 omitempty）序列化为 JSON `null`；仅此契约字段允许 `null -> []`，其余非法类型一律 fail-closed。 */
+function requireStringArrayOrNull(v: unknown, field: string): readonly string[] {
+  if (v === null) return [];
+  return requireStringArray(v, field);
+}
+
+/**
+ * 后端 Go 结构体字段无 omitempty 时零值也会输出；但配置/策略 JSON 按用户提交原文落库，
+ * 允许省略带零值语义的字段。仅 undefined 归一为零值，出现的值仍按原类型与边界严格校验。
+ */
+function optionalStringOrEmpty(v: unknown, field: string): string {
+  if (v === undefined) return "";
+  return requireString(v, field);
+}
+
+function optionalNonNegativeIntOrZero(v: unknown, field: string): number {
+  if (v === undefined) return 0;
+  return requireInt(v, field, { min: 0 });
+}
+
+function optionalString(v: unknown, field: string): string | undefined {
+  if (v === undefined || v === null) return undefined;
+  return requireString(v, field);
+}
+
+function optionalStringArray(v: unknown, field: string): readonly string[] | undefined {
+  if (v === undefined || v === null) return undefined;
+  return requireStringArray(v, field);
 }
 
 export function decodeBackupStatus(raw: BackupStatusResult): BackupStatus {
@@ -249,11 +300,19 @@ export function decodeBackupStatus(raw: BackupStatusResult): BackupStatus {
 
 function decodeRetentionLock(raw: unknown): RetentionLockConfig {
   const obj = asRecord(raw, "retention_lock");
-  const mode = requireEnum(asString(obj.mode), RETENTION_LOCK_MODES, "retention_lock.mode");
+  const mode = requireEnum(requireString(obj.mode, "retention_lock.mode"), RETENTION_LOCK_MODES, "retention_lock.mode");
   if (mode === "none") return { mode: "none" };
   if (mode === "provider_managed") return { mode: "provider_managed" };
-  const lockMode = requireEnum(asString(obj.lock_mode), ["governance", "compliance"] as const, "retention_lock.lock_mode");
-  return { mode: "s3_object_lock", lock_mode: lockMode, days: asNumber(obj.days) };
+  const lockMode = requireEnum(
+    requireString(obj.lock_mode, "retention_lock.lock_mode"),
+    ["governance", "compliance"] as const,
+    "retention_lock.lock_mode",
+  );
+  return {
+    mode: "s3_object_lock",
+    lock_mode: lockMode,
+    days: requireInt(obj.days, "retention_lock.days", { min: 1 }),
+  };
 }
 
 export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
@@ -279,31 +338,39 @@ export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
   const cfg = asRecord(raw.config, "target.config");
   switch (kind) {
     case "s3": {
-      const addressing = requireEnum(asString(cfg.addressing), ["virtual", "path"] as const, "s3.addressing");
+      const addressing = requireEnum(
+        requireString(cfg.addressing, "s3.addressing"),
+        ["virtual", "path"] as const,
+        "s3.addressing",
+      );
       return {
         ...base,
         kind: "s3",
         config: {
-          endpoint: asString(cfg.endpoint),
-          bucket: asString(cfg.bucket),
-          region: asString(cfg.region),
-          prefix: asString(cfg.prefix),
+          endpoint: requireString(cfg.endpoint, "s3.endpoint"),
+          bucket: requireString(cfg.bucket, "s3.bucket"),
+          region: requireString(cfg.region, "s3.region"),
+          prefix: optionalStringOrEmpty(cfg.prefix, "s3.prefix"),
           addressing,
         },
       };
     }
     case "sftp": {
-      const auth = requireEnum(asString(cfg.auth), ["private_key", "password"] as const, "sftp.auth");
+      const auth = requireEnum(
+        requireString(cfg.auth, "sftp.auth"),
+        ["private_key", "password"] as const,
+        "sftp.auth",
+      );
       return {
         ...base,
         kind: "sftp",
         config: {
-          host: asString(cfg.host),
-          port: asNumber(cfg.port, 22),
-          username: asString(cfg.username),
-          path: asString(cfg.path),
-          prefix: asString(cfg.prefix),
-          host_key_pins: asStringArray(cfg.host_key_pins),
+          host: requireString(cfg.host, "sftp.host"),
+          port: requirePort(cfg.port, "sftp.port"),
+          username: requireString(cfg.username, "sftp.username"),
+          path: requireString(cfg.path, "sftp.path"),
+          prefix: optionalStringOrEmpty(cfg.prefix, "sftp.prefix"),
+          host_key_pins: requireStringArrayOrNull(cfg.host_key_pins, "sftp.host_key_pins"),
           auth,
         },
       };
@@ -313,8 +380,8 @@ export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
         ...base,
         kind: "filesystem",
         config: {
-          path: asString(cfg.path),
-          prefix: asString(cfg.prefix),
+          path: requireString(cfg.path, "filesystem.path"),
+          prefix: optionalStringOrEmpty(cfg.prefix, "filesystem.prefix"),
         },
       };
     default:
@@ -325,7 +392,7 @@ export function decodeBackupTarget(raw: BackupTargetInfo): BackupTarget {
 export function decodeBackupPolicy(raw: BackupPolicyInfo): BackupPolicy {
   const sourceKind = requireEnum(raw.source_kind, SOURCE_KINDS, "policy.source_kind");
   const misfire = requireEnum(raw.misfire_policy, MISFIRE_POLICIES, "policy.misfire_policy");
-  const specObj = raw.source_spec && typeof raw.source_spec === "object" ? (raw.source_spec as Record<string, unknown>) : {};
+  const specObj = asRecord(raw.source_spec, "policy.source_spec");
   const retObj = asRecord(raw.retention, "policy.retention");
   return {
     id: raw.id,
@@ -333,23 +400,23 @@ export function decodeBackupPolicy(raw: BackupPolicyInfo): BackupPolicy {
     source_kind: sourceKind,
     node_id: raw.node_id ?? undefined,
     source_spec: {
-      service_name: typeof specObj.service_name === "string" ? specObj.service_name : undefined,
-      mounts: Array.isArray(specObj.mounts) ? asStringArray(specObj.mounts) : undefined,
-      paths: Array.isArray(specObj.paths) ? asStringArray(specObj.paths) : undefined,
+      service_name: optionalString(specObj.service_name, "policy.source_spec.service_name"),
+      mounts: optionalStringArray(specObj.mounts, "policy.source_spec.mounts"),
+      paths: optionalStringArray(specObj.paths, "policy.source_spec.paths"),
     },
     target_id: raw.target_id,
     schedule_expr: raw.schedule_expr,
     timezone: raw.timezone,
     misfire_policy: misfire,
     retention: {
-      keep_last: asNumber(retObj.keep_last, 1),
-      hourly: asNumber(retObj.hourly, 0),
-      daily: asNumber(retObj.daily, 0),
-      weekly: asNumber(retObj.weekly, 0),
-      monthly: asNumber(retObj.monthly, 0),
-      yearly: asNumber(retObj.yearly, 0),
-      max_age_days: asNumber(retObj.max_age_days, 0),
-      min_keep: asNumber(retObj.min_keep, 1),
+      keep_last: requireInt(retObj.keep_last, "policy.retention.keep_last", { min: 1 }),
+      hourly: optionalNonNegativeIntOrZero(retObj.hourly, "policy.retention.hourly"),
+      daily: optionalNonNegativeIntOrZero(retObj.daily, "policy.retention.daily"),
+      weekly: optionalNonNegativeIntOrZero(retObj.weekly, "policy.retention.weekly"),
+      monthly: optionalNonNegativeIntOrZero(retObj.monthly, "policy.retention.monthly"),
+      yearly: optionalNonNegativeIntOrZero(retObj.yearly, "policy.retention.yearly"),
+      max_age_days: optionalNonNegativeIntOrZero(retObj.max_age_days, "policy.retention.max_age_days"),
+      min_keep: requireInt(retObj.min_keep, "policy.retention.min_keep", { min: 1 }),
     },
     verify_schedule_expr: raw.verify_schedule_expr ?? undefined,
     restore_drill_days: raw.restore_drill_days,

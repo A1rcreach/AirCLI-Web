@@ -9,8 +9,4 @@ export const servicesModule: ModuleManifest = {
   descriptionKey: "module.services.desc",
   icon: Boxes,
   requires: "service.list",
-  resolveGate: (segments) =>
-    segments[0] && segments[0] !== "new" && segments[0] !== "adopt"
-      ? { requires: "service.show", resource: segments[0] }
-      : null,
 };

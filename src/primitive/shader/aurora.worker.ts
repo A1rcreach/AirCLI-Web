@@ -15,21 +15,33 @@ export type AuroraWorkerInbound =
     }
   | { readonly type: "quality"; readonly quality: AuroraQualityParams }
   | { readonly type: "resize"; readonly width: number; readonly height: number; readonly dpr: number }
-  | { readonly type: "theme"; readonly theme: string }
+  | { readonly type: "theme"; readonly theme: string; readonly ackId?: number }
   | { readonly type: "visibility"; readonly hidden: boolean }
   | { readonly type: "motion"; readonly reduced: boolean }
   | { readonly type: "dispose" };
 
 export type AuroraWorkerOutbound =
   | { readonly type: "ready" }
-  | { readonly type: "fallback" };
+  | { readonly type: "fallback" }
+  | { readonly type: "theme-ack"; readonly ackId: number };
 
 interface WorkerScopeLike {
   onmessage: ((event: MessageEvent<AuroraWorkerInbound>) => void) | null;
   postMessage(message: AuroraWorkerOutbound): void;
 }
 
-const workerScope = globalThis as unknown as WorkerScopeLike;
+function isWorkerScope(scope: object): scope is WorkerScopeLike {
+  return "postMessage" in scope && typeof scope.postMessage === "function" && "onmessage" in scope;
+}
+
+function getWorkerScope(): WorkerScopeLike {
+  if (!isWorkerScope(globalThis)) {
+    throw new Error("aurora.worker 必须在 Web Worker 上下文中运行");
+  }
+  return globalThis;
+}
+
+const workerScope = getWorkerScope();
 
 let renderer: AuroraWebGLRenderer | null = null;
 let isHidden = false;
@@ -86,6 +98,9 @@ workerScope.onmessage = (event: MessageEvent<AuroraWorkerInbound>) => {
     }
     case "theme": {
       renderer?.setTheme(msg.theme);
+      if (msg.ackId !== undefined) {
+        workerScope.postMessage({ type: "theme-ack", ackId: msg.ackId });
+      }
       break;
     }
     case "visibility": {

@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Pencil, Plus, Send, Trash2 } from "lucide-react";
 import type { NotifyChannelInfo, NotifyChannelTestResult } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { CHANNEL_KINDS, channelKindTone, isChannelKind, type ChannelKind } from "../../primitive/status";
-import { Skeleton } from "../../primitive/loading";
+import { Skeleton } from "../../components/base/Skeleton";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { ConfirmButton } from "../../components/base/ConfirmButton";
@@ -12,8 +13,8 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Switch } from "../../components/base/Switch";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { Time } from "../../components/composite/Time";
-import { WriteOnlySecretField } from "../../components/composite/WriteOnlySecretField";
+import { Time } from "../../domain-ui/composite/Time";
+import { WriteOnlySecretField } from "../../domain-ui/composite/WriteOnlySecretField";
 import { FormDialogFooter } from "./FormPrimitives";
 import {
   channelInfoToDraft,

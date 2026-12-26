@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { useI18n } from "../../i18n/i18n-context";
+import { useUILocale } from "./ui-locale-context";
 import { buttonClassName, type ButtonSize } from "./button-styles";
 import { Tooltip } from "./Tooltip";
 
@@ -22,7 +22,7 @@ type Phase = "idle" | "holding" | "done";
  * 键盘：按住空格或回车。进度是功能反馈，减少动效时仍保留线性进度。
  */
 export function HoldToConfirmButton({ children, onConfirm, holdMs, size = "md", icon, unavailableReason, className }: HoldToConfirmButtonProps) {
-  const { t } = useI18n();
+  const labels = useUILocale();
   const [phase, setPhase] = useState<Phase>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hintId = useId();
@@ -54,7 +54,7 @@ export function HoldToConfirmButton({ children, onConfirm, holdMs, size = "md", 
     if (e.key === " " || e.key === "Enter") cancel();
   };
 
-  const label = phase === "holding" ? t("confirm.holding") : phase === "done" ? t("confirm.done") : children;
+  const label = phase === "holding" ? labels.confirmHolding : phase === "done" ? labels.confirmDone : children;
   const button = (
     <button
       type="button"
@@ -90,12 +90,12 @@ export function HoldToConfirmButton({ children, onConfirm, holdMs, size = "md", 
         {label}
       </span>
       <span id={hintId} className="sr-only">
-        {unavailableReason ?? t("confirm.holdHint", { seconds: (holdMs / 1000).toFixed(1) })}
+        {unavailableReason ?? labels.confirmHoldHint((holdMs / 1000).toFixed(1))}
       </span>
       <span className="sr-only" aria-live="polite">
-        {phase === "done" ? t("confirm.done") : ""}
+        {phase === "done" ? labels.confirmDone : ""}
       </span>
     </button>
   );
-  return <Tooltip content={unavailableReason ?? t("confirm.holdHint", { seconds: (holdMs / 1000).toFixed(1) })}>{button}</Tooltip>;
+  return <Tooltip content={unavailableReason ?? labels.confirmHoldHint((holdMs / 1000).toFixed(1))}>{button}</Tooltip>;
 }

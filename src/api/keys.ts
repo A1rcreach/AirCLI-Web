@@ -1,4 +1,5 @@
 import type { QueryKey } from "@tanstack/react-query";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 
 /**
  * 全站唯一的 TanStack Query Key 工厂与匹配器（单一真相源）。
@@ -12,7 +13,7 @@ import type { QueryKey } from "@tanstack/react-query";
 
 export type NodeId = string | null;
 
-const scope = (nodeId: NodeId): string => nodeId ?? "local";
+const scope = (nodeId: NodeId): string => nodeId ?? LOCAL_HOST_ID;
 
 export const queryKeys = {
   host: {
@@ -34,6 +35,9 @@ export const queryKeys = {
         ["host", scope(nodeId), "services", "detail", name, "compose", "files"] as const,
       composeVersion: (nodeId: NodeId, name: string, version: number) =>
         ["host", scope(nodeId), "services", "detail", name, "compose", "version", version] as const,
+      roots: (nodeId: NodeId) => ["host", scope(nodeId), "services", "roots"] as const,
+      rootsIfAllowed: (nodeId: NodeId, allowed: boolean) =>
+        ["host", scope(nodeId), "services", "roots", allowed] as const,
     },
     runtimes: {
       all: (nodeId: NodeId) => ["host", scope(nodeId), "runtimes"] as const,
@@ -42,19 +46,19 @@ export const queryKeys = {
       inventory: (nodeId: NodeId) => ["host", scope(nodeId), "runtimes", "inventory"] as const,
       disk: (nodeId: NodeId) => ["host", scope(nodeId), "runtimes", "disk"] as const,
     },
-    monitoring: {
-      all: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring"] as const,
-      items: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring", "items"] as const,
-      findings: (nodeId: NodeId, openOnly: boolean) => ["host", scope(nodeId), "monitoring", "findings", openOnly] as const,
-      alerts: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring", "alerts"] as const,
-      pending: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring", "pending"] as const,
-      roots: (nodeId: NodeId) => ["host", scope(nodeId), "monitoring", "roots"] as const,
-      rootsIfAllowed: (nodeId: NodeId, allowed: boolean) =>
-        ["host", scope(nodeId), "monitoring", "roots", allowed] as const,
+    discovery: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "discovery"] as const,
+      items: (nodeId: NodeId) => ["host", scope(nodeId), "discovery", "items"] as const,
+      findings: (nodeId: NodeId, openOnly: boolean) => ["host", scope(nodeId), "discovery", "findings", openOnly] as const,
+      pending: (nodeId: NodeId) => ["host", scope(nodeId), "discovery", "pending"] as const,
+    },
+    serviceAlerts: {
+      all: (nodeId: NodeId) => ["host", scope(nodeId), "service-alerts"] as const,
+      alerts: (nodeId: NodeId) => ["host", scope(nodeId), "service-alerts", "alerts"] as const,
       catalogIfAllowed: (nodeId: NodeId, allowed: boolean) =>
-        ["host", scope(nodeId), "monitoring", "catalog", allowed] as const,
+        ["host", scope(nodeId), "service-alerts", "catalog", allowed] as const,
       series: (nodeId: NodeId, name: string, range: string, metrics: string) =>
-        ["host", scope(nodeId), "monitoring", "series", name, range, metrics] as const,
+        ["host", scope(nodeId), "service-alerts", "series", name, range, metrics] as const,
     },
     dashboard: {
       services: (nodeId: NodeId) => ["host", scope(nodeId), "dashboard", "services"] as const,
@@ -103,27 +107,27 @@ export const queryKeys = {
       findings: ["hub", "dashboard", "findings"] as const,
       audit: ["hub", "dashboard", "audit"] as const,
     },
-    nodes: {
-      all: ["hub", "nodes"] as const,
-      /** 节点名录（nodes 模块的 NodeRecord[]，经 sources.nodes.list） */
-      list: ["hub", "nodes", "list"] as const,
-      /** 节点目录（控制面原始 NodeInfo[]，经 client.call("node.list")；与 list 形状不同，必须分开缓存） */
-      directory: ["hub", "nodes", "directory"] as const,
-      hubStatus: ["hub", "nodes", "hub"] as const,
-      /** 控制面原始 node.hub.status（AppFrame 作用域解析用；与 mapped HubStatus 形状不同） */
-      hubStatusRaw: ["hub", "nodes", "hub-raw"] as const,
-      detail: (id: string) => ["hub", "nodes", "detail", id] as const,
-      tokens: ["hub", "nodes", "tokens"] as const,
-      syncJobs: ["hub", "nodes", "sync"] as const,
-      syncJob: (id: string) => ["hub", "nodes", "sync", id] as const,
-      restoreJobs: ["hub", "nodes", "restore"] as const,
-      restoreJob: (id: string) => ["hub", "nodes", "restore", id] as const,
-      telemetryTraffic: (month?: string) => ["hub", "nodes", "telemetry-traffic", month ?? "current"] as const,
-      telemetryLatest: ["hub", "nodes", "telemetry-latest"] as const,
+    fleet: {
+      all: ["hub", "fleet"] as const,
+      list: ["hub", "fleet", "list"] as const,
+      directory: ["hub", "fleet", "directory"] as const,
+      hubStatus: ["hub", "fleet", "hub"] as const,
+      hubStatusRaw: ["hub", "fleet", "hub-raw"] as const,
+      detail: (id: string) => ["hub", "fleet", "detail", id] as const,
+      tokens: ["hub", "fleet", "tokens"] as const,
+      telemetryTraffic: (month?: string) => ["hub", "fleet", "telemetry-traffic", month ?? "current"] as const,
+      telemetryLatest: ["hub", "fleet", "telemetry-latest"] as const,
       telemetrySeries: (id: string, windowMinutes: number) =>
-        ["hub", "nodes", "detail", id, "telemetry-series", windowMinutes] as const,
+        ["hub", "fleet", "detail", id, "telemetry-series", windowMinutes] as const,
       dashboardSeries: (windowMinutes: number, nodeIds: string) =>
-        ["hub", "nodes", "dashboard-series", windowMinutes, nodeIds] as const,
+        ["hub", "fleet", "dashboard-series", windowMinutes, nodeIds] as const,
+    },
+    syncRestore: {
+      all: ["hub", "sync-restore"] as const,
+      syncJobs: ["hub", "sync-restore", "sync"] as const,
+      syncJob: (id: string) => ["hub", "sync-restore", "sync", id] as const,
+      restoreJobs: ["hub", "sync-restore", "restore"] as const,
+      restoreJob: (id: string) => ["hub", "sync-restore", "restore", id] as const,
     },
     certs: {
       all: ["hub", "certs"] as const,
@@ -219,9 +223,10 @@ export const queryMatchers = {
     matchHostDomain("services", (k) => k[3] === "detail" && k[4] === name),
   hostServices: matchHostDomain("services"),
   hostRuntimes: matchHostDomain("runtimes"),
-  hostMonitoring: matchHostDomain("monitoring"),
+  hostDiscovery: matchHostDomain("discovery"),
+  hostServiceAlerts: matchHostDomain("service-alerts"),
   /** 任意节点的待确认发现对象 */
-  hostDiscoveryPending: matchHostDomain("monitoring", (k) => k[3] === "pending"),
+  hostDiscoveryPending: matchHostDomain("discovery", (k) => k[3] === "pending"),
   hostDashboardServices: matchHostDomain("dashboard", (k) => k[3] === "services"),
   hostSites: matchHostDomain("sites"),
   hostCerts: matchHostDomain("certs"),

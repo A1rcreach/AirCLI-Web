@@ -1,5 +1,5 @@
 import { Compass } from "lucide-react";
-import { AppLink } from "../routing";
+import { AppLink } from "../navigation";
 import { useI18n } from "../i18n/i18n-context";
 import { PageScaffold } from "../layout/PageScaffold";
 import { EmptyState } from "../components/composite/EmptyState";

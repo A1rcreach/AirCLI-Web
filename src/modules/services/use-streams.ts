@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNodeScope } from "../../node-scope";
+import { LOCAL_HOST_ID } from "../../primitive/local-host";
 import { LOG_FOLLOW_MS, STATS_POLL_MS, STATS_WINDOW_MS, type TimedSample } from "./model";
 import type { LogLine, LogQuery, ServicesSource } from "./source";
 
@@ -18,7 +19,7 @@ interface StatsState {
  */
 export function useStatsStream(source: ServicesSource, name: string, enabled: boolean): { samples: readonly TimedSample[]; error: unknown } {
   const { nodeId } = useNodeScope();
-  const key = `${nodeId ?? "local"}|${name}`;
+  const key = `${nodeId ?? LOCAL_HOST_ID}|${name}`;
   const [state, setState] = useState<StatsState>({ key: "", samples: [], error: null });
   useEffect(() => {
     if (!enabled) return;
@@ -71,7 +72,7 @@ interface LogState {
  */
 export function useLogStream(source: ServicesSource, name: string, query: LogQuery, follow: boolean) {
   const { nodeId } = useNodeScope();
-  const key = `${nodeId ?? "local"}|${name}|${query.since ? "since:" + query.since : "tail:" + (query.tail ?? 0)}`;
+  const key = `${nodeId ?? LOCAL_HOST_ID}|${name}|${query.since ? "since:" + query.since : "tail:" + (query.tail ?? 0)}`;
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<LogState>({ key: "", lines: [], cursor: "", cut: false, error: null, arrived: 0, done: false });
   const cursor = useRef<{ key: string; value: string }>({ key: "", value: "" });

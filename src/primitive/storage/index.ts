@@ -7,7 +7,6 @@ export {
   jsonCodec,
   numberCodec,
   rawStringCodec,
-  useStorageValue,
   type StorageBackend,
   type StorageCodec,
   type StorageStore,

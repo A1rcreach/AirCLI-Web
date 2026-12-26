@@ -1,22 +1,24 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useRef, useState } from "react";
-import { FilePenLine, RefreshCw } from "lucide-react";
+import { FilePenLine } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useNodeTelemetry } from "../../api";
 import { useAvailability } from "../../access";
 import { JitNodePanel } from "../jit/public";
-import { KpiGridSkeleton, ListSkeleton, TelemetryChartGroupSkeleton } from "../../primitive/loading";
-import { useStaggerEntrance } from "../../motion";
+import { KpiGridSkeleton, ListSkeleton, TelemetryChartGroupSkeleton } from "../../components/base/Skeleton";
+import { useStaggerEntrance } from "../../runtime/motion";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { Fields } from "../../components/composite/Fields";
-import { FingerprintText } from "../../components/composite/FingerprintText";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { OsBadge, RegionBadge } from "../../components/visual";
-import { resolveHostMeta } from "../../primitive/host-meta";
-import { unixSeconds, useNow } from "../../primitive/time";
-import { LOCAL_HOST_ID } from "../../routing";
+import { FingerprintText } from "../../domain-ui/composite/FingerprintText";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { OsBadge, RegionBadge } from "../../domain-ui/visual";
+import { resolveHostMeta } from "../../node-scope/host-meta";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
+import { LOCAL_HOST_ID } from "../../primitive/local-host";
 import { PageScaffold } from "../../layout/PageScaffold";
 import {
   asNodeStatus,
@@ -26,12 +28,15 @@ import {
   NodeStatusBadge,
   staleHint,
   useNodeDetailGovernance,
-} from "../nodes/public";
+} from "../fleet/public";
 import { NodeCockpitHero } from "./NodeCockpitHero";
 import { NodeTelemetryBento } from "./NodeTelemetryBento";
 import { NodeDetailPanels } from "./NodeDetailPanels";
 import { NodeCapabilitiesPanel } from "./NodeCapabilitiesPanel";
 import { NodeTopProcessesPanel } from "./NodeTopProcessesPanel";
+import { TopologyMiniPreview } from "../../domain-ui/topology";
+import { useTopologyData } from "../discovery/public";
+import { useNavigation } from "../../navigation";
 import { pct } from "./node-telemetry-format";
 
 export function NodeDetail({ id }: { id: string }) {
@@ -44,6 +49,8 @@ export function NodeDetail({ id }: { id: string }) {
   const [desiredOpen, setDesiredOpen] = useState(false);
   const [windowMinutes, setWindowMinutes] = useState(15);
   const telemetry = useNodeTelemetry(resolvedNodeId, windowMinutes);
+  const { navigate } = useNavigation();
+  const topology = useTopologyData({ hostNodeId: resolvedNodeId });
   const cockpitRef = useRef<HTMLDivElement>(null);
   useStaggerEntrance(cockpitRef, { selector: "[data-cockpit-stage]", y: 14, stagger: 0.08 }, [id, detail.status]);
 
@@ -58,7 +65,6 @@ export function NodeDetail({ id }: { id: string }) {
         <PageScaffold
           title={t("nodes.detail.title")}
           description={t("nodes.detail.desc")}
-          eyebrow={t("nav.host.overview")}
           regionLabel={t("nodes.detail.title")}
         >
           <div className="flex flex-col gap-5">
@@ -95,7 +101,7 @@ export function NodeDetail({ id }: { id: string }) {
           country: n.labels.country,
           os: n.labels.os,
           arch: n.labels.arch,
-          capabilities: n.capabilities,
+          hostCapabilities: n.hostCapabilities,
           role: n.labels.role,
         });
 
@@ -106,7 +112,6 @@ export function NodeDetail({ id }: { id: string }) {
           <PageScaffold
             title={title}
             description={t("nodes.detail.desc")}
-            eyebrow={t("nav.host.overview")}
             regionLabel={title}
             meta={
               <div className="flex flex-wrap items-center gap-1.5">
@@ -118,9 +123,7 @@ export function NodeDetail({ id }: { id: string }) {
             }
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
-                  {t("common.refresh")}
-                </Button>
+                <RefreshButton onClick={reload} />
               </div>
             }
           >
@@ -154,6 +157,19 @@ export function NodeDetail({ id }: { id: string }) {
                 onEdit={() => setEditing(true)}
               />
 
+              <TopologyMiniPreview
+                graph={topology.graph}
+                hostNodeId={n.id}
+                loading={topology.loading}
+                onOpenFull={(focus) =>
+                  void navigate({
+                    to: "/hosts/$hostId/discovery",
+                    params: { hostId: id },
+                    search: { view: "topology", focus },
+                  })
+                }
+              />
+
               <NodeDetailPanels latest={latest} />
               <NodeCapabilitiesPanel capabilities={latest?.capabilities} />
               <NodeTopProcessesPanel nodeId={n.id} online={online} />
@@ -166,7 +182,7 @@ export function NodeDetail({ id }: { id: string }) {
                       title={
                         <span className="flex flex-wrap items-center gap-3">
                           <span className="font-mono text-sm font-medium text-fg-secondary">{n.id}</span>
-                          {staleHint(n.status, n.inventoryStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
+                          {staleHint(n.status, n.inventoryStale, n.hostCapabilitiesStale) ? <Badge tone="warning">{t("nodes.inventory.stale")}</Badge> : null}
                         </span>
                       }
                     />
@@ -187,11 +203,12 @@ export function NodeDetail({ id }: { id: string }) {
                           ],
                           [
                             t("nodes.col.capabilities"),
-                            n.capabilities.length ? (
+                            n.hostCapabilities.length ? (
                               <span key="caps" className="flex flex-wrap gap-1.5">
-                                {n.capabilities.map((c) => (
-                                  <Badge key={c} tone="neutral">
-                                    {c}
+                                {n.hostCapabilities.map((c) => (
+                                  <Badge key={c.kind} tone={c.state === "ready" ? "success" : c.state === "stopped" ? "warning" : "neutral"}>
+                                    {c.kind}
+                                    {c.state && c.state !== "ready" ? ` · ${c.state}` : ""}
                                   </Badge>
                                 ))}
                               </span>
@@ -220,7 +237,7 @@ export function NodeDetail({ id }: { id: string }) {
                   <Card as="section">
                     <CardHeader title={t("nodes.inventory.title")} />
                     <CardBody className="flex flex-col gap-2">
-                      {staleHint(n.status, n.inventoryStale) ? (
+                      {staleHint(n.status, n.inventoryStale, n.hostCapabilitiesStale) ? (
                         <p className="text-sm text-state-warning">{t("nodes.inventory.staleHint")}</p>
                       ) : null}
                       <p className="text-xs text-fg-tertiary">

@@ -1,20 +1,21 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeft, ShieldCheck, UserRound } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { DangerZone, DetailSection } from "../../components/composite/DetailSection";
 import { Fields } from "../../components/composite/Fields";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { TableSkeleton } from "../../primitive/loading";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { useAvailability } from "../../access";
 import { NoAccessPage } from "../../layout/NoAccessPage";
 import { useNodeScope } from "../../node-scope";
-import { buildHostPath, useCurrentHostId, useNavigation } from "../../routing";
+import { buildHostPath, useCurrentHostId, useNavigation } from "../../navigation";
 import { canGrantSudo, canRevokeSudo, canToggleLogin, hostUserKindKey } from "./model";
 import { HostUserSshKeysSection } from "./HostUserSshKeysSection";
 import type { HostUser } from "./source";
@@ -93,7 +94,6 @@ export function HostUserDetailPage({ name }: { name: string }) {
   return (
     <PageScaffold
       title={name}
-      eyebrow={t("module.hostUsers")}
       regionLabel={name}
       meta={
         user ? (
@@ -115,9 +115,7 @@ export function HostUserDetailPage({ name }: { name: string }) {
             {t("hostUsers.backToList")}
           </Button>
           {canShowUser ? (
-            <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void detail.reload()}>
-              {t("common.refresh")}
-            </Button>
+            <RefreshButton onClick={() => void detail.reload()} />
           ) : null}
         </>
       }

@@ -63,3 +63,9 @@ export class TemplateNoticeStore {
     await this.refresh();
   }
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    template: TemplateSource;
+  }
+}

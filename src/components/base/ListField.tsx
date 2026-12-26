@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { X } from "lucide-react";
-import { useI18n } from "../../i18n/i18n-context";
+import { useUILocale } from "./ui-locale-context";
 import { FieldFrame } from "./field-frame";
 import { describedBy } from "./field-control";
 
@@ -23,7 +23,7 @@ export interface ListFieldProps {
  * 粘贴多行或逗号分隔的文本一次加多项。失焦时没确认的文字也加进去（不丢输入）。重复的值不再加。
  */
 export function ListField({ label, description, error, optional, placeholder, mono, disabled, value, onChange }: ListFieldProps) {
-  const { t } = useI18n();
+  const labels = useUILocale();
   const id = useId();
   const [draft, setDraft] = useState("");
   const add = (text: string) => {
@@ -46,7 +46,7 @@ export function ListField({ label, description, error, optional, placeholder, mo
             <button
               type="button"
               disabled={disabled}
-              aria-label={t("field.list.remove", { item })}
+              aria-label={labels.fieldListRemove(item)}
               className="grid size-5 place-items-center rounded-xs text-fg-tertiary hover:bg-hover hover:text-fg"
               onClick={() => onChange(value.filter((x) => x !== item))}
             >

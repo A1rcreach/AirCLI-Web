@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { EChartsCoreOption, EChartsType } from "echarts/core";
 import { echarts } from "./echarts";
-import { useHydrationReady } from "../../primitive/perf";
+import { useHydrationReady } from "../../runtime/perf";
 
 interface EChartBoxProps {
   option: EChartsCoreOption;

@@ -3,13 +3,13 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
-import { createTestNodesSource, sampleNode, SAMPLE_HUB } from "../nodes/testing";
+import { createTestFleetSource, sampleNode, SAMPLE_HUB } from "../fleet/testing";
 import { createTestCertSource, siteCert } from "../certificates/testing";
 import { createTestServicesSource, service } from "../services/testing";
-import { createTestMonitorSource, finding } from "../monitoring/testing";
+import { createTestDiscoverySource, finding } from "../discovery/testing";
 import { createTestGatewaySource, gatewaySite, gatewayStatus } from "../sites/testing";
 import { createTestNotificationSource, notification } from "../notifications/testing";
-import { resetFavoriteHosts } from "../../primitive/host-favorites";
+import { resetFavoriteHosts } from "../../node-scope/host-favorites";
 import { resetOverviewHostView } from "./prefs";
 import { STORAGE_KEYS } from "../../primitive/storage";
 import type { AppClient } from "../../api";
@@ -73,7 +73,7 @@ describe("首页（全局主机态势墙）", () => {
   it("渲染旗舰 Bento 首屏（2×3 KPI + 世界小地图联动筛选）、全部主机态势卡、高密度列表双视图与底部待处理事项", async () => {
     const user = userEvent.setup();
     const t = now();
-    const nodesSource = createTestNodesSource({
+    const fleetSource = createTestFleetSource({
       hub: { ...SAMPLE_HUB, nodeId: "hub-tokyo" },
       nodes: [
         sampleNode({
@@ -81,14 +81,14 @@ describe("首页（全局主机态势墙）", () => {
           name: "Tokyo-Hub",
           status: "online",
           labels: { country: "JP", os: "Ubuntu 24.04", ip: "10.0.0.1" },
-          capabilities: ["docker", "systemd"],
+          hostCapabilities: [{ kind: "docker", state: "ready" }, { kind: "systemd", state: "ready" }], hostCapabilitiesAsOf: 1, hostCapabilitiesStale: false,
         }),
         sampleNode({
           id: "edge-sg",
           name: "Singapore-Edge",
           status: "online",
           labels: { country: "SG", os: "Debian 12", ip: "10.0.0.2" },
-          capabilities: ["docker"],
+          hostCapabilities: [{ kind: "docker", state: "ready" }], hostCapabilitiesAsOf: 1, hostCapabilitiesStale: false,
         }),
         sampleNode({
           id: "edge-de",
@@ -145,7 +145,7 @@ describe("首页（全局主机态势墙）", () => {
     await renderRoute("/overview", {
       accessSource: fullAccess(),
       client: makeTelemetryClient(samples),
-      nodesSource,
+      fleetSource,
       certSource: createTestCertSource([
         siteCert({ name: "soon.example", notAfter: t + 5 * 86_400 }),
         siteCert({ name: "ok.example", notAfter: t + 60 * 86_400 }),
@@ -160,7 +160,7 @@ describe("首页（全局主机态势墙）", () => {
         status: gatewayStatus({ phase: "running", sites: 2 }),
         sites: [gatewaySite({ name: "a" }), gatewaySite({ name: "b" })],
       }),
-      monitorSource: createTestMonitorSource({
+      discoverySource: createTestDiscoverySource({
         findings: [finding({ id: 1, subject: "worker", severity: "warning", detail: "退出码 1" })],
       }),
       notificationSource: createTestNotificationSource([notification(1, { read: false })]),
@@ -222,7 +222,7 @@ describe("首页（全局主机态势墙）", () => {
   it("世界小地图点击地区信标可联动筛选主机墙，且离线主机绝不显示陈旧伪遥测百分比", async () => {
     const user = userEvent.setup();
     const t = now();
-    const nodesSource = createTestNodesSource({
+    const fleetSource = createTestFleetSource({
       hub: { ...SAMPLE_HUB, nodeId: "hub-tokyo" },
       nodes: [
         sampleNode({
@@ -293,7 +293,7 @@ describe("首页（全局主机态势墙）", () => {
     await renderRoute("/overview", {
       accessSource: fullAccess(),
       client: makeTelemetryClient(samples),
-      nodesSource,
+      fleetSource,
     });
 
     const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
@@ -325,7 +325,7 @@ describe("首页（全局主机态势墙）", () => {
     await renderRoute("/overview", {
       accessSource: fullAccess(),
       client: makeTelemetryClient([]),
-      nodesSource: createTestNodesSource({
+      fleetSource: createTestFleetSource({
         nodes: [
           sampleNode({ id: "n1", name: "alpha", status: "online" }),
           sampleNode({ id: "n2", name: "beta", status: "online" }),
@@ -333,7 +333,7 @@ describe("首页（全局主机态势墙）", () => {
       }),
       certSource: createTestCertSource([siteCert({ name: "ok.example", notAfter: t + 90 * 86_400 })]),
       servicesSource: createTestServicesSource({ services: [service({ name: "api", phase: "running" })] }),
-      monitorSource: createTestMonitorSource({ findings: [] }),
+      discoverySource: createTestDiscoverySource({ findings: [] }),
       notificationSource: createTestNotificationSource([]),
     });
 
@@ -342,7 +342,7 @@ describe("首页（全局主机态势墙）", () => {
   });
 
   it("1 → N 平滑演进：单主机无 ?view=all 时自动直达单机工作区；携带 ?view=all 时停留在全局态势墙", async () => {
-    const singleNodeSource = createTestNodesSource({
+    const singleNodeSource = createTestFleetSource({
       nodes: [sampleNode({ id: "only-host", name: "Solo-Host", status: "online" })],
     });
 
@@ -350,7 +350,7 @@ describe("首页（全局主机态势墙）", () => {
     const r1 = await renderRoute("/overview", {
       accessSource: fullAccess(),
       client: makeTelemetryClient([]),
-      nodesSource: singleNodeSource,
+      fleetSource: singleNodeSource,
     });
     expect(await screen.findByRole("heading", { name: "Solo-Host" }, { timeout: 5000 })).toBeInTheDocument();
     r1.unmount();
@@ -359,7 +359,7 @@ describe("首页（全局主机态势墙）", () => {
     await renderRoute("/overview?view=all", {
       accessSource: fullAccess(),
       client: makeTelemetryClient([]),
-      nodesSource: singleNodeSource,
+      fleetSource: singleNodeSource,
     });
     const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
     expect(await within(wall).findByText("Solo-Host")).toBeInTheDocument();
@@ -374,7 +374,7 @@ describe("首页（全局主机态势墙）", () => {
     await renderRoute("/overview", {
       accessSource: fullAccess(),
       client: makeTelemetryClient([]),
-      nodesSource: createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [localNode] }),
+      fleetSource: createTestFleetSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [localNode] }),
     });
     const wall = await screen.findByRole("region", { name: "全部主机态势墙" });
     const card = await waitFor(() => {
@@ -418,12 +418,12 @@ describe("首页（全局主机态势墙）", () => {
       status: "online",
       labels: { role: "standalone", os: "Ubuntu 24.04", arch: "arm64" },
     });
-    const standalone = () => createTestNodesSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [localNode] });
+    const standalone = () => createTestFleetSource({ hub: { ...SAMPLE_HUB, mode: "off", nodeId: "" }, nodes: [localNode] });
 
     const r1 = await renderRoute("/overview", {
       accessSource: fullAccess(),
       client: makeTelemetryClient([localSample("local", 42.5)]),
-      nodesSource: standalone(),
+      fleetSource: standalone(),
     });
     let card = await waitFor(() => {
       const el = document.querySelector('[data-host-card="local"]');
@@ -437,7 +437,7 @@ describe("首页（全局主机态势墙）", () => {
     await renderRoute("/overview", {
       accessSource: fullAccess(),
       client: makeTelemetryClient([localSample("node-7f3a", 77.7)]),
-      nodesSource: standalone(),
+      fleetSource: standalone(),
     });
     card = await waitFor(() => {
       const el = document.querySelector('[data-host-card="local"]');
@@ -450,11 +450,11 @@ describe("首页（全局主机态势墙）", () => {
 
 describe("首页加载骨架屏", () => {
   it("节点数据首次 pending 且尚无缓存主机时渲染 1:1 HostGridSkeleton 而非品牌加载器", async () => {
-    const pendingNodes = createTestNodesSource({ hub: { ...SAMPLE_HUB, nodeId: "hub-tokyo" }, nodes: [] });
+    const pendingNodes = createTestFleetSource({ hub: { ...SAMPLE_HUB, nodeId: "hub-tokyo" }, nodes: [] });
     pendingNodes.list = () => new Promise(() => {});
     const { container } = await renderRoute("/overview", {
       accessSource: fullAccess(),
-      nodesSource: pendingNodes,
+      fleetSource: pendingNodes,
       client: makeTelemetryClient([]),
     });
     await waitFor(() => expect(container.querySelector("[data-skeleton-variant='host-grid']")).not.toBeNull());

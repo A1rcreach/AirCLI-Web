@@ -24,3 +24,9 @@ export function createControlHostGroupsSource(transport: ControlTransport): Host
     removeMember: (group, user) => write("group.member.remove", { group, host_user: user } satisfies GroupMemberParams),
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    hostGroups: HostGroupsSource;
+  }
+}

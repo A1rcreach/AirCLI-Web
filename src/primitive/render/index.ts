@@ -7,6 +7,7 @@ export type {
   RenderMaterialTier,
   RenderProbeEnv,
   RenderRuntimeState,
+  AuroraStageOwner,
   RenderStrategyId,
 } from "./types";
 export {
@@ -26,3 +27,5 @@ export { OffscreenCanvasWorkerStrategy, type OffscreenWorkerStrategyOptions } fr
 export { MainThreadWebGLStrategy, type MainThreadWebGLStrategyOptions } from "./strategies/mainThreadWebGL";
 export { CssSilkAuroraStrategy } from "./strategies/cssSilkAurora";
 export { defaultRenderRegistry, RenderRegistry } from "./registry";
+export { resolveAuroraStageOwner } from "./types";
+export { registerStageThemeCommitter } from "../theme/stage-barrier";

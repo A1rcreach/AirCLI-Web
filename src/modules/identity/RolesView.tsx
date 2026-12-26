@@ -1,17 +1,19 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState, type ReactNode } from "react";
-import { Lock, RefreshCw } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
-import { Button } from "../../components/base/Button";
+
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { useDomainQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { unixSeconds, useNow } from "../../primitive/time";
-import { Time } from "../../components/composite/Time";
-import { useNavigation } from "../../routing";
+import { useSources } from "../../ports";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
+import { Time } from "../../domain-ui/composite/Time";
+import { useNavigation } from "../../navigation";
 import { TemplateNotice } from "./TemplateNotice";
 import { IdentityScaffold } from "./IdentityScaffold";
 import type { Role } from "./source";
@@ -46,9 +48,7 @@ export function RolesView({ detail }: { detail: ReactNode }) {
       <IdentityScaffold
         section="roles"
         actions={
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={roles.reload}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={roles.reload} />
         }
       >
         <TemplateNotice placement="roles" />

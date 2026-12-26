@@ -1,7 +1,7 @@
-import { AppLink } from "../routing";
+import { AppLink } from "../navigation";
 import { useI18n } from "../i18n/i18n-context";
 import { PageScaffold } from "../layout/PageScaffold";
-import { ErrorCallout } from "../components/composite/ErrorCallout";
+import { ErrorCallout } from "../domain-ui/composite/ErrorCallout";
 
 /** 路由渲染或加载出错时的页面（由 src/routing 的错误边界装配）：说明、技术细节、重试与回到总览。 */
 export function ErrorPage({ error, onRetry }: { error: unknown; onRetry: () => void }) {

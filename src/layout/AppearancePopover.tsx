@@ -22,22 +22,24 @@ import { useI18n } from "../i18n/i18n-context";
 import { LOCALES, type Locale } from "../i18n/locale";
 import { useTheme } from "../theme/theme-context";
 import { extractOriginFromEvent } from "../primitive/theme";
-import { useSoundscape } from "../primitive/soundscape";
+import { useSoundscape } from "../runtime/soundscape";
 import {
-  APPEARANCE_THEMES,
   patchAppearancePrefs,
-  useAppearancePrefs,
   type AppearanceDensityChoice,
   type AppearanceMotionChoice,
-  type AppearanceThemeChoice,
-} from "../theme/appearance-prefs";
+} from "../primitive/appearance-prefs";
+import { useAppearancePrefs } from "../runtime/appearance-prefs";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
-import { SPRING_SNAPPY } from "../motion";
+import { SPRING_SNAPPY } from "../runtime/motion";
 import { Tooltip } from "../components/base/Tooltip";
+import { ThemePreviewSwatch } from "../components/base/ThemePreviewSwatch";
+
+const QUICK_APPEARANCE_THEMES = ["dark", "light", "glass", "system"] as const;
+type QuickAppearanceThemeChoice = (typeof QUICK_APPEARANCE_THEMES)[number];
 
 const THEME_META: Readonly<
   Record<
-    AppearanceThemeChoice,
+    QuickAppearanceThemeChoice,
     {
       readonly labelKey:
         | "shell.appearance.theme.dark"
@@ -145,7 +147,7 @@ export function AppearancePopover() {
                 transition={SPRING_SNAPPY}
                 data-surface="overlay"
                 data-part="appearance-popover"
-                className="overflow-hidden rounded-xl border border-(--overlay-border) bg-(--overlay-bg) p-3.5 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur)"
+                className="material-overlay relative overflow-hidden rounded-xl border-transparent p-3.5"
               >
                 {/* 弹层页头 */}
                 <div className="mb-3 flex items-center gap-2.5 border-b border-line-subtle pb-2.5">
@@ -168,7 +170,7 @@ export function AppearancePopover() {
                     {t("shell.appearance.theme")}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    {APPEARANCE_THEMES.map((choice) => {
+                    {QUICK_APPEARANCE_THEMES.map((choice) => {
                       const meta = THEME_META[choice];
                       const Icon = meta.icon;
                       const selected = themeSetting === choice;
@@ -187,19 +189,8 @@ export function AppearancePopover() {
                               : "border-line-subtle bg-inset/50 hover:border-line hover:bg-hover",
                           )}
                         >
-                          {/* 迷你色板预览 */}
-                          <div className="ac-theme-swatch w-full p-1.5" data-swatch={choice} aria-hidden>
-                            <div className="ac-swatch-card flex h-full flex-col justify-between rounded-[4px] p-1.5">
-                              <div className="flex items-center gap-1">
-                                <span className="ac-swatch-accent h-1 w-6 rounded-full" />
-                                <span className="ac-swatch-line h-1 w-3 rounded-full opacity-60" />
-                              </div>
-                              <div className="space-y-1">
-                                <span className="ac-swatch-line block h-1 w-9 rounded-full" />
-                                <span className="ac-swatch-line block h-1 w-6 rounded-full opacity-60" />
-                              </div>
-                            </div>
-                          </div>
+                          {/* 迷你色板预览（单一真相源：直接消费真实 data-theme 语义令牌） */}
+                          <ThemePreviewSwatch theme={choice} />
 
                           <div className="flex items-center justify-between gap-1 px-0.5">
                             <span className="inline-flex min-w-0 items-center gap-1 text-xs font-medium text-fg">

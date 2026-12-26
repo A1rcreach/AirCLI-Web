@@ -78,7 +78,10 @@ export function createTestBackupsSource(data: TestBackupsData = {}): BackupsSour
       return targets;
     },
     async createTarget(params) {
-      calls.push(`target.create ${params.name}`);
+      if (typeof params.enabled !== "boolean") {
+        throw new Error("backup.target.create requires explicit boolean enabled");
+      }
+      calls.push(`target.create ${params.name} enabled=${String(params.enabled)}`);
       const created = decodeBackupTarget({
         id: `tgt-${targets.length + 1}`,
         name: params.name,
@@ -103,7 +106,10 @@ export function createTestBackupsSource(data: TestBackupsData = {}): BackupsSour
       return created;
     },
     async updateTarget(params) {
-      calls.push(`target.update ${params.id} ${params.secret_action}`);
+      if (typeof params.enabled !== "boolean") {
+        throw new Error("backup.target.update requires explicit boolean enabled");
+      }
+      calls.push(`target.update ${params.id} ${params.secret_action} enabled=${String(params.enabled)}`);
       const idx = targets.findIndex((t) => t.id === params.id);
       const prev = targets[idx];
       if (!prev) throw new Error("target not found");

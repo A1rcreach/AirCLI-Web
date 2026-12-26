@@ -143,3 +143,9 @@ export function createControlAuditSource(hub: ControlTransport, host: ControlTra
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    audit: AuditSource;
+  }
+}

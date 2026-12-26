@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { clsx } from "clsx";
-import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
+import { BREAKPOINTS } from "../../primitive/viewport";
+import { useViewportWidth } from "../../runtime/viewport";
 
 export type Column<T> = {
   key: string;
@@ -24,6 +25,7 @@ interface DataTableProps<T> {
   rows: readonly T[];
   rowKey: (row: T) => string;
   selectedKey?: string | null;
+  focusedKey?: string | null;
   onSelect?: (row: T) => void;
   rowTone?: (row: T) => "danger" | "muted" | undefined;
   empty?: ReactNode;
@@ -34,7 +36,7 @@ interface DataTableProps<T> {
  * 数据表：宽屏是带表头带的卡片表；窄屏改成适合手指的卡片列表（主行 + 辅行 + 可选 meta），
  * 避免次要列硬挤或随意折行。列可通过 priority 控制窄屏呈现。
  */
-export function DataTable<T>({ label, columns, rows, rowKey, selectedKey, onSelect, rowTone, empty, className }: DataTableProps<T>) {
+export function DataTable<T>({ label, columns, rows, rowKey, selectedKey, focusedKey, onSelect, rowTone, empty, className }: DataTableProps<T>) {
   const narrow = useViewportWidth() < BREAKPOINTS.narrow;
   if (narrow) {
     return (
@@ -44,6 +46,7 @@ export function DataTable<T>({ label, columns, rows, rowKey, selectedKey, onSele
         rows={rows}
         rowKey={rowKey}
         selectedKey={selectedKey}
+        focusedKey={focusedKey}
         onSelect={onSelect}
         rowTone={rowTone}
         empty={empty}
@@ -74,10 +77,13 @@ export function DataTable<T>({ label, columns, rows, rowKey, selectedKey, onSele
           {rows.map((row) => {
             const key = rowKey(row);
             const selected = selectedKey === key;
+            const focused = focusedKey === key && !selected;
             const tone = rowTone?.(row);
             return (
               <tr
                 key={key}
+                data-queue-row={key}
+                data-queue-focused={focused ? "true" : undefined}
                 tabIndex={onSelect ? 0 : undefined}
                 aria-selected={onSelect ? selected : undefined}
                 onClick={onSelect ? () => onSelect(row) : undefined}
@@ -85,6 +91,7 @@ export function DataTable<T>({ label, columns, rows, rowKey, selectedKey, onSele
                 className={clsx(
                   "border-b border-line-subtle transition-colors duration-fast last:border-b-0 hover:bg-hover",
                   onSelect && "cursor-pointer outline-none focus-visible:bg-hover focus-visible:shadow-[inset_2px_0_0_var(--color-focus)]",
+                  focused && "bg-hover/75 shadow-[inset_2px_0_0_var(--color-focus)]",
                   selected && "bg-selected shadow-[inset_2px_0_0_var(--color-accent)]",
                   tone === "danger" && "bg-state-danger-soft/40",
                   tone === "muted" && "text-fg-tertiary",
@@ -104,7 +111,7 @@ export function DataTable<T>({ label, columns, rows, rowKey, selectedKey, onSele
   );
 }
 
-function MobileCards<T>({ label, columns, rows, rowKey, selectedKey, onSelect, rowTone, empty, className }: DataTableProps<T>) {
+function MobileCards<T>({ label, columns, rows, rowKey, selectedKey, focusedKey, onSelect, rowTone, empty, className }: DataTableProps<T>) {
   const primary = columns.find((c) => c.priority === "primary") ?? columns[0];
   const meta = columns.filter((c) => c.priority === "meta");
   const secondary = columns
@@ -129,6 +136,7 @@ function MobileCards<T>({ label, columns, rows, rowKey, selectedKey, onSelect, r
       {rows.map((row) => {
         const key = rowKey(row);
         const selected = selectedKey === key;
+        const focused = focusedKey === key && !selected;
         const tone = rowTone?.(row);
         const body = (
           <>
@@ -151,12 +159,13 @@ function MobileCards<T>({ label, columns, rows, rowKey, selectedKey, onSelect, r
         const cls = clsx(
           "flex w-full flex-col gap-1.5 rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) px-4 py-3 text-left shadow-(--card-shadow) transition-[border-color,background-color,box-shadow] duration-fast",
           onSelect && "active:scale-[0.99] outline-none focus-visible:border-accent focus-visible:shadow-(--focus-ring)",
+          focused && "border-focus/60 bg-hover/75 shadow-[inset_2px_0_0_var(--color-focus)]",
           selected && "border-accent/40 bg-selected shadow-[inset_2px_0_0_var(--color-accent)]",
           tone === "danger" && "border-state-danger/25 bg-state-danger-soft/30",
           tone === "muted" && "opacity-70",
         );
         return (
-          <li key={key}>
+          <li key={key} data-queue-row={key}>
             {onSelect ? (
               <button type="button" aria-selected={selected} onClick={() => onSelect(row)} className={cls}>
                 {body}

@@ -9,6 +9,7 @@ import {
 } from "./registry";
 import { THEMES, type MaterialTier, type ThemeManifest, type ThemeName } from "./types";
 import { includesLiteral } from "../primitive/includes-literal";
+export { asThemeId, isThemeId, tryThemeId, type ThemeId } from "../primitive/nominal";
 
 export {
   THEMES,
@@ -19,16 +20,9 @@ export {
   resolveMaterialTier,
 };
 export type {
-  ButtonSkinProps,
-  ButtonSkinSize,
-  ButtonSkinVariant,
-  CardSkinProps,
   ColorScheme,
   MaterialTier,
   MotionPreset,
-  OverlayPart,
-  OverlaySkinProps,
-  SidebarChromeSkinProps,
   SoundscapePreset,
   StageAmbient,
   StagePreset,
@@ -40,9 +34,6 @@ export type {
   ThemeName,
   ThemePlugin,
   ThemeRuntimeBundle,
-  ThemeSkinMap,
-  ThemeSkinSlot,
-  TopbarChromeSkinProps,
 } from "./types";
 export type { MaterialTierOptions } from "./registry";
 

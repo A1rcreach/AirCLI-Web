@@ -4,16 +4,17 @@ import { useI18n } from "../../i18n/i18n-context";
 
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Button } from "../../components/base/Button";
 import { Disclosure } from "../../components/base/Disclosure";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { unixSeconds, useNow } from "../../primitive/time";
-import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
+import { useSources } from "../../ports";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
+import { AppLink, useCurrentHostId, useNavigation } from "../../navigation";
 import { ExpiryBadge } from "./labels";
 import { certKindLabel, chainLength, type CertSearch } from "./model";
 

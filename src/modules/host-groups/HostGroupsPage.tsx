@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { Plus, RefreshCw, UserMinus, UserPlus, UsersRound } from "lucide-react";
+import { Plus, UserMinus, UserPlus, UsersRound } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
@@ -7,13 +8,13 @@ import { Badge } from "../../components/base/Badge";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { TableSkeleton } from "../../primitive/loading";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useNodeScope } from "../../node-scope";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { describeCause, useAvailability } from "../../access";
 import { useHostUsersList } from "../host-users/public";
 import type { HostGroup } from "./source";
@@ -139,9 +140,7 @@ export function HostGroupsPage() {
       regionLabel={t("module.hostGroups")}
       actions={
         <>
-          <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void groups.reload()}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={() => void groups.reload()} />
           <Button
             variant="primary"
             size="sm"

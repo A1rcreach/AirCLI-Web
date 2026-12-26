@@ -3,10 +3,10 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
-import { createTestNodesSource, sampleNode } from "../nodes/testing";
+import { createTestFleetSource, sampleNode } from "../fleet/testing";
 import { createTestServicesSource, service } from "../services/testing";
 import { createTestCertSource, siteCert } from "../certificates/testing";
-import { createTestMonitorSource, finding } from "../monitoring/testing";
+import { createTestDiscoverySource, finding } from "../discovery/testing";
 import { createTestAuditSource, decision } from "../audit/testing";
 import { createAppClient } from "../../api";
 import { createTelemetryStream, type SessionChannel } from "../../control";
@@ -122,7 +122,7 @@ describe("独立大盘看板（/dashboard）", () => {
           "audit.authz.list": verdict(true),
         },
       }),
-      nodesSource: createTestNodesSource({
+      fleetSource: createTestFleetSource({
         nodes: [
           sampleNode({ id: "n-tokyo", name: "tokyo-hub", status: "online" }),
           sampleNode({ id: "n-edge", name: "edge-sg", status: "online" }),
@@ -135,7 +135,7 @@ describe("独立大盘看板（/dashboard）", () => {
         siteCert({ name: "api.example.com", notAfter: now() + 5 * 86400 }),
         siteCert({ name: "web.example.com", notAfter: now() + 90 * 86400 }),
       ]),
-      monitorSource: createTestMonitorSource({
+      discoverySource: createTestDiscoverySource({
         findings: [finding({ subject: "orphan-container", severity: "warning" })],
       }),
       auditSource: createTestAuditSource({
@@ -187,7 +187,7 @@ describe("独立大盘看板（/dashboard）", () => {
           "cert.list": verdict(true),
         },
       }),
-      nodesSource: createTestNodesSource({
+      fleetSource: createTestFleetSource({
         nodes: [sampleNode({ id: "n-1", name: "node-1", status: "online" })],
       }),
     });
@@ -244,7 +244,7 @@ describe("独立大盘看板（/dashboard）", () => {
           "cert.list": verdict(true),
         },
       }),
-      nodesSource: createTestNodesSource({
+      fleetSource: createTestFleetSource({
         nodes: [sampleNode({ id: "n-tokyo", name: "tokyo-hub", status: "online" })],
       }),
     });

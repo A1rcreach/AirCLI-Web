@@ -8,8 +8,6 @@
  *   - light：浅色，#F6F8FF 宣纸冷白底 + 高对比度主色
  *   - dark（默认）：深色，深空黑曜石底 + 蓝紫极光光带 + 冰蓝高光
  *   - glass：玻璃，亮色 Apple Liquid Glass / visionOS 风格通透光学玻璃与明亮日光光场画布
- *   - violet：紫暗，微紫黑曜石底面与薰衣草高光（保留对比预览）
- *   - slate：冷灰暗，偏蓝灰暗底与冰川冷光（保留对比预览）
  */
 
 @theme static {
@@ -21,6 +19,7 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  --radius-2xl: 20px;
   --radius-full: 9999px;
 
   --font-*: initial;
@@ -92,6 +91,21 @@
 
   --blur-saturate: 1.5;
 
+  /* 5 通道单一所有权语义表面光学令牌（:root 安全回退，保证 dark/light/glass 与既有像素完全等价） */
+  --panel-backdrop-saturate: 172%;
+  --panel-thickness-shadow: 0 0 0 0 transparent;
+  --panel-contact-shadow: var(--elevation-2);
+  --elevated-backdrop-blur: 16px;
+  --elevated-backdrop-saturate: 125%;
+  --chrome-backdrop-filter: blur(calc(36px * var(--perf-blur-scale, 1))) saturate(200%);
+  --panel-backdrop-filter: blur(calc(32px * var(--perf-blur-scale, 1))) saturate(200%);
+  --refractive-panel-bg: var(--card-bg);
+  --refractive-panel-sheen: var(--card-sheen);
+  --refractive-panel-border: var(--color-border-subtle);
+  --refractive-panel-shadow: var(--shadow-sm);
+  --elevated-thickness-shadow: 0 0 0 0 transparent;
+  --elevated-contact-shadow: var(--elevation-3);
+
   --layout-header-height: 48px;
   --layout-statusbar-height: 28px;
   --layout-sidebar-width: 232px;
@@ -99,6 +113,8 @@
   --layout-inspector-width: 368px;
   --layout-content-max-width: 1280px;
 
+  /* 页面常驻浮标（主题工作台入口与面板）：低于抽屉与模态遮罩，打开 Drawer / Dialog 时不得压住浮层页脚 */
+  --z-float: 80;
   --z-drawer: 90;
   --z-overlay: 100;
   --z-popover: 150;
@@ -169,12 +185,12 @@
     radial-gradient(46% 34% at 60% 62%, rgb(159 216 255 / 0.06), transparent 68%),
     linear-gradient(180deg, rgb(18 19 25 / 0.42) 0%, rgb(9 9 13 / 0.08) 60%, transparent 100%);
   --stage-aurora-ribbon-a:
-    radial-gradient(56% 44% at 22% 20%, rgb(59 40 255 / 0.28), transparent 68%),
-    radial-gradient(50% 42% at 74% 18%, rgb(159 216 255 / 0.24), transparent 68%),
-    linear-gradient(116deg, transparent 8%, rgb(106 76 255 / 0.22) 34%, rgb(255 210 227 / 0.22) 56%, rgb(194 237 255 / 0.24) 78%, transparent 94%);
+    radial-gradient(56% 44% at 22% 20%, rgb(255 196 220 / 0.22), transparent 68%),
+    radial-gradient(50% 42% at 74% 18%, rgb(159 216 255 / 0.22), transparent 68%),
+    linear-gradient(116deg, transparent 8%, rgb(255 210 227 / 0.20) 34%, rgb(255 196 220 / 0.18) 56%, rgb(194 237 255 / 0.24) 78%, transparent 94%);
   --stage-aurora-ribbon-b:
     radial-gradient(48% 40% at 76% 46%, rgb(194 237 255 / 0.22), transparent 66%),
-    radial-gradient(46% 38% at 32% 54%, rgb(45 88 255 / 0.20), transparent 68%),
+    radial-gradient(46% 38% at 32% 54%, rgb(255 210 227 / 0.16), transparent 68%),
     linear-gradient(132deg, transparent 14%, rgb(159 216 255 / 0.18) 46%, rgb(255 210 227 / 0.20) 74%, transparent 92%);
   --stage-aurora-svg-opacity: 0.78;
   --brand-edge-glow: rgb(194 237 255 / 0.36);
@@ -215,9 +231,30 @@
 
   /* 1px 光学渐变描边（顶部冷暖受光，底部沉静收拢） */
   --border-gradient-subtle: linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.02) 100%);
-  --border-gradient-card: linear-gradient(148deg, rgb(194 237 255 / 0.26) 0%, rgb(255 255 255 / 0.09) 34%, rgb(255 255 255 / 0.04) 68%, rgb(255 210 227 / 0.16) 100%);
-  --border-gradient-card-hover: linear-gradient(148deg, rgb(194 237 255 / 0.44) 0%, rgb(255 228 237 / 0.26) 44%, rgb(255 255 255 / 0.10) 76%, rgb(159 216 255 / 0.28) 100%);
-  --border-gradient-elevated: linear-gradient(135deg, rgb(255 228 237 / 0.34) 0%, rgb(194 237 255 / 0.28) 38%, rgb(255 255 255 / 0.08) 72%, rgb(159 216 255 / 0.20) 100%);
+  /* 暗色主题 5 通道光学主光源与折射饱和配方（主题工作台可实时热调） */
+  --dark-light-angle: 148deg;
+  --dark-panel-saturate: 176%;
+  --dark-elevated-saturate: 178%;
+  --border-gradient-card-angle: var(--dark-light-angle);
+  --border-gradient-card-stop-1: rgb(255 255 255 / 0.26);
+  --border-gradient-card-stop-1-pos: 0%;
+  --border-gradient-card-stop-2: rgb(226 232 240 / 0.09);
+  --border-gradient-card-stop-2-pos: 14%;
+  --border-gradient-card-stop-3: rgb(255 255 255 / 0.04);
+  --border-gradient-card-stop-3-pos: 42%;
+  --border-gradient-card-stop-4: rgb(194 237 255 / 0.10);
+  --border-gradient-card-stop-4-pos: 100%;
+  --border-gradient-card: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-stop-1) var(--border-gradient-card-stop-1-pos), var(--border-gradient-card-stop-2) var(--border-gradient-card-stop-2-pos), var(--border-gradient-card-stop-3) var(--border-gradient-card-stop-3-pos), var(--border-gradient-card-stop-4) var(--border-gradient-card-stop-4-pos));
+  --border-gradient-card-hover-stop-1: rgb(255 255 255 / 0.46);
+  --border-gradient-card-hover-stop-1-pos: 0%;
+  --border-gradient-card-hover-stop-2: rgb(226 232 240 / 0.18);
+  --border-gradient-card-hover-stop-2-pos: 18%;
+  --border-gradient-card-hover-stop-3: rgb(255 255 255 / 0.07);
+  --border-gradient-card-hover-stop-3-pos: 48%;
+  --border-gradient-card-hover-stop-4: rgb(255 210 227 / 0.18);
+  --border-gradient-card-hover-stop-4-pos: 100%;
+  --border-gradient-card-hover: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-hover-stop-1) var(--border-gradient-card-hover-stop-1-pos), var(--border-gradient-card-hover-stop-2) var(--border-gradient-card-hover-stop-2-pos), var(--border-gradient-card-hover-stop-3) var(--border-gradient-card-hover-stop-3-pos), var(--border-gradient-card-hover-stop-4) var(--border-gradient-card-hover-stop-4-pos));
+  --border-gradient-elevated: linear-gradient(var(--dark-light-angle), rgb(255 255 255 / 0.32) 0%, rgb(226 232 240 / 0.12) 16%, rgb(255 255 255 / 0.045) 46%, rgb(194 237 255 / 0.14) 100%);
 
   /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
   --rim-gradient: linear-gradient(135deg, rgb(255 255 255 / 0.30) 0%, rgb(194 237 255 / 0.16) 32%, rgb(255 255 255 / 0.05) 64%, rgb(255 255 255 / 0.12) 100%);
@@ -270,6 +307,29 @@
   /* 语义：焦点与多层景深阴影 */
   --color-focus: var(--raw-daylight-ice);
   --focus-ring: 0 0 0 2px var(--color-bg-page), 0 0 0 4px var(--color-focus);
+  /* 语义化滚影、磨砂壳层与外观迷你色板令牌（消除 materials.css 字面量色值） */
+  --scroll-fade-shadow: rgb(0 0 0 / 0.22);
+  --frosted-sidebar-bg: linear-gradient(180deg, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.06) 28%, rgb(255 255 255 / 0) 60%), rgb(255 255 255 / 0.36);
+  --frosted-sidebar-border: rgb(255 255 255 / 0.70);
+  --frosted-sidebar-shadow: inset -1px 0 0 0 rgb(255 255 255 / 0.45), 8px 0 28px -18px rgb(12 74 110 / 0.28);
+  --frosted-topbar-bg: linear-gradient(180deg, rgb(255 255 255 / 0.42) 0%, rgb(255 255 255 / 0.08) 100%), rgb(255 255 255 / 0.38);
+  --frosted-topbar-border: rgb(255 255 255 / 0.72);
+  --frosted-topbar-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.85), 0 8px 24px -18px rgb(12 74 110 / 0.30);
+  --frosted-statusbar-bg: rgb(255 255 255 / 0.34);
+  --frosted-statusbar-border: rgb(255 255 255 / 0.66);
+  --frosted-elevated-border: rgb(255 255 255 / 0.82);
+  --frosted-elevated-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.92), inset 1px 0 0 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 0 rgb(255 255 255 / 0.35), 0 10px 28px -12px rgb(12 74 110 / 0.26), 0 28px 60px -30px rgb(2 132 199 / 0.30);
+  --frosted-sticky-bg: rgb(255 255 255 / 0.46);
+  --frosted-sticky-border: rgb(255 255 255 / 0.70);
+  --frosted-sticky-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.80);
+  --ac-grain-opacity: 0.03;
+  --ac-grain-blend: overlay;
+  --ac-vignette-edge: rgb(9 9 13 / 0.36);
+  --ac-vignette-spread: 64%;
+  --ac-vignette-edge-default: rgb(9 9 13 / 0.36);
+
+  /* 外观偏好弹层迷你主题色板（独立于当前主题，固定展示各主题预览） */
+
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.55);
   --shadow-md: 0 10px 28px -6px rgb(0 0 0 / 0.65), 0 0 0 1px var(--color-border-subtle);
   --shadow-lg: 0 20px 56px -10px rgb(0 0 0 / 0.80), 0 0 0 1px var(--color-border-default);
@@ -305,14 +365,31 @@
   --input-border: var(--color-border-default);
   --app-backdrop: var(--brand-aurora-field);
   --surface-blur: 14px;
-  --card-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.045) 0%, transparent 56%);
-  --card-bg: rgb(19 21 28 / 0.68);
+  --panel-backdrop-saturate: var(--dark-panel-saturate);
+  --elevated-backdrop-blur: 18px;
+  --elevated-backdrop-saturate: var(--dark-elevated-saturate);
+  --panel-contact-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.56),
+    0 1px 2px rgb(0 0 0 / 0.48),
+    0 12px 32px -12px rgb(0 0 0 / 0.68);
+  --elevated-contact-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.62),
+    0 2px 6px rgb(0 0 0 / 0.52),
+    0 16px 40px -14px rgb(0 0 0 / 0.74);
+  --panel-thickness-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.05),
+    inset 0 -1px 0 0 rgb(0 0 0 / 0.34);
+  --elevated-thickness-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.07),
+    inset 0 -1px 0 0 rgb(0 0 0 / 0.36);
+  --card-sheen: linear-gradient(var(--dark-light-angle), rgb(255 255 255 / 0.028) 0%, transparent 42%);
+  --card-bg: rgb(15 17 24 / 0.64);
   --card-border: rgb(255 255 255 / 0.10);
   --card-border-hover: rgb(194 237 255 / 0.28);
   --card-radius: var(--radius-lg);
   --card-shadow: var(--elevation-2);
   --card-shadow-hover: var(--elevation-2-hover);
-  --surface-hero-bg: linear-gradient(145deg, rgb(24 26 35 / 0.78) 0%, rgb(16 18 24 / 0.72) 56%, rgb(25 22 30 / 0.76) 100%);
+  --surface-hero-bg: linear-gradient(148deg, rgb(22 24 34 / 0.76) 0%, rgb(14 16 23 / 0.72) 56%, rgb(22 20 29 / 0.75) 100%);
   --topbar-bg: rgb(12 13 18 / 0.82);
   --topbar-border: rgb(255 255 255 / 0.08);
   --topbar-shadow: inset 0 -1px 0 0 rgb(255 255 255 / 0.03), 0 10px 28px -18px rgb(0 0 0 / 0.78);
@@ -322,20 +399,19 @@
   --panel-bg: var(--color-bg-surface);
   --panel-divider: var(--color-border-subtle);
   /* 浮层光学材质：熏黑曜石半透玻璃。底色保持半透让背后极光在边缘透出，斜向光泽 + 顶沿发丝高光 + 内嵌折痕 + 贴地接触影与宽幅环境影分层 */
-  --overlay-bg: rgb(14 16 24 / 0.62);
-  --overlay-sheen: linear-gradient(158deg, rgb(255 255 255 / 0.075) 0%, rgb(194 237 255 / 0.028) 26%, rgb(255 255 255 / 0) 52%, rgb(159 216 255 / 0.022) 100%);
-  --overlay-blur: 18px;
-  --overlay-saturate: 1.7;
+  --overlay-bg: rgb(12 14 22 / 0.66);
+  --overlay-sheen: linear-gradient(var(--dark-light-angle), rgb(255 255 255 / 0.055) 0%, rgb(194 237 255 / 0.02) 24%, transparent 48%);
+  --overlay-blur: 22px;
+  --overlay-saturate: 1.82;
   --overlay-border: rgb(255 255 255 / 0.06);
-  --overlay-rim: linear-gradient(150deg, rgb(255 255 255 / 0.52) 0%, rgb(194 237 255 / 0.26) 22%, rgb(255 255 255 / 0.06) 48%, rgb(255 255 255 / 0.03) 72%, rgb(194 237 255 / 0.16) 100%);
+  --overlay-rim: linear-gradient(var(--dark-light-angle), rgb(255 255 255 / 0.38) 0%, rgb(226 232 240 / 0.16) 18%, rgb(255 255 255 / 0.05) 48%, rgb(194 237 255 / 0.16) 100%);
   --overlay-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.20),
-    inset 0 0 0 1px rgb(255 255 255 / 0.025),
-    inset 0 -1px 0 0 rgb(0 0 0 / 0.35),
-    0 1px 2px rgb(0 0 0 / 0.45),
-    0 10px 24px -8px rgb(0 0 0 / 0.50),
-    0 32px 72px -20px rgb(0 0 0 / 0.72),
-    0 64px 120px -48px rgb(0 0 0 / 0.60);
+    inset 0 1px 0 0 rgb(255 255 255 / 0.08),
+    inset 0 -1px 0 0 rgb(0 0 0 / 0.38),
+    0 0 0 1px rgb(0 0 0 / 0.65),
+    0 2px 6px rgb(0 0 0 / 0.55),
+    0 18px 44px -14px rgb(0 0 0 / 0.78),
+    0 40px 88px -28px rgb(0 0 0 / 0.72);
   --scrim-bg: rgb(3 4 8 / 0.50);
   --scrim-blur: 3px;
   --overlay-active-bg: linear-gradient(90deg, rgb(194 237 255 / 0.15) 0%, rgb(194 237 255 / 0.07) 60%, rgb(255 210 227 / 0.05) 100%);
@@ -389,6 +465,7 @@
   --status-joining: var(--color-info);
   --status-maintenance: var(--color-text-tertiary);
 }
+
 
 /* ==========================================================================
  * Theme: Light（浅色，AirCreach 官方 Pearl White #F8F9FD × 棱镜极光 × Midnight Navy #0D1236）
@@ -521,8 +598,25 @@
     0 4px 12px rgb(13 18 54 / 0.06),
     0 20px 44px -14px rgb(76 62 255 / 0.16);
   --border-gradient-subtle: linear-gradient(180deg, rgb(255 255 255 / 0.92) 0%, rgb(13 18 54 / 0.08) 100%);
-  --border-gradient-card: linear-gradient(148deg, rgb(255 255 255 / 0.96) 0%, rgb(194 237 255 / 0.62) 38%, rgb(13 18 54 / 0.08) 72%, rgb(255 210 227 / 0.58) 100%);
-  --border-gradient-card-hover: linear-gradient(148deg, rgb(255 255 255 / 1) 0%, rgb(159 216 255 / 0.85) 42%, rgb(76 62 255 / 0.22) 74%, rgb(255 196 220 / 0.72) 100%);
+  --border-gradient-card-angle: 148deg;
+  --border-gradient-card-stop-1: rgb(255 255 255 / 0.96);
+  --border-gradient-card-stop-1-pos: 0%;
+  --border-gradient-card-stop-2: rgb(194 237 255 / 0.62);
+  --border-gradient-card-stop-2-pos: 38%;
+  --border-gradient-card-stop-3: rgb(13 18 54 / 0.08);
+  --border-gradient-card-stop-3-pos: 72%;
+  --border-gradient-card-stop-4: rgb(255 210 227 / 0.58);
+  --border-gradient-card-stop-4-pos: 100%;
+  --border-gradient-card: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-stop-1) var(--border-gradient-card-stop-1-pos), var(--border-gradient-card-stop-2) var(--border-gradient-card-stop-2-pos), var(--border-gradient-card-stop-3) var(--border-gradient-card-stop-3-pos), var(--border-gradient-card-stop-4) var(--border-gradient-card-stop-4-pos));
+  --border-gradient-card-hover-stop-1: rgb(255 255 255 / 1);
+  --border-gradient-card-hover-stop-1-pos: 0%;
+  --border-gradient-card-hover-stop-2: rgb(159 216 255 / 0.85);
+  --border-gradient-card-hover-stop-2-pos: 42%;
+  --border-gradient-card-hover-stop-3: rgb(76 62 255 / 0.22);
+  --border-gradient-card-hover-stop-3-pos: 74%;
+  --border-gradient-card-hover-stop-4: rgb(255 196 220 / 0.72);
+  --border-gradient-card-hover-stop-4-pos: 100%;
+  --border-gradient-card-hover: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-hover-stop-1) var(--border-gradient-card-hover-stop-1-pos), var(--border-gradient-card-hover-stop-2) var(--border-gradient-card-hover-stop-2-pos), var(--border-gradient-card-hover-stop-3) var(--border-gradient-card-hover-stop-3-pos), var(--border-gradient-card-hover-stop-4) var(--border-gradient-card-hover-stop-4-pos));
   --border-gradient-elevated: linear-gradient(135deg, rgb(255 255 255 / 0.98) 0%, rgb(255 210 227 / 0.55) 44%, rgb(194 237 255 / 0.65) 100%);
 
   /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
@@ -548,10 +642,10 @@
     linear-gradient(108deg, rgb(230 227 255 / 0.34) 0%, rgb(211 230 255 / 0.28) 46%, rgb(194 237 255 / 0.26) 78%, rgb(255 228 237 / 0.16) 100%),
     linear-gradient(180deg, rgb(255 255 255 / 0.72) 0%, rgb(248 249 253 / 0.36) 100%);
   --table-head-bg: rgb(13 18 54 / 0.025);
-  /* 浮层光学材质：纯净光学瓷霜玻璃，微冷高光边缘，不灰不闷 */
-  --overlay-bg: rgb(252 253 255 / 0.72);
-  --overlay-sheen: linear-gradient(158deg, rgb(255 255 255 / 0.70) 0%, rgb(255 255 255 / 0.20) 30%, rgb(230 227 255 / 0.06) 60%, rgb(211 230 255 / 0.18) 100%);
-  --overlay-blur: 20px;
+  /* 浮层光学材质：高通透瓷霜玻璃，提升底色不透明度与柔焦半径避免叠在深色按钮/文字上产生重影 */
+  --overlay-bg: rgb(252 253 255 / 0.88);
+  --overlay-sheen: linear-gradient(158deg, rgb(255 255 255 / 0.76) 0%, rgb(255 255 255 / 0.26) 30%, rgb(230 227 255 / 0.08) 60%, rgb(211 230 255 / 0.20) 100%);
+  --overlay-blur: 24px;
   --overlay-saturate: 1.8;
   --overlay-border: rgb(13 18 54 / 0.05);
   --overlay-rim: linear-gradient(150deg, rgb(255 255 255 / 1) 0%, rgb(211 230 255 / 0.85) 26%, rgb(13 18 54 / 0.08) 52%, rgb(13 18 54 / 0.10) 74%, rgb(230 227 255 / 0.80) 100%);
@@ -734,6 +828,9 @@
   --material-glass-bg: rgb(255 255 255 / 0.42);
   --material-glass-blur: 36px;
   --material-glass-border: rgb(255 255 255 / 0.85);
+  --spotlight-subtle: rgb(186 230 253 / 0.38);
+  --spotlight-accent: rgb(56 189 248 / 0.26);
+  --meter-shimmer: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.86) 50%, transparent 100%);
   --material-glow-color: rgb(56 189 248 / 0.30);
   --material-glow-secondary: rgb(45 212 191 / 0.24);
   --material-noise-opacity: var(--brand-noise-opacity);
@@ -771,8 +868,25 @@
     0 14px 36px -12px rgb(12 74 110 / 0.32),
     0 32px 68px -30px rgb(2 132 199 / 0.34);
   --border-gradient-subtle: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(12 74 110 / 0.10) 100%);
-  --border-gradient-card: linear-gradient(148deg, rgb(255 255 255 / 0.96) 0%, rgb(194 237 255 / 0.72) 40%, rgb(12 74 110 / 0.10) 74%, rgb(255 216 232 / 0.65) 100%);
-  --border-gradient-card-hover: linear-gradient(148deg, #ffffff 0%, rgb(159 216 255 / 0.90) 44%, rgb(2 132 199 / 0.24) 76%, rgb(255 204 226 / 0.78) 100%);
+  --border-gradient-card-angle: 148deg;
+  --border-gradient-card-stop-1: rgb(255 255 255 / 0.96);
+  --border-gradient-card-stop-1-pos: 0%;
+  --border-gradient-card-stop-2: rgb(194 237 255 / 0.72);
+  --border-gradient-card-stop-2-pos: 40%;
+  --border-gradient-card-stop-3: rgb(12 74 110 / 0.10);
+  --border-gradient-card-stop-3-pos: 74%;
+  --border-gradient-card-stop-4: rgb(255 216 232 / 0.65);
+  --border-gradient-card-stop-4-pos: 100%;
+  --border-gradient-card: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-stop-1) var(--border-gradient-card-stop-1-pos), var(--border-gradient-card-stop-2) var(--border-gradient-card-stop-2-pos), var(--border-gradient-card-stop-3) var(--border-gradient-card-stop-3-pos), var(--border-gradient-card-stop-4) var(--border-gradient-card-stop-4-pos));
+  --border-gradient-card-hover-stop-1: #ffffff;
+  --border-gradient-card-hover-stop-1-pos: 0%;
+  --border-gradient-card-hover-stop-2: rgb(159 216 255 / 0.90);
+  --border-gradient-card-hover-stop-2-pos: 44%;
+  --border-gradient-card-hover-stop-3: rgb(2 132 199 / 0.24);
+  --border-gradient-card-hover-stop-3-pos: 76%;
+  --border-gradient-card-hover-stop-4: rgb(255 204 226 / 0.78);
+  --border-gradient-card-hover-stop-4-pos: 100%;
+  --border-gradient-card-hover: linear-gradient(var(--border-gradient-card-angle), var(--border-gradient-card-hover-stop-1) var(--border-gradient-card-hover-stop-1-pos), var(--border-gradient-card-hover-stop-2) var(--border-gradient-card-hover-stop-2-pos), var(--border-gradient-card-hover-stop-3) var(--border-gradient-card-hover-stop-3-pos), var(--border-gradient-card-hover-stop-4) var(--border-gradient-card-hover-stop-4-pos));
   --border-gradient-elevated: linear-gradient(135deg, #ffffff 0%, rgb(194 237 255 / 0.80) 46%, rgb(255 216 232 / 0.70) 100%);
 
   /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
@@ -864,259 +978,7 @@
   --status-maintenance: var(--color-text-tertiary);
 }
 
-/* ==========================================================================
- * Theme: Violet（紫暗，原样保留对比）
- * ========================================================================== */
-[data-theme="violet"] {
-  --ac-grain-opacity: 0.034;
-  --ac-grain-blend: overlay;
-  --ac-vignette-edge: rgb(10 4 24 / 0.40);
-  --ac-vignette-spread: 62%;
-  color-scheme: dark;
 
-  --brand-ribbon-start: var(--raw-nebula-500);
-  --brand-ribbon-mid: var(--raw-indigo-500);
-  --brand-ribbon-end: var(--raw-lavender-300);
-  --brand-highlight: var(--raw-lavender-300);
-  --brand-orbit-line: rgb(201 190 255 / 0.36);
-  --brand-star-glow: rgb(138 114 255 / 0.62);
-  --brand-aurora-field:
-    radial-gradient(64% 54% at 18% -10%, rgb(106 76 255 / 0.28), transparent 72%),
-    radial-gradient(50% 44% at 86% 6%, rgb(45 88 255 / 0.18), transparent 70%),
-    radial-gradient(45% 40% at 62% 104%, rgb(201 190 255 / 0.10), transparent 74%);
-  --stage-aurora-ribbon-a:
-    radial-gradient(56% 44% at 22% 20%, rgb(106 76 255 / 0.36), transparent 68%),
-    radial-gradient(50% 42% at 76% 18%, rgb(201 190 255 / 0.24), transparent 68%),
-    linear-gradient(116deg, transparent 8%, rgb(106 76 255 / 0.26) 36%, rgb(45 88 255 / 0.24) 64%, transparent 94%);
-  --stage-aurora-ribbon-b:
-    radial-gradient(48% 40% at 74% 48%, rgb(201 190 255 / 0.24), transparent 66%),
-    linear-gradient(132deg, transparent 14%, rgb(138 114 255 / 0.22) 46%, rgb(159 216 255 / 0.18) 74%, transparent 92%);
-  --stage-aurora-svg-opacity: 0.76;
-  --brand-edge-glow: rgb(201 190 255 / 0.34);
-  --brand-gradient: linear-gradient(108deg in oklab, var(--brand-ribbon-start) 0%, var(--brand-ribbon-mid) 52%, var(--brand-ribbon-end) 100%);
-  --brand-gradient-text: linear-gradient(102deg in oklab, #ffffff 0%, var(--raw-lavender-200) 52%, var(--raw-frost-300) 100%);
-  --brand-trail-color: var(--raw-lavender-300);
-  --brand-trail: linear-gradient(90deg in oklab, transparent 0%, rgb(106 76 255 / 0.58) 55%, var(--raw-lavender-300) 92%, #ffffff 100%);
-  --brand-contour-color: var(--raw-lavender-300);
-  --brand-contour-opacity: 0.065;
-  --brand-noise-opacity: 0.038;
-  --brand-noise-blend: overlay;
-
-  --color-bg-page: #090712;
-  --color-bg-stage: #0f0b1c;
-  --color-bg-surface: #151126;
-  --color-bg-raised: #1e1734;
-  --color-bg-overlay: #261e42;
-  --color-bg-inset: #06040d;
-  --color-bg-hover: rgb(201 190 255 / 0.055);
-  --color-bg-active: rgb(201 190 255 / 0.095);
-  --color-bg-selected: rgb(106 76 255 / 0.22);
-  --color-bg-scrim: rgb(5 3 12 / 0.72);
-
-  --color-text-primary: #f5f1ff;
-  --color-text-secondary: #beb4db;
-  --color-text-tertiary: #8f84b2;
-  --color-text-disabled: #584f78;
-  --color-text-on-accent: #f6f8ff;
-
-  --color-border-subtle: rgb(201 190 255 / 0.095);
-  --color-border-default: rgb(201 190 255 / 0.16);
-  --color-border-strong: rgb(201 190 255 / 0.28);
-  --color-border-highlight: rgb(223 216 255 / 0.14);
-
-  /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
-  --rim-gradient: linear-gradient(135deg, rgb(255 255 255 / 0.30) 0%, rgb(194 237 255 / 0.16) 32%, rgb(255 255 255 / 0.05) 64%, rgb(255 255 255 / 0.12) 100%);
-  --rim-gradient-flagship: linear-gradient(135deg, rgb(255 255 255 / 0.46) 0%, rgb(194 237 255 / 0.26) 30%, rgb(255 255 255 / 0.06) 62%, rgb(255 228 237 / 0.22) 100%);
-  --rim-flagship-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.30), 0 24px 56px -24px rgb(0 0 0 / 0.70), 0 48px 96px -48px rgb(0 0 0 / 0.60);
-  --horizon-glow-color: rgb(194 237 255 / 0.07);
-  --horizon-line-color: rgb(214 236 255 / 0.22);
-
-  --color-accent-text: var(--raw-lavender-300);
-  --color-accent-text-hover: var(--raw-lavender-200);
-  --color-accent-solid: var(--raw-nebula-500);
-  --color-accent-solid-hover: var(--raw-nebula-400);
-  --color-accent-tint: rgb(138 114 255 / 0.18);
-  --color-accent-glow: rgb(138 114 255 / 0.50);
-  --color-decor-warm: var(--raw-frost-300);
-
-  --color-focus: var(--raw-lavender-300);
-  --material-glass-bg: rgb(21 17 38 / 0.72);
-  --material-glass-border: rgb(201 190 255 / 0.20);
-  --material-glow-color: rgb(106 76 255 / 0.26);
-  --material-glow-secondary: rgb(45 88 255 / 0.14);
-
-  --card-bg: var(--color-bg-surface);
-  --card-border: rgb(201 190 255 / 0.13);
-  --surface-hero-bg: linear-gradient(145deg, rgb(31 23 54 / 0.94) 0%, rgb(17 13 32 / 0.96) 58%, rgb(25 18 48 / 0.94) 100%);
-  --page-head-bg: linear-gradient(180deg, rgb(138 114 255 / 0.09) 0%, rgb(201 190 255 / 0.02) 100%);
-  --button-disabled-bg: rgb(201 190 255 / 0.08);
-  --button-disabled-fg: #b3a8d6;
-  --button-disabled-border: rgb(201 190 255 / 0.16);
-  --overlay-bg: rgb(22 16 40 / 0.72);
-  --overlay-sheen: linear-gradient(158deg, rgb(255 255 255 / 0.07) 0%, rgb(201 190 255 / 0.03) 26%, rgb(255 255 255 / 0) 52%, rgb(201 190 255 / 0.025) 100%);
-  --overlay-border: rgb(201 190 255 / 0.08);
-  --overlay-rim: linear-gradient(150deg, rgb(255 255 255 / 0.40) 0%, rgb(201 190 255 / 0.24) 22%, rgb(255 255 255 / 0.06) 48%, rgb(255 255 255 / 0.03) 72%, rgb(201 190 255 / 0.18) 100%);
-  --scrim-bg: rgb(4 2 10 / 0.52);
-  --sidebar-item-bg-active: linear-gradient(90deg, rgb(106 76 255 / 0.24) 0%, rgb(45 88 255 / 0.09) 100%);
-  --sidebar-item-shadow-active: inset 0 1px 0 0 rgb(223 216 255 / 0.12), inset 0 0 0 1px rgb(201 190 255 / 0.20);
-  /* 光影交互光源令牌 */
-  --light-follow: rgb(201 190 255 / 0.12);
-  --light-ripple-core: rgb(230 224 255 / 0.34);
-  --light-ripple-edge: rgb(138 114 255 / 0.26);
-  --light-follow-on-solid: rgb(255 255 255 / 0.26);
-  --light-ripple-on-solid: rgb(255 255 255 / 0.42);
-
-  /* 世界拓扑小地图多层语义配色（星云紫夜） */
-  --map-ocean-glow: rgb(168 85 247 / 0.14);
-  --map-land-start: rgb(47 38 78 / 0.82);
-  --map-land-end: rgb(30 24 56 / 0.90);
-  --map-border-stroke: rgb(196 181 253 / 0.28);
-  --map-lit-fill-start: rgb(168 85 247 / 0.44);
-  --map-lit-fill-end: rgb(56 189 248 / 0.36);
-  --map-lit-stroke: rgb(216 180 254 / 0.92);
-  --map-arc-base: rgb(192 132 252 / 0.30);
-  --map-arc-flow: rgb(216 180 254 / 0.94);
-  --map-label-border: rgb(192 132 252 / 0.40);
-
-  /* Hub 皇冠琥珀金：饱和温暖金 + 柔和微光（暗色系取明亮金，浅色系取深琥珀金保证对比） */
-  --hub-crown-gold: #f3be4a;
-  --hub-crown-gold-glow: #dfa42a;
-  --hub-crown-gold-tint: color-mix(in oklab, var(--hub-crown-gold) 12%, transparent);
-  --hub-crown-gold-border: color-mix(in oklab, var(--hub-crown-gold) 38%, transparent);
-
-  /* 状态指示原语语义色 */
-  --status-online: var(--color-success);
-  --status-offline: var(--color-text-tertiary);
-  --status-warning: var(--color-warning);
-  --status-critical: var(--color-danger);
-  --status-joining: var(--color-info);
-  --status-maintenance: var(--color-text-tertiary);
-}
-
-/* ==========================================================================
- * Theme: Slate（冷灰暗，原样保留对比）
- * ========================================================================== */
-[data-theme="slate"] {
-  --ac-grain-opacity: 0.030;
-  --ac-grain-blend: overlay;
-  --ac-vignette-edge: rgb(5 10 22 / 0.36);
-  --ac-vignette-spread: 64%;
-  color-scheme: dark;
-
-  --brand-ribbon-start: var(--raw-indigo-500);
-  --brand-ribbon-mid: var(--raw-frost-300);
-  --brand-ribbon-end: var(--raw-frost-100);
-  --brand-highlight: var(--raw-frost-100);
-  --brand-orbit-line: rgb(221 241 255 / 0.36);
-  --brand-star-glow: rgb(159 216 255 / 0.44);
-  --brand-aurora-field:
-    radial-gradient(60% 48% at 16% -8%, rgb(45 88 255 / 0.20), transparent 72%),
-    radial-gradient(46% 42% at 88% 10%, rgb(159 216 255 / 0.14), transparent 70%);
-  --stage-aurora-ribbon-a:
-    radial-gradient(54% 44% at 24% 22%, rgb(45 88 255 / 0.30), transparent 68%),
-    radial-gradient(48% 40% at 78% 18%, rgb(159 216 255 / 0.24), transparent 68%),
-    linear-gradient(116deg, transparent 8%, rgb(45 88 255 / 0.24) 36%, rgb(159 216 255 / 0.22) 66%, transparent 94%);
-  --stage-aurora-ribbon-b:
-    radial-gradient(46% 38% at 74% 48%, rgb(221 241 255 / 0.20), transparent 66%),
-    linear-gradient(132deg, transparent 14%, rgb(159 216 255 / 0.18) 46%, rgb(45 88 255 / 0.18) 74%, transparent 92%);
-  --stage-aurora-svg-opacity: 0.72;
-  --brand-edge-glow: rgb(221 241 255 / 0.34);
-  --brand-gradient: linear-gradient(108deg in oklab, var(--brand-ribbon-start) 0%, var(--brand-ribbon-mid) 56%, var(--brand-ribbon-end) 100%);
-  --brand-gradient-text: linear-gradient(102deg in oklab, #ffffff 0%, var(--raw-frost-100) 56%, var(--raw-frost-300) 100%);
-  --brand-trail-color: var(--raw-frost-200);
-  --brand-trail: linear-gradient(90deg in oklab, transparent 0%, rgb(45 88 255 / 0.52) 55%, var(--raw-frost-200) 92%, #ffffff 100%);
-  --brand-contour-color: var(--raw-frost-200);
-  --brand-contour-opacity: 0.05;
-  --brand-noise-opacity: 0.024;
-  --brand-noise-blend: overlay;
-
-  --color-bg-page: #070a10;
-  --color-bg-stage: #0b0f17;
-  --color-bg-surface: #111722;
-  --color-bg-raised: #18202e;
-  --color-bg-overlay: #1f2a3c;
-  --color-bg-inset: #05070c;
-  --color-bg-hover: rgb(221 241 255 / 0.048);
-  --color-bg-active: rgb(221 241 255 / 0.085);
-  --color-bg-selected: rgb(45 88 255 / 0.18);
-  --color-bg-scrim: rgb(3 6 12 / 0.68);
-
-  --color-text-primary: #f2f7ff;
-  --color-text-secondary: #b0bfd4;
-  --color-text-tertiary: #7e90a9;
-  --color-text-disabled: #4c5b70;
-  --color-text-on-accent: #f6faff;
-
-  --color-border-subtle: rgb(159 216 255 / 0.10);
-  --color-border-default: rgb(159 216 255 / 0.16);
-  --color-border-strong: rgb(221 241 255 / 0.28);
-  --color-border-highlight: rgb(221 241 255 / 0.14);
-
-  /* 1px 方向性高光描边（material-rim）与地平线微光（horizon-glow） */
-  --rim-gradient: linear-gradient(135deg, rgb(255 255 255 / 0.30) 0%, rgb(194 237 255 / 0.16) 32%, rgb(255 255 255 / 0.05) 64%, rgb(255 255 255 / 0.12) 100%);
-  --rim-gradient-flagship: linear-gradient(135deg, rgb(255 255 255 / 0.46) 0%, rgb(194 237 255 / 0.26) 30%, rgb(255 255 255 / 0.06) 62%, rgb(255 228 237 / 0.22) 100%);
-  --rim-flagship-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.30), 0 24px 56px -24px rgb(0 0 0 / 0.70), 0 48px 96px -48px rgb(0 0 0 / 0.60);
-  --horizon-glow-color: rgb(194 237 255 / 0.07);
-  --horizon-line-color: rgb(214 236 255 / 0.22);
-
-  --color-accent-text: var(--raw-frost-200);
-  --color-accent-text-hover: var(--raw-frost-100);
-  --color-accent-solid: var(--raw-indigo-500);
-  --color-accent-solid-hover: var(--raw-indigo-400);
-  --color-accent-tint: rgb(159 216 255 / 0.14);
-  --color-accent-glow: rgb(159 216 255 / 0.36);
-  --color-decor-warm: var(--raw-frost-300);
-
-  --color-focus: var(--raw-frost-200);
-  --material-glass-bg: rgb(17 23 34 / 0.74);
-  --material-glass-border: rgb(221 241 255 / 0.18);
-  --material-glow-color: rgb(45 88 255 / 0.18);
-  --material-glow-secondary: rgb(159 216 255 / 0.12);
-
-  --card-bg: var(--color-bg-surface);
-  --card-border: rgb(159 216 255 / 0.13);
-  --surface-hero-bg: linear-gradient(145deg, rgb(22 31 46 / 0.94) 0%, rgb(13 19 30 / 0.96) 58%, rgb(17 27 42 / 0.94) 100%);
-  --page-head-bg: linear-gradient(180deg, rgb(159 216 255 / 0.065) 0%, rgb(159 216 255 / 0.015) 100%);
-  --button-disabled-bg: rgb(221 241 255 / 0.07);
-  --button-disabled-fg: #a3b4cb;
-  --button-disabled-border: rgb(159 216 255 / 0.16);
-  --overlay-bg: rgb(17 24 36 / 0.72);
-  --overlay-sheen: linear-gradient(158deg, rgb(255 255 255 / 0.07) 0%, rgb(221 241 255 / 0.03) 26%, rgb(255 255 255 / 0) 52%, rgb(221 241 255 / 0.025) 100%);
-  --overlay-border: rgb(221 241 255 / 0.08);
-  --overlay-rim: linear-gradient(150deg, rgb(255 255 255 / 0.40) 0%, rgb(221 241 255 / 0.22) 22%, rgb(255 255 255 / 0.06) 48%, rgb(255 255 255 / 0.03) 72%, rgb(221 241 255 / 0.18) 100%);
-  --scrim-bg: rgb(2 4 9 / 0.52);
-  --sidebar-item-bg-active: linear-gradient(90deg, rgb(45 88 255 / 0.22) 0%, rgb(159 216 255 / 0.08) 100%);
-  --sidebar-item-shadow-active: inset 0 1px 0 0 rgb(221 241 255 / 0.12), inset 0 0 0 1px rgb(159 216 255 / 0.20);
-  /* 光影交互光源令牌 */
-  --light-follow: rgb(159 216 255 / 0.11);
-  --light-ripple-core: rgb(221 241 255 / 0.32);
-  --light-ripple-edge: rgb(159 216 255 / 0.18);
-  --light-follow-on-solid: rgb(255 255 255 / 0.26);
-  --light-ripple-on-solid: rgb(255 255 255 / 0.42);
-
-  /* 世界拓扑小地图多层语义配色（极地石板） */
-  --map-ocean-glow: rgb(56 189 248 / 0.12);
-  --map-land-start: rgb(38 54 74 / 0.82);
-  --map-land-end: rgb(24 36 52 / 0.90);
-  --map-border-stroke: rgb(148 184 218 / 0.28);
-  --map-lit-fill-start: rgb(56 189 248 / 0.42);
-  --map-lit-fill-end: rgb(45 212 191 / 0.34);
-  --map-lit-stroke: rgb(125 211 252 / 0.90);
-
-  /* Hub 皇冠琥珀金：饱和温暖金 + 柔和微光（暗色系取明亮金，浅色系取深琥珀金保证对比） */
-  --hub-crown-gold: #f4c04c;
-  --hub-crown-gold-glow: #e0a828;
-  --hub-crown-gold-tint: color-mix(in oklab, var(--hub-crown-gold) 12%, transparent);
-  --hub-crown-gold-border: color-mix(in oklab, var(--hub-crown-gold) 38%, transparent);
-
-  /* 状态指示原语语义色 */
-  --status-online: var(--color-success);
-  --status-offline: var(--color-text-tertiary);
-  --status-warning: var(--color-warning);
-  --status-critical: var(--color-danger);
-  --status-joining: var(--color-info);
-  --status-maintenance: var(--color-text-tertiary);
-}
 
 /* ---------- 减少动效 ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -1137,6 +999,7 @@
     --material-glass-bg: rgb(16 18 28 / 0.96);
     --overlay-bg: rgb(22 25 39 / 0.98);
   }
+
   [data-theme="light"] {
     --material-glass-bg: rgb(255 255 255 / 0.98);
     --overlay-bg: rgb(255 255 255 / 0.99);
@@ -1147,14 +1010,6 @@
     --card-bg: rgb(248 252 255 / 0.97);
     --overlay-bg: rgb(250 253 255 / 0.98);
   }
-  [data-theme="violet"] {
-    --material-glass-bg: rgb(21 17 38 / 0.96);
-    --overlay-bg: rgb(30 23 52 / 0.98);
-  }
-  [data-theme="slate"] {
-    --material-glass-bg: rgb(17 23 34 / 0.96);
-    --overlay-bg: rgb(24 32 46 / 0.98);
-  }
 }
 
 /* ---------- 用户要求减少透明度时退化为实色并关闭模糊 ---------- */
@@ -1162,12 +1017,15 @@
   :root {
     --material-glass-blur: 0px;
     --surface-blur: 0px;
+    --overlay-blur: 0px;
+    --scrim-blur: 0px;
   }
   :root:not([data-theme]),
   [data-theme="dark"] {
     --material-glass-bg: rgb(16 18 28 / 0.98);
     --overlay-bg: rgb(22 25 39 / 0.99);
   }
+
   [data-theme="light"] {
     --material-glass-bg: rgb(255 255 255 / 0.99);
     --overlay-bg: #ffffff;
@@ -1178,24 +1036,15 @@
     --card-bg: rgb(248 252 255 / 0.98);
     --overlay-bg: rgb(250 253 255 / 0.99);
   }
-  [data-theme="violet"] {
-    --material-glass-bg: rgb(21 17 38 / 0.98);
-    --overlay-bg: rgb(30 23 52 / 0.99);
-  }
-  [data-theme="slate"] {
-    --material-glass-bg: rgb(17 23 34 / 0.98);
-    --overlay-bg: rgb(24 32 46 / 0.99);
-  }
 }
 
 /* ---------- 界面密度（由 ui.density 设到 <html data-density>） ---------- */
 :root[data-density="compact"] {
   --row-py: var(--space-1);
 }
-}
 
 /* ==========================================================================
- * 登录舞台（--login-*）：极光流体背景、丝绸丝带与星轨弧线，五套主题各自赋值。
+ * 登录舞台（--login-*）：极光流体背景、丝绸丝带与星轨弧线，三套主题各自赋值。
  * 暗色 = 宇宙黑曜石蓝 + 发光 Aurora / Nebula / Indigo 丝带 + Frost / Dawn Rose 点缀；
  * 浅色 = Pearl White 画布 + Morning Aurora / Prism Sky / Daylight Ice / Dawn Rose 棱镜柔光。
  * ========================================================================== */
@@ -1214,6 +1063,7 @@
   --login-orbit: rgb(159 216 255 / 0.26);
   --login-vignette: rgb(5 7 17 / 0.78);
 }
+
 [data-theme="light"] {
   --login-canvas: #f8f9fd;
   --login-mesh-a: rgb(230 227 255 / 0.90);
@@ -1242,31 +1092,63 @@
   --login-orbit: rgb(2 132 199 / 0.28);
   --login-vignette: rgb(212 238 255 / 0.55);
 }
-[data-theme="violet"] {
-  --login-canvas: #070512;
-  --login-mesh-a: rgb(106 76 255 / 0.32);
-  --login-mesh-b: rgb(45 88 255 / 0.18);
-  --login-mesh-c: rgb(201 190 255 / 0.10);
-  --login-mesh-rose: rgb(255 210 227 / 0.06);
-  --login-ribbon-a: #6a4cff;
-  --login-ribbon-b: #8a72ff;
-  --login-ribbon-c: #2d58ff;
-  --login-ribbon-edge: #c9beff;
-  --login-silk-opacity: 0.62;
-  --login-orbit: rgb(201 190 255 / 0.26);
-  --login-vignette: rgb(7 5 18 / 0.78);
+
 }
-[data-theme="slate"] {
-  --login-canvas: #05080f;
-  --login-mesh-a: rgb(45 88 255 / 0.26);
-  --login-mesh-b: rgb(59 40 255 / 0.16);
-  --login-mesh-c: rgb(159 216 255 / 0.12);
-  --login-mesh-rose: rgb(221 241 255 / 0.05);
-  --login-ribbon-a: #2d58ff;
-  --login-ribbon-b: #5076ff;
-  --login-ribbon-c: #3b28ff;
-  --login-ribbon-edge: #bee4ff;
-  --login-silk-opacity: 0.6;
-  --login-orbit: rgb(190 228 255 / 0.26);
-  --login-vignette: rgb(5 8 15 / 0.78);
+
+/* ── 管理员主题实验工作台（Theme Studio）自身隔离令牌 ───────────────────────────────
+ * 仅作用于 [data-theme-lab] 与 [data-theme-lab-trigger]，不参与工作台可编辑令牌列表，
+ * 确保即使用户将全站主题调花或调至极低对比度，工作台本体与高对比还原键依然清晰可读。
+ */
+@layer tokens {
+  [data-theme-lab],
+  [data-theme-lab-trigger] {
+    --studio-bg: rgb(14 16 24 / 0.9);
+    --studio-bg-elevated: rgb(22 25 36 / 0.94);
+    --studio-bg-inset: rgb(8 10 16 / 0.85);
+    --studio-bg-hover: rgb(255 255 255 / 0.08);
+    --studio-bg-active: rgb(125 211 252 / 0.16);
+    --studio-border: rgb(255 255 255 / 0.13);
+    --studio-border-subtle: rgb(255 255 255 / 0.075);
+    --studio-fg: #f3f5fa;
+    --studio-fg-secondary: #a8b0c4;
+    --studio-fg-muted: #788299;
+    --studio-accent: #7dd3fc;
+    --studio-accent-strong: #38bdf8;
+    --studio-ok: #34d399;
+    --studio-ok-bg: rgb(52 211 153 / 0.15);
+    --studio-warn: #fbbf24;
+    --studio-warn-bg: rgb(251 191 36 / 0.16);
+    --studio-danger: #fb7185;
+    --studio-danger-bg: rgb(251 113 133 / 0.16);
+    --studio-reset-bg: #b91c1c;
+    --studio-reset-fg: #ffffff;
+    --studio-checker: rgb(128 128 128 / 0.28);
+    --studio-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0 0 rgb(255 255 255 / 0.14);
+  }
+
+  [data-color-scheme="light"] [data-theme-lab],
+  [data-color-scheme="light"] [data-theme-lab-trigger] {
+    --studio-bg: rgb(252 253 255 / 0.93);
+    --studio-bg-elevated: rgb(244 247 252 / 0.96);
+    --studio-bg-inset: rgb(236 241 249 / 0.9);
+    --studio-bg-hover: rgb(15 23 42 / 0.06);
+    --studio-bg-active: rgb(37 99 235 / 0.12);
+    --studio-border: rgb(15 23 42 / 0.13);
+    --studio-border-subtle: rgb(15 23 42 / 0.075);
+    --studio-fg: #0f172a;
+    --studio-fg-secondary: #475569;
+    --studio-fg-muted: #64748b;
+    --studio-accent: #2563eb;
+    --studio-accent-strong: #1d4ed8;
+    --studio-ok: #059669;
+    --studio-ok-bg: rgb(5 150 105 / 0.12);
+    --studio-warn: #b45309;
+    --studio-warn-bg: rgb(180 83 9 / 0.12);
+    --studio-danger: #dc2626;
+    --studio-danger-bg: rgb(220 38 38 / 0.11);
+    --studio-reset-bg: #b91c1c;
+    --studio-reset-fg: #ffffff;
+    --studio-checker: rgb(128 128 128 / 0.24);
+    --studio-shadow: 0 22px 54px -14px rgb(15 23 42 / 0.2), 0 0 0 1px rgb(15 23 42 / 0.1), inset 0 1px 0 0 rgb(255 255 255 / 0.95);
+  }
 }

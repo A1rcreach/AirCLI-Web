@@ -1,6 +1,12 @@
 /**
  * 纯函数 5 段 Cron 调度解析、校验、人类可读预览与 IANA 时区下下次触发计算。
  * 零业务依赖、零系统时钟读取（调用方显式传入参考时刻 from）。
+ *
+ * 语义与后端 `AirCLI-CTL/internal/primitive/schedule` 严格对齐（受 `schedule.test.ts` 共享边界向量矩阵守卫）：
+ * - 5 段表达式（分/时/日/月/周）+ 4 个宏（@hourly / @daily / @weekly / @monthly），周日支持 0 与 7；
+ * - DOM 与 DOW 同时非通配时采用并集（OR）语义；
+ * - 时区仅接受 IANA 名称，拒绝纯数字偏移（对齐 Go `time.LoadLocation`）；
+ * - DST 春季跳时跳过不存在本地时刻，秋季重叠仅在首次出现触发一次；不可达日历日期（如 2 月 31 日）有界终止。
  */
 
 export interface ScheduleSpec {
@@ -240,8 +246,6 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
   let cursorMs = Math.floor(from.getTime() / 60_000) * 60_000 + 60_000;
   const limitMs = cursorMs + maxSearchDays * 86_400_000;
   const results: Date[] = [];
-  const seenWallKeys = new Set<string>();
-
   while (results.length < count && cursorMs <= limitMs) {
     const p = zonedParts(fmt, cursorMs);
 
@@ -271,10 +275,10 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
       continue;
     }
 
-    // DST 秋季回拨同一本地墙钟时刻仅触发一次（对齐后端 schedule.go）
-    const wallKey = `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
-    if (!seenWallKeys.has(wallKey)) {
-      seenWallKeys.add(wallKey);
+    // DST 秋季回拨重复出现的本地墙钟时刻仅在首次（较早的 UTC 时刻）触发一次（对齐后端 schedule.go 的 time.Date 语义）。
+    // 判定只依赖候选自身：若 60 分钟或 30 分钟（兼容 Lord Howe 等半小时回拨）之前的本地墙钟键与当前相同，
+    // 则当前是第二次出现，无论参考时刻 from 落在何处都跳过。
+    if (!isRepeatedWallClockOccurrence(fmt, cursorMs, p)) {
       results.push(new Date(cursorMs));
     }
     cursorMs += 60_000;
@@ -285,6 +289,18 @@ export function nextRuns(expr: string, options: NextRunsOptions): Date[] {
 
 const DOW_LABELS_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
 const DOW_LABELS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+const FALL_BACK_SHIFTS_MS = [3_600_000, 1_800_000] as const;
+
+function wallKey(p: ZonedParts): string {
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
+/** 候选时刻是否为秋季回拨后重复出现的同一本地墙钟分钟。 */
+function isRepeatedWallClockOccurrence(fmt: Intl.DateTimeFormat, cursorMs: number, p: ZonedParts): boolean {
+  const key = wallKey(p);
+  return FALL_BACK_SHIFTS_MS.some((shift) => wallKey(zonedParts(fmt, cursorMs - shift)) === key);
+}
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");

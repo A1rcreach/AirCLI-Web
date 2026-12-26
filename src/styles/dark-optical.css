@@ -1,0 +1,118 @@
+/*
+ * 暗色主题 5 通道光学增强规则（dark-optical.css）：
+ * 内置暗色主题（dark）5 通道光学管线，同步可用，零懒加载。
+ * 绝不对 [data-surface="panel"] / [data-surface="elevated"] 叠写 box-shadow，
+ * 5 通道语义令牌统一声明于 src/styles/tokens.css 的 [data-theme="dark"] 块中。
+ */
+
+@layer theme-override {
+  /* ── Channel 1（SDF 倒角透镜折射）：仅绑定纵横比与 256×160 置换图匹配的主机卡片 ── */
+  @supports (backdrop-filter: url("#aircreach-dark-lens")) {
+    [data-theme="dark"]:not([data-material-tier="0"]) [data-host-card],
+    :root:not([data-theme]):not([data-material-tier="0"]) [data-host-card] {
+      backdrop-filter: url(#aircreach-dark-lens)
+        blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1)))
+        saturate(var(--panel-backdrop-saturate));
+    }
+  }
+
+  /* ── subgrid：同一行主机卡片的卡头、徽章、指标、底栏按行对齐 ── */
+  @supports (grid-template-rows: subgrid) {
+    [data-theme="dark"] [data-host-grid] > *,
+    [data-theme="dark"] [data-host-grid] > * > [data-host-card],
+    :root:not([data-theme]) [data-host-grid] > *,
+    :root:not([data-theme]) [data-host-grid] > * > [data-host-card] {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 4;
+    }
+    [data-theme="dark"] [data-host-grid],
+    :root:not([data-theme]) [data-host-grid] {
+      grid-auto-rows: auto;
+    }
+    [data-theme="dark"] [data-host-grid] > * > [data-host-card],
+    :root:not([data-theme]) [data-host-grid] > * > [data-host-card] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* ── 容器查询：卡片内区域变窄时，指标区改为单列，底栏网络区允许换行 ── */
+  [data-theme="dark"] [data-card-metrics],
+  :root:not([data-theme]) [data-card-metrics] {
+    container-type: inline-size;
+    container-name: dark-host-metrics;
+  }
+  [data-theme="dark"] [data-host-card] > :has(> [data-host-network]),
+  :root:not([data-theme]) [data-host-card] > :has(> [data-host-network]) {
+    container-type: inline-size;
+    container-name: dark-host-footer;
+  }
+  @container dark-host-metrics (max-width: 240px) {
+    [data-theme="dark"] [data-card-metrics] > *,
+    :root:not([data-theme]) [data-card-metrics] > * {
+      grid-column: 1 / -1;
+    }
+  }
+  @container dark-host-footer (max-width: 240px) {
+    [data-theme="dark"] [data-host-card] [data-host-network],
+    :root:not([data-theme]) [data-host-card] [data-host-network] {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+  }
+
+  /* ── 滚动驱动动画：主机墙卡片进入视口时由滚动位置驱动渐显 ── */
+  @supports (animation-timeline: view()) {
+    :root[data-theme="dark"]:not([data-motion="reduce"]) [data-host-grid] > *,
+    :root:not([data-theme]):not([data-motion="reduce"]) [data-host-grid] > * {
+      animation: dark-scroll-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
+    @keyframes dark-scroll-reveal {
+      from {
+        opacity: 0.35;
+        transform: translateY(14px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+  }
+
+  /* ── @starting-style + transition-behavior: allow-discrete：仅绑定语义浮层角色 ── */
+  [data-theme="dark"]:not([data-motion="reduce"]) [data-surface="overlay"],
+  :root:not([data-theme]):not([data-motion="reduce"]) [data-surface="overlay"] {
+    transition:
+      opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      overlay 180ms allow-discrete,
+      display 180ms allow-discrete;
+  }
+  @starting-style {
+    [data-theme="dark"]:not([data-motion="reduce"]) [data-surface="overlay"],
+    :root:not([data-theme]):not([data-motion="reduce"]) [data-surface="overlay"] {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-theme="dark"] [data-host-grid] > *,
+    :root:not([data-theme]) [data-host-grid] > * {
+      animation: none;
+    }
+    [data-theme="dark"] [data-surface="overlay"],
+    :root:not([data-theme]) [data-surface="overlay"] {
+      transition: none;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    [data-theme="dark"] [data-host-card],
+    :root:not([data-theme]) [data-host-card] {
+      backdrop-filter: none;
+    }
+  }
+}

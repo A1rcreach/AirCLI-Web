@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { ScrollRegion } from "./ScrollRegion";
+import { useScrollRegionScrolled } from "./scroll-region-context";
 
 interface PageScaffoldProps {
   title?: ReactNode;
@@ -83,12 +84,31 @@ export function PageScaffold({ title, description, eyebrow, meta, actions, tabs,
           ) : null}
         </header>
       )}
-      {toolbar ? (
-        <div className="sticky top-0 z-20 border-b border-line-subtle bg-stage/88 backdrop-blur-md">
-          <div className={clsx(COLUMN, "py-2.5")}>{toolbar}</div>
-        </div>
-      ) : null}
+      {toolbar ? <ScaffoldToolbar>{toolbar}</ScaffoldToolbar> : null}
       <div className={clsx(COLUMN, "pb-14 pt-4 narrow:pt-5 short:pt-3")}>{children}</div>
     </ScrollRegion>
+  );
+}
+
+/**
+ * 滚动感知浮动工具条：
+ * - 静止态（未离开顶部）：全透明无底边线，控件直接悬浮在极光画布上，彻底告别突兀黑条；
+ * - 吸顶态（ScrollRegion 已滚动）：平滑浮现分主题标定的半透玻璃底衬与克制底缘。
+ */
+function ScaffoldToolbar({ children }: { readonly children: ReactNode }) {
+  const scrolled = useScrollRegionScrolled();
+  return (
+    <div
+      data-scaffold-toolbar=""
+      data-stuck={scrolled ? "true" : undefined}
+      className={clsx(
+        "sticky top-0 z-20 border-b transition-[background-color,border-color,box-shadow,backdrop-filter] duration-fast ease-out",
+        scrolled
+          ? "border-line-subtle/70 bg-(--overlay-bg) shadow-xs backdrop-blur-(--surface-blur)"
+          : "border-transparent bg-transparent",
+      )}
+    >
+      <div className={clsx(COLUMN, "py-2.5")}>{children}</div>
+    </div>
   );
 }

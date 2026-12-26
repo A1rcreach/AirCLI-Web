@@ -1,8 +1,19 @@
+import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { routingVitePlugin } from "./src/routing/vite";
-import { contractVitePlugin } from "./src/control/vite";
+import { routingVitePlugin } from "./src/routing/vite.ts";
+import { contractVitePlugin } from "./src/control/vite.ts";
+
+// 少数直接依赖 DOM/Storage API 的 .test.ts 留在 jsdom 项目，其余纯逻辑 .test.ts 跑在轻量的 node 环境。
+const DOM_TS_TESTS = [
+  "src/app/nav-memory.test.ts",
+  "src/primitive/material/material.test.ts",
+  "src/runtime/perf/prefetch.test.ts",
+  "src/runtime/soundscape/soundscape.test.ts",
+  "src/primitive/storage/storage.test.ts",
+  "src/theme/theme-engine.test.ts",
+];
 
 // 构建产物输出到 dist/，由 Go 侧通过 embed 嵌入二进制；Node 只在构建时使用。
 // 产物根目录另有 contract-fingerprint.txt（构建所用契约的指纹），后端 websync 同步前比对。
@@ -38,13 +49,31 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "jsdom",
     pool: "threads",
     isolate: false,
-    maxWorkers: 1,
+    maxWorkers: Math.min(4, Math.max(1, availableParallelism())),
     testTimeout: 15000,
-    setupFiles: ["./src/testing/setup.ts"],
     css: false,
-    include: ["src/**/*.test.{ts,tsx}"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          setupFiles: ["./src/testing/setup-node.ts"],
+          include: ["src/**/*.test.ts"],
+          exclude: DOM_TS_TESTS,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          setupFiles: ["./src/testing/setup.ts"],
+          include: ["src/**/*.test.tsx", ...DOM_TS_TESTS],
+        },
+      },
+    ],
   },
 });

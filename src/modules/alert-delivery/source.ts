@@ -151,3 +151,9 @@ export function createControlAlertDeliverySource(transport: ControlTransport): A
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    alertDelivery: AlertDeliverySource;
+  }
+}

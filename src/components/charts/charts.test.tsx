@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../testing/render-with-providers";
 import { EChartBox } from "./EChartBox";
 import { MiniSparkline } from "./MiniSparkline";
-import { TrafficBarChart } from "./TrafficBarChart";
+import { TrafficBarChart } from "../../domain-ui/charts/TrafficBarChart";
 
 describe("图表组件集合", () => {
   it("在无 Canvas 2D 的测试环境中以可访问占位容器安全渲染 EChartBox、MiniSparkline 与 TrafficBarChart", async () => {

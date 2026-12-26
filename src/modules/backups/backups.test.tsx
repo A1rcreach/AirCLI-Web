@@ -5,21 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { createTestFactSource, verdict } from "../../access/testing";
 import { renderRoute, renderWithProviders } from "../../testing/render-with-providers";
 import { RecoveryKeyDialog } from "./RecoveryKeyDialog";
-import {
-  buildDrillReportCommand,
-  buildOfflineVerifyCommand,
-  buildRecoveryKeyPassphraseCliCommand,
-  decodeBackupPolicy,
-  decodeBackupRun,
-  decodeBackupSnapshot,
-  decodeBackupStatus,
-  decodeBackupTarget,
-  isTargetCompatibleWithPolicy,
-  type BackupPolicy,
-  type BackupRecoveryKeyInit,
-  type BackupSnapshot,
-  type BackupTarget,
-} from "./model";
+import type { BackupPolicy, BackupRecoveryKeyInit, BackupSnapshot, BackupTarget } from "./model";
 import { createTestBackupsSource } from "./testing";
 
 const BACKUP_ADMIN_OPS = Object.fromEntries(
@@ -117,197 +103,6 @@ const sampleSnapshot: BackupSnapshot = {
   pinned: false,
   created_at: 1_766_000_000,
 };
-
-describe("backups model strict decoders", () => {
-  it("throws on unknown enum values instead of silently falling back", () => {
-    expect(() =>
-      decodeBackupStatus({
-        activation: "broken",
-        enabled_policies: 0,
-        total_policies: 0,
-        total_targets: 0,
-        total_snapshots: 0,
-        verified_snapshots: 0,
-        inflight_runs: 0,
-        recovery_key_active: false,
-        installation_id: "i",
-      }),
-    ).toThrow(/unknown backup.status.activation/);
-
-    expect(() =>
-      decodeBackupTarget({
-        id: "t",
-        name: "t",
-        kind: "gcs",
-        config: {},
-        secret_set: false,
-        target_key_set: false,
-        transfer_mode: "hub_relay",
-        network_scope: "public",
-        conditional_create: "required",
-        retention_lock: { mode: "none" },
-        enabled: false,
-        probe_state: "unprobed",
-        probe_detail: "",
-        created_by: "a",
-        created_at: 1,
-        updated_at: 1,
-      }),
-    ).toThrow(/unknown target.kind/);
-
-    expect(() =>
-      decodeBackupSnapshot({ ...sampleSnapshot, verify_state: "maybe_ok" }),
-    ).toThrow(/unknown snapshot.verify_state/);
-  });
-
-  it("normalizes JSON null optional fields from backend to undefined", () => {
-    const st = decodeBackupStatus({
-      activation: "dormant",
-      enabled_policies: 0,
-      total_policies: 0,
-      total_targets: 0,
-      total_snapshots: 0,
-      verified_snapshots: 0,
-      inflight_runs: 0,
-      recovery_key_active: false,
-      recovery_key_fp: null as unknown as undefined,
-      installation_id: "inst-1",
-    });
-    expect(st.recovery_key_fp).toBeUndefined();
-
-    const tgt = decodeBackupTarget({
-      id: "t-null",
-      name: "t-null",
-      kind: "filesystem",
-      node_id: null as unknown as undefined,
-      config: { path: "/var/backups", prefix: "" },
-      secret_set: false,
-      target_key_set: false,
-      transfer_mode: "hub_relay",
-      network_scope: "private_allowed",
-      conditional_create: "required",
-      retention_lock: { mode: "none" },
-      enabled: false,
-      probe_state: "unprobed",
-      probe_detail: null as unknown as string,
-      probed_at: null as unknown as undefined,
-      created_by: "admin",
-      created_at: 1,
-      updated_at: 1,
-    });
-    expect(tgt.node_id).toBeUndefined();
-    expect(tgt.probed_at).toBeUndefined();
-    expect(tgt.probe_detail).toBe("");
-
-    const pol = decodeBackupPolicy({
-      ...samplePolicy,
-      node_id: null as unknown as undefined,
-      verify_schedule_expr: null as unknown as undefined,
-      next_run_at: null as unknown as undefined,
-      next_verify_at: null as unknown as undefined,
-      last_run_at: null as unknown as undefined,
-      chain_head_sha256: null as unknown as string,
-    });
-    expect(pol.node_id).toBeUndefined();
-    expect(pol.verify_schedule_expr).toBeUndefined();
-    expect(pol.next_run_at).toBeUndefined();
-    expect(pol.next_verify_at).toBeUndefined();
-    expect(pol.last_run_at).toBeUndefined();
-    expect(pol.chain_head_sha256).toBe("");
-
-    const run = decodeBackupRun({
-      id: "r-1",
-      policy_id: null as unknown as undefined,
-      policy_name: "p",
-      node_id: null as unknown as undefined,
-      trigger_kind: "manual",
-      scheduled_for: null as unknown as undefined,
-      state: "succeeded",
-      cancel_requested: false,
-      started_at: null as unknown as undefined,
-      finished_at: null as unknown as undefined,
-      bytes_written: 0,
-      error_code: null as unknown as string,
-      error_detail: null as unknown as string,
-      created_at: 1,
-    });
-    expect(run.policy_id).toBeUndefined();
-    expect(run.node_id).toBeUndefined();
-    expect(run.scheduled_for).toBeUndefined();
-    expect(run.started_at).toBeUndefined();
-    expect(run.finished_at).toBeUndefined();
-    expect(run.error_code).toBe("");
-    expect(run.error_detail).toBe("");
-
-    const snap = decodeBackupSnapshot({
-      ...sampleSnapshot,
-      prev_manifest_sha256: null as unknown as string,
-      recovery_key_fp: null as unknown as undefined,
-      verified_at: null as unknown as undefined,
-      deleted_at: null as unknown as undefined,
-      tombstone_key: null as unknown as undefined,
-    });
-    expect(snap.prev_manifest_sha256).toBe("");
-    expect(snap.recovery_key_fp).toBeUndefined();
-    expect(snap.verified_at).toBeUndefined();
-    expect(snap.deleted_at).toBeUndefined();
-    expect(snap.tombstone_key).toBeUndefined();
-  });
-
-  it("enforces ValidatePolicyTargetOwnership compatibility for filesystem vs s3/sftp targets", () => {
-    const s3Direct: BackupTarget = { ...sampleTarget, id: "tgt-s3-d", transfer_mode: "direct", node_id: undefined };
-    const sftpDirect: BackupTarget = {
-      ...sampleTarget,
-      id: "tgt-sftp-d",
-      kind: "sftp",
-      config: { host: "bk.example.com", port: 22, username: "bk", path: "/backups", prefix: "", host_key_pins: ["SHA256:abc"], auth: "private_key" },
-      transfer_mode: "direct",
-      node_id: undefined,
-    };
-    const fsDirect: BackupTarget = {
-      ...sampleTarget,
-      id: "tgt-fs-d",
-      kind: "filesystem",
-      config: { path: "/mnt/bk", prefix: "" },
-      transfer_mode: "direct",
-      node_id: "node-a",
-    };
-    const fsRelay: BackupTarget = {
-      ...sampleTarget,
-      id: "tgt-fs-r",
-      kind: "filesystem",
-      config: { path: "/var/backups", prefix: "" },
-      transfer_mode: "hub_relay",
-      node_id: undefined,
-    };
-    // S3 & SFTP direct targets have no node_id and are allowed for both hub_control and Spoke/Hub-local policies
-    expect(isTargetCompatibleWithPolicy(s3Direct, "hub_control", undefined)).toBe(true);
-    expect(isTargetCompatibleWithPolicy(s3Direct, "host_paths", "node-a")).toBe(true);
-    expect(isTargetCompatibleWithPolicy(s3Direct, "service_docker", undefined)).toBe(true);
-    expect(isTargetCompatibleWithPolicy(sftpDirect, "hub_control", undefined)).toBe(true);
-    expect(isTargetCompatibleWithPolicy(sftpDirect, "host_paths", "node-b")).toBe(true);
-    // filesystem + direct requires matching non-empty policy node_id and forbids hub_control
-    expect(isTargetCompatibleWithPolicy(fsDirect, "hub_control", undefined)).toBe(false);
-    expect(isTargetCompatibleWithPolicy(fsDirect, "host_paths", undefined)).toBe(false);
-    expect(isTargetCompatibleWithPolicy(fsDirect, "host_paths", "node-a")).toBe(true);
-    expect(isTargetCompatibleWithPolicy(fsDirect, "host_paths", "node-b")).toBe(false);
-    // filesystem + hub_relay allows any policy when target has no node_id
-    expect(isTargetCompatibleWithPolicy(fsRelay, "hub_control", undefined)).toBe(true);
-    expect(isTargetCompatibleWithPolicy(fsRelay, "host_paths", "node-a")).toBe(true);
-  });
-
-  it("builds offline CLI commands aligned with AirCLI-CTL flags", () => {
-    expect(buildRecoveryKeyPassphraseCliCommand()).toBe(
-      "airctl backup recovery-key convert --in ./aircreach-recovery.key --to protected --protect-passphrase-file ./passphrase.txt --out ./aircreach-recovery.airkp1.key",
-    );
-    expect(buildOfflineVerifyCommand("snap-1")).toBe(
-      "airctl backup verify snap-1 --from file:///path/to/target --recovery-key-file ./aircreach-recovery.key",
-    );
-    expect(buildDrillReportCommand("snap-1")).toBe(
-      "airctl backup snapshot drill report snap-1 --passed",
-    );
-  });
-});
 
 describe("/governance/backups 页面", () => {
   it("默认 Dormant 态渲染冷静中性空状态并可启动 Recovery Key 初始化仪式", async () => {
@@ -638,3 +433,44 @@ describe("/governance/backups 页面", () => {
     expect(within(dialog).queryByLabelText(/私钥/)).toBeNull();
   });
 });
+
+describe("备份目标 enabled 显式传参契约", () => {
+  it("创建与编辑备份目标时始终显式传递布尔 enabled（不省略）", async () => {
+    const capturedCreate: Array<unknown> = [];
+    const capturedUpdate: Array<unknown> = [];
+    const base = createTestBackupsSource({ targets: [sampleTarget], policies: [samplePolicy], snapshots: [sampleSnapshot] });
+    const origCreate = base.createTarget.bind(base);
+    const origUpdate = base.updateTarget.bind(base);
+    base.createTarget = async (params) => {
+      capturedCreate.push(params.enabled);
+      return origCreate(params);
+    };
+    base.updateTarget = async (params) => {
+      capturedUpdate.push(params.enabled);
+      return origUpdate(params);
+    };
+    await renderRoute("/governance/backups?tab=targets", {
+      backupsSource: base,
+      accessSource: createTestFactSource({ ops: BACKUP_ADMIN_OPS }),
+    });
+    expect(await screen.findByText("offsite-s3")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: /新建存储目标/ }));
+    const dialog = await screen.findByRole("dialog", { name: /新建存储目标/ });
+    await userEvent.type(within(dialog).getByLabelText("目标名称"), "s3-explicit");
+    await userEvent.type(within(dialog).getByLabelText(/Endpoint/), "https://s3.example.com");
+    await userEvent.type(within(dialog).getByLabelText(/Bucket/), "bk-bucket");
+    await userEvent.type(within(dialog).getByLabelText(/Access Key ID/), "AKIA123");
+    await userEvent.type(within(dialog).getByLabelText(/Secret Access Key/), "SECRET456");
+    await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(capturedCreate).toEqual([false]));
+
+    const row = (await screen.findByText("offsite-s3")).closest("tr");
+    if (!row) throw new Error("expected offsite-s3 row");
+    await userEvent.click(within(row).getByRole("button", { name: /编辑/ }));
+    const editDialog = await screen.findByRole("dialog", { name: /编辑存储目标/ });
+    await userEvent.click(within(editDialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(capturedUpdate).toEqual([true]));
+  });
+});
+

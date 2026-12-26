@@ -6,7 +6,7 @@ import { testCatalog, createTestSettingSource } from "./testing";
 import { resolveSetting, validateSetting } from "./resolve";
 import { SettingsStore } from "./store";
 import { SETTINGS_CACHE_KEY } from "./cache";
-import { SettingList } from "./SettingList";
+import { SettingList } from "../modules/settings-ui/SettingList";
 import { projectCatalogByScope, projectPublicSystemConstraints } from "./model";
 import { checkHintsAgainstCatalog, controlFor, indexHints } from "./hints";
 import { SETTING_KEYS } from "./catalog";
@@ -28,7 +28,7 @@ describe("键表与后端目录", () => {
   it("ui.theme = system 跟随系统的深浅色偏好", () => {
     expect(themeFromSetting("system", true)).toBe("dark");
     expect(themeFromSetting("system", false)).toBe("light");
-    expect(themeFromSetting("violet", false)).toBe("violet");
+    expect(themeFromSetting("glass", false)).toBe("glass");
     expect(themeFromSetting("glass", false)).toBe("glass");
   });
 });

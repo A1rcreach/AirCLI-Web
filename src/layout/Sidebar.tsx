@@ -1,22 +1,21 @@
-import { createElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import * as Motion from "motion/react-m";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../i18n/i18n-context";
-import { useThemeSkin } from "../theme/theme-context";
-import { SPRING_SNAPPY } from "../motion";
+import { SPRING_SNAPPY } from "../runtime/motion";
 import { Tooltip } from "../components/base/Tooltip";
-import { AppLink, useRoutePreload } from "../routing";
-import { useIntentPrefetch } from "../primitive/perf";
-import { BrandMark, BrandWordmark } from "../brand";
+import { AppLink, useRoutePreload } from "../navigation";
+import { useIntentPrefetch } from "../runtime/perf";
+import { BrandLockup } from "../brand";
 import { useShell } from "./shell-context";
 import type { NavItem, NavSection } from "./nav-types";
 
 export interface SidebarProps {
   /** 单层静态分组导航结构（零折叠手风琴） */
   sections: readonly NavSection[];
-  /** 侧栏顶部区段提示文案（如单机主机名或“平台治理”） */
-  eyebrow?: string;
+  /** 仅窄屏抽屉遮盖顶栏时的轻量作用域提示（桌面端不重复渲染） */
+  drawerScopeLabel?: string;
   /** 导航地标名称 */
   ariaLabel?: string;
   /** 抽屉模式：永远展开，不显示折叠按钮 */
@@ -29,11 +28,10 @@ export interface SidebarProps {
  * 极简单层侧栏：仅在单机工作区（静态分组二级导航）与平台治理（7 项平铺目录）中出现，全局态不渲染。
  * 严格遵循零折叠手风琴、零收藏/最近堆叠原则。
  */
-export function Sidebar({ sections, eyebrow, ariaLabel = "AirCreach", drawer = false, footer }: SidebarProps) {
+export function Sidebar({ sections, drawerScopeLabel, ariaLabel = "AirCreach", drawer = false, footer }: SidebarProps) {
   const { t } = useI18n();
   const { sidebarCollapsed, setSidebarCollapsed, setNavOpen, narrow } = useShell();
   const compact = !drawer && sidebarCollapsed;
-  const sidebarChromeSkin = useThemeSkin("sidebarChrome");
   const defaultClassName = "flex h-full flex-col bg-page select-none";
   const visibleSections = sections.filter((section) => section.items.length > 0);
 
@@ -50,16 +48,13 @@ export function Sidebar({ sections, eyebrow, ariaLabel = "AirCreach", drawer = f
           aria-label="AirCreach"
           className="inline-flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <BrandMark size={26} />
-          {!compact ? (
-            <BrandWordmark size={11} className="text-fg" />
-          ) : null}
+          <BrandLockup markSize={26} wordmarkSize={11} wordmarkHidden={compact} wordmarkClassName="text-fg" />
         </AppLink>
       </div>
 
-      {!compact && eyebrow ? (
-        <div className="px-4 pb-1.5 pt-1 text-2xs font-medium uppercase tracking-wider text-fg-tertiary">
-          <span className="block truncate">{eyebrow}</span>
+      {drawer && drawerScopeLabel ? (
+        <div className="px-4 pb-1.5 pt-1 text-xs font-medium text-fg-tertiary">
+          <span className="block truncate">{drawerScopeLabel}</span>
         </div>
       ) : null}
 
@@ -110,20 +105,15 @@ export function Sidebar({ sections, eyebrow, ariaLabel = "AirCreach", drawer = f
     </>
   );
 
-  if (sidebarChromeSkin) {
-    return createElement(sidebarChromeSkin, {
-      surface: "chrome",
-      part: "sidebar",
-      collapsed: compact,
-      narrow,
-      ariaLabel,
-      defaultClassName,
-      children: content,
-    });
-  }
-
   return (
-    <nav aria-label={ariaLabel} data-surface="chrome" data-part="sidebar" className={defaultClassName}>
+    <nav
+      aria-label={ariaLabel}
+      data-surface="chrome"
+      data-part="sidebar"
+      data-collapsed={compact ? "true" : undefined}
+      data-narrow={narrow ? "true" : undefined}
+      className={defaultClassName}
+    >
       {content}
     </nav>
   );

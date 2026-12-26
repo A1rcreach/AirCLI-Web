@@ -4,7 +4,8 @@ import { EventQueryBridge } from "../events/query-bridge";
 import { TemplateNoticeProvider } from "../modules/identity/TemplateNotice";
 import { InboxProvider } from "../modules/notifications/InboxProvider";
 import { SettingsSync } from "../settings";
-import { useSources } from "./sources-context";
+import { useSources } from "../ports";
+import { ThemeLab } from "../layout/theme-lab/ThemeLab";
 
 /**
  * 已登录业务壳层专属 Provider 边界（仅在 /_shell 布局内挂载）：
@@ -20,6 +21,7 @@ export function AuthenticatedProviders({ children }: { children: ReactNode }) {
           <InboxProvider source={s.notifications}>
             <EventQueryBridge />
             {children}
+            <ThemeLab />
           </InboxProvider>
         </TemplateNoticeProvider>
       </AccessProvider>

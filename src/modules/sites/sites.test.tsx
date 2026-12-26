@@ -16,7 +16,11 @@ const WRITES = {
   "gateway.site.list": verdict(true),
   "gateway.site.set": verdict(true, "write", "none"),
   "gateway.site.delete": verdict(true, "write", "none"),
+  "gateway.history": verdict(true),
+  "gateway.show": verdict(true),
+  "gateway.preview": verdict(true),
   "gateway.apply": verdict(true, "write", "none"),
+  "gateway.rollback": verdict(true, "write", "none"),
 };
 
 function sample() {
@@ -147,11 +151,14 @@ describe("网关与站点页", () => {
     expect(await within(panel).findByText("127.0.0.1:8080")).toBeTruthy();
   });
 
-  it("应用到网关", async () => {
+  it("应用到网关：先经配置预演抽屉核对差量，再带 expect_revision 提交", async () => {
     const gatewaySource = createTestGatewaySource({ sites: sample() });
     await renderRoute("/hosts/local/sites", { gatewaySource, accessSource: createTestFactSource({ ops: WRITES }) });
     await userEvent.click(await screen.findByRole("button", { name: "应用到网关" }));
-    await waitFor(() => expect(gatewaySource.calls).toEqual(["apply"]));
+    const drawer = await screen.findByRole("dialog");
+    await within(drawer).findByText(/首次基线/);
+    await userEvent.click(within(drawer).getByRole("button", { name: /确认并应用变更/ }));
+    await waitFor(() => expect(gatewaySource.calls).toEqual(["apply expect 0"]));
   });
 
   it("没有写权限：按钮仍在，写明原因", async () => {
@@ -168,5 +175,43 @@ describe("站点表的列", () => {
     const table = await screen.findByRole("table", { name: "站点列表" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["上游", "站点"]);
     expect(within(table).getByText("/grafana → 127.0.0.1:3000")).toBeTruthy();
+  });
+});
+describe("网关变更历史", () => {
+  it("变更历史一等视图：从时间线回滚至此版本拉起纯预演抽屉", async () => {
+    const gwVersion = (revision: number) => ({
+      domain: "gateway" as const,
+      target: "gateway",
+      revision,
+      sha256: String(revision).repeat(64).slice(0, 64),
+      size: 20,
+      source: "apply",
+      author: "zhu",
+      note: "",
+      created_at: 1_766_000_000 + revision * 600,
+      text: "example.com {\n  reverse_proxy console\n}\n",
+    });
+    await renderRoute("/hosts/local/sites", {
+      gatewaySource: createTestGatewaySource({ sites: sample(), versions: [gwVersion(1), gwVersion(2)] }),
+      accessSource: createTestFactSource({ ops: WRITES }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "变更历史" }));
+    const history = await screen.findByRole("region", { name: "变更历史" });
+    const rollback = await within(history).findByRole("button", { name: "回滚至此版本" });
+    await userEvent.click(rollback);
+    const drawer = await screen.findByRole("dialog");
+    expect(await within(drawer).findByText(/预演回滚至历史版本/)).toBeTruthy();
+    expect(within(drawer).queryByRole("radio", { name: "版本历史" })).toBeNull();
+    expect(within(drawer).getAllByRole("button", { name: "重新预演" })).toHaveLength(1);
+    // 门禁抽屉打开期间，J 不应驱动底层时间线切换版本
+  });
+
+  it("没有 gateway.history 权限时变更历史切换不可用", async () => {
+    await renderRoute("/hosts/local/sites", {
+      gatewaySource: createTestGatewaySource({ sites: sample() }),
+      accessSource: createTestFactSource({ ops: { ...WRITES, "gateway.history": verdict(false, "read", "none", "no-rule") } }),
+    });
+    const toggle = await screen.findByRole("button", { name: "变更历史" });
+    expect(toggle.getAttribute("aria-disabled")).toBe("true");
   });
 });

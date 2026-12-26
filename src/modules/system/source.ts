@@ -53,3 +53,9 @@ export function createControlSystemSource(transport: ControlTransport): SystemSo
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    system: SystemSource;
+  }
+}

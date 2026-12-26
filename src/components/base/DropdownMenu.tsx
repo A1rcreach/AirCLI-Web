@@ -1,8 +1,7 @@
 import { DropdownMenu as DM } from "radix-ui";
 import { Check } from "lucide-react";
-import { createElement, forwardRef, useId, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { forwardRef, useId, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { useThemeSkin } from "../../theme/theme-context";
 
 export const DropdownMenu = DM.Root;
 export const DropdownMenuTrigger = DM.Trigger;
@@ -14,46 +13,12 @@ export interface DropdownMenuContentProps extends ComponentPropsWithoutRef<typeo
 }
 
 /**
- * 主题感知下拉菜单浮层：复用 --overlay-bg / --overlay-border / --overlay-shadow / --surface-blur，
- * 自动适配全部主题并支持 Tier C OverlaySkin 覆盖视觉壳，零新增外部依赖。
+ * 声明式浮层下拉菜单：经 data-surface="overlay" 与 data-part="dropdown-menu" 消费 5 通道光学材质令牌，零主题运行时耦合。
  */
 export const DropdownMenuContent = forwardRef<HTMLDivElement, DropdownMenuContentProps>(function DropdownMenuContent(
   { align = "end", sideOffset = 6, collisionPadding = 12, className, children, ...rest },
   ref,
 ) {
-  const overlaySkin = useThemeSkin("overlay");
-  const defaultClassName = clsx(
-    "z-(--z-popover) min-w-52 max-w-80 origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg border border-(--overlay-border) bg-(--overlay-bg) p-1 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur) outline-none animate-pop-in",
-    className,
-  );
-
-  if (overlaySkin) {
-    return (
-      <DM.Portal>
-        <DM.Content
-          ref={ref}
-          asChild
-          align={align}
-          sideOffset={sideOffset}
-          collisionPadding={collisionPadding}
-          {...rest}
-        >
-          {createElement(
-            overlaySkin,
-            {
-              surface: "overlay",
-              part: "dropdown-menu",
-              defaultClassName,
-              "data-surface": "overlay",
-              "data-part": "dropdown-menu",
-            },
-            children,
-          )}
-        </DM.Content>
-      </DM.Portal>
-    );
-  }
-
   return (
     <DM.Portal>
       <DM.Content
@@ -63,7 +28,10 @@ export const DropdownMenuContent = forwardRef<HTMLDivElement, DropdownMenuConten
         align={align}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
-        className={defaultClassName}
+        className={clsx(
+          "material-overlay relative z-(--z-popover) min-w-52 max-w-80 origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg border-transparent p-1 outline-none animate-pop-in",
+          className,
+        )}
         {...rest}
       >
         {children}

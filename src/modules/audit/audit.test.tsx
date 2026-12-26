@@ -174,7 +174,7 @@ describe("审计页", () => {
     const rec = execRecord({ op: "plan.apply", target: "service:web", via: "web", delegate: "airctl-ctl", opId: "op-7" });
     const auditSource = createTestAuditSource({ exec: [rec] });
     await renderRoute("/governance/audit/exec/" + rec.seq + "?layer=exec&range=all", { auditSource });
-    const panel = await screen.findByRole("region", { name: "详情" });
+    const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText("service:web")).toBeTruthy();
     expect(within(panel).getByText("airctl-ctl")).toBeTruthy();
     const table = await screen.findByRole("table", { name: "执行审计" });
@@ -190,7 +190,7 @@ describe("审计页", () => {
     const table = await screen.findByRole("table", { name: "执行审计" });
     expect(within(table).getByText("Docker 自动发现")).toBeTruthy();
     expect(within(table).getByText("系统任务")).toBeTruthy();
-    const panel = await screen.findByRole("region", { name: "详情" });
+    const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText("Docker 自动发现")).toBeTruthy();
     expect(within(panel).getByTitle("system:discovery")).toBeTruthy();
   });
@@ -200,7 +200,7 @@ describe("审计页", () => {
     const record = decision({ op: "identity.login", requestId: "login-1", account: "", body });
     const auditSource = createTestAuditSource({ authz: [record] });
     await renderRoute("/governance/audit/authz/" + record.seq + "?range=all", { auditSource });
-    const panel = await screen.findByRole("region", { name: "详情" });
+    const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText("敏感字段不会写入审计，因此不能从此处查看。")).toBeTruthy();
     expect(within(panel).getByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(body))).toBeTruthy();
     expect(within(panel).getByText("alice", { exact: false })).toBeTruthy();
@@ -215,7 +215,7 @@ describe("审计页", () => {
     const result = execRecord({ op: "plan.apply", requestId: "plan-1", phase: "result", body: status });
     const auditSource = createTestAuditSource({ exec: [intent, result] });
     await renderRoute("/governance/audit/exec/" + result.seq + "?layer=exec&range=all", { auditSource });
-    const panel = await screen.findByRole("region", { name: "详情" });
+    const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(projection))).toBeTruthy();
     expect(within(panel).queryByText(status)).toBeNull();
   });
@@ -225,7 +225,7 @@ describe("审计页", () => {
     const result = execRecord({ op: "plan.apply", requestId: "plan-2", phase: "result", body: status });
     const auditSource = createTestAuditSource({ exec: [result] });
     await renderRoute("/governance/audit/exec/" + result.seq + "?layer=exec&range=all", { auditSource });
-    const panel = await screen.findByRole("region", { name: "详情" });
+    const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText("敏感字段不会写入审计，因此不能从此处查看。")).toBeTruthy();
     expect(within(panel).queryByText(status)).toBeNull();
   });
@@ -236,7 +236,7 @@ describe("审计页", () => {
     const result = decision({ op: "identity.login", requestId: "login-2", phase: "result", outcome: "ok", body: "" });
     const auditSource = createTestAuditSource({ authz: [intent, result] });
     await renderRoute("/governance/audit/authz/" + result.seq + "?range=all", { auditSource });
-    const panel = await screen.findByRole("region", { name: "详情" });
+    const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText((_, el) => el?.tagName === "PRE" && el.textContent === pretty(projection))).toBeTruthy();
   });
 
@@ -245,7 +245,7 @@ describe("审计页", () => {
     const auditSource = createTestAuditSource({ authz: records });
     await renderRoute("/governance/audit?range=all", { auditSource });
     await userEvent.click(await screen.findByText("service.restart"));
-    const panel = await screen.findByRole("region", { name: "详情" });
+    const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText("意图")).toBeTruthy();
     expect(within(panel).getByText("执行审计 #7")).toBeTruthy();
     expect(within(panel).getByText("上一条没有读到")).toBeTruthy();
@@ -258,7 +258,7 @@ describe("审计页", () => {
     const auditSource = createTestAuditSource({ authz: records });
     const target = records[3] as (typeof records)[number];
     await renderRoute("/governance/audit/authz/" + target.seq + "?range=all", { auditSource });
-    const panel = await screen.findByRole("region", { name: "详情" });
+    const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText("cert.list")).toBeTruthy();
     expect(auditSource.queries).toHaveLength(2);
   });
@@ -268,6 +268,37 @@ describe("审计页", () => {
     await renderRoute("/governance/audit/exec/99999?range=all", { auditSource });
     expect(await screen.findByRole("table", { name: "执行审计" })).toBeTruthy();
     expect(await screen.findByText(/当前过滤条件下读到的记录里没有第 99999 条（已读到 1 条）/)).toBeTruthy();
+  });
+  it("支持 J/K/Enter/Escape 键盘巡检与上一条/下一条切换，且焦点在输入框时不劫持按键", async () => {
+    const records = sample();
+    const auditSource = createTestAuditSource({ authz: records });
+    await renderRoute("/governance/audit?range=all", { auditSource });
+    const table = await screen.findByRole("table", { name: "授权审计" });
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(4));
+
+    // 输入框内按 j 不触发巡检（清空后再失焦，避免 CommitTextField 提交过滤词）
+    const opInput = screen.getByLabelText("操作");
+    await userEvent.click(opInput);
+    await userEvent.keyboard("j");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.clear(opInput);
+    opInput.blur();
+
+    await userEvent.keyboard("j");
+    await userEvent.keyboard("{Enter}");
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getByText("1 / 3")).toBeTruthy();
+    expect(within(drawer).getByText("access.role.edit")).toBeTruthy();
+
+    await userEvent.keyboard("j");
+    await waitFor(() => expect(within(screen.getByRole("dialog")).getByText("2 / 3")).toBeTruthy());
+    expect(within(screen.getByRole("dialog")).getByText("identity.account.delete")).toBeTruthy();
+
+    await userEvent.keyboard("k");
+    await waitFor(() => expect(within(screen.getByRole("dialog")).getByText("1 / 3")).toBeTruthy());
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")?.getAttribute("data-state")).not.toBe("open"), { timeout: 3000 });
   });
 });
 

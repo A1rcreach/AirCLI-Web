@@ -5,30 +5,30 @@ import {
   usePinnedNav,
   useRecentNav,
   type NavShortcutKind,
-} from "../primitive/nav-memory";
-import { useSoundscape } from "../primitive/soundscape";
-import { updatePerfPrefs, usePerfPrefs } from "../primitive/perf";
+} from "./nav-memory";
+import { useSoundscape } from "../runtime/soundscape";
+import { updatePerfPrefs, usePerfPrefs } from "../runtime/perf";
 import {
-  LOCAL_HOST_ID,
   switchHostPath,
   useCurrentRoute,
   useNavigation,
   type AppScope,
-} from "../routing";
+} from "../navigation";
+import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { describeCause, useAccessState, useAccessStore, type OpName } from "../access";
 import { useI18n } from "../i18n/i18n-context";
 import { useTheme } from "../theme/theme-context";
 import { THEMES, type ThemeName } from "../theme/theme";
 import { useNodeScope } from "../node-scope";
-import { useSources } from "./sources-context";
-import { MODULES } from "../modules/registry";
+import { useSources } from "../ports";
+import { projectNavCommands } from "./navigation";
 import type { Service } from "../modules/services/source";
-import type { NodeRecord } from "../modules/nodes/source";
+import type { NodeRecord } from "../modules/fleet/source";
 import type { SiteCert } from "../modules/certificates/source";
 import type { GatewaySite } from "../modules/sites/source";
 import { useShell } from "../layout/shell-context";
 import { queryKeys } from "../api";
-import { useRegisterCommands, type Command } from "../primitive/command-bus";
+import { useRegisterCommands, type Command } from "../runtime/command-bus";
 import { tKey } from "../i18n/locale";
 
 export function ShellCommands({
@@ -75,8 +75,8 @@ export function ShellCommands({
     retry: false,
   });
   const nodesQuery = useQuery<readonly NodeRecord[]>({
-    queryKey: queryKeys.hub.nodes.list,
-    queryFn: ({ signal }) => sources.nodes.list(signal),
+    queryKey: queryKeys.hub.fleet.list,
+    queryFn: ({ signal }) => sources.fleet.list(signal),
     enabled: commandOpen && canNodes,
     staleTime: 30_000,
     retry: false,
@@ -213,93 +213,15 @@ export function ShellCommands({
       })),
     ];
 
-    const navCommands: Command[] = [
-      ...MODULES.map((m) => ({
-        id: `go-${m.id}`,
-        label: t(m.titleKey),
-        subtitle: m.path.replace("$hostId", activeHostId),
-        group: t("command.group.navigate"),
-        keywords: [m.id, m.path],
-        run: () =>
-          void navigate({
-            to: m.path,
-            params: m.path.includes("$hostId") ? { hostId: activeHostId } : undefined,
-          }),
-        disabledReason: navDenial(m.requires),
-      })),
-      {
-        id: "go-alerts",
-        label: t("nav.host.alerts"),
-        subtitle: `/hosts/${activeHostId}/alerts`,
-        group: t("command.group.navigate"),
-        keywords: ["alerts", "monitoring", "服务告警", "告警"],
-        run: () => void navigate({ to: "/hosts/$hostId/alerts", params: { hostId: activeHostId } }),
-        disabledReason: navDenial("service.monitor.alerts"),
-      },
-      {
-        id: "go-identity-tokens",
-        label: t("nav.gov.identityTokens"),
-        subtitle: "/governance/identity/tokens",
-        group: t("command.group.navigate"),
-        keywords: ["tokens", "api", "API 令牌", "令牌"],
-        run: () => void navigate({ to: "/governance/identity/tokens" }),
-        disabledReason: navDenial("identity.token.list"),
-      },
-      {
-        id: "go-identity-credentials",
-        label: t("nav.gov.identityCredentials"),
-        subtitle: "/governance/identity/credentials",
-        group: t("command.group.navigate"),
-        keywords: ["credentials", "cli", "凭据与集成", "凭据"],
-        run: () => void navigate({ to: "/governance/identity/credentials" }),
-        disabledReason: navDenial("cert.remote_cli.list"),
-      },
-      {
-        id: "go-sso-oidc",
-        label: t("nav.gov.ssoOidc"),
-        subtitle: "/governance/sso/oidc",
-        group: t("command.group.navigate"),
-        keywords: ["oidc", "sso", "OIDC 应用", "应用"],
-        run: () => void navigate({ to: "/governance/sso/oidc" }),
-        disabledReason: navDenial("sso.oidc.client.list"),
-      },
-      {
-        id: "go-sso-tickets",
-        label: t("nav.gov.ssoTickets"),
-        subtitle: "/governance/sso/tickets",
-        group: t("command.group.navigate"),
-        keywords: ["tickets", "keys", "sso", "票据密钥", "密钥"],
-        run: () => void navigate({ to: "/governance/sso/tickets" }),
-        disabledReason: navDenial("sso.account.list"),
-      },
-      {
-        id: "go-docker",
-        label: t("nav.host.docker"),
-        subtitle: `/hosts/${activeHostId}/runtimes/docker`,
-        group: t("command.group.navigate"),
-        keywords: ["docker", "runtime", "container", "容器", "运行时"],
-        run: () => void navigate({ to: "/hosts/$hostId/runtimes/docker", params: { hostId: activeHostId } }),
-        disabledReason: navDenial("runtime.list"),
-      },
-      {
-        id: "go-sync",
-        label: t("nav.host.sync"),
-        subtitle: `/hosts/${activeHostId}/sync`,
-        group: t("command.group.navigate"),
-        keywords: ["sync", "cross-host", "跨机同步", "同步"],
-        run: () => void navigate({ to: "/hosts/$hostId/sync", params: { hostId: activeHostId } }),
-        disabledReason: navDenial("node.sync.list"),
-      },
-      {
-        id: "go-restore",
-        label: t("nav.host.restore"),
-        subtitle: `/hosts/${activeHostId}/restore`,
-        group: t("command.group.navigate"),
-        keywords: ["restore", "backup", "恢复任务", "恢复"],
-        run: () => void navigate({ to: "/hosts/$hostId/restore", params: { hostId: activeHostId } }),
-        disabledReason: navDenial("node.restore.list"),
-      },
-    ];
+    const navCommands: Command[] = projectNavCommands({ activeHostId, translate: t, navDenial }).map((item) => ({
+      id: `go-${item.id}`,
+      label: item.title,
+      subtitle: item.path.replace("$hostId", activeHostId),
+      group: t("command.group.navigate"),
+      keywords: [item.id, item.moduleId, item.path],
+      run: () => void navigate({ to: item.path, params: item.params }),
+      disabledReason: item.disabledReason,
+    }));
 
     const actionGroup = t("command.group.actions");
     const themeCommands: Command[] = THEMES.map((name: ThemeName) => {

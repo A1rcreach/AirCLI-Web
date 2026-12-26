@@ -1,3 +1,4 @@
+import type { ServiceRoot } from "./roots";
 import type { Text } from "../../contract/contract";
 import type { Action, AdoptRequest, AdoptResult, ComposeNative, Candidate, CandidateRuntime, Capabilities, LogChunk, LogLine, Phase, ProcessInfo, Sample, RuntimeRef, DockerNative, Service, ServiceDetail, ServicesSource, Support, SystemdNative, TerminalEnd, TerminalEvents, TerminalSession } from "./source";
 import { ControlError } from "../../control";
@@ -5,7 +6,7 @@ import { refName } from "./model";
 import type { PanelData } from "./source";
 import type { ParamFrom } from "./ext";
 import type { OpName } from "../../control";
-import type { BackupPolicyInfo, BackupSnapshotInfo, ComposeSetParams, ComposeVersionResult, ExecParams, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceTemplate } from "../../contract/contract";
+import type { BackupPolicyInfo, BackupSnapshotInfo, ComposePreviewParams, ComposeSetParams, ConfigDiffPlan, ConfigHistoryResult, ConfigVersionResult, ExecParams, ServiceCreateParams, ServiceSpec, ServiceUpdateParams, ServiceTemplate, UnitApplyParams, UnitPreviewParams } from "../../contract/contract";
 
 /** 内置模板（与后端 control/domain/service/templates.go 同样的三份数据）：nginx 对外 8080，其余只绑 127.0.0.1；数据放服务目录下的 bind 挂载 */
 const tplSpec = (name: string, description: string, image: string, listenPorts: number[], docker: { ports: { container: number; host: number; proto: string; host_ip?: string }[]; mounts: { type: string; source: string; target: string; read_only?: boolean }[]; command?: string[] }): ServiceTemplate => ({
@@ -241,7 +242,12 @@ function withoutText<T extends { text: string }>({ text, ...rest }: T): Omit<T, 
   return rest;
 }
 
-export function createTestServicesSource(init: { composeVersions?: ComposeVersionResult[]; machineFiles?: Record<string, string>; snapshots?: BackupSnapshotInfo[]; backupPolicies?: BackupPolicyInfo[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; candidates?: Candidate[]; runtimes?: CandidateRuntime[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
+export const serviceRoot = (p: Partial<ServiceRoot> = {}): ServiceRoot => {
+  const name = p.name ?? "services";
+  return { name, path: "/aircreach/" + name, pattern: "{service}", mode: "managed", monitorDefault: true, ignore: [".*", "README*", "readme*", "*.md", "LICENSE*", "NOTICE*"], default: name === "services", builtin: name === "services", ...p };
+};
+
+export function createTestServicesSource(init: { composeVersions?: ConfigVersionResult[]; unitVersions?: ConfigVersionResult[]; machineFiles?: Record<string, string>; snapshots?: BackupSnapshotInfo[]; backupPolicies?: BackupPolicyInfo[]; imageUpdate?: boolean; services?: Service[]; details?: Record<string, Partial<ServiceDetail>>; log?: LogLine[]; samples?: Sample[]; roots?: readonly ServiceRoot[]; candidates?: Candidate[]; runtimes?: CandidateRuntime[]; unitText?: string; panels?: Record<string, PanelData> } = {}) {
   let tick = 0;
   const digest = (r: AdoptRequest) => "p-" + r.name + "-" + (r.process ? r.process.pid : r.ref.unit || r.ref.container || r.ref.project) + (r.env.length ? "-" + r.env.join("+") : "");
   const find = (name: string) => {
@@ -275,19 +281,55 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
       ] : [],
     };
   };
-  const latest = (path: string) => self.versions.filter((v) => v.path === path).sort((a, b) => b.version - a.version)[0];
-  const record = (path: string, text: string, source: string, note: string): ComposeVersionResult => {
-    const v = { version: Math.max(0, ...self.versions.map((x) => x.version)) + 1, path, sha256: composeSha(text), size: text.length, source, author: source === "import" ? "airctl" : "admin", note, created_at: 1_766_000_000 + self.versions.length * 600, text };
+  const latest = (path: string) => self.versions.filter((v) => v.path === path).sort((a, b) => b.revision - a.revision)[0];
+  const record = (name: string, path: string, text: string, source: string, note: string): ConfigVersionResult => {
+    const v: ConfigVersionResult = { domain: "compose", target: name, revision: Math.max(0, ...self.versions.map((x) => x.revision)) + 1, path, sha256: composeSha(text), size: text.length, source, author: source === "import" ? "airctl" : "admin", note, created_at: 1_766_000_000 + self.versions.length * 600, text };
     self.versions = [...self.versions, v];
     return v;
   };
+  const makeDiffPlan = (domain: string, target: string, path: string | undefined, expectedRev: number, expectedSha: string, beforeText: string, afterText: string): ConfigDiffPlan => {
+    const proposedSha = composeSha(afterText);
+    const changed = beforeText !== afterText;
+    const beforeLines = beforeText ? beforeText.split("\n") : [];
+    const afterLines = afterText ? afterText.split("\n") : [];
+    const lines = changed
+      ? [...beforeLines.map((text) => ({ kind: "del", text })), ...afterLines.map((text) => ({ kind: "add", text }))]
+      : [];
+    return {
+      domain,
+      target,
+      ...(path ? { path } : {}),
+      expected_revision: expectedRev,
+      expected_sha256: expectedSha,
+      proposed_sha256: proposedSha,
+      changed,
+      added: changed ? afterLines.length : 0,
+      removed: changed ? beforeLines.length : 0,
+      unified_diff: changed ? `--- v${expectedRev}\n+++ proposed\n` + lines.map((l) => (l.kind === "add" ? "+" : "-") + l.text).join("\n") : "",
+      hunks: changed ? [{ old_start: 1, old_count: beforeLines.length, new_start: 1, new_count: afterLines.length, lines }] : [],
+      risk_level: changed ? "medium" : "low",
+      issues: [],
+      stateless: true,
+    };
+  };
+  let roots: readonly ServiceRoot[] = init.roots ?? [serviceRoot()];
   const self = {
     data: [...(init.services ?? [service()])],
     log: [...(init.log ?? [])],
     candidatesNow: [...(init.candidates ?? [])],
     calls: [] as string[],
+    saved: [] as (readonly ServiceRoot[])[],
     logQueries: [] as string[],
     lastUpdate: null as ServiceUpdateParams | null,
+    async roots() {
+      return roots;
+    },
+    async setRoots(next: readonly ServiceRoot[]) {
+      self.calls.push("setRoots");
+      self.saved.push(next);
+      roots = next;
+      return roots;
+    },
     async list() {
       return self.data;
     },
@@ -370,16 +412,34 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
     async templates() {
       return TEMPLATES;
     },
-    versions: [...(init.composeVersions ?? [])] as ComposeVersionResult[],
-    async composeHistory(name: string) {
+    versions: [...(init.composeVersions ?? [])] as ConfigVersionResult[],
+    unitVersions: [...(init.unitVersions ?? [])] as ConfigVersionResult[],
+    async composeHistory(name: string, params?: { path?: string; before_revision?: number; limit?: number }): Promise<ConfigHistoryResult> {
       find(name);
-      return self.versions.map(withoutText).sort((a, b) => b.version - a.version);
+      let sorted = [...self.versions].sort((a, b) => b.revision - a.revision);
+      if (params?.path) sorted = sorted.filter((v) => v.path === params.path);
+      const total = sorted.length;
+      const before = params?.before_revision;
+      const filtered = before !== undefined ? sorted.filter((v) => v.revision < before) : sorted;
+      const limit = params?.limit ?? 20;
+      const page = filtered.slice(0, limit).map(withoutText);
+      const hasMore = filtered.length > limit;
+      return { domain: "compose", target: name, versions: page, total, has_more: hasMore, next_before: hasMore ? page[page.length - 1]?.revision : undefined };
     },
-    async composeShow(name: string, version: number) {
+    async composeShow(name: string, revision?: number) {
       find(name);
-      const v = self.versions.find((x) => x.version === version);
-      if (!v) throw new ControlError(404, "service " + name + " has no compose version " + version, "AIR-NOT-FOUND", "req-compose-show", null);
+      const sorted = [...self.versions].sort((a, b) => b.revision - a.revision);
+      const v = revision !== undefined ? sorted.find((x) => x.revision === revision) : sorted[0];
+      if (!v) throw new ControlError(404, "service " + name + " has no compose revision " + String(revision ?? "latest"), "AIR-NOT-FOUND", "req-compose-show", null);
       return v;
+    },
+    async composePreview(p: ComposePreviewParams): Promise<ConfigDiffPlan> {
+      find(p.name);
+      const last = latest(p.path);
+      const expectedRev = last?.revision ?? 0;
+      const expectedSha = last?.sha256 ?? "";
+      const beforeText = last?.text ?? self.machineFiles[p.path] ?? "";
+      return makeDiffPlan("compose", p.name, p.path, expectedRev, expectedSha, beforeText, p.text);
     },
     async composeFiles(name: string) {
       const c = find(name).compose;
@@ -394,18 +454,19 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
         const text = self.machineFiles[path];
         const last = latest(path);
         if (text === undefined || last?.text === text) return [];
-        return [record(path, text, "import", note)];
+        return [record(name, path, text, "import", note)];
       });
       return { recorded: recorded.map(withoutText), unchanged: (c?.configFiles ?? []).filter((p) => !recorded.some((r) => r.path === p)), missing: [] };
     },
     async composeSet(p: ComposeSetParams) {
-      self.calls.push("compose.set " + p.name + " " + p.path + " expect " + p.expect_version);
+      self.calls.push("compose.set " + p.name + " " + p.path + " expect " + p.expect_revision);
       const s = find(p.name);
       if (s.origin === "registered") throw new ControlError(409, "compose project " + s.name + " is external (registered) and read-only; adopt it to change its files", "AIR-CONFLICT", "req-compose-set", null);
       const last = latest(p.path);
-      if ((last?.version ?? 0) !== p.expect_version) throw new ControlError(409, "compose file " + p.path + " changed: the latest version is " + (last?.version ?? 0) + ", not " + p.expect_version, "AIR-CONFLICT", "req-compose-set", null);
+      if ((last?.revision ?? 0) !== p.expect_revision) throw new ControlError(409, "compose file " + p.path + " changed: the latest revision is " + (last?.revision ?? 0) + ", not " + p.expect_revision, "AIR-CONFLICT", "req-compose-set", null);
+      if (p.expect_sha256 && last && last.sha256 !== p.expect_sha256) throw new ControlError(409, "compose file sha256 mismatch", "AIR-CONFLICT", "req-compose-set", null);
       if (last?.text === p.text) throw new ControlError(409, "compose file " + p.path + " already has this text", "AIR-CONFLICT", "req-compose-set", null);
-      record(p.path, p.text, "set", p.note ?? "");
+      record(p.name, p.path, p.text, "set", p.note ?? "");
       self.machineFiles[p.path] = p.text;
     },
     snapshots: [...(init.snapshots ?? [])] as BackupSnapshotInfo[],
@@ -523,6 +584,59 @@ export function createTestServicesSource(init: { composeVersions?: ComposeVersio
     async unit(name: string) {
       return { unit: find(name).ref.unit, text: init.unitText ?? "[Service]\nUser=" + name + "\n" };
     },
+    async unitHistory(name: string, params?: { before_revision?: number; limit?: number }): Promise<ConfigHistoryResult> {
+      find(name);
+      const sorted = [...self.unitVersions].sort((a, b) => b.revision - a.revision);
+      const before = params?.before_revision;
+      const filtered = before !== undefined ? sorted.filter((v) => v.revision < before) : sorted;
+      const limit = params?.limit ?? 20;
+      const page = filtered.slice(0, limit).map(withoutText);
+      const hasMore = filtered.length > limit;
+      return { domain: "systemd_unit", target: name, versions: page, total: sorted.length, has_more: hasMore, next_before: hasMore ? page[page.length - 1]?.revision : undefined };
+    },
+    async unitShow(name: string, revision?: number) {
+      find(name);
+      const sorted = [...self.unitVersions].sort((a, b) => b.revision - a.revision);
+      const v = revision !== undefined ? sorted.find((x) => x.revision === revision) : sorted[0];
+      if (!v) throw new ControlError(404, "service " + name + " has no unit revision", "AIR-NOT-FOUND", "req-unit-show", null);
+      return v;
+    },
+    async unitPreview(p: UnitPreviewParams): Promise<ConfigDiffPlan> {
+      const s = find(p.name);
+      const latestUnit = [...self.unitVersions].sort((a, b) => b.revision - a.revision)[0];
+      const expectedRev = latestUnit?.revision ?? 0;
+      const expectedSha = latestUnit?.sha256 ?? "";
+      const beforeText = latestUnit?.text ?? init.unitText ?? "[Service]\nUser=" + p.name + "\n";
+      if (p.rollback_revision !== undefined) {
+        const target = self.unitVersions.find((v) => v.revision === p.rollback_revision);
+        if (!target) throw new ControlError(404, "unit revision not found", "AIR-NOT-FOUND", "req-unit-preview", null);
+        return makeDiffPlan("systemd_unit", p.name, s.ref.unit, expectedRev, expectedSha, beforeText, target.text);
+      }
+      const afterText = "[Service]\nUser=" + p.name + "\nRestart=on-failure\nRestartSec=5\n";
+      return makeDiffPlan("systemd_unit", p.name, s.ref.unit, expectedRev, expectedSha, beforeText, afterText);
+    },
+    async unitApply(p: UnitApplyParams) {
+      self.calls.push("unit.apply " + p.name + " expect " + p.expect_revision);
+      const s = find(p.name);
+      const latestUnit = [...self.unitVersions].sort((a, b) => b.revision - a.revision)[0];
+      const currentRev = latestUnit?.revision ?? 0;
+      if (p.expect_revision !== currentRev) throw new ControlError(409, "unit revision conflict", "AIR-CONFLICT", "req-unit-apply", null);
+      const text = "[Service]\nUser=" + p.name + "\nRestart=on-failure\nRestartSec=5\n";
+      const rev = currentRev + 1;
+      self.unitVersions = [
+        ...self.unitVersions,
+        { domain: "systemd_unit", target: p.name, revision: rev, path: s.ref.unit, sha256: composeSha(text), size: text.length, source: "apply", author: "admin", note: p.note ?? "", created_at: 1_766_000_000 + rev * 600, text },
+      ];
+    },
   };
   return self satisfies ServicesSource;
+}
+
+export function sampleServiceFleet(): [Service, Service, Service, Service] {
+  return [
+    service({ name: "web" }),
+    service({ name: "worker", phase: "failed", reason: { key: "err.detail.docker.dead" }, systemd: systemdNative({ activeState: "failed", subState: "failed", mainPid: 0, restarts: 3 }) }),
+    service({ name: "backup", phase: "stopped", desired: { state: "stopped", enabled: false, policy: "auto" }, systemd: systemdNative({ unitFileState: "disabled", activeState: "inactive", subState: "dead" }) }),
+    service({ name: "grafana", phase: "absent", installed: false, systemd: null, capabilities: null, reason: { key: "" } }),
+  ];
 }

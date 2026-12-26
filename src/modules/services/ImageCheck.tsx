@@ -6,7 +6,8 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Tooltip } from "../../components/base/Tooltip";
 import type { ExtImageCheckResult } from "../../contract/contract";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import type { Service } from "./source";
 
 /**
@@ -19,9 +20,10 @@ export function ImageFact({ service: s, image }: { service: Service; image: stri
   const { t, text } = i18n;
   const { services: source } = useSources();
   const sup = s.capabilities?.ext["image.check"];
+  const hostCap = useTargetHostCapability("docker");
   const a = useAvailability("service.ext.docker.image.check", s.name);
   const [state, setState] = useState<{ busy: boolean; result: ExtImageCheckResult | null; error: string }>({ busy: false, result: null, error: "" });
-  const reason = sup && !sup.ok ? showBackendText(sup.reason, text) : a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined;
+  const reason = hostCap.reason ?? (sup && !sup.ok ? showBackendText(sup.reason, text) : a.state === "unavailable" ? describeCause(a.cause, i18n) : undefined);
   const check = () => {
     setState({ ...state, busy: true, error: "" });
     source.imageCheck(s.name).then(
@@ -54,9 +56,11 @@ export function ImageFact({ service: s, image }: { service: Service; image: stri
         </Tooltip>
       )}
       {r ? (
-        <button type="button" aria-label={t("services.image.recheck")} onClick={check} className="rounded-full p-0.5 text-fg-tertiary hover:text-fg">
-          <RefreshCw aria-hidden className={clsx("size-3", state.busy && "animate-spin")} />
-        </button>
+        <Tooltip content={reason || t("services.image.recheck")}>
+          <button type="button" aria-label={t("services.image.recheck")} aria-disabled={reason ? true : undefined} onClick={reason || state.busy ? undefined : check} className={clsx("rounded-full p-0.5 text-fg-tertiary", reason ? "cursor-not-allowed opacity-60" : "hover:text-fg")}>
+            <RefreshCw aria-hidden className={clsx("size-3", state.busy && "animate-spin")} />
+          </button>
+        </Tooltip>
       ) : null}
     </span>
   );

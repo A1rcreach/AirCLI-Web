@@ -4,8 +4,8 @@
 
 ## 1. 样式与视觉系统
 
-1. **Tailwind v4 令牌驱动与零字面色值**：清空默认调色板并将工具类完全映射至 `tokens.css` 语义变量，`src/components/` 与 `src/layout/` 严禁编写字面 `#hex` 或 `rgb()`，由自动化测试强制校验，从而保证 `light` / `dark` / `glass` / `violet` / `slate` 五套主题切换且不产生对比度漂移。
-2. **终端区固定暗色冷调面板**：终端调色板 `--term-bg` 与 `--term-0..15` 在五套主题下均保持深色基底，避免亮色页面主题下命令行 ANSI 色彩对比度不足。
+1. **Tailwind v4 令牌驱动与零字面色值**：清空默认调色板并将工具类完全映射至 `tokens.css` 语义变量，`src/components/` 与 `src/layout/` 严禁编写字面 `#hex` 或 `rgb()`，由自动化测试强制校验，从而保证 `light` / `dark` / `glass` / `violet` / `lumen` / `slate` 六套主题切换且不产生对比度漂移。
+2. **终端区固定暗色冷调面板**：终端调色板 `--term-bg` 与 `--term-0..15` 在六套主题下均保持深色基底，避免亮色页面主题下命令行 ANSI 色彩对比度不足。
 3. **内置离线字体包与度量对齐**：全套西文与统一分片 Noto Sans SC（`AC CJK`）字体通过本地打包内嵌，不发外网 CDN 请求；针对中文与拉丁混排的高度差通过 CSS `ascent-override` / `descent-override` 统一对齐，消除混排行高跳动。
 4. **自研轻量 `i18n` 与单一 `formatDuration`**：词条按模块分册，`zh-CN.ts` 合并后的键集约束英文词条的编译期完整性；全站耗时与运行时长统一经 `src/i18n/format.ts` 的 `formatDuration` 格式化为最多两个非零单位。
 
@@ -28,8 +28,8 @@
 
 14. **全局唯一快捷键分发器与可选双键跳转**：`src/primitive/keyboard/ShortcutProvider.tsx` 托管全局快捷键，避免多个监听器互相抢占或与自定义双键跳转（`ui.shortcuts_go_to`）产生冲突。
 15. **设置“后端目录注册 + 前端 hints 聚合”**：新增配置项只需在控制服务声明即可用默认控件呈现，前后端保持单一 Schema 与国际化源；前端通过 `SETTING_KEYS` 严格控制生效集合。
-16. **单条 SSE 事件流驱动后台重读 + 轮询兜底**：前端不直接重放事件载荷修改复杂实体状态，而是在收到 `service.*` / `monitor.*` 等通知后合批触发数据重读，确保复杂状态机始终以后端为准。
+16. **统一 SSE 三态协议驱动后台重读 + 轮询兜底**：全局事件流与 Sentinel 遥测流统一消费 `src/control/sse.ts` 的 `data` / `done` / `error` 三态帧与永久/瞬态错误分级重连，收到 `service.*` / `monitor.*` 等通知后合批触发 Query 后台重读，确保复杂状态机始终以后端为准。
 17. **运行时扩展与表单完全契约化**：服务及运行时扩展按钮、动态参数表单（含基于列表选择的 `from` 引用与 `list` 类型）以及 Podman 引擎 `unsupported` 降级全部消费后端能力描述符与契约元数据，前端不硬编码扩展或引擎列表。
 18. **Docker 资产安全删除与引擎预演两段式**：网络与卷删除直接源自 `inventory` 清单选择并校验占用容器，不采用自由手输对象名；引擎配置改动须经过 `engine.preview` 预演核对后且表单未再变更方可应用。
 19. **自研终端屏幕模型与全屏工作态**：`src/primitive/terminal/` 实现完整的 xterm 常用转义序列、备用屏、宽字符与设备查询应答，满足 `vim`、`top`、`htop`、`less` 等全屏终端应用运行需求，并独立提供视口级全屏放大（`Esc` 保留透传给终端内部程序）。
-20. **设计样张与开发替身严格隔离**：`/showcase` 样张仅在开发模式挂载，生产构建产物由 `scripts/check-dist.mjs` 扫描验证零残留；`testing.ts` 仅允许测试环境与离线截图脚本引入。
+20. **设计样张与开发替身严格隔离**：`/showcase` 样张仅在开发模式挂载，生产构建产物由 `scripts/check-dist.mjs`（已并入 `npm run check` 与 `npm run build`）扫描验证零残留与契约指纹一致；`testing.ts` 仅允许测试环境与离线截图脚本引入。

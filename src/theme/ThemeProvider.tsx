@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
-import { patchAppearancePrefs, useAppearancePrefs, type AppearanceThemeChoice } from "./appearance-prefs";
+import { isAppearanceThemeChoice, patchAppearancePrefs } from "../primitive/appearance-prefs";
+import { useAppearancePrefs } from "../runtime/appearance-prefs";
 import {
   applyTheme,
   DEFAULT_THEME,
@@ -18,8 +19,11 @@ import {
 } from "./theme";
 import { preloadThemeRuntime, useThemeRuntime } from "./runtime-loader";
 import { getRenderCapability, type RenderCapability } from "../primitive/render";
+import { defaultMaterialBackendRegistry } from "../primitive/material";
 import {
+  commitStageTheme,
   defaultThemeTransitionOrchestrator,
+  STAGE_COMMIT_TIMEOUT_MS,
   type ThemeTransitionOrchestrator,
 } from "../primitive/theme";
 import { ThemeContext, type ThemeSetting, type ThemeSwitchOptions } from "./theme-context";
@@ -55,7 +59,7 @@ export interface ThemeProviderProps {
 }
 
 /**
- * 主题状态来自配置项 ui.theme（服务端同步、本地缓存由设置模块负责）：取值 system / light / dark / glass / violet / slate，
+ * 主题状态来自配置项 ui.theme（服务端同步、本地缓存由设置模块负责）：取值 system / light / dark / glass，
  * system 跟随系统的深浅色偏好；同时监听 prefers-reduced-transparency 与 prefers-reduced-motion 驱动材质降级档位，
  * 并通过 ThemeTransitionOrchestrator 编排零 FOUC、零布局跳动的分层极光丝绸主题切换。
  */
@@ -110,11 +114,37 @@ export function ThemeProvider({
   });
 
   useLayoutEffect(() => {
-    applyTheme(theme, document.documentElement, {
+    const root = document.documentElement;
+    const preferred =
+      manifest.surfaceMode === "refractive" && materialTier >= 2 && !reducedTransparency
+        ? "svg-refract"
+        : "css";
+    // 幂等短路：若 commit 阶段已原子写入完全一致的主题、材质档位与后端，零二次 DOM 写入
+    if (
+      root.dataset.theme === manifest.id &&
+      root.dataset.colorScheme === manifest.colorScheme &&
+      root.dataset.surfaceMode === manifest.surfaceMode &&
+      root.dataset.materialTier === String(materialTier) &&
+      root.dataset.materialBackend === preferred
+    ) {
+      return;
+    }
+
+    const applied = applyTheme(theme, root, {
       reducedTransparency,
       maxTier: effectiveMaxTier,
     });
-  }, [theme, reducedTransparency, effectiveMaxTier]);
+    const ctx = {
+      theme,
+      surfaceMode: applied.manifest.surfaceMode,
+      materialTier: applied.materialTier,
+      reducedTransparency,
+      reducedMotion,
+    };
+    if (!defaultMaterialBackendRegistry.activateSync(preferred, root, ctx) && preferred !== "css") {
+      defaultMaterialBackendRegistry.activateSync("css", root, ctx);
+    }
+  }, [theme, manifest, materialTier, reducedTransparency, reducedMotion, effectiveMaxTier]);
 
   useEffect(() => {
     return () => {
@@ -125,7 +155,7 @@ export function ThemeProvider({
   const themeSetting: ThemeSetting = forced ?? (setting === "system" ? "system" : theme);
 
   const value = useMemo(() => {
-    const commitSetting = (next: ThemeSetting, targetTheme: ThemeName) => {
+    const commitSetting = async (next: ThemeSetting, targetTheme: ThemeName) => {
       const targetPlugin = resolvePlugin(targetTheme);
       const targetCap = Math.min(
         targetPlugin.manifest.materialTierCap,
@@ -134,13 +164,28 @@ export function ThemeProvider({
       ) as MaterialTier;
 
       const persistAndApply = () => {
-        if (next === "system" || next === "dark" || next === "light" || next === "glass") {
-          patchAppearancePrefs({ theme: next as AppearanceThemeChoice });
+        const root = document.documentElement;
+        if (isAppearanceThemeChoice(next)) {
+          patchAppearancePrefs({ theme: next });
         }
-        applyTheme(targetTheme, document.documentElement, {
+        const applied = applyTheme(targetTheme, root, {
           reducedTransparency,
           maxTier: targetCap,
         });
+        const ctx = {
+          theme: targetTheme,
+          surfaceMode: applied.manifest.surfaceMode,
+          materialTier: applied.materialTier,
+          reducedTransparency,
+          reducedMotion,
+        };
+        const preferred =
+          ctx.surfaceMode === "refractive" && ctx.materialTier >= 2 && !ctx.reducedTransparency
+            ? "svg-refract"
+            : "css";
+        if (!defaultMaterialBackendRegistry.activateSync(preferred, root, ctx) && preferred !== "css") {
+          defaultMaterialBackendRegistry.activateSync("css", root, ctx);
+        }
         void setSetting("ui.theme", next).catch(() => undefined);
       };
 
@@ -149,13 +194,16 @@ export function ThemeProvider({
       } catch {
         persistAndApply();
       }
+
+      // Theme Commit Barrier：同步驱动 WebGL 舞台重绘（Worker 策略等待单帧 ack，32ms 硬超时兜底）
+      await commitStageTheme(targetTheme, STAGE_COMMIT_TIMEOUT_MS);
     };
 
     const setThemeSetting = (next: ThemeSetting, options?: ThemeSwitchOptions) => {
       const targetTheme = themeFromSetting(next, dark);
       if (targetTheme === theme) {
-        if (next === "system" || next === "dark" || next === "light" || next === "glass") {
-          patchAppearancePrefs({ theme: next as AppearanceThemeChoice });
+        if (isAppearanceThemeChoice(next)) {
+          patchAppearancePrefs({ theme: next });
         }
         void setSetting("ui.theme", next).catch(() => undefined);
         return;
@@ -168,8 +216,8 @@ export function ThemeProvider({
           toTheme: targetTheme,
           origin: options?.origin,
           prepare: targetPlugin.loadRuntime
-            ? async () => {
-                await preloadThemeRuntime(targetPlugin);
+            ? async (signal) => {
+                await preloadThemeRuntime(targetPlugin, signal);
               }
             : undefined,
           commit: () => commitSetting(next, targetTheme),
