@@ -565,7 +565,7 @@ for (const [theme, cmd, expect] of [["dark", "vim", "AirCreach 示例"], ["glass
     await context.route("**/api/op/**", (route) => ((ops += 1), createControlFixtures({ theme })(route)));
     const page = await context.newPage();
     await page.goto(prodBase + "/overview");
-    await page.getByText("网页和控制服务的版本不一致").waitFor();
+    await page.getByText("控制台已更新").waitFor();
     await page.waitForTimeout(300);
     await checkShell(page, "contract-connect-" + theme);
     results.push({ label: "contract-connect-no-ops-" + theme, ok: ops === 0 });
@@ -583,7 +583,7 @@ for (const [theme, cmd, expect] of [["dark", "vim", "AirCreach 示例"], ["glass
   await context.route("**/api/contract", createContractFixture(stale));
   await context.route("**/api/events**", createEventsFixture());
   await page.getByRole("button", { name: "刷新" }).first().click();
-  await page.getByText("网页和控制服务的版本不一致").waitFor();
+  await page.getByText("控制台已更新").waitFor();
   await page.waitForTimeout(500);
   results.push({ label: "contract-header", ok: /^[0-9a-f]{64}$/.test(sent ?? "") });
   await checkShell(page, "contract-request-dark");

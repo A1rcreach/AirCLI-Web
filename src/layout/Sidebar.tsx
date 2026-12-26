@@ -7,7 +7,7 @@ import { SPRING_SNAPPY } from "../runtime/motion";
 import { Tooltip } from "../components/base/Tooltip";
 import { AppLink, useRoutePreload } from "../navigation";
 import { useIntentPrefetch } from "../runtime/perf";
-import { BrandMark, BrandWordmark } from "../brand";
+import { BrandLockup } from "../brand";
 import { useShell } from "./shell-context";
 import type { NavItem, NavSection } from "./nav-types";
 
@@ -48,10 +48,7 @@ export function Sidebar({ sections, drawerScopeLabel, ariaLabel = "AirCreach", d
           aria-label="AirCreach"
           className="inline-flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <BrandMark size={26} />
-          {!compact ? (
-            <BrandWordmark size={11} className="text-fg" />
-          ) : null}
+          <BrandLockup markSize={26} wordmarkSize={11} wordmarkHidden={compact} wordmarkClassName="text-fg" />
         </AppLink>
       </div>
 

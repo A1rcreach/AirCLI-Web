@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FileWarning, RefreshCw, Unplug } from "lucide-react";
-import { BrandLoader } from "../brand";
+import { BrandLoader, BrandLockup } from "../brand";
+import { Button } from "../components/base/Button";
 import type { ContractGuard, ContractState } from "../control";
-import { buttonClassName } from "../components/base/button-styles";
+import { SystemRecoveryCompare, SystemRecoveryDetail, SystemRecoveryDialog } from "../components/base/SystemRecoveryDialog";
 import { detectLocale, isLocale, translate, type Locale, type MessageKey } from "../i18n/locale";
 import { readSettingsCache } from "../settings";
 import { applyTheme, themeFromSetting, type ThemeName } from "../theme/theme";
@@ -63,66 +64,41 @@ const short = (fp: string) => fp.slice(0, 12) + "…" + fp.slice(-4);
 
 function Screen({ tone, overlay = false, t, state, onRetry }: { tone: "mismatch" | "offline"; overlay?: boolean; t: (key: MessageKey, vars?: Record<string, string | number>) => string; state: ContractState; onRetry?: () => void }) {
   const mismatch = state.kind === "mismatch" ? state : null;
-  const Icon = tone === "mismatch" ? FileWarning : Unplug;
-  const title = tone === "mismatch" ? t("contract.mismatch.title") : t("contract.offline.title");
-  const detail = state.kind === "unreachable" ? (state.error instanceof Error ? state.error.message : String(state.error)) : null;
   return (
-    <div
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="contract-title"
-      aria-describedby="contract-desc"
-      data-surface={overlay ? "scrim" : undefined}
-      className={overlay ? "material-scrim fixed inset-0 z-(--z-toast) grid place-items-center p-6" : "material-glow material-noise relative grid h-dvh place-items-center overflow-hidden bg-page text-fg p-6"}
-    >
-      <section data-surface="overlay" className="material-overlay relative w-full max-w-lg overflow-hidden rounded-xl border-transparent p-7">
-        <div aria-hidden className={"pointer-events-none absolute inset-x-0 top-0 h-px " + (tone === "mismatch" ? "bg-state-warning" : "bg-state-danger")} />
-        <span className={"mb-5 grid size-11 place-items-center rounded-lg " + (tone === "mismatch" ? "bg-state-warning-soft text-state-warning" : "bg-state-danger-soft text-state-danger")}>
-          <Icon aria-hidden className="size-5" />
-        </span>
-        <p className="type-overline mb-1.5">{tone === "mismatch" ? t("contract.mismatch.eyebrow") : t("contract.offline.eyebrow")}</p>
-        <h1 id="contract-title" className="type-headline text-fg">
-          {title}
-        </h1>
-        <div id="contract-desc" className="mt-3 flex flex-col gap-2 text-sm leading-6 text-fg-secondary">
-          {mismatch ? (
-            <>
-              <p>{mismatch.when === "request" ? t("contract.mismatch.request") : t("contract.mismatch.connect")}</p>
-              <p>{t("contract.mismatch.refresh")}</p>
-            </>
-          ) : (
-            <p>{t("contract.offline.desc")}</p>
-          )}
-        </div>
-        {mismatch ? (
-          <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md border border-line-subtle bg-inset px-4 py-3 font-mono text-xs">
-            <dt className="text-fg-tertiary">{t("contract.ours")}</dt>
-            <dd className="truncate text-fg" title={mismatch.ours}>
-              {short(mismatch.ours)}
-            </dd>
-            <dt className="text-fg-tertiary">{t("contract.theirs")}</dt>
-            <dd className="truncate text-state-warning" title={mismatch.theirs ?? undefined}>
-              {mismatch.theirs ? short(mismatch.theirs) : "—"}
-            </dd>
-          </dl>
-        ) : detail ? (
-          <p className="mt-5 break-words rounded-md border border-line-subtle bg-inset px-4 py-3 font-mono text-xs text-fg-secondary">{detail}</p>
-        ) : null}
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          {mismatch ? (
-            <button type="button" autoFocus onClick={() => location.reload()} className={buttonClassName("primary", "lg")}>
-              <RefreshCw aria-hidden className="size-4" />
-              {t("contract.reload")}
-            </button>
-          ) : (
-            <button type="button" autoFocus onClick={onRetry} className={buttonClassName("primary", "lg")}>
-              <RefreshCw aria-hidden className="size-4" />
-              {t("contract.retry")}
-            </button>
-          )}
-          {mismatch ? <p className="text-xs text-fg-tertiary">{t("contract.mismatch.persist")}</p> : null}
-        </div>
-      </section>
-    </div>
+    <SystemRecoveryDialog
+      tone={tone === "mismatch" ? "warning" : "danger"}
+      presentation={overlay ? "scrim" : "page"}
+      brand={<BrandLockup markSize={30} wordmarkSize={12} label="AirCreach" />}
+      badge={
+        <>
+          {tone === "mismatch" ? <FileWarning aria-hidden strokeWidth={1.75} /> : <Unplug aria-hidden strokeWidth={1.75} />}
+          {tone === "mismatch" ? t("contract.mismatch.eyebrow") : t("contract.offline.eyebrow")}
+        </>
+      }
+      title={tone === "mismatch" ? t("contract.mismatch.title") : t("contract.offline.title")}
+      description={mismatch ? (mismatch.when === "request" ? t("contract.mismatch.request") : t("contract.mismatch.connect")) : t("contract.offline.desc")}
+      meta={
+        mismatch ? (
+          <SystemRecoveryCompare
+            left={{ label: t("contract.ours"), value: mismatch.ours, display: short(mismatch.ours), copyLabel: t("contract.copy"), copiedLabel: t("contract.copied") }}
+            right={{ label: t("contract.theirs"), value: mismatch.theirs, display: mismatch.theirs ? short(mismatch.theirs) : undefined, copyLabel: t("contract.copy"), copiedLabel: t("contract.copied") }}
+          />
+        ) : state.kind === "unreachable" ? (
+          <SystemRecoveryDetail>{state.error instanceof Error ? state.error.message : String(state.error)}</SystemRecoveryDetail>
+        ) : null
+      }
+      actions={
+        mismatch ? (
+          <Button variant="primary" size="lg" icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => location.reload()}>
+            {t("contract.reload")}
+          </Button>
+        ) : (
+          <Button variant="primary" size="lg" icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => onRetry?.()}>
+            {t("contract.retry")}
+          </Button>
+        )
+      }
+      details={mismatch ? { summary: t("contract.details"), children: t("contract.mismatch.persist") } : undefined}
+    />
   );
 }

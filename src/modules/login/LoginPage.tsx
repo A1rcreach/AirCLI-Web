@@ -3,7 +3,7 @@ import * as m from "motion/react-m";
 import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { SPRING_STAGE } from "../../runtime/motion";
 import { OtpField } from "../../components/base/OtpField";
-import { BrandMark, BrandOrbitMark, BrandWordmark } from "../../brand";
+import { BrandLockup, BrandOrbitMark, BrandWordmark } from "../../brand";
 import { Button } from "../../components/base/Button";
 import { TextField } from "../../components/base/TextField";
 import { ControlError } from "../../control";
@@ -158,10 +158,7 @@ export function LoginPage({ redirect, onSignedIn }: LoginPageProps) {
           >
             <div aria-hidden className="horizon-glow" />
             <div className="mb-5 flex items-center justify-between gap-3 narrow:mb-6">
-              <span className="inline-flex items-center gap-2.5">
-                <BrandMark size={24} />
-                <BrandWordmark size={13} label="AirCreach" />
-              </span>
+              <BrandLockup markSize={24} wordmarkSize={13} label="AirCreach" />
               <span className="material-rim-subtle rounded-full bg-inset/70 px-2.5 py-0.5 font-mono text-2xs tracking-caps text-fg-tertiary uppercase">
                 {t("app.console")}
               </span>

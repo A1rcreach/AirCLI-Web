@@ -1104,3 +1104,18 @@
 .ac-log-member {
   color: oklch(var(--log-member-l) var(--log-member-c) var(--log-member-hue, 0));
 }
+
+@layer materials {
+  /* 系统级恢复弹层顶部的品牌极光氛围：复用分主题标定的 --brand-aurora-field，向下柔和消隐，静态、不抢正文 */
+  .ac-recovery-brand-aura {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 46%;
+    pointer-events: none;
+    z-index: 0;
+    background-image: var(--brand-aurora-field);
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+    mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+  }
+}
