@@ -505,7 +505,7 @@
   [data-stage="aurora"] [data-surface="panel"],
   [data-stage="aurora"] [data-spotlight],
   [data-stage="aurora"] .surface-hero {
-    backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(172%);
+    backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(var(--panel-backdrop-saturate));
   }
 
   /* 设置页主题选择卡：玻璃 / 折射主题预览里的磨砂玻璃片，模糊随渲染质量缩放，材质降档或降低透明度时退为无模糊 */
@@ -834,15 +834,15 @@
     background: var(--border-gradient-subtle);
   }
 
-  /* L2：齐整主机卡片（1px 光学渐变描边 + L2 多层海拔阴影 + 悬停抬升） */
+  /* L2：齐整主机卡片（5 通道单一所有权消费：基底折射 + 内厚度发丝 + 暗缝接触影 + ::before 唯一掠射丝光） */
   .ac-host-card {
     position: relative;
     border-radius: var(--card-radius);
     border: none;
     background: var(--card-bg);
     background-image: var(--card-sheen);
-    box-shadow: var(--elevation-2);
-    backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(120%);
+    box-shadow: var(--panel-thickness-shadow), var(--panel-contact-shadow);
+    backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(var(--panel-backdrop-saturate));
     transition: transform var(--motion-duration-fast) var(--motion-ease-out),
       border-color var(--motion-duration-fast) var(--motion-ease-out);
   }
@@ -948,14 +948,14 @@
     background: color-mix(in oklab, var(--color-bg-inset) 60%, transparent);
   }
 
-  /* L3：顶部全局状态条（最高海拔浮岛，清晰凌驾于星图与主机墙之上） */
+  /* L3：顶部全局状态条（5 通道抬升层级：更强景深与掠射丝光，清晰凌驾于星图与主机墙之上） */
   .ac-elevated-strip {
     position: relative;
     border-radius: var(--card-radius);
     background: var(--surface-hero-bg);
     background-image: var(--card-sheen);
-    box-shadow: var(--elevation-3);
-    backdrop-filter: blur(calc(16px * var(--perf-blur-scale, 1))) saturate(125%);
+    box-shadow: var(--elevated-thickness-shadow), var(--elevated-contact-shadow);
+    backdrop-filter: blur(calc(var(--elevated-backdrop-blur) * var(--perf-blur-scale, 1))) saturate(var(--elevated-backdrop-saturate));
   }
 
   .ac-elevated-strip::before {

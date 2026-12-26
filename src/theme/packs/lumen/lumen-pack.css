@@ -1,74 +1,119 @@
 /*
- * 曜光主题（lumen）：以暗色主题为底的光学实验主题，只在 [data-theme="lumen"] 下生效。
- * 临时 A/B 对照主题：色彩与 dark 完全一致，只叠加光学与现代 CSS 技法。
- * 收口的高阶技法：全局单一光源与统一受光角度、微菲涅尔边缘、透射阴影、SDF 圆角透镜置换、
- * subgrid 卡片行对齐、容器查询、滚动驱动动画、@starting-style 入场、transition-behavior: allow-discrete。
- * 严格零业务类名、零 [role=] 耦合选择器：全量通过语义表面属性 [data-surface] 与 [data-host-grid] 绑定。
+ * 曜光主题（lumen）：基于 5 通道单一所有权光学管线的暗色光学对照主题，只在 [data-theme="lumen"] 下生效。
+ *
+ * 架构纪律：
+ * - 色彩骨架与 dark 完全一致（AURORA_PALETTES.lumen === AURORA_PALETTES.dark，零新色相）；
+ * - 绝不对 [data-surface="panel"] / [data-surface="elevated"] 叠写 box-shadow 或重复亮边，只提供 5 通道语义配方令牌；
+ * - 5 通道：
+ *   1. 基底与折射：深熏黑曜石玻璃底 + 高饱和（176%–182%）+ 仅主机卡圆角倒角 SDF 透镜折射（匹配 1.6:1 纵横比）；
+ *   2. 暗缝与接触影：贴边 1px 深黑暗缝 + 两层物理衰减暗影，零亮色外发光；
+ *   3. 唯一掠射丝光：::before 唯一所有者，静时直边压至 0.04–0.09、仅迎光圆角留 0.26 锐利锋线，悬停 @property 平滑扫亮；
+ *   4. 玻璃厚度内景深：极微弱（0.05 / 0.028）2mm 烟熏玻璃顶沿发丝 + 底沿暗收口，不发灰发白；
+ *   5. 空间层级分权：panel（最冷静克制） < elevated（更锐利丝光与更深浮起） < overlay（最强光学分离）。
  */
 
 @layer theme-override {
   [data-theme="lumen"] {
-    /* 全局单一光源：左上入射，角度与卡片描边渐变 148deg 一致 */
+    /* ── 全局单一主光源与折射饱和配方（主题工作台可实时热调） ── */
     --lumen-light-angle: 148deg;
-    --lumen-light-x: -0.53;
-    --lumen-light-y: -0.85;
-    /* 微菲涅尔边缘：迎光侧中性白/冷银锐利丝边，背光侧仅留极弱回光（不引入新色相） */
-    --lumen-fresnel-strength: 0.62;
-    --lumen-fresnel-edge: rgb(255 255 255 / var(--lumen-fresnel-strength));
-    --lumen-fresnel-rim: rgb(226 232 240 / calc(var(--lumen-fresnel-strength) * 0.5));
-    --lumen-fresnel-back: rgb(255 255 255 / calc(var(--lumen-fresnel-strength) * 0.12));
-    /* 透射阴影：光穿过面板后投在背光侧（右下），只用 dark 自身的冰川青与玫瑰粉色域，保持克制 */
-    --lumen-transmit-color: rgb(194 237 255 / 0.26);
-    --lumen-transmit-warm: rgb(255 210 227 / 0.14);
-    --lumen-transmit-distance: 18px;
-    --lumen-transmit-blur: 34px;
-    /* SDF 圆角透镜：边缘折射后的轻微饱和提升 */
-    --lumen-lens-saturate: 140%;
+    --lumen-panel-saturate: 176%;
+    --lumen-elevated-saturate: 178%;
 
-    /* 148deg 单一光源的镜面斜角描边：左上冷银高光 → 中性过渡 → 右下 dark 冰川青/玫瑰的低饱和收尾 */
+    /* ── Channel 1：基底与折射（更深邃通透的黑曜石烟熏玻璃，高饱和提润底层极光） ── */
+    --card-bg: rgb(15 17 24 / 0.64);
+    --surface-hero-bg: linear-gradient(
+      148deg,
+      rgb(22 24 34 / 0.76) 0%,
+      rgb(14 16 23 / 0.72) 56%,
+      rgb(22 20 29 / 0.75) 100%
+    );
+    --panel-backdrop-saturate: var(--lumen-panel-saturate);
+    --elevated-backdrop-blur: 18px;
+    --elevated-backdrop-saturate: var(--lumen-elevated-saturate);
+
+    /* ── Channel 2：暗缝与物理接触影（零亮色外发光：1px 深黑暗缝 + 贴地接触影 + 宽幅环境暗影） ── */
+    --panel-contact-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.56),
+      0 1px 2px rgb(0 0 0 / 0.48),
+      0 12px 32px -12px rgb(0 0 0 / 0.68);
+    --elevated-contact-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.62),
+      0 2px 6px rgb(0 0 0 / 0.52),
+      0 16px 40px -14px rgb(0 0 0 / 0.74);
+
+    /* ── Channel 4：2mm 烟熏玻璃厚度内景深（克制顶内发丝 + 底部暗收口，绝不与 ::before 争亮） ── */
+    --card-sheen: linear-gradient(
+      var(--lumen-light-angle),
+      rgb(255 255 255 / 0.028) 0%,
+      transparent 42%
+    );
+    --panel-thickness-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.05),
+      inset 0 -1px 0 0 rgb(0 0 0 / 0.34);
+    --elevated-thickness-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.07),
+      inset 0 -1px 0 0 rgb(0 0 0 / 0.36);
+
+    /* ── Channel 3：::before 唯一掠射丝光（静时沉如黑曜石、仅迎光圆角留锋线，悬停平滑扫亮） ── */
     --border-gradient-card-angle: var(--lumen-light-angle);
-    --border-gradient-card-stop-1: rgb(255 255 255 / 0.70);
-    --border-gradient-card-stop-2: rgb(226 232 240 / 0.26);
-    --border-gradient-card-stop-3: rgb(255 255 255 / 0.06);
-    --border-gradient-card-stop-4: rgb(194 237 255 / 0.34);
-    --border-gradient-card-hover-stop-1: rgb(255 255 255 / 0.86);
-    --border-gradient-card-hover-stop-2: rgb(226 232 240 / 0.40);
-    --border-gradient-card-hover-stop-3: rgb(255 255 255 / 0.12);
-    --border-gradient-card-hover-stop-4: rgb(255 210 227 / 0.40);
+    --border-gradient-card-stop-1: rgb(255 255 255 / 0.26);
+    --border-gradient-card-stop-1-pos: 0%;
+    --border-gradient-card-stop-2: rgb(226 232 240 / 0.09);
+    --border-gradient-card-stop-2-pos: 14%;
+    --border-gradient-card-stop-3: rgb(255 255 255 / 0.04);
+    --border-gradient-card-stop-3-pos: 42%;
+    --border-gradient-card-stop-4: rgb(194 237 255 / 0.10);
+    --border-gradient-card-stop-4-pos: 100%;
+
+    --border-gradient-card-hover-stop-1: rgb(255 255 255 / 0.46);
+    --border-gradient-card-hover-stop-1-pos: 0%;
+    --border-gradient-card-hover-stop-2: rgb(226 232 240 / 0.18);
+    --border-gradient-card-hover-stop-2-pos: 18%;
+    --border-gradient-card-hover-stop-3: rgb(255 255 255 / 0.07);
+    --border-gradient-card-hover-stop-3-pos: 48%;
+    --border-gradient-card-hover-stop-4: rgb(255 210 227 / 0.18);
+    --border-gradient-card-hover-stop-4-pos: 100%;
+
+    /* ── Channel 5：空间层级分权（elevated 略高于 panel，overlay 拥有最强通透与暗缝分离） ── */
     --border-gradient-elevated: linear-gradient(
       var(--lumen-light-angle),
-      rgb(255 255 255 / 0.64) 0%,
-      rgb(226 232 240 / 0.24) 38%,
-      rgb(255 255 255 / 0.06) 72%,
-      rgb(194 237 255 / 0.30) 100%
+      rgb(255 255 255 / 0.32) 0%,
+      rgb(226 232 240 / 0.12) 16%,
+      rgb(255 255 255 / 0.045) 46%,
+      rgb(194 237 255 / 0.14) 100%
     );
+
+    --overlay-bg: rgb(12 14 22 / 0.66);
+    --overlay-blur: 22px;
+    --overlay-saturate: 1.82;
+    --overlay-sheen: linear-gradient(
+      var(--lumen-light-angle),
+      rgb(255 255 255 / 0.055) 0%,
+      rgb(194 237 255 / 0.02) 24%,
+      transparent 48%
+    );
+    --overlay-rim: linear-gradient(
+      var(--lumen-light-angle),
+      rgb(255 255 255 / 0.38) 0%,
+      rgb(226 232 240 / 0.16) 18%,
+      rgb(255 255 255 / 0.05) 48%,
+      rgb(194 237 255 / 0.16) 100%
+    );
+    --overlay-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.08),
+      inset 0 -1px 0 0 rgb(0 0 0 / 0.38),
+      0 0 0 1px rgb(0 0 0 / 0.65),
+      0 2px 6px rgb(0 0 0 / 0.55),
+      0 18px 44px -14px rgb(0 0 0 / 0.78),
+      0 40px 88px -28px rgb(0 0 0 / 0.72);
   }
 
-  /* ── 全局单一光源 + 微菲涅尔边缘 + 透射阴影：语义面板与抬升条共用同一受光方向 ── */
-  [data-theme="lumen"] [data-surface="panel"],
-  [data-theme="lumen"] [data-surface="elevated"] {
-    box-shadow:
-      inset calc(var(--lumen-light-x) * -1px) calc(var(--lumen-light-y) * -1px) 0 0
-        var(--lumen-fresnel-edge),
-      inset calc(var(--lumen-light-x) * -2px) calc(var(--lumen-light-y) * -2px) 6px -4px
-        var(--lumen-fresnel-rim),
-      inset calc(var(--lumen-light-x) * 1px) calc(var(--lumen-light-y) * 1px) 0 0
-        var(--lumen-fresnel-back),
-      calc(var(--lumen-light-x) * -1 * var(--lumen-transmit-distance))
-        calc(var(--lumen-light-y) * -1 * var(--lumen-transmit-distance))
-        var(--lumen-transmit-blur) -6px var(--lumen-transmit-color),
-      calc(var(--lumen-light-x) * -0.5 * var(--lumen-transmit-distance))
-        calc(var(--lumen-light-y) * -0.5 * var(--lumen-transmit-distance))
-        calc(var(--lumen-transmit-blur) * 0.6) -4px var(--lumen-transmit-warm),
-      var(--elevation-2);
-  }
-
-  /* ── SDF 圆角透镜置换：卡片背后的光场在圆角斜面处被折射 ── */
+  /* ── Channel 1（SDF 倒角透镜折射）：仅绑定纵横比与 256×160 置换图匹配的主机卡片，沿用统一模糊与高饱和令牌 ── */
   @supports (backdrop-filter: url("#aircreach-lumen-lens")) {
     [data-theme="lumen"]:not([data-material-tier="0"]) [data-host-card] {
       backdrop-filter: url(#aircreach-lumen-lens)
         blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1)))
-        saturate(var(--lumen-lens-saturate));
+        saturate(var(--panel-backdrop-saturate));
     }
   }
 
@@ -149,6 +194,12 @@
     }
     [data-theme="lumen"] [data-surface="overlay"] {
       transition: none;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    [data-theme="lumen"] [data-host-card] {
+      backdrop-filter: none;
     }
   }
 }

@@ -92,6 +92,15 @@
 
   --blur-saturate: 1.5;
 
+  /* 5 通道单一所有权语义表面光学令牌（:root 安全回退，保证 dark/light/glass/violet/slate 与既有像素完全等价） */
+  --panel-backdrop-saturate: 172%;
+  --panel-thickness-shadow: 0 0 0 0 transparent;
+  --panel-contact-shadow: var(--elevation-2);
+  --elevated-backdrop-blur: 16px;
+  --elevated-backdrop-saturate: 125%;
+  --elevated-thickness-shadow: 0 0 0 0 transparent;
+  --elevated-contact-shadow: var(--elevation-3);
+
   --layout-header-height: 48px;
   --layout-statusbar-height: 28px;
   --layout-sidebar-width: 232px;

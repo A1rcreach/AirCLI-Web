@@ -184,15 +184,15 @@ describe("Layer 3: studio-store 按主题隔离、撤销重做、A/B 对比、�
     const root = document.documentElement;
     applyThemeStudioNow("lumen", root);
     setStudioTokenOverride("lumen", "--color-accent-solid", "#ff6b6b", { immediate: true });
-    setStudioTokenOverride("lumen", "--lumen-fresnel-strength", "0.85", { immediate: true });
+    setStudioTokenOverride("lumen", "--lumen-panel-saturate", "190%", { immediate: true });
 
     expect(root.style.getPropertyValue("--color-accent-solid")).toBe("#ff6b6b");
-    expect(root.style.getPropertyValue("--lumen-fresnel-strength")).toBe("0.85");
+    expect(root.style.getPropertyValue("--lumen-panel-saturate")).toBe("190%");
 
     // 切换到 light：lumen 的所有覆盖必须被彻底清除
     applyThemeStudioNow("light", root);
     expect(root.style.getPropertyValue("--color-accent-solid")).toBe("");
-    expect(root.style.getPropertyValue("--lumen-fresnel-strength")).toBe("");
+    expect(root.style.getPropertyValue("--lumen-panel-saturate")).toBe("");
     expect(overridesForTheme("light")).toEqual({});
 
     // 在 light 上设置独立颜色，不污染 lumen
@@ -373,15 +373,15 @@ describe("对抗自审回归：自保隔离与彻底清场", () => {
       "lumen",
       {
         "--color-accent-solid": "#38bdf8",
-        "--lumen-fresnel-strength": "0.85",
+        "--lumen-panel-saturate": "190%",
       },
       {
         "--color-accent-solid": "#c2edff",
-        "--lumen-fresnel-strength": "0.7",
+        "--lumen-panel-saturate": "176%",
       },
     );
     expect(diff).toContain("src/styles/tokens.css (@layer tokens)");
     expect(diff).toContain("src/theme/packs/lumen/lumen-pack.css (@layer theme-override)");
-    expect(diff).toContain("--lumen-fresnel-strength: 0.85;");
+    expect(diff).toContain("--lumen-panel-saturate: 190%;");
   });
 });

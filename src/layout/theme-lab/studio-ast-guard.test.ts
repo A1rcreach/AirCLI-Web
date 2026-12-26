@@ -156,8 +156,8 @@ describe("类型级契约：RoleContrastRule<R> 与 ExportTargetFor<Layer>", () 
       layer: "theme-override",
       target,
       theme: "lumen",
-      overrides: { "--lumen-fresnel-strength": "0.5" },
-      baselines: { "--lumen-fresnel-strength": "0.42" },
+      overrides: { "--lumen-panel-saturate": "184%" },
+      baselines: { "--lumen-panel-saturate": "176%" },
     });
     expect(res.count).toBe(1);
     expect(res.css).toContain("src/theme/packs/lumen/lumen-pack.css (@layer theme-override)");

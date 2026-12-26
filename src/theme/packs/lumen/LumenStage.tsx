@@ -1,11 +1,12 @@
 import lensMap from "./lens-map.png";
 import type { StageRendererProps } from "../../types";
 
-/** 曜光主题 SDF 圆角透镜置换滤镜 ID：由 backdrop-filter: url(#…) 引用，仅 Chromium 生效。 */
+/** 曜光主题 SDF 圆角倒角透镜置换滤镜 ID：由 backdrop-filter: url(#…) 引用，仅 Chromium 生效。 */
 export const LUMEN_LENS_FILTER_ID = "aircreach-lumen-lens";
 
 /**
- * 曜光主题舞台：只挂载 SDF 圆角透镜置换滤镜定义（圆角矩形 SDF 斜面置换图作为 feImage），
+ * 曜光主题舞台：只挂载 SDF 圆角倒角透镜置换滤镜定义（256×160 圆角矩形 SDF 倒角置换图：
+ * 内部 ~83% 面积为精确中性灰 R=128/G=128 零畸变，仅外圈倒角产生平滑法向折射，scale=12 保持物理克制）。
  * 背景光场沿用暗色主题舞台；切离主题时随 AppShell 卸载。
  */
 export function LumenStage({ materialTier }: StageRendererProps) {
@@ -39,7 +40,7 @@ export function LumenStage({ materialTier }: StageRendererProps) {
           <feDisplacementMap
             in="SourceGraphic"
             in2="lensMap"
-            scale={18}
+            scale={12}
             xChannelSelector="R"
             yChannelSelector="G"
           />

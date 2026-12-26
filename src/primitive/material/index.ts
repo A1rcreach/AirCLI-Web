@@ -10,12 +10,21 @@ export {
   type MaterialBackendId,
   type MaterialProp,
   type MaterialRecipe,
-  type MaterialVarName,
   type SurfaceRole,
   type SurfaceRolePrefixMap,
   type SurfaceRolePropsMap,
+  type MaterialVarName,
 } from "./types";
-
+export {
+  OPTICAL_CHANNEL_OWNERSHIP,
+  OPTICAL_CHANNELS,
+  OPTICAL_SURFACE_TIERS,
+  OPTICAL_TIER_TOKENS,
+  RETIRED_OPTICAL_PATCH_TOKENS,
+  type OpticalChannelId,
+  type OpticalChannelSpec,
+  type OpticalSurfaceTier,
+} from "./optical-pipeline";
 export {
   cssMaterialBackend,
   defaultMaterialBackendRegistry,

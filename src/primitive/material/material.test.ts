@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   compareLayerPrecedence,
@@ -5,6 +7,11 @@ import {
   ESCAPE_HATCH_CHANNELS,
   LAYER_PRECEDENCE,
   MaterialBackendRegistry,
+  OPTICAL_CHANNEL_OWNERSHIP,
+  OPTICAL_CHANNELS,
+  OPTICAL_SURFACE_TIERS,
+  OPTICAL_TIER_TOKENS,
+  RETIRED_OPTICAL_PATCH_TOKENS,
   svgRefractMaterialBackend,
   type MaterialBackend,
   type MaterialBackendContext,
@@ -18,6 +25,8 @@ const baseCtx: MaterialBackendContext = {
   reducedTransparency: false,
   reducedMotion: false,
 };
+
+const srcRoot = resolve(import.meta.dirname, "../..");
 
 describe("src/primitive/material 材质契约与策略注册表", () => {
   it("MaterialRecipe<R> 在编译期严格隔离表面角色变量", () => {
@@ -161,5 +170,69 @@ describe("src/primitive/material 材质契约与策略注册表", () => {
     lease.release();
     expect(spy).toHaveBeenCalledOnce();
     expect(registry.getActiveLeases()).toHaveLength(0);
+  });
+});
+
+describe("5 通道单一所有权语义表面光学管线契约与回归守卫", () => {
+  const tokensCss = readFileSync(resolve(srcRoot, "styles/tokens.css"), "utf8");
+  const materialsCss = readFileSync(resolve(srcRoot, "styles/materials.css"), "utf8");
+  const lumenCss = readFileSync(resolve(srcRoot, "theme/packs/lumen/lumen-pack.css"), "utf8");
+  const tokenSchemaTs = readFileSync(resolve(srcRoot, "layout/theme-lab/token-schema.ts"), "utf8");
+
+  it("5 条光学通道与三级前景表面契约完整，所有消费令牌在 tokens.css 声明并由 materials.css 消费", () => {
+    expect(OPTICAL_CHANNELS).toEqual([
+      "substrate-refraction",
+      "darkened-contact",
+      "specular-catchlight",
+      "inner-thickness",
+      "surface-tiering",
+    ]);
+    expect(OPTICAL_SURFACE_TIERS).toEqual(["panel", "elevated", "overlay"]);
+
+    for (const ch of OPTICAL_CHANNELS) {
+      const spec = OPTICAL_CHANNEL_OWNERSHIP[ch];
+      expect(spec.id).toBe(ch);
+      expect(spec.tokens.length).toBeGreaterThan(0);
+      expect(spec.owner.length).toBeGreaterThan(0);
+    }
+
+    for (const tier of OPTICAL_SURFACE_TIERS) {
+      for (const tok of OPTICAL_TIER_TOKENS[tier]) {
+        expect(tokensCss, `tokens.css 缺少 ${tier} 令牌 ${tok}`).toContain(`${tok}:`);
+        expect(materialsCss, `materials.css 未消费 ${tier} 令牌 ${tok}`).toContain(`var(${tok})`);
+      }
+    }
+  });
+
+  it("已清退的旧多头光学补丁令牌彻底归零，lumen-pack.css 不得在主题包层叠写 box-shadow", () => {
+    const strippedLumen = lumenCss.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const retired of RETIRED_OPTICAL_PATCH_TOKENS) {
+      expect(lumenCss, `lumen-pack.css 残留废弃令牌 ${retired}`).not.toContain(retired);
+      expect(tokensCss, `tokens.css 残留废弃令牌 ${retired}`).not.toContain(retired);
+      expect(tokenSchemaTs, `token-schema.ts 残留废弃令牌 ${retired}`).not.toContain(retired);
+    }
+    // 禁止主题包私自对语义表面覆写 box-shadow 属性（必须走 --panel-*/--elevated-* 令牌）
+    expect(strippedLumen).not.toMatch(/(?:^|[\s;{])box-shadow\s*:/m);
+  });
+
+  it("lumen 配方满足克制高光、高饱和折射与 panel < elevated < overlay 空间层级分权", () => {
+    const panelRim = lumenCss.match(/--border-gradient-card-stop-1:\s*rgb\(255 255 255 \/ ([0-9.]+)\)/);
+    const elevatedRim = lumenCss.match(/--border-gradient-elevated:[\s\S]*?rgb\(255 255 255 \/ ([0-9.]+)\)/);
+    const overlayRim = lumenCss.match(/--overlay-rim:[\s\S]*?rgb\(255 255 255 \/ ([0-9.]+)\)/);
+    expect(panelRim?.[1]).toBeDefined();
+    expect(elevatedRim?.[1]).toBeDefined();
+    expect(overlayRim?.[1]).toBeDefined();
+
+    const pAlpha = Number(panelRim?.[1]);
+    const eAlpha = Number(elevatedRim?.[1]);
+    const oAlpha = Number(overlayRim?.[1]);
+    expect(pAlpha).toBeLessThanOrEqual(0.32);
+    expect(pAlpha).toBeLessThan(eAlpha);
+    expect(eAlpha).toBeLessThan(oAlpha);
+
+    const panelSat = lumenCss.match(/--lumen-panel-saturate:\s*(\d+)%/);
+    const elevatedSat = lumenCss.match(/--lumen-elevated-saturate:\s*(\d+)%/);
+    expect(Number(panelSat?.[1])).toBeGreaterThanOrEqual(172);
+    expect(Number(elevatedSat?.[1])).toBeGreaterThanOrEqual(172);
   });
 });

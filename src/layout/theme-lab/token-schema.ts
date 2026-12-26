@@ -261,14 +261,8 @@ export const STUDIO_TOKENS: readonly TokenSpec[] = [
 
   // ── 光影：曜光主题专属光学 ───────────────────────────────────
   { name: "--lumen-light-angle", label: { zh: "曜光主光角", en: "Lumen Angle" }, group: "lumen-optics", kind: "scalar", unit: "deg", min: 0, max: 360, step: 1, themes: ["lumen"] },
-  { name: "--lumen-light-x", label: { zh: "光源方向 X", en: "Light Vector X" }, group: "lumen-optics", kind: "scalar", unit: "", min: -1, max: 1, step: 0.01, themes: ["lumen"] },
-  { name: "--lumen-light-y", label: { zh: "光源方向 Y", en: "Light Vector Y" }, group: "lumen-optics", kind: "scalar", unit: "", min: -1, max: 1, step: 0.01, themes: ["lumen"] },
-  { name: "--lumen-fresnel-strength", label: { zh: "微菲涅尔强度", en: "Fresnel Strength" }, group: "lumen-optics", kind: "scalar", unit: "", min: 0, max: 1, step: 0.01, themes: ["lumen"] },
-  { name: "--lumen-transmit-color", label: { zh: "透射主色", en: "Transmit Cool" }, group: "lumen-optics", kind: "color", themes: ["lumen"] },
-  { name: "--lumen-transmit-warm", label: { zh: "透射暖色", en: "Transmit Warm" }, group: "lumen-optics", kind: "color", themes: ["lumen"] },
-  { name: "--lumen-transmit-distance", label: { zh: "透射阴影距离", en: "Transmit Distance" }, group: "lumen-optics", kind: "scalar", unit: "px", min: 0, max: 48, step: 1, themes: ["lumen"] },
-  { name: "--lumen-transmit-blur", label: { zh: "透射阴影模糊", en: "Transmit Blur" }, group: "lumen-optics", kind: "scalar", unit: "px", min: 0, max: 80, step: 1, themes: ["lumen"] },
-  { name: "--lumen-lens-saturate", label: { zh: "透镜色散饱和", en: "Lens Saturate" }, group: "lumen-optics", kind: "scalar", unit: "%", min: 50, max: 250, step: 5, themes: ["lumen"] },
+  { name: "--lumen-panel-saturate", label: { zh: "面板折射饱和", en: "Panel Saturate" }, group: "lumen-optics", kind: "scalar", unit: "%", min: 100, max: 240, step: 2, themes: ["lumen"] },
+  { name: "--lumen-elevated-saturate", label: { zh: "抬升条折射饱和", en: "Elevated Saturate" }, group: "lumen-optics", kind: "scalar", unit: "%", min: 100, max: 240, step: 2, themes: ["lumen"] },
 
   // ── 几何与描边：圆角与渐变停点 ────────────────────────────────
   { name: "--radius-xs", label: { zh: "圆角 XS", en: "Radius XS" }, group: "border-geometry", kind: "scalar", unit: "px", min: 0, max: 12, step: 1 },
