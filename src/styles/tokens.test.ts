@@ -173,4 +173,35 @@ describe("设计 token", () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it("源码使用的 Tailwind 具名圆角档位都在 tokens.css 中定义（档位从 tokens.css 动态读取），避免 --radius-*: initial 清零后未定义档位静默渲染成 0px 尖角", () => {
+    // 动态解析 tokens.css 中定义的 --radius-<key>；reset 行 --radius-*: initial 的 key 为 *，不会被 [a-z0-9]+ 匹配
+    const definedRadii = new Set<string>();
+    for (const m of tokens.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/--radius-([a-z0-9]+)\s*:/g)) if (m[1]) definedRadii.add(m[1]);
+    expect(definedRadii.size).toBeGreaterThan(0);
+
+    // rounded / rounded-<side> 使用默认圆角；rounded-none、rounded-full 为 Tailwind 内建；rounded-[…] 任意值与 rounded-(…) 变量写法不在具名档位之列
+    const builtin = new Set(["none", "full"]);
+    const sides = new Set(["t", "r", "b", "l", "tl", "tr", "br", "bl", "s", "e", "ss", "se", "ee", "es"]);
+    const radiusClass = /(?<![\w-])rounded-(?:(?:tl|tr|br|bl|ss|se|ee|es|t|r|b|l|s|e)-)?([a-z0-9]+)(?![\w-])/g;
+    const undefinedRadii = (text: string): string[] => {
+      const found: string[] = [];
+      for (const m of text.matchAll(radiusClass)) {
+        const key = m[1] ?? "";
+        if (builtin.has(key) || sides.has(key) || definedRadii.has(key)) continue;
+        found.push(m[0]);
+      }
+      return found;
+    };
+
+    // 守卫自身有效性：能识别带变体 / 方向前缀的未定义档位，且不误伤合法写法与动态模板拼接
+    const probe = ["rounded-" + "3xl", "narrow:rounded-t-" + "3xl", "!rounded-ss-" + "4xl", "rounded-2xl", "rounded-t-2xl", "rounded-none", "rounded-full", "rounded-tl", "rounded-[3px]", "rounded-(--card-radius)", "rounded-${size}"].join(" ");
+    expect(undefinedRadii(probe)).toEqual(["rounded-" + "3xl", "rounded-t-" + "3xl", "rounded-ss-" + "4xl"]);
+
+    const offenders: string[] = [];
+    for (const f of walk(root).filter((f) => /\.tsx?$/.test(f))) {
+      for (const cls of undefinedRadii(readFileSync(f, "utf8"))) offenders.push(f.slice(root.length + 1) + ": " + cls);
+    }
+    expect(offenders).toEqual([]);
+  });
 });
