@@ -4,8 +4,6 @@
  * - dark：近中性极夜炭墨底（#09090D），大幅压低蓝色占比，丝带与光影以 Dawn Rose 玫瑰粉、Daylight Ice 冰川青、Frost 冰霜为主光，蓝色仅作极微弱暗部骨架；
  * - light：Pearl White 珍珠白底上的 Dawn Rose、Daylight Ice 与 Morning Aurora 日光棱镜丝带；
  * - glass：清透冰川青与微暖玫瑰棱镜折射；
- * - violet / slate：同步各自主题色阶与微暖色散高光；
- * - lumen：临时 A/B 对照主题，与 dark 共用同一份调色板常量（色彩零漂移），差异只在主题包的光学与现代 CSS 技法。
  */
 
 import { includesLiteral } from "../includes-literal";
@@ -38,7 +36,7 @@ function hexToVec3(r: number, g: number, b: number): Vec3 {
   return [r / 255, g / 255, b / 255];
 }
 
-/** dark 基准调色板：lumen 作为 dark 的光学 A/B 对照主题直接引用同一对象，保证两者色彩永不漂移。 */
+/** dark 基准调色板：极夜炭黑基底与棱镜极光色带。 */
 const DARK_AURORA_PALETTE: AuroraPalette = {
   bg: hexToVec3(9, 9, 13),         // #09090D 极夜炭墨底（近中性零蓝雾）
   c1: hexToVec3(44, 47, 58),       // 中性石墨暗部骨架（< 10% 权重，零靛青偏色）
@@ -75,29 +73,6 @@ export const AURORA_PALETTES: Readonly<Record<AuroraThemeName, AuroraPalette>> =
     lightMode: 1,
     intensity: 0.70,
   },
-  violet: {
-    bg: hexToVec3(12, 9, 18),        // Deep Violet Charcoal
-    c1: hexToVec3(98, 78, 178),      // Muted Nebula
-    c2: hexToVec3(228, 170, 245),    // Soft Lavender Rose
-    c3: hexToVec3(186, 228, 255),    // Ice Edge
-    c4: hexToVec3(216, 180, 254),    // Lavender
-    c5: hexToVec3(248, 246, 255),    // Dawn
-    c6: hexToVec3(255, 186, 218),    // Dawn Rose
-    lightMode: 0,
-    intensity: 0.56,
-  },
-  slate: {
-    bg: hexToVec3(11, 13, 18),       // Neutral Slate Charcoal
-    c1: hexToVec3(62, 82, 118),      // Muted Slate Skeleton
-    c2: hexToVec3(242, 194, 216),    // Soft Rose
-    c3: hexToVec3(184, 228, 252),    // Glacial Ice
-    c4: hexToVec3(203, 213, 225),    // Frost Slate
-    c5: hexToVec3(241, 245, 249),    // Mist Specular
-    c6: hexToVec3(250, 210, 228),    // Muted Rose Shimmer
-    lightMode: 0,
-    intensity: 0.50,
-  },
-  lumen: DARK_AURORA_PALETTE,
 };
 
 export function resolveAuroraTheme(raw: string | undefined | null): AuroraThemeName {

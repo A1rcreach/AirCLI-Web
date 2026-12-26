@@ -16,14 +16,14 @@ import {
 const themeCss = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
 const tokensCss = readFileSync(resolve(process.cwd(), "src/styles/tokens.css"), "utf8");
 const glassPackCss = readFileSync(resolve(process.cwd(), "src/theme/packs/glass/glass-pack.css"), "utf8");
-const lumenPackCss = readFileSync(resolve(process.cwd(), "src/theme/packs/lumen/lumen-pack.css"), "utf8");
+const darkOpticalCss = readFileSync(resolve(process.cwd(), "src/styles/dark-optical.css"), "utf8");
 
 describe("PostCSS AST 双向守卫（真实仓库核验）", () => {
   const realSources = [
     { file: "src/styles/theme.css", css: themeCss },
     { file: "src/styles/tokens.css", css: tokensCss },
     { file: "src/theme/packs/glass/glass-pack.css", css: glassPackCss },
-    { file: "src/theme/packs/lumen/lumen-pack.css", css: lumenPackCss },
+    { file: "src/styles/dark-optical.css", css: darkOpticalCss },
   ];
   const registered = new Set<string>(STUDIO_TOKENS.map((t) => t.name));
 
@@ -43,9 +43,9 @@ describe("PostCSS AST 双向守卫（真实仓库核验）", () => {
     expect(checkTokensCssStrictlyLayered(tokensCss)).toEqual([]);
   });
 
-  it("守卫 5：glass 与 lumen 主题包零业务类名与 [role=] 耦合选择器", () => {
+  it("守卫 5：glass 与 dark 光学规则零业务类名与 [role=] 耦合选择器", () => {
     expect(checkThemePackSelectorsClean(glassPackCss, "glass")).toEqual([]);
-    expect(checkThemePackSelectorsClean(lumenPackCss, "lumen")).toEqual([]);
+    expect(checkThemePackSelectorsClean(darkOpticalCss, "dark")).toEqual([]);
   });
 });
 
@@ -114,18 +114,18 @@ describe("PostCSS AST 守卫反向坏样本验证（证明守卫真能拦截且�
 
   it("坏样本 5：主题包内写业务类名或 [role=] 必须被拦截；自身私有舞台类与 [data-surface] 必须放行", () => {
     const badCss = `@layer theme-override {
-      [data-theme="lumen"] .ac-host-card { opacity: 0.5; }
-      [data-theme="lumen"] [role="dialog"] { opacity: 1; }
+      [data-theme="dark"] .ac-host-card { opacity: 0.5; }
+      [data-theme="dark"] [role="dialog"] { opacity: 1; }
     }`;
-    const violations = checkThemePackSelectorsClean(badCss, "lumen");
+    const violations = checkThemePackSelectorsClean(badCss, "dark");
     expect(violations.length).toBe(2);
     expect(violations.every((v) => v.rule === "theme-pack-coupled-selector")).toBe(true);
 
     const okCss = `@layer theme-override {
-      .ac-lumen-stage { opacity: 1; }
-      [data-theme="lumen"] [data-surface="overlay"] { opacity: 1; }
+      .ac-dark-stage { opacity: 1; }
+      [data-theme="dark"] [data-surface="overlay"] { opacity: 1; }
     }`;
-    expect(checkThemePackSelectorsClean(okCss, "lumen")).toEqual([]);
+    expect(checkThemePackSelectorsClean(okCss, "dark")).toEqual([]);
   });
 });
 
@@ -151,19 +151,19 @@ describe("类型级契约：RoleContrastRule<R> 与 ExportTargetFor<Layer>", () 
   });
 
   it("exportStudioPatch<Layer> 真实接入条件类型 ExportTargetFor<Layer>", () => {
-    const target: ExportTargetFor<"theme-override"> = "src/theme/packs/lumen/lumen-pack.css";
+    const target: ExportTargetFor<"theme-override"> = "src/styles/dark-optical.css";
     const res = exportStudioPatch({
       layer: "theme-override",
       target,
-      theme: "lumen",
-      overrides: { "--lumen-panel-saturate": "184%" },
-      baselines: { "--lumen-panel-saturate": "176%" },
+      theme: "dark",
+      overrides: { "--dark-panel-saturate": "184%" },
+      baselines: { "--dark-panel-saturate": "176%" },
     });
     expect(res.count).toBe(1);
-    expect(res.css).toContain("src/theme/packs/lumen/lumen-pack.css (@layer theme-override)");
+    expect(res.css).toContain("src/styles/dark-optical.css (@layer theme-override)");
 
     // @ts-expect-error 编译期禁止给 tokens 层传入 theme-override 目标文件
-    const wrongTarget: ExportTargetFor<"tokens"> = "src/theme/packs/lumen/lumen-pack.css";
+    const wrongTarget: ExportTargetFor<"tokens"> = "src/styles/dark-optical.css";
     expect(wrongTarget).toBeDefined();
   });
 });

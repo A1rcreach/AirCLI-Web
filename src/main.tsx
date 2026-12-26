@@ -5,6 +5,9 @@ import "./styles/app.css";
 import { AppProviders } from "./app/AppProviders";
 import { createControlSources } from "./app/sources";
 import { RouterHost } from "./routing/RouterHost";
+import { bootstrapApp } from "./app/bootstrap";
+
+bootstrapApp();
 
 const root = document.getElementById("root");
 if (!root) {

@@ -28,7 +28,7 @@ describe("键表与后端目录", () => {
   it("ui.theme = system 跟随系统的深浅色偏好", () => {
     expect(themeFromSetting("system", true)).toBe("dark");
     expect(themeFromSetting("system", false)).toBe("light");
-    expect(themeFromSetting("violet", false)).toBe("violet");
+    expect(themeFromSetting("glass", false)).toBe("glass");
     expect(themeFromSetting("glass", false)).toBe("glass");
   });
 });

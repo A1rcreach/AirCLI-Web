@@ -47,6 +47,15 @@ export class OffscreenCanvasWorkerStrategy implements AuroraRenderStrategy {
     let hidden = options.hidden;
     let reduced = options.reduced;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let nextAckId = 0;
+    const pendingThemeAcks = new Map<number, () => void>();
+
+    const flushPendingAcks = () => {
+      for (const resolve of pendingThemeAcks.values()) {
+        resolve();
+      }
+      pendingThemeAcks.clear();
+    };
 
     const clearReadyTimer = () => {
       if (timeoutId !== null) {
@@ -59,6 +68,7 @@ export class OffscreenCanvasWorkerStrategy implements AuroraRenderStrategy {
       if (disposed) return;
       disposed = true;
       clearReadyTimer();
+      flushPendingAcks();
       if (worker) {
         try {
           worker.terminate();
@@ -93,6 +103,12 @@ export class OffscreenCanvasWorkerStrategy implements AuroraRenderStrategy {
           options.onStateChange(computeState(hidden, reduced));
         } else if (event.data.type === "fallback") {
           failToFallback();
+        } else if (event.data.type === "theme-ack") {
+          const resolve = pendingThemeAcks.get(event.data.ackId);
+          if (resolve) {
+            pendingThemeAcks.delete(event.data.ackId);
+            resolve();
+          }
         }
       };
 
@@ -128,7 +144,16 @@ export class OffscreenCanvasWorkerStrategy implements AuroraRenderStrategy {
         post({ type: "resize", width, height, dpr });
       },
       setTheme(theme) {
-        post({ type: "theme", theme });
+        if (disposed || !worker) return;
+        const ackId = ++nextAckId;
+        return new Promise<void>((resolve) => {
+          pendingThemeAcks.set(ackId, resolve);
+          post({ type: "theme", theme, ackId });
+          if (disposed || !worker) {
+            pendingThemeAcks.delete(ackId);
+            resolve();
+          }
+        });
       },
       setVisibility(nextHidden) {
         hidden = nextHidden;
@@ -151,6 +176,7 @@ export class OffscreenCanvasWorkerStrategy implements AuroraRenderStrategy {
         if (disposed) return;
         disposed = true;
         clearReadyTimer();
+        flushPendingAcks();
         if (worker) {
           try {
             worker.postMessage({ type: "dispose" } satisfies AuroraWorkerInbound);

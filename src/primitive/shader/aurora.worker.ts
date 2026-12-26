@@ -15,14 +15,15 @@ export type AuroraWorkerInbound =
     }
   | { readonly type: "quality"; readonly quality: AuroraQualityParams }
   | { readonly type: "resize"; readonly width: number; readonly height: number; readonly dpr: number }
-  | { readonly type: "theme"; readonly theme: string }
+  | { readonly type: "theme"; readonly theme: string; readonly ackId?: number }
   | { readonly type: "visibility"; readonly hidden: boolean }
   | { readonly type: "motion"; readonly reduced: boolean }
   | { readonly type: "dispose" };
 
 export type AuroraWorkerOutbound =
   | { readonly type: "ready" }
-  | { readonly type: "fallback" };
+  | { readonly type: "fallback" }
+  | { readonly type: "theme-ack"; readonly ackId: number };
 
 interface WorkerScopeLike {
   onmessage: ((event: MessageEvent<AuroraWorkerInbound>) => void) | null;
@@ -97,6 +98,9 @@ workerScope.onmessage = (event: MessageEvent<AuroraWorkerInbound>) => {
     }
     case "theme": {
       renderer?.setTheme(msg.theme);
+      if (msg.ackId !== undefined) {
+        workerScope.postMessage({ type: "theme-ack", ackId: msg.ackId });
+      }
       break;
     }
     case "visibility": {

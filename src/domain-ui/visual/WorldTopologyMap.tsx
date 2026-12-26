@@ -1,6 +1,5 @@
 import {
   Suspense,
-  lazy,
   useEffect,
   useId,
   useMemo,
@@ -28,13 +27,14 @@ import {
 import { CINEMATIC_EASE, loadGsap } from "../../runtime/motion";
 import { isMotionReduced } from "../../primitive/reduced-motion";
 import { useHydrationReady } from "../../runtime/perf";
+import { ChunkErrorBoundary, lazyWithRecovery } from "../../runtime/chunk-recovery";
 import { buildWorldTopologyModel, type WorldMapMode } from "./world-topology-model";
 import { WorldTopology2DCanvas } from "./WorldTopology2DCanvas";
 import { WorldTopologyPopover } from "./WorldTopologyPopover";
 
 export type { WorldHostHealth, WorldMapHost, WorldMapMode };
 
-const LazyWorldOpticalGlobe = lazy(() => import("./WorldOpticalGlobe"));
+const LazyWorldOpticalGlobe = lazyWithRecovery(() => import("./WorldOpticalGlobe"));
 
 export interface WorldTopologyMapProps {
   readonly hosts: readonly WorldMapHost[];
@@ -78,6 +78,7 @@ export function WorldTopologyMap({
   const [viewMode, setViewMode] = useState<"global" | "focus">("global");
   const globeHydrated = useHydrationReady(2);
   const [uncontrolledMode, setUncontrolledMode] = useState<WorldMapMode>("2d");
+  const [globeChunkFailed, setGlobeChunkFailed] = useState(false);
   const [atlas, setAtlas] = useState<WorldAtlas50mData | null>(() => getCachedWorldAtlas50m());
 
   const activeMode: WorldMapMode = controlledMode ?? uncontrolledMode;
@@ -299,25 +300,69 @@ export function WorldTopologyMap({
       </div>
 
       {/* 主舞台：2D Natural Earth 50m 光学矢量地图 或 3D cobe WebGL 地球仪 */}
+      {globeChunkFailed && activeMode === "2d" ? (
+        <div
+          role="status"
+          data-testid="world-globe-chunk-fallback"
+          className="pointer-events-auto absolute bottom-3 left-3 z-20 inline-flex items-center gap-2 rounded-full border border-(--card-border) bg-(--card-bg) px-3 py-1 text-2xs text-fg-secondary backdrop-blur-(--surface-blur) shadow-xs"
+        >
+          <span>
+            {locale === "en"
+              ? "3D globe module updated — showing 2D map"
+              : "3D 地球仪模块已更新，已自动切换为 2D 地图"}
+          </span>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="font-medium text-accent-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {locale === "en" ? "Reload latest UI" : "重新加载最新界面"}
+          </button>
+        </div>
+      ) : null}
+
       {activeMode === "3d" ? (
         <div className="relative flex-1 min-h-0 w-full">
           {globeHydrated ? (
-          <Suspense
-            fallback={
-              <div className="flex h-full w-full items-center justify-center text-xs text-fg-tertiary">
-                {locale === "en" ? "Loading 3D optical globe..." : "正在加载 3D 光学地球仪…"}
-              </div>
-            }
-          >
-            <LazyWorldOpticalGlobe
-              clusters={clusters}
-              selectedRegion={selectedRegion}
-              onSelectRegion={onSelectRegion}
-              onSelectHost={onSelectHost}
-              onFallbackTo2D={() => setActiveMode("2d")}
-              locale={locale}
-            />
-          </Suspense>
+            <ChunkErrorBoundary
+              onError={() => {
+                setGlobeChunkFailed(true);
+                setActiveMode("2d");
+              }}
+              fallback={({ reload }) => (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-xs text-fg-tertiary">
+                  <span>
+                    {locale === "en"
+                      ? "Failed to load 3D globe module."
+                      : "3D 光学地球仪模块加载失败。"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={reload}
+                    className="rounded-full border border-(--card-border) bg-(--card-bg) px-3 py-1 text-2xs font-medium text-accent-fg hover:border-accent-fg/50"
+                  >
+                    {locale === "en" ? "Reload latest UI" : "重新加载最新界面"}
+                  </button>
+                </div>
+              )}
+            >
+              <Suspense
+                fallback={
+                  <div className="flex h-full w-full items-center justify-center text-xs text-fg-tertiary">
+                    {locale === "en" ? "Loading 3D optical globe..." : "正在加载 3D 光学地球仪…"}
+                  </div>
+                }
+              >
+                <LazyWorldOpticalGlobe
+                  clusters={clusters}
+                  selectedRegion={selectedRegion}
+                  onSelectRegion={onSelectRegion}
+                  onSelectHost={onSelectHost}
+                  onFallbackTo2D={() => setActiveMode("2d")}
+                  locale={locale}
+                />
+              </Suspense>
+            </ChunkErrorBoundary>
           ) : (
             <div aria-hidden data-hydration-placeholder="world-globe" className="h-full w-full" />
           )}

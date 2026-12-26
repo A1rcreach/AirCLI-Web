@@ -5,6 +5,7 @@ import {
   type ThemeName,
   type ThemePlugin,
 } from "./types";
+import { DarkStage } from "./DarkStage";
 
 const THEME_PLUGINS: Readonly<Record<ThemeName, ThemePlugin>> = {
   light: {
@@ -28,7 +29,7 @@ const THEME_PLUGINS: Readonly<Record<ThemeName, ThemePlugin>> = {
       id: "dark",
       colorScheme: "dark",
       surfaceMode: "solid",
-      materialTierCap: 1,
+      materialTierCap: 2,
       stagePreset: {
         ambient: "aurora",
         grain: true,
@@ -37,6 +38,9 @@ const THEME_PLUGINS: Readonly<Record<ThemeName, ThemePlugin>> = {
       },
       motionPreset: "crisp",
       soundscapePreset: "studio",
+    },
+    runtime: {
+      Stage: DarkStage,
     },
   },
   glass: {
@@ -61,60 +65,6 @@ const THEME_PLUGINS: Readonly<Record<ThemeName, ThemePlugin>> = {
       return bundle;
     },
   },
-  violet: {
-    manifest: {
-      id: "violet",
-      colorScheme: "dark",
-      surfaceMode: "solid",
-      materialTierCap: 1,
-      stagePreset: {
-        ambient: "aurora",
-        grain: true,
-        parallax: true,
-        lightFollow: true,
-      },
-      motionPreset: "crisp",
-      soundscapePreset: "studio",
-    },
-  },
-  lumen: {
-    manifest: {
-      id: "lumen",
-      colorScheme: "dark",
-      surfaceMode: "solid",
-      materialTierCap: 2,
-      stagePreset: {
-        ambient: "aurora",
-        grain: true,
-        parallax: true,
-        lightFollow: true,
-      },
-      motionPreset: "crisp",
-      soundscapePreset: "studio",
-    },
-    loadRuntime: async (signal) => {
-      if (signal.aborted) throw new DOMException("Theme runtime load aborted", "AbortError");
-      const bundle = await import("./packs/lumen");
-      if (signal.aborted) throw new DOMException("Theme runtime load aborted", "AbortError");
-      return bundle;
-    },
-  },
-  slate: {
-    manifest: {
-      id: "slate",
-      colorScheme: "dark",
-      surfaceMode: "solid",
-      materialTierCap: 1,
-      stagePreset: {
-        ambient: "aurora",
-        grain: true,
-        parallax: true,
-        lightFollow: true,
-      },
-      motionPreset: "calm",
-      soundscapePreset: "studio",
-    },
-  },
 };
 
 export function getThemePlugin(id: ThemeName): ThemePlugin {
@@ -131,20 +81,25 @@ export function listThemeManifests(): readonly ThemeManifest[] {
 
 /** 是否为深色主题（统一由 ThemeManifest.colorScheme 推导）。 */
 export function isDarkTheme(id: ThemeName): boolean {
-  return getThemeManifest(id).colorScheme === "dark";
+  return THEME_PLUGINS[id].manifest.colorScheme === "dark";
 }
 
 export interface MaterialTierOptions {
-  reducedTransparency?: boolean;
-  maxTier?: MaterialTier;
+  readonly reducedTransparency?: boolean;
+  /** 可选外部档位上限（例如运行时硬件能力或降级守卫）。 */
+  readonly maxTier?: MaterialTier;
 }
 
-/** 计算当前运行时的有效材质降级档位：减弱透明强制归 0，其余受主题上限与外部预算共同约束。 */
+/**
+ * 唯一材质降级档位解析函数：
+ * - reduced-transparency 强制退化到 Tier 0（实色高不透明度、零模糊）；
+ * - 否则取主题上限与外部上限的较小值。
+ */
 export function resolveMaterialTier(
   manifest: ThemeManifest,
-  options?: MaterialTierOptions,
+  options: MaterialTierOptions = {},
 ): MaterialTier {
-  if (options?.reducedTransparency) return 0;
-  const budget = options?.maxTier ?? 2;
-  return Math.min(manifest.materialTierCap, budget) as MaterialTier;
+  if (options.reducedTransparency) return 0;
+  const ceiling = options.maxTier ?? 2;
+  return Math.min(manifest.materialTierCap, ceiling) as MaterialTier;
 }

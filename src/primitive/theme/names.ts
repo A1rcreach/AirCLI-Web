@@ -1,5 +1,5 @@
 /** 主题名与基础材质枚举单一真相源（零外部依赖叶模块，供 shader/theme/prefs 等多层共享而不引入环依赖）。 */
-export const THEMES = ["light", "dark", "glass", "violet", "slate", "lumen"] as const;
+export const THEMES = ["light", "dark", "glass"] as const;
 export type ThemeName = (typeof THEMES)[number];
 
 /** 表面材质模式：solid 为实色基底，frosted 为多层模糊玻璃，refractive 为光学折射管线。 */

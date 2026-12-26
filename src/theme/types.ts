@@ -52,6 +52,8 @@ export interface ThemeRuntimeBundle {
 
 export interface ThemePlugin {
   readonly manifest: ThemeManifest;
+  /** 同步内置运行时包（如 dark 主题的 SDF 透镜舞台），开箱可用、零异步切换空窗。 */
+  readonly runtime?: ThemeRuntimeBundle;
   /** 基于动态 import() 的按需运行时加载器；常规纯 Token 主题省略此项，保持 0 KB 额外包体。 */
   readonly loadRuntime?: (signal: AbortSignal) => Promise<ThemeRuntimeBundle>;
 }

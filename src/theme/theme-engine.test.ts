@@ -45,8 +45,6 @@ describe("主题引擎内核（ThemeManifest / ThemePlugin）", () => {
     }
 
     expect(isDarkTheme("dark")).toBe(true);
-    expect(isDarkTheme("violet")).toBe(true);
-    expect(isDarkTheme("slate")).toBe(true);
     expect(isDarkTheme("light")).toBe(false);
     expect(isDarkTheme("glass")).toBe(false);
   });
@@ -165,7 +163,7 @@ import { appearancePrefsStore, isAppearanceThemeChoice, patchAppearancePrefs, re
 import { resolveAuroraTheme, AURORA_PALETTES } from "../primitive/shader/auroraPalettes";
 
 describe("Batch A 单一真相源与全主题回归", () => {
-  it("appearancePrefs 完整支持全量 THEMES（含 violet/slate/lumen）与 system", () => {
+  it("appearancePrefs 完整支持全量 THEMES（light / dark / glass）与 system", () => {
     for (const t of [...THEMES, "system"] as const) {
       expect(isAppearanceThemeChoice(t)).toBe(true);
       patchAppearancePrefs({ theme: t });
@@ -175,7 +173,7 @@ describe("Batch A 单一真相源与全主题回归", () => {
     resetAppearancePrefs();
   });
 
-  it("auroraPalettes 与 resolveAuroraTheme 覆盖全量 THEMES（含 lumen）", () => {
+  it("auroraPalettes 与 resolveAuroraTheme 覆盖全量 THEMES（light / dark / glass）", () => {
     for (const t of THEMES) {
       expect(AURORA_PALETTES[t]).toBeDefined();
       expect(resolveAuroraTheme(t)).toBe(t);

@@ -274,7 +274,7 @@ describe("光影交互编排（第 7 条）", () => {
     expect(props.length).toBeGreaterThan(0);
     expect(props.filter((p) => p !== "transform" && p !== "opacity")).toEqual([]);
     const tokensCssText = readFileSync(join(import.meta.dirname, "../styles/tokens.css"), "utf8");
-    for (const theme of ["dark", "light", "glass", "violet", "slate"]) {
+    for (const theme of ["dark", "light", "glass"]) {
       const idx = tokensCssText.indexOf('[data-theme="' + theme + '"] {');
       expect(idx, theme).toBeGreaterThan(-1);
       const block = tokensCssText.slice(idx, tokensCssText.indexOf("}", idx));

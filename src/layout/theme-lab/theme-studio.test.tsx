@@ -55,10 +55,10 @@ afterEach(() => {
 });
 
 describe("Layer 1: token-schema 单一真相源守卫", () => {
-  it("STUDIO_TOKENS 中每个 CSS 变量均真实存在于 tokens.css 或 lumen-pack.css", () => {
+  it("STUDIO_TOKENS 中每个 CSS 变量均真实存在于 tokens.css 或 glass-pack.css", () => {
     const tokensCss = readFileSync(resolve(process.cwd(), "src/styles/tokens.css"), "utf8");
-    const lumenCss = readFileSync(resolve(process.cwd(), "src/theme/packs/lumen/lumen-pack.css"), "utf8");
-    const combined = `${tokensCss}\n${lumenCss}`;
+    const glassCss = readFileSync(resolve(process.cwd(), "src/theme/packs/glass/glass-pack.css"), "utf8");
+    const combined = `${tokensCss}\n${glassCss}`;
 
     const missing = STUDIO_TOKENS.filter((t) => !combined.includes(`${t.name}:`)).map((t) => t.name);
     expect(missing).toEqual([]);
@@ -182,26 +182,26 @@ describe("Layer 2: color-engine 色彩解析、转换、对比度与主色派生
 describe("Layer 3: studio-store 按主题隔离、撤销重做、A/B 对比、快照与零残留", () => {
   it("严格按主题分桶隔离，切换主题不串色且清空上一主题的行内属性", () => {
     const root = document.documentElement;
-    applyThemeStudioNow("lumen", root);
-    setStudioTokenOverride("lumen", "--color-accent-solid", "#ff6b6b", { immediate: true });
-    setStudioTokenOverride("lumen", "--lumen-panel-saturate", "190%", { immediate: true });
+    applyThemeStudioNow("dark", root);
+    setStudioTokenOverride("dark", "--color-accent-solid", "#ff6b6b", { immediate: true });
+    setStudioTokenOverride("dark", "--dark-panel-saturate", "190%", { immediate: true });
 
     expect(root.style.getPropertyValue("--color-accent-solid")).toBe("#ff6b6b");
-    expect(root.style.getPropertyValue("--lumen-panel-saturate")).toBe("190%");
+    expect(root.style.getPropertyValue("--dark-panel-saturate")).toBe("190%");
 
-    // 切换到 light：lumen 的所有覆盖必须被彻底清除
+    // 切换到 light：dark 的所有覆盖必须被彻底清除
     applyThemeStudioNow("light", root);
     expect(root.style.getPropertyValue("--color-accent-solid")).toBe("");
-    expect(root.style.getPropertyValue("--lumen-panel-saturate")).toBe("");
+    expect(root.style.getPropertyValue("--dark-panel-saturate")).toBe("");
     expect(overridesForTheme("light")).toEqual({});
 
-    // 在 light 上设置独立颜色，不污染 lumen
+    // 在 light 上设置独立颜色，不污染 dark
     setStudioTokenOverride("light", "--color-accent-solid", "#10b981", { immediate: true });
     expect(root.style.getPropertyValue("--color-accent-solid")).toBe("#10b981");
-    expect(overridesForTheme("lumen")["--color-accent-solid"]).toBe("#ff6b6b");
+    expect(overridesForTheme("dark")["--color-accent-solid"]).toBe("#ff6b6b");
 
-    // 切回 lumen，恢复 lumen 自己的覆盖
-    applyThemeStudioNow("lumen", root);
+    // 切回 dark，恢复 dark 自己的覆盖
+    applyThemeStudioNow("dark", root);
     expect(root.style.getPropertyValue("--color-accent-solid")).toBe("#ff6b6b");
   });
 
@@ -262,18 +262,18 @@ describe("Layer 3: studio-store 按主题隔离、撤销重做、A/B 对比、�
 
   it("命名快照支持保存、加载、重命名与删除", () => {
     const root = document.documentElement;
-    applyThemeStudioNow("lumen", root);
-    setStudioTokenOverride("lumen", "--color-accent-solid", "#22d3ee", { immediate: true });
+    applyThemeStudioNow("dark", root);
+    setStudioTokenOverride("dark", "--color-accent-solid", "#22d3ee", { immediate: true });
 
-    const snap = saveStudioSnapshot("lumen", "霓虹青实验");
+    const snap = saveStudioSnapshot("dark", "霓虹青实验");
     if (!snap) throw new Error("expected snapshot");
     expect(getThemeStudioState().snapshots.length).toBe(1);
 
-    resetStudioTheme("lumen");
-    expect(overridesForTheme("lumen")).toEqual({});
+    resetStudioTheme("dark");
+    expect(overridesForTheme("dark")).toEqual({});
 
     loadStudioSnapshot(snap.id);
-    expect(overridesForTheme("lumen")["--color-accent-solid"]).toBe("#22d3ee");
+    expect(overridesForTheme("dark")["--color-accent-solid"]).toBe("#22d3ee");
 
     renameStudioSnapshot(snap.id, "霓虹青 v2");
     expect(getThemeStudioState().snapshots[0]?.name).toBe("霓虹青 v2");
@@ -316,7 +316,7 @@ describe("Layer 4: studio-codec 安全校验、JSON 预设导入导出与 CSS di
 
   it("JSON 预设导出/导入往返干净，未知令牌被安全过滤并产出告警", () => {
     const json = exportPresetJson(
-      "lumen",
+      "dark",
       { "--color-accent-solid": "#38bdf8", "--surface-blur": "20px" },
       { "--color-accent-solid": "#c2edff", "--surface-blur": "14px" },
       "曜光清透版",
@@ -327,7 +327,7 @@ describe("Layer 4: studio-codec 安全校验、JSON 预设导入导出与 CSS di
     const imported = importPresetJson(JSON.stringify(parsed));
     expect(imported.ok).toBe(true);
     if (imported.ok) {
-      expect(imported.theme).toBe("lumen");
+      expect(imported.theme).toBe("dark");
       expect(imported.name).toBe("曜光清透版");
       expect(imported.patch).toEqual({
         "--color-accent-solid": "#38bdf8",
@@ -343,11 +343,11 @@ describe("Layer 4: studio-codec 安全校验、JSON 预设导入导出与 CSS di
     expect(empty).toContain("当前没有相对 tokens.css 的令牌修改");
 
     const diff = exportTokensCssDiff(
-      "lumen",
+      "dark",
       { "--color-accent-solid": "#38bdf8", "--surface-blur": "22px" },
       { "--color-accent-solid": "#c2edff", "--surface-blur": "14px" },
     );
-    expect(diff).toContain('[data-theme="lumen"] {');
+    expect(diff).toContain('[data-theme="dark"] {');
     expect(diff).toContain("--color-accent-solid: #38bdf8; /* #c2edff -> #38bdf8 */");
     expect(diff).toContain("--surface-blur: 22px; /* 14px -> 22px */");
   });
@@ -368,20 +368,19 @@ describe("对抗自审回归：自保隔离与彻底清场", () => {
     expect(root.style.getPropertyValue("--color-text-primary")).toBe("");
   });
 
-  it("exportTokensCssDiff 将 --lumen-* 路由到 lumen-pack.css @layer theme-override 而非 tokens.css", () => {
+  it("exportTokensCssDiff 将 --dark-* 路由到 tokens.css @layer tokens 并保留分组注释", () => {
     const diff = exportTokensCssDiff(
-      "lumen",
+      "dark",
       {
         "--color-accent-solid": "#38bdf8",
-        "--lumen-panel-saturate": "190%",
+        "--dark-panel-saturate": "190%",
       },
       {
         "--color-accent-solid": "#c2edff",
-        "--lumen-panel-saturate": "176%",
+        "--dark-panel-saturate": "176%",
       },
     );
     expect(diff).toContain("src/styles/tokens.css (@layer tokens)");
-    expect(diff).toContain("src/theme/packs/lumen/lumen-pack.css (@layer theme-override)");
-    expect(diff).toContain("--lumen-panel-saturate: 190%;");
+    expect(diff).toContain("--dark-panel-saturate: 190%;");
   });
 });

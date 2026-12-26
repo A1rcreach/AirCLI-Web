@@ -61,8 +61,8 @@ function ThemeHarness({
       <button type="button" data-testid="switch-glass" onClick={() => setTheme("glass")}>
         glass
       </button>
-      <button type="button" data-testid="switch-violet" onClick={() => setTheme("violet")}>
-        violet
+      <button type="button" data-testid="switch-light" onClick={() => setTheme("light")}>
+        light
       </button>
       {children}
     </ThemeProvider>
@@ -168,13 +168,13 @@ describe("ThemePlugin Tier C 运行时懒加载与受控皮肤覆盖", () => {
       manifest: getThemeManifest("glass"),
       loadRuntime: () => slowGlass.promise,
     };
-    const violetPlugin: ThemePlugin = {
-      manifest: getThemeManifest("violet"),
+    const lightPlugin: ThemePlugin = {
+      manifest: getThemeManifest("light"),
       loadRuntime: () => fastViolet.promise,
     };
     const resolvePlugin = (id: ThemeName): ThemePlugin => {
       if (id === "glass") return glassPlugin;
-      if (id === "violet") return violetPlugin;
+      if (id === "light") return lightPlugin;
       return getThemePlugin(id);
     };
 
@@ -191,15 +191,15 @@ describe("ThemePlugin Tier C 运行时懒加载与受控皮肤覆盖", () => {
       </ThemeHarness>,
     );
 
-    // 尚未加载完 glass 即切往 violet
-    await user.click(screen.getByTestId("switch-violet"));
+    // 尚未加载完 glass 即切往 light
+    await user.click(screen.getByTestId("switch-light"));
 
     await act(async () => {
       fastViolet.resolve({ Stage: CustomStage, onMount: activeMount });
       await fastViolet.promise;
     });
     await waitFor(() => {
-      expect(screen.getByTestId("custom-stage")).toHaveAttribute("data-stage-theme", "violet");
+      expect(screen.getByTestId("custom-stage")).toHaveAttribute("data-stage-theme", "light");
     });
     expect(activeMount).toHaveBeenCalledOnce();
 
@@ -210,7 +210,7 @@ describe("ThemePlugin Tier C 运行时懒加载与受控皮肤覆盖", () => {
     });
 
     expect(staleMount).not.toHaveBeenCalled();
-    expect(screen.getByTestId("custom-stage")).toHaveAttribute("data-stage-theme", "violet");
+    expect(screen.getByTestId("custom-stage")).toHaveAttribute("data-stage-theme", "light");
   });
 
   it("基础原语通过声明式 data-surface / data-part 契约解耦主题运行时，100% 保留点击、不可用拦截、ARIA 与 ref", async () => {

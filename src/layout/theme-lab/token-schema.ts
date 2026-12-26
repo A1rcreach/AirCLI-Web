@@ -2,7 +2,7 @@ import type { ThemeName } from "../../theme/types";
 
 /**
  * 第 1 层：令牌 Schema 与实时基准读取层（单一真相源）。
- * 所有令牌均 1:1 映射自 src/styles/tokens.css 与 src/theme/packs/lumen/lumen-pack.css，
+ * 所有令牌均 1:1 映射自 src/styles/tokens.css 与 src/styles/dark-optical.css，
  * 基准值在运行时直接从 document.documentElement 的计算样式读取，不维护重复硬编码默认表。
  */
 
@@ -26,7 +26,7 @@ export type TokenGroupId =
   | "glass-surface"
   | "lighting"
   | "atmosphere"
-  | "lumen-optics"
+  | "dark-optics"
   | "border-geometry"
   | "motion";
 
@@ -126,9 +126,9 @@ export const TOKEN_GROUPS: readonly TokenGroupMeta[] = [
     label: { zh: "光场、颗粒与晕影", en: "Atmosphere & Film" },
   },
   {
-    id: "lumen-optics",
+    id: "dark-optics",
     tab: "light",
-    label: { zh: "曜光主题光学", en: "Lumen Optics" },
+    label: { zh: "暗色主题光学", en: "Dark Optics" },
   },
   {
     id: "border-geometry",
@@ -260,9 +260,9 @@ export const STUDIO_TOKENS: readonly TokenSpec[] = [
   { name: "--ac-vignette-spread", label: { zh: "暗角扩散范围", en: "Vignette Spread" }, group: "atmosphere", kind: "scalar", unit: "%", min: 0, max: 100, step: 1, fallback: "68%" },
 
   // ── 光影：曜光主题专属光学 ───────────────────────────────────
-  { name: "--lumen-light-angle", label: { zh: "曜光主光角", en: "Lumen Angle" }, group: "lumen-optics", kind: "scalar", unit: "deg", min: 0, max: 360, step: 1, themes: ["lumen"] },
-  { name: "--lumen-panel-saturate", label: { zh: "面板折射饱和", en: "Panel Saturate" }, group: "lumen-optics", kind: "scalar", unit: "%", min: 100, max: 240, step: 2, themes: ["lumen"] },
-  { name: "--lumen-elevated-saturate", label: { zh: "抬升条折射饱和", en: "Elevated Saturate" }, group: "lumen-optics", kind: "scalar", unit: "%", min: 100, max: 240, step: 2, themes: ["lumen"] },
+  { name: "--dark-light-angle", label: { zh: "暗色主光角", en: "Dark Angle" }, group: "dark-optics", kind: "scalar", unit: "deg", min: 0, max: 360, step: 1, themes: ["dark"] },
+  { name: "--dark-panel-saturate", label: { zh: "面板折射饱和", en: "Panel Saturate" }, group: "dark-optics", kind: "scalar", unit: "%", min: 100, max: 240, step: 2, themes: ["dark"] },
+  { name: "--dark-elevated-saturate", label: { zh: "抬升条折射饱和", en: "Elevated Saturate" }, group: "dark-optics", kind: "scalar", unit: "%", min: 100, max: 240, step: 2, themes: ["dark"] },
 
   // ── 几何与描边：圆角与渐变停点 ────────────────────────────────
   { name: "--radius-xs", label: { zh: "圆角 XS", en: "Radius XS" }, group: "border-geometry", kind: "scalar", unit: "px", min: 0, max: 12, step: 1 },

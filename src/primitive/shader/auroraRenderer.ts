@@ -202,9 +202,8 @@ export class AuroraWebGLRenderer {
     if (this.disposed) return;
     this.palette = AURORA_PALETTES[resolveAuroraTheme(theme)];
     this.uploadPalette();
-    if (!this.isRunning()) {
-      this.renderFrame(this.elapsedSec);
-    }
+    // 无条件立即绘制一帧，确保 startViewTransition 截取新主题快照时 canvas 已就绪
+    this.renderFrame(this.elapsedSec);
   }
 
   private uploadPalette(): void {

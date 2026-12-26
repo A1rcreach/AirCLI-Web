@@ -29,3 +29,10 @@ export {
   ThemeTransitionOrchestrator,
   type ThemeTransitionOrchestratorOptions,
 } from "./orchestrator";
+export {
+  clearStageThemeCommitters,
+  commitStageTheme,
+  registerStageThemeCommitter,
+  STAGE_COMMIT_TIMEOUT_MS,
+  type StageThemeCommitHandler,
+} from "./stage-barrier";

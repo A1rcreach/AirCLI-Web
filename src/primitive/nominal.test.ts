@@ -43,7 +43,8 @@ describe("primitive/nominal Branded Nominal IDs", () => {
     expect(id).toBe("glass");
     expect(isThemeId("dark")).toBe(true);
     expect(isThemeId("neon-unknown")).toBe(false);
-    expect(tryThemeId("lumen")).toBe("lumen");
+    expect(tryThemeId("glass")).toBe("glass");
+    expect(tryThemeId("lumen")).toBeNull();
     expect(tryThemeId("invalid")).toBeNull();
   });
 

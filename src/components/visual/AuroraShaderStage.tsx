@@ -9,6 +9,7 @@ import {
   type RenderStrategyId,
 } from "../../primitive/render";
 import { isMotionReduced } from "../../primitive/reduced-motion";
+import { registerStageThemeCommitter } from "../../primitive/theme";
 import { FULL_RENDER_QUALITY, useHydrationSnapshot, useOptionalPerfController, useRenderQualitySnapshot } from "../../runtime/perf";
 
 export interface AuroraShaderStageProps {
@@ -56,6 +57,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
     let disposed = false;
     let activeSession: AuroraRendererSession | null = null;
     let currentCanvas: HTMLCanvasElement = initialCanvas;
+    let lastCommittedTheme = readDocumentTheme();
 
     const getDims = () => {
       const rect = host.getBoundingClientRect();
@@ -84,10 +86,12 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
       setState("pending");
       sessionRef.current = null;
 
+      const currentTheme = readDocumentTheme();
+      lastCommittedTheme = currentTheme;
       sessionRef.current = activeSession = strategy.mount({
         host,
         canvas: currentCanvas,
-        theme: readDocumentTheme(),
+        theme: currentTheme,
         reduced: isMotionReduced(),
         hidden: document.hidden,
         width: dims.width,
@@ -114,6 +118,13 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
 
     mountStrategy(desiredStrategy());
 
+    // Theme Commit Barrier：由 ThemeTransitionOrchestrator 在 commit 阶段直接同步驱动画布切换，消除 MutationObserver 异步滞后闪烁
+    const unregisterThemeCommitter = registerStageThemeCommitter((nextTheme) => {
+      if (disposed || !activeSession) return;
+      lastCommittedTheme = nextTheme;
+      return activeSession.setTheme(nextTheme);
+    });
+
     const onVisibility = () => {
       activeSession?.setVisibility(document.hidden);
     };
@@ -125,7 +136,11 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
         mountStrategy(nextDesired, activeSession.strategyId === "worker-webgl");
         return;
       }
-      activeSession?.setTheme(readDocumentTheme());
+      const docTheme = readDocumentTheme();
+      if (docTheme !== lastCommittedTheme) {
+        lastCommittedTheme = docTheme;
+        void activeSession?.setTheme(docTheme);
+      }
       activeSession?.setReducedMotion(isMotionReduced());
     });
     observer.observe(document.documentElement, {
@@ -144,6 +159,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
 
     return () => {
       disposed = true;
+      unregisterThemeCommitter();
       document.removeEventListener("visibilitychange", onVisibility);
       observer.disconnect();
       resizeObserver?.disconnect();

@@ -496,7 +496,10 @@ describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫",
 
   it("全仓所有主题包（src/theme/packs/**/*.css）严禁直接对 [data-surface=...] 覆写 box-shadow 或 backdrop-filter", () => {
     const packsDir = join(SRC_DIR, "theme", "packs");
-    const cssFiles = walkFiles(packsDir, (abs) => abs.endsWith(".css"));
+    const cssFiles = [
+      ...walkFiles(packsDir, (abs) => abs.endsWith(".css")),
+      join(SRC_DIR, "styles", "dark-optical.css"),
+    ];
     expect(cssFiles.length).toBeGreaterThanOrEqual(2);
 
     const allViolations: string[] = [];

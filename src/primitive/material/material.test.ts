@@ -176,7 +176,7 @@ describe("src/primitive/material 材质契约与策略注册表", () => {
 describe("5 通道单一所有权语义表面光学管线契约与回归守卫", () => {
   const tokensCss = readFileSync(resolve(srcRoot, "styles/tokens.css"), "utf8");
   const materialsCss = readFileSync(resolve(srcRoot, "styles/materials.css"), "utf8");
-  const lumenCss = readFileSync(resolve(srcRoot, "theme/packs/lumen/lumen-pack.css"), "utf8");
+  const darkOpticalCss = readFileSync(resolve(srcRoot, "styles/dark-optical.css"), "utf8");
   const tokenSchemaTs = readFileSync(resolve(srcRoot, "layout/theme-lab/token-schema.ts"), "utf8");
 
   it("5 条光学通道与三级前景表面契约完整，所有消费令牌在 tokens.css 声明并由 materials.css 消费", () => {
@@ -204,21 +204,25 @@ describe("5 通道单一所有权语义表面光学管线契约与回归守卫",
     }
   });
 
-  it("已清退的旧多头光学补丁令牌彻底归零，lumen-pack.css 不得在主题包层叠写 box-shadow", () => {
-    const strippedLumen = lumenCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  it("已清退的旧多头光学补丁令牌彻底归零，dark-optical.css 不得叠写 box-shadow", () => {
+    const strippedDarkOptical = darkOpticalCss.replace(/\/\*[\s\S]*?\*\//g, "");
     for (const retired of RETIRED_OPTICAL_PATCH_TOKENS) {
-      expect(lumenCss, `lumen-pack.css 残留废弃令牌 ${retired}`).not.toContain(retired);
+      expect(darkOpticalCss, `dark-optical.css 残留废弃令牌 ${retired}`).not.toContain(retired);
       expect(tokensCss, `tokens.css 残留废弃令牌 ${retired}`).not.toContain(retired);
       expect(tokenSchemaTs, `token-schema.ts 残留废弃令牌 ${retired}`).not.toContain(retired);
     }
-    // 禁止主题包私自对语义表面覆写 box-shadow 属性（必须走 --panel-*/--elevated-* 令牌）
-    expect(strippedLumen).not.toMatch(/(?:^|[\s;{])box-shadow\s*:/m);
+    // 禁止私自对语义表面覆写 box-shadow 属性（必须走 --panel-*/--elevated-* 令牌）
+    expect(strippedDarkOptical).not.toMatch(/(?:^|[\s;{])box-shadow\s*:/m);
   });
 
-  it("lumen 配方满足克制高光、高饱和折射与 panel < elevated < overlay 空间层级分权", () => {
-    const panelRim = lumenCss.match(/--border-gradient-card-stop-1:\s*rgb\(255 255 255 \/ ([0-9.]+)\)/);
-    const elevatedRim = lumenCss.match(/--border-gradient-elevated:[\s\S]*?rgb\(255 255 255 \/ ([0-9.]+)\)/);
-    const overlayRim = lumenCss.match(/--overlay-rim:[\s\S]*?rgb\(255 255 255 \/ ([0-9.]+)\)/);
+  it("dark 5 通道光学配方满足克制高光、高饱和折射与 panel < elevated < overlay 空间层级分权", () => {
+    const darkBlock = tokensCss.slice(
+      tokensCss.indexOf('[data-theme="dark"] {'),
+      tokensCss.indexOf('[data-theme="light"] {'),
+    );
+    const panelRim = darkBlock.match(/--border-gradient-card-stop-1:\s*rgb\(255 255 255 \/ ([0-9.]+)\)/);
+    const elevatedRim = darkBlock.match(/--border-gradient-elevated:[\s\S]*?rgb\(255 255 255 \/ ([0-9.]+)\)/);
+    const overlayRim = darkBlock.match(/--overlay-rim:[\s\S]*?rgb\(255 255 255 \/ ([0-9.]+)\)/);
     expect(panelRim?.[1]).toBeDefined();
     expect(elevatedRim?.[1]).toBeDefined();
     expect(overlayRim?.[1]).toBeDefined();
@@ -230,8 +234,8 @@ describe("5 通道单一所有权语义表面光学管线契约与回归守卫",
     expect(pAlpha).toBeLessThan(eAlpha);
     expect(eAlpha).toBeLessThan(oAlpha);
 
-    const panelSat = lumenCss.match(/--lumen-panel-saturate:\s*(\d+)%/);
-    const elevatedSat = lumenCss.match(/--lumen-elevated-saturate:\s*(\d+)%/);
+    const panelSat = darkBlock.match(/--dark-panel-saturate:\s*(\d+)%/);
+    const elevatedSat = darkBlock.match(/--dark-elevated-saturate:\s*(\d+)%/);
     expect(Number(panelSat?.[1])).toBeGreaterThanOrEqual(172);
     expect(Number(elevatedSat?.[1])).toBeGreaterThanOrEqual(172);
   });

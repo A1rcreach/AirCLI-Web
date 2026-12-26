@@ -87,7 +87,7 @@ export interface AuroraRenderMountOptions {
 export interface AuroraRendererSession {
   readonly strategyId: RenderStrategyId;
   resize(width: number, height: number, dpr: number): void;
-  setTheme(theme: string): void;
+  setTheme(theme: string): void | Promise<void>;
   setVisibility(hidden: boolean): void;
   setReducedMotion(reduced: boolean): void;
   /** 平滑应用质量参数（重设渲染缓冲分辨率、细节与帧率上限），不重建会话。 */

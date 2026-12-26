@@ -119,6 +119,35 @@ export class MaterialBackendRegistry {
     return [...this.leases];
   }
 
+  /** 同步激活材质后端（供 ThemeTransitionOrchestrator.commit 阶段原子写入，避免 useLayoutEffect 异步二次写入）。 */
+  activateSync(
+    id: MaterialBackendId,
+    root: HTMLElement,
+    ctx: MaterialBackendContext,
+  ): boolean {
+    const next = this.backends.get(id);
+    if (!next || !next.canActivate(ctx)) return false;
+
+    const prev = this.active;
+    const prevRoot = this.activeRoot;
+    this.switchSeq += 1;
+    try {
+      const res = next.mount(root, ctx);
+      if (res && typeof (res as Promise<void>).then === "function") {
+        void (res as Promise<void>).catch(() => undefined);
+      }
+    } catch {
+      return false;
+    }
+
+    if (prev && prev !== next && prevRoot) {
+      prev.unmount(prevRoot);
+    }
+    this.active = next;
+    this.activeRoot = root;
+    return true;
+  }
+
   async activate(
     id: MaterialBackendId,
     root: HTMLElement,

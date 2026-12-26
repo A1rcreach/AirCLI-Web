@@ -18,6 +18,7 @@ export async function preloadThemeRuntime(
   plugin: ThemePlugin,
   signal?: AbortSignal,
 ): Promise<ThemeRuntimeBundle | null> {
+  if (plugin.runtime) return plugin.runtime;
   const loader = plugin.loadRuntime;
   if (!loader || signal?.aborted) return null;
 
@@ -57,7 +58,7 @@ export async function preloadThemeRuntime(
  * - 内置 AbortController + 递增代次号（seqRef），快速连续切换主题时立即中断并丢弃过期 Promise，杜绝竞态污染。
  */
 export function useThemeRuntime(plugin: ThemePlugin): ThemeRuntimeBundle | null {
-  const preloaded = preloadedBundles.get(plugin) ?? null;
+  const preloaded = plugin.runtime ?? preloadedBundles.get(plugin) ?? null;
   const [loaded, setLoaded] = useState<LoadedRuntime | null>(() =>
     preloaded ? { plugin, bundle: preloaded } : null,
   );

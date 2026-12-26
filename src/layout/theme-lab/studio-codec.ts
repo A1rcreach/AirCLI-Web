@@ -156,7 +156,7 @@ export type ExportLayer = "tokens" | "theme-override";
 export type ExportTargetFor<L extends ExportLayer> = L extends "tokens"
   ? "src/styles/tokens.css"
   : L extends "theme-override"
-    ? "src/theme/packs/lumen/lumen-pack.css" | "src/theme/packs/glass/glass-pack.css"
+    ? "src/styles/dark-optical.css" | "src/theme/packs/glass/glass-pack.css"
     : never;
 
 export interface ExportStudioPatchInput<L extends ExportLayer> {
@@ -234,13 +234,10 @@ export function exportTokensCssDiff(
   baselines: Readonly<Record<string, string>>,
 ): string {
   const tokensOverrides: Record<string, string> = {};
-  const lumenOverrides: Record<string, string> = {};
   const glassOverrides: Record<string, string> = {};
 
   for (const [name, value] of Object.entries(overrides)) {
-    if (name.startsWith("--lumen-")) {
-      lumenOverrides[name] = value;
-    } else if (name.startsWith("--glass-")) {
+    if (name.startsWith("--glass-")) {
       glassOverrides[name] = value;
     } else {
       tokensOverrides[name] = value;
@@ -257,16 +254,6 @@ export function exportTokensCssDiff(
     baselines,
   });
   if (tokensRes.count > 0) blocks.push(tokensRes.css);
-
-  const lumenRes = exportStudioPatch({
-    layer: "theme-override",
-    target: "src/theme/packs/lumen/lumen-pack.css",
-    theme: "lumen",
-    selector: '[data-theme="lumen"]',
-    overrides: lumenOverrides,
-    baselines,
-  });
-  if (lumenRes.count > 0) blocks.push(lumenRes.css);
 
   const glassRes = exportStudioPatch({
     layer: "theme-override",
