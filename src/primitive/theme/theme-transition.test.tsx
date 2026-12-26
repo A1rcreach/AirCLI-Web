@@ -7,6 +7,7 @@ import {
   commitStageTheme,
   computeTransitionGeometry,
   registerStageThemeCommitter,
+  registerStageTransitionFreeze,
   extractOriginFromEvent,
   resolveThemeTransitionChannel,
   ThemeTransitionOrchestrator,
@@ -274,13 +275,19 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     mockVt.ready.resolve(undefined);
     await Promise.resolve();
     await Promise.resolve();
-    expect(document.querySelector('[data-theme-transition-layer="view-transition"]')).not.toBeNull();
-    // 新主题快照揭幕不再由 JS 在 vt.ready 之后补挂 WAAPI（杜绝首帧竞态）
-    expect(
-      animateSpy.mock.calls.some(
-        ([, opts]) => opts?.pseudoElement === "::view-transition-new(root)",
-      ),
-    ).toBe(false);
+    // 全程零活体 DOM 过渡层注入（避免 ::view-transition-new(root) 逐帧重光栅化）
+    expect(document.querySelector('[data-theme-transition-layer="view-transition"]')).toBeNull();
+    // 在 vt.ready 微任务中以显式像素 WAAPI 驱动 ::view-transition-new(root) 径向揭幕
+    const vtCall = animateSpy.mock.calls.find(
+      ([, opts]) => opts?.pseudoElement === "::view-transition-new(root)",
+    );
+    expect(vtCall).toBeDefined();
+    expect(vtCall?.[0]).toEqual({
+      clipPath: [
+        "circle(0px at 1320px 36px)",
+        expect.stringMatching(/^circle\(\d+px at 1320px 36px\)$/),
+      ],
+    });
 
     mockVt.finished.resolve(undefined);
     const result = await pending;
@@ -370,27 +377,28 @@ describe("ThemeTransitionOrchestrator 三通道执行与并发安全", () => {
     expect(document.querySelector("[data-theme-transition-layer]")).toBeNull();
   });
 
-  it("motion.css 以 CSS 关键帧驱动 ::view-transition-new(root) 揭幕，第 0 帧即收起为 0px 并锁定旧主题底衬", async () => {
+  it("motion.css 锁定 ::view-transition-new(root) 第 0 帧为 0px、冻结活体子元素过渡并在过渡期绕过重型 SVG 置换滤镜", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    const css = readFileSync(join(process.cwd(), "src/styles/motion.css"), "utf8");
+    const motionCss = readFileSync(join(process.cwd(), "src/styles/motion.css"), "utf8");
+    const darkOptCss = readFileSync(join(process.cwd(), "src/styles/dark-optical.css"), "utf8");
+    const glassPackCss = readFileSync(join(process.cwd(), "src/theme/packs/glass/glass-pack.css"), "utf8");
 
-    const newRule = css.match(
+    const newRule = motionCss.match(
       /:root\[data-theme-transition="view-transition"\]::view-transition-new\(root\)\s*\{([^}]*)\}/,
     );
     expect(newRule).not.toBeNull();
     expect(newRule?.[1]).toMatch(/clip-path:\s*circle\(0px/);
-    expect(newRule?.[1]).toMatch(/animation:\s*ac-theme-vt-reveal[^;]*\bboth\s*;/);
-    expect(newRule?.[1]).not.toMatch(/animation:\s*none/);
+    expect(newRule?.[1]).toMatch(/animation:\s*none\s*;/);
 
-    const keyframes = css.match(/@keyframes ac-theme-vt-reveal\s*\{([\s\S]*?)\n {2}\}/);
-    expect(keyframes).not.toBeNull();
-    expect(keyframes?.[1]).toMatch(/from\s*\{\s*clip-path:\s*circle\(0px/);
-    expect(keyframes?.[1]).toMatch(/to\s*\{\s*clip-path:\s*circle\(var\(--ac-theme-radius/);
-
-    expect(css).toMatch(
+    expect(motionCss).toMatch(
+      /:root\[data-theme-transition="view-transition"\] \*,[\s\S]*?transition:\s*none !important;[\s\S]*?animation-play-state:\s*paused !important;/,
+    );
+    expect(motionCss).toMatch(
       /:root\[data-theme-transition="view-transition"\]::view-transition\s*\{\s*background:\s*var\(--ac-theme-from-bg/,
     );
+    expect(darkOptCss).toContain(':not([data-theme-transition="view-transition"]) [data-host-card]');
+    expect(glassPackCss).toContain('[data-surface-mode="refractive"][data-material-tier="2"][data-theme-transition="view-transition"]');
   });
 
   it("快速连续切换主题时立即中断上一个在途过渡（skipTransition + 丢弃过期 commit），零残影与竞态", async () => {
@@ -562,7 +570,7 @@ describe("ThemeProvider 集成：glass 懒加载包就绪门控零 FOUC", () => 
 });
 
 describe("Theme Commit Barrier 与零闪烁切换时序", () => {
-  it("silkLayer 延后至 vt.ready 之后挂载，startViewTransition 快照截取期间零过渡层残留", async () => {
+  it("ViewTransition 全程零活体过渡层注入，且对称冻结与恢复后台 WebGL 舞台循环（含中断兜底）", async () => {
     const mockVt = createMockViewTransition();
     let layerCountDuringSnapshot = -1;
     let commitAwaited = false;
@@ -606,6 +614,45 @@ describe("Theme Commit Barrier 与零闪烁切换时序", () => {
     const res = await run;
     expect(res.status).toBe("completed");
     expect(document.querySelectorAll("[data-theme-transition-layer]")).toHaveLength(0);
+  });
+
+  it("ViewTransition 开始时冻结后台舞台循环，完成或中断时均对称恢复（零永久暂停泄漏）", async () => {
+    clearStageThemeCommitters();
+    const freezeLog: boolean[] = [];
+    const unregister = registerStageTransitionFreeze((frozen) => {
+      freezeLog.push(frozen);
+    });
+
+    try {
+      const mockVt = createMockViewTransition();
+      (document as DocumentWithViewTransition).startViewTransition = vi.fn((cb: () => void) => {
+        cb();
+        mockVt.updateCallbackDone.resolve(undefined);
+        return mockVt.vt;
+      });
+
+      const orchestrator = new ThemeTransitionOrchestrator();
+      const pending = orchestrator.transition(
+        {
+          fromTheme: "dark",
+          toTheme: "glass",
+          durationMs: 20,
+          commit: () => {
+            document.documentElement.dataset.theme = "glass";
+          },
+        },
+        { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
+      );
+
+      await waitFor(() => expect(freezeLog).toEqual([true]));
+      orchestrator.cancelActive();
+      const res = await pending;
+      expect(res.status).toBe("aborted");
+      expect(freezeLog).toEqual([true, false]);
+    } finally {
+      unregister();
+      clearStageThemeCommitters();
+    }
   });
 
   it("commitStageTheme 同步通知活跃舞台，异步 Worker ack 支持 32ms 硬超时兜底绝不冻结", async () => {

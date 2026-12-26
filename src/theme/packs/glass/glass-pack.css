@@ -95,6 +95,12 @@
     --frosted-topbar-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.96), inset 0 -1px 0 0 rgb(165 243 252 / 0.52), 0 10px 28px -18px rgb(12 74 110 / 0.28);
   }
 
+  /* 视图过渡期间跳过 SVG 置换滤镜，平滑退为同参纯 CSS blur/saturate，零视觉跳变且消除快照截取 GPU 阻塞 */
+  [data-surface-mode="refractive"][data-material-tier="2"][data-theme-transition="view-transition"] {
+    --chrome-backdrop-filter: blur(calc(34px * var(--perf-blur-scale, 1))) saturate(215%);
+    --overlay-backdrop-filter: blur(calc(var(--overlay-blur) * var(--perf-blur-scale, 1))) saturate(var(--overlay-saturate));
+  }
+
   /* ==========================================================================
    * 1. 专属动态光场舞台（GlassStage）
    * ========================================================================== */
@@ -211,7 +217,7 @@
     box-shadow: var(--glass-btn-secondary-shadow);
   }
 
-  [data-surface-mode="refractive"][data-material-tier="2"] [data-part="button"][data-variant="secondary"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
+  [data-surface-mode="refractive"][data-material-tier="2"]:not([data-theme-transition="view-transition"]) [data-part="button"][data-variant="secondary"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
     backdrop-filter: url(#aircreach-liquid-refract) blur(calc(18px * var(--perf-blur-scale, 1))) saturate(205%);
     box-shadow: var(--glass-btn-secondary-t2-shadow);
   }

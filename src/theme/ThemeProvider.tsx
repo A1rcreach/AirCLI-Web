@@ -189,14 +189,16 @@ export function ThemeProvider({
         void setSetting("ui.theme", next).catch(() => undefined);
       };
 
+      // Theme Commit Barrier 与 React 提交并行：先向 Worker/WebGL 舞台投递目标主题，再同步提交 DOM 与 React 树，消除串行等待
+      const stageCommit = commitStageTheme(targetTheme, STAGE_COMMIT_TIMEOUT_MS);
+
       try {
         flushSync(persistAndApply);
       } catch {
         persistAndApply();
       }
 
-      // Theme Commit Barrier：同步驱动 WebGL 舞台重绘（Worker 策略等待单帧 ack，32ms 硬超时兜底）
-      await commitStageTheme(targetTheme, STAGE_COMMIT_TIMEOUT_MS);
+      await stageCommit;
     };
 
     const setThemeSetting = (next: ThemeSetting, options?: ThemeSwitchOptions) => {

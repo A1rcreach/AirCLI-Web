@@ -678,6 +678,10 @@
    * 纯 GPU 合成（clip-path / transform / opacity），零布局跳动、零硬编码色值，
    * 与 BrandLoader 共享同一套 --brand-* 极光丝绸令牌与 --motion-ease-out 缓动语言。 */
   /* 过渡底衬锁定旧主题画布底色：跨 color-scheme 暗↔亮切换时，浏览器根画布不会露出默认白/黑。 */
+  /* 视图过渡期间将毛玻璃模糊采样半径轻量化为 25%（减少 16× GPU 纹理采样且保持磨砂质感零跳变），消除快照截取与揭幕期卡顿。 */
+  :root[data-theme-transition="view-transition"] {
+    --perf-blur-scale: 0.25;
+  }
   :root[data-theme-transition="view-transition"]::view-transition {
     background: var(--ac-theme-from-bg, var(--color-bg-page));
   }
@@ -690,22 +694,20 @@
   :root[data-theme-transition="view-transition"]::view-transition-old(root) {
     z-index: 1;
   }
-  /* 新主题快照由 CSS 关键帧揭幕：伪元素一创建即处于第 0 帧（clip-path 收为 0px），
-   * 不依赖任何 JS 微任务 / WAAPI 挂载，从根上消除首帧整屏裸露新主题的闪烁。
-   * 几何令牌（--ac-theme-tx/ty/radius/duration）由策略在 startViewTransition 之前写入 :root。 */
+  /* 视图过渡期间冻结活体 DOM 的元素级 CSS transition 与背景装饰动画，
+   * 避免 data-theme 切换瞬间数百节点并发重排/重绘迫使 ::view-transition-new(root) 逐帧重光栅化。 */
+  :root[data-theme-transition="view-transition"] *,
+  :root[data-theme-transition="view-transition"] *::before,
+  :root[data-theme-transition="view-transition"] *::after {
+    transition: none !important;
+    animation-play-state: paused !important;
+  }
+  /* 新主题快照第 0 帧静态锁定为 circle(0px ...)（零首帧闪烁），由策略在 vt.ready 以显式像素 WAAPI 驱动纯 GPU 径向揭幕。 */
   :root[data-theme-transition="view-transition"]::view-transition-new(root) {
     z-index: 2;
     mix-blend-mode: normal;
+    animation: none;
     clip-path: circle(0px at var(--ac-theme-tx, 100%) var(--ac-theme-ty, 0%));
-    animation: ac-theme-vt-reveal var(--ac-theme-duration, 520ms) var(--motion-ease-out) both;
-  }
-  @keyframes ac-theme-vt-reveal {
-    from {
-      clip-path: circle(0px at var(--ac-theme-tx, 100%) var(--ac-theme-ty, 0%));
-    }
-    to {
-      clip-path: circle(var(--ac-theme-radius, 150vmax) at var(--ac-theme-tx, 100%) var(--ac-theme-ty, 0%));
-    }
   }
 
   .ac-theme-silk-layer {

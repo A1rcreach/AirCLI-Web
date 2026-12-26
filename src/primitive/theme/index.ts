@@ -33,6 +33,9 @@ export {
   clearStageThemeCommitters,
   commitStageTheme,
   registerStageThemeCommitter,
+  registerStageTransitionFreeze,
+  setStageTransitionFrozen,
   STAGE_COMMIT_TIMEOUT_MS,
   type StageThemeCommitHandler,
+  type StageTransitionFreezeHandler,
 } from "./stage-barrier";

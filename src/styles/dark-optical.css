@@ -8,8 +8,8 @@
 @layer theme-override {
   /* ── Channel 1（SDF 倒角透镜折射）：仅绑定纵横比与 256×160 置换图匹配的主机卡片 ── */
   @supports (backdrop-filter: url("#aircreach-dark-lens")) {
-    [data-theme="dark"]:not([data-material-tier="0"]) [data-host-card],
-    :root:not([data-theme]):not([data-material-tier="0"]) [data-host-card] {
+    [data-theme="dark"]:not([data-material-tier="0"]):not([data-theme-transition="view-transition"]) [data-host-card],
+    :root:not([data-theme]):not([data-material-tier="0"]):not([data-theme-transition="view-transition"]) [data-host-card] {
       backdrop-filter: url(#aircreach-dark-lens)
         blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1)))
         saturate(var(--panel-backdrop-saturate));

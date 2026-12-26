@@ -1,4 +1,5 @@
 import { THEME_TRANSITION_EASING } from "./policy";
+import { setStageTransitionFrozen } from "./stage-barrier";
 import type {
   ThemeTransitionExecutionContext,
   ThemeTransitionGeometry,
@@ -146,17 +147,24 @@ export class InstantTokenSwapStrategy implements ThemeTransitionStrategy {
 }
 
 /**
- * 策略 2：原生 View Transitions API 方向极光丝绸揭幕（首选通道）。
+ * 策略 2：原生 View Transitions API 径向光学揭幕（首选通道）。
  * 1. 先等待目标主题懒加载包就绪（零 FOUC）；
- * 2. 注入预计算几何令牌并调用 document.startViewTransition 原子更新 data-theme；
- * 3. ::view-transition-new(root) 的圆形裁剪揭幕由 CSS 关键帧自第 0 帧驱动，JS 仅在同一时间轴上驱动极光丝绸前缘光带并以 vt.finished 收口；
- * 4. 任何中断或异常均自动 skipTransition 并彻底清理过渡节点与临时变量。
+ * 2. 注入预计算几何令牌与旧主题底色，暂停后台 WebGL 连续重绘，再调用 document.startViewTransition 原子提交新主题；
+ * 3. motion.css 以静态 clip-path: circle(0px ...) 锁住伪元素第 0 帧杜绝闪烁，vt.ready 时以显式像素 WAAPI 驱动径向揭幕，
+ *    且不在 doc.body 内追加任何活体过渡层，避免 ::view-transition-new(root) 逐帧重光栅化；
+ * 4. 任何中断或异常均自动 skipTransition、恢复舞台循环并彻底清理根属性。
  */
 export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
   readonly channel = "view-transition" as const;
   private activeTransition: ViewTransitionLike | null = null;
-  private activeLayer: HTMLElement | null = null;
   private activeRoot: HTMLElement | null = null;
+  private stageFrozen = false;
+
+  private releaseStageFreeze(): void {
+    if (!this.stageFrozen) return;
+    this.stageFrozen = false;
+    setStageTransitionFrozen(false);
+  }
 
   abort(): void {
     const vt = this.activeTransition;
@@ -168,10 +176,7 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
         // 浏览器可能已跳过该过渡
       }
     }
-    if (this.activeLayer) {
-      this.activeLayer.remove();
-      this.activeLayer = null;
-    }
+    this.releaseStageFreeze();
     if (this.activeRoot) {
       clearTransitionRootState(this.activeRoot);
       this.activeRoot = null;
@@ -209,12 +214,11 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
 
     removeTransitionLayers(doc);
     // 几何令牌与旧主题底色必须在 startViewTransition 之前写入 :root：
-    // 视图过渡伪元素一创建，CSS 关键帧即可读取它们，从第 0 帧起就是收起的圆形裁剪。
+    // 视图过渡伪元素一创建即落于 circle(0px ...)（零首帧闪烁），同时冻结活体子元素过渡与 SVG 置换滤镜。
     applyGeometryVars(root, context.geometry, context.durationMs, fromBg);
     root.dataset.themeTransition = this.channel;
     this.activeRoot = root;
 
-    let silkLayer: HTMLElement | null = null;
     let vt: ViewTransitionLike | null = null;
     const onAbort = () => {
       this.abort();
@@ -222,6 +226,10 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
     context.signal.addEventListener("abort", onAbort, { once: true });
 
     try {
+      // 暂停后台 WebGL 连续 rAF 循环（commit 仍会无条件提交目标主题首帧），避免过渡期间逐帧触发 backdrop-filter 重算
+      this.stageFrozen = true;
+      setStageTransitionFrozen(true);
+
       vt = doc.startViewTransition(async () => {
         await context.commit();
       });
@@ -235,37 +243,26 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
       }
 
       if (readyOk && !context.signal.aborted) {
-        // 延后至 vt.ready 之后再挂载极光丝绸前缘光带层，避免被 ::view-transition-old/new(root) 快照重复捕获
-        silkLayer = doc.createElement("div");
-        silkLayer.className = "ac-theme-silk-layer";
-        silkLayer.setAttribute(TRANSITION_LAYER_ATTR, this.channel);
-        silkLayer.setAttribute("aria-hidden", "true");
+        const { originX, originY, maxRadiusPx } = context.geometry;
+        const startClip = `circle(0px at ${originX}px ${originY}px)`;
+        const endClip = `circle(${maxRadiusPx}px at ${originX}px ${originY}px)`;
 
-        const ribbon = doc.createElement("div");
-        ribbon.className = "ac-theme-silk-ribbon";
-        silkLayer.appendChild(ribbon);
-        doc.body?.appendChild(silkLayer);
-        this.activeLayer = silkLayer;
-
-        // 新主题快照的圆形揭幕完全由 motion.css 的 ac-theme-vt-reveal 关键帧驱动，
-        // 不再由 JS 在 vt.ready 之后补挂 WAAPI，杜绝首帧整屏裸露新主题的时序空窗。
-        const ribbonAnim = runGpuAnimation(
-          ribbon,
-          [
-            { opacity: 0, transform: "translate3d(-38%, -38%, 0) scale(0.92)" },
-            { opacity: 0.92, offset: 0.32, transform: "translate3d(0%, 0%, 0) scale(1.02)" },
-            { opacity: 0, transform: "translate3d(42%, 42%, 0) scale(1.08)" },
-          ],
+        // 在 vt.ready 微任务中以显式像素 WAAPI 驱动 ::view-transition-new(root) 径向揭幕（避开 @keyframes 内 var() 导致的逐帧主线程重算），
+        // 且不在 doc.body 内挂载活体光带层，保持新主题快照静止、全程纯 GPU 合成。
+        const revealAnim = runGpuAnimation(
+          root,
+          { clipPath: [startClip, endClip] },
           {
             duration: context.durationMs,
             easing: THEME_TRANSITION_EASING,
-            fill: "forwards",
+            pseudoElement: "::view-transition-new(root)",
+            fill: "both",
           },
           context.signal,
           context.durationMs,
         );
 
-        await Promise.allSettled([ribbonAnim, vt.finished]);
+        await Promise.allSettled([revealAnim, vt.finished]);
       } else {
         await vt.finished.catch(() => undefined);
       }
@@ -280,9 +277,8 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
     } finally {
       context.signal.removeEventListener("abort", onAbort);
       if (this.activeTransition === vt) this.activeTransition = null;
-      if (silkLayer && this.activeLayer === silkLayer) this.activeLayer = null;
+      this.releaseStageFreeze();
       if (this.activeRoot === root) this.activeRoot = null;
-      silkLayer?.remove();
       clearTransitionRootState(root);
     }
   }

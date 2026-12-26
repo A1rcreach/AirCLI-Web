@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   defaultRenderRegistry,
   registerStageThemeCommitter,
+  registerStageTransitionFreeze,
   resolveAuroraStageOwner,
   type AuroraRendererSession,
   type AuroraRenderStrategy,
@@ -58,6 +59,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
     let activeSession: AuroraRendererSession | null = null;
     let currentCanvas: HTMLCanvasElement = initialCanvas;
     let lastCommittedTheme = readDocumentTheme();
+    let transitionFrozen = false;
 
     const getDims = () => {
       const rect = host.getBoundingClientRect();
@@ -93,7 +95,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
         canvas: currentCanvas,
         theme: currentTheme,
         reduced: isMotionReduced(),
-        hidden: document.hidden,
+        hidden: document.hidden || transitionFrozen,
         width: dims.width,
         height: dims.height,
         dpr: dims.dpr,
@@ -125,8 +127,15 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
       return activeSession.setTheme(nextTheme);
     });
 
+    const unregisterTransitionFreeze = registerStageTransitionFreeze((frozen) => {
+      transitionFrozen = frozen;
+      if (!disposed) {
+        activeSession?.setVisibility(document.hidden || transitionFrozen);
+      }
+    });
+
     const onVisibility = () => {
-      activeSession?.setVisibility(document.hidden);
+      activeSession?.setVisibility(document.hidden || transitionFrozen);
     };
     document.addEventListener("visibilitychange", onVisibility);
 
@@ -160,6 +169,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
     return () => {
       disposed = true;
       unregisterThemeCommitter();
+      unregisterTransitionFreeze();
       document.removeEventListener("visibilitychange", onVisibility);
       observer.disconnect();
       resizeObserver?.disconnect();
