@@ -80,7 +80,7 @@ export function SystemRecoveryDialog({ tone, presentation, brand, badge, title, 
         onKeyDown={trapTab}
         data-surface="overlay"
         data-tone={tone}
-        className="material-overlay hairline-top relative isolate w-full max-w-md animate-pop-in overflow-hidden rounded-2xl border-transparent px-6 pt-7 pb-5 text-center outline-none narrow:px-8 narrow:pt-8 narrow:pb-6"
+        className="material-overlay hairline-top relative isolate w-full max-w-md animate-pop-in overflow-hidden rounded-xl border-transparent px-6 pt-7 pb-5 text-center outline-none narrow:px-8 narrow:pt-8 narrow:pb-6"
       >
         <span aria-hidden className="ac-recovery-brand-aura" />
         {brand ? <div className="relative flex items-center justify-center gap-2.5">{brand}</div> : null}
