@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { healthDotClass } from "./world-topology-model";
 import { clsx } from "clsx";
-import { ArrowUpRight, Map, MapPin, RotateCw } from "lucide-react";
+import { Map, MapPin, RotateCw } from "lucide-react";
+import { HostPresenceIndicator } from "../../components/base/HostPresenceIndicator";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import type { Arc, COBEOptions, Globe, Marker } from "cobe";
 import { useOptionalTheme } from "../../theme/theme-context";
 import { getOpticalRecipe, type GlobeOpticalPalette } from "../../primitive/material";
@@ -372,20 +374,10 @@ export function WorldOpticalGlobe({
                     className="group/row flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-2xs transition-colors hover:bg-surface-hover"
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span
-                        aria-hidden
-                        className={clsx(
-                          "size-1.5 shrink-0 rounded-full",
-                          h.online ? "bg-state-success" : "bg-fg-tertiary",
-                        )}
-                      />
+                      <HostPresenceIndicator state={h.online ? "online" : "offline"} size="sm" />
                       <span className="truncate font-medium text-fg">{h.name}</span>
                     </span>
-                    <ArrowUpRight
-                      aria-hidden
-                      className="size-3 shrink-0 text-fg-tertiary opacity-70 transition-opacity group-hover/row:opacity-100"
-                      strokeWidth={1.75}
-                    />
+                    <NavigationCue kind="drill" className="size-3 text-fg-tertiary opacity-70 group-hover/row:translate-x-0.5 group-hover/row:opacity-100" />
                   </button>
                 </li>
               ))}

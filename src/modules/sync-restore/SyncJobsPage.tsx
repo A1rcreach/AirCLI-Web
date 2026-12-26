@@ -1,7 +1,8 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import * as m from "motion/react-m";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useState } from "react";
-import { Plus, RefreshCw, RefreshCcw } from "lucide-react";
+import { Plus, RefreshCcw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
@@ -104,9 +105,7 @@ export function SyncJobsPage() {
       regionLabel={t("nav.host.sync")}
       actions={
         <div className="flex gap-2">
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={jobs.reload}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={jobs.reload} />
           <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} onClick={() => setOpen(true)}>
             {t("nodes.sync.create")}
           </Button>

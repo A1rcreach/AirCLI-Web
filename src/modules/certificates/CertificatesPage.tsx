@@ -1,7 +1,8 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { FilterBar } from "../../components/composite/FilterBar";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { SearchInput } from "../../components/base/SearchInput";
 import { useState, type ReactNode } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -98,9 +99,7 @@ export function CertificatesPage({ search, detail }: { search: CertSearch; detai
         actions={
           isSiteView ? (
             <>
-              <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
-                {t("common.refresh")}
-              </Button>
+              <RefreshButton onClick={certs.reload} />
               <Button size="sm" variant="primary" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={acmeReason} onClick={() => setAcmeOpen(true)}>
                 {t("cert.acme.open")}
               </Button>

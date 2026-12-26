@@ -1,4 +1,5 @@
-import { ArrowRight, ExternalLink, AlertTriangle } from "lucide-react";
+import { ArrowRight, AlertTriangle } from "lucide-react";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Drawer } from "../../components/base/Drawer";
@@ -96,7 +97,7 @@ export function TopologyDetailDrawer({
             <Button
               size="sm"
               variant="primary"
-              icon={<ExternalLink aria-hidden className="size-3.5" />}
+              icon={<NavigationCue kind="drill" />}
               onClick={jumpToEntity}
             >
               {tKey(t, "topology.drawer.jump.", node.layer)}

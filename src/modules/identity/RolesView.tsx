@@ -1,8 +1,9 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState, type ReactNode } from "react";
-import { Lock, RefreshCw } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
-import { Button } from "../../components/base/Button";
+
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
@@ -47,9 +48,7 @@ export function RolesView({ detail }: { detail: ReactNode }) {
       <IdentityScaffold
         section="roles"
         actions={
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={roles.reload}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={roles.reload} />
         }
       >
         <TemplateNotice placement="roles" />

@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState, type ReactNode } from "react";
-import { ChevronDown, Database, Layers, Network, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Database, Layers, Network, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
@@ -47,9 +48,7 @@ export function Inventory({ status }: { status: RuntimeStatus }) {
           <Network aria-hidden className="size-3.5" />
           {t("runtimes.inventory")}
         </h2>
-        <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} unavailableReason={hostCap.reason} onClick={inventory.reload}>
-          {t("common.refresh")}
-        </Button>
+        <RefreshButton unavailableReason={hostCap.reason} onClick={inventory.reload} />
       </header>
       {hostCap.blocked ? (
         <HostCapabilityNotice message={hostCap.reason} tone="blocked" />

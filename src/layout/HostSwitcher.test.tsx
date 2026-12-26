@@ -45,7 +45,6 @@ describe("HostSwitcher 单机顶栏主机切换器", () => {
 
     const trigger = await screen.findByRole("button", { name: "切换主机" });
     await waitFor(() => expect(trigger).toHaveTextContent("tokyo-edge"));
-    expect(screen.getByRole("link", { name: /全部主机/ })).toHaveAttribute("href", "/overview?view=all");
 
     await user.click(trigger);
     const search = await screen.findByPlaceholderText(/搜索主机/);

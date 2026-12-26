@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
-import { ArrowUpRight, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
+import { NavigationCue } from "../../../components/base/NavigationCue";
 import { clsx } from "clsx";
 import { useI18n } from "../../../i18n/i18n-context";
 import { useAvailability, describeCause, type OpName } from "../../../access";
@@ -44,10 +45,10 @@ export function PanelFrame({
               params={link.params}
               search={link.search}
               aria-label={t("overview.open", { page: title })}
-              className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-2xs text-fg-tertiary transition-colors hover:bg-hover hover:text-accent-fg"
+              className="group inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-2xs text-fg-tertiary transition-colors hover:bg-hover hover:text-accent-fg"
             >
               <span>{t("dashboard.panel.detail")}</span>
-              <ArrowUpRight aria-hidden className="size-3" />
+              <NavigationCue kind="drill" className="size-3" />
             </AppLink>
           ) : null}
         </div>

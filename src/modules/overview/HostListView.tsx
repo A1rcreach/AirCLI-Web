@@ -3,7 +3,6 @@ import {
   Activity,
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
   Boxes,
   CircleCheck,
   Clock,
@@ -13,11 +12,11 @@ import {
   RefreshCw,
   Server,
   Star,
-  WifiOff,
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { toggleFavoriteHost } from "../../node-scope/host-favorites";
-import { StatusIndicator } from "../../components/base/StatusIndicator";
+import { HostPresenceIndicator } from "../../components/base/HostPresenceIndicator";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import { AppLink, useNavigation } from "../../navigation";
 import { HairlineMeter, MetricIcon } from "../../components/visual";
 import { OsBadge, RegionBadge } from "../../domain-ui/visual";
@@ -164,11 +163,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
 
               {/* 状态与运行时长 */}
               <div className="flex items-center gap-1.5 text-xs">
-                {online || isJoining ? (
-                  <StatusIndicator state={online ? "online" : "joining"} size="card" className="-mx-1" />
-                ) : (
-                  <WifiOff aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0 text-fg-tertiary" />
-                )}
+                <HostPresenceIndicator state={online ? "online" : isJoining ? "joining" : "offline"} size="md" />
                 <span className={clsx("font-medium", online ? "text-state-success" : "text-fg-tertiary")}>
                   {online
                     ? t("shell.host.online")
@@ -258,11 +253,7 @@ export function HostListView({ items, hubContext }: HostListViewProps) {
                   <Globe aria-hidden strokeWidth={1.75} className="size-3 shrink-0 text-fg-tertiary" />
                   <span>{t("nav.host.sites")}</span>
                 </AppLink>
-                <ArrowUpRight
-                  aria-hidden
-                  strokeWidth={1.75}
-                  className="size-3.5 text-fg-tertiary transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent-fg"
-                />
+                <NavigationCue kind="drill" className="text-fg-tertiary group-hover:text-accent-fg" />
               </div>
             </li>
           );

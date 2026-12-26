@@ -1,8 +1,9 @@
-import { RefreshCw } from "lucide-react";
+import { RefreshButton } from "../../components/base/RefreshButton";
+
 import { useI18n } from "../../i18n/i18n-context";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../ports";
-import { Button } from "../../components/base/Button";
+
 import { NodeScopeBanner } from "../../domain-ui/composite/NodeScopeBanner";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { AlertsView } from "./AlertsView";
@@ -20,9 +21,7 @@ export function ServiceAlertsPage() {
       description={t("monitor.alerts.desc")}
       regionLabel={title}
       actions={
-        <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={alerts.reload}>
-          {t("common.refresh")}
-        </Button>
+        <RefreshButton onClick={alerts.reload} />
       }
     >
       <div className="flex flex-col gap-4">

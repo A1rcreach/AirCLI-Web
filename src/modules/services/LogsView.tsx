@@ -1,7 +1,8 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useActionMutation } from "../../api";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type UIEvent } from "react";
 import { clsx } from "clsx";
-import { ArrowDown, Check, ChevronDown, Eraser, Pause, Play, RotateCw, Scissors, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, Check, ChevronDown, Eraser, Pause, Play, Scissors, SlidersHorizontal } from "lucide-react";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
@@ -18,7 +19,7 @@ import {
 } from "../../components/base/DropdownMenu";
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { SearchInput } from "../../components/base/SearchInput";
 import { ImmersiveFrame, ImmersiveToggle } from "../../components/composite/ImmersiveFrame";
 import { useShortcut } from "../../runtime/keyboard";
 import { useSetSetting, useSettingValue } from "../../settings";
@@ -294,7 +295,7 @@ export function LogsView({ since }: { since?: number }) {
           ) : null}
 
           <span className="ml-auto flex items-center narrow:ml-0">
-            <Button size="sm" variant="ghost" aria-label={t("common.refresh")} icon={<RotateCw aria-hidden className="size-3.5" />} onClick={logs.reload} />
+            <RefreshButton onClick={logs.reload} />
             <ImmersiveToggle on={immersive} onChange={setImmersive} enterLabel={t("services.logs.immersive")} exitLabel={t("services.logs.immersiveExit")} />
           </span>
         </div>

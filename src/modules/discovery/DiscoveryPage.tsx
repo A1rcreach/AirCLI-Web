@@ -1,7 +1,8 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { FilterBar } from "../../components/composite/FilterBar";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { SearchInput } from "../../components/base/SearchInput";
 import { useState } from "react";
-import { Eye, RefreshCw, ScanSearch, Stethoscope } from "lucide-react";
+import { Eye, ScanSearch, Stethoscope } from "lucide-react";
 import * as m from "motion/react-m";
 import { errorDetail } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
@@ -115,9 +116,7 @@ export function DiscoveryPage({ search }: { search: MonitorSearch }) {
       }
       actions={
         <>
-          <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={refresh} />
           <ActionButton op="service.monitor.scan" variant="primary" icon={<ScanSearch aria-hidden className="size-3.5" />} question={t("monitor.scanQuestion")} onRun={() => void scan()}>
             {t("monitor.scan")}
           </ActionButton>

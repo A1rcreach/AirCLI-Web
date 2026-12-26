@@ -11,7 +11,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { unixSeconds } from "../../primitive/time";
 import type { SettingScope, SettingValue } from "../../settings/catalog";
 import { controlFor } from "../../settings/hints";
-import { formatSettingValue, type SettingDescFor } from "../../settings/model";
+import { formatSettingValue, settingValuesEqual, type SettingDescFor } from "../../settings/model";
 import { SettingControlView } from "./SettingControls";
 import { useResolvedSetting, useSettingHints, useSettingsStore } from "../../settings/settings-context";
 import { ThemeSwatchPicker } from "./ThemeSwatchPicker";
@@ -54,8 +54,8 @@ export interface SettingRowProps<S extends SettingScope> {
 
 /**
  * 单个配置行原语：
- * - account 作用域：立即提交并在自定义值时提供一键恢复默认；
- * - system 作用域：暂存草稿，必须按住 HoldToConfirmButton 应用；
+ * - account 作用域：立即提交；若手动改回等于默认值则自动 reset 消除脏覆盖；标题旁预留零抖动恢复微交互；
+ * - system 作用域：按结构等价计算草稿脏态，必须按住 HoldToConfirmButton 应用；
  * - readOnly：只读展示（用于个人页底部的公开系统策略约束提示）。
  */
 export function SettingRow<S extends SettingScope>({ desc, offline, readOnly }: SettingRowProps<S>) {
@@ -85,10 +85,24 @@ export function SettingRow<S extends SettingScope>({ desc, offline, readOnly }: 
           })
         : undefined;
   const disabled = Boolean(reason) || readOnly === true;
+  const isAccount = desc.scope === "account";
 
   const save = async (value: SettingValue) => {
     try {
-      await store.set(desc.key, value);
+      if (isAccount && settingValuesEqual(value, desc.default)) {
+        await store.reset([desc.key]);
+      } else {
+        await store.set(desc.key, value);
+      }
+      setDraft(undefined);
+    } catch (e) {
+      toast({ title: t("settings.saveFailed"), description: errorDetail(e, renderBackend), tone: "danger" });
+    }
+  };
+
+  const resetToDefault = async () => {
+    try {
+      await store.reset([desc.key]);
       setDraft(undefined);
     } catch (e) {
       toast({ title: t("settings.saveFailed"), description: errorDetail(e, renderBackend), tone: "danger" });
@@ -96,13 +110,27 @@ export function SettingRow<S extends SettingScope>({ desc, offline, readOnly }: 
   };
 
   const shown = draft ?? resolved.value;
-  const isAccount = desc.scope === "account";
-  const onChange = (value: SettingValue) => (isAccount ? void save(value) : setDraft(value));
+  const isSystemDirty = !isAccount && draft !== undefined && !settingValuesEqual(draft, resolved.value);
+  const isAccountModified =
+    isAccount &&
+    resolved.origin === "account" &&
+    !settingValuesEqual(resolved.value, desc.default);
+  const canResetAccount = isAccountModified && !disabled;
+
+  const onChange = (value: SettingValue) => {
+    if (isAccount) {
+      void save(value);
+      return;
+    }
+    setDraft(settingValuesEqual(value, resolved.value) ? undefined : value);
+  };
+
   const id = `setting-${desc.key.replaceAll(".", "-")}`;
   const text = desc.text[locale];
+  const resetTooltip = `${t("settings.reset")} · ${t("settings.default", { value: fmt(desc.default) })}`;
 
   return (
-    <div className="flex flex-col gap-3 px-5 py-4" data-setting={desc.key}>
+    <div className="flex flex-col gap-3 px-5 py-4" data-setting={desc.key} data-dirty={isAccountModified || isSystemDirty ? "true" : undefined}>
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -117,6 +145,31 @@ export function SettingRow<S extends SettingScope>({ desc, offline, readOnly }: 
               </Tooltip>
             ) : null}
             {desc.security ? <Badge tone="warning">{t("settings.security")}</Badge> : null}
+            {isAccount ? (
+              <span
+                data-setting-reset-slot=""
+                className={clsx(
+                  "inline-flex h-5 items-center gap-1 transition-[opacity,transform] duration-fast ease-out",
+                  canResetAccount ? "scale-100 opacity-100" : "pointer-events-none scale-90 opacity-0",
+                )}
+                aria-hidden={!canResetAccount}
+              >
+                <span aria-hidden className="size-1.5 rounded-full bg-accent" />
+                <Tooltip content={resetTooltip} side="top">
+                  <button
+                    type="button"
+                    tabIndex={canResetAccount ? 0 : -1}
+                    aria-label={t("settings.reset")}
+                    onClick={() => void resetToDefault()}
+                    className="inline-flex size-5 items-center justify-center rounded-full text-fg-tertiary transition-colors duration-fast hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <RotateCcw aria-hidden className="size-3" />
+                  </button>
+                </Tooltip>
+              </span>
+            ) : isSystemDirty ? (
+              <span aria-hidden className="size-1.5 rounded-full bg-accent" />
+            ) : null}
           </div>
           {text.help ? <p className="mt-0.5 text-xs text-fg-tertiary">{text.help}</p> : null}
           <p className="mt-1 font-mono text-2xs text-fg-disabled">
@@ -162,7 +215,7 @@ export function SettingRow<S extends SettingScope>({ desc, offline, readOnly }: 
       ) : null}
 
       <div className="flex items-center gap-2 empty:hidden">
-        {!isAccount && draft !== undefined && !readOnly ? (
+        {isSystemDirty && !readOnly ? (
           <HoldToConfirmButton
             size="sm"
             holdMs={Number(store.resolve("ui.confirm_hold_ms")?.value ?? 1200)}
@@ -179,16 +232,6 @@ export function SettingRow<S extends SettingScope>({ desc, offline, readOnly }: 
           >
             {t("settings.try")}
           </HoldToConfirmButton>
-        ) : null}
-        {isAccount && resolved.origin === "account" && !disabled ? (
-          <button
-            type="button"
-            onClick={() => void store.reset([desc.key])}
-            className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-fg-tertiary hover:bg-hover hover:text-fg"
-          >
-            <RotateCcw aria-hidden className="size-3" />
-            {t("settings.reset")}
-          </button>
         ) : null}
       </div>
     </div>

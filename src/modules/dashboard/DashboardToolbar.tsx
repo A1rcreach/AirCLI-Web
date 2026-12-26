@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, Check, Clock, Gauge, RefreshCw, RotateCcw, Server, SlidersHorizontal } from "lucide-react";
+import { RefreshButton } from "../../components/base/RefreshButton";
+import { ArrowDown, ArrowUp, Check, Clock, Gauge, RotateCcw, Server, SlidersHorizontal } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
@@ -179,15 +180,12 @@ export function DashboardToolbar({
           </DropdownMenu>
 
           {/* 手动刷新 */}
-          <Button
-            size="sm"
+          <RefreshButton
             variant="secondary"
+            tooltip={t("dashboard.refresh.now")}
+            loading={refreshing}
             onClick={() => void onManualRefresh()}
-            aria-label={t("dashboard.refresh.now")}
-            icon={<RefreshCw aria-hidden className={clsx("size-3.5", refreshing && "animate-spin")} />}
-          >
-            <span className="hidden narrow:inline">{t("dashboard.refresh.now")}</span>
-          </Button>
+          />
 
           {/* 看板布局定制 */}
           <DropdownMenu>

@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeft, ShieldCheck, UserRound } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
@@ -114,9 +115,7 @@ export function HostUserDetailPage({ name }: { name: string }) {
             {t("hostUsers.backToList")}
           </Button>
           {canShowUser ? (
-            <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void detail.reload()}>
-              {t("common.refresh")}
-            </Button>
+            <RefreshButton onClick={() => void detail.reload()} />
           ) : null}
         </>
       }

@@ -1,6 +1,7 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useState } from "react";
-import { Plus, RefreshCw, Copy, KeyRound } from "lucide-react";
+import { Plus, Copy, KeyRound } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
@@ -95,9 +96,7 @@ export function TokensPage() {
       section="tokens"
       actions={
         <div className="flex gap-2">
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={tokens.reload}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={tokens.reload} />
           <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} onClick={() => setCreateOpen(true)}>
             {t("nodes.token.create")}
           </Button>

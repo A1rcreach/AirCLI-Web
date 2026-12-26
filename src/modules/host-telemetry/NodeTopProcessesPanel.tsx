@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { Activity, RefreshCw, ShieldAlert } from "lucide-react";
+import { Activity, ShieldAlert } from "lucide-react";
 import { useNodeTopProcesses } from "../../api";
 import { describeCause, useAvailability } from "../../access";
 import { useI18n } from "../../i18n/i18n-context";
@@ -86,14 +87,7 @@ export function NodeTopProcessesPanel({ nodeId, online }: NodeTopProcessesPanelP
                     {t("nodes.telemetry.memory")}
                   </button>
                 </div>
-                <Button
-                  size="sm"
-                  icon={<RefreshCw aria-hidden className={top.loading ? "size-3.5 animate-spin" : "size-3.5"} />}
-                  disabled={top.loading}
-                  onClick={() => void top.fetchTop(10)}
-                >
-                  {t("nodes.top.refresh")}
-                </Button>
+                <RefreshButton loading={top.loading} disabled={top.loading} onClick={() => void top.fetchTop(10)} />
               </div>
             ) : undefined
           }

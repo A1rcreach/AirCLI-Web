@@ -24,3 +24,13 @@ export {
 export { buildHref } from "./deep-link";
 export { hardNavigate } from "./hard-navigate";
 export { scrollRestorationProps } from "./scroll";
+export {
+  createRouteHistoryStore,
+  routeHistoryStore,
+  useRouteHistory,
+  type RouteHistoryEntry,
+  type RouteHistoryPreview,
+  type RouteHistorySnapshot,
+  type RouteHistoryStore,
+  type UseRouteHistoryResult,
+} from "./history-stack";

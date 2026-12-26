@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { AlertTriangle, ArrowUpRight, ChevronDown, ShieldAlert, ServerOff, Boxes } from "lucide-react";
+import { AlertTriangle, ChevronDown, ShieldAlert, ServerOff, Boxes } from "lucide-react";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { StatusIndicator } from "../../components/base/StatusIndicator";
@@ -99,10 +100,7 @@ export function AttentionStrip({ items }: { items: readonly AttentionAction[] })
                 <span className="hidden max-w-md truncate text-fg-tertiary narrow:inline">
                   {item.detail}
                 </span>
-                <ArrowUpRight
-                  aria-hidden
-                  className="size-3.5 shrink-0 text-fg-tertiary transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent-fg"
-                />
+                <NavigationCue kind="drill" className="text-fg-tertiary group-hover:text-accent-fg" />
               </AppLink>
             </li>
           ))}

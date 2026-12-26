@@ -1,12 +1,14 @@
 import { clsx } from "clsx";
-import { Boxes, ExternalLink, Play, RefreshCw, Sparkles } from "lucide-react";
+import { Boxes, Play, Sparkles } from "lucide-react";
+import { NavigationCue } from "../../components/base/NavigationCue";
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
 import { AdminOnly } from "../../domain-ui/access";
 import { KpiGridSkeleton, ListSkeleton } from "../../components/base/Skeleton";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
-import { Button } from "../../components/base/Button";
+
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
@@ -41,9 +43,7 @@ export function RuntimesPage({ kind }: { kind: string }) {
       description={t("module.runtimes.desc")}
       regionLabel={title}
       actions={
-        <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={probe.reload}>
-          {t("runtimes.probe")}
-        </Button>
+        <RefreshButton tooltip={t("runtimes.probe")} onClick={probe.reload} />
       }
     >
       <div className="flex flex-col gap-4">
@@ -155,9 +155,9 @@ function RuntimeHero({ kind, status }: { kind: string; status: RuntimeStatus | u
             </ActionButton>
           ) : null}
           {state === "not_installed" && INSTALL_DOCS[kind] ? (
-            <a href={INSTALL_DOCS[kind]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-accent-fg hover:underline">
+            <a href={INSTALL_DOCS[kind]} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1.5 text-sm text-accent-fg hover:underline">
               {t("runtimes.install")}
-              <ExternalLink aria-hidden className="size-3.5" />
+              <NavigationCue kind="external" />
             </a>
           ) : null}
         </div>

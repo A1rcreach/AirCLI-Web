@@ -1,5 +1,7 @@
 import { clsx } from "clsx";
-import { ArrowDownToLine, ArrowUpRight, Boxes, Clock, Power, RefreshCw } from "lucide-react";
+import { ArrowDownToLine, Boxes, Clock, Power } from "lucide-react";
+import { NavigationCue } from "../../components/base/NavigationCue";
+import { RefreshButton } from "../../components/base/RefreshButton";
 import * as m from "motion/react-m";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
@@ -10,7 +12,7 @@ import { EmptyState } from "../../components/composite/EmptyState";
 import { Time } from "../../domain-ui/composite/Time";
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { SearchInput } from "../../components/base/SearchInput";
 import { NodeScopeBanner } from "../../domain-ui/composite/NodeScopeBanner";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../ports";
@@ -86,14 +88,7 @@ export function ServicesPage({ search }: { search: ServiceSearch }) {
         <div className="flex flex-wrap items-center gap-2">
           <NewServiceButton />
           <AdoptEntry />
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<RefreshCw aria-hidden className={clsx("size-3.5", services.isFetching && "animate-spin")} />}
-            onClick={services.reload}
-          >
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton loading={services.isFetching} onClick={services.reload} />
         </div>
       }
       toolbar={
@@ -286,7 +281,7 @@ function ServiceCard({ service: s, search }: { service: Service; search: Service
               </p>
             </div>
           </div>
-          <ArrowUpRight aria-hidden className="size-4 shrink-0 text-fg-disabled transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent-fg" />
+          <NavigationCue kind="drill" className="size-4 text-fg-disabled group-hover:text-accent-fg" />
         </div>
 
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-line-subtle pt-2 text-2xs text-fg-tertiary">

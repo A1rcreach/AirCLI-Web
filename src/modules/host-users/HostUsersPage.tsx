@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { ChevronRight, Plus, RefreshCw, Shield } from "lucide-react";
+import { ChevronRight, Plus, Shield } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
@@ -132,9 +133,7 @@ export function HostUsersPage() {
           >
             {t("hostUsers.sshd.entry")}
           </Button>
-          <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void users.reload()}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={() => void users.reload()} />
           <Button
             variant="primary"
             size="sm"

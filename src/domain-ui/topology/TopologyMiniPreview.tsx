@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { ArrowUpRight, Network } from "lucide-react";
+import { Network } from "lucide-react";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import { Button } from "../../components/base/Button";
 import { useI18n } from "../../i18n/i18n-context";
 import { layoutTopology } from "./layout";
@@ -107,7 +108,7 @@ export function TopologyMiniPreview({
         <Button
           size="sm"
           variant="ghost"
-          icon={<ArrowUpRight aria-hidden className="size-3.5" />}
+          icon={<NavigationCue kind="drill" />}
           onClick={() => onOpenFull(resolvedFocusId)}
         >
           {t("topology.mini.open")}

@@ -1,10 +1,11 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { buttonClassName } from "../../components/base/button-styles";
-import { RefreshCw, Network } from "lucide-react";
+import { Network } from "lucide-react";
 import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { formatByteRate, formatGiB } from "../../primitive/bytes";
-import { Button } from "../../components/base/Button";
+
 import { Badge } from "../../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { DataTable, type Column } from "../../components/composite/DataTable";
@@ -116,9 +117,7 @@ export function NodesPage() {
     <FleetScaffold
       section="directory"
       actions={
-        <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
-          {t("common.refresh")}
-        </Button>
+        <RefreshButton onClick={reload} />
       }
     >
       <div className="flex flex-col gap-4">

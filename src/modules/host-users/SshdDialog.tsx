@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { RefreshCw, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -41,9 +42,7 @@ export function SshdDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         width="lg"
         footer={
           <div className="flex w-full items-center justify-between gap-2">
-            <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void sshd.reload()}>
-              {t("common.refresh")}
-            </Button>
+            <RefreshButton onClick={() => void sshd.reload()} />
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
               {t("common.close")}
             </Button>

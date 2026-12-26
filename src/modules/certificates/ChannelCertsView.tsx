@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { Ban, Copy, KeyRound, Lock, RefreshCw } from "lucide-react";
+import { Ban, Copy, KeyRound, Lock } from "lucide-react";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useI18n } from "../../i18n/i18n-context";
 
@@ -105,9 +106,7 @@ function ChannelCertsBody() {
                   <h2 className="text-sm font-medium text-fg-secondary">{t("cert.channel.title")}</h2>
                   <p className="max-w-3xl text-xs text-fg-tertiary">{t("cert.channel.desc")}</p>
                 </div>
-                <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={certs.reload}>
-                  {t("common.refresh")}
-                </Button>
+                <RefreshButton onClick={certs.reload} />
               </div>
               <DataTable label={t("cert.channel.table")} columns={columns} rows={rows} rowKey={(c) => c.serial} selectedKey={current?.serial ?? null} rowTone={(c) => (c.revokedAt ? "muted" : undefined)} empty={t("cert.channel.empty")} />
               <p className="text-xs text-fg-tertiary">

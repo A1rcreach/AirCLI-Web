@@ -1,9 +1,10 @@
-import { RefreshCcw } from "lucide-react";
+import { RefreshButton } from "../../components/base/RefreshButton";
+
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { describeCause, useAvailability } from "../../access";
-import { Button } from "../../components/base/Button";
+
 import { Fields } from "../../components/composite/Fields";
 import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
@@ -59,8 +60,6 @@ export function ExtPanel({ panel }: { panel: string }) {
 }
 
 function PanelBody({ name, panel, kind, title }: { name: string; panel: string; kind: PanelKind; title: string }) {
-  const i18n = useI18n();
-  const { t } = i18n;
   const { services: source } = useSources();
   const data = useHostQuery((n) => queryKeys.host.services.panel(n, name, panel), (signal) => source.panel(name, panel, signal), {
     refetchInterval: kind === "logs" ? false : PANEL_POLL_MS,
@@ -70,9 +69,7 @@ function PanelBody({ name, panel, kind, title }: { name: string; panel: string; 
       <header className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium text-fg-secondary">{title}</h3>
         {kind === "logs" ? (
-          <Button icon={<RefreshCcw aria-hidden className="size-3.5" />} onClick={data.reload}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={data.reload} />
         ) : null}
       </header>
       <ResourceView resource={data}>{(d) => <PanelContent panel={panel} data={d} />}</ResourceView>

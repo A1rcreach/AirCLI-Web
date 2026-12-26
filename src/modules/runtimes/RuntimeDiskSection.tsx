@@ -1,10 +1,11 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import * as m from "motion/react-m";
-import { HardDrive, RefreshCw } from "lucide-react";
+import { HardDrive } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
 import { HairlineMeter, KpiTile } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../runtime/motion";
-import { Button } from "../../components/base/Button";
+
 import { Skeleton } from "../../components/base/Skeleton";
 import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
@@ -31,9 +32,7 @@ export function RuntimeDiskSection() {
           <HardDrive aria-hidden className="size-3.5" />
           {t("panel.docker.disk")}
         </h2>
-        <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} unavailableReason={hostCap.reason} onClick={disk.reload}>
-          {t("common.refresh")}
-        </Button>
+        <RefreshButton unavailableReason={hostCap.reason} onClick={disk.reload} />
       </header>
       {hostCap.blocked ? <HostCapabilityNotice message={hostCap.reason} tone="blocked" /> : <ResourceView resource={disk} skeleton={<Skeleton className="h-28 w-full" />}>
         {(d) =>

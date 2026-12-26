@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  ArrowUpRight,
   Bell,
   ChevronDown,
   ChevronUp,
@@ -20,6 +19,7 @@ import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { useHydrationReady } from "../../runtime/perf";
 import { StatusIndicator } from "../../components/base/StatusIndicator";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import { AppLink } from "../../navigation";
 import { HairlineMeter, MetricFlow } from "../../components/visual";
 import { WorldTopologyMap, type WorldHostHealth, type WorldMapHost } from "../../domain-ui/visual";
@@ -350,7 +350,7 @@ export function OverviewBentoHero({
           >
             <Gauge aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0 text-fg-tertiary" />
             <span>{t("overview.openDashboard")}</span>
-            <ArrowUpRight aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0 text-fg-tertiary" />
+            <NavigationCue kind="drill" className="text-fg-tertiary" />
           </AppLink>
         </div>
       </div>

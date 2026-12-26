@@ -1,8 +1,9 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { FilterBar } from "../../components/composite/FilterBar";
 import { StatBand } from "../../components/composite/StatBand";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { SearchInput } from "../../components/base/SearchInput";
 import { useState, type ReactNode } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { Button } from "../../components/base/Button";
@@ -69,9 +70,7 @@ export function AccountsView({ search, detail }: { search: AccountSearch; detail
         section="accounts"
         actions={
           <>
-            <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={accounts.reload}>
-              {t("common.refresh")}
-            </Button>
+            <RefreshButton onClick={accounts.reload} />
             <Button variant="primary" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={create.state === "unavailable" ? describeCause(create.cause, i18n) : undefined} onClick={() => setCreateOpen(true)}>
               {t("identity.create.open")}
             </Button>

@@ -3,7 +3,6 @@ import * as m from "motion/react-m";
 import {
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
   Clock,
   Crown,
   History,
@@ -14,7 +13,8 @@ import {
 import { useI18n } from "../../i18n/i18n-context";
 import { SPRING_SNAPPY } from "../../runtime/motion";
 import { SharedSurface } from "../../runtime/shared-element";
-import { StatusIndicator, type StatusState } from "../../components/base/StatusIndicator";
+import { HostPresenceIndicator, type HostPresenceState } from "../../components/base/HostPresenceIndicator";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import { sharedId } from "../../primitive/shared-id";
 import { toggleFavoriteHost } from "../../node-scope/host-favorites";
 import { useQueryClient } from "@tanstack/react-query";
@@ -112,7 +112,7 @@ export function HostCard({ item }: HostCardProps) {
   const { node, telemetry, meta, online } = item;
 
   const isJoining = !online && item.status === "joining";
-  const statusState: StatusState = online
+  const statusState: HostPresenceState = online
     ? item.needsAttention
       ? "warning"
       : "online"
@@ -192,7 +192,7 @@ export function HostCard({ item }: HostCardProps) {
             params={{ hostId: item.id }}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <StatusIndicator state={statusState} size="card" />
+            <HostPresenceIndicator state={statusState} size="md" />
             <span className="truncate text-sm font-semibold tracking-tight text-fg transition-colors group-hover:text-accent-fg">
               {item.name}
             </span>
@@ -326,11 +326,7 @@ export function HostCard({ item }: HostCardProps) {
             >
               {totalTrafficBytes !== undefined ? `Σ ${formatBytes(totalTrafficBytes)}` : "—"}
             </span>
-            <ArrowUpRight
-              aria-hidden
-              strokeWidth={1.75}
-              className="size-3.5 shrink-0 text-fg-tertiary transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent-fg"
-            />
+            <NavigationCue kind="drill" className="text-fg-tertiary group-hover:text-accent-fg" />
           </div>
         </AppLink>
       </article>

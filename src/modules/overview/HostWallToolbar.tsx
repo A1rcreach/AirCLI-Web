@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { SearchInput } from "../../components/base/SearchInput";
 import { clsx } from "clsx";
 import * as m from "motion/react-m";
 import {
@@ -7,7 +8,6 @@ import {
   LayoutGrid,
   List,
   Plus,
-  Search,
   Star,
   TriangleAlert,
   Wifi,
@@ -133,21 +133,14 @@ export function HostWallToolbar({
       </div>
 
       <div className="flex items-center gap-2">
-        <div className="relative flex-1 compact:w-52 compact:flex-none">
-          <Search
-            aria-hidden
-            strokeWidth={1.75}
-            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-tertiary"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder={t("overview.wall.searchPlaceholder")}
-            aria-label={t("overview.wall.searchPlaceholder")}
-            className="h-8 w-full rounded-full border border-line-subtle bg-(--card-bg)/75 pl-8 pr-3 text-xs text-fg placeholder:text-fg-tertiary outline-none backdrop-blur-(--surface-blur) transition-colors focus:border-accent"
-          />
-        </div>
+        <SearchInput
+          variant="pill"
+          label={t("overview.wall.searchPlaceholder")}
+          value={query}
+          onChange={onQueryChange}
+          placeholder={t("overview.wall.searchPlaceholder")}
+          className="flex-1 compact:w-52 compact:flex-none"
+        />
 
         <div
           role="group"

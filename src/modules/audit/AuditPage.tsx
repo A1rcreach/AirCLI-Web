@@ -1,6 +1,7 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { FilterBar } from "../../components/composite/FilterBar";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 
 import * as m from "motion/react-m";
@@ -86,9 +87,7 @@ export function AuditPage({ search, detail }: { search: AuditSearch; detail: Rea
         regionLabel={title}
         meta={<ChainStatus chain={chain} onVerify={chain.reload} />}
         actions={
-          <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={refresh}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={refresh} />
         }
         toolbar={
           <div className="flex flex-col gap-2">

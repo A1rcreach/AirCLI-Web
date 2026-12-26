@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { NavigationCue } from "../../components/base/NavigationCue";
 import { MetricFlow, MetricIcon } from "../../components/visual";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
@@ -49,10 +49,7 @@ function KpiTile({
         </div>
         <div className="flex items-center justify-between gap-2 text-2xs text-fg-tertiary">
           <span className="truncate">{sub}</span>
-          <ArrowUpRight
-            aria-hidden
-            className="size-3 shrink-0 text-fg-disabled transition-colors group-hover:text-accent-fg"
-          />
+          <NavigationCue kind="drill" className="size-3 text-fg-disabled group-hover:text-accent-fg" />
         </div>
       </Card>
     </AppLink>

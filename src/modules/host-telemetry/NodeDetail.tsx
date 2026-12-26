@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useRef, useState } from "react";
-import { FilePenLine, RefreshCw } from "lucide-react";
+import { FilePenLine } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useNodeTelemetry } from "../../api";
 import { useAvailability } from "../../access";
@@ -122,9 +123,7 @@ export function NodeDetail({ id }: { id: string }) {
             }
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
-                  {t("common.refresh")}
-                </Button>
+                <RefreshButton onClick={reload} />
               </div>
             }
           >

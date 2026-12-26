@@ -1,10 +1,11 @@
-import { RefreshCw } from "lucide-react";
+import { RefreshButton } from "../../components/base/RefreshButton";
+
 import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { formatDuration } from "../../i18n/format";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
-import { Button } from "../../components/base/Button";
+
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
@@ -32,17 +33,13 @@ export function SystemPage() {
       description={t("module.system.desc")}
       regionLabel={title}
       actions={
-        <Button
-          size="sm"
-          icon={<RefreshCw aria-hidden className="size-3.5" />}
+        <RefreshButton
           onClick={() => {
             void info.reload();
             void status.reload();
             void health.reload();
           }}
-        >
-          {t("common.refresh")}
-        </Button>
+        />
       }
     >
       <ResourceView resource={info}>

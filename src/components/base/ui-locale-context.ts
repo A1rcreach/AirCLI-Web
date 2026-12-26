@@ -22,6 +22,8 @@ export interface UILocaleLabels {
   readonly confirmTypeMismatch: string;
   readonly fieldOptional: string;
   readonly fieldListRemove: (item: string) => string;
+  readonly searchClear: string;
+  readonly refresh: string;
 }
 
 export const DEFAULT_UI_LOCALE: UILocaleLabels = {
@@ -41,6 +43,8 @@ export const DEFAULT_UI_LOCALE: UILocaleLabels = {
   confirmTypeMismatch: "The typed name does not match",
   fieldOptional: "Optional",
   fieldListRemove: (item) => `Remove ${item}`,
+  searchClear: "Clear search",
+  refresh: "Refresh",
 };
 
 export const UILocaleContext = createContext<UILocaleLabels>(DEFAULT_UI_LOCALE);

@@ -1,8 +1,9 @@
-import { SearchInput } from "../../components/composite/SearchInput";
+import { RefreshButton } from "../../components/base/RefreshButton";
+import { SearchInput } from "../../components/base/SearchInput";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useState, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { Globe, History, LayoutGrid, Plus, RefreshCw, Rocket, Table2 } from "lucide-react";
+import { Globe, History, LayoutGrid, Plus, Rocket, Table2 } from "lucide-react";
 import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
@@ -155,9 +156,7 @@ export function SitesPage({ search, detail }: { search: SiteSearch; detail: Reac
         meta={status.data ? <PhaseBadge phase={status.data.phase} /> : null}
         actions={
           <>
-            <Button size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={reload}>
-              {t("common.refresh")}
-            </Button>
+            <RefreshButton onClick={reload} />
             <Button size="sm" icon={<Plus aria-hidden className="size-3.5" />} unavailableReason={createReason} onClick={() => setDialog(true)}>
               {t("sites.new")}
             </Button>

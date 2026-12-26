@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { Archive, ArchiveRestore, HardDriveDownload, Info, RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, HardDriveDownload, Info } from "lucide-react";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useI18n } from "../../i18n/i18n-context";
 import { AdminOnly } from "../../domain-ui/access";
@@ -55,9 +56,7 @@ export function BackupPanel() {
             <p className="mt-1 text-sm text-fg-secondary">{t("services.backup.desc")}</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={snapshots.reload}>
-              {t("common.refresh")}
-            </Button>
+            <RefreshButton onClick={snapshots.reload} />
             <BackupNow service={s} />
           </div>
         </header>

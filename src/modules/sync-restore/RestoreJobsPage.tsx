@@ -1,7 +1,8 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import * as m from "motion/react-m";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { useState } from "react";
-import { Plus, RefreshCw, Trash2, History } from "lucide-react";
+import { Plus, Trash2, History } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Button } from "../../components/base/Button";
 import { Badge } from "../../components/base/Badge";
@@ -136,9 +137,7 @@ export function RestoreJobsPage() {
       regionLabel={t("nav.host.restore")}
       actions={
         <div className="flex gap-2">
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={jobs.reload}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={jobs.reload} />
           <Button
             variant="primary"
             icon={<Plus aria-hidden className="size-3.5" />}

@@ -1,6 +1,7 @@
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { RefreshButton } from "../../components/base/RefreshButton";
+import { ArrowLeft } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { Button } from "../../components/base/Button";
+
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
@@ -47,9 +48,7 @@ export function RestoreJobDetail({ id }: { id: string }) {
             <ArrowLeft aria-hidden className="size-3.5" />
             {t("nodes.restore.back")}
           </AppLink>
-          <Button icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={job.reload}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={job.reload} />
         </div>
       }
     >

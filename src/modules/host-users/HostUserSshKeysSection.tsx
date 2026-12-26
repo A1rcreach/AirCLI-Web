@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { KeyRound, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { KeyRound, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
@@ -114,9 +115,7 @@ export function HostUserSshKeysSection({
       icon={<KeyRound aria-hidden />}
       aside={
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void keysQuery.reload()}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={() => void keysQuery.reload()} />
           <ActionButton
             op="sshkey.prune"
             resource={user}

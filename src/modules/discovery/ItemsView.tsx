@@ -9,7 +9,7 @@ import { QueueKeyHintBar } from "../../domain-ui/composite/QueueDetail";
 import { useQueueNavigation } from "../../components/composite/use-queue-navigation";
 import { ItemDetailDrawer } from "./DiscoveryDetailDrawer";
 import { FilterBar } from "../../components/composite/FilterBar";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { SearchInput } from "../../components/base/SearchInput";
 import { Time } from "../../domain-ui/composite/Time";
 import { unixSeconds } from "../../primitive/time";
 import { useNow } from "../../runtime/time";

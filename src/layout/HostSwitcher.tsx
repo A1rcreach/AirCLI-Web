@@ -1,18 +1,20 @@
 import { useMemo, useState } from "react";
 import { Popover } from "radix-ui";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Cpu, Search, Server, Star } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Cpu, Server, Star } from "lucide-react";
 import { clsx } from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { useAppClient, queryKeys } from "../api";
 import { useAccessState } from "../access";
 import { useI18n } from "../i18n/i18n-context";
-import { AppLink, switchHostPath, useCurrentRoute, useNavigation } from "../navigation";
+import { switchHostPath, useCurrentRoute, useNavigation } from "../navigation";
 import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { toggleFavoriteHost, useFavoriteHosts } from "../node-scope/host-favorites";
 import { SharedPiece } from "../runtime/shared-element";
 import { sharedId } from "../primitive/shared-id";
 import { setStageDirection } from "../primitive/stage-direction";
 import { Tooltip } from "../components/base/Tooltip";
+import { SearchInput } from "../components/base/SearchInput";
+import { HostPresenceIndicator } from "../components/base/HostPresenceIndicator";
 import type { NodeInfo } from "../contract/contract";
 import { resolveHostDirectory, type HostDirectoryRecord } from "../node-scope/host-directory";
 
@@ -203,20 +205,7 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
   }, [favSet, filtered]);
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <AppLink
-        to="/overview"
-        search={{ view: "all" }}
-        exact
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-fg-secondary transition-colors duration-fast hover:bg-hover hover:text-fg"
-      >
-        <ArrowLeft aria-hidden className="size-3.5" />
-        <span className="hidden narrow:inline">{t("shell.host.allHosts")}</span>
-      </AppLink>
-
-      <span aria-hidden className="text-fg-disabled">/</span>
-
-      <div className="inline-flex min-w-0 items-center rounded-full border border-line-subtle bg-(--stage-bg)/85 p-0.5 shadow-xs">
+    <div className="inline-flex min-w-0 items-center rounded-full border border-line-subtle bg-(--stage-bg)/85 p-0.5 shadow-xs">
         <Tooltip content={t("shell.host.prev")} side="bottom">
           <button
             type="button"
@@ -239,14 +228,10 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
               <span className="truncate">{current.name}</span>
             </SharedPiece>
             <SharedPiece id={sharedId("host", current.id, "status")} className="shrink-0">
-              <span
-                aria-label={current.online ? t("shell.host.online") : t("shell.host.offline")}
-                className={clsx(
-                  "size-2 shrink-0 rounded-full",
-                  current.online
-                    ? "bg-state-success animate-node-pulse shadow-[0_0_0_2px_var(--color-success-tint)]"
-                    : "bg-fg-disabled",
-                )}
+              <HostPresenceIndicator
+                state={current.online ? "online" : "offline"}
+                size="sm"
+                label={current.online ? t("shell.host.online") : t("shell.host.offline")}
               />
             </SharedPiece>
             <ChevronDown aria-hidden className="size-3 shrink-0 text-fg-tertiary" />
@@ -258,16 +243,14 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
               sideOffset={8}
               className="z-(--z-popover) w-80 origin-(--radix-popover-content-transform-origin) rounded-xl border border-(--overlay-border) bg-(--overlay-bg) p-2 shadow-(--overlay-shadow) backdrop-blur-(--surface-blur) animate-pop-in"
             >
-              <div className="relative mb-2">
-                <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-tertiary" />
-                <input
-                  type="search"
+              <div className="mb-2">
+                <SearchInput
+                  variant="compact"
+                  label={t("shell.host.searchPlaceholder")}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={setQuery}
                   placeholder={t("shell.host.searchPlaceholder")}
-                  aria-label={t("shell.host.searchPlaceholder")}
                   autoFocus
-                  className="h-8 w-full rounded-lg border border-line-subtle bg-inset pl-8 pr-2.5 text-xs text-fg placeholder:text-fg-tertiary outline-none focus:border-accent"
                 />
               </div>
 
@@ -315,7 +298,6 @@ export function HostSwitcher({ hostId }: HostSwitcherProps) {
             <ChevronRight aria-hidden className="size-3.5" />
           </button>
         </Tooltip>
-      </div>
     </div>
   );
 }
@@ -353,13 +335,7 @@ function HostGroupSection({
                   selected ? "font-medium text-fg" : "text-fg-secondary group-hover:text-fg",
                 )}
               >
-                <span
-                  aria-hidden
-                  className={clsx(
-                    "size-2 shrink-0 rounded-full",
-                    host.online ? "bg-state-success shadow-[0_0_0_2px_var(--color-success-tint)]" : "bg-fg-disabled",
-                  )}
-                />
+                <HostPresenceIndicator state={host.online ? "online" : "offline"} size="sm" />
                 <HostIdentityGlyph region={host.region} isLocal={host.isLocal} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{host.name}</span>

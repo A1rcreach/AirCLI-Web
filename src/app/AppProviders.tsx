@@ -67,6 +67,8 @@ function UILocaleFromI18n({ children }: { children: ReactNode }) {
       confirmTypeMismatch: t("confirm.typeMismatch"),
       fieldOptional: t("field.optional"),
       fieldListRemove: (item) => t("field.list.remove", { item }),
+      searchClear: t("common.search.clear"),
+      refresh: t("common.refresh"),
     }),
     [t],
   );

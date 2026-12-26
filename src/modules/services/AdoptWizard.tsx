@@ -14,7 +14,7 @@ import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { InlineError } from "../../domain-ui/composite/InlineError";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
-import { SearchInput } from "../../components/composite/SearchInput";
+import { SearchInput } from "../../components/base/SearchInput";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../ports";
 import { describeCause, useAvailability } from "../../access";

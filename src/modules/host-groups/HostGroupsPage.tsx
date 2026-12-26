@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/base/RefreshButton";
 import { useState } from "react";
-import { Plus, RefreshCw, UserMinus, UserPlus, UsersRound } from "lucide-react";
+import { Plus, UserMinus, UserPlus, UsersRound } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Button } from "../../components/base/Button";
@@ -139,9 +140,7 @@ export function HostGroupsPage() {
       regionLabel={t("module.hostGroups")}
       actions={
         <>
-          <Button variant="ghost" size="sm" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => void groups.reload()}>
-            {t("common.refresh")}
-          </Button>
+          <RefreshButton onClick={() => void groups.reload()} />
           <Button
             variant="primary"
             size="sm"

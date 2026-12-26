@@ -234,4 +234,63 @@ describe("AppShell 双态作用域导航壳", () => {
       Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: origWidth });
     }
   });
+
+  it("Topbar 返回目标为首页时仅渲染纯 Home 图标（无文案、无 Tooltip）；返回业务页时渲染 ← 返回", async () => {
+    const { routeHistoryStore } = await import("../navigation");
+    routeHistoryStore.reset();
+
+    // 场景 1：无站内历史（默认回落首页）-> 纯 Home 图标，无文案
+    const first = await renderWithProviders(
+      <AppShell
+        scope="governance"
+        topbar={<Topbar scope="governance" breadcrumbs={[{ id: "enroll", label: "节点接入", current: true }]} hasSidebar />}
+        statusBar={<StatusBar />}
+        inspector={<Inspector />}
+        skipLabel="跳到主内容"
+      >
+        <ScrollRegion label="内容">治理页</ScrollRegion>
+      </AppShell>,
+      { route: "/governance/enroll" },
+    );
+    const homeLink = screen.getByRole("link", { name: "首页" });
+    expect(homeLink).toHaveAttribute("href", "/overview");
+    expect(homeLink.textContent).toBe("");
+    first.unmount();
+
+    // 场景 2：上一页是具体业务页 -> 渲染 ← 返回 按钮
+    routeHistoryStore.reset();
+    routeHistoryStore.sync("/hosts/tokyo-1/services", "/hosts/tokyo-1/services", 0);
+    routeHistoryStore.updateTopTitle("/hosts/tokyo-1/services", "服务清单");
+    routeHistoryStore.sync("/governance/enroll", "/governance/enroll", 1);
+
+    await renderWithProviders(
+      <AppShell
+        scope="governance"
+        topbar={<Topbar scope="governance" breadcrumbs={[{ id: "enroll", label: "节点接入", current: true }]} hasSidebar />}
+        statusBar={<StatusBar />}
+        inspector={<Inspector />}
+        skipLabel="跳到主内容"
+      >
+        <ScrollRegion label="内容">治理页</ScrollRegion>
+      </AppShell>,
+      { route: "/governance/enroll" },
+    );
+    expect(screen.getByRole("button", { name: "返回" })).toBeInTheDocument();
+    routeHistoryStore.reset();
+  });
+
+  it("PageScaffold 工具条静止态透明无底边，不渲染突兀黑条", async () => {
+    const { PageScaffold } = await import("./PageScaffold");
+    const { container } = await renderWithProviders(
+      <PageScaffold title="服务清单" regionLabel="服务清单" toolbar={<div>筛选条</div>}>
+        <div>列表内容</div>
+      </PageScaffold>,
+      { route: "/hosts/tokyo-1/services" },
+    );
+    const toolbar = container.querySelector("[data-scaffold-toolbar]");
+    expect(toolbar).not.toBeNull();
+    expect(toolbar).not.toHaveAttribute("data-stuck");
+    expect(toolbar?.className).toContain("bg-transparent");
+    expect(toolbar?.className).not.toContain("bg-stage/88");
+  });
 });
