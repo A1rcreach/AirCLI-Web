@@ -16,6 +16,7 @@ import {
   service,
   unitRef,
 } from "./testing";
+import { findToast } from "../../testing/toast";
 
 const setWidth = (w: number) => Object.defineProperty(window, "innerWidth", { configurable: true, value: w });
 afterEach(() => setWidth(1024));
@@ -114,7 +115,7 @@ describe("服务页", () => {
     expect(screen.getByText("停止 web？依赖它的服务可能受影响。")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "确认" }));
     await waitFor(() => expect(servicesSource.calls).toEqual(["stop web"]));
-    expect(await screen.findByText("已停止 web")).toBeTruthy();
+    expect(await findToast("已停止 web")).toBeTruthy();
     await waitFor(() => expect(within(actions).getByRole("button", { name: /^启动/ })).toBeTruthy());
   });
 

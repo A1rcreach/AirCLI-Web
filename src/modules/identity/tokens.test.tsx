@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
 import { createTestFactSource, verdict } from "../../access/testing";
 import type { AppClient } from "../../api";
+import { findToast } from "../../testing/toast";
 
 function tokensClient(): AppClient & { calls: Array<{ op: string; params: unknown }> } {
   const calls: Array<{ op: string; params: unknown }> = [];
@@ -107,7 +108,7 @@ describe("作用域 API 令牌管理", () => {
     await user.click(screen.getByRole("button", { name: "确认" }));
 
     await waitFor(() => expect(client.calls).toContainEqual({ op: "identity.token.revoke", params: { id: "tok-1" } }));
-    expect(await screen.findByText("已吊销 API 令牌")).toBeInTheDocument();
+    expect(await findToast("已吊销 API 令牌")).toBeInTheDocument();
     expect(await screen.findByText("已吊销")).toBeInTheDocument();
   });
 });

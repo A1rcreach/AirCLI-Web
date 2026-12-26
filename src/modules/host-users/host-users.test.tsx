@@ -6,6 +6,7 @@ import { createTestFactSource, verdict } from "../../access/testing";
 import { account, createTestIdentitySource } from "../identity/testing";
 import { canGrantSudo, canRevokeSudo, hostUserKindKey, sortedSshdEntries, sshKeyStatusMeta } from "./model";
 import { createTestHostUsersSource, createTestSshdSource, createTestSshKeysSource, hostUser, sshKey } from "./testing";
+import { findToast } from "../../testing/toast";
 
 const ALL_USER_OPS = Object.fromEntries(
   [
@@ -94,7 +95,7 @@ describe("主机用户列表页与 sshd 配置", () => {
     await user.type(within(dialog).getByLabelText("用户"), "bob");
     await user.click(within(dialog).getByRole("button", { name: "新建用户" }));
     await waitFor(() => expect(hostUsersSource.calls).toContain("create bob human"));
-    expect(await screen.findByText("已创建用户 bob")).toBeInTheDocument();
+    expect(await findToast("已创建用户 bob")).toBeInTheDocument();
 
     // 打开 sshd 配置弹窗并修改托管项
     await user.click(screen.getByRole("button", { name: "sshd 配置" }));
@@ -107,7 +108,7 @@ describe("主机用户列表页与 sshd 配置", () => {
     await user.type(within(sshdDialog).getByLabelText("参数值"), "yes");
     await user.click(within(sshdDialog).getByRole("button", { name: "应用配置" }));
     await waitFor(() => expect(sshdSource.calls).toContain("sshd.set PasswordAuthentication=yes"));
-    expect(await screen.findByText("已更新 sshd 参数 PasswordAuthentication")).toBeInTheDocument();
+    expect(await findToast("已更新 sshd 参数 PasswordAuthentication")).toBeInTheDocument();
   });
 
   it("创建用户失败时通过 useActionMutation 弹出错误 toast", async () => {
@@ -127,7 +128,7 @@ describe("主机用户列表页与 sshd 配置", () => {
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("用户"), "alice");
     await user.click(within(dialog).getByRole("button", { name: "新建用户" }));
-    expect(await screen.findByText(/name already exists/)).toBeInTheDocument();
+    expect(await findToast(/name already exists/)).toBeInTheDocument();
   });
 });
 

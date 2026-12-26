@@ -26,9 +26,9 @@
 | 项目 | 运行环境 | Setup 文件 | 覆盖范围 | 当前规模 |
 | :--- | :--- | :--- | :--- | :--- |
 | `node` | `node`（无 jsdom 开销） | `src/testing/setup-node.ts` | `src/**/*.test.ts`（排除 `DOM_TS_TESTS`） | 47 个测试文件 |
-| `dom` | `jsdom` | `src/testing/setup.ts` | `src/**/*.test.tsx` + `DOM_TS_TESTS` | 109 个测试文件 |
+| `dom` | `jsdom` | `src/testing/setup.ts` | `src/**/*.test.tsx` + `DOM_TS_TESTS` | 110 个测试文件 |
 
-全仓共 **156 个测试文件、1110 条用例**。当前明确保留在 `dom` 项目的 6 个 `.test.ts` 文件（`DOM_TS_TESTS`，因直接依赖 DOM / Storage / 样式 API）：
+全仓共 **157 个测试文件、1113 条用例**。当前明确保留在 `dom` 项目的 6 个 `.test.ts` 文件（`DOM_TS_TESTS`，因直接依赖 DOM / Storage / 样式 API）：
 
 - `src/app/nav-memory.test.ts`
 - `src/primitive/material/material.test.ts`
@@ -49,6 +49,7 @@
   - 预设 `HTMLCanvasElement.prototype.getContext = () => null`、`ResizeObserverStub`、`window.matchMedia` 等浏览器 API stub，消除 ECharts / WebGL 探测噪音。
   - `afterEach` 清理 DOM（`cleanup()`）、timers / mocks / globals、`document.documentElement` 全部主题属性与 `--font-scale`、`localStorage.clear()`、`sessionStorage.clear()` 及 `resetNavMemory()`。
 - **`renderWithProviders`（`src/testing/render-with-providers.tsx`）**：默认为 `createNodeScopeStore` 注入独立 `memoryStorage()`，避免单机主机作用域状态通过全局 `sessionStorage` 在并发测试间互相污染。
+- **Toast 断言统一经视口原语（`src/testing/toast.ts`）**：Radix Toast 会在视口 region（`role="region"`，`aria-label="Notifications (F8)"`）之外异步挂载屏幕阅读器播报节点 `<span role="status" aria-live="assertive">Notification …</span>`（两帧后出现、约 1 秒后移除）。全局 `getByText` / `findByText` 用正则或子串匹配 Toast 文案时，会在播报节点存在的窗口内命中两个节点而偶发失败。断言可见 Toast 一律使用 `findToast` / `getToast` / `queryToast`（或 `withinToastViewport()`），它们只在视口内查询；生产无障碍播报保持不变，并由 `src/components/base/ToastProvider.test.tsx` 在播报节点已挂载的时序下锁定该行为。不要用 `getAllByText(...)[0]` 之类的局部绕过，也不要用全局 `defaultIgnore` 屏蔽 `role="status"`（会误伤业务状态节点）。
 - **测试替身隔离**：所有 `*/testing.ts` 替身仅允许测试文件与离线截图脚本引入，运行时代码引入会触发 `src/architecture.test.ts` 失败；测试权限快照（`createTestFactSource` / `verdict`）同样不得把契约 `internal` 类 op 标为允许。
 
 ## 4. 大型模块测试拆分范式

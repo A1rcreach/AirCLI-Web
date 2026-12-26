@@ -6,6 +6,7 @@ import { createTestSettingSource } from "./testing";
 import { Time } from "../components/composite/Time";
 import { useToast } from "../components/base/toast-context";
 import { unixSeconds } from "../primitive/time";
+import { findToast, queryToast } from "../testing/toast";
 
 // 2026-12-15 13:20:05 UTC
 const TS = Date.UTC(2026, 11, 15, 13, 20, 5) / 1000;
@@ -63,11 +64,11 @@ describe("ui.toast_duration_ms", () => {
     try {
       await renderWithProviders(<Notify />, { settingSource: createTestSettingSource({ values: { "ui.toast_duration_ms": 3000 } }) });
       await userEvent.click(await screen.findByRole("button", { name: "弹" }));
-      expect(await screen.findByText("已保存")).toBeTruthy();
+      expect(await findToast("已保存")).toBeTruthy();
       await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
-      expect(screen.queryByText("已保存")).toBeTruthy();
+      expect(queryToast("已保存")).toBeTruthy();
       await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-      await waitFor(() => expect(screen.queryByText("已保存")).toBeNull());
+      await waitFor(() => expect(queryToast("已保存")).toBeNull());
     } finally {
       vi.useRealTimers();
     }

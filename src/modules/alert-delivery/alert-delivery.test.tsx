@@ -18,6 +18,7 @@ import {
 } from "./model";
 import { AlertDeliveryPage } from "./AlertDeliveryPage";
 import type { NotifyChannelInfo } from "../../contract/contract";
+import { findToast, getToast } from "../../testing/toast";
 
 describe("alert-delivery/model", () => {
   it("编辑渠道时不回显密钥且留空提交省略 secret 字段", () => {
@@ -411,8 +412,8 @@ describe("AlertDeliveryPage", () => {
     await user.click(screen.getByRole("button", { name: "批量重放" }));
     await user.click(screen.getByRole("button", { name: "确认" }));
 
-    expect(await screen.findByText("已重放 1 条，跳过 1 条")).toBeInTheDocument();
-    expect(screen.getByText(/delivery is not in dead state/)).toBeInTheDocument();
+    expect(await findToast("已重放 1 条，跳过 1 条")).toBeInTheDocument();
+    expect(getToast(/delivery is not in dead state/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/第 1 页/)).toBeInTheDocument());
   });
 

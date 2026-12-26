@@ -67,7 +67,7 @@ npm run test
 npm run build
 ```
 
-`npm run check` 执行 `scripts/check.mjs` 两阶段流水线（低负载实测约 48.5 秒）：阶段一并发运行 TypeScript 类型检查、`eslint --max-warnings 0 --concurrency 2` 与 Vitest 5 双项目全量测试（47 个 `node` + 109 个 `dom`，共 156 文件 / 1110 用例）；阶段二顺序执行 `vite build` 与 `node scripts/check-dist.mjs`（校验产物零 `showcase` 残留且 `dist/contract-fingerprint.txt` 与 `src/contract/contract.ts` 严格一致）。
+`npm run check` 执行 `scripts/check.mjs` 两阶段流水线（低负载实测约 48.5 秒）：阶段一并发运行 TypeScript 类型检查、`eslint --max-warnings 0 --concurrency 2` 与 Vitest 5 双项目全量测试（47 个 `node` + 110 个 `dom`，共 157 文件 / 1113 用例）；阶段二顺序执行 `vite build` 与 `node scripts/check-dist.mjs`（校验产物零 `showcase` 残留且 `dist/contract-fingerprint.txt` 与 `src/contract/contract.ts` 严格一致）。
 
 ## 文档中心
 
