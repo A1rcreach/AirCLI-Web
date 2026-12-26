@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderWithProviders } from "../../testing/render-with-providers";
 import { PerformanceSettingsPanel } from "../../settings/PerformanceSettingsPanel";
 import {
@@ -21,6 +22,8 @@ import {
   savePerfPrefs,
   updatePerfPrefs,
 } from "./index";
+import { PerfProvider } from "./PerfProvider";
+import { useHydrationSnapshot } from "./perf-context";
 
 function memoryStorage(): Storage {
   const m = new Map<string, string>();
@@ -432,12 +435,42 @@ describe("性能悬浮 HUD（纯观测者）与设置诊断面板", () => {
 });
 
 describe("PerfProvider StrictMode 激活租约", () => {
-  it("真实 <StrictMode> 双跑 effect 后 hydration 仍能到 Stage 2", async () => {
-    const { StrictMode } = await import("react");
-    const { render, screen, waitFor } = await import("@testing-library/react");
-    const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
-    const { PerfProvider } = await import("./PerfProvider");
-    const { useHydrationSnapshot } = await import("./perf-context");
+  it("真实 <StrictMode> 双跑 effect 后 hydration 仍能到 Stage 2", () => {
+    // 手动帧/空闲队列：注水 Stage 0→1→2 由测试确定性推进，不依赖 jsdom 真实 rAF（16ms 定时器）
+    // 与 idle 回落 setTimeout 在高负载下能否于 waitFor 期限内被事件循环调度。
+    const frames = new Map<number, FrameRequestCallback>();
+    const idles = new Map<number, IdleRequestCallback>();
+    let nextId = 1;
+    let scheduledFrames = 0;
+    let canceledFrames = 0;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      const id = nextId++;
+      scheduledFrames += 1;
+      frames.set(id, cb);
+      return id;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+      if (frames.delete(id)) canceledFrames += 1;
+    });
+    const idleWindow = window as unknown as {
+      requestIdleCallback?: (cb: IdleRequestCallback, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const hadIdle = Object.prototype.hasOwnProperty.call(idleWindow, "requestIdleCallback");
+    const hadCancelIdle = Object.prototype.hasOwnProperty.call(idleWindow, "cancelIdleCallback");
+    const origIdle = idleWindow.requestIdleCallback;
+    const origCancelIdle = idleWindow.cancelIdleCallback;
+    idleWindow.requestIdleCallback = (cb) => {
+      const id = nextId++;
+      idles.set(id, cb);
+      return id;
+    };
+    idleWindow.cancelIdleCallback = (id) => {
+      idles.delete(id);
+    };
+
+    // 本用例前提是默认动效模式：显式清除可能残留的 data-motion="reduce"，避免 aurora 就绪被减弱动效合法关闭。
+    delete document.documentElement.dataset.motion;
 
     function Probe() {
       const snap = useHydrationSnapshot();
@@ -451,26 +484,67 @@ describe("PerfProvider StrictMode 激活租约", () => {
       );
     }
 
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <StrictMode>
-        <QueryClientProvider client={qc}>
-          <PerfProvider>
-            <Probe />
-          </PerfProvider>
-        </QueryClientProvider>
-      </StrictMode>,
-    );
+    const flushFrames = () => {
+      const pending = [...frames.values()];
+      frames.clear();
+      act(() => {
+        for (const cb of pending) cb(performance.now());
+      });
+      return pending.length;
+    };
+    const flushIdles = () => {
+      const pending = [...idles.values()];
+      idles.clear();
+      act(() => {
+        for (const cb of pending) cb({ didTimeout: false, timeRemaining: () => 50 });
+      });
+      return pending.length;
+    };
 
-    await waitFor(
-      () => {
-        const el = screen.getByTestId("hydration");
-        expect(el.getAttribute("data-stage")).toBe("2");
-        expect(el.getAttribute("data-aurora")).toBe("true");
-        expect(el.getAttribute("data-idle")).toBe("true");
-      },
-      { timeout: 5000 },
-    );
+    try {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <StrictMode>
+          <QueryClientProvider client={qc}>
+            <PerfProvider>
+              <Probe />
+            </PerfProvider>
+          </QueryClientProvider>
+        </StrictMode>,
+      );
+
+      // 真实 StrictMode：effect 激活 → cleanup 撤销租约（取消首帧）→ 再次激活签发新租约。
+      expect(scheduledFrames).toBeGreaterThanOrEqual(2);
+      expect(canceledFrames).toBeGreaterThanOrEqual(1);
+      // 质量监测循环（轨 B）同样占用 rAF，故只要求仍有待执行帧；租约是否存活由后续逐帧推进结果判定。
+      expect(frames.size).toBeGreaterThanOrEqual(1);
+
+      const hydration = () => screen.getByTestId("hydration");
+      expect(hydration().getAttribute("data-stage")).toBe("0");
+      expect(hydration().getAttribute("data-aurora")).toBe("false");
+      expect(hydration().getAttribute("data-idle")).toBe("false");
+
+      // 第一帧：仍处于 Stage 0，第二帧才确认首帧落地。
+      expect(flushFrames()).toBeGreaterThanOrEqual(1);
+      expect(hydration().getAttribute("data-stage")).toBe("0");
+
+      // 第二帧：进入 Stage 1，极光交互就绪，并登记 idle 回调；空闲模块尚未释放。
+      expect(flushFrames()).toBeGreaterThanOrEqual(1);
+      expect(hydration().getAttribute("data-stage")).toBe("1");
+      expect(hydration().getAttribute("data-aurora")).toBe("true");
+      expect(hydration().getAttribute("data-idle")).toBe("false");
+      expect(idles.size).toBe(1);
+
+      // idle：进入 Stage 2。
+      expect(flushIdles()).toBeGreaterThanOrEqual(1);
+      expect(hydration().getAttribute("data-stage")).toBe("2");
+      expect(hydration().getAttribute("data-aurora")).toBe("true");
+      expect(hydration().getAttribute("data-idle")).toBe("true");
+    } finally {
+      if (hadIdle) idleWindow.requestIdleCallback = origIdle;
+      else Reflect.deleteProperty(idleWindow, "requestIdleCallback");
+      if (hadCancelIdle) idleWindow.cancelIdleCallback = origCancelIdle;
+      else Reflect.deleteProperty(idleWindow, "cancelIdleCallback");
+    }
   });
 });
-
