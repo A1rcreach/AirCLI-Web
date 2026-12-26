@@ -269,7 +269,7 @@ describe("轨 A 观测浮窗主体：拖拽吸附、迷你徽章与空闲透明"
     // 拖向左上越界：实时钳制至 (12, 12) 并吸附 top-left，显示 top + left 磁吸指示线
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: -400, clientY: -400 });
     expect(hud).toHaveAttribute("data-hud-dragging", "true");
-    expect(parseTranslate(hud)).toEqual({ x: 12, y: 12 });
+    await waitFor(() => expect(parseTranslate(hud)).toEqual({ x: 12, y: 12 }));
     expect(hud).toHaveAttribute("data-hud-anchor", "corner");
     expect(hud).toHaveAttribute("data-hud-corner", "top-left");
     expect(hud.querySelector('[data-hud-snap-indicator="top"]')).not.toBeNull();
@@ -278,7 +278,7 @@ describe("轨 A 观测浮窗主体：拖拽吸附、迷你徽章与空闲透明"
     // 拖到视口中央自由区（可用 span: x=688, y=576，中心 356, 300）：隐藏指示线，松手持久化 free 归一化比例
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 366, clientY: 310 });
     expect(hud.querySelector("[data-hud-snap-indicator]")).toBeNull();
-    expect(parseTranslate(hud)).toEqual({ x: 356, y: 300 });
+    await waitFor(() => expect(parseTranslate(hud)).toEqual({ x: 356, y: 300 }));
     fireEvent.pointerUp(handle, { pointerId: 1, clientX: 366, clientY: 310 });
 
     await waitFor(() => expect(hud).toHaveAttribute("data-hud-anchor", "free"));

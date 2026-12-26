@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ShortcutProvider } from "../../runtime/keyboard";
 import { WorldTopologyMap, type WorldMapHost } from "./WorldTopologyMap";
 
 const SAMPLE_HOSTS: WorldMapHost[] = [
@@ -69,7 +70,7 @@ describe("WorldTopologyMap", () => {
     expect(Math.hypot(pOsa.x - pFuk.x, pOsa.y - pFuk.y)).toBeGreaterThanOrEqual(17);
   });
 
-  it("悬停或点击地区信标展示悬浮气泡，支持点击主机直达与按地区筛选", () => {
+  it("悬停（含 40ms Hover Intent）或点击地区信标展示悬浮气泡，支持点击主机直达与按地区筛选", async () => {
     const onSelectRegion = vi.fn();
     const onSelectHost = vi.fn();
 
@@ -84,7 +85,7 @@ describe("WorldTopologyMap", () => {
     const tokyoBeacon = screen.getByRole("button", { name: "东京 (1/1)" });
     fireEvent.mouseEnter(tokyoBeacon);
 
-    const popover = screen.getByTestId("world-map-popover");
+    const popover = await screen.findByTestId("world-map-popover");
     expect(popover).toHaveTextContent("东京");
     expect(popover).toHaveTextContent("Aircreach-Tokyo-Hub");
 
@@ -94,6 +95,64 @@ describe("WorldTopologyMap", () => {
     const hostBtn = screen.getByRole("button", { name: /Aircreach-Tokyo-Hub/ });
     fireEvent.click(hostBtn);
     expect(onSelectHost).toHaveBeenCalledWith("h-tyo");
+  });
+
+  it("selectedRegion 筛选不永久钉死浮窗，且外部点击、空白画布点击与 Escape 均可关闭浮窗", async () => {
+    render(
+      <ShortcutProvider>
+        <div>
+          <button type="button" data-testid="outside-btn">
+            外部区域
+          </button>
+          <WorldTopologyMap hosts={SAMPLE_HOSTS} selectedRegion="jp-tokyo" />
+        </div>
+      </ShortcutProvider>,
+    );
+
+    // 仅传入 selectedRegion 时，浮窗不会被强行钉死在屏幕上
+    expect(screen.queryByTestId("world-map-popover")).toBeNull();
+
+    // 点击信标固定浮窗
+    const tokyoBeacon = screen.getByRole("button", { name: "东京 (1/1)" });
+    fireEvent.click(tokyoBeacon);
+    expect(screen.getByTestId("world-map-popover")).toHaveTextContent("东京");
+
+    // 外部 pointerdown 立即关闭
+    fireEvent.pointerDown(screen.getByTestId("outside-btn"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("world-map-popover")).toBeNull();
+    });
+
+    // 再次打开并用 Escape 关闭（经由 ShortcutProvider 全局分发）
+    fireEvent.click(tokyoBeacon);
+    expect(screen.getByTestId("world-map-popover")).toHaveTextContent("东京");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByTestId("world-map-popover")).toBeNull();
+    });
+
+    // 再次打开并点击 SVG 空白画布关闭
+    fireEvent.click(tokyoBeacon);
+    expect(screen.getByTestId("world-map-popover")).toHaveTextContent("东京");
+    const svg = screen.getByRole("img", { name: "全球主机分布拓扑图" });
+    fireEvent.click(svg);
+    await waitFor(() => {
+      expect(screen.queryByTestId("world-map-popover")).toBeNull();
+    });
+  });
+
+  it("跨洋多洲节点分布下「聚焦集群」按钮依然可见可用", () => {
+    const globalHosts: WorldMapHost[] = [
+      { id: "h-tyo", name: "tokyo-hub", online: true, isHub: true, region: "tokyo" },
+      { id: "h-fra", name: "edge-fra", online: true, region: "frankfurt" },
+      { id: "h-nyc", name: "edge-nyc", online: true, region: "newyork" },
+      { id: "h-syd", name: "edge-syd", online: true, region: "sydney" },
+    ];
+    render(<WorldTopologyMap hosts={globalHosts} />);
+    const toggleBtn = screen.getByTestId("world-map-view-toggle");
+    expect(toggleBtn).toHaveTextContent("聚焦集群");
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveTextContent("全球全览");
   });
 
   it("支持英文文案与键盘回车触发信标", () => {

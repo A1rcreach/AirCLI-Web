@@ -312,7 +312,6 @@ export const nodes: Record<keyof typeof nodesZh, string> = {
   "nodes.cap.acPower": "AC Power",
   "nodes.top.title": "Top N Processes",
   "nodes.top.open": "Inspect Processes",
-  "nodes.top.refresh": "Refresh",
   "nodes.top.loading": "Fetching live process snapshot…",
   "nodes.top.empty": "No process data",
   "nodes.top.denied": "Administrator permission is required to inspect host processes.",

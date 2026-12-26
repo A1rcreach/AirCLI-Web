@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   defaultRenderRegistry,
+  registerStageThemeCommitter,
   resolveAuroraStageOwner,
   type AuroraRendererSession,
   type AuroraRenderStrategy,
@@ -9,7 +10,6 @@ import {
   type RenderStrategyId,
 } from "../../primitive/render";
 import { isMotionReduced } from "../../primitive/reduced-motion";
-import { registerStageThemeCommitter } from "../../primitive/theme";
 import { FULL_RENDER_QUALITY, useHydrationSnapshot, useOptionalPerfController, useRenderQualitySnapshot } from "../../runtime/perf";
 
 export interface AuroraShaderStageProps {

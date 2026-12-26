@@ -21,6 +21,15 @@ import {
 } from "lucide-react";
 import { THEMES } from "../../theme/theme";
 import type { ThemeName } from "../../theme/types";
+
+const THEME_SEGMENT_META: Record<
+  ThemeName,
+  { readonly zh: string; readonly en: string; readonly swatchClass: string }
+> = {
+  dark: { zh: "暗色", en: "Dark", swatchClass: "studio-swatch-dark" },
+  light: { zh: "亮色", en: "Light", swatchClass: "studio-swatch-light" },
+  glass: { zh: "玻璃", en: "Glass", swatchClass: "studio-swatch-glass" },
+};
 import type { StudioTabId } from "./token-schema";
 import type { ThemeLabController } from "./useThemeLabController";
 
@@ -71,18 +80,36 @@ export function ThemeLabHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <select
+          <div
+            role="group"
+            data-testid="studio-theme-segment"
             aria-label={isZh ? "切换预览主题" : "Switch preview theme"}
-            value={theme}
-            onChange={(e) => ctrl.setTheme(e.target.value as ThemeName)}
-            className="studio-input rounded-md border px-1.5 py-0.5 font-mono text-[10.5px]"
+            className="studio-theme-segment inline-flex items-center rounded-full border p-0.5"
           >
-            {THEMES.map((id) => (
-              <option key={id} value={id}>
-                {id}
-              </option>
-            ))}
-          </select>
+            {THEMES.map((id) => {
+              const meta = THEME_SEGMENT_META[id];
+              const active = theme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-theme-segment={id}
+                  aria-pressed={active}
+                  onClick={() => ctrl.setTheme(id)}
+                  className={clsx(
+                    "studio-theme-segment-btn inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-colors",
+                    active ? "studio-theme-segment-active" : "studio-text-secondary hover:text-(--studio-fg)",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={clsx("size-2.5 shrink-0 rounded-full border", meta.swatchClass)}
+                  />
+                  <span>{isZh ? meta.zh : meta.en}</span>
+                </button>
+              );
+            })}
+          </div>
 
           <button
             type="button"

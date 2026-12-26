@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -62,10 +63,17 @@ function tryReleasePointerCapture(target: HTMLElement, pointerId: number): void 
 
 interface DragState {
   pointerId: number;
-  offsetX: number;
-  offsetY: number;
+  startClientX: number;
+  startClientY: number;
+  startX: number;
+  startY: number;
+  size: HudSize;
+  viewport: HudViewport;
+  insets: HudInsets;
   moved: boolean;
   latest: PerfHudPlacement;
+  pendingCoords: HudPosition | null;
+  rafId: number | null;
 }
 
 export interface UseFloatingHudOptions {
@@ -74,7 +82,7 @@ export interface UseFloatingHudOptions {
   readonly onCommitPlacement: (next: PerfHudPlacement) => void;
   /** 停靠态传 false：清空行内 transform，不监听 resize 与拖拽。默认 true。 */
   readonly enabled?: boolean;
-  /** 额外触发重排的依赖键（如折叠态切换）。 */
+  /** 额外触发重排的依赖键（如折叠态、宽度切换）。 */
   readonly layoutKey?: unknown;
   /** 开始拖拽时的回调（如唤醒空闲降透明计时）。 */
   readonly onDragStart?: () => void;
@@ -83,10 +91,10 @@ export interface UseFloatingHudOptions {
 }
 
 /**
- * 壳层共享的浮窗定位与拖拽原语（PerfHudPanel / ThemeLab 共用）：
- * - 基于 hudPlacement 纯函数完成三态锚点解析、边缘/角落弱磁吸与视口重钳制；
- * - 定位仅同步更新 DOM transform 与 dataset 标记，避免在 effect 中触发多余 setState；
- * - enabled=false 时自动清空行内 transform，支持浮窗与侧边停靠无残留切换。
+ * 壳层共享的零回流 60/120fps 浮窗定位与拖拽原语（PerfHudPanel / ThemeLab 共用）：
+ * - pointerdown 一次性缓存元素尺寸、视口与安全边距，并同步标记 data-dragging="true"；
+ * - pointermove 全程零 getBoundingClientRect / 零 getComputedStyle，仅纯算术夹逼 + rAF 合批写入 translate3d；
+ * - 松手或卸载时自动撤销 rAF、清除 data-dragging 并提交最终磁吸锚点。
  */
 export function useFloatingHud({
   ref,
@@ -146,17 +154,44 @@ export function useFloatingHud({
     };
   }, [enabled, layoutKey, place, ref]);
 
+  useEffect(() => {
+    const el = ref.current;
+    return () => {
+      const drag = dragRef.current;
+      if (drag?.rafId !== null && drag?.rafId !== undefined) {
+        cancelAnimationFrame(drag.rafId);
+      }
+      dragRef.current = null;
+      if (el) delete el.dataset.dragging;
+    };
+  }, [ref]);
+
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
     if (!enabled || e.button !== 0) return;
     if ((e.target as HTMLElement).closest(HUD_DRAG_INTERACTIVE_SELECTOR)) return;
     const current = coordsRef.current;
+    const size = measure();
+    const viewport = readViewport();
+    const insets = readInsets();
+
     dragRef.current = {
       pointerId: e.pointerId,
-      offsetX: e.clientX - current.x,
-      offsetY: e.clientY - current.y,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startX: current.x,
+      startY: current.y,
+      size,
+      viewport,
+      insets,
       moved: false,
       latest: anchorRef.current,
+      pendingCoords: null,
+      rafId: null,
     };
+
+    const el = ref.current;
+    if (el) el.dataset.dragging = "true";
+
     trySetPointerCapture(e.currentTarget, e.pointerId);
     onDragStart?.();
     setDragging(true);
@@ -166,15 +201,37 @@ export function useFloatingHud({
     if (!enabled) return;
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
+
+    const rawX = drag.startX + (e.clientX - drag.startClientX);
+    const rawY = drag.startY + (e.clientY - drag.startClientY);
     const snapped = snapHudPlacement(
-      { x: e.clientX - drag.offsetX, y: e.clientY - drag.offsetY },
-      measure(),
-      readViewport(),
-      readInsets(),
+      { x: rawX, y: rawY },
+      drag.size,
+      drag.viewport,
+      drag.insets,
     );
+
     drag.moved = true;
     drag.latest = snapped.placement;
-    applyTransform({ x: snapped.x, y: snapped.y });
+    drag.pendingCoords = { x: snapped.x, y: snapped.y };
+
+    if (typeof requestAnimationFrame === "function") {
+      if (drag.rafId === null) {
+        drag.rafId = requestAnimationFrame(() => {
+          const active = dragRef.current;
+          if (!active) return;
+          active.rafId = null;
+          if (active.pendingCoords) {
+            applyTransform(active.pendingCoords);
+            active.pendingCoords = null;
+          }
+        });
+      }
+    } else {
+      applyTransform(drag.pendingCoords);
+      drag.pendingCoords = null;
+    }
+
     if (!isSameAnchorKind(anchorRef.current, snapped.placement)) {
       anchorRef.current = snapped.placement;
       setDragAnchor(snapped.placement);
@@ -186,7 +243,17 @@ export function useFloatingHud({
   const endDrag = (e: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
+    if (drag.rafId !== null) {
+      cancelAnimationFrame(drag.rafId);
+      drag.rafId = null;
+    }
+    if (drag.pendingCoords) {
+      applyTransform(drag.pendingCoords);
+      drag.pendingCoords = null;
+    }
     dragRef.current = null;
+    const el = ref.current;
+    if (el) delete el.dataset.dragging;
     tryReleasePointerCapture(e.currentTarget, e.pointerId);
     setDragging(false);
     setDragAnchor(null);
@@ -196,6 +263,7 @@ export function useFloatingHud({
   };
 
   const isDragging = useCallback(() => dragRef.current !== null, []);
+  const getCoords = useCallback((): HudPosition => coordsRef.current, []);
   const anchor = dragAnchor ?? placement;
 
   return {
@@ -203,6 +271,7 @@ export function useFloatingHud({
     anchor,
     place,
     isDragging,
+    getCoords,
     handleProps: {
       onPointerDown,
       onPointerMove,

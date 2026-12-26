@@ -61,7 +61,7 @@ export function HostPresenceIndicator({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       className={clsx(
-        "ac-presence relative inline-flex shrink-0 items-center justify-center",
+        "relative inline-flex shrink-0 items-center justify-center",
         SIZE_CLASSES[size],
         TONE_CLASSES[state],
         className,

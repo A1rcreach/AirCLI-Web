@@ -1,11 +1,4 @@
-import {
-  Component,
-  lazy,
-  type ComponentType,
-  type ErrorInfo,
-  type LazyExoticComponent,
-  type ReactNode,
-} from "react";
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 const STORAGE_KEY_PREFIX = "ac:chunk-reload:";
 export const DEFAULT_CHUNK_RELOAD_COOLDOWN_MS = 60_000;
@@ -63,7 +56,7 @@ function defaultGetPathname(): string {
   }
 }
 
-function defaultReload(): void {
+export function defaultReload(): void {
   if (typeof window !== "undefined") {
     window.location.reload();
   }
@@ -81,7 +74,7 @@ export function attemptChunkReload(options: ChunkRecoveryOptions = {}): boolean 
   const reload = options.reload ?? defaultReload;
   const key = `${STORAGE_KEY_PREFIX}${pathname}`;
 
-  let storage: Storage | null = null;
+  let storage: Storage | null;
   try {
     storage = (options.getStorage ?? defaultGetStorage)();
     if (!storage) return false;
@@ -154,61 +147,3 @@ export interface ChunkErrorFallbackProps {
   readonly retry: () => void;
 }
 
-export interface ChunkErrorBoundaryProps {
-  readonly children: ReactNode;
-  readonly fallback: ReactNode | ((props: ChunkErrorFallbackProps) => ReactNode);
-  readonly onError?: (error: unknown, info: ErrorInfo) => void;
-  readonly reload?: () => void;
-}
-
-interface ChunkErrorBoundaryState {
-  readonly hasError: boolean;
-  readonly error: unknown;
-}
-
-/**
- * 非核心懒加载模块专属错误边界：
- * 当动态 chunk 自愈重载已被防死循环守卫拦截或遇到不可恢复异常时，
- * 渲染优雅降级界面（如回退 2D 地图并提示刷新最新界面），永不导致整页白屏。
- */
-export class ChunkErrorBoundary extends Component<
-  ChunkErrorBoundaryProps,
-  ChunkErrorBoundaryState
-> {
-  override state: ChunkErrorBoundaryState = {
-    hasError: false,
-    error: null,
-  };
-
-  static getDerivedStateFromError(error: unknown): ChunkErrorBoundaryState {
-    return { hasError: true, error };
-  }
-
-  override componentDidCatch(error: unknown, info: ErrorInfo): void {
-    this.props.onError?.(error, info);
-  }
-
-  private readonly handleRetry = (): void => {
-    this.setState({ hasError: false, error: null });
-  };
-
-  private readonly handleReload = (): void => {
-    (this.props.reload ?? defaultReload)();
-  };
-
-  override render(): ReactNode {
-    if (!this.state.hasError) {
-      return this.props.children;
-    }
-    const { fallback } = this.props;
-    if (typeof fallback === "function") {
-      return fallback({
-        error: this.state.error,
-        isChunkError: isChunkLoadError(this.state.error),
-        reload: this.handleReload,
-        retry: this.handleRetry,
-      });
-    }
-    return fallback;
-  }
-}

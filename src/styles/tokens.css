@@ -1143,6 +1143,15 @@
     --studio-danger: #fb7185;
     --studio-danger-bg: rgb(251 113 133 / 0.16);
     --studio-reset-bg: #b91c1c;
+    --studio-swatch-dark-start: #16181f;
+    --studio-swatch-dark-end: #282c38;
+    --studio-swatch-dark-border: rgba(255, 255, 255, 0.24);
+    --studio-swatch-light-start: #f8fafc;
+    --studio-swatch-light-end: #dbe4f0;
+    --studio-swatch-light-border: rgba(15, 23, 42, 0.22);
+    --studio-swatch-glass-start: #a5d4ff;
+    --studio-swatch-glass-end: #c7d2fe;
+    --studio-swatch-glass-border: rgba(255, 255, 255, 0.62);
     --studio-reset-fg: #ffffff;
     --studio-checker: rgb(128 128 128 / 0.28);
     --studio-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0 0 rgb(255 255 255 / 0.14);

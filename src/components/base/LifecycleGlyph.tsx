@@ -69,7 +69,7 @@ export function LifecycleGlyph({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       className={clsx(
-        "ac-lifecycle relative inline-flex shrink-0 items-center justify-center",
+        "relative inline-flex shrink-0 items-center justify-center",
         SIZE_CLASSES[size],
         TONE_CLASSES[state],
         className,

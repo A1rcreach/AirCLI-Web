@@ -310,7 +310,6 @@ export const nodes = {
   "nodes.cap.acPower": "外接电源",
   "nodes.top.title": "实时进程 Top N",
   "nodes.top.open": "查看进程",
-  "nodes.top.refresh": "刷新",
   "nodes.top.loading": "正在采集实时进程快照…",
   "nodes.top.empty": "暂无进程数据",
   "nodes.top.denied": "仅管理员可按需查看宿主机进程列表。",

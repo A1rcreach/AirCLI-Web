@@ -28,3 +28,4 @@ export { MainThreadWebGLStrategy, type MainThreadWebGLStrategyOptions } from "./
 export { CssSilkAuroraStrategy } from "./strategies/cssSilkAurora";
 export { defaultRenderRegistry, RenderRegistry } from "./registry";
 export { resolveAuroraStageOwner } from "./types";
+export { registerStageThemeCommitter } from "../theme/stage-barrier";

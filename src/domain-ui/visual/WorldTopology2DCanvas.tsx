@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { MouseEvent as ReactMouseEvent, RefObject } from "react";
 import {
   formatViewBox,
   type CalloutLabel,
@@ -26,8 +26,12 @@ export interface WorldTopology2DCanvasProps {
   readonly activeKey: string | null;
   readonly strokeScale: number;
   readonly beaconScale: number;
-  readonly onHover: (key: string | null) => void;
+  readonly onBeaconEnter: (key: string) => void;
+  readonly onBeaconLeave: (key: string) => void;
+  readonly onBeaconFocus: (key: string) => void;
+  readonly onBeaconBlur: () => void;
   readonly onSelectCluster: (key: string) => void;
+  readonly onBackgroundClick?: (e: ReactMouseEvent<SVGSVGElement>) => void;
 }
 
 /** 2D Natural Earth 50m 光学矢量地图画布（球面经纬网、国家轮廓、Hub→Edge 弧线、光学信标与零重叠城市微标注） */
@@ -48,10 +52,13 @@ export function WorldTopology2DCanvas({
   activeKey,
   strokeScale,
   beaconScale,
-  onHover,
+  onBeaconEnter,
+  onBeaconLeave,
+  onBeaconFocus,
+  onBeaconBlur,
   onSelectCluster,
+  onBackgroundClick,
 }: WorldTopology2DCanvasProps) {
-  const setHoveredKey = onHover;
   const handleSelectCluster = onSelectCluster;
   return (
           <svg
@@ -61,6 +68,7 @@ export function WorldTopology2DCanvas({
             className="block h-full w-full"
             role="img"
             aria-label={locale === "en" ? "World host distribution map" : "全球主机分布拓扑图"}
+            onClick={onBackgroundClick}
           >
             <defs>
               {/* 活跃集群柔和大气辉光 */}
@@ -193,6 +201,7 @@ export function WorldTopology2DCanvas({
                 return (
                   <g
                     key={cluster.region.key}
+                    data-topology-trigger=""
                     data-region={cluster.region.key}
                     data-health={cluster.health}
                     transform={`translate(${cluster.x}, ${cluster.y})`}
@@ -201,9 +210,14 @@ export function WorldTopology2DCanvas({
                     aria-label={ariaLabel}
                     aria-pressed={isSelected}
                     className="cursor-pointer outline-none"
-                    onMouseEnter={() => setHoveredKey(cluster.region.key)}
-                    onFocus={() => setHoveredKey(cluster.region.key)}
-                    onClick={() => handleSelectCluster(cluster.region.key)}
+                    onMouseEnter={() => onBeaconEnter(cluster.region.key)}
+                    onMouseLeave={() => onBeaconLeave(cluster.region.key)}
+                    onFocus={() => onBeaconFocus(cluster.region.key)}
+                    onBlur={onBeaconBlur}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelectCluster(cluster.region.key);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();

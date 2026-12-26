@@ -12,6 +12,7 @@ import { Compass, Globe, Map as MapIcon, Orbit } from "lucide-react";
 import {
   GEO_MAP_VIEWBOX,
   GLOBAL_VIEWBOX,
+  computeFocusViewBox,
   formatViewBox,
   getCachedWorldAtlas50m,
   getGraticulePath,
@@ -30,6 +31,7 @@ import { useHydrationReady } from "../../runtime/perf";
 import { ChunkErrorBoundary, lazyWithRecovery } from "../../runtime/chunk-recovery";
 import { buildWorldTopologyModel, type WorldMapMode } from "./world-topology-model";
 import { WorldTopology2DCanvas } from "./WorldTopology2DCanvas";
+import { useTopologyPopoverState } from "./useTopologyPopoverState";
 import { WorldTopologyPopover } from "./WorldTopologyPopover";
 
 export type { WorldHostHealth, WorldMapHost, WorldMapMode };
@@ -73,8 +75,7 @@ export function WorldTopologyMap({
   const uid = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement>(null);
   const currentVbRef = useRef<ViewBoxRect | null>(null);
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [pinnedKey, setPinnedKey] = useState<string | null>(null);
+  // 2D / 3D 浮窗展示态由 useTopologyPopoverState 统一托管，与 selectedRegion 筛选态完全解耦
   const [viewMode, setViewMode] = useState<"global" | "focus">("global");
   const globeHydrated = useHydrationReady(2);
   const [uncontrolledMode, setUncontrolledMode] = useState<WorldMapMode>("2d");
@@ -101,10 +102,20 @@ export function WorldTopologyMap({
   const spherePath = useMemo(() => getSpherePath(), []);
   const graticulePath = useMemo(() => getGraticulePath(), []);
 
-  const { clusters, litCountries, arcs, onlineTotal, glowCenter, focusResult } = useMemo(
+  const { clusters, litCountries, arcs, onlineTotal, glowCenter } = useMemo(
     () => buildWorldTopologyModel(hosts),
     [hosts],
   );
+
+  const focusResult = useMemo(
+    () => computeFocusViewBox(clusters, selectedRegion),
+    [clusters, selectedRegion],
+  );
+
+  const popover = useTopologyPopoverState({
+    clusters,
+    modeKey: activeMode,
+  });
 
   const targetViewBox =
     viewMode === "focus" && focusResult.isZoomed ? focusResult.viewBox : GLOBAL_VIEWBOX;
@@ -183,11 +194,8 @@ export function WorldTopologyMap({
     return { unlit, lit };
   }, [atlas, litCountries]);
 
-  const activeKey = hoveredKey ?? pinnedKey ?? selectedRegion;
-  const activeCluster = useMemo(
-    () => (activeKey ? clusters.find((c) => c.region.key === activeKey) ?? null : null),
-    [activeKey, clusters],
-  );
+  const activeKey = popover.openClusterKey ?? selectedRegion;
+  const activeCluster = popover.activeCluster;
 
   const summaryText =
     locale === "en"
@@ -205,7 +213,7 @@ export function WorldTopologyMap({
 
   const handleSelectCluster = (key: string) => {
     const next = selectedRegion === key ? null : key;
-    setPinnedKey(next);
+    popover.onBeaconTogglePin(key);
     onSelectRegion?.(next);
   };
 
@@ -222,8 +230,8 @@ export function WorldTopologyMap({
       data-map-mode={activeMode}
       data-view-mode={viewMode}
       aria-label={typeof title === "string" ? title : locale === "en" ? "Global Host Topology" : "全球主机拓扑"}
+      onKeyDown={popover.onKeyDown}
       className={clsx("relative flex flex-col overflow-hidden select-none", className)}
-      onMouseLeave={() => setHoveredKey(null)}
     >
       {/* 右上角轻盈悬浮光学控制带：态势胶囊 + 2D/3D 维度切换 + 全球/聚焦视角切换 */}
       <div className="pointer-events-none absolute top-2.5 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
@@ -286,7 +294,7 @@ export function WorldTopologyMap({
           </button>
         </div>
 
-        {activeMode === "2d" && focusResult.isZoomed ? (
+        {activeMode === "2d" && clusters.length > 0 && focusResult.isZoomed ? (
           <button
             type="button"
             data-testid="world-map-view-toggle"
@@ -382,23 +390,28 @@ export function WorldTopologyMap({
             clusters={clusters}
             labels={labels}
             selectedRegion={selectedRegion}
-            hoveredKey={hoveredKey}
+            hoveredKey={popover.hoveredKey}
             activeKey={activeKey}
             strokeScale={strokeScale}
             beaconScale={beaconScale}
-            onHover={setHoveredKey}
+            onBeaconEnter={popover.onBeaconEnter}
+            onBeaconLeave={popover.onBeaconLeave}
+            onBeaconFocus={popover.onBeaconFocus}
+            onBeaconBlur={popover.onBeaconBlur}
             onSelectCluster={handleSelectCluster}
+            onBackgroundClick={popover.onCanvasBackgroundClick}
           />
 
-          {activeCluster ? (
-            <WorldTopologyPopover
-              cluster={activeCluster}
-              leftPct={popoverLeftPct}
-              topPct={popoverTopPct}
-              locale={locale}
-              onSelectHost={onSelectHost}
-            />
-          ) : null}
+          <WorldTopologyPopover
+            cluster={activeCluster}
+            placement="anchored"
+            leftPct={popoverLeftPct}
+            topPct={popoverTopPct}
+            locale={locale}
+            onSelectHost={onSelectHost}
+            onMouseEnter={popover.onPopoverEnter}
+            onMouseLeave={popover.onPopoverLeave}
+          />
         </div>
       )}
     </section>

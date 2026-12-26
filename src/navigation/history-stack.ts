@@ -101,7 +101,8 @@ export function createRouteHistoryStore(maxEntries = 30): RouteHistoryStore {
         return;
       }
 
-      const top = entries[entries.length - 1]!;
+      const top = entries[entries.length - 1];
+      if (!top) return;
       // 同路径仅查询串/锚点变化：原地更新栈顶，保留已解析标题
       if (top.pathname === pathname) {
         entries = [
@@ -119,13 +120,14 @@ export function createRouteHistoryStore(maxEntries = 30): RouteHistoryStore {
       ) {
         let matchIdx = -1;
         for (let i = entries.length - 2; i >= 0; i -= 1) {
-          if (entries[i]!.pathname === pathname) {
+          if (entries[i]?.pathname === pathname) {
             matchIdx = i;
             break;
           }
         }
         if (matchIdx >= 0) {
-          const matched = entries[matchIdx]!;
+          const matched = entries[matchIdx];
+          if (!matched) return;
           entries = [
             ...entries.slice(0, matchIdx),
             { ...matched, href, historyIdx },
@@ -147,16 +149,17 @@ export function createRouteHistoryStore(maxEntries = 30): RouteHistoryStore {
       const trimmed = title?.trim();
       if (!trimmed || entries.length === 0) return;
       const pathname = normalizePathname(rawPathname);
-      const top = entries[entries.length - 1]!;
-      if (top.pathname !== pathname || top.title === trimmed) return;
+      const top = entries[entries.length - 1];
+      if (!top || top.pathname !== pathname || top.title === trimmed) return;
       entries = [...entries.slice(0, -1), { ...top, title: trimmed }];
       recomputeSnapshot();
     },
 
     getBackPlan() {
       if (entries.length < 2) return null;
-      const top = entries[entries.length - 1]!;
-      const target = entries[entries.length - 2]!;
+      const top = entries[entries.length - 1];
+      const target = entries[entries.length - 2];
+      if (!top || !target) return null;
       const delta =
         target.historyIdx !== undefined &&
         top.historyIdx !== undefined &&

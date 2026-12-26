@@ -38,9 +38,19 @@ import {
   type TokenSpec,
 } from "./token-schema";
 
+export const STUDIO_MIN_WIDTH = 420;
+export const STUDIO_MAX_WIDTH = 620;
+export const STUDIO_DEFAULT_FLOAT_WIDTH = 460;
+export const STUDIO_DEFAULT_DOCK_WIDTH = 480;
+
+export function clampStudioWidth(width: number): number {
+  return Math.max(STUDIO_MIN_WIDTH, Math.min(STUDIO_MAX_WIDTH, Math.round(width)));
+}
+
 export interface StudioUiPrefs {
   readonly dockMode: "floating" | "dock-right";
   readonly collapsed: boolean;
+  readonly panelWidth?: number;
 }
 
 const themeLabPlacementStore = createStorageStore<PerfHudPlacement>({
@@ -60,7 +70,11 @@ const uiPrefsStore = createStorageStore<StudioUiPrefs>({
       const obj = v as Record<string, unknown>;
       const dockMode = obj.dockMode === "floating" || obj.dockMode === "dock-right" ? obj.dockMode : "dock-right";
       const collapsed = typeof obj.collapsed === "boolean" ? obj.collapsed : false;
-      return { dockMode, collapsed };
+      const panelWidth =
+        typeof obj.panelWidth === "number" && Number.isFinite(obj.panelWidth)
+          ? clampStudioWidth(obj.panelWidth)
+          : undefined;
+      return panelWidth !== undefined ? { dockMode, collapsed, panelWidth } : { dockMode, collapsed };
     },
   }),
 });
@@ -79,6 +93,9 @@ export function useThemeLabController(rootRef: RefObject<HTMLElement | null>) {
   const studioState = useThemeStudioState();
   const [uiPrefs, setUiPrefs] = useState<StudioUiPrefs>(() => uiPrefsStore.get());
   const isFloating = uiPrefs.dockMode === "floating";
+  const panelWidth = clampStudioWidth(
+    uiPrefs.panelWidth ?? (isFloating ? STUDIO_DEFAULT_FLOAT_WIDTH : STUDIO_DEFAULT_DOCK_WIDTH),
+  );
   const [placement, setPlacement] = useState<PerfHudPlacement>(() => themeLabPlacementStore.get());
   const drag = useFloatingHud({
     ref: rootRef,
@@ -88,6 +105,7 @@ export function useThemeLabController(rootRef: RefObject<HTMLElement | null>) {
       themeLabPlacementStore.set(next);
     },
     enabled: isFloating,
+    layoutKey: `${uiPrefs.collapsed}:${panelWidth}`,
     placedDatasetKey: "labPlaced",
   });
 
@@ -209,6 +227,7 @@ export function useThemeLabController(rootRef: RefObject<HTMLElement | null>) {
     uiPrefs,
     updateUiPrefs,
     isFloating,
+    panelWidth,
     drag,
     activeTab,
     setActiveTab,

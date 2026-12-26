@@ -39,3 +39,28 @@
     cursor: pointer;
   }
 }
+
+@layer utilities {
+  .ac-scroll-strip-track {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .ac-scroll-strip-track::-webkit-scrollbar {
+    display: none;
+  }
+  .ac-scroll-strip-track[data-fade-left="true"][data-fade-right="true"] {
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0,
+      currentColor 28px,
+      currentColor calc(100% - 28px),
+      transparent 100%
+    );
+  }
+  .ac-scroll-strip-track[data-fade-left="true"][data-fade-right="false"] {
+    mask-image: linear-gradient(90deg, transparent 0, currentColor 28px, currentColor 100%);
+  }
+  .ac-scroll-strip-track[data-fade-left="false"][data-fade-right="true"] {
+    mask-image: linear-gradient(90deg, currentColor 0, currentColor calc(100% - 28px), transparent 100%);
+  }
+}

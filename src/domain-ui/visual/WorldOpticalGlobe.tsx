@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { healthDotClass } from "./world-topology-model";
 import { clsx } from "clsx";
-import { Map, MapPin, RotateCw } from "lucide-react";
-import { HostPresenceIndicator } from "../../components/base/HostPresenceIndicator";
-import { NavigationCue } from "../../components/base/NavigationCue";
+import { Map, MapPin } from "lucide-react";
+import { HorizontalScrollStrip } from "../../components/base/HorizontalScrollStrip";
+import { useTopologyPopoverState } from "./useTopologyPopoverState";
+import { WorldTopologyPopover } from "./WorldTopologyPopover";
 import type { Arc, COBEOptions, Globe, Marker } from "cobe";
 import { useOptionalTheme } from "../../theme/theme-context";
 import { getOpticalRecipe, type GlobeOpticalPalette } from "../../primitive/material";
@@ -73,6 +74,7 @@ export function WorldOpticalGlobe({
   const targetThetaRef = useRef<number | null>(null);
   const draggingRef = useRef(false);
   const lastPointerRef = useRef({ x: 0, y: 0 });
+  const pointerDownPosRef = useRef({ x: 0, y: 0 });
   const autoRotateRef = useRef(true);
 
   const markers = useMemo<Marker[]>(
@@ -232,15 +234,15 @@ export function WorldOpticalGlobe({
     };
   }, [palette, markers, arcs]);
 
-  const activeKey = selectedRegion ?? focusedKey;
-  const activeCluster = useMemo(
-    () => (activeKey ? clusters.find((c) => c.region.key === activeKey) ?? null : null),
-    [activeKey, clusters],
-  );
+  const popover = useTopologyPopoverState({
+    clusters,
+    modeKey: "3d",
+  });
 
   const handleRegionClick = (key: string) => {
     const next = selectedRegion === key ? null : key;
     setFocusedKey(key);
+    popover.onBeaconTogglePin(key);
     onSelectRegion?.(next);
   };
 
@@ -275,11 +277,13 @@ export function WorldOpticalGlobe({
   return (
     <div
       data-testid="world-optical-globe"
+      onKeyDown={popover.onKeyDown}
       className={clsx("relative flex h-full w-full items-center justify-center overflow-hidden", className)}
     >
       {/* 居中 3D 球体画布（支持指针拖拽旋转 + 柔和大气光晕） */}
       <div
         ref={stageRef}
+        onClick={popover.onCanvasBackgroundClick}
         className="relative grid h-full w-full place-items-center"
       >
         <div
@@ -301,6 +305,7 @@ export function WorldOpticalGlobe({
             targetPhiRef.current = null;
             targetThetaRef.current = null;
             lastPointerRef.current = { x: e.clientX, y: e.clientY };
+            pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
             e.currentTarget.setPointerCapture?.(e.pointerId);
           }}
           onPointerMove={(e) => {
@@ -311,8 +316,15 @@ export function WorldOpticalGlobe({
             phiRef.current += dx * 0.008;
             thetaRef.current = Math.max(-0.62, Math.min(0.62, thetaRef.current + dy * 0.006));
           }}
-          onPointerUp={() => {
+          onPointerUp={(e) => {
             draggingRef.current = false;
+            const moved = Math.hypot(
+              e.clientX - pointerDownPosRef.current.x,
+              e.clientY - pointerDownPosRef.current.y,
+            );
+            if (moved < 5) {
+              popover.dismiss();
+            }
           }}
           onPointerCancel={() => {
             draggingRef.current = false;
@@ -320,76 +332,59 @@ export function WorldOpticalGlobe({
         />
       </div>
 
-      {/* 左侧悬浮活跃地区快速跳转胶囊（点击平滑旋转地球仪并筛选主机） */}
+      {/* 左侧悬浮活跃地区单行光学渐隐滚动胶囊条 */}
       {clusters.length > 0 ? (
         <div
           data-testid="world-globe-regions"
-          className="pointer-events-none absolute bottom-3 left-3 z-20 flex max-w-[44%] flex-wrap items-center gap-1.5"
+          className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 max-w-[calc(100%-24px)] sm:max-w-[66%]"
         >
-          {clusters.map((c) => {
-            const isSelected = selectedRegion === c.region.key;
-            const label = locale === "en" ? c.region.nameEn : c.region.nameZh;
-            return (
-              <button
-                key={c.region.key}
-                type="button"
-                onClick={() => handleRegionClick(c.region.key)}
-                className={clsx(
-                  "pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-2xs font-medium backdrop-blur-(--surface-blur) transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                  isSelected
-                    ? "border-accent-fg/60 bg-accent-soft/80 text-fg shadow-xs"
-                    : "border-(--card-border) bg-(--card-bg) text-fg-secondary hover:border-line-strong hover:text-fg",
-                )}
-              >
-                <span aria-hidden className={clsx("size-1.5 rounded-full", healthDotClass(c.health))} />
-                <MapPin aria-hidden className="size-3 shrink-0 text-fg-tertiary" strokeWidth={1.75} />
-                <span>{label}</span>
-                <span className="font-mono text-[10px] tabular-nums text-fg-tertiary">
-                  {c.onlineCount}/{c.hosts.length}
-                </span>
-              </button>
-            );
-          })}
+          <HorizontalScrollStrip
+            ariaLabel={locale === "en" ? "Active regions" : "活跃地区列表"}
+            contentClassName="gap-1.5 py-0.5"
+            className="pointer-events-auto"
+          >
+            {clusters.map((c) => {
+              const isSelected = selectedRegion === c.region.key;
+              const label = locale === "en" ? c.region.nameEn : c.region.nameZh;
+              return (
+                <button
+                  key={c.region.key}
+                  type="button"
+                  data-topology-trigger=""
+                  onMouseEnter={() => popover.onBeaconEnter(c.region.key)}
+                  onMouseLeave={() => popover.onBeaconLeave(c.region.key)}
+                  onFocus={() => popover.onBeaconFocus(c.region.key)}
+                  onBlur={popover.onBeaconBlur}
+                  onClick={() => handleRegionClick(c.region.key)}
+                  className={clsx(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-2xs font-medium backdrop-blur-(--surface-blur) transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    isSelected
+                      ? "border-accent-fg/60 bg-accent-soft/80 text-fg shadow-xs"
+                      : "border-(--card-border) bg-(--card-bg) text-fg-secondary hover:border-line-strong hover:text-fg",
+                  )}
+                >
+                  <span aria-hidden className={clsx("size-1.5 rounded-full", healthDotClass(c.health))} />
+                  <MapPin aria-hidden className="size-3 shrink-0 text-fg-tertiary" strokeWidth={1.75} />
+                  <span>{label}</span>
+                  <span className="font-mono text-[10px] tabular-nums text-fg-tertiary">
+                    {c.onlineCount}/{c.hosts.length}
+                  </span>
+                </button>
+              );
+            })}
+          </HorizontalScrollStrip>
         </div>
       ) : null}
 
-      {/* 右下角轻提示 + 选中地区主机直达浮卡 */}
-      <div className="pointer-events-none absolute right-3 bottom-3 z-20 flex flex-col items-end gap-2">
-        {activeCluster ? (
-          <div className="pointer-events-auto w-52 rounded-xl border border-(--card-border) bg-(--card-bg) p-2.5 shadow-(--elevation-3) backdrop-blur-(--surface-blur)">
-            <div className="flex items-center justify-between gap-2 border-b border-line-subtle pb-1.5">
-              <span className="truncate text-xs font-semibold text-fg">
-                {locale === "en" ? activeCluster.region.nameEn : activeCluster.region.nameZh}
-              </span>
-              <span className="font-mono text-2xs tabular-nums text-fg-tertiary">
-                {activeCluster.onlineCount}/{activeCluster.hosts.length}
-              </span>
-            </div>
-            <ul className="mt-1.5 flex max-h-24 flex-col gap-0.5 overflow-y-auto">
-              {activeCluster.hosts.slice(0, 4).map((h) => (
-                <li key={h.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectHost?.(h.id)}
-                    className="group/row flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-2xs transition-colors hover:bg-surface-hover"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <HostPresenceIndicator state={h.online ? "online" : "offline"} size="sm" />
-                      <span className="truncate font-medium text-fg">{h.name}</span>
-                    </span>
-                    <NavigationCue kind="drill" className="size-3 text-fg-tertiary opacity-70 group-hover/row:translate-x-0.5 group-hover/row:opacity-100" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-(--card-border) bg-(--card-bg) px-2.5 py-1 text-[10px] text-fg-tertiary backdrop-blur-(--surface-blur)">
-          <RotateCw aria-hidden className="size-2.5" strokeWidth={1.75} />
-          <span>{locale === "en" ? "Drag to rotate" : "拖拽旋转地球仪"}</span>
-        </div>
-      </div>
+      {/* 右下角共享光学玻璃主机列表浮窗（悬停 / 点击地区时平滑浮现，空白/外部/Esc 可随时收起） */}
+      <WorldTopologyPopover
+        cluster={popover.activeCluster}
+        placement="corner"
+        locale={locale}
+        onSelectHost={onSelectHost}
+        onMouseEnter={popover.onPopoverEnter}
+        onMouseLeave={popover.onPopoverLeave}
+      />
     </div>
   );
 }

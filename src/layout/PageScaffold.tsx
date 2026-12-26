@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { clsx } from "clsx";
-import { ScrollRegion, useScrollRegionScrolled } from "./ScrollRegion";
+import { ScrollRegion } from "./ScrollRegion";
+import { useScrollRegionScrolled } from "./scroll-region-context";
 
 interface PageScaffoldProps {
   title?: ReactNode;

@@ -1,17 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type HTMLAttributes } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from "react";
 import { clsx } from "clsx";
 import { scrollRestorationProps } from "../navigation";
 
-interface ScrollRegionContextValue {
-  readonly scrolled: boolean;
-}
-
-const ScrollRegionContext = createContext<ScrollRegionContextValue>({ scrolled: false });
-
-/** 读取最近外层 ScrollRegion 是否已离开顶部（scrollTop > 1），仅在布尔值翻转时触发更新。 */
-export function useScrollRegionScrolled(): boolean {
-  return useContext(ScrollRegionContext).scrolled;
-}
+import { ScrollRegionContext, type ScrollRegionContextValue } from "./scroll-region-context";
 
 interface ScrollRegionProps extends HTMLAttributes<HTMLDivElement> {
   /** 给了 label，区域就是可聚焦的 landmark（role=region），键盘可直接滚动 */

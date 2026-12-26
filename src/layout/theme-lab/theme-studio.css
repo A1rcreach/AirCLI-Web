@@ -4,11 +4,68 @@
  */
 
 .theme-studio-shell {
+  width: var(--studio-panel-width, 460px);
   background: var(--studio-bg);
   color: var(--studio-fg);
   border: 1px solid var(--studio-border);
   box-shadow: var(--studio-shadow);
   backdrop-filter: blur(22px) saturate(1.55);
+}
+
+.theme-studio-shell[data-studio-dock="dock-right"] {
+  width: var(--studio-panel-width, 480px);
+}
+
+/* 拖拽与左缘调宽期间临时轻量化大面积 backdrop-filter，消除 GPU 重采样卡顿 */
+.theme-studio-shell[data-dragging="true"],
+.theme-studio-shell[data-resizing="true"] {
+  backdrop-filter: none;
+  background: var(--color-bg-elevated);
+  transition: none;
+}
+
+.studio-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 24%;
+  bottom: 24%;
+  left: 3px;
+  width: 2px;
+  border-radius: 9999px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.studio-resize-handle:hover::after,
+.theme-studio-shell[data-resizing="true"] .studio-resize-handle::after {
+  background: var(--studio-accent);
+}
+
+/* ── 三态分段主题切换胶囊（暗色 / 亮色 / 玻璃） ── */
+.studio-theme-segment {
+  border-color: var(--studio-border);
+  background: var(--studio-bg-inset);
+}
+
+.studio-theme-segment-active {
+  background: var(--studio-bg-elevated);
+  color: var(--studio-fg);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--studio-fg) 10%, transparent);
+}
+
+.studio-swatch-dark {
+  background: linear-gradient(135deg, var(--studio-swatch-dark-start) 0%, var(--studio-swatch-dark-end) 100%);
+  border-color: var(--studio-swatch-dark-border);
+}
+
+.studio-swatch-light {
+  background: linear-gradient(135deg, var(--studio-swatch-light-start) 0%, var(--studio-swatch-light-end) 100%);
+  border-color: var(--studio-swatch-light-border);
+}
+
+.studio-swatch-glass {
+  background: linear-gradient(135deg, var(--studio-swatch-glass-start) 0%, var(--studio-swatch-glass-end) 100%);
+  border-color: var(--studio-swatch-glass-border);
 }
 
 .theme-studio-trigger {
