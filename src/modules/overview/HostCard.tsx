@@ -22,12 +22,8 @@ import { queryKeys, useAppClient } from "../../api";
 import { usePrefetchNodeDetail } from "../fleet/public";
 import { useIntentPrefetch } from "../../primitive/perf";
 import { AppLink, useRoutePreload } from "../../navigation";
-import {
-  HairlineMeter,
-  MetricIcon,
-  OsBadge,
-  RegionBadge,
-} from "../../components/visual";
+import { HairlineMeter, MetricIcon } from "../../components/visual";
+import { OsBadge, RegionBadge } from "../../domain-ui/visual";
 import {
   formatBytes,
   formatRate,

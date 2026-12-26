@@ -14,10 +14,10 @@ import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { Time } from "../../components/composite/Time";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { Time } from "../../domain-ui/composite/Time";
 import { unixSeconds, useNow } from "../../primitive/time";
 import type { SSOAccountInfo } from "../../contract/contract";
 

@@ -5,8 +5,8 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Segmented } from "../../components/base/Segmented";
 import { Select } from "../../components/base/Select";
 import { TextField } from "../../components/base/TextField";
-import { InlineError } from "../../components/composite/InlineError";
-import { WriteOnlySecretField } from "../../components/composite/WriteOnlySecretField";
+import { InlineError } from "../../domain-ui/composite/InlineError";
+import { WriteOnlySecretField } from "../../domain-ui/composite/WriteOnlySecretField";
 import { useI18n } from "../../i18n/i18n-context";
 import {
   CONDITIONAL_CREATE_MODES,

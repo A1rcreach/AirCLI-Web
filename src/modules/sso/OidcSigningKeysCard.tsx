@@ -12,7 +12,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "../../components/base/DropdownMenu";
-import { ActionConfirmDialog, type PendingMenuAction } from "../../components/composite/ActionConfirmDialog";
+import { ActionConfirmDialog, type PendingMenuAction } from "../../domain-ui/composite/ActionConfirmDialog";
 import { describeCause, useAvailability } from "../../access";
 
 export function OidcSigningKeysCard({

@@ -3,7 +3,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute, renderWithProviders } from "../testing/render-with-providers";
 import { createTestSettingSource } from "./testing";
-import { Time } from "../components/composite/Time";
+import { Time } from "../domain-ui/composite/Time";
 import { useToast } from "../components/base/toast-context";
 import { unixSeconds } from "../primitive/time";
 import { findToast, queryToast } from "../testing/toast";

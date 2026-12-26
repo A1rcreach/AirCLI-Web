@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { clsx } from "clsx";
 import { Lock, RotateCcw } from "lucide-react";
-import { useFieldsetReason } from "../../access/ui";
+import { useFieldsetReason } from "../../domain-ui/access";
 import { Badge } from "../../components/base/Badge";
 import { HoldToConfirmButton } from "../../components/base/HoldToConfirmButton";
 import { useToast } from "../../components/base/toast-context";

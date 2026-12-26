@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useAvailability } from "../../access";
 import { queryKeys, useDomainQuery, useHostQuery } from "../../api";
-import { buildTopologyGraph, type TopologyGraph } from "../../components/composite/topology";
+import { buildTopologyGraph, type TopologyGraph } from "../../domain-ui/topology";
 import { toUnixMillis, useNow } from "../../primitive/time";
 import { useCurrentHostId } from "../../navigation";
 import { useCertsSource } from "../certificates/public";

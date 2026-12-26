@@ -1,1 +1,1 @@
-export { ExtFields } from "../../components/composite/runtime-ext";
+export { ExtFields } from "../../domain-ui/runtime-ext";

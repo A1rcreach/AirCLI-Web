@@ -5,7 +5,7 @@ import { isLive, phaseColor } from "./model";
 import type { Phase } from "./source";
 import { usePhaseLabel } from "./use-labels";
 
-export { RuntimeChip } from "../../components/composite/runtime-ext";
+export { RuntimeChip } from "../../domain-ui/runtime-ext";
 /** 相位圆点：语义色 + 一圈同色光晕；运行中、启动中、停止中带缓慢扩散 */
 export function PhaseOrb({ phase, size = "md" }: { phase: Phase; size?: "sm" | "md" | "lg" }) {
   const color = phaseColor(phase);

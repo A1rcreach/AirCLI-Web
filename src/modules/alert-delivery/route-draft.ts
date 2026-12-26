@@ -1,5 +1,5 @@
 import type { NotifyMatcherSpec, NotifyRouteInfo } from "../../contract/contract";
-import { validateMatchers } from "../../components/composite/matcher-validation";
+import { validateMatchers } from "../../domain-ui/composite/matcher-validation";
 import { parseStrictInt, validateEntityName } from "./model";
 
 export const MAX_GROUP_WAIT_SEC = 3600;

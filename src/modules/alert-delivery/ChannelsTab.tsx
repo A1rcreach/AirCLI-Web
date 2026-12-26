@@ -12,8 +12,8 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Switch } from "../../components/base/Switch";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { Time } from "../../components/composite/Time";
-import { WriteOnlySecretField } from "../../components/composite/WriteOnlySecretField";
+import { Time } from "../../domain-ui/composite/Time";
+import { WriteOnlySecretField } from "../../domain-ui/composite/WriteOnlySecretField";
 import { FormDialogFooter } from "./FormPrimitives";
 import {
   channelInfoToDraft,

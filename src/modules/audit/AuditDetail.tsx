@@ -5,8 +5,8 @@ import { useI18n } from "../../i18n/i18n-context";
 
 import { Button } from "../../components/base/Button";
 import { Kbd } from "../../components/base/Kbd";
-import { FingerprintText } from "../../components/composite/FingerprintText";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { FingerprintText } from "../../domain-ui/composite/FingerprintText";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import {
   QueueCodeBlock,
   QueueDrawer,
@@ -14,13 +14,13 @@ import {
   QueueFieldList,
   QueueSection,
   type QueueStepperProps,
-} from "../../components/composite/QueueDetail";
-import { ExplainCard } from "../../access/ui";
+} from "../../domain-ui/composite/QueueDetail";
+import { ExplainCard } from "../../domain-ui/access";
 import { reasonText, ruleLabel, type OpName } from "../../access";
 import { useListDetail } from "../../components/composite/list-detail";
 import { AppLink, useNavigation } from "../../navigation";
 import { useAuditData } from "./audit-data";
-import { EntryLabel } from "../../components/composite/EntryLabel";
+import { EntryLabel } from "../../domain-ui/composite/EntryLabel";
 import type { PagedDomainResult } from "../../api";
 import { AccountLabel, ResultBadge } from "./labels";
 import {

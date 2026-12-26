@@ -4,10 +4,10 @@ import { useI18n } from "../../i18n/i18n-context";
 import { TableSkeleton } from "../../primitive/loading";
 import { Badge } from "../../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { Time } from "../../components/composite/Time";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { Time } from "../../domain-ui/composite/Time";
 import { unixSeconds, useNow } from "../../primitive/time";
 
 export function SsoSessionsTab() {

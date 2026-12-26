@@ -10,7 +10,7 @@ import { TableSkeleton } from "../../primitive/loading";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useDomainQuery, queryKeys } from "../../api";
 import { useSources } from "../../ports";
 import { unixSeconds, useNow } from "../../primitive/time";

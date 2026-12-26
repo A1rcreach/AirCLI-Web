@@ -8,8 +8,8 @@ import { ListField } from "../../components/base/ListField";
 import { Select } from "../../components/base/Select";
 import { Switch } from "../../components/base/Switch";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
 import { MAX_ROOTS, ROOT_MODES, ROOT_PATTERNS, draftOf, installRoot, newRootDraft, rootOfDraft, rootProblem, type RootDraft, type ServiceRoot , useServicesSource } from "../services/public";
 

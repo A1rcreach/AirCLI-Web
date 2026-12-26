@@ -20,13 +20,10 @@ import { StatusBar } from "../layout/StatusBar";
 import {
   getThemeManifest,
   getThemePlugin,
-
-  type SidebarChromeSkinProps,
   type StageRendererProps,
   type ThemeName,
   type ThemePlugin,
   type ThemeRuntimeBundle,
-  type TopbarChromeSkinProps,
 } from "./theme";
 import { ThemeProvider } from "./ThemeProvider";
 
@@ -69,32 +66,6 @@ function ThemeHarness({
       </button>
       {children}
     </ThemeProvider>
-  );
-}
-
-function CustomSidebarChrome({
-  ariaLabel,
-  collapsed,
-  defaultClassName,
-  children,
-}: SidebarChromeSkinProps) {
-  return (
-    <nav
-      aria-label={ariaLabel}
-      data-custom-skin="sidebar"
-      data-collapsed={String(collapsed)}
-      className={defaultClassName}
-    >
-      {children}
-    </nav>
-  );
-}
-
-function CustomTopbarChrome({ defaultClassName, children }: TopbarChromeSkinProps) {
-  return (
-    <header data-custom-skin="topbar" className={defaultClassName}>
-      {children}
-    </header>
   );
 }
 
@@ -164,10 +135,6 @@ describe("ThemePlugin Tier C 运行时懒加载与受控皮肤覆盖", () => {
     await act(async () => {
       deferred.resolve({
         Stage: CustomStage,
-        skins: {
-          sidebarChrome: CustomSidebarChrome,
-          topbarChrome: CustomTopbarChrome,
-        },
         onMount,
       });
       await deferred.promise;
@@ -179,14 +146,15 @@ describe("ThemePlugin Tier C 运行时懒加载与受控皮肤覆盖", () => {
     expect(onMount).toHaveBeenCalledOnce();
     expect(cleanup).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "操作" })).toHaveAttribute("data-part", "button");
-    expect(screen.getByRole("navigation", { name: "AirCreach" })).toHaveAttribute("data-custom-skin", "sidebar");
-    expect(screen.getByRole("banner")).toHaveAttribute("data-custom-skin", "topbar");
+    expect(screen.getByRole("navigation", { name: "AirCreach" })).toHaveAttribute("data-surface", "chrome");
+    expect(screen.getByRole("navigation", { name: "AirCreach" })).toHaveAttribute("data-part", "sidebar");
+    expect(screen.getByRole("banner")).toHaveAttribute("data-surface", "chrome");
+    expect(screen.getByRole("banner")).toHaveAttribute("data-part", "topbar");
 
-    // 切回纯 Token 主题：立即卸载舞台、恢复默认皮肤并执行 onMount 清理函数
+    // 切回纯 Token 主题：立即卸载舞台并执行 onMount 清理函数
     await user.click(screen.getByTestId("switch-dark"));
     expect(cleanup).toHaveBeenCalledOnce();
     expect(screen.queryByTestId("custom-stage")).not.toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "AirCreach" })).not.toHaveAttribute("data-custom-skin");
   });
 
   it("快速连续切换主题时丢弃过期 Promise，绝不执行过期包的 onMount 或覆盖当前皮肤", async () => {

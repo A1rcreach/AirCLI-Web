@@ -1,8 +1,10 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import { THEMES, type MaterialTier, type SurfaceMode, type ThemeName } from "../primitive/theme/types";
+import type { SurfaceRole } from "../primitive/material/types";
 export { THEMES, type MaterialTier, type SurfaceMode, type ThemeName };
+export type { SurfaceRole };
 
-/** 主题引擎公开类型契约：集中声明外观、材质管线、舞台光影、动效性格、声景预设与 Tier C 受控皮肤接口。 */
+/** 主题引擎公开类型契约：集中声明外观、材质管线、舞台光影、动效性格与声景预设。 */
 
 export type ColorScheme = "dark" | "light";
 
@@ -19,9 +21,6 @@ export type MotionPreset = "crisp" | "fluid" | "calm";
 
 export type SoundscapePreset = "studio" | "glass" | "muted";
 
-import type { SurfaceRole } from "../primitive/material/types";
-export type { SurfaceRole };
-
 export interface ThemeManifest {
   readonly id: ThemeName;
   readonly colorScheme: ColorScheme;
@@ -32,26 +31,6 @@ export interface ThemeManifest {
   readonly soundscapePreset: SoundscapePreset;
 }
 
-/** 侧栏外框可替换皮肤契约。 */
-export interface SidebarChromeSkinProps {
-  readonly surface: "chrome";
-  readonly part: "sidebar";
-  readonly collapsed: boolean;
-  readonly narrow: boolean;
-  readonly ariaLabel: string;
-  readonly defaultClassName: string;
-  readonly children: ReactNode;
-}
-
-/** 顶栏外框可替换皮肤契约。 */
-export interface TopbarChromeSkinProps {
-  readonly surface: "chrome";
-  readonly part: "topbar";
-  readonly narrow: boolean;
-  readonly defaultClassName: string;
-  readonly children: ReactNode;
-}
-
 export interface StageRendererProps {
   readonly manifest: ThemeManifest;
   readonly materialTier: MaterialTier;
@@ -60,18 +39,9 @@ export interface StageRendererProps {
 /** 主题专属独立背景舞台渲染器（挂载于 AppShell 底层，随主题切换动态加载/卸载）。 */
 export type StageRenderer = ComponentType<StageRendererProps>;
 
-/** 核心外壳与交互原语的可替换视觉皮肤映射。皮肤只消费语义 props，绝不接管权限、确认安全或业务逻辑。 */
-export interface ThemeSkinMap {
-  readonly sidebarChrome: ComponentType<SidebarChromeSkinProps>;
-  readonly topbarChrome: ComponentType<TopbarChromeSkinProps>;
-}
-
-export type ThemeSkinSlot = keyof ThemeSkinMap;
-
-/** 复杂主题按需懒加载运行时包：可提供独立背景舞台、原语视觉皮肤与挂载清理钩子。 */
+/** 复杂主题按需懒加载运行时包：可提供独立背景舞台、材质档位探测与挂载清理钩子。 */
 export interface ThemeRuntimeBundle {
   readonly Stage?: StageRenderer;
-  readonly skins?: Partial<ThemeSkinMap>;
   /** 运行时硬件能力探测：由懒加载主题包计算当前浏览器支持的最高材质档位。 */
   readonly probeMaterialTier?: (env: {
     readonly reducedTransparency: boolean;

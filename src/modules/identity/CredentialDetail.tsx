@@ -7,13 +7,13 @@ import { useSources } from "../../ports";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { useNavigation } from "../../navigation";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { Fields } from "../../components/composite/Fields";
-import { FingerprintText } from "../../components/composite/FingerprintText";
+import { FingerprintText } from "../../domain-ui/composite/FingerprintText";
 import { DetailSection, DangerZone } from "../../components/composite/DetailSection";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { TextField } from "../../components/base/TextField";
-import { Time } from "../../components/composite/Time";
+import { Time } from "../../domain-ui/composite/Time";
 
 /** 远程 CLI 证书详情。 */
 export function CredentialDetail({ id }: { kind: string; id: string }) {

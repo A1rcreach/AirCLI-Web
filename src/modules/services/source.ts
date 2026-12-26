@@ -2,7 +2,7 @@ import { toRoot, wireRoot, type ServiceRoot } from "./roots";
 import type { ControlTransport, ExtOpName, SessionChannel, SessionEnd } from "../../control";
 import { base64ToBytes, bytesToBase64, utf8Chunks } from "../../primitive/terminal";
 import type { BackupPolicyInfo, BackupSnapshotInfo, Candidate as ContractCandidate, ComposeImportResult, ComposeNative as ContractComposeNative, ComposePreviewParams, ComposeSetParams, ConfigDiffPlan, ConfigHistoryResult, ConfigVersionResult, DesiredState, DockerNative as ContractDockerNative, ExecFrame, ExecParams, ExtComposeFilesResult, ExtImageCheckResult, NodeRestoreRemap, ProcessSnapshot, RuntimeRef as ContractRuntimeRef, Sample as ContractSample, ServiceAdoptResult, ServiceCreateParams, ServiceInfo, ServiceMonitorConfig, ServiceSpec, ServiceTemplate, ServiceUpdateParams, Support as ContractSupport, SystemdNative as ContractSystemdNative, Text, UnitApplyParams, UnitPreviewParams } from "../../contract/contract";
-import { pickOptions, type ExtArgs, type ParamFrom } from "../../components/composite/runtime-ext";
+import { pickOptions, type ExtArgs, type ParamFrom } from "../../domain-ui/runtime-ext";
 import { isPanelReadOp, PANEL_READERS, panelOf, type PanelData } from "./panels";
 import { toRule, wireRule, type AlertRule, type CollectConfig } from "../../contract/monitor";
 import { includesLiteral } from "../../primitive/includes-literal";

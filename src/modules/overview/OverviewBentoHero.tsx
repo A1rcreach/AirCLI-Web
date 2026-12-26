@@ -21,13 +21,8 @@ import { useI18n } from "../../i18n/i18n-context";
 import { useHydrationReady } from "../../primitive/perf";
 import { StatusIndicator } from "../../primitive/status";
 import { AppLink } from "../../navigation";
-import {
-  HairlineMeter,
-  MetricFlow,
-  WorldTopologyMap,
-  type WorldHostHealth,
-  type WorldMapHost,
-} from "../../components/visual";
+import { HairlineMeter, MetricFlow } from "../../components/visual";
+import { WorldTopologyMap, type WorldHostHealth, type WorldMapHost } from "../../domain-ui/visual";
 import { formatBytes, formatRateParts, type HostWallItem } from "./model";
 import { setOverviewMapMode, useOverviewMapMode } from "./prefs";
 

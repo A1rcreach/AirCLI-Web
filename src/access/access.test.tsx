@@ -168,8 +168,8 @@ describe("架构", () => {
   it("运行时代码不引用权限测试替身", () => {
     expect(runtime.filter((f) => /access\/testing/.test(readFileSync(f, "utf8"))).map(rel)).toEqual([]);
   });
-  it("access 之外只经 access/index（运行时）或 access/ui（界面）引用", () => {
-    const bad = runtime.filter((f) => !rel(f).startsWith("access/")).filter((f) => /from\s+["'][^"']*access\/(?!index\b|ui\b)[^"']+["']/.test(readFileSync(f, "utf8")));
+  it("access 之外只经 access/index 引用（视图组件已剥离至 domain-ui/access）", () => {
+    const bad = runtime.filter((f) => !rel(f).startsWith("access/")).filter((f) => /from\s+["'][^"']*access\/(?!index\b)[^"']+["']/.test(readFileSync(f, "utf8")));
     expect(bad.map(rel)).toEqual([]);
   });
   it("只有传输层直接请求 /api/（op、会话入口与会话通道）；契约只声明路径常量，也只有传输层用它", () => {

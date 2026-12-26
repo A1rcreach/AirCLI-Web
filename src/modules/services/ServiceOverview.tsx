@@ -8,7 +8,7 @@ import { Badge } from "../../components/base/Badge";
 import { Fields } from "../../components/composite/Fields";
 import { HashText } from "../../components/composite/HashText";
 import { Sparkline } from "../../components/composite/Sparkline";
-import { Time } from "../../components/composite/Time";
+import { Time } from "../../domain-ui/composite/Time";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../navigation";
 import { PhaseText } from "./labels";

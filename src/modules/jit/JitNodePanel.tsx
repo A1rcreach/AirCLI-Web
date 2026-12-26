@@ -7,12 +7,12 @@ import { unixSeconds, useNow } from "../../primitive/time";
 import { Badge } from "../../components/base/Badge";
 import { TextField } from "../../components/base/TextField";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { ListSkeleton } from "../../primitive/loading";
 import { StatBand } from "../../components/composite/StatBand";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { Time } from "../../components/composite/Time";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { Time } from "../../domain-ui/composite/Time";
 import type { JITGrantInfo } from "../../contract/contract";
 
 const TTL_PRESETS = [

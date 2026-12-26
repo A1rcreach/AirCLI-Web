@@ -6,6 +6,21 @@ import { getLoadedGsap, loadGsap, runCinematicContext } from "./gsap-engine";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
+
+/** 首帧预置元素透明与位移初态，并返回还原函数（避免冷启动 GSAP 加载前闪出终态）。 */
+function presetEntranceStyle(el: Element, y: number, scale: number): () => void {
+  if (!(el instanceof HTMLElement) && !(el instanceof SVGElement)) {
+    return () => {};
+  }
+  const prevOpacity = el.style.opacity;
+  const prevTransform = el.style.transform;
+  el.style.opacity = "0";
+  el.style.transform = `translate3d(0, ${y}px, 0) scale(${scale})`;
+  return () => {
+    el.style.opacity = prevOpacity;
+    el.style.transform = prevTransform;
+  };
+}
 export interface CinematicRevealOptions {
   /** 初始垂直位移（px，默认 14） */
   readonly y?: number;
@@ -68,11 +83,7 @@ export function useCinematicReveal<T extends Element>(
     }
 
     // 首次冷启动尚未加载 GSAP：首帧绘制前同步预置初态，加载完后无缝从初态补间至终态
-    const htmlEl = el as unknown as HTMLElement;
-    const prevOpacity = htmlEl.style.opacity;
-    const prevTransform = htmlEl.style.transform;
-    htmlEl.style.opacity = "0";
-    htmlEl.style.transform = `translate3d(0, ${y}px, 0) scale(${scale})`;
+    const restoreStyle = presetEntranceStyle(el, y, scale);
 
     const handle = runCinematicContext(el, (gsap) => {
       gsap.to(el, {
@@ -88,8 +99,7 @@ export function useCinematicReveal<T extends Element>(
 
     return () => {
       handle.revert();
-      htmlEl.style.opacity = prevOpacity;
-      htmlEl.style.transform = prevTransform;
+      restoreStyle();
     };
   }, [ref, reduced, disabled, idleReady, y, scale, duration, delay]);
 }

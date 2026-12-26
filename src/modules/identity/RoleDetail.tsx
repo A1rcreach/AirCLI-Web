@@ -5,11 +5,11 @@ import { useI18n } from "../../i18n/i18n-context";
 
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
-import { FingerprintText } from "../../components/composite/FingerprintText";
+import { FingerprintText } from "../../domain-ui/composite/FingerprintText";
 import { DangerZone, DetailSection } from "../../components/composite/DetailSection";
 import { Disclosure } from "../../components/base/Disclosure";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Select } from "../../components/base/Select";
 import { Badge } from "../../components/base/Badge";

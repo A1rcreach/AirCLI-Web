@@ -11,9 +11,9 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Switch } from "../../components/base/Switch";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { MatcherEditor } from "../../components/composite/MatcherEditor";
-import { validateMatchers } from "../../components/composite/matcher-validation";
-import { Time } from "../../components/composite/Time";
+import { MatcherEditor } from "../../domain-ui/composite/MatcherEditor";
+import { validateMatchers } from "../../domain-ui/composite/matcher-validation";
+import { Time } from "../../domain-ui/composite/Time";
 import { FormDialogFooter } from "./FormPrimitives";
 import { formatMatchersSummary, parseListItems, parseStrictInt, validateEntityName } from "./model";
 import {

@@ -262,7 +262,7 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
         importedModules(f.text).some(
           (imp) => /theme\/(?:skins|packs)\//.test(imp) || /theme\/runtime-loader/.test(imp),
         ) ||
-        /\buseThemeSkin\b|\buseThemeStage\b/.test(f.text),
+        /\buseThemeStage\b/.test(f.text),
     );
     expect(moduleSkinOffenders.map((f) => f.rel)).toEqual([]);
 
@@ -724,7 +724,7 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
   const LAYER_ALLOWED_DEPS: Readonly<Record<string, readonly string[]>> = {
     contract: [],
     primitive: [],
-    control: ["contract"],
+    control: ["contract", "primitive"],
     brand: ["primitive"],
     "node-scope": ["primitive"],
     settings: ["contract", "control", "primitive"],
@@ -733,14 +733,15 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
     i18n: ["contract", "primitive", "settings"],
     motion: ["primitive", "settings", "theme"],
     access: ["contract", "control", "i18n", "primitive"],
-    events: ["api", "control", "i18n"],
+    events: ["api", "control"],
     navigation: ["primitive"],
-    components: ["access", "contract", "control", "i18n", "motion", "navigation", "node-scope", "primitive", "settings", "theme"],
-    session: ["access", "api", "components", "control", "i18n", "navigation", "primitive"],
+    components: ["primitive"],
+    session: ["control", "navigation"],
+    "domain-ui": ["access", "api", "components", "contract", "control", "events", "i18n", "navigation", "node-scope", "primitive", "session", "settings", "theme"],
     ports: ["access", "api", "control", "i18n", "node-scope", "primitive", "session", "settings"],
-    layout: ["access", "api", "brand", "components", "contract", "events", "i18n", "motion", "navigation", "node-scope", "primitive", "settings", "theme"],
-    modules: ["access", "api", "brand", "components", "contract", "control", "events", "i18n", "layout", "motion", "navigation", "node-scope", "ports", "primitive", "session", "settings", "theme"],
-    app: ["access", "api", "brand", "components", "contract", "control", "events", "i18n", "layout", "modules", "motion", "navigation", "node-scope", "ports", "primitive", "session", "settings", "theme"],
+    layout: ["access", "api", "brand", "components", "contract", "domain-ui", "events", "i18n", "motion", "navigation", "node-scope", "primitive", "settings", "theme"],
+    modules: ["access", "api", "brand", "components", "contract", "control", "domain-ui", "events", "i18n", "layout", "motion", "navigation", "node-scope", "ports", "primitive", "session", "settings", "theme"],
+    app: ["access", "api", "brand", "components", "contract", "control", "domain-ui", "events", "i18n", "layout", "modules", "motion", "navigation", "node-scope", "ports", "primitive", "session", "settings", "theme"],
     routing: ["app", "brand", "modules", "navigation", "primitive", "session"],
     "(root)": ["app", "routing"],
   };

@@ -1,4 +1,5 @@
-export { createNodeScopeStore, type NodeScopeStore, type NodeScopeTarget } from "./store";
+export { createNodeScopeStore, type NodeScopeStore, type NodeScopeTarget, type NodeScopeTargetInput } from "./store";
+export { asHostId, isHostId, tryHostId, type HostId } from "../primitive/nominal";
 export { NodeScopeProvider } from "./NodeScopeProvider";
 export { useNodeScope } from "./use-node-scope";
 export {

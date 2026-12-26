@@ -29,7 +29,18 @@ interface WorkerScopeLike {
   postMessage(message: AuroraWorkerOutbound): void;
 }
 
-const workerScope = globalThis as unknown as WorkerScopeLike;
+function isWorkerScope(scope: object): scope is WorkerScopeLike {
+  return "postMessage" in scope && typeof scope.postMessage === "function" && "onmessage" in scope;
+}
+
+function getWorkerScope(): WorkerScopeLike {
+  if (!isWorkerScope(globalThis)) {
+    throw new Error("aurora.worker 必须在 Web Worker 上下文中运行");
+  }
+  return globalThis;
+}
+
+const workerScope = getWorkerScope();
 
 let renderer: AuroraWebGLRenderer | null = null;
 let isHidden = false;

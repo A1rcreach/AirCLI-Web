@@ -6,7 +6,7 @@ import { tKey } from "../../i18n/locale";
 import { Checkbox } from "../../components/base/Checkbox";
 import { TextField } from "../../components/base/TextField";
 import { Segmented } from "../../components/base/Segmented";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useSources } from "../../ports";
 import { queryMatchers, useActionMutation } from "../../api";
 import { SCAN_KINDS, scanScopeOf, scopeProblem, type ScanKind } from "./model";

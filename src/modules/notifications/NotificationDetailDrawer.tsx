@@ -10,7 +10,7 @@ import {
   QueueFieldList,
   QueueSection,
   type QueueStepperProps,
-} from "../../components/composite/QueueDetail";
+} from "../../domain-ui/composite/QueueDetail";
 import { unixSeconds } from "../../primitive/time";
 import type { Notification } from "./source";
 import { topicLabel } from "./topic";

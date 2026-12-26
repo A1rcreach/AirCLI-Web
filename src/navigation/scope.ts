@@ -1,5 +1,6 @@
 import { useCurrentRoute } from "./navigation";
 import { LOCAL_HOST_ID } from "../primitive/local-host";
+import { tryHostId, type HostId } from "../primitive/nominal";
 
 
 export type AppScopeKind = "global" | "host" | "governance" | "account";
@@ -45,7 +46,7 @@ export interface GlobalScope {
 export interface HostScope {
   readonly kind: "host";
   /** 解码后的目标主机 ID（"local" 表示本机 Hub） */
-  readonly hostId: string;
+  readonly hostId: HostId;
   /** 单机静态分组侧栏当前激活分区 */
   readonly section: HostSection;
   /** /hosts/<hostId> 之后的子路径（如 ""、"/services"、"/discovery"、"/alerts"、"/certificates"、"/runtimes/docker"、"/sync"） */
@@ -137,7 +138,7 @@ function resolveAccountScope(second: string, third: string): AccountScope {
 export function parseAppScope(pathname: string): AppScope {
   const parts = pathname.split("/").filter(Boolean);
   if (parts[0] === "hosts" && parts[1]) {
-    const hostId = safeDecode(parts[1]);
+    const hostId = tryHostId(safeDecode(parts[1])) ?? LOCAL_HOST_ID;
     const third = parts[2] ?? "";
     const fourth = parts[3] ?? "";
     const section = resolveHostSection(third, fourth);
@@ -195,7 +196,7 @@ export function useAppScope(): AppScope {
 }
 
 /** 当前单机工作区的主机 ID；非单机态回退为 "local"（供从全局跳转单机子页时作为默认目标） */
-export function useCurrentHostId(): string {
+export function useCurrentHostId(): HostId {
   const scope = useAppScope();
   return scope.kind === "host" ? scope.hostId : LOCAL_HOST_ID;
 }

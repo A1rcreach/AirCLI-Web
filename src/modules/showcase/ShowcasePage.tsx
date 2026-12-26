@@ -22,7 +22,7 @@ import { InlineExpand } from "../../components/base/InlineExpand";
 import { useToast } from "../../components/base/toast-context";
 import { Skeleton } from "../../primitive/loading";
 import { Kbd } from "../../components/base/Kbd";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 
 const scales = ["contrail", "dawn", "neutral"] as const;
 const steps: Record<(typeof scales)[number], string[]> = {

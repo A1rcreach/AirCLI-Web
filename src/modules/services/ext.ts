@@ -1,5 +1,5 @@
 import { panels, type Text } from "../../contract/contract";
-import { writeExtensions, type ExtAction } from "../../components/composite/runtime-ext";
+import { writeExtensions, type ExtAction } from "../../domain-ui/runtime-ext";
 import { panelOf, type ServicePanel } from "./panels";
 import type { Service } from "./source";
 
@@ -17,7 +17,7 @@ export {
   type ParamCheck,
   type ParamFrom,
   type ParamValue,
-} from "../../components/composite/runtime-ext";
+} from "../../domain-ui/runtime-ext";
 
 type PanelDescriptor = (typeof panels)[number];
 const PANELS: readonly PanelDescriptor[] = panels;

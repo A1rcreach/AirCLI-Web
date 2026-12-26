@@ -8,12 +8,19 @@ export interface NavigatorConnectionLike {
   readonly connection?: NetworkConnectionLike;
 }
 
+function hasNavigatorConnection(nav: object): nav is NavigatorConnectionLike {
+  if (!("connection" in nav)) return false;
+  const conn = nav.connection;
+  return typeof conn === "object" && conn !== null;
+}
+
 /** 检测用户是否启用了浏览器省流量模式（Data Saver）。 */
 export function isSaveDataEnabled(nav?: NavigatorConnectionLike): boolean {
-  const target =
-    nav ??
-    (typeof navigator !== "undefined" ? (navigator as unknown as NavigatorConnectionLike) : undefined);
-  return target?.connection?.saveData === true;
+  if (nav) return nav.connection?.saveData === true;
+  if (typeof navigator !== "undefined" && hasNavigatorConnection(navigator)) {
+    return navigator.connection?.saveData === true;
+  }
+  return false;
 }
 
 export interface IntentPrefetchOptions {

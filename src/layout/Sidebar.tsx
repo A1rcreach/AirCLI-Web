@@ -1,9 +1,8 @@
-import { createElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import * as Motion from "motion/react-m";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../i18n/i18n-context";
-import { useThemeSkin } from "../theme/theme-context";
 import { SPRING_SNAPPY } from "../primitive/motion";
 import { Tooltip } from "../components/base/Tooltip";
 import { AppLink, useRoutePreload } from "../navigation";
@@ -33,7 +32,6 @@ export function Sidebar({ sections, drawerScopeLabel, ariaLabel = "AirCreach", d
   const { t } = useI18n();
   const { sidebarCollapsed, setSidebarCollapsed, setNavOpen, narrow } = useShell();
   const compact = !drawer && sidebarCollapsed;
-  const sidebarChromeSkin = useThemeSkin("sidebarChrome");
   const defaultClassName = "flex h-full flex-col bg-page select-none";
   const visibleSections = sections.filter((section) => section.items.length > 0);
 
@@ -110,20 +108,15 @@ export function Sidebar({ sections, drawerScopeLabel, ariaLabel = "AirCreach", d
     </>
   );
 
-  if (sidebarChromeSkin) {
-    return createElement(sidebarChromeSkin, {
-      surface: "chrome",
-      part: "sidebar",
-      collapsed: compact,
-      narrow,
-      ariaLabel,
-      defaultClassName,
-      children: content,
-    });
-  }
-
   return (
-    <nav aria-label={ariaLabel} data-surface="chrome" data-part="sidebar" className={defaultClassName}>
+    <nav
+      aria-label={ariaLabel}
+      data-surface="chrome"
+      data-part="sidebar"
+      data-collapsed={compact ? "true" : undefined}
+      data-narrow={narrow ? "true" : undefined}
+      className={defaultClassName}
+    >
       {content}
     </nav>
   );

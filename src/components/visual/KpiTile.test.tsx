@@ -4,7 +4,7 @@ import { resolveHostMeta } from "../../node-scope/host-meta";
 import { I18nProvider } from "../../i18n/I18nProvider";
 import { SettingsProvider } from "../../settings";
 import { createTestSettingSource } from "../../settings/testing";
-import { CapabilityBadges, OsBadge, RegionBadge } from "./HostMetaBadges";
+import { CapabilityBadges, OsBadge, RegionBadge } from "../../domain-ui/visual/HostMetaBadges";
 import { KpiTile } from "./KpiTile";
 import { MetricIcon } from "./MetricIcon";
 

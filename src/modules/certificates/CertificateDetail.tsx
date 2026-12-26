@@ -4,8 +4,8 @@ import { useI18n } from "../../i18n/i18n-context";
 
 import { InspectorContent } from "../../layout/InspectorContent";
 import { Fields } from "../../components/composite/Fields";
-import { ResourceView } from "../../components/composite/ResourceView";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useListDetail } from "../../components/composite/list-detail";
 import { Button } from "../../components/base/Button";
 import { Disclosure } from "../../components/base/Disclosure";

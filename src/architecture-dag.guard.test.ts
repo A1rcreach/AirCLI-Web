@@ -28,9 +28,10 @@ export const LAYER_MAP = {
   access: 1,
   events: 1,
 
-  // L2: 设计系统、导航端口、会话与依赖倒置端口
+  // L2: 设计系统、业务复合视图、导航端口、会话与依赖倒置端口
   navigation: 2,
   components: 2,
+  "domain-ui": 2,
   session: 2,
   ports: 2,
   layout: 2,
@@ -220,6 +221,14 @@ function analyzeVirtualFiles(
           specifier: spec,
           reason: `禁止向上跨层依赖：L${fromLayer}(${fromDir}) → L${toLayer}(${toDir})`,
         });
+      } else if (fromDir === "domain-ui" && toDir === "layout") {
+        violations.push({
+          from: normalized,
+          fromDir,
+          toDir,
+          specifier: spec,
+          reason: "L2 单向约束：domain-ui 不得反向引用 layout（仅允许 layout → domain-ui）",
+        });
       } else if (fromDir === "app" && toDir === "routing") {
         violations.push({
           from: normalized,
@@ -274,32 +283,83 @@ function findThemePackSurfaceViolations(cssText: string): string[] {
 }
 
 /**
- * 基础组件库纯洁性守卫（src/components/base/）：
- * 生产代码只能引用同目录 ./、L0 primitive、以及无头/样式外部包（react / radix-ui / lucide-react / clsx / motion），
- * 严禁耦合 i18n、settings、theme、contract、access、control、node-scope、navigation、routing、modules、app 等业务/宿主层。
+ * 全量通用组件库纯洁性守卫（src/components/**）：
+ * - 整个 src/components/（base + composite + visual + charts）生产代码只能引用同目录 components/* 与 L0 primitive/styles/assets；
+ * - 严禁耦合 i18n、settings、theme、contract、access、control、node-scope、navigation、domain-ui、session、events、api、ports、layout、modules、app 等业务/宿主层；
+ * - components/base/ 额外限制第三方外部包白名单。
  */
 const BASE_UI_KIT_ALLOWED_PACKAGES = new Set(["react", "react-dom", "radix-ui", "lucide-react", "clsx"]);
 
-function findBaseUiKitViolations(files: readonly { relPath: string; content: string }[]): string[] {
+function findComponentsPurityViolations(files: readonly { relPath: string; content: string }[]): string[] {
   const violations: string[] = [];
   for (const file of files) {
-    const absFile = join(SRC_DIR, file.relPath);
+    const normalized = file.relPath.replace(/\\/g, "/");
+    const isBase = normalized.startsWith("components/base/");
+    const absFile = join(SRC_DIR, normalized);
     const specs = extractModuleSpecifiers(absFile, file.content);
     for (const spec of specs) {
       if (!spec.startsWith(".")) {
-        const rootPkg = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0] ?? "";
-        if (!BASE_UI_KIT_ALLOWED_PACKAGES.has(rootPkg) && rootPkg !== "motion") {
-          violations.push(`${file.relPath}: 禁止基础原语引用非白名单外部包 "${spec}"`);
+        if (isBase) {
+          const rootPkg = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0] ?? "";
+          if (!BASE_UI_KIT_ALLOWED_PACKAGES.has(rootPkg) && rootPkg !== "motion") {
+            violations.push(`${normalized}: 禁止基础原语引用非白名单外部包 "${spec}"`);
+          }
         }
         continue;
       }
       const resolved = relative(SRC_DIR, resolve(dirname(absFile), spec)).replace(/\\/g, "/");
-      const insideBase = resolved.startsWith("components/base/") || resolved === "components/base";
-      const insidePrimitive = resolved.startsWith("primitive/") || resolved === "primitive";
-      if (!insideBase && !insidePrimitive) {
-        const targetTop = resolved.split("/")[0] ?? resolved;
-        violations.push(`${file.relPath}: 基础组件库禁止耦合 ${targetTop}（${spec}）`);
+      const targetTop = resolved.split("/")[0] ?? resolved;
+      if (isBase) {
+        const insideBase = resolved.startsWith("components/base/") || resolved === "components/base";
+        const insidePrimitive = targetTop === "primitive";
+        if (!insideBase && !insidePrimitive) {
+          violations.push(`${normalized}: 基础组件库禁止耦合 ${targetTop}（${spec}）`);
+        }
+      } else if (targetTop !== "components" && targetTop !== "primitive" && targetTop !== "styles" && targetTop !== "assets") {
+        violations.push(`${normalized}: 通用组件库 src/components/ 禁止耦合业务/宿主层 ${targetTop}（${spec}）`);
       }
+    }
+  }
+  return violations;
+}
+
+/**
+ * 数据内核纯洁性守卫（src/access / src/events / src/session）：
+ * - 禁止反向依赖 components / domain-ui / layout / modules / app / routing；
+ * - 禁止包含 DOM 视图 JSX 标签（仅允许纯 Context.Provider 包装组件如 AccessProvider）。
+ */
+const DATA_KERNEL_FORBIDDEN_DIRS = new Set(["components", "domain-ui", "layout", "modules", "app", "routing"]);
+
+function findDataKernelUiViolations(files: readonly { relPath: string; content: string }[]): string[] {
+  const violations: string[] = [];
+  for (const file of files) {
+    const normalized = file.relPath.replace(/\\/g, "/");
+    const absFile = join(SRC_DIR, normalized);
+    const specs = extractModuleSpecifiers(absFile, file.content);
+    for (const spec of specs) {
+      if (!spec.startsWith(".")) continue;
+      const resolved = relative(SRC_DIR, resolve(dirname(absFile), spec)).replace(/\\/g, "/");
+      const targetTop = resolved.split("/")[0] ?? resolved;
+      if (DATA_KERNEL_FORBIDDEN_DIRS.has(targetTop)) {
+        violations.push(`${normalized}: 数据内核禁止依赖视图/上层目录 ${targetTop}（${spec}）`);
+      }
+    }
+
+    if (normalized.endsWith(".tsx")) {
+      const sf = ts.createSourceFile(absFile, file.content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      const visitJsx = (node: ts.Node): void => {
+        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+          const tag = node.tagName.getText(sf);
+          const isDomTag = /^[a-z]/.test(tag);
+          const isAllowedProvider = tag.endsWith(".Provider") || tag.endsWith("Context");
+          if (isDomTag || !isAllowedProvider) {
+            const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+            violations.push(`${normalized}:${line + 1}: 数据内核禁止渲染视图组件 <${tag}>（请迁移至 src/domain-ui/）`);
+          }
+        }
+        ts.forEachChild(node, visitJsx);
+      };
+      visitJsx(sf);
     }
   }
   return violations;
@@ -376,29 +436,53 @@ describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫",
     expect(matCss).not.toContain("@supports not at-rule(@property)");
   });
 
-  it("src/components/base/ 全部生产文件保持组件库级纯洁性：零 i18n / settings / theme / contract / 宿主层耦合", () => {
-    const baseDir = join(SRC_DIR, "components", "base");
-    const baseFiles = walkFiles(
-      baseDir,
-      (abs) => /.(ts|tsx)$/.test(abs) && !/.(test|spec).(ts|tsx)$/.test(abs),
+  it("src/components/ 全量生产文件（base + composite + visual + charts）100% 领域无关：零业务/宿主层耦合", () => {
+    const compDir = join(SRC_DIR, "components");
+    const compFiles = walkFiles(
+      compDir,
+      (abs) => /\.(ts|tsx)$/.test(abs) && !/\.(test|spec)\.(ts|tsx)$/.test(abs),
     ).map((abs) => ({
       relPath: relative(SRC_DIR, abs),
       content: readFileSync(abs, "utf8"),
     }));
-    expect(baseFiles.length).toBeGreaterThanOrEqual(28);
-    expect(findBaseUiKitViolations(baseFiles)).toEqual([]);
+    expect(compFiles.length).toBeGreaterThanOrEqual(50);
+    expect(findComponentsPurityViolations(compFiles)).toEqual([]);
   });
 
-  it("核心流状态机与惰性代理零 as unknown as 类型逃生舱", () => {
-    const strictFiles = [
-      "control/realtime-stream-actor.ts",
-      "control/sse.ts",
-      "control/telemetry.ts",
-      "app/lazy-source.ts",
-    ];
+  it("数据内核目录（access / events / session）零视图组件渲染且零反向依赖 UI 层", () => {
+    const kernelFiles = ["access", "events", "session"].flatMap((dir) =>
+      walkFiles(
+        join(SRC_DIR, dir),
+        (abs) => /\.(ts|tsx)$/.test(abs) && !/\.(test|spec)\.(ts|tsx)$/.test(abs),
+      ).map((abs) => ({
+        relPath: relative(SRC_DIR, abs),
+        content: readFileSync(abs, "utf8"),
+      })),
+    );
+    expect(kernelFiles.length).toBeGreaterThanOrEqual(20);
+    expect(findDataKernelUiViolations(kernelFiles)).toEqual([]);
+  });
+
+  it("全仓非生成生产代码零 as unknown as 类型逃生舱", () => {
+    const generated = new Set([
+      "routing/routeTree.gen.ts",
+      "contract/contract.ts",
+      "contract/cli.ts",
+    ]);
+    const prodFiles = walkFiles(
+      SRC_DIR,
+      (abs) => /\.(ts|tsx)$/.test(abs) && !/\.(test|spec)\.(ts|tsx)$/.test(abs),
+    )
+      .map((abs) => ({
+        relPath: relative(SRC_DIR, abs).replace(/\\/g, "/"),
+        content: readFileSync(abs, "utf8"),
+      }))
+      .filter(({ relPath }) => !relPath.startsWith("testing/") && !generated.has(relPath));
+    expect(prodFiles.length).toBeGreaterThan(200);
+
     const hits: string[] = [];
-    for (const rel of strictFiles) {
-      hits.push(...findDoubleUnknownCastViolations(rel, readFileSync(join(SRC_DIR, rel), "utf8")));
+    for (const { relPath, content } of prodFiles) {
+      hits.push(...findDoubleUnknownCastViolations(relPath, content));
     }
     expect(hits).toEqual([]);
   });
@@ -460,23 +544,44 @@ describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫",
       expect(hits[1]).toContain("backdrop-filter");
     });
 
-    it("拦下 components/base 引用 i18n / settings / theme / contract 的宿主耦合", () => {
-      const hits = findBaseUiKitViolations([
+    it("拦下 domain-ui → layout 破坏 L2 单向约束", () => {
+      const res = analyzeVirtualFiles([
+        { relPath: "domain-ui/composite/Bad.tsx", content: 'import { Sidebar } from "../../layout/Sidebar"; export const x = Sidebar;' },
+      ]);
+      expect(res.violations).toHaveLength(1);
+      expect(res.violations[0]?.reason).toContain("domain-ui 不得反向引用 layout");
+    });
+
+    it("拦下 components 全量目录（base / composite / charts / visual）引用业务/宿主层", () => {
+      const hits = findComponentsPurityViolations([
         { relPath: "components/base/BadI18n.tsx", content: 'import { useI18n } from "../../i18n/i18n-context"; export const a = useI18n;' },
-        { relPath: "components/base/BadSettings.tsx", content: 'import { useSettingValue } from "../../settings"; export const b = useSettingValue;' },
-        { relPath: "components/base/BadTheme.tsx", content: 'import { useThemeSkin } from "../../theme/theme-context"; export const c = useThemeSkin;' },
-        { relPath: "components/base/BadContract.tsx", content: 'import { fingerprint } from "../../contract/contract"; export const d = fingerprint;' },
+        { relPath: "components/composite/BadDomain.tsx", content: 'import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout"; export const b = ErrorCallout;' },
+        { relPath: "components/charts/BadTheme.tsx", content: 'import { useTheme } from "../../theme/theme-context"; export const c = useTheme;' },
+        { relPath: "components/visual/BadScope.tsx", content: 'import { resolveRegionMeta } from "../../node-scope/host-meta"; export const d = resolveRegionMeta;' },
       ]);
       expect(hits).toHaveLength(4);
       expect(hits[0]).toContain("i18n");
-      expect(hits[1]).toContain("settings");
+      expect(hits[1]).toContain("domain-ui");
       expect(hits[2]).toContain("theme");
-      expect(hits[3]).toContain("contract");
+      expect(hits[3]).toContain("node-scope");
     });
 
-    it("拦下核心流状态机与惰性代理中的 as unknown as 强转", () => {
+    it("拦下数据内核（access / events / session）导入 UI 层或渲染视图 JSX", () => {
+      const hits = findDataKernelUiViolations([
+        { relPath: "access/BadCard.tsx", content: 'import { Button } from "../components/base/Button"; export const C = () => <div className="x"><Button /></div>;' },
+        { relPath: "events/BadHint.tsx", content: 'export const H = () => <span>hint</span>;' },
+        { relPath: "session/BadMenu.tsx", content: 'import { AccountMenu } from "../domain-ui/session"; export const M = AccountMenu;' },
+      ]);
+      expect(hits.length).toBeGreaterThanOrEqual(4);
+      expect(hits.some((h) => h.includes("components"))).toBe(true);
+      expect(hits.some((h) => h.includes("<div>"))).toBe(true);
+      expect(hits.some((h) => h.includes("<span>"))).toBe(true);
+      expect(hits.some((h) => h.includes("domain-ui"))).toBe(true);
+    });
+
+    it("拦下任意生产文件中的 as unknown as 强转", () => {
       const bad = 'export const x = ({} as unknown as { run(): void });';
-      const hits = findDoubleUnknownCastViolations("control/sse.ts", bad);
+      const hits = findDoubleUnknownCastViolations("primitive/perf/bad.ts", bad);
       expect(hits).toHaveLength(1);
       expect(hits[0]).toContain("as unknown as");
     });

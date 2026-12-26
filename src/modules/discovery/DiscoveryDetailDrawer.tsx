@@ -10,7 +10,7 @@ import {
   QueueFieldList,
   QueueSection,
   type QueueStepperProps,
-} from "../../components/composite/QueueDetail";
+} from "../../domain-ui/composite/QueueDetail";
 import { AppLink, useCurrentHostId } from "../../navigation";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { modeText } from "./model";

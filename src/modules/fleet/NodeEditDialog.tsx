@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useSources } from "../../ports";
 import type { NodeRecord } from "./source";
 

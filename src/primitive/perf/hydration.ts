@@ -54,7 +54,9 @@ function defaultScheduleFrame(cb: FrameRequestCallback): number {
   if (typeof requestAnimationFrame === "function") {
     return requestAnimationFrame(cb);
   }
-  return setTimeout(() => cb(Date.now()), 16) as unknown as number;
+  return typeof window !== "undefined"
+    ? window.setTimeout(() => cb(Date.now()), 16)
+    : Number(setTimeout(() => cb(Date.now()), 16));
 }
 
 function defaultCancelFrame(id: number): void {
@@ -70,7 +72,9 @@ function defaultScheduleIdle(cb: () => void, timeoutMs: number): number {
   if (win && typeof win.requestIdleCallback === "function") {
     return win.requestIdleCallback(cb, { timeout: timeoutMs });
   }
-  return setTimeout(cb, Math.min(timeoutMs, 120)) as unknown as number;
+  return typeof window !== "undefined"
+    ? window.setTimeout(cb, Math.min(timeoutMs, 120))
+    : Number(setTimeout(cb, Math.min(timeoutMs, 120)));
 }
 
 function defaultCancelIdle(id: number): void {

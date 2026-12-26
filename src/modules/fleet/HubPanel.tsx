@@ -7,8 +7,8 @@ import { Badge } from "../../components/base/Badge";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { TextField } from "../../components/base/TextField";
 import { Disclosure } from "../../components/base/Disclosure";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { FingerprintText } from "../../components/composite/FingerprintText";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { FingerprintText } from "../../domain-ui/composite/FingerprintText";
 import type { HubStatus } from "./source";
 import { useSources } from "../../ports";
 

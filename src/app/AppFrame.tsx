@@ -25,7 +25,7 @@ import { StatusBar } from "../layout/StatusBar";
 import { Inspector } from "../layout/Inspector";
 import { useShell } from "../layout/shell-context";
 import { useSignedOutRedirect } from "../session";
-import { AccountMenu } from "../session/AccountMenu";
+import { AccountMenu } from "../domain-ui/session/AccountMenu";
 import { useAppClient, queryKeys } from "../api";
 import { useEventStream } from "../events";
 import { useRegisteredCommands } from "../primitive/command-bus";

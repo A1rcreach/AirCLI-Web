@@ -3,7 +3,7 @@ import type { NotifyChannelInfo, NotifyRouteInfo } from "../../contract/contract
 import { useI18n } from "../../i18n/i18n-context";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Switch } from "../../components/base/Switch";
-import { MatcherEditor } from "../../components/composite/MatcherEditor";
+import { MatcherEditor } from "../../domain-ui/composite/MatcherEditor";
 import { ChannelChipPicker, FormDialogFooter } from "./FormPrimitives";
 import {
   MAX_GROUP_WAIT_SEC,

@@ -7,3 +7,5 @@ export { isFatalSseProbeError, isPermanentSseErrorCode, parseSseErrorPayload, PE
 export type { ExtCallParams, ExtOpName, OpName, OpParams, OpResults } from "./ops";
 export { createControlSessionChannel, type SessionChannel, type SessionEnd, type SessionHandle, type SessionHandlers, type SessionOpenOptions, type WebSocketLike, type ControlSessionChannelOptions } from "./session";
 export { bindTransportNode, createControlTransport, ControlError, isUnsupportedError, type ControlTransport, type ControlResponse, type ControlResponseMeta, type ControlCallOptions, type OpCallArgs, type ConfirmTier, type LoginParams, type LoginResult } from "./transport";
+
+export { asHostId, asServiceId, asSessionId, isHostId, isServiceId, isSessionId, type HostId, type ServiceId, type SessionId } from "../primitive/nominal";

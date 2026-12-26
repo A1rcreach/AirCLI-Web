@@ -1,6 +1,6 @@
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
-import { SessionList } from "../../session/SessionList";
+import { SessionList } from "../../domain-ui/session/SessionList";
 
 /** 个人登录会话一级页面（/account/sessions）：只列、只结束当前登录账号自己的会话。 */
 export function AccountSessionsPage() {

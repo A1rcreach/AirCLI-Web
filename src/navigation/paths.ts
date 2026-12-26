@@ -1,3 +1,5 @@
+import { asBrandedRoutePath, type BrandedRoutePath } from "../primitive/nominal";
+
 /** 只在开发模式挂载的路径（见 src/routing/dev-routes.tsx）；生产构建里不存在。 */
 export type DevRoutePath = "/showcase";
 
@@ -18,3 +20,7 @@ export const toRouterPath = (p: RoutePath): never => p as never;
 
 export type RouteSearch = Record<string, string | number | boolean | readonly string[] | undefined>;
 export type RouteParams = Record<string, string>;
+
+/** 将已注册路由字面量转为名义 BrandedRoutePath。 */
+export const toBrandedRoutePath = (p: RoutePath): BrandedRoutePath => asBrandedRoutePath(p);
+export type { BrandedRoutePath };

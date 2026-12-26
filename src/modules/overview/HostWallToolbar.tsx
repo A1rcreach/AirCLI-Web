@@ -18,7 +18,7 @@ import {
 import { useI18n } from "../../i18n/i18n-context";
 import { AppLink } from "../../navigation";
 import { SPRING_SNAPPY } from "../../primitive/motion";
-import { RegionFlag } from "../../components/visual";
+import { RegionFlag } from "../../domain-ui/visual";
 import type { HostFilter } from "./model";
 import type { OverviewHostView } from "./prefs";
 

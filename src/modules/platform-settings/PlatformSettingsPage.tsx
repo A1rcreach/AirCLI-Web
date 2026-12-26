@@ -1,4 +1,4 @@
-import { AccessFieldset } from "../../access/ui";
+import { AccessFieldset } from "../../domain-ui/access";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { ListSkeleton } from "../../primitive/loading";

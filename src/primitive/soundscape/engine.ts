@@ -114,8 +114,12 @@ const lastCue = new Map<SoundCue, number>();
 
 type AudioContextCtor = new () => AudioContext;
 
+type GlobalAudioScope = typeof globalThis & {
+  readonly webkitAudioContext?: AudioContextCtor;
+};
+
 function resolveCtor(): AudioContextCtor | null {
-  const g = globalThis as unknown as { AudioContext?: AudioContextCtor; webkitAudioContext?: AudioContextCtor };
+  const g: GlobalAudioScope = globalThis;
   return g.AudioContext ?? g.webkitAudioContext ?? null;
 }
 

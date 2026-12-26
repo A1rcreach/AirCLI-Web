@@ -3,7 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { useAppClient, useActionMutation } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 
 export function SsoTicketsTab() {
   const { t } = useI18n();

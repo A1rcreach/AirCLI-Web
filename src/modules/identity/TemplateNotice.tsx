@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { Sparkles } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useAccessState, useAvailability } from "../../access";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { AppLink } from "../../navigation";
 import { TemplateNoticeStore, type TemplateSource } from "./template";
 

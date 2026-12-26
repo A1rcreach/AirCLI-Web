@@ -7,7 +7,7 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Fields } from "../../components/composite/Fields";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../ports";
 import { AppLink } from "../../navigation";

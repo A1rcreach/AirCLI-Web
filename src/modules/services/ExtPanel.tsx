@@ -6,7 +6,7 @@ import { describeCause, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
 import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../ports";
 import { useTargetHostCapability } from "../../ports";

@@ -15,8 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/base/DropdownMenu";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ActionConfirmDialog, type PendingMenuAction } from "../../components/composite/ActionConfirmDialog";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ActionConfirmDialog, type PendingMenuAction } from "../../domain-ui/composite/ActionConfirmDialog";
 import { actionSupport, bootEnabled } from "./model";
 import { extActions, type ExtAction } from "./ext";
 import { ParamExtDialog } from "./ExtActions";

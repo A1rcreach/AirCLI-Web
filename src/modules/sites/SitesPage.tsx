@@ -15,10 +15,10 @@ import {
   type ConfigHistorySource,
   type ConfigPreviewAdapter,
   type ConfigPreviewRequest,
-} from "../../components/composite/config-version";
+} from "../../domain-ui/config-version";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ListDetailContext } from "../../components/composite/list-detail";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { KpiGridSkeleton, Skeleton, TableSkeleton } from "../../primitive/loading";
 import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../ports";

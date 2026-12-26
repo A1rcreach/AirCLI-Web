@@ -2,7 +2,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
 import type { Phase } from "./source";
 
-export { useBytes } from "../../components/composite/runtime-ext";
+export { useBytes } from "../../domain-ui/runtime-ext";
 
 export function usePhaseLabel(): (phase: Phase) => string {
   const { t } = useI18n();

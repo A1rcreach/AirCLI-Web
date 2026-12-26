@@ -3,14 +3,14 @@ import { FileDiff } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Button } from "../../components/base/Button";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import {
   ConfigPreviewDrawer,
   ConfigVersionTimeline,
   type ConfigHistorySource,
   type ConfigPreviewAdapter,
   type ConfigPreviewRequest,
-} from "../../components/composite/config-version";
+} from "../../domain-ui/config-version";
 import { Segmented } from "../../components/base/Segmented";
 import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../ports";

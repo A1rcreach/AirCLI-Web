@@ -2,7 +2,7 @@ import { BellRing } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { ResourceView, type ResourceState } from "../../components/composite/ResourceView";
+import { ResourceView, type ResourceState } from "../../domain-ui/composite/ResourceView";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { AppLink, useCurrentHostId } from "../../navigation";
 import { useMetricLabel } from "./labels";

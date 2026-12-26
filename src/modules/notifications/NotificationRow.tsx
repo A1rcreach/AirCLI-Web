@@ -3,7 +3,7 @@ import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { Badge } from "../../components/base/Badge";
 import { Tooltip } from "../../components/base/Tooltip";
-import { Time } from "../../components/composite/Time";
+import { Time } from "../../domain-ui/composite/Time";
 import { severityDotClass } from "../../primitive/status";
 import type { Notification } from "./source";
 import { topicLabel } from "./topic";

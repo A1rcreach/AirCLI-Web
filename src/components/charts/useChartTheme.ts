@@ -1,5 +1,4 @@
-import { useMemo } from "react";
-import { useTheme } from "../../theme/theme-context";
+import { useMemo, useSyncExternalStore } from "react";
 
 export interface ChartTheme {
   text: string;
@@ -22,13 +21,32 @@ function cssVar(name: string, fallback: string): string {
   return v || fallback;
 }
 
+function readDocumentThemeKey(): string {
+  if (typeof document === "undefined") return "";
+  const root = document.documentElement;
+  return `${root.dataset.theme ?? ""}|${root.dataset.surfaceMode ?? ""}|${root.dataset.materialTier ?? ""}`;
+}
+
+function subscribeDocumentTheme(onChange: () => void): () => void {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
+    return () => {};
+  }
+  const observer = new MutationObserver(() => onChange());
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme", "data-surface-mode", "data-material-tier"],
+  });
+  return () => observer.disconnect();
+}
+
 /**
- * 动态读取 tokens.css 的语义 CSS 变量，保证 ECharts Canvas 与 dark / light / glass 三套主题完全融合，且零字面量色值耦合。
+ * 动态读取 tokens.css 的语义 CSS 变量，保证 ECharts Canvas 与各主题完全融合，
+ * 且通过观测根元素 data-theme 属性保持组件库零主题上下文耦合。
  */
 export function useChartTheme(): ChartTheme {
-  const { theme } = useTheme();
+  const themeKey = useSyncExternalStore(subscribeDocumentTheme, readDocumentThemeKey, () => "");
   return useMemo<ChartTheme>(() => {
-    void theme;
+    void themeKey;
     return {
       text: cssVar("--color-text-primary", "currentColor"),
       textMuted: cssVar("--color-text-tertiary", "currentColor"),
@@ -43,5 +61,5 @@ export function useChartTheme(): ChartTheme {
       tooltipBg: cssVar("--color-bg-overlay", "Canvas"),
       tooltipBorder: cssVar("--color-border-default", "CanvasText"),
     };
-  }, [theme]);
+  }, [themeKey]);
 }

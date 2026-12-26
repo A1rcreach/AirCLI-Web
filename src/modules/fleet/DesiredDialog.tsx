@@ -8,7 +8,7 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { Disclosure } from "../../components/base/Disclosure";
 import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useSources } from "../../ports";
 import {
   DESIRED_INTENTS,

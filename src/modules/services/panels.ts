@@ -5,7 +5,7 @@ import {
   type ExtLogsExportResult,
   type ExtTopResult,
 } from "../../contract/contract";
-import type { ExtensionDescriptor } from "../../components/composite/runtime-ext";
+import type { ExtensionDescriptor } from "../../domain-ui/runtime-ext";
 import type { OpName } from "../../control";
 
 /** 表格单元格：布尔和时间由页面按语言写（是 / 否、本地时间），别的原样 */

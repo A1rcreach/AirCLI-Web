@@ -12,9 +12,9 @@ import { InlineExpand } from "../../components/base/InlineExpand";
 import { Select } from "../../components/base/Select";
 import { Switch } from "../../components/base/Switch";
 import { TextField } from "../../components/base/TextField";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import type { OIDCClientCreated } from "../../contract/contract";
 
 import { OidcSigningKeysCard } from "./OidcSigningKeysCard";

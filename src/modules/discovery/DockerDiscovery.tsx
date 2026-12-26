@@ -4,9 +4,9 @@ import { ArrowDownToLine, Boxes, Container, EyeOff, Eye, Radar, Settings2 } from
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
 import { Badge, type BadgeTone } from "../../components/base/Badge";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { ResourceView } from "../../components/composite/ResourceView";
+import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { describeCause, useAvailability } from "../../access";
 import { useHostQuery, queryKeys, queryMatchers, matchHostDomain, useActionMutation } from "../../api";
 import { useSources } from "../../ports";

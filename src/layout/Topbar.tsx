@@ -1,9 +1,8 @@
-import { createElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import * as Motion from "motion/react-m";
 import { ArrowLeft, Menu, PanelRight, Search } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../i18n/i18n-context";
-import { useThemeSkin } from "../theme/theme-context";
 import { SPRING_SNAPPY } from "../primitive/motion";
 import { Kbd } from "../components/base/Kbd";
 import { Tooltip } from "../components/base/Tooltip";
@@ -49,7 +48,6 @@ export function Topbar({
 }: TopbarProps) {
   const { t } = useI18n();
   const { setCommandOpen, inspectorOpen, setInspectorOpen, setNavOpen, narrow } = useShell();
-  const topbarChromeSkin = useThemeSkin("topbarChrome");
   const defaultClassName = "flex h-full items-center gap-2 border-b border-line-subtle px-3 narrow:border-b-0 narrow:px-4";
 
   const content = (
@@ -173,18 +171,13 @@ export function Topbar({
     </>
   );
 
-  if (topbarChromeSkin) {
-    return createElement(topbarChromeSkin, {
-      surface: "chrome",
-      part: "topbar",
-      narrow,
-      defaultClassName,
-      children: content,
-    });
-  }
-
   return (
-    <header data-surface="chrome" data-part="topbar" className={defaultClassName}>
+    <header
+      data-surface="chrome"
+      data-part="topbar"
+      data-narrow={narrow ? "true" : undefined}
+      className={defaultClassName}
+    >
       {content}
     </header>
   );

@@ -1,15 +1,21 @@
+import { tryHostId, type HostId } from "../primitive/nominal";
 import { STORAGE_KEYS } from "../primitive/storage/keys";
 
 export interface NodeScopeTarget {
-  /** null 表示控制面本机（Hub / Standalone），字符串表示远端 Spoke node_id */
-  nodeId: string | null;
+  /** null 表示控制面本机（Hub / Standalone），HostId 表示远端 Spoke node_id */
+  nodeId: HostId | null;
   /** 节点展示名（若已从名录解析） */
+  label?: string;
+}
+
+export interface NodeScopeTargetInput {
+  nodeId: HostId | string | null;
   label?: string;
 }
 
 export interface NodeScopeStore {
   get(): NodeScopeTarget;
-  set(target: NodeScopeTarget): void;
+  set(target: NodeScopeTargetInput): void;
   reset(): void;
   subscribe(listener: () => void): () => void;
 }
@@ -21,9 +27,10 @@ function readInitial(storage?: Storage): NodeScopeTarget {
   try {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return { nodeId: null };
-    const parsed = JSON.parse(raw) as Partial<NodeScopeTarget>;
-    if (typeof parsed.nodeId === "string" && parsed.nodeId.trim()) {
-      return { nodeId: parsed.nodeId, label: typeof parsed.label === "string" ? parsed.label : undefined };
+    const parsed = JSON.parse(raw) as { nodeId?: unknown; label?: unknown };
+    const hostId = tryHostId(parsed.nodeId);
+    if (hostId) {
+      return { nodeId: hostId, label: typeof parsed.label === "string" ? parsed.label : undefined };
     }
   } catch {
     // ignore corrupted storage
@@ -48,7 +55,8 @@ export function createNodeScopeStore(storage: Storage | undefined = globalThis.s
   return {
     get: () => current,
     set(target) {
-      const normalized: NodeScopeTarget = target.nodeId ? { nodeId: target.nodeId, label: target.label } : { nodeId: null };
+      const hostId = tryHostId(target.nodeId);
+      const normalized: NodeScopeTarget = hostId ? { nodeId: hostId, label: target.label } : { nodeId: null };
       if (current.nodeId === normalized.nodeId && current.label === normalized.label) return;
       current = normalized;
       persist(normalized);

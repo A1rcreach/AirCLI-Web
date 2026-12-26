@@ -7,18 +7,18 @@ import { ScrollRegion } from "../../layout/ScrollRegion";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Skeleton } from "../../primitive/loading";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
-import { InlineError } from "../../components/composite/InlineError";
-import { Time } from "../../components/composite/Time";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
+import { InlineError } from "../../domain-ui/composite/InlineError";
+import { Time } from "../../domain-ui/composite/Time";
 import {
   ConfigPreviewDrawer,
   ConfigVersionTimeline,
   type ConfigHistorySource,
   type ConfigPreviewAdapter,
   type ConfigPreviewRequest,
-} from "../../components/composite/config-version";
+} from "../../domain-ui/config-version";
 import { Segmented } from "../../components/base/Segmented";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
 import { useSources } from "../../ports";

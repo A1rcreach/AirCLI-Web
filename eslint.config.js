@@ -64,6 +64,7 @@ export default tseslint.config(
                 "**/theme", "**/theme/**", "!./theme", "!./theme/**", "!../theme", "!../theme/**",
                 "**/i18n", "**/i18n/**",
                 "**/components", "**/components/**",
+                "**/domain-ui", "**/domain-ui/**",
                 "**/layout", "**/layout/**", "!./layout", "!./layout/**",
                 "**/modules", "**/modules/**",
                 "**/ports", "**/ports/**",
@@ -107,9 +108,9 @@ export default tseslint.config(
     },
   },
   {
-    // L2 components/base 基础组件库级纯洁性：禁止耦合 i18n / settings / theme / contract 及任何业务或宿主层
-    files: ["src/components/base/**/*.{ts,tsx}"],
-    ignores: ["src/components/base/**/*.test.{ts,tsx}"],
+    // L2 components 全量通用组件库纯洁性：禁止耦合 i18n / settings / theme / contract / domain-ui 及任何业务或宿主层
+    files: ["src/components/**/*.{ts,tsx}"],
+    ignores: ["src/components/**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -136,8 +137,37 @@ export default tseslint.config(
                 "**/session", "**/session/**",
                 "**/ports", "**/ports/**",
                 "**/layout", "**/layout/**",
+                "**/domain-ui", "**/domain-ui/**",
               ],
-              message: "src/components/base/ 必须保持独立组件库级纯洁性，仅允许同目录、src/primitive 与无头 UI 外部依赖。",
+              message: "src/components/ 全量通用组件库必须保持领域无关，业务复合件请放 src/domain-ui/。",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // 数据内核（access / events / session）不得反向依赖 UI 组件层或上层模块
+    files: ["src/access/**/*.{ts,tsx}", "src/events/**/*.{ts,tsx}", "src/session/**/*.{ts,tsx}"],
+    ignores: ["src/access/**/*.test.{ts,tsx}", "src/events/**/*.test.{ts,tsx}", "src/session/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            NO_BAG_DIRS,
+            ROUTER_LIBS,
+            ROUTING_INTERNALS,
+            {
+              group: [
+                "**/components", "**/components/**",
+                "**/domain-ui", "**/domain-ui/**",
+                "**/layout", "**/layout/**",
+                "**/modules", "**/modules/**",
+                "**/app", "**/app/**",
+                "**/routing", "**/routing/**",
+              ],
+              message: "数据内核（access / events / session）仅承载纯状态/权限/协议逻辑，视图组件请放 src/domain-ui/。",
             },
           ],
         },

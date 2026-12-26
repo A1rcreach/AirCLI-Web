@@ -16,8 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/base/DropdownMenu";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { ImmersiveFrame, ImmersiveToggle } from "../../components/composite/ImmersiveFrame";
 import { useShortcut } from "../../primitive/keyboard";

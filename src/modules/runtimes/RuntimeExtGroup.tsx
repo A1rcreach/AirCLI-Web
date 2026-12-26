@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Boxes, Database, Layers, MoreHorizontal, Network, Trash2 } from "lucide-react";
 import { showBackendText } from "../../i18n/backend-text";
 import { useI18n } from "../../i18n/i18n-context";
-import { AdminOnly } from "../../access/ui";
+import { AdminOnly } from "../../domain-ui/access";
 import { describeCause, useAdminVisible, useAvailability } from "../../access";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
@@ -15,14 +15,14 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "../../components/base/DropdownMenu";
-import { ActionButton } from "../../components/composite/ActionButton";
-import { ActionConfirmDialog, type PendingMenuAction } from "../../components/composite/ActionConfirmDialog";
-import { InlineError } from "../../components/composite/InlineError";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
+import { ActionConfirmDialog, type PendingMenuAction } from "../../domain-ui/composite/ActionConfirmDialog";
+import { InlineError } from "../../domain-ui/composite/InlineError";
 import { queryMatchers, useActionMutation } from "../../api";
 import { useSources } from "../../ports";
 import { useTargetHostCapability } from "../../ports";
-import type { ExtAction } from "../../components/composite/runtime-ext";
-import { ExtFields, useExtForm } from "../../components/composite/runtime-ext";
+import type { ExtAction } from "../../domain-ui/runtime-ext";
+import { ExtFields, useExtForm } from "../../domain-ui/runtime-ext";
 import { unsupportedReason } from "./model";
 import type { RuntimeStatus } from "./source";
 

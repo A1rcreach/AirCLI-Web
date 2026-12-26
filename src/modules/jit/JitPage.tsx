@@ -10,7 +10,7 @@ import * as m from "motion/react-m";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { Select } from "../../components/base/Select";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { ErrorCallout } from "../../components/composite/ErrorCallout";
+import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { JitNodePanel } from "./JitNodePanel";
 
 export function JitPage() {

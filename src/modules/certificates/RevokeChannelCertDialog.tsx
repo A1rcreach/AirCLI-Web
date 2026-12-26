@@ -3,7 +3,7 @@ import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { Button } from "../../components/base/Button";
 import { Fields } from "../../components/composite/Fields";
-import { ActionButton } from "../../components/composite/ActionButton";
+import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useI18n } from "../../i18n/i18n-context";
 
 import { queryKeys, useActionMutation } from "../../api";

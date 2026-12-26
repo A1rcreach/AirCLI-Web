@@ -9,10 +9,10 @@ import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { CursorPager } from "../../components/composite/CursorPager";
-import { AttemptTimeline } from "../../components/composite/AttemptTimeline";
+import { CursorPager } from "../../domain-ui/composite/CursorPager";
+import { AttemptTimeline } from "../../domain-ui/composite/AttemptTimeline";
 import { EmptyState } from "../../components/composite/EmptyState";
-import { Time } from "../../components/composite/Time";
+import { Time } from "../../domain-ui/composite/Time";
 import { FormDialogFooter } from "./FormPrimitives";
 import { DELIVERY_BATCH_LIMIT } from "./model";
 import {

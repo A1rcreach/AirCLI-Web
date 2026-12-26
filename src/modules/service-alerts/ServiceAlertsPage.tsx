@@ -3,7 +3,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../ports";
 import { Button } from "../../components/base/Button";
-import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
+import { NodeScopeBanner } from "../../domain-ui/composite/NodeScopeBanner";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { AlertsView } from "./AlertsView";
 
