@@ -1,5 +1,6 @@
 import { isUnsupportedError, type ControlTransport } from "../../control";
-import { ChannelCTL, type CertChannelRevokeParams, type ChannelCert as ContractChannelCert, type SiteCert as ContractSiteCert } from "../../contract/contract";
+import { ChannelCTL } from "../../contract/catalog/session";
+import type { CertChannelRevokeParams, ChannelCert as ContractChannelCert, SiteCert as ContractSiteCert } from "../../contract/contract";
 
 /** 站点证书的公开记录（cert.list / cert.show；私钥只在主机代理） */
 export interface SiteCert {

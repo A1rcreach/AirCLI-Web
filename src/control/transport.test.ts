@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fingerprint } from "../contract/contract";
+import { fingerprint } from "../contract/catalog/fingerprint";
 import { createContractGuard } from "./contract-guard";
 import { ControlError, createControlTransport, type ControlResponseMeta } from "./transport";
 

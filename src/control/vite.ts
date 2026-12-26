@@ -1,5 +1,5 @@
 import type { Plugin } from "vite";
-import { fingerprint } from "../contract/contract.ts";
+import { fingerprint } from "../contract/catalog/fingerprint.ts";
 
 /** 产物根目录里的契约指纹文件名（后端 tools/websync 的 FingerprintFile） */
 export const FINGERPRINT_FILE = "contract-fingerprint.txt";

@@ -38,5 +38,8 @@ const cli =
   "export const cliCommands: readonly string[] = [\n" + commands.map((c) => "  " + JSON.stringify(c) + ",\n").join("") + "];\n";
 writeFileSync("src/contract/contract.ts", ts);
 writeFileSync("src/contract/cli.ts", cli);
+const { splitContractCatalogs } = await import("./split-contract-catalogs.mjs");
+splitContractCatalogs(ts);
 console.log("contract:sync: src/contract/contract.ts ← AirCLI-CTL " + commit + "（指纹 " + actual + "）");
 console.log("contract:sync: src/contract/cli.ts ← " + commands.length + " 条 airctl 命令");
+console.log("contract:sync: src/contract/catalog/* ← 按域运行时切片");

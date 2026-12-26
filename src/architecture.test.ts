@@ -3,7 +3,7 @@ import ts from "typescript";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { THEMES } from "./theme/theme";
-import { ops } from "./contract/contract";
+import { ops } from "./contract/catalog/ops";
 
 const src = import.meta.dirname;
 const walk = (d: string): string[] =>
@@ -827,11 +827,11 @@ describe("架构：契约级 internal 操作守卫", () => {
     .filter(([, meta]) => meta.mode === "internal")
     .map(([op]) => op);
 
-  it("运行时代码（除 contract.ts 外）绝不调用或引用任何 internal 类 op", () => {
+  it("运行时代码（除 contract.ts 与 contract/catalog/* 外）绝不调用或引用任何 internal 类 op", () => {
     expect(internalOps.length).toBeGreaterThan(0);
     const pattern = new RegExp(`["'](${internalOps.map((op) => op.replace(/\./g, "\\.")).join("|")})["']`);
     const offenders = runtime
-      .filter((f) => f.rel !== "contract/contract.ts")
+      .filter((f) => f.rel !== "contract/contract.ts" && !f.rel.startsWith("contract/catalog/"))
       .flatMap((f) => {
         const m = pattern.exec(f.text);
         return m ? [`${f.rel}: ${m[1]}`] : [];

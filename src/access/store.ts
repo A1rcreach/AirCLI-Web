@@ -1,4 +1,4 @@
-import { ops as OPS } from "../contract/contract";
+import { ops as OPS } from "../contract/catalog/ops";
 import { evaluate, type Availability, type FactSource, type Need, type Snapshot, type Verdict, type ExplainNeed } from "./model";
 
 export interface AccessState {

@@ -3,7 +3,7 @@
  * 三态帧处理 / 重连 / 退避 / 永久错误与致命 probe 判定统一由 ./sse 引擎承担；
  * 本文件只解析 api.Event 与维护 seq 游标。
  */
-import { fingerprint as contractFingerprint } from "../contract/contract";
+import { fingerprint as contractFingerprint } from "../contract/catalog/fingerprint";
 import {
   createReconnectingSse,
   type SseBackoff,

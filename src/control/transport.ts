@@ -5,7 +5,8 @@
  * 解析统一响应信封 {result, authz_revision} / {error: {code, text, request_id}}（调用方只按 code 判断；text 是契约 messages 里的 err.detail.* 键与参数，由读者按界面语言渲染），并把每次响应携带的 authz_revision 广播给订阅者（权限模块据此判断快照是否过期）。
  * 确认档位令牌按 "<tier>:<op>" 写进确认头；档位由创建时注入的 confirmTier 解析（应用里接权限快照），调用方不传。
  */
-import { fingerprint as contractFingerprint, type ConfirmTier } from "../contract/contract";
+import { fingerprint as contractFingerprint } from "../contract/catalog/fingerprint";
+import type { ConfirmTier } from "../contract/contract";
 import type { ExtCallParams, ExtOpName, OpName, OpParams, OpResults } from "./ops";
 
 export type { ConfirmTier };

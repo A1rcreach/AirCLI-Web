@@ -127,6 +127,17 @@ export class QualityRegulator {
     return this.strainStreak;
   }
 
+  /** 已稳定在 full 且无承压/恢复条纹：允许轨 B 静止休眠。 */
+  isSettledAtFull(): boolean {
+    return (
+      !this.suspended &&
+      this.levelIndex === 0 &&
+      this.strainStreak === 0 &&
+      this.hardStreak === 0 &&
+      this.recoveryStreak === 0
+    );
+  }
+
   recordWindow(sample: QualityWindowSample): QualityDecision {
     const prev = this.snapshot;
     if (sample.elapsedSinceStartMs < this.gracePeriodMs) {
@@ -252,24 +263,35 @@ function snapshotsEqual(a: RenderQualitySnapshot, b: RenderQualitySnapshot): boo
   );
 }
 
-const MONITOR_WINDOW_MS = 1000;
-/** 严重掉帧判定：帧间隔 > 50ms（约 < 20fps）。省电 30fps 的 ~33ms 帧间隔不计入。 */
-const SEVERE_DROP_INTERVAL_MS = 50;
-
 export interface QualityMonitorRunnerOptions {
   readonly regulator: QualityRegulator;
   readonly onDecision: (decision: QualityDecision) => void;
   readonly now?: () => number;
+  /** 无交互且质量为 full 时，停止 rAF 的静止阈值（默认 8000ms） */
+  readonly idleSleepMs?: number;
+  /** 与 QualityRegulator 冷启动宽限期对齐：宽限期内不休眠（默认 5000ms） */
+  readonly gracePeriodMs?: number;
 }
 
+const MONITOR_WINDOW_MS = 1000;
+/** 帧间隔超过该值计为一次严重掉帧（约 <20fps）。省电 30fps 的 ~33ms 帧间隔不计入。 */
+const SEVERE_DROP_INTERVAL_MS = 50;
+/** 静止休眠默认阈值：无指针/键盘/滚轮活动且质量 full 时停表 */
+const DEFAULT_IDLE_SLEEP_MS = 8000;
+const DEFAULT_MONITOR_GRACE_MS = 5000;
+
+const ACTIVITY_EVENTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart", "scroll"] as const;
+
 /**
- * 轨 B 轻量运行时监测循环：单 rAF 计数、每秒结算一个窗口。
- * 质量降档与 Layer 3 挂起期间均持续运行（恢复监测），仅在切后台时暂停、回前台继续。
+ * 轨 B 采样循环：交互/动画期 60fps 窗口采样；质量已降档或挂起时持续监测以便恢复；
+ * 质量 full 且静止超过阈值后休眠 rAF，交互瞬间唤醒——降级判断不因休眠变迟钝。
  */
 export class QualityMonitorRunner {
   private readonly regulator: QualityRegulator;
   private readonly onDecision: QualityMonitorRunnerOptions["onDecision"];
   private readonly now: () => number;
+  private readonly idleSleepMs: number;
+  private readonly gracePeriodMs: number;
   private active = false;
   private rafId: number | null = null;
   private startedAt = 0;
@@ -277,16 +299,25 @@ export class QualityMonitorRunner {
   private severeDrops = 0;
   private windowStart = 0;
   private lastFrameTs = 0;
+  private lastActivityAt = 0;
   private visibilityListener: (() => void) | null = null;
+  private activityListener: (() => void) | null = null;
 
   constructor(options: QualityMonitorRunnerOptions) {
     this.regulator = options.regulator;
     this.onDecision = options.onDecision;
     this.now = options.now ?? (() => (typeof performance !== "undefined" ? performance.now() : Date.now()));
+    this.idleSleepMs = options.idleSleepMs ?? DEFAULT_IDLE_SLEEP_MS;
+    this.gracePeriodMs = options.gracePeriodMs ?? DEFAULT_MONITOR_GRACE_MS;
   }
 
   isRunning(): boolean {
     return this.active && this.rafId !== null;
+  }
+
+  /** 是否处于启用但已静止休眠（无 rAF） */
+  isDormant(): boolean {
+    return this.active && this.rafId === null;
   }
 
   setEnabled(enabled: boolean): void {
@@ -295,13 +326,51 @@ export class QualityMonitorRunner {
     if (!enabled) {
       this.stopLoop();
       this.detachVisibility();
+      this.detachActivity();
       return;
     }
     this.startedAt = this.now();
+    this.lastActivityAt = this.startedAt;
     this.attachVisibility();
+    this.attachActivity();
     if (typeof document === "undefined" || document.visibilityState !== "hidden") {
       this.startLoop();
     }
+  }
+
+  /** 外部关键路径（主题切换揭幕等）主动唤醒采样 */
+  nudge(): void {
+    if (!this.active) return;
+    this.lastActivityAt = this.now();
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    this.startLoop();
+  }
+
+  private canSleep(now: number): boolean {
+    if (now - this.startedAt < this.gracePeriodMs) return false;
+    if (!this.regulator.isSettledAtFull()) return false;
+    return now - this.lastActivityAt >= this.idleSleepMs;
+  }
+
+  private attachActivity(): void {
+    if (typeof window === "undefined" || this.activityListener) return;
+    this.activityListener = () => {
+      this.lastActivityAt = this.now();
+      if (this.active && (typeof document === "undefined" || document.visibilityState !== "hidden")) {
+        this.startLoop();
+      }
+    };
+    for (const type of ACTIVITY_EVENTS) {
+      window.addEventListener(type, this.activityListener, { passive: true, capture: true });
+    }
+  }
+
+  private detachActivity(): void {
+    if (!this.activityListener || typeof window === "undefined") return;
+    for (const type of ACTIVITY_EVENTS) {
+      window.removeEventListener(type, this.activityListener, { capture: true } as EventListenerOptions);
+    }
+    this.activityListener = null;
   }
 
   private attachVisibility(): void {
@@ -310,6 +379,7 @@ export class QualityMonitorRunner {
       if (document.visibilityState === "hidden") {
         this.stopLoop();
       } else if (this.active) {
+        this.lastActivityAt = this.now();
         this.startLoop();
       }
     };
@@ -349,6 +419,12 @@ export class QualityMonitorRunner {
           elapsedSinceStartMs: now - this.startedAt,
         });
         if (decision.changed) this.onDecision(decision);
+
+        // 宽限期后、稳定 full、且静止超过阈值 → 休眠 rAF；承压条纹/降档/挂起时持续监测
+        if (this.canSleep(now)) {
+          this.rafId = null;
+          return;
+        }
       }
       this.rafId = requestAnimationFrame(tick);
     };
@@ -370,7 +446,6 @@ export class QualityMonitorRunner {
     this.rafId = null;
     this.lastFrameTs = 0;
   }
-
 }
 
 /**

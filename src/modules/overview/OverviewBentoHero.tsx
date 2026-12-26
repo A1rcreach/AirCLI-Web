@@ -146,7 +146,7 @@ export function OverviewBentoHero({
       <div
         data-cinematic-item=""
         data-part="overview-pulse-strip"
-        data-surface="elevated" className="ac-elevated-strip grid grid-cols-1 divide-y divide-line-subtle/60 px-3 py-2.5 narrow:grid-cols-2 narrow:divide-y-0 compact:grid-cols-[minmax(0,1.2fr)_minmax(0,1.35fr)_minmax(0,0.9fr)_minmax(0,1.15fr)_auto] compact:items-center compact:divide-x compact:divide-line-subtle/50 compact:px-1.5 compact:py-2"
+        data-surface="elevated" className="ac-elevated-strip grid min-h-[4.75rem] grid-cols-1 divide-y divide-line-subtle/60 px-3 py-2.5 narrow:grid-cols-2 narrow:divide-y-0 compact:min-h-[3.25rem] compact:grid-cols-[minmax(0,1.2fr)_minmax(0,1.35fr)_minmax(0,0.9fr)_minmax(0,1.15fr)_auto] compact:items-center compact:divide-x compact:divide-line-subtle/50 compact:px-1.5 compact:py-2"
       >
         {/* 1. 在线主机 + 点亮地区 */}
         <div className="flex flex-col gap-1.5 py-1.5 compact:px-3.5 compact:py-0.5">
@@ -374,7 +374,7 @@ export function OverviewBentoHero({
             <div
               aria-hidden
               data-hydration-placeholder="world-map"
-              className="h-[280px] w-full compact:h-[304px]"
+              className="h-[280px] min-h-[280px] w-full compact:h-[304px] compact:min-h-[304px]"
             />
           )}
         </div>

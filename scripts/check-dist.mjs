@@ -131,6 +131,29 @@ for (const marker of glassLeakMarkers) {
 // chunk 名对应 vite.config.ts build.rolldownOptions.output.codeSplitting 的分组名；
 // marker 为库内部特征串，用于发现分包组失效、依赖被并入其它 chunk 的情况。
 // 终端为本仓自研 src/primitive/terminal（无 xterm 等第三方依赖），不在此列。
+
+// 4b. i18n / 契约 messages 不得双份进入首屏静态闭包
+{
+  // 动态 import 的语言包文件名由打包器决定，用内容特征检测：中英完整目录不得同时出现在同一首屏 JS 内
+  let zhHits = 0;
+  let enHits = 0;
+  const zhMarker = /主机态势|旗舰全局/;
+  const enMarker = /Host wall|Global host/;
+  for (const [, text] of initialText) {
+    if (zhMarker.test(text)) zhHits += 1;
+    if (enMarker.test(text)) enHits += 1;
+  }
+  if (zhHits > 0 && enHits > 0) {
+    fail("i18n 双语词典同时泄漏进首屏静态闭包（应按语言动态分包）");
+  }
+  // 契约 messages 目录（backend-text）应动态装载，不应再与 ops/fingerprint 绑在同一首屏 contract chunk 内
+  for (const [name, text] of initialText) {
+    if (/^contract-[\w-]+\.js$/.test(name) && /err\.detail\.access\.admin_locked_rules_change/.test(text)) {
+      fail("契约 messages 目录仍在首屏 contract chunk 内（应动态装载）：" + name);
+    }
+  }
+}
+
 const lazyHeavyDeps = [
   { label: "ECharts 图表库（echarts / zrender）", chunk: /^vendor-charts-[\w-]+\.js$/, markers: [/\bseriesIndex\b/] },
   {

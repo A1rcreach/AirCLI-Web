@@ -7,7 +7,8 @@ import { queryKeys, useAppClient } from "../api";
 import { useEventStatus, type EventStreamStatus } from "../events";
 import { useNodeScope } from "../node-scope";
 import { LOCAL_HOST_ID } from "../primitive/local-host";
-import { fingerprint, type NodeInfo } from "../contract/contract";
+import { fingerprint } from "../contract/catalog/fingerprint";
+import type { NodeInfo } from "../contract/contract";
 
 const EVENT_STATUS_DISPLAY = {
   live: { ok: true, warn: false, labelKey: "status.live" },

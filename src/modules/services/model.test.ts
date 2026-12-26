@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extensions } from "../../contract/contract";
+import { extensions } from "../../contract/catalog/extensions";
 import { checkParam, initialParams, type ExtParam } from "./ext";
 import {
   parseCommandLine,

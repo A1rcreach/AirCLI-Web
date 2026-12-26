@@ -99,3 +99,5 @@ export const zhCN = {
   ...configVersion,
   ...topology,
 } as const;
+
+export type ZhCNMessageKey = keyof typeof zhCN;

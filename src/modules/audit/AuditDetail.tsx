@@ -34,7 +34,7 @@ import {
 } from "./model";
 import type { AuditSearch } from "./search";
 import type { DecisionRecord, ExecRecord } from "./source";
-import { ops } from "../../contract/contract";
+import { ops } from "../../contract/catalog/ops";
 import { unixSeconds } from "../../primitive/time";
 
 /**

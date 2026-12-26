@@ -3,7 +3,8 @@
  * 后端经 air-kit/go/authz 鉴权与 FieldSet 裁剪后推送 NodeTelemetrySnapshot（事件名 telemetry）。
  * 连接、退避、Generation Token 与探活竞态收口全部由通用 RealtimeStreamActor 驱动；本文件只维护类型化帧解码、快照缓存与可见性通知节流。
  */
-import { fingerprint, type NodeTelemetrySnapshot, type TelemetrySeriesPoint } from "../contract/contract";
+import { fingerprint } from "../contract/catalog/fingerprint";
+import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../contract/contract";
 import {
   createRealtimeStreamActor,
   type EventSourcePort,

@@ -297,6 +297,65 @@ describe("轨 B 监测循环（QualityMonitorRunner）", () => {
     rafSpy.mockRestore();
     cancelSpy.mockRestore();
   });
+
+  it("质量 full 且静止超过阈值后休眠 rAF；交互立即唤醒；承压/挂起期间不休眠", () => {
+    const callbacks = new Map<number, FrameRequestCallback>();
+    let nextId = 1;
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      const id = nextId++;
+      callbacks.set(id, cb);
+      return id;
+    });
+    const cancelSpy = vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+      callbacks.delete(id);
+    });
+
+    let now = 0;
+    const step = (dt: number) => {
+      now += dt;
+      const pending = [...callbacks.entries()];
+      callbacks.clear();
+      for (const [, cb] of pending) cb(now);
+    };
+    const runFor = (seconds: number, fps: number) => {
+      const dt = 1000 / fps;
+      for (let i = 0; i < Math.round(seconds * fps); i += 1) step(dt);
+    };
+
+    const reg = new QualityRegulator();
+    const runner = new QualityMonitorRunner({
+      regulator: reg,
+      onDecision: () => undefined,
+      now: () => now,
+      idleSleepMs: 2000,
+      gracePeriodMs: 5000,
+    });
+    runner.setEnabled(true);
+    expect(runner.isRunning()).toBe(true);
+
+    runFor(5, 60); // 冷启动宽限期：即使已静止也不休眠
+    expect(reg.getState().level).toBe("full");
+    expect(runner.isDormant()).toBe(false);
+
+    runFor(3, 60); // 宽限后静止超过阈值 → 休眠
+    expect(runner.isDormant()).toBe(true);
+    expect(runner.isRunning()).toBe(false);
+
+    window.dispatchEvent(new Event("pointerdown"));
+    expect(runner.isRunning()).toBe(true);
+
+    // 独立路径：持续卡顿应完成挂起，且挂起后不因静止休眠
+    runFor(12, 10);
+    expect(reg.getState().shaderSuspended).toBe(true);
+    expect(runner.isRunning()).toBe(true);
+    runFor(3, 10);
+    expect(runner.isRunning()).toBe(true);
+    expect(runner.isDormant()).toBe(false);
+
+    runner.setEnabled(false);
+    rafSpy.mockRestore();
+    cancelSpy.mockRestore();
+  });
 });
 
 describe("轨 A：默认零开销门控观测采集器（PerfTelemetryCollector）", () => {

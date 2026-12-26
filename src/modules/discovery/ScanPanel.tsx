@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ScanSearch } from "lucide-react";
-import { runtimes } from "../../contract/contract";
+import { runtimes } from "../../contract/catalog/runtimes";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
 import { Checkbox } from "../../components/base/Checkbox";

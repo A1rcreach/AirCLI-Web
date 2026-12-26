@@ -7,17 +7,19 @@ import { createControlSources } from "./app/sources";
 import { RouterHost } from "./routing/RouterHost";
 import { bootstrapApp } from "./app/bootstrap";
 
-bootstrapApp();
+const { whenReady } = bootstrapApp();
 
 const root = document.getElementById("root");
 if (!root) {
   throw new Error("root element missing");
 }
 
-createRoot(root).render(
-  <StrictMode>
-    <AppProviders sources={createControlSources()}>
-      <RouterHost />
-    </AppProviders>
-  </StrictMode>,
-);
+void whenReady.then(() => {
+  createRoot(root).render(
+    <StrictMode>
+      <AppProviders sources={createControlSources()}>
+        <RouterHost />
+      </AppProviders>
+    </StrictMode>,
+  );
+});

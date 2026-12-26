@@ -1,4 +1,5 @@
-import { panels, type Text } from "../../contract/contract";
+import { panels } from "../../contract/catalog/panels";
+import type { Text } from "../../contract/contract";
 import { writeExtensions, type ExtAction } from "../../domain-ui/runtime-ext";
 import { panelOf, type ServicePanel } from "./panels";
 import type { Service } from "./source";

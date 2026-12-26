@@ -1,5 +1,6 @@
 import { isUnsupportedError, type ControlTransport, type OpCallArgs, type OpName } from "../../control";
-import { ChannelRemote, type AccountBindParams, type AccountInfo, type ChannelCert, type Cond, type FieldSet, type Role as ContractRole, type RoleRule as ContractRoleRule, type RoleVersion as ContractRoleVersion } from "../../contract/contract";
+import { ChannelRemote } from "../../contract/catalog/session";
+import type { AccountBindParams, AccountInfo, ChannelCert, Cond, FieldSet, Role as ContractRole, RoleRule as ContractRoleRule, RoleVersion as ContractRoleVersion } from "../../contract/contract";
 
 /** 账号（identity.account.list；从不带密码或 TOTP 密钥） */
 export interface Account {

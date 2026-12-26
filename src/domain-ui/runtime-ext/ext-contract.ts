@@ -1,4 +1,5 @@
-import { extensions, type Danger, type ExtScope, type Undo } from "../../contract/contract";
+import { extensions } from "../../contract/catalog/extensions";
+import type { Danger, ExtScope, Undo } from "../../contract/contract";
 import type { ExtCallParams, ExtOpName } from "../../control";
 
 export type ExtensionDescriptor = (typeof extensions)[number];

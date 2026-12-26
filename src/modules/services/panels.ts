@@ -1,9 +1,9 @@
-import {
-  extensions,
-  panels,
-  type ExtComposeShowResult,
-  type ExtLogsExportResult,
-  type ExtTopResult,
+import { extensions } from "../../contract/catalog/extensions";
+import { panels } from "../../contract/catalog/panels";
+import type {
+  ExtComposeShowResult,
+  ExtLogsExportResult,
+  ExtTopResult,
 } from "../../contract/contract";
 import type { ExtensionDescriptor } from "../../domain-ui/runtime-ext";
 import type { OpName } from "../../control";

@@ -1,34 +1,47 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { describe, expect, it } from "vitest";
-import { CATALOGS, detectLocale, isMessageKey, tKey, translate } from "./locale";
+import { beforeAll, describe, expect, it } from "vitest";
+import { detectLocale, isMessageKey, tKey, translate } from "./locale";
+import { ensureCatalog, installCatalogForTests, resetCatalogRegistryForTests } from "./catalog-registry";
 import { zhCN } from "./messages/zh-CN";
+import { en } from "./messages/en";
 import { devZhCN } from "./messages/dev";
+import type { Messages } from "./locale-types";
 
 function placeholders(s: string): string[] {
   return [...new Set([...s.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1] ?? ""))].sort();
 }
 
 describe("i18n", () => {
+  beforeAll(async () => {
+    resetCatalogRegistryForTests();
+    installCatalogForTests("zh-CN", zhCN as Messages);
+    installCatalogForTests("en", en as Messages);
+    await ensureCatalog("zh-CN");
+    await ensureCatalog("en");
+  });
+
   it("中英文键完全一致且译文均非空", () => {
-    const zh = Object.keys(CATALOGS["zh-CN"]).sort();
-    expect(Object.keys(CATALOGS.en).sort()).toEqual(zh);
-    for (const v of Object.values(CATALOGS["zh-CN"])) expect(v.trim()).not.toBe("");
-    for (const v of Object.values(CATALOGS.en)) expect(v.trim()).not.toBe("");
+    const zhKeys = Object.keys(zhCN).sort();
+    expect(Object.keys(en).sort()).toEqual(zhKeys);
+    for (const v of Object.values(zhCN)) expect(v.trim()).not.toBe("");
+    for (const v of Object.values(en)) expect(v.trim()).not.toBe("");
   });
   it("中英文占位符集合完全一致", () => {
     const mismatches: string[] = [];
-    for (const key of Object.keys(CATALOGS["zh-CN"]) as (keyof typeof CATALOGS["zh-CN"])[]) {
-      const zh = placeholders(CATALOGS["zh-CN"][key]);
-      const en = placeholders(CATALOGS.en[key]);
-      if (zh.join(",") !== en.join(",")) {
-        mismatches.push(`${key}: zh={${zh.join(",")}} en={${en.join(",")}}`);
+    for (const key of Object.keys(zhCN) as (keyof typeof zhCN)[]) {
+      const zhPh = placeholders(zhCN[key]);
+      const enPh = placeholders(en[key]);
+      if (zhPh.join(",") !== enPh.join(",")) {
+        mismatches.push(`${key}: zh={${zhPh.join(",")}} en={${enPh.join(",")}}`);
       }
     }
     expect(mismatches).toEqual([]);
   });
   it("占位符替换", () => {
-    expect(translate("en", "confirm.holdHint", { seconds: "1.2" })).toBe("Hold for 1.2s to confirm; release to cancel. Keyboard: hold Space or Enter.");
+    expect(translate("en", "confirm.holdHint", { seconds: "1.2" })).toBe(
+      "Hold for 1.2s to confirm; release to cancel. Keyboard: hold Space or Enter.",
+    );
   });
   it("tKey 与 isMessageKey 编译期/运行时行为", () => {
     const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate("en", key, vars);
@@ -50,6 +63,15 @@ describe("i18n", () => {
     const { literals, prefixes } = scanSources();
     const dead = Object.keys(devZhCN).filter((key) => !reachable(key, literals, prefixes));
     expect(dead).toEqual([]);
+  });
+  it("ensureCatalog 并发共享同一 Promise 且可切换语言", async () => {
+    resetCatalogRegistryForTests();
+    const [a, b] = await Promise.all([ensureCatalog("en"), ensureCatalog("en")]);
+    expect(a).toBe(b);
+    expect(a["shell.theme.dark"]).toBeTruthy();
+    const zh = await ensureCatalog("zh-CN");
+    expect(zh["shell.theme.dark"]).toBeTruthy();
+    expect(zh["shell.theme.dark"]).not.toEqual(a["shell.theme.dark"]);
   });
 });
 
@@ -92,3 +114,4 @@ function walk(dir: string): string[] {
   }
   return out;
 }
+

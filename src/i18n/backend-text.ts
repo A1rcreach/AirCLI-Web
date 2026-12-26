@@ -1,4 +1,5 @@
-import { messages, type MessageParamKind, type Text } from "../contract/contract";
+import type { MessageParamKind, Text } from "../contract/contract";
+import { getContractMessages } from "../contract/catalog/messages-registry";
 import { createFormatter, formatDuration, type Formatter } from "./format";
 import type { Locale } from "./locale";
 import { fromUnixMillis } from "../primitive/time";
@@ -16,7 +17,21 @@ interface Entry {
   readonly kinds: ReadonlyMap<string, MessageParamKind>;
 }
 
-const CATALOG: ReadonlyMap<string, Entry> = new Map(messages.map((m) => [m.key, { text: m.text, kinds: new Map(m.params.map((p) => [p.name, p.kind])) }]));
+let catalogCache: ReadonlyMap<string, Entry> | undefined;
+let catalogSource: ReturnType<typeof getContractMessages>;
+
+const EMPTY_CATALOG: ReadonlyMap<string, Entry> = new Map();
+
+function getCatalog(): ReadonlyMap<string, Entry> {
+  const messages = getContractMessages();
+  if (!messages) return catalogCache ?? EMPTY_CATALOG;
+  if (catalogCache && catalogSource === messages) return catalogCache;
+  catalogSource = messages;
+  catalogCache = new Map(
+    messages.map((m) => [m.key, { text: m.text, kinds: new Map(m.params.map((p) => [p.name, p.kind])) }]),
+  );
+  return catalogCache;
+}
 
 /** 一个参数按类型变成要显示的文字；值不合类型（后端不会发）就原样显示。 */
 function formatArg(kind: MessageParamKind | undefined, value: string, locale: Locale, format: Formatter): string {
@@ -38,7 +53,7 @@ export function showBackendText(text: BackendText | undefined | null, render: (t
 
 /** 契约里有没有这个键 */
 export function hasBackendMessage(key: string): boolean {
-  return CATALOG.has(key);
+  return getCatalog().has(key);
 }
 
 /** 界面要显示的错误详情：ControlError 带 text 时按契约渲染，否则用 Error.message */
@@ -56,7 +71,7 @@ export function errorDetail(err: unknown, render: (text: BackendText) => string)
  */
 export function renderBackendText(locale: Locale, text: BackendText, format: Formatter = createFormatter(locale)): string {
   if (!text.key) return "";
-  const entry = CATALOG.get(text.key);
+  const entry = getCatalog().get(text.key);
   const template = entry?.text[locale] ?? text.key;
   const args = text.args ?? {};
   return template.replace(/\{(\w+)(?::\w+)?\}/g, (match, name: string) => {

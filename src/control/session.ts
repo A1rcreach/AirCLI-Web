@@ -7,7 +7,9 @@
  * 1006 是连接被拒或断网（可能是升级前的 401、403、400），此时用一个轻量的读 op 探一下（probe），让登录与契约守卫按平常的路径处理。
  * 一条连接一个会话；断了就结束，不能接回（重连是新会话，要重新确认）。
  */
-import { SessionChannelPath, SessionProtocol, fingerprint as contractFingerprint, type ConfirmTier, type Text } from "../contract/contract";
+import { SessionChannelPath, SessionProtocol } from "../contract/catalog/session";
+import { fingerprint as contractFingerprint } from "../contract/catalog/fingerprint";
+import type { ConfirmTier, Text } from "../contract/contract";
 import { ControlError } from "./transport";
 import type { OpName } from "./ops";
 
