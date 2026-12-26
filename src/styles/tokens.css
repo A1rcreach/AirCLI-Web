@@ -471,22 +471,19 @@
     radial-gradient(52% 36% at 84% -6%, rgb(194 237 255 / 0.13), transparent 66%),
     radial-gradient(42% 28% at 54% 2%, rgb(159 216 255 / 0.08), transparent 64%);
   --stage-backdrop:
-    radial-gradient(58% 42% at 22% 12%, rgb(226 236 242 / 0.09), transparent 68%),
-    radial-gradient(54% 40% at 82% 16%, rgb(134 222 232 / 0.10), transparent 68%),
-    radial-gradient(46% 34% at 60% 62%, rgb(240 224 192 / 0.05), transparent 68%),
-    linear-gradient(180deg, rgb(17 18 20 / 0.42) 0%, rgb(9 9 13 / 0.08) 60%, transparent 100%);
+    radial-gradient(58% 42% at 22% 12%, rgb(255 210 227 / 0.10), transparent 68%),
+    radial-gradient(54% 40% at 82% 16%, rgb(194 237 255 / 0.10), transparent 68%),
+    radial-gradient(46% 34% at 60% 62%, rgb(159 216 255 / 0.06), transparent 68%),
+    linear-gradient(180deg, rgb(18 19 25 / 0.42) 0%, rgb(9 9 13 / 0.08) 60%, transparent 100%);
   --stage-aurora-ribbon-a:
-    radial-gradient(56% 44% at 22% 20%, rgb(214 228 236 / 0.22), transparent 68%),
-    radial-gradient(50% 42% at 74% 18%, rgb(134 222 232 / 0.24), transparent 68%),
-    linear-gradient(116deg, transparent 8%, rgb(226 236 242 / 0.22) 34%, rgb(240 224 192 / 0.14) 56%, rgb(150 226 236 / 0.22) 78%, transparent 94%);
+    radial-gradient(56% 44% at 22% 20%, rgb(255 196 220 / 0.22), transparent 68%),
+    radial-gradient(50% 42% at 74% 18%, rgb(159 216 255 / 0.22), transparent 68%),
+    linear-gradient(116deg, transparent 8%, rgb(255 210 227 / 0.20) 34%, rgb(255 196 220 / 0.18) 56%, rgb(194 237 255 / 0.24) 78%, transparent 94%);
   --stage-aurora-ribbon-b:
-    radial-gradient(48% 40% at 76% 46%, rgb(150 226 236 / 0.22), transparent 66%),
-    radial-gradient(46% 38% at 32% 54%, rgb(240 224 192 / 0.12), transparent 68%),
-    linear-gradient(132deg, transparent 14%, rgb(134 222 232 / 0.18) 46%, rgb(226 236 242 / 0.18) 74%, transparent 92%);
+    radial-gradient(48% 40% at 76% 46%, rgb(194 237 255 / 0.22), transparent 66%),
+    radial-gradient(46% 38% at 32% 54%, rgb(255 210 227 / 0.16), transparent 68%),
+    linear-gradient(132deg, transparent 14%, rgb(159 216 255 / 0.18) 46%, rgb(255 210 227 / 0.20) 74%, transparent 92%);
   --stage-aurora-svg-opacity: 0.78;
-  /* 曜光暗角：中性黑曜石炭墨，零蓝偏；与 dark 同源但由本主题显式声明 */
-  --ac-vignette-edge: rgb(9 9 13 / 0.40);
-  --ac-vignette-spread: 62%;
   --brand-edge-glow: rgb(194 237 255 / 0.36);
   --brand-gradient: linear-gradient(108deg in oklab, #ffd2e3 0%, var(--raw-daylight-ice) 54%, var(--raw-frost-300) 100%);
   --brand-gradient-text: linear-gradient(102deg in oklab, #f8f9fd 0%, var(--raw-dawn-rose) 48%, var(--raw-daylight-ice) 100%);

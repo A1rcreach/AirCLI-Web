@@ -5,7 +5,7 @@
  * - light：Pearl White 珍珠白底上的 Dawn Rose、Daylight Ice 与 Morning Aurora 日光棱镜丝带；
  * - glass：清透冰川青与微暖玫瑰棱镜折射；
  * - violet / slate：同步各自主题色阶与微暖色散高光；
- * - lumen：中性光学黑曜石底上的液态铂金、光学冰青与暖香槟焦散，零紫色。
+ * - lumen：临时 A/B 对照主题，与 dark 共用同一份调色板常量（色彩零漂移），差异只在主题包的光学与现代 CSS 技法。
  */
 
 import { includesLiteral } from "../includes-literal";
@@ -38,18 +38,21 @@ function hexToVec3(r: number, g: number, b: number): Vec3 {
   return [r / 255, g / 255, b / 255];
 }
 
+/** dark 基准调色板：lumen 作为 dark 的光学 A/B 对照主题直接引用同一对象，保证两者色彩永不漂移。 */
+const DARK_AURORA_PALETTE: AuroraPalette = {
+  bg: hexToVec3(9, 9, 13),         // #09090D 极夜炭墨底（近中性零蓝雾）
+  c1: hexToVec3(44, 47, 58),       // 中性石墨暗部骨架（< 10% 权重，零靛青偏色）
+  c2: hexToVec3(255, 196, 220),    // #FFC4DC Dawn Rose 玫瑰丝带体
+  c3: hexToVec3(194, 237, 255),    // #C2EDFF Daylight Ice 冰川青主光刃
+  c4: hexToVec3(159, 216, 255),    // #9FD8FF Frost 冰霜过渡
+  c5: hexToVec3(252, 249, 255),    // #FCF9FF 极细镜面锋线
+  c6: hexToVec3(255, 228, 237),    // #FFE4ED Dawn Rose 晨曦玫瑰高光
+  lightMode: 0,
+  intensity: 0.54,
+};
+
 export const AURORA_PALETTES: Readonly<Record<AuroraThemeName, AuroraPalette>> = {
-  dark: {
-    bg: hexToVec3(9, 9, 13),         // #09090D 极夜炭墨底（近中性零蓝雾）
-    c1: hexToVec3(44, 47, 58),       // 中性石墨暗部骨架（< 10% 权重，零靛青偏色）
-    c2: hexToVec3(255, 196, 220),    // #FFC4DC Dawn Rose 玫瑰丝带体
-    c3: hexToVec3(194, 237, 255),    // #C2EDFF Daylight Ice 冰川青主光刃
-    c4: hexToVec3(159, 216, 255),    // #9FD8FF Frost 冰霜过渡
-    c5: hexToVec3(252, 249, 255),    // #FCF9FF 极细镜面锋线
-    c6: hexToVec3(255, 228, 237),    // #FFE4ED Dawn Rose 晨曦玫瑰高光
-    lightMode: 0,
-    intensity: 0.54,
-  },
+  dark: DARK_AURORA_PALETTE,
   light: {
     bg: hexToVec3(248, 249, 253),    // #F8F9FD Pearl White
     c1: hexToVec3(196, 192, 248),    // Morning Aurora 柔和丝带
@@ -94,17 +97,7 @@ export const AURORA_PALETTES: Readonly<Record<AuroraThemeName, AuroraPalette>> =
     lightMode: 0,
     intensity: 0.50,
   },
-  lumen: {
-    bg: hexToVec3(8, 9, 11),          // Neutral Optical Obsidian 中性光学黑曜石底
-    c1: hexToVec3(56, 64, 72),        // Liquid Platinum 液态铂金暗部骨架
-    c2: hexToVec3(216, 228, 234),     // Liquid Platinum 液态铂金丝带体
-    c3: hexToVec3(134, 222, 232),     // Optical Ice-Cyan 光学冰青焦散
-    c4: hexToVec3(188, 234, 240),     // Prism Frost 棱镜霜白过渡
-    c5: hexToVec3(250, 253, 255),     // Specular Edge 镜面锋线
-    c6: hexToVec3(242, 226, 194),     // Warm Champagne 暖香槟焦散点缀
-    lightMode: 0,
-    intensity: 0.62,
-  },
+  lumen: DARK_AURORA_PALETTE,
 };
 
 export function resolveAuroraTheme(raw: string | undefined | null): AuroraThemeName {

@@ -24,6 +24,10 @@ describe("原生 GLSL 流体极光着色器与安全降级", () => {
     expect(AURORA_FRAGMENT_SHADER).toContain("fbm");
   });
 
+  it("lumen 作为 dark 的光学 A/B 对照主题，与 dark 共用同一份极光调色板", () => {
+    expect(AURORA_PALETTES.lumen).toBe(AURORA_PALETTES.dark);
+  });
+
   it("无 WebGL 环境（如 jsdom）时静默返回 null，不抛异常", () => {
     const canvas = document.createElement("canvas");
     expect(AuroraWebGLRenderer.create(canvas, "dark")).toBeNull();
