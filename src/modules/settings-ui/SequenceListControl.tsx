@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
-import { findProblems, formatBinding, parseBinding, useShortcutBindings } from "../../primitive/keyboard";
+import { findProblems, formatBinding, parseBinding, useShortcutBindings } from "../../runtime/keyboard";
 
 import type { SequenceTarget } from "../../settings/hints";
 export type { SequenceTarget };

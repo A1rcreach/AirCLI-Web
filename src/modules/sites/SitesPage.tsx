@@ -7,7 +7,7 @@ import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { KpiTile, MetricIcon } from "../../components/visual";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 import { Button } from "../../components/base/Button";
 import {
   ConfigPreviewDrawer,
@@ -19,10 +19,10 @@ import {
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
-import { KpiGridSkeleton, Skeleton, TableSkeleton } from "../../primitive/loading";
+import { KpiGridSkeleton, Skeleton, TableSkeleton } from "../../components/base/Skeleton";
 import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
 import { useSources } from "../../ports";
-import { useNow } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { describeCause, useAvailability } from "../../access";
 import { useCurrentHostId, useNavigation } from "../../navigation";
 import { GatewayStatusCard } from "./GatewayStatusCard";

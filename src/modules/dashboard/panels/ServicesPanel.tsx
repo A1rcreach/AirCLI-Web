@@ -3,7 +3,7 @@ import { Boxes } from "lucide-react";
 import { useI18n } from "../../../i18n/i18n-context";
 import { AppLink } from "../../../navigation";
 import { LOCAL_HOST_ID } from "../../../primitive/local-host";
-import { Skeleton } from "../../../primitive/loading";
+import { Skeleton } from "../../../components/base/Skeleton";
 import { DistributionDonut, useChartTheme, type DonutSlice } from "../../../components/charts";
 import { PHASES } from "../../services/public";
 import type { Service } from "../../services/public";

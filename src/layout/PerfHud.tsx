@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback } from "react";
-import { getPerfPrefs, updatePerfPrefs, usePerfPrefs } from "../primitive/perf/prefs";
-import { PERF_HUD_HOTKEY } from "../primitive/perf/hudHotkey";
-import { useShortcut } from "../primitive/keyboard";
+import { getPerfPrefs, updatePerfPrefs, usePerfPrefs } from "../runtime/perf/prefs";
+import { PERF_HUD_HOTKEY } from "../runtime/perf/hudHotkey";
+import { useShortcut } from "../runtime/keyboard";
 
 // 浮窗主体（渲染、拖拽、吸附、徽章）独立成懒加载 chunk：默认关闭时不下载、不执行
 const LazyPerfHudPanel = lazy(() => import("./PerfHudPanel").then((m) => ({ default: m.PerfHudPanel })));

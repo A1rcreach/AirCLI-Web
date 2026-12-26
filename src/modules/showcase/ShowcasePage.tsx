@@ -20,7 +20,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../../compone
 import { Drawer, type DrawerMode, type DrawerSide } from "../../components/base/Drawer";
 import { InlineExpand } from "../../components/base/InlineExpand";
 import { useToast } from "../../components/base/toast-context";
-import { Skeleton } from "../../primitive/loading";
+import { Skeleton } from "../../components/base/Skeleton";
 import { Kbd } from "../../components/base/Kbd";
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
 

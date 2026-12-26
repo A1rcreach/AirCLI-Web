@@ -12,7 +12,7 @@ import { useHostQuery, queryKeys } from "../../api";
 import { useSources } from "../../ports";
 import { AppLink } from "../../navigation";
 import { KpiTile, MetricIcon } from "../../components/visual";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 
 /**
  * /system：系统信息（只读，system.config.show）。主机代理与控制服务的配置文件设置、内部通道证书代次。

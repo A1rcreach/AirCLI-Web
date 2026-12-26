@@ -12,7 +12,7 @@ import { Card } from "../../../components/base/Card";
 import { AppShell } from "../../../layout/AppShell";
 import { Sidebar } from "../../../layout/Sidebar";
 import { Topbar } from "../../../layout/Topbar";
-import { getSpring, readMotionPreset } from "../../../primitive/motion";
+import { getSpring, readMotionPreset } from "../../../runtime/motion";
 import { deriveRenderCapability } from "../../../primitive/render";
 import {
   detectRefractionCapability,

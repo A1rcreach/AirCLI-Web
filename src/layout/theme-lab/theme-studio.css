@@ -44,3 +44,153 @@
 .theme-studio-reset-emergency:hover {
   filter: brightness(1.08);
 }
+
+/* ── 语义化表面 / 边框 / 文本 / 控件类（取代组件内联 style={{}}） ── */
+
+.studio-divider {
+  border-color: var(--studio-border-subtle);
+}
+
+.studio-card {
+  border-color: var(--studio-border);
+  background: var(--studio-bg-elevated);
+}
+
+.studio-card-subtle {
+  border-color: var(--studio-border-subtle);
+  background: transparent;
+}
+
+.studio-card-active {
+  border-color: var(--studio-accent);
+  background: var(--studio-bg-active);
+}
+
+.studio-card-inset {
+  border-color: var(--studio-border-subtle);
+  background: var(--studio-bg-inset);
+}
+
+.studio-banner-warn {
+  border-color: var(--studio-warn);
+  background: var(--studio-warn-bg);
+  color: var(--studio-warn);
+}
+
+.studio-banner-danger {
+  border-color: var(--studio-danger);
+  background: var(--studio-danger-bg);
+  color: var(--studio-danger);
+}
+
+.studio-banner-ok {
+  border-color: var(--studio-ok);
+  background: var(--studio-ok-bg);
+  color: var(--studio-ok);
+}
+
+.studio-text {
+  color: var(--studio-fg);
+}
+
+.studio-text-secondary {
+  color: var(--studio-fg-secondary);
+}
+
+.studio-text-muted {
+  color: var(--studio-fg-muted);
+}
+
+.studio-text-accent {
+  color: var(--studio-accent);
+}
+
+.studio-text-warn {
+  color: var(--studio-warn);
+}
+
+.studio-text-ok {
+  color: var(--studio-ok);
+}
+
+.studio-text-danger {
+  color: var(--studio-danger);
+}
+
+.studio-input {
+  background: var(--studio-bg-inset);
+  color: var(--studio-fg);
+  border-color: var(--studio-border);
+}
+
+.studio-btn {
+  background: var(--studio-bg-elevated);
+  color: var(--studio-fg);
+  border-color: var(--studio-border);
+}
+
+.studio-btn-muted {
+  background: var(--studio-bg-elevated);
+  color: var(--studio-fg-secondary);
+  border-color: var(--studio-border);
+}
+
+.studio-btn-active {
+  background: var(--studio-bg-active);
+  color: var(--studio-accent);
+  border-color: var(--studio-accent);
+}
+
+.studio-btn-warn {
+  background: var(--studio-warn-bg);
+  color: var(--studio-warn);
+  border-color: var(--studio-warn);
+}
+
+.studio-btn-danger {
+  background: var(--studio-danger-bg);
+  color: var(--studio-danger);
+  border-color: var(--studio-danger);
+}
+
+.studio-pill-accent {
+  background: var(--studio-bg-active);
+  color: var(--studio-accent);
+}
+
+.studio-pill-danger {
+  background: var(--studio-danger);
+  color: var(--studio-reset-fg);
+}
+
+.studio-pill-ok {
+  background: var(--studio-ok-bg);
+  color: var(--studio-ok);
+}
+
+.studio-pill-warn {
+  background: var(--studio-warn-bg);
+  color: var(--studio-warn);
+}
+
+.studio-tab {
+  background: transparent;
+  color: var(--studio-fg-secondary);
+}
+
+.studio-tab-active {
+  background: var(--studio-bg-active);
+  color: var(--studio-accent);
+}
+
+/* 仅用于真正动态计算的运行时色块/预览变量 */
+.studio-swatch-dynamic {
+  border-color: var(--studio-border);
+  background-color: var(--studio-swatch);
+}
+
+.studio-contrast-preview {
+  border-color: var(--studio-border-subtle);
+  background-color: var(--studio-preview-bg);
+  color: var(--studio-preview-fg);
+}

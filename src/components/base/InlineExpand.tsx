@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { clsx } from "clsx";
-import { useMotionReduced } from "../../primitive/reduced-motion";
+import { useMotionReduced } from "../../runtime/reduced-motion";
 import { DirtyDismissBar, OverlayCloseButton } from "./overlay-frame";
 import { useDirtyDismiss } from "./use-dirty-dismiss";
 

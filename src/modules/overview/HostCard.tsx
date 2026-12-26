@@ -12,15 +12,15 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { SPRING_SNAPPY } from "../../primitive/motion";
-import { SharedSurface } from "../../primitive/shared-element";
-import { StatusIndicator, type StatusState } from "../../primitive/status";
+import { SPRING_SNAPPY } from "../../runtime/motion";
+import { SharedSurface } from "../../runtime/shared-element";
+import { StatusIndicator, type StatusState } from "../../components/base/StatusIndicator";
 import { sharedId } from "../../primitive/shared-id";
 import { toggleFavoriteHost } from "../../node-scope/host-favorites";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useAppClient } from "../../api";
 import { usePrefetchNodeDetail } from "../fleet/public";
-import { useIntentPrefetch } from "../../primitive/perf";
+import { useIntentPrefetch } from "../../runtime/perf";
 import { AppLink, useRoutePreload } from "../../navigation";
 import { HairlineMeter, MetricIcon } from "../../components/visual";
 import { OsBadge, RegionBadge } from "../../domain-ui/visual";

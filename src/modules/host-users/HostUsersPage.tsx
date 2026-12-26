@@ -10,7 +10,7 @@ import { Select } from "../../components/base/Select";
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
-import { TableSkeleton } from "../../primitive/loading";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useNodeScope } from "../../node-scope";
 import { useSources } from "../../ports";

@@ -4,7 +4,7 @@ import { useI18n } from "../../../i18n/i18n-context";
 import { AppLink } from "../../../navigation";
 import { LOCAL_HOST_ID } from "../../../primitive/local-host";
 import { Badge } from "../../../components/base/Badge";
-import { Skeleton } from "../../../primitive/loading";
+import { Skeleton } from "../../../components/base/Skeleton";
 import { expiryTier, type ExpiryTier } from "../../certificates/public";
 import { CertExpiryTimelineChart, type CertExpiryItem } from "../charts";
 

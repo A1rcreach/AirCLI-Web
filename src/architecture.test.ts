@@ -59,12 +59,12 @@ describe("架构：运行时没有假实现", () => {
 });
 
 describe("架构：唯一的快捷键分发", () => {
-  it("只有 primitive/keyboard/ShortcutProvider 监听 keydown（全局）", () => {
+  it("只有 runtime/keyboard/ShortcutProvider 监听 keydown（全局）", () => {
     expect(
       runtime
         .filter((f) => /(window|document)\.addEventListener\(\s*["']keydown/.test(f.text))
         .map((f) => f.rel),
-    ).toEqual(["primitive/keyboard/ShortcutProvider.tsx"]);
+    ).toEqual(["runtime/keyboard/ShortcutProvider.tsx"]);
   });
 });
 
@@ -317,8 +317,8 @@ describe("架构：WCAG 对比度与 CSS 分层质量守卫", () => {
     expect(hardcodedColors.map((f) => f.rel)).toEqual([]);
   });
 
-  it("性能监控与降级内核内聚在 src/primitive/perf/，禁止反向依赖 src/modules/", () => {
-    const perfFiles = runtime.filter((f) => f.rel.startsWith("primitive/perf/"));
+  it("性能监控与降级内核内聚在 src/runtime/perf/，禁止反向依赖 src/modules/", () => {
+    const perfFiles = runtime.filter((f) => f.rel.startsWith("runtime/perf/"));
     expect(perfFiles.length).toBeGreaterThanOrEqual(5);
     const offenders = perfFiles.filter((f) =>
       importedModules(f.text).some((imp) => /(?:^|\/)modules\//.test(imp)),
@@ -386,9 +386,9 @@ describe("架构：统一本机存储原语", () => {
     expect(declared.filter((p) => p !== "aircli")).toEqual([]);
   });
 
-  it("src/primitive/storage 与 src/primitive/form 不反向依赖业务层", () => {
+  it("src/primitive/storage 与 src/runtime/form 不反向依赖业务层", () => {
     const offenders = runtime
-      .filter((f) => f.rel.startsWith("primitive/storage/") || f.rel.startsWith("primitive/form/"))
+      .filter((f) => f.rel.startsWith("primitive/storage/") || f.rel.startsWith("runtime/form/"))
       .filter((f) => importedModules(f.text).some((imp) => /(?:^|\/)(modules|settings|app|layout|api)\//.test(imp)));
     expect(offenders.map((f) => f.rel)).toEqual([]);
   });
@@ -699,9 +699,9 @@ describe("架构：命令面板按需加载与命令总线", () => {
     expect(frame?.text).toContain("useRegisteredCommands()");
   });
 
-  it("src/primitive/command-bus 不反向依赖业务层与组件层", () => {
+  it("src/runtime/command-bus 不反向依赖业务层与组件层", () => {
     const offenders = runtime
-      .filter((f) => f.rel.startsWith("primitive/command-bus/"))
+      .filter((f) => f.rel.startsWith("runtime/command-bus/"))
       .filter((f) => importedModules(f.text).some((imp) => /(?:^|\/)(modules|settings|app|layout|api|components)\//.test(imp)));
     expect(offenders.map((f) => f.rel)).toEqual([]);
   });
@@ -727,22 +727,23 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
     control: ["contract", "primitive"],
     brand: ["primitive"],
     "node-scope": ["primitive"],
+    runtime: ["primitive"],
     settings: ["contract", "control", "primitive"],
     api: ["contract", "control", "node-scope", "primitive"],
-    theme: ["primitive", "settings"],
-    i18n: ["contract", "primitive", "settings"],
+    theme: ["primitive", "runtime", "settings"],
+    i18n: ["contract", "primitive", "runtime", "settings"],
     motion: ["primitive", "settings", "theme"],
     access: ["contract", "control", "i18n", "primitive"],
     events: ["api", "control"],
     navigation: ["primitive"],
-    components: ["primitive"],
+    components: ["primitive", "runtime"],
     session: ["control", "navigation"],
-    "domain-ui": ["access", "api", "components", "contract", "control", "events", "i18n", "navigation", "node-scope", "primitive", "session", "settings", "theme"],
+    "domain-ui": ["access", "api", "components", "contract", "control", "events", "i18n", "navigation", "node-scope", "primitive", "runtime", "session", "settings", "theme"],
     ports: ["access", "api", "control", "i18n", "node-scope", "primitive", "session", "settings"],
-    layout: ["access", "api", "brand", "components", "contract", "domain-ui", "events", "i18n", "motion", "navigation", "node-scope", "primitive", "settings", "theme"],
-    modules: ["access", "api", "brand", "components", "contract", "control", "domain-ui", "events", "i18n", "layout", "motion", "navigation", "node-scope", "ports", "primitive", "session", "settings", "theme"],
-    app: ["access", "api", "brand", "components", "contract", "control", "domain-ui", "events", "i18n", "layout", "modules", "motion", "navigation", "node-scope", "ports", "primitive", "session", "settings", "theme"],
-    routing: ["app", "brand", "modules", "navigation", "primitive", "session"],
+    layout: ["access", "api", "brand", "components", "contract", "domain-ui", "events", "i18n", "motion", "navigation", "node-scope", "primitive", "runtime", "settings", "theme"],
+    modules: ["access", "api", "brand", "components", "contract", "control", "domain-ui", "events", "i18n", "layout", "motion", "navigation", "node-scope", "ports", "primitive", "runtime", "session", "settings", "theme"],
+    app: ["access", "api", "brand", "components", "contract", "control", "domain-ui", "events", "i18n", "layout", "modules", "motion", "navigation", "node-scope", "ports", "primitive", "runtime", "session", "settings", "theme"],
+    routing: ["app", "brand", "modules", "navigation", "primitive", "runtime", "session"],
     "(root)": ["app", "routing"],
   };
 
@@ -874,9 +875,9 @@ describe("架构：加载态原语边界守卫（BrandLoader / Skeleton）", () 
     expect(offenders).toEqual([]);
   });
 
-  it("零向后兼容：全仓不存在已废弃的 OrbitalLoader / BrandBootStage / SparkSpinner 或旧 components/base/Skeleton", () => {
+  it("零向后兼容：全仓不存在已废弃的 OrbitalLoader / BrandBootStage / SparkSpinner 或旧 primitive/loading/Skeleton", () => {
     const offenders = runtime
-      .filter((f) => /\b(?:OrbitalLoader|BrandBootStage|SparkSpinner)\b|components\/base\/Skeleton/.test(f.text))
+      .filter((f) => /\b(?:OrbitalLoader|BrandBootStage|SparkSpinner)\b|primitive\/loading\/Skeleton/.test(f.text))
       .map((f) => f.rel);
     expect(offenders).toEqual([]);
   });

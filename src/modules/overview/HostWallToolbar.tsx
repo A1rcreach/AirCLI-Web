@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { AppLink } from "../../navigation";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 import { RegionFlag } from "../../domain-ui/visual";
 import type { HostFilter } from "./model";
 import type { OverviewHostView } from "./prefs";

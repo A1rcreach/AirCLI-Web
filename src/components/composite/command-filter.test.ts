@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterCommands } from "./command-filter";
-import type { Command } from "../../primitive/command-bus";
+import type { Command } from "../../runtime/command-bus";
 
 const cmd = (id: string, label: string, keywords: string[] = []): Command => ({ id, label, group: "g", keywords, run: () => undefined });
 

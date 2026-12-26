@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { clsx } from "clsx";
-import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
+import { BREAKPOINTS } from "../../primitive/viewport";
+import { useViewportWidth } from "../../runtime/viewport";
 
 export type Column<T> = {
   key: string;

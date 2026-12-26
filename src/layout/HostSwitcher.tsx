@@ -9,7 +9,7 @@ import { useI18n } from "../i18n/i18n-context";
 import { AppLink, switchHostPath, useCurrentRoute, useNavigation } from "../navigation";
 import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { toggleFavoriteHost, useFavoriteHosts } from "../node-scope/host-favorites";
-import { SharedPiece } from "../primitive/shared-element";
+import { SharedPiece } from "../runtime/shared-element";
 import { sharedId } from "../primitive/shared-id";
 import { setStageDirection } from "../primitive/stage-direction";
 import { Tooltip } from "../components/base/Tooltip";

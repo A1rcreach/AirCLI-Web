@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { clsx } from "clsx";
 import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import {
   detectColorFormat,
@@ -75,11 +76,10 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
 
   return (
     <div
-      className="rounded-lg border px-2 py-1.5 transition-colors"
-      style={{
-        borderColor: changed ? "var(--studio-accent)" : "var(--studio-border-subtle)",
-        background: changed ? "var(--studio-bg-active)" : "transparent",
-      }}
+      className={clsx(
+        "rounded-lg border px-2 py-1.5 transition-colors",
+        changed ? "studio-card-active" : "studio-card-subtle",
+      )}
     >
       <div className="flex items-center gap-1.5">
         <button
@@ -87,21 +87,19 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label={`${label} ${isZh ? "展开滑杆" : "toggle sliders"}`}
-          className="inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-(--studio-bg-hover)"
-          style={{ color: "var(--studio-fg-muted)" }}
+          className="studio-text-muted inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-(--studio-bg-hover)"
         >
           {expanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </button>
 
         {/* 实时色块 + 原生取色器 */}
         <label
-          className="theme-studio-swatch-checker relative size-5 shrink-0 cursor-pointer overflow-hidden rounded border"
-          style={{ borderColor: "var(--studio-border)" }}
+          className="theme-studio-swatch-checker relative size-5 shrink-0 cursor-pointer overflow-hidden rounded border border-(--studio-border)"
           title={isZh ? "点击打开系统取色器" : "Pick color"}
         >
           <span
-            className="block size-full"
-            style={{ backgroundColor: parsed ? formatColor(parsed, "rgb") : current || "transparent" }}
+            className="studio-swatch-dynamic block size-full"
+            style={{ "--studio-swatch": parsed ? formatColor(parsed, "rgb") : current || "transparent" } as CSSProperties}
           />
           <input
             type="color"
@@ -115,14 +113,13 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
             <span
-              className="truncate text-[11px] font-medium"
-              style={{ color: changed ? "var(--studio-accent)" : "var(--studio-fg)" }}
+              className={clsx("truncate text-[11px] font-medium", changed ? "studio-text-accent" : "studio-text")}
               title={token.name}
             >
               {label}
             </span>
           </div>
-          <div className="truncate font-mono text-[9.5px]" style={{ color: "var(--studio-fg-muted)" }}>
+          <div className="studio-text-muted truncate font-mono text-[9.5px]">
             {token.name}
           </div>
         </div>
@@ -136,12 +133,10 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
             setDraft(null);
             setInvalid(false);
           }}
-          className="w-32 shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10.5px] focus:outline-none"
-          style={{
-            background: "var(--studio-bg-inset)",
-            color: "var(--studio-fg)",
-            borderColor: invalid ? "var(--studio-danger)" : "var(--studio-border)",
-          }}
+          className={clsx(
+            "studio-input w-32 shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10.5px] focus:outline-none",
+            invalid && "border-(--studio-danger)",
+          )}
         />
 
         {changed ? (
@@ -154,8 +149,7 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
             }}
             aria-label={`${isZh ? "重置" : "Reset"} ${label}`}
             title={`${isZh ? "重置为" : "Reset to"} ${baseline}`}
-            className="inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-(--studio-bg-hover)"
-            style={{ color: "var(--studio-fg-secondary)" }}
+            className="studio-text-secondary inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-(--studio-bg-hover)"
           >
             <RotateCcw className="size-3" />
           </button>
@@ -166,24 +160,22 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
 
       {expanded && oklch ? (
         <div
-          className="mt-2 space-y-1.5 border-t pt-2"
-          style={{ borderColor: "var(--studio-border-subtle)" }}
+          className="studio-divider mt-2 space-y-1.5 border-t pt-2"
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px]" style={{ color: "var(--studio-fg-muted)" }}>
+            <span className="studio-text-muted text-[10px]">
               OKLCH
             </span>
-            <div className="flex items-center gap-0.5 rounded p-0.5" style={{ background: "var(--studio-bg-inset)" }}>
+            <div className="studio-card-inset flex items-center gap-0.5 rounded p-0.5">
               {FORMATS.map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
                   onClick={() => switchFormat(fmt)}
-                  className="rounded px-1.5 py-0.5 font-mono text-[9.5px] uppercase transition-colors"
-                  style={{
-                    background: format === fmt ? "var(--studio-bg-active)" : "transparent",
-                    color: format === fmt ? "var(--studio-accent)" : "var(--studio-fg-muted)",
-                  }}
+                  className={clsx(
+                    "rounded px-1.5 py-0.5 font-mono text-[9.5px] uppercase transition-colors",
+                    format === fmt ? "studio-tab-active" : "studio-tab",
+                  )}
                 >
                   {fmt}
                 </button>
@@ -192,7 +184,7 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
           </div>
 
           <label className="grid grid-cols-[44px_1fr_38px] items-center gap-1.5 text-[10px]">
-            <span style={{ color: "var(--studio-fg-secondary)" }}>{isZh ? "明度 L" : "Light L"}</span>
+            <span className="studio-text-secondary">{isZh ? "明度 L" : "Light L"}</span>
             <input
               type="range"
               min={0}
@@ -203,13 +195,13 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
               onChange={(e) => updateOklch({ l: Number(e.target.value) })}
               className="theme-studio-range w-full"
             />
-            <span className="text-right font-mono tabular-nums" style={{ color: "var(--studio-fg-secondary)" }}>
+            <span className="studio-text-secondary text-right font-mono tabular-nums">
               {Math.round(oklch.l * 100)}%
             </span>
           </label>
 
           <label className="grid grid-cols-[44px_1fr_38px] items-center gap-1.5 text-[10px]">
-            <span style={{ color: "var(--studio-fg-secondary)" }}>{isZh ? "彩度 C" : "Chroma"}</span>
+            <span className="studio-text-secondary">{isZh ? "彩度 C" : "Chroma"}</span>
             <input
               type="range"
               min={0}
@@ -220,13 +212,13 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
               onChange={(e) => updateOklch({ c: Number(e.target.value) })}
               className="theme-studio-range w-full"
             />
-            <span className="text-right font-mono tabular-nums" style={{ color: "var(--studio-fg-secondary)" }}>
+            <span className="studio-text-secondary text-right font-mono tabular-nums">
               {oklch.c.toFixed(2)}
             </span>
           </label>
 
           <label className="grid grid-cols-[44px_1fr_38px] items-center gap-1.5 text-[10px]">
-            <span style={{ color: "var(--studio-fg-secondary)" }}>{isZh ? "色相 H" : "Hue H"}</span>
+            <span className="studio-text-secondary">{isZh ? "色相 H" : "Hue H"}</span>
             <input
               type="range"
               min={0}
@@ -237,13 +229,13 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
               onChange={(e) => updateOklch({ h: Number(e.target.value) })}
               className="theme-studio-range w-full"
             />
-            <span className="text-right font-mono tabular-nums" style={{ color: "var(--studio-fg-secondary)" }}>
+            <span className="studio-text-secondary text-right font-mono tabular-nums">
               {Math.round(oklch.h)}°
             </span>
           </label>
 
           <label className="grid grid-cols-[44px_1fr_38px] items-center gap-1.5 text-[10px]">
-            <span style={{ color: "var(--studio-fg-secondary)" }}>{isZh ? "透明 A" : "Alpha"}</span>
+            <span className="studio-text-secondary">{isZh ? "透明 A" : "Alpha"}</span>
             <input
               type="range"
               min={0}
@@ -254,7 +246,7 @@ export function ColorControl({ token, baseline, override, isZh, onChange, onRese
               onChange={(e) => updateOklch({ a: Number(e.target.value) })}
               className="theme-studio-range w-full"
             />
-            <span className="text-right font-mono tabular-nums" style={{ color: "var(--studio-fg-secondary)" }}>
+            <span className="studio-text-secondary text-right font-mono tabular-nums">
               {Math.round(oklch.a * 100)}%
             </span>
           </label>

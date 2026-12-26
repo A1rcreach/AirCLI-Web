@@ -1,3 +1,4 @@
+import { clsx } from "clsx";
 import { useState } from "react";
 import { BookmarkPlus, Check, Copy, Download, Pencil, Trash2, Upload } from "lucide-react";
 import type { ThemeName } from "../../theme/types";
@@ -90,12 +91,12 @@ export function PresetsPanel({
   return (
     <div className="min-w-0 space-y-3">
       {/* 1. 命名快照 */}
-      <section className="space-y-2 rounded-lg border p-2.5" style={{ borderColor: "var(--studio-border-subtle)", background: "var(--studio-bg-elevated)" }}>
+      <section className="studio-card space-y-2 rounded-lg border p-2.5">
         <div className="flex items-center justify-between">
-          <h4 className="text-[11px] font-semibold" style={{ color: "var(--studio-fg)" }}>
+          <h4 className="studio-text text-[11px] font-semibold">
             {isZh ? "命名快照预设" : "Named Snapshots"}
           </h4>
-          <span className="font-mono text-[10px]" style={{ color: "var(--studio-fg-muted)" }}>
+          <span className="studio-text-muted font-mono text-[10px]">
             {snapshots.length}
           </span>
         </div>
@@ -110,19 +111,13 @@ export function PresetsPanel({
             }}
             placeholder={isZh ? "输入快照名称，如：曜光高对比版" : "Snapshot name…"}
             aria-label={isZh ? "快照名称" : "Snapshot name"}
-            className="min-w-0 flex-1 rounded border px-2 py-1 text-[11px] focus:outline-none"
-            style={{
-              background: "var(--studio-bg-inset)",
-              color: "var(--studio-fg)",
-              borderColor: "var(--studio-border)",
-            }}
+            className="studio-input min-w-0 flex-1 rounded border px-2 py-1 text-[11px] focus:outline-none"
           />
           <button
             type="button"
             onClick={handleSave}
             disabled={!snapName.trim()}
-            className="inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium disabled:opacity-40"
-            style={{ background: "var(--studio-bg-active)", color: "var(--studio-accent)", borderColor: "var(--studio-accent)" }}
+            className="studio-btn-active inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium disabled:opacity-40"
           >
             <BookmarkPlus className="size-3" />
             {isZh ? "保存" : "Save"}
@@ -130,7 +125,7 @@ export function PresetsPanel({
         </div>
 
         {snapshots.length === 0 ? (
-          <p className="text-[10.5px]" style={{ color: "var(--studio-fg-muted)" }}>
+          <p className="studio-text-muted text-[10.5px]">
             {isZh ? "暂无快照，调整后保存即可随时对比切换。" : "No snapshots saved yet."}
           </p>
         ) : (
@@ -138,8 +133,7 @@ export function PresetsPanel({
             {snapshots.map((snap) => (
               <div
                 key={snap.id}
-                className="flex items-center justify-between gap-1.5 rounded border px-2 py-1"
-                style={{ borderColor: "var(--studio-border-subtle)", background: "var(--studio-bg-inset)" }}
+                className="studio-card-inset flex items-center justify-between gap-1.5 rounded border px-2 py-1"
               >
                 {renamingId === snap.id ? (
                   <input
@@ -159,8 +153,7 @@ export function PresetsPanel({
                         setRenamingId(null);
                       }
                     }}
-                    className="min-w-0 flex-1 rounded border px-1 py-0.5 text-[11px]"
-                    style={{ background: "var(--studio-bg)", color: "var(--studio-fg)", borderColor: "var(--studio-accent)" }}
+                    className="studio-input min-w-0 flex-1 rounded border border-(--studio-accent) px-1 py-0.5 text-[11px]"
                   />
                 ) : (
                   <button
@@ -169,12 +162,11 @@ export function PresetsPanel({
                     className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                     title={isZh ? "点击加载快照" : "Click to load snapshot"}
                   >
-                    <span className="truncate text-[11px] font-medium" style={{ color: "var(--studio-fg)" }}>
+                    <span className="studio-text truncate text-[11px] font-medium">
                       {snap.name}
                     </span>
                     <span
-                      className="shrink-0 rounded px-1 py-0.2 font-mono text-[9.5px]"
-                      style={{ background: "var(--studio-bg-elevated)", color: "var(--studio-fg-secondary)" }}
+                      className="studio-btn-muted shrink-0 rounded px-1 py-0.2 font-mono text-[9.5px]"
                     >
                       {snap.theme} · {Object.keys(snap.patch).length}
                     </span>
@@ -189,8 +181,7 @@ export function PresetsPanel({
                       setRenamingId(snap.id);
                       setRenameDraft(snap.name);
                     }}
-                    className="inline-flex size-5 items-center justify-center rounded hover:bg-(--studio-bg-hover)"
-                    style={{ color: "var(--studio-fg-muted)" }}
+                    className="studio-text-muted inline-flex size-5 items-center justify-center rounded hover:bg-(--studio-bg-hover)"
                   >
                     <Pencil className="size-3" />
                   </button>
@@ -198,8 +189,7 @@ export function PresetsPanel({
                     type="button"
                     aria-label={isZh ? "删除快照" : "Delete snapshot"}
                     onClick={() => onDeleteSnapshot(snap.id)}
-                    className="inline-flex size-5 items-center justify-center rounded hover:bg-(--studio-bg-hover)"
-                    style={{ color: "var(--studio-danger)" }}
+                    className="studio-text-danger inline-flex size-5 items-center justify-center rounded hover:bg-(--studio-bg-hover)"
                   >
                     <Trash2 className="size-3" />
                   </button>
@@ -211,9 +201,9 @@ export function PresetsPanel({
       </section>
 
       {/* 2. tokens.css Diff 导出 */}
-      <section className="min-w-0 space-y-1.5 overflow-hidden rounded-lg border p-2.5" style={{ borderColor: "var(--studio-border-subtle)", background: "var(--studio-bg-elevated)" }}>
+      <section className="studio-card min-w-0 space-y-1.5 overflow-hidden rounded-lg border p-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-[11px] font-semibold" style={{ color: "var(--studio-fg)" }}>
+          <h4 className="studio-text text-[11px] font-semibold">
             tokens.css Diff
           </h4>
           <div className="flex items-center gap-1">
@@ -223,7 +213,7 @@ export function PresetsPanel({
               className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px]"
               style={btnStyle}
             >
-              {copiedKey === "css" ? <Check className="size-3" style={{ color: "var(--studio-ok)" }} /> : <Copy className="size-3" />}
+              {copiedKey === "css" ? <Check className="studio-text-ok size-3" /> : <Copy className="size-3" />}
               {copiedKey === "css" ? (isZh ? "已复制" : "Copied") : isZh ? "复制 CSS" : "Copy CSS"}
             </button>
             <button
@@ -238,21 +228,16 @@ export function PresetsPanel({
           </div>
         </div>
         <pre
-          className="max-h-36 max-w-full overflow-x-auto overflow-y-auto rounded border p-2 font-mono text-[10px] leading-relaxed"
-          style={{
-            background: "var(--studio-bg-inset)",
-            color: "var(--studio-fg-secondary)",
-            borderColor: "var(--studio-border-subtle)",
-          }}
+          className="studio-card-inset studio-text-secondary max-h-36 max-w-full overflow-x-auto overflow-y-auto rounded border p-2 font-mono text-[10px] leading-relaxed"
         >
           {cssDiff}
         </pre>
       </section>
 
       {/* 3. JSON 预设导入/导出 */}
-      <section className="space-y-2 rounded-lg border p-2.5" style={{ borderColor: "var(--studio-border-subtle)", background: "var(--studio-bg-elevated)" }}>
+      <section className="studio-card space-y-2 rounded-lg border p-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-[11px] font-semibold" style={{ color: "var(--studio-fg)" }}>
+          <h4 className="studio-text text-[11px] font-semibold">
             {isZh ? "JSON 预设导入 / 导出" : "JSON Preset Import / Export"}
           </h4>
           <div className="flex items-center gap-1">
@@ -262,7 +247,7 @@ export function PresetsPanel({
               className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px]"
               style={btnStyle}
             >
-              {copiedKey === "json" ? <Check className="size-3" style={{ color: "var(--studio-ok)" }} /> : <Copy className="size-3" />}
+              {copiedKey === "json" ? <Check className="studio-text-ok size-3" /> : <Copy className="size-3" />}
               {copiedKey === "json" ? (isZh ? "已复制" : "Copied") : isZh ? "复制 JSON" : "Copy JSON"}
             </button>
             <button
@@ -283,12 +268,7 @@ export function PresetsPanel({
           rows={3}
           placeholder={isZh ? "粘贴 JSON 预设包（严格校验 CSS 注入与令牌白名单）…" : "Paste JSON preset envelope…"}
           aria-label={isZh ? "导入 JSON 预设" : "Import JSON preset"}
-          className="w-full rounded border p-2 font-mono text-[10px] focus:outline-none"
-          style={{
-            background: "var(--studio-bg-inset)",
-            color: "var(--studio-fg)",
-            borderColor: "var(--studio-border)",
-          }}
+          className="studio-input w-full rounded border p-2 font-mono text-[10px] focus:outline-none"
         />
 
         <div className="flex items-center justify-between gap-2">
@@ -296,8 +276,7 @@ export function PresetsPanel({
             type="button"
             onClick={handleImport}
             disabled={!importText.trim()}
-            className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[10.5px] font-medium disabled:opacity-40"
-            style={{ background: "var(--studio-bg-active)", color: "var(--studio-accent)", borderColor: "var(--studio-accent)" }}
+            className="studio-btn-active inline-flex items-center gap-1 rounded border px-2 py-1 text-[10.5px] font-medium disabled:opacity-40"
           >
             <Upload className="size-3" />
             {isZh ? "校验并导入" : "Validate & Import"}
@@ -306,12 +285,10 @@ export function PresetsPanel({
 
         {importFeedback ? (
           <div
-            className="space-y-0.5 rounded border px-2 py-1.5 text-[10px]"
-            style={{
-              borderColor: importFeedback.ok ? "var(--studio-ok)" : "var(--studio-danger)",
-              background: importFeedback.ok ? "var(--studio-ok-bg)" : "var(--studio-danger-bg)",
-              color: importFeedback.ok ? "var(--studio-ok)" : "var(--studio-danger)",
-            }}
+            className={clsx(
+              "space-y-0.5 rounded border px-2 py-1.5 text-[10px]",
+              importFeedback.ok ? "studio-banner-ok" : "studio-banner-danger",
+            )}
           >
             {importFeedback.messages.map((msg, idx) => (
               <div key={idx}>{msg}</div>

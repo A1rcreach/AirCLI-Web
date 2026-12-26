@@ -25,9 +25,9 @@ import {
   type WorldHostHealth,
   type WorldMapHost,
 } from "../../primitive/geo";
-import { CINEMATIC_EASE, loadGsap } from "../../primitive/motion";
+import { CINEMATIC_EASE, loadGsap } from "../../runtime/motion";
 import { isMotionReduced } from "../../primitive/reduced-motion";
-import { useHydrationReady } from "../../primitive/perf";
+import { useHydrationReady } from "../../runtime/perf";
 import { buildWorldTopologyModel, type WorldMapMode } from "./world-topology-model";
 import { WorldTopology2DCanvas } from "./WorldTopology2DCanvas";
 import { WorldTopologyPopover } from "./WorldTopologyPopover";

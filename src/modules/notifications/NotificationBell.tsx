@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Tooltip } from "../../components/base/Tooltip";
 import { AppLink, useCurrentRoute, useNavigation } from "../../navigation";
-import { useNow } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { useInbox } from "./inbox-context";
 import { NotificationRow } from "./NotificationRow";
 

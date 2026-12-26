@@ -1,6 +1,6 @@
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
-import { ListSkeleton } from "../../primitive/loading";
+import { ListSkeleton } from "../../components/base/Skeleton";
 import {
   projectCatalogByScope,
   projectPublicSystemConstraints,

@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../testing/render-with-providers";
 import { CommandPalette } from "./CommandPalette";
-import type { Command } from "../../primitive/command-bus";
+import type { Command } from "../../runtime/command-bus";
 
 describe("CommandPalette（动作级命令面板）", () => {
   it("按分组展示资源与快捷动作，支持副标题模糊检索和键盘触发", async () => {

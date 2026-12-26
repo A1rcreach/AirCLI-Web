@@ -1,4 +1,5 @@
-import { createStorageStore, enumCodec, STORAGE_KEYS, useStorageValue } from "../../primitive/storage";
+import { createStorageStore, enumCodec, STORAGE_KEYS } from "../../primitive/storage";
+import { useStorageValue } from "../../runtime/storage";
 
 export type OverviewHostView = "grid" | "list";
 export type OverviewMapMode = "2d" | "3d";

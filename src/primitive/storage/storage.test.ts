@@ -1,14 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import {
-  STORAGE_KEYS,
-  createStorageFamily,
-  createStorageStore,
-  flagCodec,
-  jsonCodec,
-  splitSizeKey,
-  useStorageValue,
-} from "./index";
+import { STORAGE_KEYS, createStorageFamily, createStorageStore, flagCodec, jsonCodec, splitSizeKey } from "./index";
+import { useStorageValue } from "../../runtime/storage";
 
 interface Prefs {
   count: number;

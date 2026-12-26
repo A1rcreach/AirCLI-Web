@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigationKey, useShortcut } from "../../primitive/keyboard";
+import { useNavigationKey, useShortcut } from "../../runtime/keyboard";
 
 export interface UseQueueNavigationOptions<T> {
   /** 全局快捷键命名空间，用于去重登记 */

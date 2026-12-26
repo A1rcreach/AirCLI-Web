@@ -3,7 +3,7 @@ import * as Motion from "motion/react-m";
 import { ArrowLeft, Menu, PanelRight, Search } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../i18n/i18n-context";
-import { SPRING_SNAPPY } from "../primitive/motion";
+import { SPRING_SNAPPY } from "../runtime/motion";
 import { Kbd } from "../components/base/Kbd";
 import { Tooltip } from "../components/base/Tooltip";
 import { AppLink } from "../navigation";

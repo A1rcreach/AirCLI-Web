@@ -3,7 +3,7 @@ import { Crosshair, Server } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../../i18n/i18n-context";
 import { AppLink } from "../../../navigation";
-import { Skeleton } from "../../../primitive/loading";
+import { Skeleton } from "../../../components/base/Skeleton";
 import { asNodeStatus } from "../../fleet/public";
 import { NodeStatusBadge } from "../../fleet/public";
 import type { NodeTelemetrySnapshot } from "../../../contract/contract";

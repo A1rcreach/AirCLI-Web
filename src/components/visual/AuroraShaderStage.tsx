@@ -9,7 +9,7 @@ import {
   type RenderStrategyId,
 } from "../../primitive/render";
 import { isMotionReduced } from "../../primitive/reduced-motion";
-import { FULL_RENDER_QUALITY, useHydrationSnapshot, useOptionalPerfController, useRenderQualitySnapshot } from "../../primitive/perf";
+import { FULL_RENDER_QUALITY, useHydrationSnapshot, useOptionalPerfController, useRenderQualitySnapshot } from "../../runtime/perf";
 
 export interface AuroraShaderStageProps {
   /** 可选 DI 渲染策略注册表（默认使用启动期全局单例）。 */

@@ -10,7 +10,7 @@ import { DetailSection } from "../../components/composite/DetailSection";
 import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../domain-ui/composite/FingerprintText";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
-import { TableSkeleton } from "../../primitive/loading";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useNodeScope } from "../../node-scope";
 import { useSources } from "../../ports";

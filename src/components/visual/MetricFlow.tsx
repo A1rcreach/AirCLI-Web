@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo } from "react";
 import type { Format as NumberFlowFormat } from "@number-flow/react";
 import { clsx } from "clsx";
-import { useMotionReduced } from "../../primitive/reduced-motion";
+import { useMotionReduced } from "../../runtime/reduced-motion";
 
 const LazyNumberFlow = lazy(() => import("@number-flow/react"));
 

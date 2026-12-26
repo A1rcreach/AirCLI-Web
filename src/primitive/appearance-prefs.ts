@@ -1,4 +1,4 @@
-import { createStorageStore, jsonCodec, STORAGE_KEYS, useStorageValue } from "./storage";
+import { createStorageStore, jsonCodec, STORAGE_KEYS } from "./storage";
 import { includesLiteral } from "./includes-literal";
 import { THEMES, type ThemeName } from "./theme/types";
 
@@ -55,10 +55,6 @@ export const appearancePrefsStore = createStorageStore<AppearancePrefs>({
   fallback: EMPTY_PREFS,
   codec: jsonCodec<AppearancePrefs>({ version: 1, validate: validatePrefs }),
 });
-
-export function useAppearancePrefs(): AppearancePrefs {
-  return useStorageValue(appearancePrefsStore);
-}
 
 export function patchAppearancePrefs(patch: Partial<AppearancePrefs>): void {
   appearancePrefsStore.set((prev) => ({ ...prev, ...patch }));

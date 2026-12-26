@@ -12,7 +12,8 @@ import {
   type QueueStepperProps,
 } from "../../domain-ui/composite/QueueDetail";
 import { AppLink, useCurrentHostId } from "../../navigation";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { modeText } from "./model";
 import { useFindingKindLabel, useRuleLabel } from "./labels";
 import type { Finding, ItemCategory, MonitorItem } from "./source";

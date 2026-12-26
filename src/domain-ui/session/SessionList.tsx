@@ -6,7 +6,8 @@ import { EntryLabel } from "../composite/EntryLabel";
 import { ResourceView } from "../composite/ResourceView";
 import { Time } from "../composite/Time";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { useSession } from "../../session/session-context";
 
 /**

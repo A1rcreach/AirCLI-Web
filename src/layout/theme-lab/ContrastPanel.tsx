@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import { clsx } from "clsx";
 import { AlertTriangle, CheckCircle2, Sparkles } from "lucide-react";
 import { formatHex, formatRgb, type ContrastEvaluation, type ContrastGrade } from "./color-engine";
 import { pickText } from "./token-schema";
@@ -21,14 +23,10 @@ function gradeLabel(grade: ContrastGrade, isZh: boolean): string {
   }
 }
 
-function gradeColors(grade: ContrastGrade, passes: boolean): { readonly bg: string; readonly fg: string } {
-  if (!passes || grade === "fail") {
-    return { bg: "var(--studio-danger-bg)", fg: "var(--studio-danger)" };
-  }
-  if (grade === "AA-large") {
-    return { bg: "var(--studio-warn-bg)", fg: "var(--studio-warn)" };
-  }
-  return { bg: "var(--studio-ok-bg)", fg: "var(--studio-ok)" };
+function gradeBadgeClass(grade: ContrastEvaluation["grade"], passes: boolean): string {
+  if (!passes) return "studio-btn-danger";
+  if (grade === "AAA" || grade === "AA") return "studio-pill-ok";
+  return "studio-pill-warn";
 }
 
 export function ContrastPanel({ evaluations, isZh, onApplySuggestion }: ContrastPanelProps) {
@@ -38,17 +36,16 @@ export function ContrastPanel({ evaluations, isZh, onApplySuggestion }: Contrast
   return (
     <div className="space-y-2.5">
       <div
-        className="flex items-center justify-between rounded-lg border px-2.5 py-2"
-        style={{
-          borderColor: failCount > 0 ? "var(--studio-danger)" : "var(--studio-border)",
-          background: failCount > 0 ? "var(--studio-danger-bg)" : "var(--studio-bg-elevated)",
-        }}
+        className={clsx(
+          "flex items-center justify-between rounded-lg border px-2.5 py-2",
+          failCount > 0 ? "studio-banner-danger" : "studio-card",
+        )}
       >
         <div className="flex items-center gap-1.5 text-[11px] font-medium">
           {failCount > 0 ? (
-            <AlertTriangle className="size-3.5 shrink-0" style={{ color: "var(--studio-danger)" }} />
+            <AlertTriangle className="studio-text-danger size-3.5 shrink-0" />
           ) : (
-            <CheckCircle2 className="size-3.5 shrink-0" style={{ color: "var(--studio-ok)" }} />
+            <CheckCircle2 className="studio-text-ok size-3.5 shrink-0" />
           )}
           <span>
             {failCount > 0
@@ -60,52 +57,46 @@ export function ContrastPanel({ evaluations, isZh, onApplySuggestion }: Contrast
                 : `All ${passCount} semantic pairs pass WCAG`}
           </span>
         </div>
-        <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--studio-fg-secondary)" }}>
+        <span className="studio-text-secondary font-mono text-[10px] tabular-nums">
           {passCount}/{evaluations.length}
         </span>
       </div>
 
       <div className="space-y-1.5">
         {evaluations.map((item) => {
-          const badge = gradeColors(item.grade, item.passes);
+          const badgeClass = gradeBadgeClass(item.grade, item.passes);
           return (
             <div
               key={item.spec.id}
-              className="rounded-lg border p-2"
-              style={{
-                borderColor: item.passes ? "var(--studio-border-subtle)" : "var(--studio-danger)",
-                background: "var(--studio-bg-elevated)",
-              }}
+              className={clsx("studio-card rounded-lg border p-2", !item.passes && "border-(--studio-danger)")}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
-                    className="inline-flex h-6 w-9 shrink-0 items-center justify-center rounded border font-semibold text-[11px]"
+                    className="studio-contrast-preview inline-flex h-6 w-9 shrink-0 items-center justify-center rounded border font-semibold text-[11px]"
                     style={{
-                      backgroundColor: formatRgb(item.effectiveBg),
-                      color: formatRgb(item.fg),
-                      borderColor: "var(--studio-border)",
-                    }}
+                      "--studio-preview-bg": formatRgb(item.effectiveBg),
+                      "--studio-preview-fg": formatRgb(item.fg),
+                    } as CSSProperties}
                   >
                     Aa
                   </span>
                   <div className="min-w-0">
-                    <div className="truncate text-[11px] font-medium" style={{ color: "var(--studio-fg)" }}>
+                    <div className="studio-text truncate text-[11px] font-medium">
                       {pickText(item.spec.label, isZh)}
                     </div>
-                    <div className="truncate font-mono text-[9.5px]" style={{ color: "var(--studio-fg-muted)" }}>
+                    <div className="studio-text-muted truncate font-mono text-[9.5px]">
                       {item.spec.fgToken} / {item.spec.bgToken}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <span className="font-mono text-[11px] font-semibold tabular-nums" style={{ color: "var(--studio-fg)" }}>
+                  <span className="studio-text font-mono text-[11px] font-semibold tabular-nums">
                     {item.ratio.toFixed(2)}:1
                   </span>
                   <span
-                    className="rounded px-1.5 py-0.5 font-mono text-[9.5px] font-semibold"
-                    style={{ background: badge.bg, color: badge.fg }}
+                    className={clsx("rounded px-1.5 py-0.5 font-mono text-[9.5px] font-semibold", badgeClass)}
                   >
                     {gradeLabel(item.grade, isZh)}
                   </span>
@@ -117,10 +108,9 @@ export function ContrastPanel({ evaluations, isZh, onApplySuggestion }: Contrast
                 if (!suggestion) return null;
                 return (
                   <div
-                    className="mt-1.5 flex items-center justify-between gap-2 border-t pt-1.5 text-[10px]"
-                    style={{ borderColor: "var(--studio-border-subtle)" }}
+                    className="studio-divider mt-1.5 flex items-center justify-between gap-2 border-t pt-1.5 text-[10px]"
                   >
-                    <span style={{ color: "var(--studio-warn)" }}>
+                    <span className="studio-text-warn">
                       {isZh
                         ? `目标 ≥ ${item.spec.minRatio}:1 · 建议${suggestion.direction === "lighten" ? "调亮" : "调暗"}前景明度`
                         : `Target ≥ ${item.spec.minRatio}:1 · Suggest ${suggestion.direction === "lighten" ? "lightening" : "darkening"} foreground`}
@@ -128,8 +118,7 @@ export function ContrastPanel({ evaluations, isZh, onApplySuggestion }: Contrast
                     <button
                       type="button"
                       onClick={() => onApplySuggestion(item.spec.fgToken, formatHex(suggestion.suggested, true))}
-                      className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium transition-colors"
-                      style={{ background: "var(--studio-bg-active)", color: "var(--studio-accent)" }}
+                      className="studio-pill-accent inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium transition-colors"
                     >
                       <Sparkles className="size-3" />
                       {isZh ? `微调至 ${suggestion.achievedRatio.toFixed(1)}:1` : `Nudge ${suggestion.achievedRatio.toFixed(1)}:1`}

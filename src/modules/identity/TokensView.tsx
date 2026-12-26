@@ -12,7 +12,8 @@ import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { Time } from "../../domain-ui/composite/Time";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { IdentityScaffold } from "./IdentityScaffold";
 import type { APITokenCreated } from "../../contract/contract";
 

@@ -11,7 +11,7 @@ import {
   usePerfPrefs,
   usePerfSnapshot,
   useRetainPerfSampling,
-} from "../../primitive/perf";
+} from "../../runtime/perf";
 
 const TIER_OPTIONS: readonly { value: MaterialTier | null; labelKey: "settings.perf.tierAuto" | "settings.perf.tier2" | "settings.perf.tier1" | "settings.perf.tier0" }[] = [
   { value: null, labelKey: "settings.perf.tierAuto" },

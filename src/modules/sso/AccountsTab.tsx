@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useFormDraft } from "../../primitive/form";
+import { useFormDraft } from "../../runtime/form";
 import { Plus, Trash2, Users } from "lucide-react";
 import {
   useAppClient,
@@ -8,7 +8,7 @@ import {
   useDomainQuery,
 } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
-import { TableSkeleton } from "../../primitive/loading";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
@@ -18,7 +18,8 @@ import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { Time } from "../../domain-ui/composite/Time";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import type { SSOAccountInfo } from "../../contract/contract";
 
 interface CreateAccountDraft {

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
-import { isAppearanceThemeChoice, patchAppearancePrefs, useAppearancePrefs } from "../primitive/appearance-prefs";
+import { isAppearanceThemeChoice, patchAppearancePrefs } from "../primitive/appearance-prefs";
+import { useAppearancePrefs } from "../runtime/appearance-prefs";
 import {
   applyTheme,
   DEFAULT_THEME,

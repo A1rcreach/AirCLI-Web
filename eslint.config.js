@@ -58,6 +58,7 @@ export default tseslint.config(
             ROUTER_LIBS,
             {
               group: [
+                "**/runtime", "**/runtime/**",
                 "**/brand", "**/brand/**",
                 "**/control", "**/control/**",
                 "**/settings", "**/settings/**",
@@ -72,6 +73,50 @@ export default tseslint.config(
                 "**/routing", "**/routing/**",
               ],
               message: "L0 src/primitive/ 必须保持领域无关且对外零依赖。",
+            },
+            {
+              group: ["react", "react/*", "react-dom", "react-dom/*", "gsap", "gsap/*", "motion", "motion/*", "@tanstack/react-query"],
+              message: "L0 src/primitive/ 必须保持 100% 零框架纯 TypeScript，React/GSAP/Motion 运行时请放 src/runtime/。",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // L1 runtime 运行时引擎层不得依赖任何业务内核或上层 UI/模块
+    files: ["src/runtime/**/*.{ts,tsx}"],
+    ignores: ["src/runtime/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            NO_BAG_DIRS,
+            ROUTER_LIBS,
+            {
+              group: [
+                "**/i18n", "**/i18n/**",
+                "**/contract", "**/contract/**",
+                "**/access", "**/access/**",
+                "**/control", "**/control/**",
+                "**/navigation", "**/navigation/**",
+                "**/node-scope", "**/node-scope/**",
+                "**/session", "**/session/**",
+                "**/events", "**/events/**",
+                "**/settings", "**/settings/**",
+                "**/brand", "**/brand/**",
+                "**/api", "**/api/**",
+                "**/theme", "**/theme/**", "!../primitive/theme", "!../primitive/theme/**", "!../../primitive/theme", "!../../primitive/theme/**",
+                "**/components", "**/components/**",
+                "**/domain-ui", "**/domain-ui/**",
+                "**/layout", "**/layout/**",
+                "**/modules", "**/modules/**",
+                "**/ports", "**/ports/**",
+                "**/app", "**/app/**",
+                "**/routing", "**/routing/**",
+              ],
+              message: "L1 src/runtime/ 仅承载领域无关的 React/动效/性能/声景运行时引擎，禁止依赖业务内核或上层模块。",
             },
           ],
         },

@@ -1,6 +1,6 @@
 import { Badge } from "../../components/base/Badge";
 import { useI18n } from "../../i18n/i18n-context";
-import { StatusIndicator, type StatusState } from "../../primitive/status";
+import { StatusIndicator, type StatusState } from "../../components/base/StatusIndicator";
 import { asNodeStatus, type NodeStatus, nodeStatusTone } from "./model";
 
 const NODE_STATUS_STATE: Record<NodeStatus, StatusState> = {

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AppFrame } from "../../app/AppFrame";
 import { NotFoundPage } from "../../app/NotFoundPage";
 import { AuthenticatedProviders } from "../../app/AuthenticatedProviders";
-import { SharedLayoutGroup } from "../../primitive/shared-element";
+import { SharedLayoutGroup } from "../../runtime/shared-element";
 
 /** 已登录外框：鉴权同步边界、外框与跨页共享元素布局组只渲染一次。 */
 function ShellFrame({ children }: { children: ReactNode }) {

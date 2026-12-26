@@ -4,7 +4,7 @@ import { clsx } from "clsx";
 import { ArrowUpRight, Map, MapPin, RotateCw } from "lucide-react";
 import type { Arc, COBEOptions, Globe, Marker } from "cobe";
 import { useOptionalTheme } from "../../theme/theme-context";
-import type { ThemeName } from "../../theme/types";
+import { getOpticalRecipe, type GlobeOpticalPalette } from "../../primitive/material";
 import { isMotionReduced } from "../../primitive/reduced-motion";
 import {
   computeGlobeFocusAngles,
@@ -23,118 +23,13 @@ export interface WorldOpticalGlobeProps {
   readonly className?: string;
 }
 
-interface GlobeThemePalette {
-  readonly dark: number;
-  readonly diffuse: number;
-  readonly mapBrightness: number;
-  readonly mapBaseBrightness: number;
-  readonly baseColor: [number, number, number];
-  readonly markerColor: [number, number, number];
-  readonly glowColor: [number, number, number];
-  readonly arcColor: [number, number, number];
-  readonly onlineMarker: [number, number, number];
-  readonly warningMarker: [number, number, number];
-  readonly offlineMarker: [number, number, number];
-}
-
-function getGlobePalette(theme: ThemeName | undefined): GlobeThemePalette {
-  switch (theme) {
-    case "light":
-      return {
-        dark: 0,
-        diffuse: 1.35,
-        mapBrightness: 5.4,
-        mapBaseBrightness: 0.06,
-        baseColor: [0.95, 0.96, 0.99],
-        markerColor: [0.23, 0.16, 1.0],
-        glowColor: [0.76, 0.92, 1.0],
-        arcColor: [0.36, 0.30, 0.96],
-        onlineMarker: [0.06, 0.62, 0.44],
-        warningMarker: [0.85, 0.47, 0.04],
-        offlineMarker: [0.45, 0.50, 0.60],
-      };
-    case "glass":
-      return {
-        dark: 0,
-        diffuse: 1.4,
-        mapBrightness: 5.2,
-        mapBaseBrightness: 0.08,
-        baseColor: [0.88, 0.95, 0.99],
-        markerColor: [0.05, 0.58, 0.88],
-        glowColor: [0.68, 0.92, 1.0],
-        arcColor: [0.08, 0.65, 0.92],
-        onlineMarker: [0.06, 0.72, 0.50],
-        warningMarker: [0.85, 0.47, 0.04],
-        offlineMarker: [0.45, 0.52, 0.62],
-      };
-    case "violet":
-      return {
-        dark: 1,
-        diffuse: 1.75,
-        mapBrightness: 5.6,
-        mapBaseBrightness: 0.05,
-        baseColor: [0.16, 0.13, 0.24],
-        markerColor: [0.84, 0.70, 0.99],
-        glowColor: [0.66, 0.45, 0.96],
-        arcColor: [0.80, 0.68, 0.99],
-        onlineMarker: [0.20, 0.83, 0.60],
-        warningMarker: [0.98, 0.75, 0.14],
-        offlineMarker: [0.58, 0.64, 0.72],
-      };
-    case "slate":
-      return {
-        dark: 1,
-        diffuse: 1.75,
-        mapBrightness: 5.6,
-        mapBaseBrightness: 0.05,
-        baseColor: [0.11, 0.16, 0.22],
-        markerColor: [0.49, 0.83, 0.99],
-        glowColor: [0.32, 0.74, 0.95],
-        arcColor: [0.49, 0.83, 0.99],
-        onlineMarker: [0.20, 0.83, 0.60],
-        warningMarker: [0.98, 0.75, 0.14],
-        offlineMarker: [0.58, 0.64, 0.72],
-      };
-    case "lumen":
-      return {
-        dark: 1,
-        diffuse: 1.9,
-        mapBrightness: 7.4,
-        mapBaseBrightness: 0.04,
-        baseColor: [0.10, 0.13, 0.21],
-        markerColor: [0.64, 0.88, 1.0],
-        glowColor: [0.58, 0.78, 1.0],
-        arcColor: [0.76, 0.68, 1.0],
-        onlineMarker: [0.26, 0.88, 0.68],
-        warningMarker: [0.98, 0.76, 0.18],
-        offlineMarker: [0.54, 0.60, 0.70],
-      };
-    case "dark":
-    default:
-      // 极夜中性炭黑球体 + Dawn Rose 玫瑰粉微光点 + Daylight Ice 冰川青边缘辉光
-      return {
-        dark: 1,
-        diffuse: 1.85,
-        mapBrightness: 7.2,
-        mapBaseBrightness: 0.04,
-        baseColor: [0.16, 0.17, 0.22],
-        markerColor: [1.0, 0.82, 0.89],
-        glowColor: [0.76, 0.91, 0.99],
-        arcColor: [1.0, 0.84, 0.90],
-        onlineMarker: [0.24, 0.86, 0.64],
-        warningMarker: [0.98, 0.75, 0.16],
-        offlineMarker: [0.56, 0.62, 0.70],
-      };
-  }
-}
-
 function markerColorForHealth(
   health: WorldHostHealth,
-  palette: GlobeThemePalette,
+  palette: GlobeOpticalPalette,
 ): [number, number, number] {
-  if (health === "warning") return palette.warningMarker;
-  if (health === "offline") return palette.offlineMarker;
-  return palette.onlineMarker;
+  if (health === "warning") return [...palette.warningMarker];
+  if (health === "offline") return [...palette.offlineMarker];
+  return [...palette.onlineMarker];
 }
 
 function shortestAngleDelta(from: number, to: number): number {
@@ -162,7 +57,7 @@ export function WorldOpticalGlobe({
 }: WorldOpticalGlobeProps) {
   const themeState = useOptionalTheme();
   const themeName = themeState?.theme;
-  const palette = useMemo(() => getGlobePalette(themeName), [themeName]);
+  const palette = useMemo(() => getOpticalRecipe(themeName).globe, [themeName]);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -200,7 +95,7 @@ export function WorldOpticalGlobe({
         id: `${hub.region.key}->${target.region.key}`,
         from: [hub.region.lat, hub.region.lon],
         to: [target.region.lat, target.region.lon],
-        color: target.onlineCount > 0 ? palette.arcColor : palette.offlineMarker,
+        color: target.onlineCount > 0 ? [...palette.arcColor] : [...palette.offlineMarker],
       });
     }
     return list;
@@ -252,12 +147,12 @@ export function WorldOpticalGlobe({
           mapSamples: 18000,
           mapBrightness: palette.mapBrightness,
           mapBaseBrightness: palette.mapBaseBrightness,
-          baseColor: palette.baseColor,
-          markerColor: palette.markerColor,
-          glowColor: palette.glowColor,
+          baseColor: [...palette.baseColor],
+          markerColor: [...palette.markerColor],
+          glowColor: [...palette.glowColor],
           markers,
           arcs,
-          arcColor: palette.arcColor,
+          arcColor: [...palette.arcColor],
           arcWidth: 0.42,
           arcHeight: 0.24,
           markerElevation: 0.02,

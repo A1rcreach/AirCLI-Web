@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { toggleFavoriteHost } from "../../node-scope/host-favorites";
-import { StatusIndicator } from "../../primitive/status";
+import { StatusIndicator } from "../../components/base/StatusIndicator";
 import { AppLink, useNavigation } from "../../navigation";
 import { HairlineMeter, MetricIcon } from "../../components/visual";
 import { OsBadge, RegionBadge } from "../../domain-ui/visual";

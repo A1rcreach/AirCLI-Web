@@ -12,7 +12,8 @@ import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { useDomainQuery, queryKeys, useActionMutation } from "../../api";
 import { useSources } from "../../ports";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { FleetScaffold } from "./FleetScaffold";
 import type { CreatedToken, JoinToken } from "./source";
 

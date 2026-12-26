@@ -15,7 +15,7 @@ import {
   type HudSize,
   type HudViewport,
   type PerfHudPlacement,
-} from "../primitive/perf/hudPlacement";
+} from "../runtime/perf/hudPlacement";
 
 /** 视口四边与壳层之间的额外留白 */
 const EDGE_GAP = 12;

@@ -31,3 +31,19 @@ export {
   MaterialBackendRegistry,
   svgRefractMaterialBackend,
 } from "./registry";
+export {
+  defineOpticalRecipe,
+  diagnoseOpticalRecipe,
+  getOpticalRecipe,
+  OPTICAL_RECIPES,
+  validateOpticalRecipeStructure,
+  type GlobeOpticalPalette,
+  type OpticalChannelProfile,
+  type OpticalDiagnostic,
+  type OpticalDiagnosticCode,
+  type OpticalDiagnosticSeverity,
+  type OpticalRecipe,
+  type OpticalReferenceSample,
+  type OpticalTokenSnapshot,
+  type RgbTriplet,
+} from "./optical-recipe";

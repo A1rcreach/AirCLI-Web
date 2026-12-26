@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
-import { patchAppearancePrefs, useAppearancePrefs } from "../primitive/appearance-prefs";
+import { patchAppearancePrefs } from "../primitive/appearance-prefs";
+import { useAppearancePrefs } from "../runtime/appearance-prefs";
 import { createFormatter, type TimePrefs } from "./format";
 import { detectLocale, hasMessage, isLocale, translate, type Locale } from "./locale";
 import { I18nContext } from "./i18n-context";

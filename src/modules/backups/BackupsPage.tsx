@@ -2,7 +2,7 @@ import { clsx } from "clsx";
 import * as m from "motion/react-m";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 import { BACKUPS_TABS, type BackupsTab } from "./search";
 import { OverviewTab } from "./OverviewTab";
 import { PoliciesTab } from "./PoliciesTab";

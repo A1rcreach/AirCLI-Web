@@ -7,7 +7,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { tKey, type Locale } from "../../i18n/locale";
 import { Button } from "../../components/base/Button";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
-import { Skeleton } from "../../primitive/loading";
+import { Skeleton } from "../../components/base/Skeleton";
 import { Switch } from "../../components/base/Switch";
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";

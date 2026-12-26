@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAvailability } from "../../access";
 import { useAppClient, useDomainQuery, useHostQuery, useTelemetryCluster, queryKeys, queryMatchers } from "../../api";
-import { useNow } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { asNodeStatus, useFleetSource, type NodeStatus } from "../fleet/public";
 import { phaseCounts, useServicesSource } from "../services/public";
 import { expiryTier, useCertsSource } from "../certificates/public";

@@ -1,4 +1,4 @@
-import type { Command } from "../../primitive/command-bus";
+import type { Command } from "../../runtime/command-bus";
 
 
 /** 纯函数：按标签、副标题和关键字做不区分大小写的子序列匹配，前缀命中排在前面。 */

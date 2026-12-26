@@ -4,7 +4,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { ControlError } from "../../control";
 import type { ConfigDiffPlan } from "../../contract/contract";
-import { Skeleton } from "../../primitive/loading";
+import { Skeleton } from "../../components/base/Skeleton";
 import { Button } from "../../components/base/Button";
 import { Drawer } from "../../components/base/Drawer";
 import { TextField } from "../../components/base/TextField";

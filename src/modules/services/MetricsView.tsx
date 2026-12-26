@@ -1,4 +1,4 @@
-import { StatusIndicator } from "../../primitive/status";
+import { StatusIndicator } from "../../components/base/StatusIndicator";
 import { useState, type ReactNode } from "react";
 import { Activity, BellRing, Cpu, HardDrive, History, Layers, MemoryStick, Network } from "lucide-react";
 import { useAvailability } from "../../access";
@@ -11,7 +11,8 @@ import { Sparkline } from "../../components/composite/Sparkline";
 import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
-import { unixSeconds, useNow } from "../../primitive/time";
+import { unixSeconds } from "../../primitive/time";
+import { useNow } from "../../runtime/time";
 import { useBytes } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, cpuPercent, ratePerSecond } from "./model";
 import type { Sample } from "./source";

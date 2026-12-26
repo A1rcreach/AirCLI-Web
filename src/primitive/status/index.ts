@@ -1,4 +1,3 @@
-export { StatusIndicator, type StatusIndicatorProps, type StatusSize, type StatusState } from "./StatusIndicator";
 export {
   CHANNEL_KINDS,
   CHANNEL_KIND_TONE,
@@ -16,7 +15,6 @@ export {
   escalationStateTone,
   isChannelKind,
   isDeliveryState,
-  isEscalationState,
   isSeverity,
   severityDotClass,
   severityTone,
@@ -27,5 +25,4 @@ export {
   type SemanticTone,
   type Severity,
   type TopicCategory,
-  type TopicCategoryKey,
 } from "./registry";

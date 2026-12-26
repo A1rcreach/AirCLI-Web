@@ -6,8 +6,8 @@ import {
   useRecentNav,
   type NavShortcutKind,
 } from "./nav-memory";
-import { useSoundscape } from "../primitive/soundscape";
-import { updatePerfPrefs, usePerfPrefs } from "../primitive/perf";
+import { useSoundscape } from "../runtime/soundscape";
+import { updatePerfPrefs, usePerfPrefs } from "../runtime/perf";
 import {
   switchHostPath,
   useCurrentRoute,
@@ -28,7 +28,7 @@ import type { SiteCert } from "../modules/certificates/source";
 import type { GatewaySite } from "../modules/sites/source";
 import { useShell } from "../layout/shell-context";
 import { queryKeys } from "../api";
-import { useRegisterCommands, type Command } from "../primitive/command-bus";
+import { useRegisterCommands, type Command } from "../runtime/command-bus";
 import { tKey } from "../i18n/locale";
 
 export function ShellCommands({

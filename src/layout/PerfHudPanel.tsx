@@ -3,9 +3,9 @@ import { clsx } from "clsx";
 import { Activity, Download, GripHorizontal, Maximize2, Minimize2, X } from "lucide-react";
 import { useI18n } from "../i18n/i18n-context";
 import { useToast } from "../components/base/toast-context";
-import { updatePerfPrefs, usePerfPrefs } from "../primitive/perf/prefs";
-import { usePerfController, usePerfSnapshot } from "../primitive/perf/perf-context";
-import { anchorEdges } from "../primitive/perf/hudPlacement";
+import { updatePerfPrefs, usePerfPrefs } from "../runtime/perf/prefs";
+import { usePerfController, usePerfSnapshot } from "../runtime/perf/perf-context";
+import { anchorEdges } from "../runtime/perf/hudPlacement";
 import { HUD_DRAG_INTERACTIVE_SELECTOR, useFloatingHud } from "./use-floating-hud";
 
 /** 空闲多久后温和降低不透明度 */

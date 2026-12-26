@@ -20,7 +20,7 @@ import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { ErrorCallout } from "../../domain-ui/composite/ErrorCallout";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { ImmersiveFrame, ImmersiveToggle } from "../../components/composite/ImmersiveFrame";
-import { useShortcut } from "../../primitive/keyboard";
+import { useShortcut } from "../../runtime/keyboard";
 import { useSetSetting, useSettingValue } from "../../settings";
 import { extActions } from "./ext";
 import { LOG_MAX_LINES, LOG_RANGES, logMatcher, readSupport, type LogRange } from "./model";

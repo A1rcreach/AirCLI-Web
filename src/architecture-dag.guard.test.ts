@@ -18,6 +18,7 @@ export const LAYER_MAP = {
   assets: 0,
 
   // L1: 核心平台契约与运行时状态仓
+  runtime: 1,
   control: 1,
   brand: 1,
   "node-scope": 1,
@@ -311,11 +312,11 @@ function findComponentsPurityViolations(files: readonly { relPath: string; conte
       const targetTop = resolved.split("/")[0] ?? resolved;
       if (isBase) {
         const insideBase = resolved.startsWith("components/base/") || resolved === "components/base";
-        const insidePrimitive = targetTop === "primitive";
-        if (!insideBase && !insidePrimitive) {
+        const insidePrimitiveOrRuntime = targetTop === "primitive" || targetTop === "runtime";
+        if (!insideBase && !insidePrimitiveOrRuntime) {
           violations.push(`${normalized}: 基础组件库禁止耦合 ${targetTop}（${spec}）`);
         }
-      } else if (targetTop !== "components" && targetTop !== "primitive" && targetTop !== "styles" && targetTop !== "assets") {
+      } else if (targetTop !== "components" && targetTop !== "primitive" && targetTop !== "runtime" && targetTop !== "styles" && targetTop !== "assets") {
         violations.push(`${normalized}: 通用组件库 src/components/ 禁止耦合业务/宿主层 ${targetTop}（${spec}）`);
       }
     }
@@ -387,6 +388,82 @@ function findDoubleUnknownCastViolations(filePath: string, sourceText: string): 
 
   visit(sf);
   return hits;
+}
+
+
+const FORBIDDEN_PRIMITIVE_PACKAGES = [
+  "react",
+  "react-dom",
+  "gsap",
+  "motion",
+  "@tanstack/react-query",
+] as const;
+
+const FORBIDDEN_RUNTIME_TARGETS = new Set<string>([
+  "i18n",
+  "contract",
+  "access",
+  "control",
+  "navigation",
+  "node-scope",
+  "session",
+  "events",
+  "settings",
+  "brand",
+  "api",
+  "theme",
+  "components",
+  "domain-ui",
+  "layout",
+  "modules",
+  "ports",
+  "app",
+  "routing",
+]);
+
+/** L0 src/primitive/ 零框架纯洁性 AST 守卫：禁止 .tsx、react、react-dom、gsap、motion/* 与 @tanstack/react-query。 */
+function findPrimitiveFrameworkViolations(
+  files: readonly { readonly relPath: string; readonly content: string }[],
+): string[] {
+  const violations: string[] = [];
+  for (const { relPath, content } of files) {
+    if (relPath.endsWith(".tsx")) {
+      violations.push(`${relPath}: L0 primitive 禁止 .tsx 视图文件，请迁入 src/runtime/ 或 src/components/`);
+    }
+    const specs = extractModuleSpecifiers(relPath, content);
+    for (const spec of specs) {
+      for (const pkg of FORBIDDEN_PRIMITIVE_PACKAGES) {
+        if (spec === pkg || spec.startsWith(`${pkg}/`) || spec.startsWith("motion/")) {
+          violations.push(`${relPath}: L0 primitive 禁止依赖框架/动效运行时 "${spec}"`);
+          break;
+        }
+      }
+    }
+  }
+  return violations;
+}
+
+/** L1 src/runtime/ 零业务内核耦合 AST 守卫：只允许依赖 L0 primitive 与外部运行时库，严禁反向依赖业务域内核。 */
+function findRuntimeBusinessViolations(
+  files: readonly { readonly relPath: string; readonly content: string }[],
+): string[] {
+  const violations: string[] = [];
+  for (const { relPath, content } of files) {
+    const specs = extractModuleSpecifiers(relPath, content);
+    const fromAbs = join(SRC_DIR, relPath);
+    for (const spec of specs) {
+      if (!spec.startsWith(".") && !spec.startsWith("@/")) continue;
+      const targetAbs = spec.startsWith("@/")
+        ? join(SRC_DIR, spec.slice(2))
+        : resolve(dirname(fromAbs), spec);
+      const targetRel = relative(SRC_DIR, targetAbs).replace(/\\/g, "/");
+      const targetDir = targetRel.split("/")[0] ?? "";
+      if (FORBIDDEN_RUNTIME_TARGETS.has(targetDir)) {
+        violations.push(`${relPath}: L1 runtime 禁止依赖业务内核/上层目录 "${targetDir}"（via "${spec}"）`);
+      }
+    }
+  }
+  return violations;
 }
 
 describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫", () => {
@@ -487,6 +564,30 @@ describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫",
     expect(hits).toEqual([]);
   });
 
+  it("L0 src/primitive/ 100% 零框架化：零 .tsx、零 react/react-dom/gsap/motion/@tanstack/react-query", () => {
+    const primFiles = walkFiles(
+      join(SRC_DIR, "primitive"),
+      (abs) => /\.(ts|tsx)$/.test(abs) && !/\.(test|spec)\.(ts|tsx)$/.test(abs),
+    ).map((abs) => ({
+      relPath: relative(SRC_DIR, abs).replace(/\\/g, "/"),
+      content: readFileSync(abs, "utf8"),
+    }));
+    expect(primFiles.length).toBeGreaterThanOrEqual(40);
+    expect(findPrimitiveFrameworkViolations(primFiles)).toEqual([]);
+  });
+
+  it("L1 src/runtime/ 100% 零业务内核耦合：只允许消费 L0 primitive 与运行时引擎", () => {
+    const runtimeFiles = walkFiles(
+      join(SRC_DIR, "runtime"),
+      (abs) => /\.(ts|tsx)$/.test(abs) && !/\.(test|spec)\.(ts|tsx)$/.test(abs),
+    ).map((abs) => ({
+      relPath: relative(SRC_DIR, abs).replace(/\\/g, "/"),
+      content: readFileSync(abs, "utf8"),
+    }));
+    expect(runtimeFiles.length).toBeGreaterThanOrEqual(20);
+    expect(findRuntimeBusinessViolations(runtimeFiles)).toEqual([]);
+  });
+
   describe("反向样本注入验证（证明每条守卫均可确定性拦下违规）", () => {
     it("拦下 modules → app 向上跨层引用", () => {
       const res = analyzeVirtualFiles([
@@ -584,6 +685,26 @@ describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫",
       const hits = findDoubleUnknownCastViolations("primitive/perf/bad.ts", bad);
       expect(hits).toHaveLength(1);
       expect(hits[0]).toContain("as unknown as");
+    });
+    it("拦下 L0 primitive 中混入 .tsx / react / gsap / motion", () => {
+      const hits = findPrimitiveFrameworkViolations([
+        { relPath: "primitive/BadWidget.tsx", content: 'import { useState } from "react"; export const W = () => null;' },
+        { relPath: "primitive/bad-anim.ts", content: 'import gsap from "gsap"; export const g = gsap;' },
+      ]);
+      expect(hits.length).toBeGreaterThanOrEqual(3);
+      expect(hits.some((h) => h.includes(".tsx"))).toBe(true);
+      expect(hits.some((h) => h.includes('"react"'))).toBe(true);
+      expect(hits.some((h) => h.includes('"gsap"'))).toBe(true);
+    });
+
+    it("拦下 L1 runtime 反向依赖业务内核（i18n / access / theme / components）", () => {
+      const hits = findRuntimeBusinessViolations([
+        { relPath: "runtime/bad-i18n.ts", content: 'import { useI18n } from "../i18n/i18n-context"; export const x = useI18n;' },
+        { relPath: "runtime/bad-theme.ts", content: 'import { useTheme } from "../theme/theme-context"; export const y = useTheme;' },
+      ]);
+      expect(hits).toHaveLength(2);
+      expect(hits[0]).toContain("i18n");
+      expect(hits[1]).toContain("theme");
     });
   });
 });

@@ -18,8 +18,8 @@ import {
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
-import { useHydrationReady } from "../../primitive/perf";
-import { StatusIndicator } from "../../primitive/status";
+import { useHydrationReady } from "../../runtime/perf";
+import { StatusIndicator } from "../../components/base/StatusIndicator";
 import { AppLink } from "../../navigation";
 import { HairlineMeter, MetricFlow } from "../../components/visual";
 import { WorldTopologyMap, type WorldHostHealth, type WorldMapHost } from "../../domain-ui/visual";

@@ -5,7 +5,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
-import { Skeleton } from "../../primitive/loading";
+import { Skeleton } from "../../components/base/Skeleton";
 import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { HostCapabilityNotice } from "../../components/composite/HostCapabilityNotice";
 import { InlineError } from "../../domain-ui/composite/InlineError";
@@ -18,7 +18,8 @@ import { ExtFields } from "../../domain-ui/runtime-ext";
 import { useExtForm } from "../../domain-ui/runtime-ext";
 import { unsupportedReason } from "./model";
 import type { EnginePreview, EngineShow, RuntimeStatus } from "./source";
-import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
+import { BREAKPOINTS } from "../../primitive/viewport";
+import { useViewportWidth } from "../../runtime/viewport";
 import { Disclosure } from "../../components/base/Disclosure";
 
 const SET = extensionOf("docker", "engine.set");

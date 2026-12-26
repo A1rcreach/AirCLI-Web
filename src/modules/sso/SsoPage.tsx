@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import * as m from "motion/react-m";
 import { MetricIcon } from "../../components/visual";
-import { SPRING_SNAPPY } from "../../primitive/motion";
+import { SPRING_SNAPPY } from "../../runtime/motion";
 import { useI18n } from "../../i18n/i18n-context";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { TabLinks } from "../../domain-ui/composite/TabLinks";

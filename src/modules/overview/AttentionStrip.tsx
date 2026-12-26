@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, ArrowUpRight, ChevronDown, ShieldAlert, ServerOff, Boxes } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
-import { StatusIndicator } from "../../primitive/status";
+import { StatusIndicator } from "../../components/base/StatusIndicator";
 import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../navigation";
 
 export interface AttentionAction {

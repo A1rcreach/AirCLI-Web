@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { parseBinding, useShortcut } from "../primitive/keyboard";
+import { parseBinding, useShortcut } from "../runtime/keyboard";
 import { recordRecent, type NavShortcutKind } from "./nav-memory";
-import { useNarrowViewport } from "../primitive/viewport";
+import { useNarrowViewport } from "../runtime/viewport";
 import { useSettingsState, useSettingValue } from "../settings";
 import {
   parseAppScope,
@@ -28,7 +28,7 @@ import { useSignedOutRedirect } from "../session";
 import { AccountMenu } from "../domain-ui/session/AccountMenu";
 import { useAppClient, queryKeys } from "../api";
 import { useEventStream } from "../events";
-import { useRegisteredCommands } from "../primitive/command-bus";
+import { useRegisteredCommands } from "../runtime/command-bus";
 import type { NodeInfo } from "../contract/contract";
 import { ShellCommands } from "./ShellCommands";
 import {

@@ -1,9 +1,9 @@
 import { useId, useRef, useState } from "react";
-import { useFormDraft } from "../../primitive/form";
+import { useFormDraft } from "../../runtime/form";
 import { Check, Copy, Key, Plus } from "lucide-react";
 import { useAppClient, queryKeys, useActionMutation, useDomainQuery } from "../../api";
 import { useI18n } from "../../i18n/i18n-context";
-import { TableSkeleton } from "../../primitive/loading";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { StatBand } from "../../components/composite/StatBand";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";

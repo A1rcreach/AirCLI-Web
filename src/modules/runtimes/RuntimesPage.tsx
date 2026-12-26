@@ -3,7 +3,7 @@ import { Boxes, ExternalLink, Play, RefreshCw, Sparkles } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { tKey } from "../../i18n/locale";
 import { AdminOnly } from "../../domain-ui/access";
-import { KpiGridSkeleton, ListSkeleton } from "../../primitive/loading";
+import { KpiGridSkeleton, ListSkeleton } from "../../components/base/Skeleton";
 import { PageScaffold } from "../../layout/PageScaffold";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";

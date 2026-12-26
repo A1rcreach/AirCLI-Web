@@ -22,15 +22,15 @@ import { useI18n } from "../i18n/i18n-context";
 import { LOCALES, type Locale } from "../i18n/locale";
 import { useTheme } from "../theme/theme-context";
 import { extractOriginFromEvent } from "../primitive/theme";
-import { useSoundscape } from "../primitive/soundscape";
+import { useSoundscape } from "../runtime/soundscape";
 import {
   patchAppearancePrefs,
-  useAppearancePrefs,
   type AppearanceDensityChoice,
   type AppearanceMotionChoice,
 } from "../primitive/appearance-prefs";
+import { useAppearancePrefs } from "../runtime/appearance-prefs";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
-import { SPRING_SNAPPY } from "../primitive/motion";
+import { SPRING_SNAPPY } from "../runtime/motion";
 import { Tooltip } from "../components/base/Tooltip";
 
 const QUICK_APPEARANCE_THEMES = ["dark", "light", "glass", "system"] as const;

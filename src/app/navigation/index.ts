@@ -33,3 +33,11 @@ export type {
   NavViewNode,
   ResolvedEntityLabel,
 } from "./types";
+export {
+  composeNavigationTree,
+  defineNavContribution,
+  type NavContribution,
+  type NavGroupContribution,
+  type NavItemContribution,
+  type NavScopeDescriptor,
+} from "./registry";

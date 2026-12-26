@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../components/base/DropdownMenu";
-import { SpotlightCard } from "../primitive/motion";
+import { SpotlightCard } from "../runtime/motion";
 import { AppShell } from "../layout/AppShell";
 import { Sidebar } from "../layout/Sidebar";
 import { Topbar } from "../layout/Topbar";

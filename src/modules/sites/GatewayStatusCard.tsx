@@ -3,7 +3,7 @@ import { Waypoints } from "lucide-react";
 import { Badge } from "../../components/base/Badge";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { ABI_BLOCKS_BIND, sandboxAbi } from "./model";
-import { StatusIndicator, type StatusState } from "../../primitive/status";
+import { StatusIndicator, type StatusState } from "../../components/base/StatusIndicator";
 import { PhaseBadge } from "./labels";
 import type { GatewayStatus } from "./source";
 import { unixSeconds } from "../../primitive/time";

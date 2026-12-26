@@ -9,8 +9,8 @@ import { contractVitePlugin } from "./src/control/vite.ts";
 const DOM_TS_TESTS = [
   "src/app/nav-memory.test.ts",
   "src/primitive/material/material.test.ts",
-  "src/primitive/perf/prefetch.test.ts",
-  "src/primitive/soundscape/soundscape.test.ts",
+  "src/runtime/perf/prefetch.test.ts",
+  "src/runtime/soundscape/soundscape.test.ts",
   "src/primitive/storage/storage.test.ts",
   "src/theme/theme-engine.test.ts",
 ];

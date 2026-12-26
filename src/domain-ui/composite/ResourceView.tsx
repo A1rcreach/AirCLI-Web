@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ListSkeleton } from "../../primitive/loading";
+import { ListSkeleton } from "../../components/base/Skeleton";
 import { ErrorCallout } from "./ErrorCallout";
 import { useI18n } from "../../i18n/i18n-context";
 

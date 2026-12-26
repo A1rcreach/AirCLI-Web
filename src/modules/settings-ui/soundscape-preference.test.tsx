@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderRoute } from "../../testing/render-with-providers";
-import { readSoundscapeEnabled, SOUNDSCAPE_STORAGE_KEY } from "../../primitive/soundscape";
-import { resetSoundscapePreference } from "../../primitive/soundscape/preference";
+import { readSoundscapeEnabled, SOUNDSCAPE_STORAGE_KEY } from "../../runtime/soundscape";
+import { resetSoundscapePreference } from "../../runtime/soundscape/preference";
 
 beforeEach(() => {
   localStorage.clear();

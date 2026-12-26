@@ -8,7 +8,7 @@ import { ActionButton } from "../../domain-ui/composite/ActionButton";
 import { DangerZone, DetailSection } from "../../components/composite/DetailSection";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../domain-ui/composite/ResourceView";
-import { TableSkeleton } from "../../primitive/loading";
+import { TableSkeleton } from "../../components/base/Skeleton";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useSources } from "../../ports";
 import { useAvailability } from "../../access";

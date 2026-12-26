@@ -2,7 +2,7 @@ import { Volume2, VolumeX } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { Switch } from "../../components/base/Switch";
 import { Button } from "../../components/base/Button";
-import { useSoundscape } from "../../primitive/soundscape";
+import { useSoundscape } from "../../runtime/soundscape";
 
 /**
  * 声景交互反馈开关：本机偏好，只保存在当前浏览器（localStorage），不写入后端设置。
