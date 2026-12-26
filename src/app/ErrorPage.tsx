@@ -1,4 +1,4 @@
-import { AppLink } from "../routing";
+import { AppLink } from "../navigation";
 import { useI18n } from "../i18n/i18n-context";
 import { PageScaffold } from "../layout/PageScaffold";
 import { ErrorCallout } from "../components/composite/ErrorCallout";

@@ -3,7 +3,7 @@ export type NavNodeKind = "scope" | "group" | "route" | "entity" | "view";
 import type { LucideIcon } from "lucide-react";
 import type { OpName } from "../../access";
 import type { MessageKey } from "../../i18n/locale";
-import type { RouteParams, RoutePath } from "../../routing";
+import type { RouteParams, RoutePath } from "../../navigation";
 import type { ShellScopeKind } from "../../layout/nav-types";
 
 /**

@@ -6,8 +6,8 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Tooltip } from "../../components/base/Tooltip";
 import type { ExtImageCheckResult } from "../../contract/contract";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import type { Service } from "./source";
 
 /**

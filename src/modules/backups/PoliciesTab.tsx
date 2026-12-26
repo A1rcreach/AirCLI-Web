@@ -7,7 +7,7 @@ import { Switch } from "../../components/base/Switch";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { DataTable, type Column } from "../../components/composite/DataTable";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { useI18n } from "../../i18n/i18n-context";
 import { summarizeRetentionPolicy, validateRetentionPolicy } from "../../primitive/retention";
 import { describeSchedule, isValidTimeZone, validateSchedule } from "../../primitive/schedule";

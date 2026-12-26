@@ -1,7 +1,7 @@
 import { useLayoutEffect, type ReactNode } from "react";
 import { LazyMotion, MotionConfig, domMax } from "motion/react";
 import { useSettingsState, useSettingValue } from "../settings";
-import { useAppearancePrefs } from "../theme/appearance-prefs";
+import { useAppearancePrefs } from "../primitive/appearance-prefs";
 
 /**
  * 全局动效边界：

@@ -28,7 +28,7 @@ import {
   useAppearancePrefs,
   type AppearanceDensityChoice,
   type AppearanceMotionChoice,
-} from "../theme/appearance-prefs";
+} from "../primitive/appearance-prefs";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
 import { SPRING_SNAPPY } from "../motion";
 import { Tooltip } from "../components/base/Tooltip";

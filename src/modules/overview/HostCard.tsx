@@ -21,7 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useAppClient } from "../../api";
 import { usePrefetchNodeDetail } from "../fleet/public";
 import { useIntentPrefetch } from "../../primitive/perf";
-import { AppLink, useRoutePreload } from "../../routing";
+import { AppLink, useRoutePreload } from "../../navigation";
 import {
   HairlineMeter,
   MetricIcon,

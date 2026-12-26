@@ -6,8 +6,7 @@ import {
   projectPublicSystemConstraints,
   useSettingsState,
 } from "../../settings";
-import { SettingList } from "../../settings/SettingList";
-import { SoundscapePreference } from "../../settings/SoundscapePreference";
+import { SettingList, SoundscapePreference } from "../settings-ui/public";
 
 export interface AccountSettingsPageProps {
   /** 缺失时自动选取后端目录中第一个个人偏好分类。 */

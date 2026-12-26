@@ -722,24 +722,26 @@ describe("架构：严格单向分层（零白名单有向分层矩阵）与公�
    * - 业务与装配：modules / app / routing / (root)
    */
   const LAYER_ALLOWED_DEPS: Readonly<Record<string, readonly string[]>> = {
-    brand: [],
     contract: [],
-    primitive: ["brand"],
+    primitive: [],
     control: ["contract"],
+    brand: ["primitive"],
     "node-scope": ["primitive"],
+    settings: ["contract", "control", "primitive"],
     api: ["contract", "control", "node-scope", "primitive"],
+    theme: ["primitive", "settings"],
+    i18n: ["contract", "primitive", "settings"],
+    motion: ["primitive", "settings", "theme"],
     access: ["contract", "control", "i18n", "primitive"],
     events: ["api", "control", "i18n"],
-    theme: ["primitive", "settings"],
-    motion: ["primitive", "settings", "theme"],
-    i18n: ["contract", "primitive", "settings", "theme"],
-    components: ["access", "contract", "control", "i18n", "motion", "node-scope", "primitive", "routing", "settings", "theme"],
-    layout: ["access", "api", "brand", "components", "contract", "events", "i18n", "motion", "node-scope", "primitive", "routing", "settings", "theme"],
-    session: ["access", "api", "components", "control", "i18n", "primitive", "routing"],
-    settings: ["access", "components", "contract", "control", "i18n", "primitive", "theme"],
-    modules: ["access", "api", "app", "brand", "components", "contract", "control", "events", "i18n", "layout", "motion", "node-scope", "primitive", "routing", "session", "settings", "theme"],
-    app: ["access", "api", "components", "contract", "control", "events", "i18n", "layout", "modules", "motion", "node-scope", "primitive", "routing", "session", "settings", "theme"],
-    routing: ["app", "modules", "primitive", "session"],
+    navigation: ["primitive"],
+    components: ["access", "contract", "control", "i18n", "motion", "navigation", "node-scope", "primitive", "settings", "theme"],
+    session: ["access", "api", "components", "control", "i18n", "navigation", "primitive"],
+    ports: ["access", "api", "control", "i18n", "node-scope", "primitive", "session", "settings"],
+    layout: ["access", "api", "brand", "components", "contract", "events", "i18n", "motion", "navigation", "node-scope", "primitive", "settings", "theme"],
+    modules: ["access", "api", "brand", "components", "contract", "control", "events", "i18n", "layout", "motion", "navigation", "node-scope", "ports", "primitive", "session", "settings", "theme"],
+    app: ["access", "api", "brand", "components", "contract", "control", "events", "i18n", "layout", "modules", "motion", "navigation", "node-scope", "ports", "primitive", "session", "settings", "theme"],
+    routing: ["app", "brand", "modules", "navigation", "primitive", "session"],
     "(root)": ["app", "routing"],
   };
 
@@ -859,8 +861,8 @@ describe("架构：契约级 internal 操作守卫", () => {
 describe("架构：加载态原语边界守卫（BrandLoader / Skeleton）", () => {
   it("BrandLoader 严禁用于卡片、列表、表格或常规业务详情页，只允许出现在启动门控与未知目标路由切换", () => {
     const allowed = new Set([
-      "primitive/loading/BrandLoader.tsx",
-      "primitive/loading/index.ts",
+      "brand/BrandLoader.tsx",
+      "brand/index.ts",
       "app/ContractGate.tsx",
       "routing/RouterHost.tsx",
       "modules/overview/OverviewPage.tsx",
@@ -916,7 +918,7 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
     const hookNames = new Set<string>();
     const namespaces = new Set<string>();
     for (const st of sf.statements) {
-      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !/sources-context$/.test(st.moduleSpecifier.text)) continue;
+      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !/\/(?:ports|sources-context)$/.test(st.moduleSpecifier.text)) continue;
       const nb = st.importClause?.namedBindings;
       if (nb && ts.isNamedImports(nb)) {
         for (const el of nb.elements) if ((el.propertyName ?? el.name).text === "useSources") hookNames.add(el.name.text);
@@ -1062,7 +1064,7 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
   });
 
   it("守卫能识别解构、别名、别名的别名、字符串下标、导入别名与命名空间导入写法", () => {
-    const imp = 'import { useSources } from "../../app/sources-context";\n';
+    const imp = 'import { useSources } from "../../ports";\n';
     const fields = (code: string) => sourceReads("modules/services/X.tsx", imp + code).map((r) => r.field);
     expect(fields("const a = useSources().audit;")).toEqual(["audit"]);
     expect(fields("const { audit } = useSources();")).toEqual(["audit"]);
@@ -1075,8 +1077,8 @@ describe("架构：禁止跨模块穿透 useSources() 后门", () => {
     expect(fields("let s;\ns = useSources();\nconst x = s.audit;")).toEqual(["audit"]);
     expect(fields("const { services, ...rest } = useSources();\nconst x = rest.audit;")).toEqual(["services", "audit"]);
     expect(fields("const f = (s: unknown) => s;\nconst x = f(useSources());")).toEqual(["<escape>"]);
-    expect(sourceReads("modules/services/X.tsx", 'import { useSources as u } from "../../app/sources-context";\nconst { audit } = u();').map((r) => r.field)).toEqual(["audit"]);
-    expect(sourceReads("modules/services/X.tsx", 'import * as ctx from "../../app/sources-context";\nconst { audit } = ctx.useSources();').map((r) => r.field)).toEqual(["audit"]);
+    expect(sourceReads("modules/services/X.tsx", 'import { useSources as u } from "../../ports";\nconst { audit } = u();').map((r) => r.field)).toEqual(["audit"]);
+    expect(sourceReads("modules/services/X.tsx", 'import * as ctx from "../../ports";\nconst { audit } = ctx.useSources();').map((r) => r.field)).toEqual(["audit"]);
     // 同名局部变量不是别名时不误报
     expect(fields("const s = { audit: 1 };\nconst x = s.audit;")).toEqual([]);
   });

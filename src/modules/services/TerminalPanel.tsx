@@ -14,8 +14,8 @@ import { createScreen, resizeScreen, writeScreen, type TermScreen } from "../../
 import { panelRead } from "./ext";
 import type { ServicePanel } from "./panels";
 import type { Service, TerminalEnd, TerminalSession } from "./source";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { useNodeScope } from "../../node-scope";
 
 /** 可选的命令：镜像里常见的几个 shell */

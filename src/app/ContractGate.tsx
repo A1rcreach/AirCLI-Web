@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FileWarning, RefreshCw, Unplug } from "lucide-react";
-import { BrandLoader } from "../primitive/loading";
+import { BrandLoader } from "../brand";
 import type { ContractGuard, ContractState } from "../control";
 import { buttonClassName } from "../components/base/button-styles";
 import { detectLocale, isLocale, translate, type Locale, type MessageKey } from "../i18n/locale";

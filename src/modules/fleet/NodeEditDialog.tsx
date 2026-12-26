@@ -4,7 +4,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { Dialog, DialogContent } from "../../components/base/Dialog";
 import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import type { NodeRecord } from "./source";
 
 /** 改名与标签的对话框：两项各自保存（各自一次授权判定与审计），保存后通知详情页重读。 */

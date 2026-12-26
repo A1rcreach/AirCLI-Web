@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { useI18n } from "../i18n/i18n-context";
+import { useI18n } from "../../i18n/i18n-context";
 
 /** 从固定取值里挑出若干项并排序（各表格的列配置）：已选的按顺序排在上面，可上移、下移、移除（至少留一项）；未选的列在下面，点一下加到末尾。 */
 export function OrderedListControl({ value, options, label, disabled, labelId, onChange }: { value: readonly string[]; options: readonly string[]; label: (v: string) => string; disabled: boolean; labelId: string; onChange: (next: readonly string[]) => void }) {

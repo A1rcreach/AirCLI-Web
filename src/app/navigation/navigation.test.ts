@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getModuleById, MODULES } from "../../modules/registry";
-import { parseAppScope } from "../../routing";
+import { parseAppScope } from "../../navigation";
 import { testCatalog } from "../../settings/testing";
 import {
   collectAllRoutes,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
-import { useI18n } from "../i18n/i18n-context";
+import { useI18n } from "../../i18n/i18n-context";
 
 /**
  * 自由文本的列表项（例如 discovery.docker.exclude_names 的通配模式）：每项一个可删的标签，输入框回车加一项。

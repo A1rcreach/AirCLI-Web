@@ -61,3 +61,9 @@ export function createControlRuntimesSource(transport: ControlTransport): Runtim
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    runtimes: RuntimesSource;
+  }
+}

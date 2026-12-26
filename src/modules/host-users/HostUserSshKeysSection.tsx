@@ -13,7 +13,7 @@ import { ResourceView } from "../../components/composite/ResourceView";
 import { TableSkeleton } from "../../primitive/loading";
 import { queryKeys, useActionMutation, useHostQuery } from "../../api";
 import { useNodeScope } from "../../node-scope";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { describeCause, useAvailability } from "../../access";
 import { sshKeyStatusMeta } from "./model";
 import type { HostSSHKey, HostSSHKeyGenerated } from "./ssh-keys-source";

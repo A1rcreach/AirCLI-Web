@@ -308,23 +308,6 @@ export function formatScalarValue(value: number, unit: ScalarUnit | string): str
   return `${rounded}${unit}`;
 }
 
-/** 展开简单的 var(--foo) 引用（兼容未自动解析自定义属性的轻量 DOM/测试环境）。 */
-function resolveVarReferences(rawMap: Record<string, string>): Record<string, string> {
-  const out: Record<string, string> = {};
-  const resolveOne = (value: string, depth: number): string => {
-    if (depth > 6) return value;
-    const m = value.trim().match(/^var\(\s*(--[a-zA-Z0-9_-]+)(?:\s*,\s*(.+))?\s*\)$/);
-    const refName = m?.[1];
-    if (!refName) return value.trim();
-    const target = rawMap[refName];
-    if (target) return resolveOne(target, depth + 1);
-    return m[2] ? resolveOne(m[2], depth + 1) : value.trim();
-  };
-  for (const [k, v] of Object.entries(rawMap)) {
-    out[k] = resolveOne(v, 0);
-  }
-  return out;
-}
 
 /**
  * 读取当前主题下所有激活令牌的真实基准值：
@@ -353,5 +336,5 @@ export function readThemeBaselines(
   for (const [name, inline] of saved) {
     root.style.setProperty(name, inline);
   }
-  return resolveVarReferences(raw);
+  return raw;
 }

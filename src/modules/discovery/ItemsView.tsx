@@ -12,7 +12,7 @@ import { FilterBar } from "../../components/composite/FilterBar";
 import { SearchInput } from "../../components/composite/SearchInput";
 import { Time } from "../../components/composite/Time";
 import { unixSeconds, useNow } from "../../primitive/time";
-import { AppLink, useCurrentHostId } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../navigation";
 import { ITEM_CATEGORIES, categoryCounts, filterItems, modeText, sortObjects, type MonitorSearch } from "./model";
 import type { DiscoveryObject, ItemCategory, MonitorItem, DiscoveryItems } from "./source";
 import { useRuleLabel } from "./labels";

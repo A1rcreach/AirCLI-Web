@@ -3,7 +3,7 @@ import { ArrowUpRight, Lock } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../../i18n/i18n-context";
 import { useAvailability, describeCause, type OpName } from "../../../access";
-import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../../routing";
+import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../../navigation";
 import { Card } from "../../../components/base/Card";
 import { type DashboardPanelId } from "../layout-prefs";
 

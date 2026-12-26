@@ -13,9 +13,9 @@ import {
 } from "../../components/composite/config-version";
 import { Segmented } from "../../components/base/Segmented";
 import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { describeCause, useAvailability } from "../../access";
-import { useCurrentHostId } from "../../routing";
+import { useCurrentHostId } from "../../navigation";
 import { useServiceDetail } from "./service-detail-context";
 
 /**

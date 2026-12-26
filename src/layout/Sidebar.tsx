@@ -6,7 +6,7 @@ import { useI18n } from "../i18n/i18n-context";
 import { useThemeSkin } from "../theme/theme-context";
 import { SPRING_SNAPPY } from "../motion";
 import { Tooltip } from "../components/base/Tooltip";
-import { AppLink, useRoutePreload } from "../routing";
+import { AppLink, useRoutePreload } from "../navigation";
 import { useIntentPrefetch } from "../primitive/perf";
 import { BrandMark, BrandWordmark } from "../brand";
 import { useShell } from "./shell-context";

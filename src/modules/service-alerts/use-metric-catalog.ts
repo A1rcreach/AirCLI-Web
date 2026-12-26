@@ -1,6 +1,6 @@
 import { useAvailability } from "../../access";
 import { useHostQuery, type DomainQueryResult, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import type { MonitorCatalog } from "./series";
 
 /**

@@ -10,8 +10,8 @@ import { HostCapabilityNotice } from "../../components/composite/HostCapabilityN
 import { ResourceView } from "../../components/composite/ResourceView";
 import { StorageDonutChart } from "../../components/charts";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { useBytes } from "../../components/composite/runtime-ext";
 import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
 import { reclaimRatio } from "./model";

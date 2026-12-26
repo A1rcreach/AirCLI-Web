@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Boxes } from "lucide-react";
 import { useI18n } from "../../../i18n/i18n-context";
-import { AppLink } from "../../../routing";
+import { AppLink } from "../../../navigation";
 import { LOCAL_HOST_ID } from "../../../primitive/local-host";
 import { Skeleton } from "../../../primitive/loading";
 import { DistributionDonut, useChartTheme, type DonutSlice } from "../../../components/charts";

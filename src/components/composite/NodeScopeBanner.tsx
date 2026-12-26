@@ -1,7 +1,7 @@
 import { Globe, Undo2 } from "lucide-react";
 import { useNodeScope } from "../../node-scope";
 import { useI18n } from "../../i18n/i18n-context";
-import { useNavigation } from "../../routing";
+import { useNavigation } from "../../navigation";
 import { Button } from "../base/Button";
 
 /**

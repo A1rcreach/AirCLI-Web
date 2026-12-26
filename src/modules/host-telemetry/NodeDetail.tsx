@@ -34,7 +34,7 @@ import { NodeCapabilitiesPanel } from "./NodeCapabilitiesPanel";
 import { NodeTopProcessesPanel } from "./NodeTopProcessesPanel";
 import { TopologyMiniPreview } from "../../components/composite/topology";
 import { useTopologyData } from "../discovery/public";
-import { useNavigation } from "../../routing";
+import { useNavigation } from "../../navigation";
 import { pct } from "./node-telemetry-format";
 
 export function NodeDetail({ id }: { id: string }) {

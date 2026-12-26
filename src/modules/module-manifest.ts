@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { MessageKey } from "../i18n/locale";
 import type { OpName } from "../access";
-import type { AppScopeKind, RoutePath } from "../routing";
+import type { AppScopeKind, RoutePath } from "../navigation";
 
 /** 每个后端模块对应一个前端模块；注册表是导航、命令面板与权限门卫的元数据来源。 */
 export interface ModuleManifest {

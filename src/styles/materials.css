@@ -86,7 +86,7 @@
   background-image: var(--overlay-sheen);
   border: 1px solid var(--overlay-border);
   box-shadow: var(--overlay-shadow);
-  backdrop-filter: blur(calc(var(--overlay-blur) * var(--perf-blur-scale, 1))) saturate(var(--overlay-saturate));
+  backdrop-filter: var(--overlay-backdrop-filter, blur(calc(var(--overlay-blur) * var(--perf-blur-scale, 1))) saturate(var(--overlay-saturate)));
   &::after {
     content: "";
     position: absolute;
@@ -624,7 +624,7 @@
 
   /* Frosted 材质管线：超薄通透外壳层（侧栏 / 顶栏 / 底部状态栏） */
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"] {
-    backdrop-filter: blur(calc(36px * var(--perf-blur-scale, 1))) saturate(200%);
+    backdrop-filter: var(--chrome-backdrop-filter);
   }
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="chrome"][data-part="sidebar"] {
@@ -653,7 +653,23 @@
   /* 常规光学玻璃面板：卡片与聚光卡 */
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-surface="panel"],
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-spotlight] {
-    backdrop-filter: blur(calc(32px * var(--perf-blur-scale, 1))) saturate(200%);
+    backdrop-filter: var(--panel-backdrop-filter);
+  }
+
+  /* 折射主题内容面板与浮层：统一由 @layer materials 消费 5 通道语义令牌，零主题包直接覆写 */
+  [data-surface-mode="refractive"] [data-surface="panel"][data-glass-skin="card"] {
+    background-color: var(--refractive-panel-bg);
+    background-image: var(--refractive-panel-sheen);
+    border-color: var(--refractive-panel-border);
+    box-shadow: var(--refractive-panel-shadow);
+  }
+
+  [data-surface-mode="refractive"] [data-surface="overlay"] {
+    background-color: var(--overlay-bg);
+    background-image: var(--overlay-sheen);
+    backdrop-filter: var(--overlay-backdrop-filter, blur(calc(var(--overlay-blur) * var(--perf-blur-scale, 1))) saturate(var(--overlay-saturate)));
+    border-color: var(--overlay-border);
+    box-shadow: var(--overlay-shadow);
   }
 
   :is([data-surface-mode="frosted"], [data-surface-mode="refractive"]) [data-spotlight] {
@@ -902,34 +918,6 @@
     }
   }
 
-  /* 兜底：不支持 @property 的浏览器，::after 叠一层 hover 渐变描边（同样 mask 裁边），
-   * 静止 opacity 0，悬停过渡到 1，同时 ::before 静止描边淡出到 0，只过渡 opacity，终态与 hover 描边一致。
-   * 骨架屏同时带 material-rim（其 ::after 自带方向性描边），故排除 .material-rim。 */
-  @supports not at-rule(@property) {
-    .ac-host-card:not(.material-rim)::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      padding: 1px;
-      background: var(--border-gradient-card-hover);
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      -webkit-mask-composite: xor;
-      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      mask-composite: exclude;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
-    }
-
-    .ac-host-card:not(.material-rim):hover::before {
-      opacity: 0;
-    }
-
-    .ac-host-card:not(.material-rim):hover::after {
-      opacity: 1;
-    }
-  }
 
   /* Hub 皇冠徽标：饱和温暖琥珀金 + 柔和微光（全部走 --hub-crown-* 主题令牌） */
   .ac-hub-crown {

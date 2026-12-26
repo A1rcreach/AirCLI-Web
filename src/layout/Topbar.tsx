@@ -7,7 +7,7 @@ import { useThemeSkin } from "../theme/theme-context";
 import { SPRING_SNAPPY } from "../motion";
 import { Kbd } from "../components/base/Kbd";
 import { Tooltip } from "../components/base/Tooltip";
-import { AppLink } from "../routing";
+import { AppLink } from "../navigation";
 import { BrandMark, BrandWordmark } from "../brand";
 import { useShell } from "./shell-context";
 import { HostSwitcher } from "./HostSwitcher";

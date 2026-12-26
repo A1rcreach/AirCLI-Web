@@ -10,8 +10,8 @@ import { currentOf, paramSourceOp, type ExtAction, type ExtParam } from "./ext";
 import { ExtFields } from "./ExtForm";
 import { useExtForm } from "./ext-form";
 import type { Service } from "./source";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 
 /** 有参数的运行时扩展对话框：由服务页头“更多操作”菜单按需拉起，确认按钮仍走 ActionButton 与后端确认档位 */
 export function ParamExtDialog({ action, service: s, onClose }: { action: ExtAction; service: Service; onClose: () => void }) {

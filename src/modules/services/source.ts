@@ -629,3 +629,9 @@ export function createControlServicesSource(
     setRoots: async (roots) => ((await transport.call("service.discovery.config.set", { roots: roots.map(wireRoot) })).result.roots ?? []).map(toRoot),
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    services: ServicesSource;
+  }
+}

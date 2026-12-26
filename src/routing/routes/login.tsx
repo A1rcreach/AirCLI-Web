@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LoginPage } from "../../modules/login/LoginPage";
 import { parseLoginSearch } from "../../session";
-import { hardNavigate } from "../hard-navigate";
+import { hardNavigate } from "../../navigation";
 
 /** 登录页在外框之外。 */
 export const Route = createFileRoute("/login")({

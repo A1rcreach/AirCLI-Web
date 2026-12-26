@@ -18,7 +18,7 @@ import {
 import { ExplainCard } from "../../access/ui";
 import { reasonText, ruleLabel, type OpName } from "../../access";
 import { useListDetail } from "../../components/composite/list-detail";
-import { AppLink, useNavigation } from "../../routing";
+import { AppLink, useNavigation } from "../../navigation";
 import { useAuditData } from "./audit-data";
 import { EntryLabel } from "../../components/composite/EntryLabel";
 import type { PagedDomainResult } from "../../api";

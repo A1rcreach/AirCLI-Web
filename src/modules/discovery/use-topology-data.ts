@@ -3,7 +3,7 @@ import { useAvailability } from "../../access";
 import { queryKeys, useDomainQuery, useHostQuery } from "../../api";
 import { buildTopologyGraph, type TopologyGraph } from "../../components/composite/topology";
 import { toUnixMillis, useNow } from "../../primitive/time";
-import { useCurrentHostId } from "../../routing";
+import { useCurrentHostId } from "../../navigation";
 import { useCertsSource } from "../certificates/public";
 import { useFleetSource } from "../fleet/public";
 import { useServicesSource } from "../services/public";

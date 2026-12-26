@@ -206,3 +206,9 @@ export function createControlFleetSource(transport: ControlTransport): FleetSour
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    fleet: FleetSource;
+  }
+}

@@ -15,7 +15,7 @@ import {
   type BackupRecoveryKeyInit,
   type RecoveryKeyFormat,
 } from "./model";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { useRecoveryKeyMutations } from "./query";
 
 export interface RecoveryKeyDialogProps {

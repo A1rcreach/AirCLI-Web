@@ -9,7 +9,7 @@ import { shouldSendSecret } from "../../components/composite/write-only-secret";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { useI18n } from "../../i18n/i18n-context";
 import { assertNever, type BackupTarget, type BackupTargetProbe } from "./model";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { useBackupTargetMutations, useBackupTargets } from "./query";
 import { emptyTargetForm, formFromTarget, probeTone, type TargetFormState } from "./target-form";
 import { TargetFormDialog } from "./TargetFormDialog";

@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowUpRight, ChevronDown, ShieldAlert, ServerOff, Boxes
 import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { StatusIndicator } from "../../primitive/status";
-import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../routing";
+import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../navigation";
 
 export interface AttentionAction {
   readonly id: string;

@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useAccessState, useAvailability } from "../../access";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { AppLink } from "../../routing";
+import { AppLink } from "../../navigation";
 import { TemplateNoticeStore, type TemplateSource } from "./template";
 
 const Ctx = createContext<TemplateNoticeStore | null>(null);

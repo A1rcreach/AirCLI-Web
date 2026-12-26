@@ -17,8 +17,8 @@ import type { DockerImage, DockerNetwork, DockerVolume } from "../../contract/co
 import { BREAKPOINTS, useViewportWidth } from "../../primitive/viewport";
 import { useBytes } from "../../components/composite/runtime-ext";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { unsupportedReason } from "./model";
 import type { RuntimeStatus } from "./source";

@@ -125,3 +125,9 @@ export function createControlGatewaySource(transport: ControlTransport): Gateway
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    gateway: GatewaySource;
+  }
+}

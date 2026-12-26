@@ -9,8 +9,8 @@ import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Fields } from "../../components/composite/Fields";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { AppLink } from "../../routing";
+import { useSources } from "../../ports";
+import { AppLink } from "../../navigation";
 import { KpiTile, MetricIcon } from "../../components/visual";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 

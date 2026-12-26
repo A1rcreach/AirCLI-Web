@@ -10,7 +10,7 @@ import { HashText } from "../../components/composite/HashText";
 import { Sparkline } from "../../components/composite/Sparkline";
 import { Time } from "../../components/composite/Time";
 import { unixSeconds, useNow } from "../../primitive/time";
-import { AppLink, useCurrentHostId } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../navigation";
 import { PhaseText } from "./labels";
 import { useBytes, useOriginLabel } from "./use-labels";
 import { STATS_POLL_MS, STATS_WINDOW_MS, bootEnabled, cpuPercent, dockerPort, dockerStarted, placementText } from "./model";

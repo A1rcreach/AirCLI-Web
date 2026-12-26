@@ -10,7 +10,7 @@ import { Disclosure } from "../../components/base/Disclosure";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import type { HubStatus } from "./source";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 
 /** Hub 状态条：启用时收紧为单行横向态势条，未启用时提供紧凑的启用表单。 */
 export function HubPanel({ status }: { status: HubStatus }) {

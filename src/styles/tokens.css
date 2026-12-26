@@ -98,6 +98,12 @@
   --panel-contact-shadow: var(--elevation-2);
   --elevated-backdrop-blur: 16px;
   --elevated-backdrop-saturate: 125%;
+  --chrome-backdrop-filter: blur(calc(36px * var(--perf-blur-scale, 1))) saturate(200%);
+  --panel-backdrop-filter: blur(calc(32px * var(--perf-blur-scale, 1))) saturate(200%);
+  --refractive-panel-bg: var(--card-bg);
+  --refractive-panel-sheen: var(--card-sheen);
+  --refractive-panel-border: var(--color-border-subtle);
+  --refractive-panel-shadow: var(--shadow-sm);
   --elevated-thickness-shadow: 0 0 0 0 transparent;
   --elevated-contact-shadow: var(--elevation-3);
 

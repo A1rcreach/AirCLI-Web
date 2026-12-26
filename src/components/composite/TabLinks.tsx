@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { clsx } from "clsx";
 import * as m from "motion/react-m";
 import { SPRING_SNAPPY } from "../../motion";
-import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../routing";
+import { AppLink, type RouteParams, type RoutePath, type RouteSearch } from "../../navigation";
 
 export interface TabLink {
   key: string;

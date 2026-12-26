@@ -1,17 +1,17 @@
 import { clsx } from "clsx";
 import { Activity, Copy, Download, Gauge, Layers, MemoryStick, Network, RotateCcw } from "lucide-react";
-import { useI18n } from "../i18n/i18n-context";
-import { Switch } from "../components/base/Switch";
-import { Button } from "../components/base/Button";
-import { Badge } from "../components/base/Badge";
-import { useToast } from "../components/base/toast-context";
-import type { MaterialTier } from "../theme/types";
+import { useI18n } from "../../i18n/i18n-context";
+import { Switch } from "../../components/base/Switch";
+import { Button } from "../../components/base/Button";
+import { Badge } from "../../components/base/Badge";
+import { useToast } from "../../components/base/toast-context";
+import type { MaterialTier } from "../../theme/types";
 import {
   usePerfController,
   usePerfPrefs,
   usePerfSnapshot,
   useRetainPerfSampling,
-} from "../primitive/perf";
+} from "../../primitive/perf";
 
 const TIER_OPTIONS: readonly { value: MaterialTier | null; labelKey: "settings.perf.tierAuto" | "settings.perf.tier2" | "settings.perf.tier1" | "settings.perf.tier0" }[] = [
   { value: null, labelKey: "settings.perf.tierAuto" },

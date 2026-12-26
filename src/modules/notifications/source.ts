@@ -58,3 +58,9 @@ export function createControlNotificationSource(transport: ControlTransport): No
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    notifications: NotificationSource;
+  }
+}

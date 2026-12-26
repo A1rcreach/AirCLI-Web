@@ -28,8 +28,8 @@ import type { LogLine } from "./source";
 import { toUnixMillis, unixSeconds } from "../../primitive/time";
 import { useServiceDetail } from "./service-detail-context";
 import { memberHue, splitMember } from "./model";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { useLogStream } from "./use-streams";
 
 const TAILS = ["100", "500", "1000", "2000"] as const;

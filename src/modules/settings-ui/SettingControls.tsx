@@ -1,12 +1,12 @@
 import type { ComponentType } from "react";
 import { clsx } from "clsx";
-import { Tooltip } from "../components/base/Tooltip";
-import { useI18n } from "../i18n/i18n-context";
-import type { SettingDesc, SettingValue } from "./catalog";
-import type { SettingControl, SettingHint } from "./hints";
+import { Tooltip } from "../../components/base/Tooltip";
+import { useI18n } from "../../i18n/i18n-context";
+import type { SettingDesc, SettingValue } from "../../settings/catalog";
+import type { SettingControl, SettingHint } from "../../settings/hints";
 import { OrderedListControl } from "./OrderedListControl";
 import { PatternListControl } from "./PatternListControl";
-import type { Resolved } from "./resolve";
+import type { Resolved } from "../../settings/resolve";
 import { SequenceListControl } from "./SequenceListControl";
 
 export interface SettingControlProps {

@@ -20,7 +20,7 @@ import { clsx } from "clsx";
 import { useI18n } from "../../i18n/i18n-context";
 import { useHydrationReady } from "../../primitive/perf";
 import { StatusIndicator } from "../../primitive/status";
-import { AppLink } from "../../routing";
+import { AppLink } from "../../navigation";
 import {
   HairlineMeter,
   MetricFlow,

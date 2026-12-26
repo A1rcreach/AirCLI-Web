@@ -1,4 +1,4 @@
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import type { ServiceAlertsSource } from "./source";
 
 /** 跨模块取用服务指标与告警数据源的唯一入口。 */

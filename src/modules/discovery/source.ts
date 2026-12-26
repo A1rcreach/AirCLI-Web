@@ -295,3 +295,9 @@ export function createControlDiscoverySource(transport: ControlTransport): Disco
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    discovery: DiscoverySource;
+  }
+}

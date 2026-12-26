@@ -13,14 +13,14 @@ import {
   useCurrentRoute,
   useNavigation,
   type AppScope,
-} from "../routing";
+} from "../navigation";
 import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { describeCause, useAccessState, useAccessStore, type OpName } from "../access";
 import { useI18n } from "../i18n/i18n-context";
 import { useTheme } from "../theme/theme-context";
 import { THEMES, type ThemeName } from "../theme/theme";
 import { useNodeScope } from "../node-scope";
-import { useSources } from "./sources-context";
+import { useSources } from "../ports";
 import { projectNavCommands } from "./navigation";
 import type { Service } from "../modules/services/source";
 import type { NodeRecord } from "../modules/fleet/source";

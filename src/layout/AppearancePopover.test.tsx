@@ -8,7 +8,7 @@ import { ThemeProvider } from "../theme/ThemeProvider";
 import { AppearanceEffects } from "../theme/AppearanceEffects";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { TooltipProvider } from "../components/base/Tooltip";
-import { resetAppearancePrefs } from "../theme/appearance-prefs";
+import { resetAppearancePrefs } from "../primitive/appearance-prefs";
 import { AppearancePopover } from "./AppearancePopover";
 
 afterEach(() => {

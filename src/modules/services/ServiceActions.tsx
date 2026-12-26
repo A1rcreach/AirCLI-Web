@@ -21,8 +21,8 @@ import { actionSupport, bootEnabled } from "./model";
 import { extActions, type ExtAction } from "./ext";
 import { ParamExtDialog } from "./ExtActions";
 import type { Action, Service } from "./source";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 
 const ICONS: Record<Action, ReactNode> = {
   start: <Play aria-hidden className="size-3.5" />,

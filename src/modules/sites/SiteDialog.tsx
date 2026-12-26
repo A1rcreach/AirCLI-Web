@@ -8,7 +8,7 @@ import { ActionButton } from "../../components/composite/ActionButton";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/locale";
 import { useHostQuery, useActionMutation, queryKeys, queryMatchers } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { draftIssue, draftOf, parseHosts, siteOf, type DraftIssue, type SiteDraft } from "./model";
 import type { GatewaySite } from "./source";
 import { useCertsSource } from "../certificates/public";

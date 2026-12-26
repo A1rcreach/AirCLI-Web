@@ -1,6 +1,6 @@
-import { createStorageStore, jsonCodec, STORAGE_KEYS, useStorageValue } from "../primitive/storage";
-import { includesLiteral } from "../primitive/includes-literal";
-import { THEMES, type ThemeName } from "../primitive/theme/types";
+import { createStorageStore, jsonCodec, STORAGE_KEYS, useStorageValue } from "./storage";
+import { includesLiteral } from "./includes-literal";
+import { THEMES, type ThemeName } from "./theme/types";
 
 export const APPEARANCE_THEMES = [...THEMES, "system"] as const;
 export type AppearanceThemeChoice = ThemeName | "system";

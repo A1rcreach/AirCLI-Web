@@ -255,10 +255,11 @@ describe("旗舰玻璃主题：动态光场舞台、Tier C 皮肤与懒加载运
     expect(css).not.toMatch(/\[data-theme=/);
     expect(css).not.toContain("!important");
     expect(css).toContain("url(#aircreach-liquid-refract)");
-    const panelSectionIdx = css.indexOf('[data-surface="panel"][data-glass-skin="card"]');
-    expect(panelSectionIdx).toBeGreaterThan(-1);
-    const panelBlock = css.slice(panelSectionIdx, css.indexOf("}", panelSectionIdx));
-    expect(panelBlock).not.toContain("url(#aircreach-liquid-refract)");
+    const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(cssNoComments).not.toMatch(/\[data-surface=/);
+    const panelTokenLine = css.match(/--panel-backdrop-filter:[^;]+;/)?.[0] ?? "";
+    expect(panelTokenLine).toContain("blur(");
+    expect(panelTokenLine).not.toContain("url(#aircreach-liquid-refract)");
   });
 
   it("fluid 动效性格预设返回更柔和的流体弹簧参数", () => {

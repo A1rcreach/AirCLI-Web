@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderWithProviders } from "../testing/render-with-providers";
+import { renderWithProviders } from "../../testing/render-with-providers";
 import { OrderedListControl } from "./OrderedListControl";
 
 const names: Record<string, string> = { time: "时间", op: "操作", result: "结果" };

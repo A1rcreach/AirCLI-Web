@@ -6,7 +6,7 @@ import { testCatalog, createTestSettingSource } from "./testing";
 import { resolveSetting, validateSetting } from "./resolve";
 import { SettingsStore } from "./store";
 import { SETTINGS_CACHE_KEY } from "./cache";
-import { SettingList } from "./SettingList";
+import { SettingList } from "../modules/settings-ui/SettingList";
 import { projectCatalogByScope, projectPublicSystemConstraints } from "./model";
 import { checkHintsAgainstCatalog, controlFor, indexHints } from "./hints";
 import { SETTING_KEYS } from "./catalog";

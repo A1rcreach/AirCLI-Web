@@ -147,3 +147,9 @@ export function createControlSyncRestoreSource(transport: ControlTransport): Syn
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    syncRestore: SyncRestoreSource;
+  }
+}

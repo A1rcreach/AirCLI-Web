@@ -4,7 +4,7 @@ import { Badge } from "../../components/base/Badge";
 import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView, type ResourceState } from "../../components/composite/ResourceView";
 import { unixSeconds, useNow } from "../../primitive/time";
-import { AppLink, useCurrentHostId } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../navigation";
 import { useMetricLabel } from "./labels";
 import { sortAlerts } from "./model";
 import { ruleText, type FiringAlert } from "./series";

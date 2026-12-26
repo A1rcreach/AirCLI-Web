@@ -8,7 +8,7 @@ import { Fields } from "../../components/composite/Fields";
 import { FingerprintText } from "../../components/composite/FingerprintText";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useDomainQuery, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { FleetScaffold } from "./FleetScaffold";
 import type { HubStatus } from "./source";
 

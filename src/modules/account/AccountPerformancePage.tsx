@@ -1,6 +1,6 @@
 import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
-import { PerformanceSettingsPanel } from "../../settings/PerformanceSettingsPanel";
+import { PerformanceSettingsPanel } from "../settings-ui/public";
 
 /** 本机性能与诊断一级页面（/account/performance）。 */
 export function AccountPerformancePage() {

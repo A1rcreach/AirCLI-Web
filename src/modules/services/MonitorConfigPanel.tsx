@@ -14,7 +14,7 @@ import { TextField } from "../../components/base/TextField";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { InlineError } from "../../components/composite/InlineError";
 import { ControlError } from "../../control";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { useServiceDetail } from "./service-detail-context";
 import { toWireMonitor, type ServiceDetail } from "./source";
 import { ALERT_OPS, alertsProblem, collectProblem, ruleText, sameAlerts, sameCollect, type AlertRule, type MonitorCatalog } from "../service-alerts/public";

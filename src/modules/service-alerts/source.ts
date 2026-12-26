@@ -66,3 +66,9 @@ export function createControlServiceAlertsSource(transport: ControlTransport): S
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    serviceAlerts: ServiceAlertsSource;
+  }
+}

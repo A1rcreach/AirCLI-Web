@@ -20,7 +20,7 @@ import type {
   NavSection,
   ShellScopeKind,
 } from "../../layout/nav-types";
-import { type AppScope, type RouteParams, type RoutePath } from "../../routing";
+import { type AppScope, type RouteParams, type RoutePath } from "../../navigation";
 import { LOCAL_HOST_ID } from "../../primitive/local-host";
 import { projectCatalogByScope, type Catalog, type SettingLocale } from "../../settings";
 import { NAV_TREE } from "./tree";

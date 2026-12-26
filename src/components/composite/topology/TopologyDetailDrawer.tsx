@@ -6,7 +6,7 @@ import { DetailSection } from "../DetailSection";
 import { Fields } from "../Fields";
 import { useI18n } from "../../../i18n/i18n-context";
 import { tKey } from "../../../i18n/locale";
-import { useCurrentHostId, useNavigation } from "../../../routing";
+import { useCurrentHostId, useNavigation } from "../../../navigation";
 import {
   traceLineage,
   type TopologyGap,

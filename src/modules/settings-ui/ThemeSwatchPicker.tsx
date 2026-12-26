@@ -1,11 +1,11 @@
 import { clsx } from "clsx";
-import { useI18n } from "../i18n/i18n-context";
-import { tKey } from "../i18n/locale";
-import { includesLiteral } from "../primitive/includes-literal";
-import { extractOriginFromEvent } from "../primitive/theme";
-import { getThemeManifest, isThemeName, THEMES } from "../theme/theme";
-import { useOptionalTheme, type ThemeSetting } from "../theme/theme-context";
-import type { SettingDesc, SettingValue } from "./catalog";
+import { useI18n } from "../../i18n/i18n-context";
+import { tKey } from "../../i18n/locale";
+import { includesLiteral } from "../../primitive/includes-literal";
+import { extractOriginFromEvent } from "../../primitive/theme";
+import { getThemeManifest, isThemeName, THEMES } from "../../theme/theme";
+import { useOptionalTheme, type ThemeSetting } from "../../theme/theme-context";
+import type { SettingDesc, SettingValue } from "../../settings/catalog";
 
 const THEME_ORDER: readonly string[] = ["system", ...THEMES];
 

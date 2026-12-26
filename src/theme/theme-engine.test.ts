@@ -161,7 +161,7 @@ describe("渲染能力对象驱动主题材质上限（Tier 0/1/2）", () => {
   });
 });
 
-import { appearancePrefsStore, isAppearanceThemeChoice, patchAppearancePrefs, resetAppearancePrefs } from "./appearance-prefs";
+import { appearancePrefsStore, isAppearanceThemeChoice, patchAppearancePrefs, resetAppearancePrefs } from "../primitive/appearance-prefs";
 import { resolveAuroraTheme, AURORA_PALETTES } from "../primitive/shader/auroraPalettes";
 
 describe("Batch A 单一真相源与全主题回归", () => {

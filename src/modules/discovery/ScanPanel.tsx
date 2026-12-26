@@ -7,7 +7,7 @@ import { Checkbox } from "../../components/base/Checkbox";
 import { TextField } from "../../components/base/TextField";
 import { Segmented } from "../../components/base/Segmented";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { queryMatchers, useActionMutation } from "../../api";
 import { SCAN_KINDS, scanScopeOf, scopeProblem, type ScanKind } from "./model";
 import type { ServiceRoot } from "../services/public";

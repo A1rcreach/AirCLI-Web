@@ -33,3 +33,9 @@ export function createControlHostUsersSource(transport: ControlTransport): HostU
     revokeSudo: (name) => write("host_user.sudo.revoke", { name }),
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    hostUsers: HostUsersSource;
+  }
+}

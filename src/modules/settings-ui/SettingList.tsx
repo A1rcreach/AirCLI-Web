@@ -1,19 +1,19 @@
 import { useState } from "react";
 import { clsx } from "clsx";
 import { Lock, RotateCcw } from "lucide-react";
-import { useFieldsetReason } from "../access/ui";
-import { Badge } from "../components/base/Badge";
-import { HoldToConfirmButton } from "../components/base/HoldToConfirmButton";
-import { useToast } from "../components/base/toast-context";
-import { Tooltip } from "../components/base/Tooltip";
-import { errorDetail } from "../i18n/backend-text";
-import { useI18n } from "../i18n/i18n-context";
-import { unixSeconds } from "../primitive/time";
-import type { SettingScope, SettingValue } from "./catalog";
-import { controlFor } from "./hints";
-import { formatSettingValue, type SettingDescFor } from "./model";
+import { useFieldsetReason } from "../../access/ui";
+import { Badge } from "../../components/base/Badge";
+import { HoldToConfirmButton } from "../../components/base/HoldToConfirmButton";
+import { useToast } from "../../components/base/toast-context";
+import { Tooltip } from "../../components/base/Tooltip";
+import { errorDetail } from "../../i18n/backend-text";
+import { useI18n } from "../../i18n/i18n-context";
+import { unixSeconds } from "../../primitive/time";
+import type { SettingScope, SettingValue } from "../../settings/catalog";
+import { controlFor } from "../../settings/hints";
+import { formatSettingValue, type SettingDescFor } from "../../settings/model";
 import { SettingControlView } from "./SettingControls";
-import { useResolvedSetting, useSettingHints, useSettingsStore } from "./settings-context";
+import { useResolvedSetting, useSettingHints, useSettingsStore } from "../../settings/settings-context";
 import { ThemeSwatchPicker } from "./ThemeSwatchPicker";
 
 export interface SettingListProps<S extends SettingScope> {

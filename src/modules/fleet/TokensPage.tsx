@@ -11,7 +11,7 @@ import { DataTable, type Column } from "../../components/composite/DataTable";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useDomainQuery, queryKeys, useActionMutation } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { FleetScaffold } from "./FleetScaffold";
 import type { CreatedToken, JoinToken } from "./source";

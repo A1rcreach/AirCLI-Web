@@ -11,9 +11,9 @@ import { HostCapabilityNotice } from "../../components/composite/HostCapabilityN
 import { ListDetailContext } from "../../components/composite/list-detail";
 import { TabLinks } from "../../components/composite/TabLinks";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
-import { AppLink, useCurrentHostId, useCurrentRoute } from "../../routing";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
+import { AppLink, useCurrentHostId, useCurrentRoute } from "../../navigation";
 import { AutoBadge, PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 import { SharedPiece, SharedSurface } from "../../primitive/shared-element";
 import { SpatialPushPullStage } from "../../motion";

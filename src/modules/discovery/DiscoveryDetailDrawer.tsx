@@ -11,7 +11,7 @@ import {
   QueueSection,
   type QueueStepperProps,
 } from "../../components/composite/QueueDetail";
-import { AppLink, useCurrentHostId } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../navigation";
 import { unixSeconds, useNow } from "../../primitive/time";
 import { modeText } from "./model";
 import { useFindingKindLabel, useRuleLabel } from "./labels";

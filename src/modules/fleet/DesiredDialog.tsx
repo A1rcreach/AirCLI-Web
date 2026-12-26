@@ -9,7 +9,7 @@ import { Disclosure } from "../../components/base/Disclosure";
 import { TextField } from "../../components/base/TextField";
 import { Select } from "../../components/base/Select";
 import { ActionButton } from "../../components/composite/ActionButton";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import {
   DESIRED_INTENTS,
   emptyDesiredStep,

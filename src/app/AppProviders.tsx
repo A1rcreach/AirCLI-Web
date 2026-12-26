@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { ActionFeedbackContext, AppClientProvider, createAppQueryClient, type ActionFeedback } from "../api";
 import { ControlError } from "../control";
-import { AppSourcesContext } from "./sources-context";
+import { AppSourcesContext } from "../ports";
 import { NodeScopeProvider } from "../node-scope";
 import { MotionProvider } from "../motion/MotionProvider";
 import { SoundscapeEffects } from "../primitive/soundscape";

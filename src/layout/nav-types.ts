@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { RouteParams, RoutePath } from "../routing";
+import type { RouteParams, RoutePath } from "../navigation";
 
 export type ShellScopeKind = "global" | "host" | "governance" | "account";
 

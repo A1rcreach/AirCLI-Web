@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "../components/base/DropdownMenu";
 import { useI18n } from "../i18n/i18n-context";
-import { hardNavigate, useNavigation, type RoutePath } from "../routing";
+import { hardNavigate, useNavigation, type RoutePath } from "../navigation";
 import { useSession } from "./session-context";
 import { useClearSessionScopedState } from "./session-scope";
 

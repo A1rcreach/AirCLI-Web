@@ -11,9 +11,9 @@ import { Button } from "../../components/base/Button";
 import { Disclosure } from "../../components/base/Disclosure";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { useHostQuery, queryKeys, queryMatchers, useActionMutation } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { unixSeconds, useNow } from "../../primitive/time";
-import { AppLink, useCurrentHostId, useNavigation } from "../../routing";
+import { AppLink, useCurrentHostId, useNavigation } from "../../navigation";
 import { ExpiryBadge } from "./labels";
 import { certKindLabel, chainLength, type CertSearch } from "./model";
 

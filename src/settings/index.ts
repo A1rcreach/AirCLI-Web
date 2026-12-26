@@ -15,5 +15,5 @@ export {
 } from "./model";
 export { SettingsProvider, SettingsSync } from "./SettingsProvider";
 export { useResolvedSetting, useSettingValue, useSetSetting, useSettingsState } from "./settings-context";
-export { createControlSettingSource, currentUiLocale } from "./control-source";
+export { createControlSettingSource, type SettingErrorFormatter } from "./control-source";
 export { readSettingsCache } from "./cache";

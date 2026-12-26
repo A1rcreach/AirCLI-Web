@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
 import { clsx } from "clsx";
-import { scrollRestorationProps } from "../routing";
+import { scrollRestorationProps } from "../navigation";
 
 interface ScrollRegionProps extends HTMLAttributes<HTMLDivElement> {
   /** 给了 label，区域就是可聚焦的 landmark（role=region），键盘可直接滚动 */

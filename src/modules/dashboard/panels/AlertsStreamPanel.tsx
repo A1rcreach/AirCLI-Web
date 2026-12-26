@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { AlertTriangle, Bell, ScrollText } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../../../i18n/i18n-context";
-import { AppLink } from "../../../routing";
+import { AppLink } from "../../../navigation";
 import { LOCAL_HOST_ID } from "../../../primitive/local-host";
 import { useInbox } from "../../notifications/public";
 import { pairRequests, requestResult } from "../../audit/public";

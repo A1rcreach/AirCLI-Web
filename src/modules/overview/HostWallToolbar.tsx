@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { AppLink } from "../../routing";
+import { AppLink } from "../../navigation";
 import { SPRING_SNAPPY } from "../../motion";
 import { RegionFlag } from "../../components/visual";
 import type { HostFilter } from "./model";

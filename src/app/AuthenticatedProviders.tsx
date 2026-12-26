@@ -4,7 +4,7 @@ import { EventQueryBridge } from "../events/query-bridge";
 import { TemplateNoticeProvider } from "../modules/identity/TemplateNotice";
 import { InboxProvider } from "../modules/notifications/InboxProvider";
 import { SettingsSync } from "../settings";
-import { useSources } from "./sources-context";
+import { useSources } from "../ports";
 import { ThemeLab } from "../layout/theme-lab/ThemeLab";
 
 /**

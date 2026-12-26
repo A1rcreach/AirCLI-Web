@@ -164,3 +164,9 @@ export function createControlBackupsSource(transport: ControlTransport): Backups
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    backups: BackupsSource;
+  }
+}

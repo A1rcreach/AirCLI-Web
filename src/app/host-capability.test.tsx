@@ -12,7 +12,7 @@ import { BackupPanel } from "../modules/services/BackupPanel";
 import { CreateServiceDialog } from "../modules/services/CreateService";
 import { RuntimesPage } from "../modules/runtimes/RuntimesPage";
 import { ServiceDetailContext } from "../modules/services/service-detail-context";
-import { useTargetHostCapability } from "./host-capability";
+import { useTargetHostCapability } from "../ports";
 
 function adminAccess() {
   return createTestFactSource({

@@ -7,7 +7,6 @@ export {
   type LoadingPresentation,
   type SkeletonLoadingContext,
 } from "./policy";
-export { BrandLoader, type BrandLoaderProps } from "./BrandLoader";
 export {
   HostCardSkeleton,
   HostGridSkeleton,

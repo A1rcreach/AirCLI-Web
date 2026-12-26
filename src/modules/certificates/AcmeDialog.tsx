@@ -7,7 +7,7 @@ import { Badge } from "../../components/base/Badge";
 import { ActionButton } from "../../components/composite/ActionButton";
 import { useI18n } from "../../i18n/i18n-context";
 import { parseDomains } from "./model";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { queryMatchers, useActionMutation } from "../../api";
 
 const NAME = /^[a-z0-9][a-z0-9.-]{0,62}$/;

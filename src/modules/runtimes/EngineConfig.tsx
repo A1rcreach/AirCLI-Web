@@ -11,8 +11,8 @@ import { HostCapabilityNotice } from "../../components/composite/HostCapabilityN
 import { InlineError } from "../../components/composite/InlineError";
 import { ResourceView } from "../../components/composite/ResourceView";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { extensionOf, type ExtArgs, type ExtParam } from "../../components/composite/runtime-ext";
 import { ExtFields } from "../../components/composite/runtime-ext";
 import { useExtForm } from "../../components/composite/runtime-ext";

@@ -3,7 +3,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { ScrollRegion } from "../../layout/ScrollRegion";
 import { ListSkeleton } from "../../primitive/loading";
 import { projectCatalogByScope, useSettingsState } from "../../settings";
-import { SettingList } from "../../settings/SettingList";
+import { SettingList } from "../settings-ui/public";
 
 export interface PlatformSettingsPageProps {
   /** 缺失时动态选中后端目录中的首个系统分类，零硬编码分类名。 */

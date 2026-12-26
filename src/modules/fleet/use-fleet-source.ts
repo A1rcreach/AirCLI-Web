@@ -1,4 +1,4 @@
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import type { FleetSource } from "./source";
 
 /** 跨模块取用联邦节点数据源的唯一入口。 */

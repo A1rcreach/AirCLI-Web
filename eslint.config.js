@@ -4,15 +4,26 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 
-// 路由库只能在 src/routing/ 里引用；全仓禁止 react-router
+// 路由库只能在 src/navigation/ 与 src/routing/ 里引用；全仓禁止 react-router
 const ROUTER_LIBS = {
   group: ["@tanstack/react-router", "@tanstack/react-router/*", "@tanstack/router-*", "/react-router", "/react-router/*", "/react-router-dom"],
-  message: "路由库只能在 src/routing/ 里引用，其他代码用 src/routing 的接口（platform.md 第 5 节）。",
+  message: "路由库只能在 src/navigation/ 与 src/routing/ 里引用，其他代码用 src/navigation 的接口。",
 };
-// 别处只能引用 src/routing 的 index（测试另可用 routing/testing、入口另可用 routing/RouterHost）
+// 别处只能经 src/navigation/index.ts 使用导航原语；src/routing 只允许入口用 RouterHost、测试用 testing
 const ROUTING_INTERNALS = {
-  group: ["**/routing/*", "!**/routing/index", "!**/routing/testing", "!**/routing/RouterHost", "**/routing/routes/**"],
-  message: "只经 src/routing/index.ts 使用路由层。",
+  group: [
+    "**/routing/*",
+    "!**/routing/testing",
+    "!**/routing/RouterHost",
+    "**/routing/routes/**",
+    "**/navigation/*",
+    "!**/navigation/index",
+  ],
+  message: "只经 src/navigation/index.ts 使用导航接口；src/routing/ 为 L4 路由装配层，仅入口与测试可用。",
+};
+const NO_BAG_DIRS = {
+  group: ["**/common/**", "**/utils/**", "**/helpers/**", "**/misc/**", "**/shared/**"],
+  message: "按语义命名目录，不建 common、utils 一类的杂物目录。",
 };
 
 export default tseslint.config(
@@ -29,21 +40,96 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
+          patterns: [NO_BAG_DIRS, ROUTER_LIBS, ROUTING_INTERNALS],
+        },
+      ],
+    },
+  },
+  {
+    // L0 primitive 生产代码对外零依赖
+    files: ["src/primitive/**/*.{ts,tsx}"],
+    ignores: ["src/primitive/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
           patterns: [
-            {
-              group: ["**/common/**", "**/utils/**", "**/helpers/**", "**/misc/**", "**/shared/**"],
-              message: "按语义命名目录，不建 common、utils 一类的杂物目录。",
-            },
+            NO_BAG_DIRS,
             ROUTER_LIBS,
-            ROUTING_INTERNALS,
+            {
+              group: [
+                "**/brand", "**/brand/**",
+                "**/control", "**/control/**",
+                "**/settings", "**/settings/**",
+                "**/theme", "**/theme/**", "!./theme", "!./theme/**", "!../theme", "!../theme/**",
+                "**/i18n", "**/i18n/**",
+                "**/components", "**/components/**",
+                "**/layout", "**/layout/**", "!./layout", "!./layout/**",
+                "**/modules", "**/modules/**",
+                "**/ports", "**/ports/**",
+                "**/app", "**/app/**",
+                "**/routing", "**/routing/**",
+              ],
+              message: "L0 src/primitive/ 必须保持领域无关且对外零依赖。",
+            },
           ],
         },
       ],
     },
   },
   {
-    // 路由层：唯一可以引用路由库的目录
-    files: ["src/routing/**/*.{ts,tsx}"],
+    // L1 settings 纯偏好仓不得依赖 UI 组件层、主题、国际化或上层模块
+    files: ["src/settings/**/*.{ts,tsx}"],
+    ignores: ["src/settings/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            NO_BAG_DIRS,
+            ROUTER_LIBS,
+            {
+              group: [
+                "**/components", "**/components/**",
+                "**/theme", "**/theme/**",
+                "**/i18n", "**/i18n/**",
+                "**/access", "**/access/**",
+                "**/layout", "**/layout/**",
+                "**/modules", "**/modules/**",
+                "**/app", "**/app/**",
+                "**/routing", "**/routing/**",
+              ],
+              message: "L1 src/settings/ 仅承载纯偏好状态与存储，UI 控件请放在 src/modules/settings-ui/。",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // L3 modules 禁止向上依赖 L4 app 或 routing
+    files: ["src/modules/**/*.{ts,tsx}"],
+    ignores: ["src/modules/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            NO_BAG_DIRS,
+            ROUTER_LIBS,
+            ROUTING_INTERNALS,
+            {
+              group: ["**/app", "**/app/**", "**/routing", "**/routing/**"],
+              message: "L3 src/modules/ 禁止向上依赖 L4 app/ 或 routing/，请经 L2 src/ports 与 src/navigation 获取能力。",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // 导航与路由层：唯一可以引用 TanStack Router 的目录
+    files: ["src/navigation/**/*.{ts,tsx}", "src/routing/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", { paths: [{ name: "react-router", message: "仓库只用 TanStack Router。" }, { name: "react-router-dom", message: "仓库只用 TanStack Router。" }] }],
     },

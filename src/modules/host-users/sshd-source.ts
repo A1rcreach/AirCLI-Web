@@ -19,3 +19,9 @@ export function createControlSshdSource(transport: ControlTransport): SshdSource
     },
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    sshd: SshdSource;
+  }
+}

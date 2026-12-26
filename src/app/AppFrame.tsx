@@ -9,7 +9,7 @@ import {
   useCurrentRoute,
   useNavigation,
   type AppScope,
-} from "../routing";
+} from "../navigation";
 import { LOCAL_HOST_ID } from "../primitive/local-host";
 import { ModuleGate } from "../layout/ModuleGate";
 import { describeCause, useAccessState, useAccessStore, type OpName } from "../access";

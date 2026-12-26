@@ -5,7 +5,7 @@ import { ArrowRight, Bell, CheckCheck } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { describeCause, useAvailability } from "../../access";
 import { Tooltip } from "../../components/base/Tooltip";
-import { AppLink, useCurrentRoute, useNavigation } from "../../routing";
+import { AppLink, useCurrentRoute, useNavigation } from "../../navigation";
 import { useNow } from "../../primitive/time";
 import { useInbox } from "./inbox-context";
 import { NotificationRow } from "./NotificationRow";

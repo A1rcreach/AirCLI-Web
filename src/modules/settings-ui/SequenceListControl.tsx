@@ -1,17 +1,15 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-import { useI18n } from "../i18n/i18n-context";
-import { tKey, type MessageKey } from "../i18n/locale";
-import { findProblems, formatBinding, parseBinding, useShortcutBindings } from "../primitive/keyboard";
+import { useI18n } from "../../i18n/i18n-context";
+import { tKey } from "../../i18n/locale";
+import { findProblems, formatBinding, parseBinding, useShortcutBindings } from "../../primitive/keyboard";
 
-export interface SequenceTarget {
-  id: string;
-  titleKey: MessageKey;
-}
+import type { SequenceTarget } from "../../settings/hints";
+export type { SequenceTarget };
 
 /** 按键序列 → 目标 的列表编辑器（ui.shortcuts_go_to）：逐条检查语法与冲突，全部无误才保存。 */
 export function SequenceListControl({ value, targets, disabled, labelId, onChange }: { value: readonly string[]; targets: readonly SequenceTarget[]; disabled: boolean; labelId: string; onChange: (next: readonly string[]) => void }) {
-  const { t } = useI18n();
+  const { t, tOr } = useI18n();
   const [draft, setDraft] = useState<string[]>(() => [...value]);
   // 冲突检查针对分发器里登记的全部绑定，扣掉这些条目自己登记的那几条
   const own = new Set(value.map((e) => "goto." + e));
@@ -55,7 +53,7 @@ export function SequenceListControl({ value, targets, disabled, labelId, onChang
               >
                 <option value="">—</option>
                 {targets.map((x) => (
-                  <option key={x.id} value={x.id}>{t(x.titleKey)}</option>
+                  <option key={x.id} value={x.id}>{tOr(x.titleKey, x.titleKey)}</option>
                 ))}
               </select>
               <button type="button" aria-label={t("settings.sequences.remove")} disabled={disabled} onClick={() => update(draft.filter((_, j) => j !== i))} className="rounded-sm p-1.5 text-fg-tertiary hover:bg-hover hover:text-fg">

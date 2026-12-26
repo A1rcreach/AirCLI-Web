@@ -18,7 +18,7 @@ import {
 import { useI18n } from "../../i18n/i18n-context";
 import { toggleFavoriteHost } from "../../node-scope/host-favorites";
 import { StatusIndicator } from "../../primitive/status";
-import { AppLink, useNavigation } from "../../routing";
+import { AppLink, useNavigation } from "../../navigation";
 import {
   HairlineMeter,
   MetricIcon,

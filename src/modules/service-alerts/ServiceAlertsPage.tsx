@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { Button } from "../../components/base/Button";
 import { NodeScopeBanner } from "../../components/composite/NodeScopeBanner";
 import { PageScaffold } from "../../layout/PageScaffold";

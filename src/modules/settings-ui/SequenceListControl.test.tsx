@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderWithProviders } from "../testing/render-with-providers";
+import { renderWithProviders } from "../../testing/render-with-providers";
 import { SequenceListControl } from "./SequenceListControl";
 
 const targets = [{ id: "services", titleKey: "module.services" }, { id: "audit", titleKey: "module.audit" }] as const;

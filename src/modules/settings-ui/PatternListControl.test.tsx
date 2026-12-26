@@ -2,7 +2,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderWithProviders } from "../testing/render-with-providers";
+import { renderWithProviders } from "../../testing/render-with-providers";
 import { PatternListControl } from "./PatternListControl";
 
 function ControlledPatternList({

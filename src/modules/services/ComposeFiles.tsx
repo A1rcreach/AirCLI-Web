@@ -21,10 +21,10 @@ import {
 } from "../../components/composite/config-version";
 import { Segmented } from "../../components/base/Segmented";
 import { useHostQuery, queryMatchers, useActionMutation, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { useTargetHostCapability } from "../../app/host-capability";
+import { useSources } from "../../ports";
+import { useTargetHostCapability } from "../../ports";
 import { unixSeconds, useNow } from "../../primitive/time";
-import { AppLink, useCurrentHostId } from "../../routing";
+import { AppLink, useCurrentHostId } from "../../navigation";
 import type { ConfigVersionInfo } from "../../contract/contract";
 import { useServiceDetail } from "./service-detail-context";
 import { useBytes } from "./use-labels";

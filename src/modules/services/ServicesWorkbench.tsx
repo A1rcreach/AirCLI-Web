@@ -10,8 +10,8 @@ import { SplitResizeHandle } from "../../primitive/SplitResizeHandle";
 import { useSplitSize } from "../../primitive/split-size";
 import { STORAGE_KEYS, createStorageStore, flagCodec } from "../../primitive/storage";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
-import { AppLink, useCurrentHostId, useCurrentRoute } from "../../routing";
+import { useSources } from "../../ports";
+import { AppLink, useCurrentHostId, useCurrentRoute } from "../../navigation";
 import { PhaseOrb, RuntimeChip } from "./labels";
 import { LIST_POLL_MS, refName, type ServiceSearch } from "./model";
 

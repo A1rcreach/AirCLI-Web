@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { clsx } from "clsx";
-import { BrandWordmark } from "../../brand";
-import type { BrandLoadingContext } from "./policy";
+import { BrandWordmark } from "./BrandWordmark";
+import type { BrandLoadingContext } from "../primitive/loading";
 
 export interface BrandLoaderProps {
   /** 场景标识：严格限定于应用启动、鉴权门控与未知目标整页路由切换 */

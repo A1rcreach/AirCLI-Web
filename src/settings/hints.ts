@@ -1,5 +1,8 @@
 import type { SettingDesc, SettingKey } from "./catalog";
-import type { SequenceTarget } from "./SequenceListControl";
+export interface SequenceTarget<TTitleKey extends string = string> {
+  id: string;
+  titleKey: TTitleKey;
+}
 
 export type SettingControl = "switch" | "select" | "segmented" | "slider" | "checklist" | "ordered-checklist" | "rules" | "patterns" | "key-sequences";
 export type SettingFormat = "milliseconds-as-seconds" | "percent" | "pixels" | "seconds" | "minutes";

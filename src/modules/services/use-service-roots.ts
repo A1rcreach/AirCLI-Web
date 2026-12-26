@@ -1,6 +1,6 @@
 import { useAvailability } from "../../access";
 import { useHostQuery, queryKeys } from "../../api";
-import { useSources } from "../../app/sources-context";
+import { useSources } from "../../ports";
 import { defaultOnly, type ServiceRoot } from "./roots";
 
 /**

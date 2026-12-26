@@ -43,3 +43,9 @@ export function createControlSshKeysSource(transport: ControlTransport): SshKeys
     prune: (user) => write("sshkey.prune", { host_user: user } satisfies UserParams),
   };
 }
+
+declare module "../../ports/sources-context" {
+  interface AppSourceRegistry {
+    sshKeys: SshKeysSource;
+  }
+}
