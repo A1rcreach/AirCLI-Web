@@ -11,17 +11,36 @@
     --lumen-light-angle: 148deg;
     --lumen-light-x: -0.53;
     --lumen-light-y: -0.85;
-    /* 微菲涅尔边缘强度 */
-    --lumen-fresnel-strength: 0.42;
-    --lumen-fresnel-edge: rgb(255 255 255 / var(--lumen-fresnel-strength));
-    --lumen-fresnel-back: rgb(255 255 255 / calc(var(--lumen-fresnel-strength) * 0.18));
-    /* 透射彩色阴影：光穿过卡片后投在背光侧的染色 */
-    --lumen-transmit-color: rgb(120 170 255 / 0.22);
-    --lumen-transmit-warm: rgb(255 190 215 / 0.12);
-    --lumen-transmit-distance: 14px;
-    --lumen-transmit-blur: 28px;
+    /* 微菲涅尔边缘强度：迎光侧锐利铂金丝边，背光侧仅留极弱回光 */
+    --lumen-fresnel-strength: 0.62;
+    --lumen-fresnel-edge: rgb(236 246 250 / var(--lumen-fresnel-strength));
+    --lumen-fresnel-rim: rgb(168 232 240 / calc(var(--lumen-fresnel-strength) * 0.55));
+    --lumen-fresnel-back: rgb(255 255 255 / calc(var(--lumen-fresnel-strength) * 0.12));
+    /* 透射彩色阴影：光穿过面板后投在背光侧（右下）的光学冰青焦散 + 微弱暖香槟棱边 */
+    --lumen-transmit-color: rgb(112 214 228 / 0.34);
+    --lumen-transmit-warm: rgb(242 222 186 / 0.18);
+    --lumen-transmit-distance: 18px;
+    --lumen-transmit-blur: 34px;
     /* SDF 圆角透镜：边缘折射后的轻微饱和提升 */
-    --lumen-lens-saturate: 135%;
+    --lumen-lens-saturate: 140%;
+
+    /* 148deg 单一光源的镜面斜角描边：左上铂金高光 → 冰青过渡 → 右下暖香槟微光 */
+    --border-gradient-card-angle: var(--lumen-light-angle);
+    --border-gradient-card-stop-1: rgb(240 248 252 / 0.72);
+    --border-gradient-card-stop-2: rgb(168 232 240 / 0.30);
+    --border-gradient-card-stop-3: rgb(255 255 255 / 0.06);
+    --border-gradient-card-stop-4: rgb(242 226 194 / 0.34);
+    --border-gradient-card-hover-stop-1: rgb(248 252 255 / 0.88);
+    --border-gradient-card-hover-stop-2: rgb(168 232 240 / 0.46);
+    --border-gradient-card-hover-stop-3: rgb(255 255 255 / 0.12);
+    --border-gradient-card-hover-stop-4: rgb(246 230 200 / 0.46);
+    --border-gradient-elevated: linear-gradient(
+      var(--lumen-light-angle),
+      rgb(240 248 252 / 0.66) 0%,
+      rgb(168 232 240 / 0.28) 38%,
+      rgb(255 255 255 / 0.06) 72%,
+      rgb(242 226 194 / 0.30) 100%
+    );
   }
 
   /* ── 全局单一光源 + 微菲涅尔边缘 + 透射彩色阴影：语义面板与抬升条共用同一受光方向 ── */
@@ -30,6 +49,8 @@
     box-shadow:
       inset calc(var(--lumen-light-x) * -1px) calc(var(--lumen-light-y) * -1px) 0 0
         var(--lumen-fresnel-edge),
+      inset calc(var(--lumen-light-x) * -2px) calc(var(--lumen-light-y) * -2px) 6px -4px
+        var(--lumen-fresnel-rim),
       inset calc(var(--lumen-light-x) * 1px) calc(var(--lumen-light-y) * 1px) 0 0
         var(--lumen-fresnel-back),
       calc(var(--lumen-light-x) * -1 * var(--lumen-transmit-distance))

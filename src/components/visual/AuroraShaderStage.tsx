@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   defaultRenderRegistry,
+  resolveAuroraStageOwner,
   type AuroraRendererSession,
   type AuroraRenderStrategy,
   type RenderRegistry,
@@ -44,7 +45,8 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
   const [strategyId, setStrategyId] = useState<RenderStrategyId>(() =>
     !interactiveAllowed || readMaterialTierZero() ? "css-silk" : registry.getBoundStrategy().id,
   );
-  const [state, setState] = useState<RenderRuntimeState>("static");
+  // 初始为 pending：WebGL 会话提交首帧前，舞台归属仍是 CSS 丝绸兜底层
+  const [state, setState] = useState<RenderRuntimeState>("pending");
 
   useEffect(() => {
     const host = hostRef.current;
@@ -78,6 +80,8 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
 
       const dims = getDims();
       setStrategyId(strategy.id);
+      // 新会话提交首帧前回到 pending，避免沿用上一会话的已绘帧状态
+      setState("pending");
       sessionRef.current = null;
 
       sessionRef.current = activeSession = strategy.mount({
@@ -161,6 +165,7 @@ export function AuroraShaderStage({ registry = defaultRenderRegistry }: AuroraSh
       data-part="aurora-shader"
       data-render-strategy={strategyId}
       data-render-state={state}
+      data-aurora-owner={resolveAuroraStageOwner(strategyId, state)}
       className="ac-shader-stage"
     >
       <canvas ref={canvasRef} className="ac-shader-canvas" />

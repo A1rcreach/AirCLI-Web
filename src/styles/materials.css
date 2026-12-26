@@ -777,9 +777,11 @@
   }
 
   /*
-   * CSS 丝绸兜底极光层的状态驱动显隐：
-   * 仅当 WebGL 极光舞台（worker-webgl / main-webgl）已实际 running 时淡出冗余兜底层，避免重复叠加遮蔽丝带；
-   * Stage 0 首屏、懒加载未就绪、css-silk 回落、减弱动效或 Layer 3 挂起期间，兜底层保持可见，无闪烁无白屏。
+   * 舞台背景归属契约（data-aurora-owner）：
+   * AuroraShaderStage 由策略 × 运行时状态唯一推导 data-aurora-owner（resolveAuroraStageOwner）。
+   * 仅当 WebGL 舞台（worker-webgl / main-webgl）已提交真实帧（running / paused / static 英雄帧）时归属 webgl，
+   * CSS 丝绸兜底层 .ac-stage-aurora 确定性退场；pending、fallback、css-silk 与舞台未挂载时归属 css，兜底层保持可见。
+   * 归属写在舞台元素自身，由父容器 :has() 向下匹配兜底层，不依赖兄弟顺序或懒加载 / Suspense 挂载时序。
    */
   .ac-stage-aurora {
     transition:
@@ -787,13 +789,13 @@
       visibility 0s linear 0s;
   }
 
-  .ac-shader-stage[data-render-strategy="worker-webgl"][data-render-state="running"] + .ac-stage-aurora,
-  .ac-shader-stage[data-render-strategy="main-webgl"][data-render-state="running"] + .ac-stage-aurora {
+  :has(> .ac-shader-stage[data-aurora-owner="webgl"]) > .ac-stage-aurora {
     opacity: 0;
     visibility: hidden;
+    pointer-events: none;
     transition:
       opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
-      visibility 0s linear 480ms;
+      visibility 0s linear 0s;
   }
 
   /* ─── 精密可变字体数字滚转（MetricFlow） ─── */

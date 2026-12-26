@@ -4,7 +4,8 @@
  * - dark：近中性极夜炭墨底（#09090D），大幅压低蓝色占比，丝带与光影以 Dawn Rose 玫瑰粉、Daylight Ice 冰川青、Frost 冰霜为主光，蓝色仅作极微弱暗部骨架；
  * - light：Pearl White 珍珠白底上的 Dawn Rose、Daylight Ice 与 Morning Aurora 日光棱镜丝带；
  * - glass：清透冰川青与微暖玫瑰棱镜折射；
- * - violet / slate：同步各自主题色阶与微暖色散高光。
+ * - violet / slate：同步各自主题色阶与微暖色散高光；
+ * - lumen：中性光学黑曜石底上的液态铂金、光学冰青与暖香槟焦散，零紫色。
  */
 
 import { includesLiteral } from "../includes-literal";
@@ -40,7 +41,7 @@ function hexToVec3(r: number, g: number, b: number): Vec3 {
 export const AURORA_PALETTES: Readonly<Record<AuroraThemeName, AuroraPalette>> = {
   dark: {
     bg: hexToVec3(9, 9, 13),         // #09090D 极夜炭墨底（近中性零蓝雾）
-    c1: hexToVec3(42, 52, 84),       // 极克制暗部骨架（< 10% 权重）
+    c1: hexToVec3(44, 47, 58),       // 中性石墨暗部骨架（< 10% 权重，零靛青偏色）
     c2: hexToVec3(255, 196, 220),    // #FFC4DC Dawn Rose 玫瑰丝带体
     c3: hexToVec3(194, 237, 255),    // #C2EDFF Daylight Ice 冰川青主光刃
     c4: hexToVec3(159, 216, 255),    // #9FD8FF Frost 冰霜过渡
@@ -94,15 +95,15 @@ export const AURORA_PALETTES: Readonly<Record<AuroraThemeName, AuroraPalette>> =
     intensity: 0.50,
   },
   lumen: {
-    bg: hexToVec3(7, 9, 16),         // Deep Optical Obsidian
-    c1: hexToVec3(52, 68, 138),      // Cobalt Prism Skeleton
-    c2: hexToVec3(138, 116, 255),    // Precision Violet Filament
-    c3: hexToVec3(160, 228, 255),    // Optical Cyan Caustic
-    c4: hexToVec3(208, 236, 255),    // Prism Frost
-    c5: hexToVec3(248, 252, 255),    // Specular Edge
-    c6: hexToVec3(255, 216, 232),    // Warm Caustic Accent
+    bg: hexToVec3(8, 9, 11),          // Neutral Optical Obsidian 中性光学黑曜石底
+    c1: hexToVec3(56, 64, 72),        // Liquid Platinum 液态铂金暗部骨架
+    c2: hexToVec3(216, 228, 234),     // Liquid Platinum 液态铂金丝带体
+    c3: hexToVec3(134, 222, 232),     // Optical Ice-Cyan 光学冰青焦散
+    c4: hexToVec3(188, 234, 240),     // Prism Frost 棱镜霜白过渡
+    c5: hexToVec3(250, 253, 255),     // Specular Edge 镜面锋线
+    c6: hexToVec3(242, 226, 194),     // Warm Champagne 暖香槟焦散点缀
     lightMode: 0,
-    intensity: 0.58,
+    intensity: 0.62,
   },
 };
 
