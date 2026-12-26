@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SettingsProvider } from "../settings";
 import { createTestSettingSource } from "../settings/testing";
-import { MotionProvider } from "../motion/MotionProvider";
+import { MotionProvider } from "../primitive/motion";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { AppearanceEffects } from "../theme/AppearanceEffects";
 import { I18nProvider } from "../i18n/I18nProvider";

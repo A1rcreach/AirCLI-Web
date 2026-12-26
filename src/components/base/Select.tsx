@@ -2,7 +2,7 @@ import { Select as S } from "radix-ui";
 import { Check, ChevronDown } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { useI18n } from "../../i18n/i18n-context";
+import { useUILocale } from "./ui-locale-context";
 import { FieldFrame } from "./field-frame";
 import { controlFrameClassName, describedBy } from "./field-control";
 
@@ -28,7 +28,7 @@ interface SelectProps<V extends string = string> {
 
 export function Select<const V extends string = string>({ variant = "field", label, options, value, defaultValue, onValueChange, placeholder, description, error, disabled }: SelectProps<V>) {
   const id = useId();
-  const { t } = useI18n();
+  const labels = useUILocale();
   const handleValueChange = onValueChange
     ? (next: string) => {
         const matched = options.find((o) => o.value === next);
@@ -73,7 +73,7 @@ export function Select<const V extends string = string>({ variant = "field", lab
       >
         <span className="text-fg-tertiary">{label}</span>
         <span aria-hidden className="text-fg-disabled">·</span>
-        <S.Value placeholder={placeholder ?? t("select.placeholder")} />
+        <S.Value placeholder={placeholder ?? labels.selectPlaceholder} />
         <S.Icon>
           <ChevronDown aria-hidden className="size-3.5 text-fg-tertiary" />
         </S.Icon>
@@ -89,7 +89,7 @@ export function Select<const V extends string = string>({ variant = "field", lab
           data-invalid={Boolean(error)}
           className={clsx(controlFrameClassName, "justify-between text-left outline-none focus-visible:border-(--color-focus) data-[placeholder]:text-fg-tertiary disabled:opacity-60")}
         >
-          <S.Value placeholder={placeholder ?? t("select.placeholder")} />
+          <S.Value placeholder={placeholder ?? labels.selectPlaceholder} />
           <S.Icon>
             <ChevronDown aria-hidden className="size-4 text-fg-tertiary" />
           </S.Icon>

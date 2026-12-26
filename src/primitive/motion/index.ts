@@ -23,4 +23,7 @@ export {
   type CinematicRevealOptions,
   type StaggerEntranceOptions,
 } from "./hooks";
+export { MotionProvider, type MotionPreference, type MotionProviderProps } from "./MotionProvider";
+export { StageView } from "./StageView";
+export { SpotlightCard, type SpotlightCardProps } from "./SpotlightCard";
 export { SpatialPushPullStage, type SpatialPushPullStageProps } from "./SpatialPushPullStage";

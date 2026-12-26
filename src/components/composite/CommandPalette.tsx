@@ -3,7 +3,7 @@ import { Search, CornerDownLeft } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { clsx } from "clsx";
 import * as m from "motion/react-m";
-import { SPRING_POPOVER, SPRING_SNAPPY } from "../../motion";
+import { SPRING_POPOVER, SPRING_SNAPPY } from "../../primitive/motion";
 import { Kbd } from "../base/Kbd";
 import { filterCommands } from "./command-filter";
 import type { Command } from "../../primitive/command-bus";

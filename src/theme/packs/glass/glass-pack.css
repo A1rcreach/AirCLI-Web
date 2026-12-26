@@ -189,9 +189,9 @@
   }
 
   /* ==========================================================================
-   * 5. 玻璃主控胶囊按钮（GlassButtonSkin）
+   * 5. 玻璃主控胶囊按钮（声明式 [data-part="button"]）
    * ========================================================================== */
-  [data-surface-mode="refractive"] [data-part="button"][data-glass-skin="capsule"] {
+  [data-surface-mode="refractive"] [data-part="button"] {
     transition:
       transform var(--motion-duration-fast) var(--motion-ease-out),
       box-shadow var(--motion-duration-fast) var(--motion-ease-out),
@@ -199,28 +199,28 @@
       background-color var(--motion-duration-fast) var(--motion-ease-out);
   }
 
-  [data-surface-mode="refractive"] [data-part="button"][data-glass-skin="capsule"][data-variant="primary"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
+  [data-surface-mode="refractive"] [data-part="button"][data-variant="primary"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
     background-image: var(--glass-btn-primary-bg);
     box-shadow: var(--glass-btn-primary-shadow);
   }
 
-  [data-surface-mode="refractive"]:not([data-material-tier="0"]) [data-part="button"][data-glass-skin="capsule"][data-variant="secondary"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
+  [data-surface-mode="refractive"]:not([data-material-tier="0"]) [data-part="button"][data-variant="secondary"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
     background-color: var(--glass-btn-secondary-bg);
     border-color: var(--glass-btn-secondary-border);
     backdrop-filter: blur(calc(18px * var(--perf-blur-scale, 1))) saturate(190%);
     box-shadow: var(--glass-btn-secondary-shadow);
   }
 
-  [data-surface-mode="refractive"][data-material-tier="2"] [data-part="button"][data-glass-skin="capsule"][data-variant="secondary"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
+  [data-surface-mode="refractive"][data-material-tier="2"] [data-part="button"][data-variant="secondary"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
     backdrop-filter: url(#aircreach-liquid-refract) blur(calc(18px * var(--perf-blur-scale, 1))) saturate(205%);
     box-shadow: var(--glass-btn-secondary-t2-shadow);
   }
 
-  [data-surface-mode="refractive"] [data-part="button"][data-glass-skin="capsule"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]):hover {
+  [data-surface-mode="refractive"] [data-part="button"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]):hover {
     transform: translateY(-0.5px);
   }
 
-  [data-surface-mode="refractive"] [data-part="button"][data-glass-skin="capsule"][data-variant="danger"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
+  [data-surface-mode="refractive"] [data-part="button"][data-variant="danger"]:not(:disabled, [aria-disabled="true"], [data-blocked="true"]) {
     box-shadow: var(--glass-btn-danger-shadow);
   }
 

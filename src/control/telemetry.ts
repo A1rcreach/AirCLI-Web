@@ -1,12 +1,24 @@
 /**
  * Sentinel 实时遥测流（GET /api/nodes/telemetry/stream，SSE）：
  * 后端经 air-kit/go/authz 鉴权与 FieldSet 裁剪后推送 NodeTelemetrySnapshot（事件名 telemetry）。
- * 重连 / 退避 / 致命 probe 判定统一由 ./sse 引擎承担；本文件只维护快照缓存与可见性节流。
+ * 连接、退避、Generation Token 与探活竞态收口全部由通用 RealtimeStreamActor 驱动；本文件只维护类型化帧解码、快照缓存与可见性通知节流。
  */
 import { fingerprint, type NodeTelemetrySnapshot, type TelemetrySeriesPoint } from "../contract/contract";
-import { createReconnectingSse, type SseErrorPayload, type SseSourceLike, type SseStatus } from "./sse";
+import {
+  createRealtimeStreamActor,
+  type EventSourcePort,
+} from "./realtime-stream-actor";
+import {
+  isFatalSseProbeError,
+  isPermanentSseErrorCode,
+  parseSseErrorPayload,
+  sseErrorPayloadFromControlError,
+  streamStatusToSseStatus,
+  type SseErrorPayload,
+  type SseStatus,
+} from "./sse";
 
-export type TelemetrySourceFactory = (url: string) => SseSourceLike;
+export type TelemetrySourceFactory = (url: string) => EventSourcePort;
 
 export interface TelemetryStreamOptions {
   url?: string;
@@ -39,6 +51,24 @@ const DEFAULT_BASE_DELAY_MS = 1_500;
 const DEFAULT_MAX_DELAY_MS = 30_000;
 const EMPTY_SERIES: readonly TelemetrySeriesPoint[] = [];
 
+function isTelemetrySnapshot(value: unknown): value is NodeTelemetrySnapshot {
+  return value !== null && typeof value === "object" && "node_id" in value;
+}
+
+function decodeTelemetrySnapshots(raw: string): readonly NodeTelemetrySnapshot[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (Array.isArray(parsed)) {
+    const items = parsed.filter(isTelemetrySnapshot);
+    return items.length > 0 ? items : null;
+  }
+  return isTelemetrySnapshot(parsed) ? [parsed] : null;
+}
+
 export function snapshotToSeriesPoint(s: NodeTelemetrySnapshot): TelemetrySeriesPoint {
   return {
     ts: s.ts,
@@ -69,8 +99,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
   const streamUrl = `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}contract=${encodeURIComponent(fingerprint)}`;
   const maxPoints = options.maxPoints ?? DEFAULT_MAX_POINTS;
   const factory: TelemetrySourceFactory =
-    options.factory ??
-    ((u) => new EventSource(u, { withCredentials: true }) as unknown as SseSourceLike);
+    options.factory ?? ((u) => new EventSource(u, { withCredentials: true }));
 
   const latestByNode = new Map<string, NodeTelemetrySnapshot>();
   const seriesByNode = new Map<string, TelemetrySeriesPoint[]>();
@@ -151,57 +180,43 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
     return false;
   };
 
-  const handleMessage = (raw: string) => {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    if (Array.isArray(parsed)) {
-      for (const item of parsed) {
-        if (item && typeof item === "object" && "node_id" in item) {
-          pushSnapshot(item as NodeTelemetrySnapshot);
-        }
-      }
-    } else if (parsed && typeof parsed === "object" && "node_id" in parsed) {
-      pushSnapshot(parsed as NodeTelemetrySnapshot);
-    }
-  };
-
-  const open =
+  const open: TelemetrySourceFactory =
     typeof EventSource === "undefined" && !options.factory
       ? () => {
           throw new Error("EventSource unavailable");
         }
       : factory;
 
-  const session = createReconnectingSse({
+  const actor = createRealtimeStreamActor<readonly NodeTelemetrySnapshot[], SseErrorPayload>({
     url: () => streamUrl,
-    open: (u) => open(u),
-    probe: options.probe,
+    open,
+    probe: options.probe ? (() => { const runProbe = options.probe; return () => runProbe(); })() : undefined,
     backoff: {
       initialMs: options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS,
       maxMs: options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS,
     },
     eventName: "telemetry",
     takeover: "always",
-    onStatus: setStatus,
+    decodeFrame: decodeTelemetrySnapshots,
+    decodeError: parseSseErrorPayload,
+    isPermanentError: (err) => isPermanentSseErrorCode(err.code),
+    classifyProbeError: (err) => (isFatalSseProbeError(err) ? sseErrorPayloadFromControlError(err) : null),
+    onFrame: (snapshots) => {
+      for (const item of snapshots) pushSnapshot(item);
+    },
+    onStatus: (st) => setStatus(streamStatusToSseStatus(st)),
     onError: options.onError,
-    onMessage: handleMessage,
   });
 
   const ensureConnected = () => {
+    if (typeof EventSource === "undefined" && !options.factory) return;
     if (!hasSubscribers()) return;
-    if (typeof EventSource === "undefined" && !options.factory) {
-      setStatus("reconnecting");
-      return;
-    }
-    session.ensureOpen();
+    actor.start();
   };
 
   const maybeDisconnect = () => {
-    if (!hasSubscribers()) session.close();
+    if (hasSubscribers()) return;
+    actor.stop();
   };
 
   return {
@@ -263,7 +278,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
     },
 
     error() {
-      return session.lastError();
+      return actor.lastError();
     },
 
     clear() {
@@ -285,7 +300,7 @@ export function createTelemetryStream(options: TelemetryStreamOptions = {}): Tel
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", onVisibilityChange);
       }
-      session.close();
+      actor.dispose();
     },
   };
 }

@@ -14,7 +14,7 @@ import { AppLink, useNavigation } from "../../navigation";
 import { useAppClient, useDomainQuery, queryKeys, useTelemetryCluster } from "../../api";
 import { useSources } from "../../ports";
 import { useAvailability } from "../../access";
-import { SpotlightCard } from "../../motion";
+import { SpotlightCard } from "../../primitive/motion";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { resolveHostMeta } from "../../node-scope/host-meta";
 import { MetricFlow, CapabilityBadges, HairlineMeter, KpiTile, MetricIcon, OsBadge, RegionBadge } from "../../components/visual";

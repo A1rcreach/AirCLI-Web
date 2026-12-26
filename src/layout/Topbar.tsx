@@ -4,7 +4,7 @@ import { ArrowLeft, Menu, PanelRight, Search } from "lucide-react";
 import { clsx } from "clsx";
 import { useI18n } from "../i18n/i18n-context";
 import { useThemeSkin } from "../theme/theme-context";
-import { SPRING_SNAPPY } from "../motion";
+import { SPRING_SNAPPY } from "../primitive/motion";
 import { Kbd } from "../components/base/Kbd";
 import { Tooltip } from "../components/base/Tooltip";
 import { AppLink } from "../navigation";

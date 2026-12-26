@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ComponentType, HTMLAttributes, ReactNode, Ref } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { THEMES, type MaterialTier, type SurfaceMode, type ThemeName } from "../primitive/theme/types";
 export { THEMES, type MaterialTier, type SurfaceMode, type ThemeName };
 
@@ -32,45 +32,6 @@ export interface ThemeManifest {
   readonly soundscapePreset: SoundscapePreset;
 }
 
-export type ButtonSkinVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSkinSize = "sm" | "md" | "lg";
-
-/** Button 原语可替换皮肤契约：仅渲染视觉壳，禁用拦截、ARIA 与不可用提示由 Headless 层全权负责。 */
-export interface ButtonSkinProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "part"> {
-  readonly ref?: Ref<HTMLButtonElement>;
-  readonly part: "button";
-  readonly variant: ButtonSkinVariant;
-  readonly size: ButtonSkinSize;
-  readonly loading: boolean;
-  readonly blocked: boolean;
-  readonly defaultClassName: string;
-  readonly [key: `data-${string}`]: string | undefined;
-}
-
-/** Card / SpotlightCard 原语可替换皮肤契约：仅渲染面板视觉壳。 */
-export interface CardSkinProps extends Omit<HTMLAttributes<HTMLElement>, "part"> {
-  readonly ref?: Ref<HTMLElement>;
-  readonly surface: "panel";
-  readonly part: "card" | "spotlight-card";
-  readonly as: "section" | "article" | "div";
-  readonly interactive: boolean;
-  readonly defaultClassName: string;
-  readonly [key: `data-${string}`]: string | undefined;
-}
-
-export type OverlayPart = "dropdown-menu" | "dialog" | "drawer";
-
-/** 下拉菜单与对话框浮层可替换皮肤契约：Radix 焦点陷阱、键盘与 ARIA 仍由 Headless 原语经 asChild 绑定。 */
-export interface OverlaySkinProps extends Omit<HTMLAttributes<HTMLDivElement>, "part"> {
-  readonly ref?: Ref<HTMLDivElement>;
-  readonly surface: "overlay";
-  readonly part: OverlayPart;
-  readonly width?: "sm" | "md" | "lg" | "xl";
-  readonly narrow?: boolean;
-  readonly defaultClassName: string;
-  readonly [key: `data-${string}`]: string | undefined;
-}
-
 /** 侧栏外框可替换皮肤契约。 */
 export interface SidebarChromeSkinProps {
   readonly surface: "chrome";
@@ -101,9 +62,6 @@ export type StageRenderer = ComponentType<StageRendererProps>;
 
 /** 核心外壳与交互原语的可替换视觉皮肤映射。皮肤只消费语义 props，绝不接管权限、确认安全或业务逻辑。 */
 export interface ThemeSkinMap {
-  readonly button: ComponentType<ButtonSkinProps>;
-  readonly card: ComponentType<CardSkinProps>;
-  readonly overlay: ComponentType<OverlaySkinProps>;
   readonly sidebarChrome: ComponentType<SidebarChromeSkinProps>;
   readonly topbarChrome: ComponentType<TopbarChromeSkinProps>;
 }

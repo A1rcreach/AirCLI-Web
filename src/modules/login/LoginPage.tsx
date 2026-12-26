@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import * as m from "motion/react-m";
 import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck, UserRound } from "lucide-react";
-import { SPRING_STAGE } from "../../motion";
+import { SPRING_STAGE } from "../../primitive/motion";
 import { OtpField } from "../../components/base/OtpField";
 import { BrandMark, BrandOrbitMark, BrandWordmark } from "../../brand";
 import { Button } from "../../components/base/Button";

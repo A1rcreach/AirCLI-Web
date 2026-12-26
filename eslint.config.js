@@ -107,6 +107,44 @@ export default tseslint.config(
     },
   },
   {
+    // L2 components/base 基础组件库级纯洁性：禁止耦合 i18n / settings / theme / contract 及任何业务或宿主层
+    files: ["src/components/base/**/*.{ts,tsx}"],
+    ignores: ["src/components/base/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            NO_BAG_DIRS,
+            ROUTER_LIBS,
+            {
+              group: [
+                "**/i18n", "**/i18n/**",
+                "**/settings", "**/settings/**",
+                "**/theme", "**/theme/**",
+                "**/contract", "**/contract/**",
+                "**/access", "**/access/**",
+                "**/control", "**/control/**",
+                "**/node-scope", "**/node-scope/**",
+                "**/navigation", "**/navigation/**",
+                "**/routing", "**/routing/**",
+                "**/modules", "**/modules/**",
+                "**/app", "**/app/**",
+                "**/brand", "**/brand/**",
+                "**/api", "**/api/**",
+                "**/events", "**/events/**",
+                "**/session", "**/session/**",
+                "**/ports", "**/ports/**",
+                "**/layout", "**/layout/**",
+              ],
+              message: "src/components/base/ 必须保持独立组件库级纯洁性，仅允许同目录、src/primitive 与无头 UI 外部依赖。",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // L3 modules 禁止向上依赖 L4 app 或 routing
     files: ["src/modules/**/*.{ts,tsx}"],
     ignores: ["src/modules/**/*.test.{ts,tsx}"],

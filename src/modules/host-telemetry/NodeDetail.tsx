@@ -5,7 +5,7 @@ import { useNodeTelemetry } from "../../api";
 import { useAvailability } from "../../access";
 import { JitNodePanel } from "../jit/public";
 import { KpiGridSkeleton, ListSkeleton, TelemetryChartGroupSkeleton } from "../../primitive/loading";
-import { useStaggerEntrance } from "../../motion";
+import { useStaggerEntrance } from "../../primitive/motion";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";
 import { Badge } from "../../components/base/Badge";

@@ -1,6 +1,6 @@
 import { Popover } from "radix-ui";
 import { useState, type ReactNode } from "react";
-import { useI18n } from "../../i18n/i18n-context";
+import { useUILocale } from "./ui-locale-context";
 import { Button } from "./Button";
 import type { ButtonSize, ButtonVariant } from "./button-styles";
 
@@ -20,7 +20,7 @@ interface ConfirmButtonProps {
 
 /** 普通写操作的确认：点一下弹出确认气泡，再点“确认”才执行。只用于网页。 */
 export function ConfirmButton({ children, question, detail, onConfirm, confirmLabel, variant = "secondary", size = "md", icon, unavailableReason, className }: ConfirmButtonProps) {
-  const { t } = useI18n();
+  const labels = useUILocale();
   const [open, setOpen] = useState(false);
   if (unavailableReason) {
     return (
@@ -48,7 +48,7 @@ export function ConfirmButton({ children, question, detail, onConfirm, confirmLa
           <div className="mt-3 flex justify-end gap-2">
             <Popover.Close asChild>
               <Button size="sm" variant="ghost">
-                {t("confirm.cancel")}
+                {labels.confirmCancel}
               </Button>
             </Popover.Close>
             <Button
@@ -59,7 +59,7 @@ export function ConfirmButton({ children, question, detail, onConfirm, confirmLa
                 onConfirm();
               }}
             >
-              {confirmLabel ?? t("confirm.ok")}
+              {confirmLabel ?? labels.confirmOk}
             </Button>
           </div>
           <Popover.Arrow className="fill-(--color-bg-overlay)" width={12} height={6} />

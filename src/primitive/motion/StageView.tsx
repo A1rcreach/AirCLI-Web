@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 import * as m from "motion/react-m";
-import { SPRING_STAGE } from "../primitive/motion";
-import { useMotionReduced } from "../primitive/reduced-motion";
-import { clearStageDirection, useStageDirection } from "../primitive/stage-direction";
+import { SPRING_STAGE } from "./springs";
+import { useMotionReduced } from "../reduced-motion";
+import { clearStageDirection, useStageDirection } from "../stage-direction";
 
 /**
  * 页面主舞台切入容器：

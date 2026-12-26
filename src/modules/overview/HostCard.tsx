@@ -12,7 +12,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useI18n } from "../../i18n/i18n-context";
-import { SPRING_SNAPPY } from "../../motion";
+import { SPRING_SNAPPY } from "../../primitive/motion";
 import { SharedSurface } from "../../primitive/shared-element";
 import { StatusIndicator, type StatusState } from "../../primitive/status";
 import { sharedId } from "../../primitive/shared-id";

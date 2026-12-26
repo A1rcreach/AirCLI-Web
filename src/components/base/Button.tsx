@@ -1,5 +1,4 @@
-import { createElement, forwardRef, useId, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
-import { useThemeSkin } from "../../theme/theme-context";
+import { forwardRef, useId, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { buttonClassName, type ButtonSize, type ButtonVariant } from "./button-styles";
 import { Tooltip } from "./Tooltip";
 
@@ -20,9 +19,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   ref,
 ) {
   const reasonId = useId();
-  const buttonSkin = useThemeSkin("button");
   const blocked = Boolean(unavailableReason) || loading;
-  const defaultClassName = buttonClassName(variant, size, className);
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (blocked) {
       event.preventDefault();
@@ -30,8 +27,25 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     }
     onClick?.(event);
   };
-  const content = (
-    <>
+
+  const button = (
+    <button
+      ref={ref}
+      type={type}
+      className={buttonClassName(variant, size, className)}
+      data-part="button"
+      data-variant={variant}
+      data-size={size}
+      data-loading={loading ? "true" : undefined}
+      data-blocked={blocked ? "true" : undefined}
+      data-sound={variant === "primary" ? "tap" : undefined}
+      data-light={variant}
+      aria-disabled={blocked || undefined}
+      aria-busy={loading || undefined}
+      aria-describedby={unavailableReason ? reasonId : rest["aria-describedby"]}
+      onClick={handleClick}
+      {...rest}
+    >
       <span aria-hidden data-light-layer="" />
       {/* 内容包一层定位元素，保证文字与图标始终浮在光影层之上 */}
       <span className="relative z-1 inline-flex items-center gap-2">
@@ -43,48 +57,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
           {unavailableReason}
         </span>
       ) : null}
-    </>
+    </button>
   );
-
-  const button = buttonSkin
-    ? createElement(
-        buttonSkin,
-        {
-          ...rest,
-          ref,
-          type,
-          part: "button",
-          variant,
-          size,
-          loading,
-          blocked,
-          defaultClassName,
-          "data-part": "button",
-          "data-sound": variant === "primary" ? "tap" : undefined,
-          "data-light": variant,
-          "aria-disabled": blocked || undefined,
-          "aria-busy": loading || undefined,
-          "aria-describedby": unavailableReason ? reasonId : rest["aria-describedby"],
-          onClick: handleClick,
-        },
-        content,
-      )
-    : (
-        <button
-          ref={ref}
-          type={type}
-          className={defaultClassName}
-          data-part="button"
-          data-sound={variant === "primary" ? "tap" : undefined}
-          data-light={variant}
-          aria-disabled={blocked || undefined}
-          aria-busy={loading || undefined}
-          aria-describedby={unavailableReason ? reasonId : rest["aria-describedby"]}
-          onClick={handleClick}
-          {...rest}
-        >
-          {content}
-        </button>
-      );
   return unavailableReason ? <Tooltip content={unavailableReason}>{button}</Tooltip> : button;
 });

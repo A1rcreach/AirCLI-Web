@@ -5,7 +5,7 @@ import type { NodeTelemetrySnapshot, TelemetrySeriesPoint } from "../../contract
 import { useI18n } from "../../i18n/i18n-context";
 import { TelemetryChartGroup } from "../../components/charts";
 import { TelemetryChartGroupSkeleton } from "../../primitive/loading";
-import { SPRING_SNAPPY, SPRING_STAGE } from "../../motion";
+import { SPRING_SNAPPY, SPRING_STAGE } from "../../primitive/motion";
 import { Badge } from "../../components/base/Badge";
 import { Button } from "../../components/base/Button";
 import { Card, CardBody, CardHeader } from "../../components/base/Card";

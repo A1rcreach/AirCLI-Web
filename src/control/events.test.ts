@@ -8,9 +8,9 @@ class FakeSource implements EventSourceLike {
   onmessage: ((e: MessageEvent<string>) => void) | null = null;
   onerror: ((e: Event) => void) | null = null;
   closed = false;
-  private listeners = new Map<string, ((e: MessageEvent<string>) => void)[]>();
+  private listeners = new Map<string, ((e: Event) => void)[]>();
   constructor(readonly url: string) {}
-  addEventListener(type: string, listener: (e: MessageEvent<string>) => void) {
+  addEventListener(type: string, listener: (e: Event) => void) {
     const list = this.listeners.get(type) ?? [];
     list.push(listener);
     this.listeners.set(type, list);

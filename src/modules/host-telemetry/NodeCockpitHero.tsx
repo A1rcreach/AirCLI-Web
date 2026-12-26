@@ -2,7 +2,7 @@ import { clsx } from "clsx";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { NodeTelemetrySnapshot } from "../../contract/contract";
 import { useI18n } from "../../i18n/i18n-context";
-import { SpotlightCard } from "../../motion";
+import { SpotlightCard } from "../../primitive/motion";
 import { StatusIndicator } from "../../primitive/status";
 import { CapabilityBadges, MetricFlow, OpticalRingGauge } from "../../components/visual";
 import type { ResolvedHostMeta } from "../../node-scope/host-meta";

@@ -24,7 +24,6 @@ export const LAYER_MAP = {
   settings: 1,
   theme: 1,
   i18n: 1,
-  motion: 1,
   api: 1,
   access: 1,
   events: 1,
@@ -274,6 +273,62 @@ function findThemePackSurfaceViolations(cssText: string): string[] {
   return violations;
 }
 
+/**
+ * 基础组件库纯洁性守卫（src/components/base/）：
+ * 生产代码只能引用同目录 ./、L0 primitive、以及无头/样式外部包（react / radix-ui / lucide-react / clsx / motion），
+ * 严禁耦合 i18n、settings、theme、contract、access、control、node-scope、navigation、routing、modules、app 等业务/宿主层。
+ */
+const BASE_UI_KIT_ALLOWED_PACKAGES = new Set(["react", "react-dom", "radix-ui", "lucide-react", "clsx"]);
+
+function findBaseUiKitViolations(files: readonly { relPath: string; content: string }[]): string[] {
+  const violations: string[] = [];
+  for (const file of files) {
+    const absFile = join(SRC_DIR, file.relPath);
+    const specs = extractModuleSpecifiers(absFile, file.content);
+    for (const spec of specs) {
+      if (!spec.startsWith(".")) {
+        const rootPkg = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0] ?? "";
+        if (!BASE_UI_KIT_ALLOWED_PACKAGES.has(rootPkg) && rootPkg !== "motion") {
+          violations.push(`${file.relPath}: 禁止基础原语引用非白名单外部包 "${spec}"`);
+        }
+        continue;
+      }
+      const resolved = relative(SRC_DIR, resolve(dirname(absFile), spec)).replace(/\\/g, "/");
+      const insideBase = resolved.startsWith("components/base/") || resolved === "components/base";
+      const insidePrimitive = resolved.startsWith("primitive/") || resolved === "primitive";
+      if (!insideBase && !insidePrimitive) {
+        const targetTop = resolved.split("/")[0] ?? resolved;
+        violations.push(`${file.relPath}: 基础组件库禁止耦合 ${targetTop}（${spec}）`);
+      }
+    }
+  }
+  return violations;
+}
+
+/**
+ * TypeScript AST 双重强转检查器：拦截任何 `as unknown as T` 绕过类型系统的逃生舱。
+ */
+function findDoubleUnknownCastViolations(filePath: string, sourceText: string): string[] {
+  const kind = filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, true, kind);
+  const hits: string[] = [];
+
+  function visit(node: ts.Node): void {
+    if (
+      ts.isAsExpression(node) &&
+      ts.isAsExpression(node.expression) &&
+      node.expression.type.kind === ts.SyntaxKind.UnknownKeyword
+    ) {
+      const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+      hits.push(`${filePath}:${line + 1}: 禁止使用 as unknown as 强转（${node.getText(sf).slice(0, 60)}）`);
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sf);
+  return hits;
+}
+
 describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫", () => {
   it("src/ 下全部生产顶层目录均已登记在 LAYER_MAP，零野目录", () => {
     const dirs = readdirSync(SRC_DIR)
@@ -319,6 +374,33 @@ describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫",
   it("src/styles/materials.css 零旧 @supports not at-rule(@property) 双轨兜底残留", () => {
     const matCss = readFileSync(join(SRC_DIR, "styles", "materials.css"), "utf8");
     expect(matCss).not.toContain("@supports not at-rule(@property)");
+  });
+
+  it("src/components/base/ 全部生产文件保持组件库级纯洁性：零 i18n / settings / theme / contract / 宿主层耦合", () => {
+    const baseDir = join(SRC_DIR, "components", "base");
+    const baseFiles = walkFiles(
+      baseDir,
+      (abs) => /.(ts|tsx)$/.test(abs) && !/.(test|spec).(ts|tsx)$/.test(abs),
+    ).map((abs) => ({
+      relPath: relative(SRC_DIR, abs),
+      content: readFileSync(abs, "utf8"),
+    }));
+    expect(baseFiles.length).toBeGreaterThanOrEqual(28);
+    expect(findBaseUiKitViolations(baseFiles)).toEqual([]);
+  });
+
+  it("核心流状态机与惰性代理零 as unknown as 类型逃生舱", () => {
+    const strictFiles = [
+      "control/realtime-stream-actor.ts",
+      "control/sse.ts",
+      "control/telemetry.ts",
+      "app/lazy-source.ts",
+    ];
+    const hits: string[] = [];
+    for (const rel of strictFiles) {
+      hits.push(...findDoubleUnknownCastViolations(rel, readFileSync(join(SRC_DIR, rel), "utf8")));
+    }
+    expect(hits).toEqual([]);
   });
 
   describe("反向样本注入验证（证明每条守卫均可确定性拦下违规）", () => {
@@ -376,6 +458,27 @@ describe("前端 5 层单向 DAG 与 5 通道光学单一所有权静态守卫",
       expect(hits).toHaveLength(2);
       expect(hits[0]).toContain("box-shadow");
       expect(hits[1]).toContain("backdrop-filter");
+    });
+
+    it("拦下 components/base 引用 i18n / settings / theme / contract 的宿主耦合", () => {
+      const hits = findBaseUiKitViolations([
+        { relPath: "components/base/BadI18n.tsx", content: 'import { useI18n } from "../../i18n/i18n-context"; export const a = useI18n;' },
+        { relPath: "components/base/BadSettings.tsx", content: 'import { useSettingValue } from "../../settings"; export const b = useSettingValue;' },
+        { relPath: "components/base/BadTheme.tsx", content: 'import { useThemeSkin } from "../../theme/theme-context"; export const c = useThemeSkin;' },
+        { relPath: "components/base/BadContract.tsx", content: 'import { fingerprint } from "../../contract/contract"; export const d = fingerprint;' },
+      ]);
+      expect(hits).toHaveLength(4);
+      expect(hits[0]).toContain("i18n");
+      expect(hits[1]).toContain("settings");
+      expect(hits[2]).toContain("theme");
+      expect(hits[3]).toContain("contract");
+    });
+
+    it("拦下核心流状态机与惰性代理中的 as unknown as 强转", () => {
+      const bad = 'export const x = ({} as unknown as { run(): void });';
+      const hits = findDoubleUnknownCastViolations("control/sse.ts", bad);
+      expect(hits).toHaveLength(1);
+      expect(hits[0]).toContain("as unknown as");
     });
   });
 });

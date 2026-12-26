@@ -13,7 +13,7 @@ import { ShellContext, type InspectorMeta } from "./shell-context";
 import { BREAKPOINTS, useViewportWidth } from "../primitive/viewport";
 import { useMotionReduced } from "../primitive/reduced-motion";
 import { OverlayDragHandle } from "../components/base/overlay-frame";
-import { StageView } from "../motion";
+import { StageView } from "../primitive/motion";
 import { useNodeScope } from "../node-scope";
 import { useOptionalTheme, useThemeStage } from "../theme/theme-context";
 import { useHydrationSnapshot, useRenderQualitySnapshot } from "../primitive/perf";

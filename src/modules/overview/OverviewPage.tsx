@@ -11,7 +11,7 @@ import { unixSeconds, useNow } from "../../primitive/time";
 import { useFavoriteHosts } from "../../node-scope/host-favorites";
 import { BrandLoader } from "../../brand";
 import { HostGridSkeleton, TableSkeleton } from "../../primitive/loading";
-import { useStaggerEntrance } from "../../motion";
+import { useStaggerEntrance } from "../../primitive/motion";
 import { EmptyState } from "../../components/composite/EmptyState";
 import { expiryTier, useCertsSource } from "../certificates/public";
 import { LIST_POLL_MS, phaseCounts, useServicesSource } from "../services/public";

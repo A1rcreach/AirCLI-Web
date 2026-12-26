@@ -31,9 +31,9 @@ class FakeSource implements SseSourceLike {
   onmessage: ((ev: MessageEvent<string>) => void) | null = null;
   onerror: ((ev: Event) => void) | null = null;
   closed = false;
-  private listeners = new Map<string, ((ev: MessageEvent<string>) => void)[]>();
+  private listeners = new Map<string, ((ev: Event) => void)[]>();
 
-  addEventListener(type: string, listener: (ev: MessageEvent<string>) => void) {
+  addEventListener(type: string, listener: (ev: Event) => void) {
     const arr = this.listeners.get(type) ?? [];
     arr.push(listener);
     this.listeners.set(type, arr);

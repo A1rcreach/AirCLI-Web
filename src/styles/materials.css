@@ -657,7 +657,7 @@
   }
 
   /* 折射主题内容面板与浮层：统一由 @layer materials 消费 5 通道语义令牌，零主题包直接覆写 */
-  [data-surface-mode="refractive"] [data-surface="panel"][data-glass-skin="card"] {
+  [data-surface-mode="refractive"] [data-surface="panel"]:is([data-part="card"], [data-part="spotlight-card"]) {
     background-color: var(--refractive-panel-bg);
     background-image: var(--refractive-panel-sheen);
     border-color: var(--refractive-panel-border);

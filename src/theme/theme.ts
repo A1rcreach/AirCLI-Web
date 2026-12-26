@@ -19,15 +19,9 @@ export {
   resolveMaterialTier,
 };
 export type {
-  ButtonSkinProps,
-  ButtonSkinSize,
-  ButtonSkinVariant,
-  CardSkinProps,
   ColorScheme,
   MaterialTier,
   MotionPreset,
-  OverlayPart,
-  OverlaySkinProps,
   SidebarChromeSkinProps,
   SoundscapePreset,
   StageAmbient,

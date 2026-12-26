@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { waitFor } from "@testing-library/react";
-import { renderWithProviders } from "../testing/render-with-providers";
-import { createTestSettingSource } from "../settings/testing";
-import { SPRING_DRAWER, SPRING_GENTLE, SPRING_POPOVER, SPRING_SNAPPY, SPRING_STAGE, SPRINGS } from "../primitive/motion";
-import { layoutPx } from "../layout/layout-size";
+import { renderWithProviders } from "../../testing/render-with-providers";
+import { createTestSettingSource } from "../../settings/testing";
+import { SPRING_DRAWER, SPRING_GENTLE, SPRING_POPOVER, SPRING_SNAPPY, SPRING_STAGE, SPRINGS } from "./springs";
+import { layoutPx } from "../../layout/layout-size";
 
 describe("弹簧物理预设", () => {
   it("每个预设都是带刚度、阻尼、质量的弹簧", () => {

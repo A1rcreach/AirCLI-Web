@@ -18,7 +18,7 @@ import { unixSeconds, useNow } from "../../primitive/time";
 import { describeCause, useAvailability } from "../../access";
 import { AppLink, useCurrentHostId, useNavigation } from "../../navigation";
 import { EventStatusHint } from "../../events/EventStatusHint";
-import { SpotlightCard } from "../../motion";
+import { SpotlightCard } from "../../primitive/motion";
 import { SPRING_SNAPPY } from "../../primitive/motion";
 import { KpiTile, MetricIcon } from "../../components/visual";
 import { SharedContent, SharedPiece, SharedSurface } from "../../primitive/shared-element";

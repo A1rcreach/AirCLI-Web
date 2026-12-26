@@ -16,7 +16,7 @@ import { useTargetHostCapability } from "../../ports";
 import { AppLink, useCurrentHostId, useCurrentRoute } from "../../navigation";
 import { AutoBadge, PhaseOrb, PhaseText, RuntimeChip } from "./labels";
 import { SharedPiece, SharedSurface } from "../../primitive/shared-element";
-import { SpatialPushPullStage } from "../../motion";
+import { SpatialPushPullStage } from "../../primitive/motion";
 import { sharedId } from "../../primitive/shared-id";
 import { useOriginLabel } from "./use-labels";
 import { LIST_POLL_MS, isAutoObserved, placementText, takeOverSearch, bootEnabled, frontPanels, dockerPort, dockerStarted, phaseColor, readSupport, refName, type ServiceSearch } from "./model";

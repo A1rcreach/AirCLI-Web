@@ -202,9 +202,6 @@ describe("旗舰玻璃主题：动态光场舞台、Tier C 皮肤与懒加载运
     if (!loader) throw new Error('glass loadRuntime missing');
     const bundle = await loader(new AbortController().signal);
     expect(bundle.Stage).toBeDefined();
-    expect(bundle.skins?.button).toBeDefined();
-    expect(bundle.skins?.card).toBeDefined();
-    expect(bundle.skins?.overlay).toBeDefined();
     expect(bundle.skins?.sidebarChrome).toBeDefined();
     expect(bundle.skins?.topbarChrome).toBeDefined();
     expect(typeof bundle.probeMaterialTier).toBe("function");
@@ -233,16 +230,18 @@ describe("旗舰玻璃主题：动态光场舞台、Tier C 皮肤与懒加载运
       expect(document.querySelector('[data-part="glass-stage"]')).not.toBeNull();
       expect(document.querySelector('[data-glass-skin="sidebar"]')).not.toBeNull();
       expect(document.querySelector('[data-glass-skin="topbar"]')).not.toBeNull();
-      expect(document.querySelector('[data-glass-skin="card"]')).not.toBeNull();
+      expect(document.querySelector('[data-surface="panel"][data-part="card"]')).not.toBeNull();
     });
 
     const activeBtn = screen.getByRole("button", { name: "立即执行" });
-    expect(activeBtn.getAttribute("data-glass-skin")).toBe("capsule");
+    expect(activeBtn.getAttribute("data-part")).toBe("button");
+    expect(activeBtn.getAttribute("data-variant")).toBe("primary");
     fireEvent.click(activeBtn);
     expect(onActive).toHaveBeenCalledTimes(1);
 
     const blockedBtn = screen.getByRole("button", { name: /受限操作/ });
-    expect(blockedBtn.getAttribute("data-glass-skin")).toBe("capsule");
+    expect(blockedBtn.getAttribute("data-part")).toBe("button");
+    expect(blockedBtn.getAttribute("data-blocked")).toBe("true");
     expect(blockedBtn.getAttribute("aria-disabled")).toBe("true");
     expect(blockedBtn.getAttribute("aria-describedby")).toBeTruthy();
     fireEvent.click(blockedBtn);

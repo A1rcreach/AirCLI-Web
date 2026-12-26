@@ -1,12 +1,11 @@
 import { Dialog as D } from "radix-ui";
-import { createElement, useCallback, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { AnimatePresence, useDragControls, type PanInfo } from "motion/react";
 import * as m from "motion/react-m";
 import { clsx } from "clsx";
 import { SPRING_DRAWER } from "../../primitive/motion";
 import { useMotionReduced } from "../../primitive/reduced-motion";
 import { useNarrowViewport } from "../../primitive/viewport";
-import { useThemeSkin } from "../../theme/theme-context";
 import {
   DirtyDismissBar,
   OverlayBody,
@@ -129,7 +128,6 @@ export function Drawer({
 
   const isNarrow = useNarrowViewport();
   const reducedMotion = useMotionReduced();
-  const overlaySkin = useThemeSkin("overlay");
   const dragControls = useDragControls();
   const contentRef = useRef<HTMLDivElement | null>(null);
 
@@ -271,8 +269,9 @@ export function Drawer({
               >
                 <m.div
                   ref={contentRef}
-                  data-surface={overlaySkin ? undefined : "overlay"}
+                  data-surface="overlay"
                   data-part="drawer"
+                  data-width={size}
                   data-side={effectiveSide}
                   data-size={size}
                   data-mode={mode}
@@ -287,25 +286,9 @@ export function Drawer({
                   dragElastic={canDragDismiss ? { top: 0.06, bottom: 0.45 } : undefined}
                   dragSnapToOrigin={canDragDismiss}
                   onDragEnd={canDragDismiss ? handleDragEnd : undefined}
-                  className={overlaySkin ? positionClassName : clsx(positionClassName, surfaceClassName)}
+                  className={clsx(positionClassName, surfaceClassName)}
                 >
-                  {overlaySkin
-                    ? createElement(
-                        overlaySkin,
-                        {
-                          surface: "overlay",
-                          part: "drawer",
-                          width: size,
-                          narrow: isNarrow,
-                          defaultClassName: surfaceClassName,
-                          "data-surface": "overlay",
-                          "data-part": "drawer",
-                          "data-side": effectiveSide,
-                          "data-narrow": isNarrow ? "true" : undefined,
-                        },
-                        inner,
-                      )
-                    : inner}
+                  {inner}
                 </m.div>
               </D.Content>
             </div>

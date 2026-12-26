@@ -30,7 +30,7 @@ import {
   type AppearanceMotionChoice,
 } from "../primitive/appearance-prefs";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
-import { SPRING_SNAPPY } from "../motion";
+import { SPRING_SNAPPY } from "../primitive/motion";
 import { Tooltip } from "../components/base/Tooltip";
 
 const QUICK_APPEARANCE_THEMES = ["dark", "light", "glass", "system"] as const;

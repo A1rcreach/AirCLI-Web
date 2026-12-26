@@ -1,7 +1,7 @@
 import type { PointerEventHandler, ReactNode } from "react";
 import { clsx } from "clsx";
 import { AlertTriangle, X } from "lucide-react";
-import { useI18n } from "../../i18n/i18n-context";
+import { useUILocale } from "./ui-locale-context";
 import { Button } from "./Button";
 import { OVERLAY_CLOSE_BUTTON_CLASS } from "./overlay-styles";
 
@@ -75,11 +75,11 @@ export function OverlayCloseButton({
   onClick: () => void;
   label?: string;
 }) {
-  const { t } = useI18n();
+  const labels = useUILocale();
   return (
     <button
       type="button"
-      aria-label={label ?? t("dialog.close")}
+      aria-label={label ?? labels.dialogClose}
       data-sound="close"
       onClick={onClick}
       className={OVERLAY_CLOSE_BUTTON_CLASS}
@@ -126,7 +126,7 @@ export function DirtyDismissBar({
   onDiscard: () => void;
   className?: string;
 }) {
-  const { t } = useI18n();
+  const labels = useUILocale();
   return (
     <div
       role="alert"
@@ -139,16 +139,16 @@ export function DirtyDismissBar({
       <div className="flex min-w-0 items-start gap-2 text-fg">
         <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-state-warning" />
         <div className="min-w-0">
-          <p className="font-medium text-fg">{title ?? t("dialog.unsavedTitle")}</p>
-          <p className="text-fg-secondary">{description ?? t("dialog.unsavedDescription")}</p>
+          <p className="font-medium text-fg">{title ?? labels.dialogUnsavedTitle}</p>
+          <p className="text-fg-secondary">{description ?? labels.dialogUnsavedDescription}</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Button size="sm" variant="ghost" onClick={onKeepEditing}>
-          {t("dialog.keepEditing")}
+          {labels.dialogKeepEditing}
         </Button>
         <Button size="sm" variant="danger" onClick={onDiscard}>
-          {t("dialog.discard")}
+          {labels.dialogDiscard}
         </Button>
       </div>
     </div>

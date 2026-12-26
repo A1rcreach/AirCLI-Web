@@ -1,6 +1,6 @@
 import { useId, useRef, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { useOpticalArcTween } from "../../motion";
+import { useOpticalArcTween } from "../../primitive/motion";
 import { MetricFlow } from "./MetricFlow";
 
 export type OpticalRingTone = "cpu" | "memory" | "disk" | "warning" | "danger" | "accent";

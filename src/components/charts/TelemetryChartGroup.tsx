@@ -3,7 +3,7 @@ import { useId, useMemo, type ReactNode } from "react";
 import * as m from "motion/react-m";
 import type { EChartsCoreOption } from "echarts/core";
 import type { TelemetrySeriesPoint } from "../../contract/contract";
-import { SPRING_STAGE } from "../../motion";
+import { SPRING_STAGE } from "../../primitive/motion";
 import { MetricIcon, type MetricIconKind } from "../visual";
 import { EChartBox } from "./EChartBox";
 import { useChartTheme } from "./useChartTheme";

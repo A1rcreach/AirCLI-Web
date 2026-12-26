@@ -4,7 +4,8 @@ import { ActionFeedbackContext, AppClientProvider, createAppQueryClient, type Ac
 import { ControlError } from "../control";
 import { AppSourcesContext } from "../ports";
 import { NodeScopeProvider } from "../node-scope";
-import { MotionProvider } from "../motion/MotionProvider";
+import { MotionProvider } from "../primitive/motion";
+import { useAppearancePrefs } from "../primitive/appearance-prefs";
 import { SoundscapeEffects } from "../primitive/soundscape";
 import { StageEffects } from "../theme/StageEffects";
 import { PerfProvider, type PerfThemeInput } from "../primitive/perf";
@@ -19,17 +20,57 @@ import { EventStreamContext } from "../events";
 import { TooltipProvider } from "../components/base/Tooltip";
 import { ToastProvider } from "../components/base/ToastProvider";
 import { useToast } from "../components/base/toast-context";
+import { UILocaleProvider } from "../components/base/ui-locale";
+import type { UILocaleLabels } from "../components/base/ui-locale-context";
 import { ShortcutProvider } from "../primitive/keyboard";
 import { CommandBusProvider } from "../primitive/command-bus";
-import { SettingsProvider, useSettingValue } from "../settings";
+import { SettingsProvider, useSettingsState, useSettingValue } from "../settings";
 import { SETTING_HINTS } from "../modules/registry";
 import type { ThemeName } from "../theme/theme";
 import type { Locale } from "../i18n/locale";
 import type { AppSources } from "./sources";
 import { ContractGate } from "./ContractGate";
 
+function MotionFromSettings({ children }: { children: ReactNode }) {
+  const settingsState = useSettingsState();
+  const rawPref = String(useSettingValue("ui.motion", "system"));
+  const localPrefs = useAppearancePrefs();
+  const pref = settingsState.status === "live" ? rawPref : (localPrefs.motion ?? rawPref);
+  return <MotionProvider preference={pref === "reduce" ? "reduce" : "system"}>{children}</MotionProvider>;
+}
+
 function TooltipFromSettings({ children }: { children: ReactNode }) {
   return <TooltipProvider delayDuration={useSettingValue("ui.tooltip_delay_ms", 300)}>{children}</TooltipProvider>;
+}
+
+function ToastFromSettings({ children }: { children: ReactNode }) {
+  return <ToastProvider defaultDurationMs={useSettingValue("ui.toast_duration_ms", 5000)}>{children}</ToastProvider>;
+}
+
+function UILocaleFromI18n({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const labels = useMemo<UILocaleLabels>(
+    () => ({
+      toastClose: t("toast.close"),
+      selectPlaceholder: t("select.placeholder"),
+      dialogClose: t("dialog.close"),
+      dialogUnsavedTitle: t("dialog.unsavedTitle"),
+      dialogUnsavedDescription: t("dialog.unsavedDescription"),
+      dialogKeepEditing: t("dialog.keepEditing"),
+      dialogDiscard: t("dialog.discard"),
+      confirmHolding: t("confirm.holding"),
+      confirmDone: t("confirm.done"),
+      confirmHoldHint: (seconds) => t("confirm.holdHint", { seconds }),
+      confirmCancel: t("confirm.cancel"),
+      confirmOk: t("confirm.ok"),
+      confirmTypePrompt: t("confirm.typePrompt"),
+      confirmTypeMismatch: t("confirm.typeMismatch"),
+      fieldOptional: t("field.optional"),
+      fieldListRemove: (item) => t("field.list.remove", { item }),
+    }),
+    [t],
+  );
+  return <UILocaleProvider labels={labels}>{children}</UILocaleProvider>;
 }
 
 function PerfProviderWithTheme({ children }: { children: ReactNode }) {
@@ -81,34 +122,36 @@ export function AppProviders({ children, sources, theme, locale, storage, queryC
       <QueryClientProvider client={queryClient}>
         <AppSourcesContext.Provider value={s}>
         <SettingsProvider source={s.settings} hints={SETTING_HINTS} storage={storage} sync={false}>
-          <MotionProvider>
+          <MotionFromSettings>
             <ThemeProvider forced={theme}>
             <PerfProviderWithTheme>
             <AppearanceEffects />
             <SoundscapeEffects />
             <StageEffects />
             <I18nProvider forced={locale}>
-              <SessionContext.Provider value={s.session}>
-              <SessionScopeClearContext.Provider value={clearScoped}>
-                <EventStreamContext.Provider value={s.events}>
-                  <NodeScopeProvider store={s.nodeScope}>
-                    <AppClientProvider client={s.client}>
-                      <CommandBusProvider>
-                      <ShortcutProvider>
-                        <TooltipFromSettings>
-                          <ToastProvider><ActionFeedbackBridge>{children}</ActionFeedbackBridge><PerfHud /></ToastProvider>
-                        </TooltipFromSettings>
-                      </ShortcutProvider>
-                      </CommandBusProvider>
-                    </AppClientProvider>
-                  </NodeScopeProvider>
-                </EventStreamContext.Provider>
-              </SessionScopeClearContext.Provider>
-              </SessionContext.Provider>
+              <UILocaleFromI18n>
+                <SessionContext.Provider value={s.session}>
+                <SessionScopeClearContext.Provider value={clearScoped}>
+                  <EventStreamContext.Provider value={s.events}>
+                    <NodeScopeProvider store={s.nodeScope}>
+                      <AppClientProvider client={s.client}>
+                        <CommandBusProvider>
+                        <ShortcutProvider>
+                          <TooltipFromSettings>
+                            <ToastFromSettings><ActionFeedbackBridge>{children}</ActionFeedbackBridge><PerfHud /></ToastFromSettings>
+                          </TooltipFromSettings>
+                        </ShortcutProvider>
+                        </CommandBusProvider>
+                      </AppClientProvider>
+                    </NodeScopeProvider>
+                  </EventStreamContext.Provider>
+                </SessionScopeClearContext.Provider>
+                </SessionContext.Provider>
+              </UILocaleFromI18n>
             </I18nProvider>
             </PerfProviderWithTheme>
             </ThemeProvider>
-          </MotionProvider>
+          </MotionFromSettings>
         </SettingsProvider>
         </AppSourcesContext.Provider>
       </QueryClientProvider>

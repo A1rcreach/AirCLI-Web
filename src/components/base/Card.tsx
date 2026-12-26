@@ -1,6 +1,5 @@
-import { createElement, type HTMLAttributes, type ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { clsx } from "clsx";
-import { useThemeSkin } from "../../theme/theme-context";
 
 interface CardProps extends HTMLAttributes<HTMLElement> {
   /** 可交互卡片：悬停抬升、边框变亮 */
@@ -9,27 +8,19 @@ interface CardProps extends HTMLAttributes<HTMLElement> {
 }
 
 export function Card({ interactive = false, as: Tag = "section", className, ...rest }: CardProps) {
-  const cardSkin = useThemeSkin("card");
-  const defaultClassName = clsx(
-    "flex min-h-0 flex-col overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) bg-(image:--card-sheen) shadow-(--card-shadow) backdrop-blur-(--surface-blur)",
-    interactive && "transition-[border-color,transform,box-shadow] duration-normal ease-out hover:-translate-y-0.5 hover:border-(--card-border-hover) hover:shadow-(--card-shadow-hover)",
-    className,
+  return (
+    <Tag
+      data-surface="panel"
+      data-part="card"
+      data-interactive={interactive ? "true" : undefined}
+      className={clsx(
+        "flex min-h-0 flex-col overflow-hidden rounded-(--card-radius) border border-(--card-border) bg-(--card-bg) bg-(image:--card-sheen) shadow-(--card-shadow) backdrop-blur-(--surface-blur)",
+        interactive && "transition-[border-color,transform,box-shadow] duration-normal ease-out hover:-translate-y-0.5 hover:border-(--card-border-hover) hover:shadow-(--card-shadow-hover)",
+        className,
+      )}
+      {...rest}
+    />
   );
-
-  if (cardSkin) {
-    return createElement(cardSkin, {
-      ...rest,
-      surface: "panel",
-      part: "card",
-      as: Tag,
-      interactive,
-      defaultClassName,
-      "data-surface": "panel",
-      "data-part": "card",
-    });
-  }
-
-  return <Tag data-surface="panel" data-part="card" className={defaultClassName} {...rest} />;
 }
 
 /** 卡片头：一条带微光的头带，与正文用发丝线分开；标题用区块字级，比页面标题低一档。 */
