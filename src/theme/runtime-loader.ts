@@ -14,6 +14,25 @@ const inflightLoads = new WeakMap<ThemePlugin, Promise<ThemeRuntimeBundle | null
  * 供 ThemeTransitionOrchestrator 在截图与切换前作为就绪门控调用，彻底消除懒包切换时的 FOUC。
  * 同一插件在途请求自动合并去重；支持外部 AbortSignal 取消等待；加载失败静默回落为 null，不阻塞主题切换。
  */
+function waitWithSignal<T>(promise: Promise<T | null>, signal?: AbortSignal): Promise<T | null> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise<T | null>((resolve) => {
+    const onAbort = () => resolve(null);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(signal.aborted ? null : value);
+      },
+      () => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(null);
+      },
+    );
+  });
+}
+
 export async function preloadThemeRuntime(
   plugin: ThemePlugin,
   signal?: AbortSignal,
@@ -25,29 +44,26 @@ export async function preloadThemeRuntime(
   const cached = preloadedBundles.get(plugin);
   if (cached) return cached;
 
-  const existing = inflightLoads.get(plugin);
-  if (existing) return existing;
+  let shared = inflightLoads.get(plugin);
+  if (!shared) {
+    // 共享在途模块加载不受单个调用方 AbortSignal 毒化：快速连切 Glass → Light → Glass 时，
+    // 前一次取消仅提前退出自身等待，后续切回仍复用并命中完整的预加载结果。
+    const controller = new AbortController();
+    shared = loader(controller.signal)
+      .then((bundle) => {
+        preloadedBundles.set(plugin, bundle);
+        return bundle;
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (inflightLoads.get(plugin) === shared) {
+          inflightLoads.delete(plugin);
+        }
+      });
+    inflightLoads.set(plugin, shared);
+  }
 
-  const controller = new AbortController();
-  const onExternalAbort = () => controller.abort();
-  signal?.addEventListener("abort", onExternalAbort, { once: true });
-
-  const promise = loader(controller.signal)
-    .then((bundle) => {
-      if (controller.signal.aborted) return null;
-      preloadedBundles.set(plugin, bundle);
-      return bundle;
-    })
-    .catch(() => null)
-    .finally(() => {
-      signal?.removeEventListener("abort", onExternalAbort);
-      if (inflightLoads.get(plugin) === promise) {
-        inflightLoads.delete(plugin);
-      }
-    });
-
-  inflightLoads.set(plugin, promise);
-  return promise;
+  return waitWithSignal(shared, signal);
 }
 
 /**

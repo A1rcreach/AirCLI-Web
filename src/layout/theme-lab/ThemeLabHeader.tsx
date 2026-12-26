@@ -182,7 +182,7 @@ export function ThemeLabHeader({
           data-studio-reset=""
           onClick={ctrl.resetTheme}
           className={clsx(
-            "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition-all",
+            "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition-colors duration-fast",
             changedCount > 0 ? "theme-studio-reset-emergency" : "studio-btn-muted border opacity-75",
           )}
         >

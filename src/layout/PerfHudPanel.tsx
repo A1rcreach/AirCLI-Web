@@ -133,7 +133,7 @@ export function PerfHudPanel() {
       onFocusCapture={wake}
       onBlurCapture={scheduleIdle}
       className={clsx(
-        "fixed top-0 left-0 z-(--z-popover) select-none rounded-xl border border-transparent material-overlay text-xs text-fg transition-opacity duration-fast ease-out will-change-transform",
+        "fixed top-0 left-0 z-(--z-popover) select-none rounded-xl border border-transparent material-overlay text-xs text-fg transition-opacity duration-fast ease-out data-[hud-dragging=true]:will-change-transform",
         "not-data-[hud-placed=true]:pointer-events-none not-data-[hud-placed=true]:opacity-0 not-data-[hud-placed=true]:transition-none",
         "data-[hud-dragging=true]:cursor-grabbing",
         "data-[hud-idle=true]:opacity-[0.72] hover:opacity-100 focus-within:opacity-100",

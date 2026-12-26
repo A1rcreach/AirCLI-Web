@@ -182,4 +182,25 @@ describe("全局交互声景委托", () => {
     uninstall();
     document.body.innerHTML = "";
   });
+
+  it("默认静音态零 MutationObserver 与零 click 监听，开关切换对称挂载/卸载", () => {
+    const addSpy = vi.spyOn(document, "addEventListener");
+    const removeSpy = vi.spyOn(document, "removeEventListener");
+    const observeSpy = vi.spyOn(MutationObserver.prototype, "observe");
+    const disconnectSpy = vi.spyOn(MutationObserver.prototype, "disconnect");
+
+    const uninstall = installSoundscape();
+    expect(addSpy).not.toHaveBeenCalledWith("click", expect.any(Function), true);
+    expect(observeSpy).not.toHaveBeenCalled();
+
+    setSoundscapeEnabled(true);
+    expect(addSpy).toHaveBeenCalledWith("click", expect.any(Function), true);
+    expect(observeSpy).toHaveBeenCalledTimes(1);
+
+    setSoundscapeEnabled(false);
+    expect(removeSpy).toHaveBeenCalledWith("click", expect.any(Function), true);
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+
+    uninstall();
+  });
 });

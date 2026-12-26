@@ -41,10 +41,17 @@ export function spawnRipple(el: HTMLElement, x: number, y: number): HTMLElement 
   ripple.className = LIGHT_RIPPLE_CLASS;
   ripple.style.setProperty("--ripple-x", x.toFixed(1) + "px");
   ripple.style.setProperty("--ripple-y", y.toFixed(1) + "px");
-  const drop = () => ripple.remove();
+  let timerId: number | null = null;
+  const drop = () => {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    ripple.remove();
+  };
   ripple.addEventListener("animationend", drop, { once: true });
   // 动画被中途打断（节点隐藏等）时兜底清理
-  window.setTimeout(drop, RIPPLE_FALLBACK_MS);
+  timerId = window.setTimeout(drop, RIPPLE_FALLBACK_MS);
   layer.appendChild(ripple);
   return ripple;
 }
@@ -54,18 +61,27 @@ export function installLightOrchestration(): () => void {
   if (typeof document === "undefined") return () => undefined;
 
   let moveFrame = 0;
-  let lastMove: { el: HTMLElement; x: number; y: number } | null = null;
+  let pendingMove: { el: HTMLElement; clientX: number; clientY: number } | null = null;
+  let lastApplied: { el: HTMLElement; x: string; y: string } | null = null;
 
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType === "touch") return;
     const el = surfaceOf(event.target);
-    if (!el) return;
-    const [x, y] = localPoint(el, event.clientX, event.clientY);
-    lastMove = { el, x, y };
+    if (!el || blocked(el)) return;
+    pendingMove = { el, clientX: event.clientX, clientY: event.clientY };
     if (!moveFrame) {
       moveFrame = requestAnimationFrame(() => {
         moveFrame = 0;
-        if (lastMove) setPointer(lastMove.el, lastMove.x, lastMove.y);
+        const move = pendingMove;
+        pendingMove = null;
+        if (!move || !move.el.isConnected) return;
+        const [x, y] = localPoint(move.el, move.clientX, move.clientY);
+        const sx = x.toFixed(1) + "px";
+        const sy = y.toFixed(1) + "px";
+        if (lastApplied && lastApplied.el === move.el && lastApplied.x === sx && lastApplied.y === sy) return;
+        move.el.style.setProperty("--pointer-x", sx);
+        move.el.style.setProperty("--pointer-y", sy);
+        lastApplied = { el: move.el, x: sx, y: sy };
       });
     }
   };
@@ -76,6 +92,7 @@ export function installLightOrchestration(): () => void {
     if (!el || blocked(el)) return;
     const [x, y] = localPoint(el, event.clientX, event.clientY);
     setPointer(el, x, y);
+    lastApplied = { el, x: x.toFixed(1) + "px", y: y.toFixed(1) + "px" };
     spawnRipple(el, x, y);
   };
 

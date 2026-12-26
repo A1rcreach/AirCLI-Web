@@ -12,14 +12,22 @@ interface EChartBoxProps {
   label?: string;
 }
 
+let canvasSupportedCache: boolean | null = null;
+
 function canRenderCanvas(): boolean {
+  if (canvasSupportedCache !== null) return canvasSupportedCache;
   if (typeof document === "undefined") return false;
   // jsdom 下默认未实现 Canvas 2D；直接跳过以避免 zrender 空指针与 stderr 警告
-  if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) return false;
+  if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) {
+    canvasSupportedCache = false;
+    return false;
+  }
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext?.("2d"));
+    canvasSupportedCache = Boolean(canvas.getContext?.("2d"));
+    return canvasSupportedCache;
   } catch {
+    canvasSupportedCache = false;
     return false;
   }
 }

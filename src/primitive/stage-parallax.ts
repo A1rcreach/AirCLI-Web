@@ -45,20 +45,40 @@ export function installStageParallax(): () => void {
   if (typeof document === "undefined") return () => undefined;
   const root = document.documentElement;
   let frame = 0;
+  let syncFrame = 0;
   let pending: HTMLElement | null = null;
   let listening = false;
   let lastBack = "";
   let lastMid = "";
+  let cachedMain: HTMLElement | null = null;
+  let cachedBack: HTMLElement | null = null;
+  let cachedMids: HTMLElement[] | null = null;
+
+  const getMain = (): HTMLElement | null => {
+    if (!cachedMain || !cachedMain.isConnected) {
+      cachedMain = document.getElementById("main");
+    }
+    return cachedMain;
+  };
+
+  const invalidateCache = () => {
+    cachedMain = null;
+    cachedBack = null;
+    cachedMids = null;
+  };
 
   const applyValues = (backValue: string, midValue: string, force = false) => {
-    const main = document.getElementById("main");
+    const main = getMain();
     if (force || backValue !== lastBack) {
-      const backEl = resolveBackLayer();
-      if (backEl) backEl.style.setProperty("--stage-parallax-back", backValue);
+      if (!cachedBack || !cachedBack.isConnected) cachedBack = resolveBackLayer();
+      if (cachedBack) cachedBack.style.setProperty("--stage-parallax-back", backValue);
       lastBack = backValue;
     }
     if (force || midValue !== lastMid) {
-      for (const midEl of resolveMidLayers(main)) {
+      if (!cachedMids || cachedMids.some((el) => !el.isConnected)) {
+        cachedMids = resolveMidLayers(main);
+      }
+      for (const midEl of cachedMids) {
         midEl.style.setProperty("--stage-parallax-mid", midValue);
       }
       lastMid = midValue;
@@ -88,7 +108,7 @@ export function installStageParallax(): () => void {
   };
 
   const onScroll = (event: Event) => {
-    const main = document.getElementById("main");
+    const main = getMain();
     if (!main || !isStageScroller(event.target, main)) return;
     pending = event.target;
     if (!frame) frame = requestAnimationFrame(flush);
@@ -111,33 +131,59 @@ export function installStageParallax(): () => void {
   };
 
   const sync = () => {
+    invalidateCache();
     if (isMotionReduced()) {
       stop();
       reset();
     } else {
       start();
       // 视图切换后从当前滚动区位置重新取值（没有滚动区时归零）
-      const main = document.getElementById("main");
+      const main = getMain();
       const scroller = main?.querySelector<HTMLElement>("[data-scroll-region]") ?? main;
       write(scroller?.scrollTop ?? 0, true);
     }
   };
 
-  // 视图切换会替换滚动区或页头光晕：只在相关节点加入 / 移除时重新取值
+  const scheduleSync = () => {
+    if (typeof requestAnimationFrame !== "function") {
+      sync();
+      return;
+    }
+    if (syncFrame) return;
+    syncFrame = requestAnimationFrame(() => {
+      syncFrame = 0;
+      sync();
+    });
+  };
+
+  // 视图切换会替换滚动区或页头光晕：跳过纯叶子微动节点，只在相关容器变更时按帧合并取值
+  const hasRelevantNode = (nodes: NodeList): boolean => {
+    for (let i = 0; i < nodes.length; i += 1) {
+      const n = nodes[i];
+      if (!(n instanceof Element)) continue;
+      if (
+        n.id === "main" ||
+        n.hasAttribute("data-scroll-region") ||
+        n.hasAttribute("data-head-glow") ||
+        n.hasAttribute("data-stage-backdrop")
+      ) {
+        return true;
+      }
+      if (n.childElementCount > 0 && n.querySelector("[data-scroll-region], [data-head-glow], [data-stage-backdrop]") !== null) {
+        return true;
+      }
+    }
+    return false;
+  };
   const viewObserver =
     typeof MutationObserver !== "undefined"
       ? new MutationObserver((records) => {
-          const touched = (nodes: NodeList) =>
-            Array.from(nodes).some(
-              (n) =>
-                n instanceof Element &&
-                (n.hasAttribute("data-scroll-region") ||
-                  n.hasAttribute("data-head-glow") ||
-                  n.hasAttribute("data-stage-backdrop") ||
-                  n.querySelector("[data-scroll-region], [data-head-glow], [data-stage-backdrop]") !== null ||
-                  n.id === "main"),
-            );
-          if (records.some((r) => touched(r.addedNodes) || touched(r.removedNodes))) sync();
+          for (const r of records) {
+            if (hasRelevantNode(r.addedNodes) || hasRelevantNode(r.removedNodes)) {
+              scheduleSync();
+              return;
+            }
+          }
         })
       : null;
   viewObserver?.observe(document.body, { childList: true, subtree: true });
@@ -153,6 +199,10 @@ export function installStageParallax(): () => void {
 
   return () => {
     stop();
+    if (syncFrame) {
+      cancelAnimationFrame(syncFrame);
+      syncFrame = 0;
+    }
     mq?.removeEventListener?.("change", sync);
     observer?.disconnect();
     viewObserver?.disconnect();

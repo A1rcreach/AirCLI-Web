@@ -167,42 +167,59 @@ export function WorldOpticalGlobe({
         globe = createGlobe(canvasRef.current, options);
         setWebglFailed(false);
 
+        let lastPhi = Number.NaN;
+        let lastTheta = Number.NaN;
+        const scheduleNext = () => {
+          if (destroyed || hidden || rafId) return;
+          rafId = window.requestAnimationFrame(tick);
+        };
         const tick = () => {
-          if (destroyed || !globe) return;
-          if (!hidden) {
-            if (targetPhiRef.current !== null && targetThetaRef.current !== null && !draggingRef.current) {
-              const dPhi = shortestAngleDelta(phiRef.current, targetPhiRef.current);
-              const dTheta = targetThetaRef.current - thetaRef.current;
-              phiRef.current += dPhi * 0.11;
-              thetaRef.current += dTheta * 0.11;
-              if (Math.abs(dPhi) < 0.003 && Math.abs(dTheta) < 0.003) {
-                phiRef.current = targetPhiRef.current;
-                thetaRef.current = targetThetaRef.current;
-                targetPhiRef.current = null;
-                targetThetaRef.current = null;
-              }
-            } else if (!draggingRef.current && autoRotateRef.current && !isMotionReduced()) {
-              phiRef.current += 0.0024;
+          rafId = 0;
+          if (destroyed || !globe || hidden) return;
+          if (targetPhiRef.current !== null && targetThetaRef.current !== null && !draggingRef.current) {
+            const dPhi = shortestAngleDelta(phiRef.current, targetPhiRef.current);
+            const dTheta = targetThetaRef.current - thetaRef.current;
+            phiRef.current += dPhi * 0.11;
+            thetaRef.current += dTheta * 0.11;
+            if (Math.abs(dPhi) < 0.003 && Math.abs(dTheta) < 0.003) {
+              phiRef.current = targetPhiRef.current;
+              thetaRef.current = targetThetaRef.current;
+              targetPhiRef.current = null;
+              targetThetaRef.current = null;
             }
+          } else if (!draggingRef.current && autoRotateRef.current && !isMotionReduced()) {
+            phiRef.current += 0.0024;
+          }
 
+          if (phiRef.current !== lastPhi || thetaRef.current !== lastTheta) {
+            lastPhi = phiRef.current;
+            lastTheta = thetaRef.current;
             globe.update({
               phi: phiRef.current,
               theta: thetaRef.current,
             });
           }
-          rafId = window.requestAnimationFrame(tick);
+          scheduleNext();
         };
 
-        rafId = window.requestAnimationFrame(tick);
+        resumeLoop = scheduleNext;
+        scheduleNext();
       } catch {
         if (!destroyed) setWebglFailed(true);
       }
     };
 
+    let resumeLoop: (() => void) | null = null;
     void start();
 
     const handleVisibility = () => {
       hidden = document.hidden;
+      if (hidden && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!hidden) {
+        resumeLoop?.();
+      }
     };
     document.addEventListener("visibilitychange", handleVisibility);
 

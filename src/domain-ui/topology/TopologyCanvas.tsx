@@ -7,7 +7,6 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
-  type WheelEvent,
 } from "react";
 import { clsx } from "clsx";
 import { Maximize2, Minus, Plus, RotateCcw, X } from "lucide-react";
@@ -141,15 +140,18 @@ export function TopologyCanvas({
     });
   }, []);
 
-  const handleWheel = useCallback(
-    (e: WheelEvent<HTMLDivElement>) => {
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: globalThis.WheelEvent) => {
       e.preventDefault();
-      const rect = e.currentTarget.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
       const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
       zoomAt(factor, e.clientX - rect.left, e.clientY - rect.top);
-    },
-    [zoomAt],
-  );
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomAt]);
 
   const handlePointerDown = useCallback((e: PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
@@ -308,7 +310,6 @@ export function TopologyCanvas({
       {/* 无边界融合光场的纯 SVG 拓扑舞台 */}
       <div
         ref={containerRef}
-        onWheel={handleWheel}
         className="relative h-[540px] w-full overflow-hidden rounded-xl select-none"
       >
         <svg

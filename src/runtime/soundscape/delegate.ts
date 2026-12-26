@@ -1,5 +1,5 @@
 import { playCue, type SoundCue } from "./engine";
-import { readSoundscapeEnabled } from "./preference";
+import { readSoundscapeEnabled, subscribeSoundscape } from "./preference";
 
 /**
  * 全局交互声景：一个委托监听器覆盖核心交互，组件只需按需标注 data-sound。
@@ -33,7 +33,7 @@ export function cueForTarget(target: EventTarget | null): SoundCue | null {
   return "tap";
 }
 
-/** 安装全局声景监听；返回卸载函数。 */
+/** 安装全局声景监听（默认静音态零监听器与零 MutationObserver，开启时即时挂载、关闭时对称卸载）；返回卸载函数。 */
 export function installSoundscape(): () => void {
   if (typeof document === "undefined") return () => undefined;
   const play = (cue: SoundCue) => {
@@ -48,33 +48,55 @@ export function installSoundscape(): () => void {
       /* 静默 */
     }
   };
-  document.addEventListener("click", onClick, true);
 
+  let attached = false;
   let observer: MutationObserver | null = null;
-  if (typeof MutationObserver !== "undefined") {
-    observer = new MutationObserver((records) => {
-      try {
-        for (const r of records) {
-          const el = r.target as Element;
-          if (r.attributeName === "data-inspector" && r.oldValue !== null) {
-            const next = el.getAttribute("data-inspector");
-            if (r.oldValue === "closed" && next !== "closed") play("open");
-            else if (r.oldValue !== "closed" && next === "closed") play("close");
-          } else if (r.attributeName === "data-state" && r.oldValue !== null && el.getAttribute("role") === "dialog") {
-            const next = el.getAttribute("data-state");
-            if (r.oldValue !== "open" && next === "open") play("open");
-            else if (r.oldValue === "open" && next !== "open") play("close");
-          }
-        }
-      } catch {
-        /* 静默 */
-      }
-    });
-    observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["data-inspector", "data-state"], attributeOldValue: true });
-  }
 
-  return () => {
+  const attach = () => {
+    if (attached) return;
+    attached = true;
+    document.addEventListener("click", onClick, true);
+    if (typeof MutationObserver !== "undefined") {
+      observer = new MutationObserver((records) => {
+        try {
+          for (const r of records) {
+            const el = r.target as Element;
+            if (r.attributeName === "data-inspector" && r.oldValue !== null) {
+              const next = el.getAttribute("data-inspector");
+              if (r.oldValue === "closed" && next !== "closed") play("open");
+              else if (r.oldValue !== "closed" && next === "closed") play("close");
+            } else if (r.attributeName === "data-state" && r.oldValue !== null && el.getAttribute("role") === "dialog") {
+              const next = el.getAttribute("data-state");
+              if (r.oldValue !== "open" && next === "open") play("open");
+              else if (r.oldValue === "open" && next !== "open") play("close");
+            }
+          }
+        } catch {
+          /* 静默 */
+        }
+      });
+      observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["data-inspector", "data-state"], attributeOldValue: true });
+    }
+  };
+
+  const detach = () => {
+    if (!attached) return;
+    attached = false;
     document.removeEventListener("click", onClick, true);
     observer?.disconnect();
+    observer = null;
+  };
+
+  const sync = () => {
+    if (readSoundscapeEnabled()) attach();
+    else detach();
+  };
+
+  sync();
+  const unsubscribe = subscribeSoundscape(sync);
+
+  return () => {
+    unsubscribe();
+    detach();
   };
 }

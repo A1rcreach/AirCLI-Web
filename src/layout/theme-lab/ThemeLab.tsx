@@ -175,7 +175,7 @@ function ThemeStudioPanel({ onClose }: { readonly onClose: () => void }) {
       data-studio-dock={uiPrefs.dockMode}
       data-lab-placed={isFloating ? undefined : "true"}
       className={clsx(
-        "theme-studio-shell fixed z-(--z-float) flex flex-col text-xs will-change-transform",
+        "theme-studio-shell fixed z-(--z-float) flex flex-col text-xs",
         isFloating
           ? "top-0 left-0 max-w-[calc(100vw-24px)] rounded-2xl"
           : "top-14 right-3 bottom-9 max-w-[calc(100vw-24px)] rounded-2xl",

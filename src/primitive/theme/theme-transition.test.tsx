@@ -677,4 +677,89 @@ describe("Theme Commit Barrier 与零闪烁切换时序", () => {
       clearStageThemeCommitters();
     }
   });
+
+  it("快速连切时旧 ViewTransition 迟到的 finally 不误清新切换的根属性与舞台冻结态", async () => {
+    clearStageThemeCommitters();
+    const freezeLog: boolean[] = [];
+    const unregister = registerStageTransitionFreeze((frozen) => {
+      freezeLog.push(frozen);
+    });
+
+    let finishFirst!: () => void;
+    let finishSecond!: () => void;
+    let callIdx = 0;
+
+    const fakeDoc = Object.assign(document, {
+      startViewTransition: (cb: () => Promise<void> | void) => {
+        callIdx += 1;
+        const idx = callIdx;
+        const updateCallbackDone = Promise.resolve(cb());
+        const finished = new Promise<void>((resolve) => {
+          if (idx === 1) finishFirst = resolve;
+          else finishSecond = resolve;
+        });
+        return {
+          ready: updateCallbackDone,
+          updateCallbackDone,
+          finished,
+          skipTransition: () => {
+            // 模拟浏览器在微任务后才 settle 旧 transition 的 finished
+            if (idx === 1) queueMicrotask(() => finishFirst());
+          },
+        };
+      },
+    });
+
+    try {
+      const orchestrator = new ThemeTransitionOrchestrator({
+        document: fakeDoc,
+        getViewport: () => ({ width: 1280, height: 800 }),
+      });
+
+      const first = orchestrator.transition(
+        {
+          fromTheme: "dark",
+          toTheme: "glass",
+          origin: { x: 100, y: 100 },
+          durationMs: 200,
+          commit: () => {
+            document.documentElement.dataset.theme = "glass";
+          },
+        },
+        { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
+      );
+
+      await waitFor(() => expect(document.documentElement.dataset.themeTransition).toBe("view-transition"));
+
+      // 立即发起第二次切换（打断第一次），并让第一次的 finished 微任务在第二次开始后才 settle
+      const second = orchestrator.transition(
+        {
+          fromTheme: "glass",
+          toTheme: "light",
+          origin: { x: 900, y: 60 },
+          durationMs: 200,
+          commit: () => {
+            document.documentElement.dataset.theme = "light";
+          },
+        },
+        { reducedMotion: false, auroraSuspended: false, capability: { maxMaterialTier: 2 } },
+      );
+
+      await first;
+      // 第一次切换的 finally 已执行完毕，第二次切换仍在进行中：根属性与舞台冻结态必须保持激活
+      expect(document.documentElement.dataset.themeTransition).toBe("view-transition");
+      expect(document.documentElement.style.getPropertyValue("--ac-theme-tx")).toBe("900px");
+      expect(freezeLog[freezeLog.length - 1]).toBe(true);
+
+      finishSecond();
+      const secondRes = await second;
+      expect(secondRes.status).toBe("completed");
+      expect(document.documentElement.dataset.themeTransition).toBeUndefined();
+      expect(freezeLog[freezeLog.length - 1]).toBe(false);
+    } finally {
+      delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
+      unregister();
+      clearStageThemeCommitters();
+    }
+  });
 });

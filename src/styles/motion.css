@@ -277,7 +277,6 @@
     opacity: 0;
     transform: translate3d(var(--pointer-x, 50%), var(--pointer-y, 50%), 0);
     transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
-    will-change: transform, opacity;
   }
   [data-light="card"] > [data-light-layer]::before {
     content: none;
@@ -285,6 +284,7 @@
   [data-light]:hover > [data-light-layer]::before,
   [data-light]:focus-visible > [data-light-layer]::before {
     opacity: 1;
+    will-change: transform, opacity;
   }
   [data-light]:is(:disabled, [aria-disabled="true"]) > [data-light-layer]::before {
     opacity: 0;
@@ -605,7 +605,8 @@
   :root[data-motion="reduce"] .ac-map-beacon-breathe,
   :root[data-aurora-suspended="true"] .ac-status .ac-status-halo,
   :root[data-aurora-suspended="true"] .ac-status .ac-status-ring,
-  :root[data-aurora-suspended="true"] .ac-status .ac-status-core {
+  :root[data-aurora-suspended="true"] .ac-status .ac-status-core,
+  :root[data-aurora-suspended="true"] .ac-map-beacon-breathe {
     animation: none !important;
     will-change: auto;
   }
@@ -685,7 +686,7 @@
   :root[data-theme-transition="view-transition"]::view-transition {
     background: var(--ac-theme-from-bg, var(--color-bg-page));
   }
-  /* 关闭 UA 默认的 group 形变与 old/new 交叉淡入淡出，揭幕完全由下方 CSS 关键帧驱动。 */
+  /* 关闭 UA 默认的 group 形变与 old/new 交叉淡入淡出，揭幕完全由 WAAPI 驱动。 */
   :root[data-theme-transition="view-transition"]::view-transition-group(root),
   :root[data-theme-transition="view-transition"]::view-transition-old(root) {
     animation: none;

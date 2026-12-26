@@ -156,6 +156,7 @@ export class InstantTokenSwapStrategy implements ThemeTransitionStrategy {
  */
 export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
   readonly channel = "view-transition" as const;
+  private activeId: number | null = null;
   private activeTransition: ViewTransitionLike | null = null;
   private activeRoot: HTMLElement | null = null;
   private stageFrozen = false;
@@ -167,6 +168,7 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
   }
 
   abort(): void {
+    this.activeId = null;
     const vt = this.activeTransition;
     this.activeTransition = null;
     if (vt) {
@@ -215,6 +217,7 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
     removeTransitionLayers(doc);
     // 几何令牌与旧主题底色必须在 startViewTransition 之前写入 :root：
     // 视图过渡伪元素一创建即落于 circle(0px ...)（零首帧闪烁），同时冻结活体子元素过渡与 SVG 置换滤镜。
+    this.activeId = context.transitionId;
     applyGeometryVars(root, context.geometry, context.durationMs, fromBg);
     root.dataset.themeTransition = this.channel;
     this.activeRoot = root;
@@ -276,10 +279,15 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
       };
     } finally {
       context.signal.removeEventListener("abort", onAbort);
-      if (this.activeTransition === vt) this.activeTransition = null;
-      this.releaseStageFreeze();
-      if (this.activeRoot === root) this.activeRoot = null;
-      clearTransitionRootState(root);
+      // 仅当本次切换仍是当前活跃代次时才清理共享根状态与舞台冻结，
+      // 防止快速连切时旧切换迟到的 finally 误伤新切换的 data-theme-transition 与冻结通道。
+      if (this.activeId === context.transitionId) {
+        this.activeId = null;
+        if (this.activeTransition === vt) this.activeTransition = null;
+        this.releaseStageFreeze();
+        if (this.activeRoot === root) this.activeRoot = null;
+        clearTransitionRootState(root);
+      }
     }
   }
 }
@@ -293,10 +301,12 @@ export class ViewTransitionAuroraStrategy implements ThemeTransitionStrategy {
  */
 export class SilkFallbackStrategy implements ThemeTransitionStrategy {
   readonly channel = "silk-fallback" as const;
+  private activeId: number | null = null;
   private activeLayer: HTMLElement | null = null;
   private activeRoot: HTMLElement | null = null;
 
   abort(): void {
+    this.activeId = null;
     if (this.activeLayer) {
       this.activeLayer.remove();
       this.activeLayer = null;
@@ -325,6 +335,7 @@ export class SilkFallbackStrategy implements ThemeTransitionStrategy {
     const root = doc.documentElement;
     const fromBg = readCurrentPageBgToken(root);
 
+    this.activeId = context.transitionId;
     removeTransitionLayers(doc);
     applyGeometryVars(root, context.geometry, context.durationMs, fromBg);
     root.dataset.themeTransition = this.channel;
@@ -399,10 +410,13 @@ export class SilkFallbackStrategy implements ThemeTransitionStrategy {
       };
     } finally {
       context.signal.removeEventListener("abort", onAbort);
-      if (this.activeLayer === layer) this.activeLayer = null;
-      if (this.activeRoot === root) this.activeRoot = null;
       layer.remove();
-      clearTransitionRootState(root);
+      if (this.activeId === context.transitionId) {
+        this.activeId = null;
+        if (this.activeLayer === layer) this.activeLayer = null;
+        if (this.activeRoot === root) this.activeRoot = null;
+        clearTransitionRootState(root);
+      }
     }
   }
 }

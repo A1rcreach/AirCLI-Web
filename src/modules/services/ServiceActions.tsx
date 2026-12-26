@@ -125,7 +125,7 @@ export function ServiceActions({ service: s }: { service: Service }) {
         {/* 状态感知主控胶囊 */}
         <div
           data-testid="service-primary-capsule"
-          className="inline-flex items-center gap-1 rounded-lg border border-line-subtle bg-(--card-bg)/75 p-1 shadow-xs backdrop-blur-xs transition-all duration-fast"
+          className="inline-flex items-center gap-1 rounded-lg border border-line-subtle bg-(--card-bg)/75 p-1 shadow-xs backdrop-blur-xs transition-colors duration-fast"
         >
           {isPaused && unpauseExt ? (
             <>

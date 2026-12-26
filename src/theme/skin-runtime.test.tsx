@@ -17,6 +17,7 @@ import { AppShell } from "../layout/AppShell";
 import { Sidebar } from "../layout/Sidebar";
 import { Topbar } from "../layout/Topbar";
 import { StatusBar } from "../layout/StatusBar";
+import { preloadThemeRuntime } from "./runtime-loader";
 import {
   getThemeManifest,
   getThemePlugin,
@@ -287,5 +288,38 @@ describe("ThemePlugin Tier C 运行时懒加载与受控皮肤覆盖", () => {
     expect(dialog).toHaveAttribute("data-surface", "overlay");
     expect(dialog).toHaveAttribute("data-part", "dialog");
     expect(dialog).toHaveAttribute("data-width", "sm");
+  });
+
+  it("preloadThemeRuntime 在并发取消与快速切回时不被前一次 AbortSignal 毒化", async () => {
+    let resolveBundle!: (bundle: { onMount?: () => void }) => void;
+    const loadRuntime = vi.fn(
+      () =>
+        new Promise<{ onMount?: () => void }>((resolve) => {
+          resolveBundle = resolve;
+        }),
+    );
+    const plugin = {
+      manifest: {
+        id: "glass",
+        scheme: "light",
+        label: "Glass",
+        surfaceMode: "translucent",
+        stagePreset: { parallax: false, lightFollow: false },
+      },
+      loadRuntime,
+    } as unknown as ThemePlugin;
+
+    const ac1 = new AbortController();
+    const ac2 = new AbortController();
+    const p1 = preloadThemeRuntime(plugin, ac1.signal);
+    ac1.abort();
+    expect(await p1).toBeNull();
+
+    // 第二次立即切回同一主题：复用在途加载且能拿到完整运行时包，不会因 ac1 取消返回 null
+    const p2 = preloadThemeRuntime(plugin, ac2.signal);
+    const fakeBundle = {};
+    resolveBundle(fakeBundle);
+    expect(await p2).toBe(fakeBundle);
+    expect(loadRuntime).toHaveBeenCalledTimes(1);
   });
 });
