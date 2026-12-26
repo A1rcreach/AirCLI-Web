@@ -338,14 +338,6 @@ export class QualityMonitorRunner {
     }
   }
 
-  /** 外部关键路径（主题切换揭幕等）主动唤醒采样 */
-  nudge(): void {
-    if (!this.active) return;
-    this.lastActivityAt = this.now();
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-    this.startLoop();
-  }
-
   private canSleep(now: number): boolean {
     if (now - this.startedAt < this.gracePeriodMs) return false;
     if (!this.regulator.isSettledAtFull()) return false;
@@ -397,11 +389,12 @@ export class QualityMonitorRunner {
     if (this.rafId !== null || typeof requestAnimationFrame !== "function") return;
     this.resetWindow(this.now());
 
-    const tick = (now: number) => {
+    const tick = () => {
       if (!this.active) {
         this.rafId = null;
         return;
       }
+      const now = this.now();
       if (this.lastFrameTs > 0 && now - this.lastFrameTs > SEVERE_DROP_INTERVAL_MS) {
         this.severeDrops += 1;
       }

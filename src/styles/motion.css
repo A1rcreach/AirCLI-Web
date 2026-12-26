@@ -374,6 +374,16 @@
     display: none;
   }
 
+
+  /* 离屏主机卡片暂停非可见微动画并释放 will-change 合成层；视口内卡片光影、subgrid 与外阴影零受影响 */
+  [data-offscreen="true"] .ac-meter-shimmer,
+  [data-offscreen="true"] .ac-meter-tip,
+  [data-offscreen="true"] .ac-status-halo,
+  [data-offscreen="true"] .ac-status-ring {
+    animation-play-state: paused;
+    will-change: auto;
+  }
+
   /* 性能自适应降级（data-aurora-suspended="true"）：暂停非必要背景呼吸与视差，零 !important */
   :root[data-aurora-suspended="true"] [data-stage-backdrop],
   :root[data-aurora-suspended="true"] .ac-stage-aurora-a,

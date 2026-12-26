@@ -64,6 +64,16 @@ describe("i18n", () => {
     const dead = Object.keys(devZhCN).filter((key) => !reachable(key, literals, prefixes));
     expect(dead).toEqual([]);
   });
+  it("仅装载英文目录（未装载 zh-CN）时 isMessageKey 与 tKey 仍正常工作", () => {
+    resetCatalogRegistryForTests();
+    installCatalogForTests("en", en as Messages);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate("en", key, vars);
+    expect(isMessageKey("shell.theme.dark")).toBe(true);
+    expect(isMessageKey("nonexistent.key.xyz")).toBe(false);
+    expect(tKey(t, "shell.theme.", "dark")).toBe(en["shell.theme.dark"]);
+    expect(tKey(t, "monitor.scope.", "all", ".desc")).toBe(en["monitor.scope.all.desc"]);
+    installCatalogForTests("zh-CN", zhCN as Messages);
+  });
   it("ensureCatalog 并发共享同一 Promise 且可切换语言", async () => {
     resetCatalogRegistryForTests();
     const [a, b] = await Promise.all([ensureCatalog("en"), ensureCatalog("en")]);

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { clsx } from "clsx";
 import * as m from "motion/react-m";
 import {
@@ -16,6 +17,7 @@ import { SharedSurface } from "../../runtime/shared-element";
 import { HostPresenceIndicator, type HostPresenceState } from "../../components/base/HostPresenceIndicator";
 import { NavigationCue } from "../../components/base/NavigationCue";
 import { sharedId } from "../../primitive/shared-id";
+import { observeOffscreenPause } from "../../primitive/offscreen-pause";
 import { toggleFavoriteHost } from "../../node-scope/host-favorites";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useAppClient } from "../../api";
@@ -104,6 +106,12 @@ function MetricCell({ kind, label, detail, value, percent, hideMeter, tone, onli
  */
 export function HostCard({ item }: HostCardProps) {
   const { t, locale } = useI18n();
+  const cardRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    return el ? observeOffscreenPause(el) : undefined;
+  }, []);
   const queryClient = useQueryClient();
   const client = useAppClient();
   const prefetchNodeDetail = usePrefetchNodeDetail();
@@ -174,6 +182,7 @@ export function HostCard({ item }: HostCardProps) {
   return (
     <SharedSurface id={sharedId("host", item.id, "surface")}>
       <article
+        ref={cardRef}
         {...prefetchProps}
         data-surface="panel"
         data-host-card={item.id}

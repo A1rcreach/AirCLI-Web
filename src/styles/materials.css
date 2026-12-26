@@ -868,9 +868,6 @@
     background-image: var(--card-sheen);
     box-shadow: var(--panel-thickness-shadow), var(--panel-contact-shadow);
     backdrop-filter: blur(calc(var(--surface-blur) * var(--perf-blur-scale, 1))) saturate(var(--panel-backdrop-saturate));
-    /* 离屏主机卡跳过渲染与常驻 shimmer 合成层；视口内视觉与动效保持原样 */
-    content-visibility: auto;
-    contain-intrinsic-size: auto 188px;
     transition: transform var(--motion-duration-fast) var(--motion-ease-out),
       border-color var(--motion-duration-fast) var(--motion-ease-out);
   }

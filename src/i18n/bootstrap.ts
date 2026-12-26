@@ -8,12 +8,12 @@ export interface BootstrapI18nResult {
 
 /**
  * 首屏渲染前并行就绪：当前 UI 语言词典 + 契约 backend messages。
- * 保证 I18nProvider 同步首帧不闪 key / 不闪回退语言。
+ * 使用 allSettled 兜底：正常路径同步零闪 key；若遇瞬态网络失败也不阻塞首屏挂载，由后续渲染与重试自愈。
  */
 export async function bootstrapI18n(
   languages?: readonly string[],
 ): Promise<BootstrapI18nResult> {
   const locale = resolveBootstrapLocale(languages);
-  await Promise.all([ensureCatalog(locale), ensureContractMessages()]);
+  await Promise.allSettled([ensureCatalog(locale), ensureContractMessages()]);
   return { locale };
 }

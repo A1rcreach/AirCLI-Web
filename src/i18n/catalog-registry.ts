@@ -22,15 +22,17 @@ const loaders: Record<Locale, CatalogLoader> = {
 const cache = new Map<Locale, Messages>();
 const inflight = new Map<Locale, Promise<Messages>>();
 
-/** 与界面 ui.locale 同一条规则：已选语言优先，auto 再按浏览器；设置尚未生效时跟外观偏好。 */
+/**
+ * 与 I18nProvider 在 !settingsLive 阶段保持同一条优先级规则：
+ * 本地外观偏好优先（用户刚切过语言立即生效），其次设置缓存，auto 或缺省按浏览器语言探测。
+ */
 export function resolveBootstrapLocale(
   languages: readonly string[] = globalThis.navigator?.languages ?? [],
 ): Locale {
-  const cached = readSettingsCache()?.snapshot.values["ui.locale"];
-  if (isLocale(cached)) return cached;
-  if (cached === "auto") return detectLocale(languages);
   const appearance = appearancePrefsStore.get().locale;
   if (isLocale(appearance)) return appearance;
+  const cached = readSettingsCache()?.snapshot.values["ui.locale"];
+  if (isLocale(cached)) return cached;
   return detectLocale(languages);
 }
 

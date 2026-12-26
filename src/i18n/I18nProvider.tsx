@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSetSetting, useSettingsState, useSettingValue } from "../settings";
 import { patchAppearancePrefs } from "../primitive/appearance-prefs";
 import { useAppearancePrefs } from "../runtime/appearance-prefs";
@@ -44,14 +44,22 @@ export function I18nProvider({ children, forced }: { children: ReactNode; forced
     return desired;
   });
 
+  // 单调代次守卫：防止快速连切语言（如 zh-CN -> en -> zh-CN）时慢分包迟到覆盖最新意图
+  const requestSeqRef = useRef(0);
+
   useEffect(() => {
-    if (desired === locale && hasCatalog(desired)) return;
-    let cancelled = false;
-    void ensureCatalog(desired).then(() => {
-      if (!cancelled) setLocaleState(desired);
-    });
+    if (desired === locale && hasCatalog(desired)) {
+      requestSeqRef.current += 1;
+      return;
+    }
+    const seq = ++requestSeqRef.current;
+    void ensureCatalog(desired)
+      .then(() => {
+        if (requestSeqRef.current === seq) setLocaleState(desired);
+      })
+      .catch(() => undefined);
     return () => {
-      cancelled = true;
+      if (requestSeqRef.current === seq) requestSeqRef.current += 1;
     };
   }, [desired, locale]);
 
@@ -67,7 +75,12 @@ export function I18nProvider({ children, forced }: { children: ReactNode; forced
       setLocale: (next: Locale) => {
         patchAppearancePrefs({ locale: next });
         void setSetting("ui.locale", next).catch(() => undefined);
-        void ensureCatalog(next).then(() => setLocaleState(next));
+        const seq = ++requestSeqRef.current;
+        void ensureCatalog(next)
+          .then(() => {
+            if (requestSeqRef.current === seq) setLocaleState(next);
+          })
+          .catch(() => undefined);
       },
       t: (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(locale, key, vars),
       tOr: (key: string, fallback: string, vars?: Record<string, string | number>) =>

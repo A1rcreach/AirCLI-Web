@@ -23,10 +23,13 @@ export {
   type TranslateFn,
 };
 
-/** 运行时判断任意字符串是否是已知文案键（含开发文案键） */
+/** 运行时判断任意字符串是否是已知文案键（含开发文案键）；中英文目录键集合由单测锁死一致，命中任一已装载目录即可。 */
 export function isMessageKey(key: string): key is MessageKey {
-  const zh = getCatalog("zh-CN");
-  return zh !== undefined && key in zh;
+  for (const loc of LOCALES) {
+    const catalog = getCatalog(loc);
+    if (catalog !== undefined) return key in catalog;
+  }
+  return false;
 }
 
 /**

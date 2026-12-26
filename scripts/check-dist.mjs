@@ -143,13 +143,13 @@ for (const marker of glassLeakMarkers) {
     if (zhMarker.test(text)) zhHits += 1;
     if (enMarker.test(text)) enHits += 1;
   }
-  if (zhHits > 0 && enHits > 0) {
-    fail("i18n 双语词典同时泄漏进首屏静态闭包（应按语言动态分包）");
+  if (zhHits > 0 || enHits > 0) {
+    fail("i18n 语言词典泄漏进首屏静态闭包（中/英文词典均应按语言动态分包）");
   }
-  // 契约 messages 目录（backend-text）应动态装载，不应再与 ops/fingerprint 绑在同一首屏 contract chunk 内
+  // 契约 messages 目录（backend-text）应动态装载，不得进入任何首屏静态闭包 chunk
   for (const [name, text] of initialText) {
-    if (/^contract-[\w-]+\.js$/.test(name) && /err\.detail\.access\.admin_locked_rules_change/.test(text)) {
-      fail("契约 messages 目录仍在首屏 contract chunk 内（应动态装载）：" + name);
+    if (/err\.detail\.access\.admin_locked_rules_change/.test(text)) {
+      fail("契约 messages 目录泄漏进首屏静态闭包（应动态装载）：" + name);
     }
   }
 }

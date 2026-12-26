@@ -10,7 +10,7 @@ const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const contractPath = join(rootDir, "src/contract/contract.ts");
 const outDir = join(rootDir, "src/contract/catalog");
 
-const EXPORT_NAMES = ["messages", "ops", "settings", "extensions", "panels", "runtimes"];
+const EXPORT_NAMES = ["messages", "ops", "extensions", "panels", "runtimes"];
 
 function extractExport(source, name) {
   const startRe = new RegExp("^export const " + name + " = ", "m");
